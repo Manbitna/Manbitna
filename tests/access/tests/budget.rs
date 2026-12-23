@@ -415,7 +415,7 @@ async fn reconcile_and_hot_reads_stay_within_r14_budgets() {
 #[test]
 fn editor_page_javascript_stays_within_30kb_compressed_budget() {
     let root = tokens::find_root(Path::new(env!("CARGO_MANIFEST_DIR"))).expect("repo root");
-    let report = tokens::budget::measure(&root).expect("budget measurement");
+    let report = tokens::budget::measure_shipped(&root).expect("budget measurement");
 
     let editor = report.lines.iter().find(|l| l.name.contains("/office/timetables/{id}")).expect("editor page JS budget line");
     assert!(editor.bytes <= tokens::budget::PAGE_JS_GZIP_MAX, "editor page JS is {} bytes compressed (budget ≤ {} bytes): {}", editor.bytes, tokens::budget::PAGE_JS_GZIP_MAX, editor.note);

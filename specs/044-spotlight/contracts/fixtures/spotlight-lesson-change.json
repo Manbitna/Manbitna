@@ -12,12 +12,12 @@
       "needs": null,
       "task": "cancel-lesson",
       "target": {
-        "screen": "session_change",
+        "screen": "session_cancellation",
         "id": "5e550000-0000-4000-8000-000000000003",
         "query": {
           "date": "2026-12-23"
         },
-        "webPath": "/s/sidr/director/office/sessions/5e550000-0000-4000-8000-000000000003/change"
+        "webPath": "/s/sidr/director/sessions/5e550000-0000-4000-8000-000000000003/cancel"
       }
     }
   ],

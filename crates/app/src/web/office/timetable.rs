@@ -752,6 +752,15 @@ fn day_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, 
     DayView { name: day_name(tr, weekday), rows, add_href: format!("{me}?day={weekday}&new=1#slot-sheet"), can_edit }
 }
 
+/// 038 FR-051: choosing the date to cancel, for a slot of a published timetable only.
+fn slot_cancel(actor: &Actor, editor: &Editor, slot: Uuid, here: &str) -> String {
+    if editor.row.status == "published" && may(actor, Action::ManageSessionChanges) {
+        crate::page::with_return(&format!("{}/slots/{slot}/cancel", tt_path(actor, editor.row.id)), here)
+    } else {
+        String::new()
+    }
+}
+
 fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, selected: Option<Uuid>, island: bool, live: &HashMap<Uuid, Uuid>) -> WeekGrid {
     let me = tt_path(actor, editor.row.id);
     let can_edit = editor.row.status == "draft" && may(actor, Action::ManageTimetable);
@@ -776,6 +785,7 @@ fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, s
                             Some(session) => crate::page::with_return(&school_path(&actor.school.slug, format_args!("/{}/sessions/{session}/register", actor.role.as_str())), &format!("{me}?day={d}")),
                             None => format!("{}?day={d}&slot={}#slot-sheet", tt_path(actor, s.timetable_id), s.id),
                         },
+                        cancel_href: slot_cancel(actor, editor, s.id, &format!("{me}?day={d}")),
                         weekday: s.weekday,
                         title: s.group_label.clone(),
                         sub: slot_sub(s),
@@ -834,6 +844,7 @@ pub struct SlotSheet {
     pub remove_action: String,
     pub readonly: bool,
     pub facts: Vec<Fact>,
+    pub cancel_href: String,
     pub close_href: String,
 }
 
@@ -972,13 +983,23 @@ async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<
             remove_action: slot.as_ref().map(|s| format!("{}/timetable-slots/{}/remove", office_root(actor), s.id)).unwrap_or_default(),
             readonly: !is_draft || !manage,
             close_href: format!("{me}?day={weekday}"),
-            facts: slot.as_ref().map(|s| vec![
-                Fact { label: tr.t("timetable-field-group"), value: s.group_label.clone(), ltr: false },
-                Fact { label: tr.t("timetable-field-day"), value: day_name(tr, s.weekday), ltr: false },
-                Fact { label: tr.t("wg-time-axis"), value: span(&fmt, s.start_time, s.end_time), ltr: true },
-                Fact { label: tr.t("timetable-field-teacher"), value: s.teacher_name.clone().unwrap_or_else(|| tr.t("schedule-no-teacher")), ltr: false },
-                Fact { label: tr.t("timetable-field-room"), value: s.room_name.clone().unwrap_or_else(|| tr.t("schedule-no-room")), ltr: false },
-            ]).unwrap_or_default(),
+            cancel_href: slot.as_ref().map(|s| slot_cancel(actor, &editor, s.id, &format!("{me}?day={weekday}"))).unwrap_or_default(),
+            facts: slot
+                .as_ref()
+                .map(|s| {
+                    vec![
+                        Fact { label: tr.t("timetable-field-group"), value: s.group_label.clone(), ltr: false },
+                        Fact { label: tr.t("timetable-field-day"), value: day_name(tr, s.weekday), ltr: false },
+                        Fact { label: tr.t("wg-time-axis"), value: span(&fmt, s.start_time, s.end_time), ltr: true },
+                        Fact {
+                            label: tr.t("timetable-field-teacher"),
+                            value: s.teacher_name.clone().unwrap_or_else(|| tr.t("schedule-no-teacher")),
+                            ltr: false,
+                        },
+                        Fact { label: tr.t("timetable-field-room"), value: s.room_name.clone().unwrap_or_else(|| tr.t("schedule-no-room")), ltr: false },
+                    ]
+                })
+                .unwrap_or_default(),
         }
     });
 
@@ -1254,7 +1275,7 @@ async fn remove_slot(auth: Auth, Path(params): Path<HashMap<String, String>>, Ex
             let fmt = SchoolFormat::new(&req.actor.school, tr);
             let shown = show(failed, tr, &fmt, &auth)?;
             let view = View { problem: Some(shown.banner), ..View::default() };
-            let page = build_editor(&req, &auth, timetable, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, timetable, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
@@ -1283,7 +1304,7 @@ async fn update(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensi
             let shown = show(failed, tr, &fmt, &auth)?;
             let typed = Typed { key: "change".into(), form, errors: shown.errors };
             let view = View { problem: Some(shown.banner), typed: Some(typed), ..View::default() };
-            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
@@ -1305,7 +1326,7 @@ async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
             let fmt = SchoolFormat::new(&req.actor.school, tr);
             let shown = show(failed, tr, &fmt, &auth)?;
             let view = View { problem: Some(shown.banner), ..View::default() };
-            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
@@ -1449,7 +1470,7 @@ async fn preview(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
             // The editor says why (the draft is not a draft, an overlap, a past first day).
             let req = auth.begin(&mut conn).await?;
             let view = View { problem: Some(shown.banner), ..View::default() };
-            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
@@ -1480,7 +1501,7 @@ async fn publish(auth: Auth, State(config): State<Config>, Path(params): Path<Ha
                     drop(req);
                     let req = auth.begin(&mut conn).await?;
                     let view = View { problem, ..View::default() };
-                    let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+                    let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
                     Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
                 }
             }
@@ -1505,7 +1526,7 @@ async fn withdraw(auth: Auth, State(config): State<Config>, Path(params): Path<H
                 banner = reason.clone();
             }
             let view = View { problem: Some(banner), ..View::default() };
-            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }

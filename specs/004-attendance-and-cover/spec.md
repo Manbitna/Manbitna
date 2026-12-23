@@ -223,6 +223,8 @@ counts for the same timetable shape.
 
 - **FR-005**: For each affected session, the office MUST be able to assign a substitute, cancel the
   session, or mark it "uncovered — decided" with a note; undecided sessions MUST remain listed.
+  *(Amended 2026-12-22, 038 FR-060.)* Cancelling an affected session from any other place records the same
+  decision here.
 - **FR-006**: Cover suggestions MUST list teachers who are active, free and within availability at
   that time; other staff may be chosen only through an explicit override.
 - **FR-007**: The office MUST be able to use an occasional or external substitute (feature 003) and
@@ -232,7 +234,8 @@ counts for the same timetable shape.
 - **FR-009**: A substitute MUST get access to the covered session's roster and attendance action
   only, ending when the assignment ends and the correction window closes.
 - **FR-010**: Family announcements remain the office's responsibility unless the office grants the
-  cover teacher announcement rights for that group.
+  cover teacher announcement rights for that group. *(Amended 2026-12-22, 038 FR-055.)* Cancelling a session
+  offers an automatic cancellation notice to its families, on by default.
 - **FR-011**: Late changes to absences or cover MUST be recorded with a dated reason by an
   administrator.
 

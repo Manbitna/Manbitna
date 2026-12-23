@@ -14,6 +14,8 @@ use crate::school_host::school_path;
 pub const KIND_URGENT: &str = "presence_urgent";
 pub const KIND_ESCALATED: &str = "presence_escalated";
 pub const KIND_FOLLOW_UP: &str = "presence_follow_up";
+/// FR-058: a teacher cancelled a session. Opening it, calling the guardians or its end removes the card.
+pub const KIND_SESSION_CANCELLED: &str = "session_cancelled_by_teacher";
 
 /// The presence provider; built into [`crate::homes::AttentionProviders::collect`].
 pub struct PresenceCards;
@@ -121,6 +123,42 @@ pub fn cards_of(
     cards
 }
 
+/// One card per session a teacher cancelled that the direction has not opened yet (FR-058).
+fn cancelled_card(
+    tr: Translator,
+    fmt: &crate::render::SchoolFormat,
+    root: &str,
+    u: &db::session_cancel::Unseen,
+) -> AttentionCard {
+    let reason = u
+        .reason
+        .map(|r| crate::session_cancel::reason_label(tr, r, u.reason_text.as_deref()))
+        .unwrap_or_else(|| tr.t("ui-empty-cell"));
+    AttentionCard {
+        id: format!("session_cancelled:{}", u.cancellation_id),
+        kind: KIND_SESSION_CANCELLED.into(),
+        word: tr.t("session-cancel-card-word"),
+        title: crate::session_cancel::label(tr, fmt, &u.group_label, u.date, u.start, u.end),
+        status: tr.t_args(
+            "session-cancel-card-status",
+            &Args::new()
+                .str("teacher", u.teacher_name.clone())
+                .str("reason", reason),
+        ),
+        action: action(
+            tr,
+            "session-cancel-card-view",
+            "session_cancellation",
+            u.session_id.to_string(),
+            Presentation::Page,
+            format!("{root}/sessions/{}/register", u.session_id),
+        ),
+        urgent: domain::session_cancel::pupils_may_be_here(u.today, false, u.minutes_to_start),
+        escalated: false,
+        since: u.at,
+    }
+}
+
 impl AttentionProvider for PresenceCards {
     fn cards<'a, 'b>(
         &'a self,
@@ -160,6 +198,13 @@ impl AttentionProvider for PresenceCards {
                     c.status = fmt.digits(&c.status);
                 }
             }
+            let root = root(&req.actor);
+            cards.extend(
+                db::session_cancel::unseen(req)
+                    .await?
+                    .iter()
+                    .map(|u| cancelled_card(tr, &fmt, &root, u)),
+            );
             Ok(cards)
         })
     }

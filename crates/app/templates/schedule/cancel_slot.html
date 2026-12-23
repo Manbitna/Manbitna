@@ -1,0 +1,20 @@
+{% extends "layouts/app.html" %}
+{# A weekly slot of a published timetable: which date is cancelled (038 FR-051). It continues to the one
+   confirmation and writes nothing. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "components/choices.html" as choices %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+<section class="stack" aria-labelledby="scs-h" data-testid="session-cancel-slot">
+  <h2 class="t-heading" id="scs-h">{{ what }}</h2>
+  {% if dates.is_empty() %}{{ fb::banner("info", tr.t("session-cancel-slot-none")) }}{% else %}
+  <p class="t-body">{{ tr.t("session-cancel-slot-lead") }}</p>
+  <form method="get" action="{{ action }}" class="stack form-body">
+    <input type="hidden" name="ret" value="{{ back_href }}">
+    {% call choices::radio_group("session", tr.t("ui-col-date"), dates, first) %}{% endcall %}
+    <p><button class="btn" data-variant="primary" type="submit">{{ tr.t("session-cancel-slot-continue") }}</button></p>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

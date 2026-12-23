@@ -48,18 +48,21 @@ macro_rules! codes {
 
 codes!(Reason {
     TeacherAbsent => "teacher_absent", "teacherAbsent",
+    SessionCancelled => "session_cancelled", "sessionCancelled",
     MedicalEmergency => "medical_emergency", "medicalEmergency",
     ProgrammeFinished => "programme_finished", "programmeFinished",
     Removed => "urgent_reason_removed", "urgentReasonRemoved",
 });
 
 impl Reason {
-    /// The three a sender may choose (FR-002); `Removed` only comes from retention.
+    /// The three a sender may choose (FR-002); `SessionCancelled` only comes with a cancelled session
+    /// (FR-054) and `Removed` only from retention.
     pub const CHOOSABLE: [Self; 3] = [Self::TeacherAbsent, Self::MedicalEmergency, Self::ProgrammeFinished];
 
     pub fn label_key(self) -> &'static str {
         match self {
             Self::TeacherAbsent => "presence-reason-teacher-absent",
+            Self::SessionCancelled => "presence-reason-session-cancelled",
             Self::MedicalEmergency => "presence-reason-medical-emergency",
             Self::ProgrammeFinished => "presence-reason-programme-finished",
             Self::Removed => "presence-reason-removed",

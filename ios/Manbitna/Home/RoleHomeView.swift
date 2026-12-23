@@ -62,6 +62,7 @@ extension SchoolPage {
         case .PresenceRequest: "presence-app-title" // 038
         case .PresenceCompose: "presence-app-compose-title"
         case .PresenceGroup: "presence-app-tracking-title"
+        case .SessionCancellation: "session-cancel-action"
         default: nil
         }
     }

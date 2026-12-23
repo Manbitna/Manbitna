@@ -779,6 +779,9 @@ private fun SignedInSchool(
                         onBack = back, language = state.effectiveLanguage, monthNames = context.settings.monthNames,
                         timezone = context.settings.timezone, scanAllowed = access.scanSession,
                         loadUpcoming = upcomingLesson(clients.scheduling, route, context.role, today),
+                        sessionActions = { id ->
+                            com.manbitna.app.sessioncancel.SessionCancelEntry(clients.sessionCancel, id, { open(SchoolRoute(SchoolPage.SessionCancellation, id)) })
+                        },
                         extraActions = { s ->
                             com.manbitna.app.extrasessions.ExtraSessionActions(clients.scheduling, s.id, onEdit = {
                                 open(com.manbitna.app.extrasessions.extraSessionEditRoute(it.sessionId, it.group.id))
@@ -883,6 +886,12 @@ private fun SignedInSchool(
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
                             SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose ->
                                 com.manbitna.app.presence.PresenceDestination(route, clients.presence, access.office, zone, open, replace, modifier)
+                            SchoolPage.SessionCancellation -> {
+                                val vm = com.manbitna.app.home.rememberScreenDraft("session-cancellation") {
+                                    com.manbitna.app.sessioncancel.SessionCancelViewModel(clients.sessionCancel, route.requiredId, access.office)
+                                }
+                                com.manbitna.app.sessioncancel.SessionCancelScreen(vm, { open(SchoolRoute(SchoolPage.PresenceGroup, it)) }, modifier)
+                            }
                             SchoolPage.Suggestions -> Column(modifier) {
                                 MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
                                 SuggestionsScreen(

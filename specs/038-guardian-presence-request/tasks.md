@@ -190,7 +190,53 @@
 - [X] T073 Run [quickstart.md](quickstart.md) end to end on the devserver, time SC-001 (send < 30 s), SC-002 (one extra confirmation) and SC-004 (two taps), and record results in `specs/038-guardian-presence-request/checklists/implementation.md`
 - [X] T074 Record the open gates G1 (Arabic review), G2 (retention), G3 (devices), G4 (staging CPU) with owner and status in `specs/038-guardian-presence-request/checklists/implementation.md`
 
+## Phase 10: Cancel a session from anywhere (US7 to US9, amendment 2026-12-22)
+
+**Goal**: one confirmation reached from every place that shows a session, for the direction and for a
+session's own teacher; families told once.
+
+**Independent test**: quickstart.md, "Cancelling a session from anywhere".
+
+### DB and domain
+
+- [X] T075 [US7] Migration (number at merge): table `session_cancellations` with RLS and insert-only grants (data-model.md), `session_cancelled` in the `presence_requests.reason` check, outbox kind `session_cancel.notify`; add the table to `TENANT_TABLES` and the demo lists in `tests/access/src/lib.rs`
+- [X] T076 [P] [US7] `crates/domain/src/session_cancel.rs`: who may cancel or restore (FR-048, FR-049, FR-059), what is offered and ticked (FR-053, FR-055), reason rules (FR-050), with unit tests at 60 and 61 minutes, at the start and at the end time
+- [X] T077 [US7] `crates/db/src/session_cancel.rs`: facts, preview, `cancel` over the three existing paths (R14), `restore`, repeat-safe by `cancellationId`, refused when the revision changed (FR-060 to FR-062)
+- [X] T078 [US7] `group_send` in `crates/db/src/presence/mod.rs` takes the reason (FR-054) and accepts a session already cancelled, once per cancellation (FR-057)
+
+### Server and web
+
+- [X] T079 [US7] Confirmation page, restore and call-guardians routes in `crates/app/src/web/session_cancel.rs` and `crates/app/templates/schedule/cancel_confirm.html`, with strings in the three `locales/*.ftl`; the cover desk's cancel button opens it (FR-047, FR-050, FR-053, FR-055)
+- [X] T080 [US7] Direction entry points: today and office home rows, session search, week pages with the block menu, dated session page with its "why not" line, extra sessions; the change form links to the confirmation (FR-052, FR-057)
+- [X] T081 [US7] Weekly slot of a published timetable: choice of date, then the confirmation (FR-051)
+- [X] T082 [US8] Teacher entry points: «جدولي», Home and the dated session page, with the "office will be alerted" line (FR-049, FR-058)
+- [X] T083 [US8] Staff pushes and the card `session_cancelled_by_teacher` in `crates/app/src/presence/cards.rs` (FR-058; contracts/push-and-cards.md)
+- [X] T084 [US9] Families' notice and restoration follow-up from the queue in `crates/app/src/inbox/session_cancel.rs`, leaving out guardians who received the group request (FR-055, FR-056, FR-059)
+- [X] T085 [US7] Spotlight: `cancel-lesson` for teachers, on groups and staff, opening the confirmation, in `crates/app/src/spotlight.rs`, with the shared fixtures of 044 (FR-052)
+
+### API and MCP
+
+- [X] T086 [US7] The four operations of contracts/openapi.yaml in `crates/app/src/api/session_cancel.rs`; `reason` omitted for `session_cancelled` (R18)
+- [X] T087 [P] [US7] MCP tools preview (read-only), cancel (destructive), restore and call the guardians (state-changing) in `crates/app/src/mcp/catalog.rs` (FR-063)
+
+### Phones (same change)
+
+- [X] T088 [P] [US7] Android: confirmation sheet and entry points in `android/app/src/main/java/com/manbitna/app/sessioncancel/`, the schedule, today, register and search screens, for both roles; RTL snapshots
+- [X] T089 [P] [US7] iPhone: the same in `ios/Manbitna/Pages/SessionCancel/` and the matching screens; regenerate the client from the contract
+- [X] T090 [US7] Parity rows in `tools/tokens/src/parity.rs` and `specs/017-ios-app/contracts/parity.md`
+
+### Seed, tests and checks
+
+- [X] T091 [US8] Demo data: a session cancelled by a teacher with its card and notice, in `tools/seed/src/demo/` (FR-064)
+- [X] T092 [US7] Access tests in `tests/access/tests/session_cancel.rs`, with `mod session_cancel;` in `tests/access/tests/main.rs`: every refusal of FR-064, two confirms, a changed session, cover desk agreement (FR-060)
+- [X] T093 [US9] Family tests: no guardian told twice, request or notice but not both, a sibling left out of the request, no staff reason in any family message, all in the demo mailbox (SC-011)
+- [X] T094 [US7] Web tests: each entry point present for who may cancel and absent for others; script and CSS budgets hold with no new script
+- [ ] T095 Run the quickstart section on web and both phones, count taps (SC-009), and record results and the Arabic review of new strings (G1) in `checklists/implementation.md`
+
 ## Dependencies
+
+- Phase 10: T075 and T076 → T077 → T078 → T079 → T080 to T085. T086 needs T077 and T078, and blocks T087 to
+  T089. T092 to T094 follow the code they test. T094 needs the script budget failure in CI fixed first.
 
 - Foundation (005, 037, 027/033) → every `[F]` task.
 - Phase 1 → Phase 2 → stories. T004–T006 (migration) block all DB tasks; T008, T011 block server tasks;

@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {# The office's session page and register (feature 027 view 10; 004 US4 corrections). One page, one task per state. #}
 {% import "components/navigation.html" as nav %}
+{% import "schedule/_session_actions.html" as sa %}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% import "components/attendance.html" as att %}
@@ -14,10 +15,12 @@
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
 {% if !suggested.message.is_empty() %}{{ fb::banner("info", suggested.message) }}{% endif %}
 
+{% call sa::notes(actions, tr) %}{% endcall %}
 <section class="of-panel" aria-labelledby="session-facts-h">
   <div class="of-panel-head">
     <h2 class="of-title" id="session-facts-h" data-testid="register-state" data-register-state="{{ status }}">{{ status_label }}</h2>
     {% if !change_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ change_href }}" data-testid="session-manage"><svg class="icon icon-md" aria-hidden="true"><use href="#i-settings"/></svg><span class="btn-label">{{ tr.t("session-manage") }}</span></a>{% endif %}
+    {% call sa::buttons(actions, tr) %}{% endcall %}
   </div>
   <dl class="of-facts">
     <div><dt>{{ tr.t("ui-col-date") }}</dt><dd data-testid="register-session-date"><bdi>{{ date_label }}</bdi></dd></div>

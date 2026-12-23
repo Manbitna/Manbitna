@@ -61,6 +61,7 @@ internal fun ExtraSessionSheet(
     onChanged: () -> Unit,
     onEdit: (ExtraSession) -> Unit,
     onOpenSession: (ExtraSession) -> Unit,
+    onCancel: (ExtraSession) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val space = LocalMbSpacing.current
@@ -68,10 +69,8 @@ internal fun ExtraSessionSheet(
     var detail by remember(sessionId) { mutableStateOf<ExtraSessionDetail?>(null) }
     var failure by remember(sessionId) { mutableStateOf<Throwable?>(null) }
     var attempt by remember(sessionId) { mutableIntStateOf(0) }
-    var cancelling by remember(sessionId) { mutableStateOf(false) }
     var busy by remember(sessionId) { mutableStateOf(false) }
     var problem by remember(sessionId) { mutableStateOf<ApiProblem?>(null) }
-    var done by remember(sessionId) { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(api, sessionId, attempt) {
         failure = null
@@ -85,14 +84,12 @@ internal fun ExtraSessionSheet(
         }
     }
 
-    fun act(banner: Int?, call: suspend () -> Unit) {
+    fun act(call: suspend () -> Unit) {
         scope.launch {
             busy = true
             problem = null
             try {
                 call()
-                done = banner
-                cancelling = false
                 onChanged()
                 attempt++
             } catch (cancelled: CancellationException) {
@@ -107,28 +104,21 @@ internal fun ExtraSessionSheet(
 
     MbBottomSheet(onDismiss = onDismiss, title = detail?.session?.group?.label ?: stringResource(R.string.extra_list_title)) {
         Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
-            done?.let { MbBanner(MbBannerKind.Success, stringResource(it)) }
             problem?.let { MbBanner(MbBannerKind.Error, problemText(it), onClose = { problem = null }) }
             val loaded = detail
             when {
                 failure != null -> MbEmptyState(text = failureText(failure!!), actionLabel = stringResource(R.string.sync_retry), onAction = { attempt++ })
                 loaded == null -> MbSkeleton(rows = 4)
-                cancelling -> {
-                    var reason by remember { mutableStateOf("") }
-                    ExtraCancelContent(reason, { reason = it }, busy, onKeep = { cancelling = false }) {
-                        act(R.string.extra_cancelled_banner) { api.cancelExtraSession(sessionId, reason) }
-                    }
-                }
                 else -> {
                     ExtraSessionFacts(loaded, timezone, monthNames)
                     val s = loaded.session
                     Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
                         if (s.seen == false) {
-                            MbButton(stringResource(R.string.extra_seen), { act(null) { api.markExtraSessionSeen(sessionId) } }, Modifier.fillMaxWidth(), loading = busy)
+                            MbButton(stringResource(R.string.extra_seen), { act { api.markExtraSessionSeen(sessionId) } }, Modifier.fillMaxWidth(), loading = busy)
                         }
                         if (s.editable && s.status != "cancelled") {
                             MbButton(stringResource(R.string.extra_edit), { onEdit(s) }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary)
-                            MbButton(stringResource(R.string.extra_cancel_session), { cancelling = true }, Modifier.fillMaxWidth(), MbButtonVariant.Danger)
+                            MbButton(stringResource(R.string.extra_cancel_session), { onCancel(s) }, Modifier.fillMaxWidth(), MbButtonVariant.Danger)
                         }
                         MbButton(stringResource(R.string.extra_open_session), { onOpenSession(s) }, Modifier.fillMaxWidth(), MbButtonVariant.Quiet)
                     }
@@ -195,45 +185,14 @@ private fun Section(title: String) {
     BasicText(title, Modifier.padding(top = LocalMbSpacing.current.s2).semantics { heading() }, style = type.caption.copy(color = colors.fg2))
 }
 
-/** The cancel step (FR-026): what happens, an optional reason, then cancel or go back. */
-@Composable
-internal fun ExtraCancelContent(reason: String, onReason: (String) -> Unit, busy: Boolean, onKeep: () -> Unit, onConfirm: () -> Unit) {
-    val colors = LocalMbColors.current
-    val type = LocalMbType.current
-    val space = LocalMbSpacing.current
-    Column(verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        BasicText(stringResource(R.string.extra_cancel_title), Modifier.semantics { heading() }, style = type.heading.copy(color = colors.fg))
-        BasicText(stringResource(R.string.extra_cancel_lead), style = type.body.copy(color = colors.fg))
-        MbTextArea(
-            value = reason,
-            onValueChange = onReason,
-            label = stringResource(R.string.extra_field_reason),
-            maxChars = REASON_MAX,
-            help = stringResource(R.string.extra_field_reason_hint),
-            error = stringResource(R.string.extra_error_reason_length).takeIf { reason.length > REASON_MAX },
-        )
-        MbButton(
-            stringResource(R.string.extra_cancel_session), onConfirm, Modifier.fillMaxWidth(), MbButtonVariant.DangerFill,
-            loading = busy, enabled = reason.length <= REASON_MAX,
-        )
-        MbButton(stringResource(R.string.extra_cancel_keep), onKeep, Modifier.fillMaxWidth(), MbButtonVariant.Secondary)
-    }
-}
-
 /**
- * «تعديل» and «إلغاء الحصة» on the dated session page of an extra session before it starts (T058, FR-025, FR-026).
- * Shown only when the server says this reader may still change it (`editable`), so a teacher sees them on the
- * sessions she added and the direction on every one.
+ * «تعديل» on the dated session page of an extra session before it starts (T058, FR-025). Shown only when the server says
+ * this reader may still change it (`editable`), so a teacher sees it on the sessions she added and the direction on every
+ * one. Cancelling is the page's own action, as for any lesson (038 FR-052).
  */
 @Composable
 internal fun ExtraSessionActions(api: SchedulingApi, sessionId: String, onEdit: (ExtraSession) -> Unit, modifier: Modifier = Modifier) {
-    val space = LocalMbSpacing.current
-    val scope = rememberCoroutineScope()
     var session by rememberKept("extra-actions", sessionId) { mutableStateOf<ExtraSession?>(null) }
-    var cancelling by remember(sessionId) { mutableStateOf(false) }
-    var busy by remember(sessionId) { mutableStateOf(false) }
-    var problem by remember(sessionId) { mutableStateOf<ApiProblem?>(null) }
-    var done by remember(sessionId) { mutableStateOf(false) }
     LoadEffect("extra-actions", api, sessionId) {
         session = try {
             api.getExtraSession(sessionId).session
@@ -243,37 +202,6 @@ internal fun ExtraSessionActions(api: SchedulingApi, sessionId: String, onEdit: 
             null // Not one this reader may change (for example added by the direction): no actions.
         }
     }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(space.s2)) {
-        if (done) MbBanner(MbBannerKind.Success, stringResource(R.string.extra_cancelled_banner))
-        problem?.let { MbBanner(MbBannerKind.Error, problemText(it), onClose = { problem = null }) }
-        val s = session?.takeIf { it.editable && it.status != "cancelled" && !done } ?: return@Column
-        Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-            MbButton(stringResource(R.string.extra_edit), { onEdit(s) }, Modifier.weight(1f), MbButtonVariant.Secondary)
-            MbButton(stringResource(R.string.extra_cancel_session), { cancelling = true }, Modifier.weight(1f), MbButtonVariant.Danger)
-        }
-    }
-    if (cancelling) {
-        var reason by remember { mutableStateOf("") }
-        MbBottomSheet(onDismiss = { cancelling = false }) {
-            Column(Modifier.padding(space.s4)) {
-                ExtraCancelContent(reason, { reason = it }, busy, onKeep = { cancelling = false }) {
-                    scope.launch {
-                        busy = true
-                        try {
-                            api.cancelExtraSession(sessionId, reason)
-                            done = true
-                            cancelling = false
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (refused: ProblemException) {
-                            problem = refused.problem
-                            cancelling = false
-                        } finally {
-                            busy = false
-                        }
-                    }
-                }
-            }
-        }
-    }
+    val s = session?.takeIf { it.editable && it.status != "cancelled" } ?: return
+    MbButton(stringResource(R.string.extra_edit), { onEdit(s) }, modifier.fillMaxWidth(), MbButtonVariant.Secondary)
 }

@@ -2,7 +2,7 @@
 
 **Feature**: 038-guardian-presence-request
 **Created**: 2026-12-20
-**Status**: Draft
+**Status**: Built; amended 2026-12-22 (cancelling a session from anywhere: stories 7 to 9, FR-047 to FR-064), amendment not built
 **Input**: The office asks a pupil's guardian to come to the school, urgently (teacher absent and
 session cancelled, medical emergency, pupil finished and must leave) or not (a meeting with proposed
 slots). Includes a group request from the 004 cancel flow, guardian answers, escalation to a call and
@@ -43,6 +43,24 @@ the fourth, and the MCP reason after the 038–040 cross-check).
   the web or phone (Plannotator Inbox, founder, 2026-12-20) (FR-039).
 - Q: How do requests show on the office home? → A: As card types in the office home's shared "needs attention" list (027 FR-028 to FR-033, 033 FR-020), on web and phone, instead of this feature's own pattern (Plannotator Inbox, founder, 2026-12-20) (FR-046).
 
+### Session 2026-12-22 (cancelling a session from anywhere)
+
+Asked by the founder: the direction and teachers cancel a session the easiest way possible, from
+timetables, Spotlight and every other place that shows one. Until now the guardians could be called
+only when a confirmed teacher absence was handled at the cover desk.
+
+- Q: Who may cancel? → A: The direction cancels any session. A teacher cancels only their own
+  sessions (FR-048, FR-049).
+- Q: What do families get when a session on a later day is cancelled? → A: A cancellation notice in
+  الرسائل with a push, on by default; whoever cancels can untick it (FR-055).
+- Q: Is «اطلب من الأولياء الحضور لاستلام أبنائهم» ticked for a session today? → A: Only when pupils
+  may be at school: the session has started, or starts within 60 minutes (FR-053). This also replaces
+  "always ticked" in the 004 cover flow (FR-009).
+
+Defaults confirmed by the founder the same day: a teacher's cancellation applies at once, without
+approval; only the regular teacher of a session may cancel it, so a substitute asks the office; a
+reason is one tap from a short list.
+
 ## User Scenarios & Testing *(mandatory)*
 
 Story used throughout (fictional demo school «مدرسة النور النموذجية»): Sunday 20 December 2026,
@@ -74,7 +92,7 @@ today except by phoning one number after another.
    **When** the office opens the compose screen, **Then** the guardian receiving attendance updates is
    selected, the other can be added, and each shows their 002 flags (verified number, app active).
 2. **Given** an urgent request is sent, **When** the push reaches the guardian's lock screen,
-   **Then** it shows only the school name and «طلب عاجل: نرجو حضوركم إلى المدرسة» (037 FR-017),
+   **Then** it shows only the school name and «طلب عاجل: نرجو حضوركم إلى {اسم المدرسة}» (037 FR-017),
    with no reason and no child name.
 3. **Given** the guardian opens the push, **When** the app opens, **Then** it shows the request
    detail directly (never the الرسائل tab), with the reason, the waiting place, the three answers and
@@ -92,8 +110,8 @@ today except by phoning one number after another.
 
 ### User Story 2 - Group request from a cancelled session (Priority: P1)
 
-When the office cancels a session in the 004 cover flow, the confirmation offers, ticked by default,
-"ask the guardians to come and collect their children". Pupils who still have another session that
+When the office cancels a session, the confirmation offers "ask the guardians to come and collect their
+children", ticked when pupils may be at school (FR-053). Pupils who still have another session that
 day, and adult pupils (FR-012), are left out and counted. An optional waiting place defaults to «مكتب الإدارة». The office sees
 the message as guardians will read it, then confirms the cancellation and the request together. The
 cancelled row on «حصص اليوم» keeps one line with the «ملغاة» chip and one link «ردود الأولياء 13/18»
@@ -108,14 +126,14 @@ tracking page.
 
 **Acceptance Scenarios**:
 
-1. **Given** the cancel confirmation for «الأولى أ», **When** it opens, **Then** the request option is
+1. **Given** the cancel confirmation for «الأولى أ» at 10:05, 25 minutes before it starts, **When** it opens, **Then** the request option is
    ticked, shows the pupil count, the guardian count, the guardians without the app, and the pupils
    excluded (another session later today, or adult per FR-012) with the reason.
 2. **Given** the waiting place is left empty, **When** the request is sent, **Then** guardians are
    told to come to «مكتب الإدارة»; **Given** the office types another place, **Then** that place is
    shown instead.
 3. **Given** the office unticks the option, **When** it confirms, **Then** the session is cancelled
-   exactly as in 004 and nothing is sent to families.
+   and no guardian is asked to come; the cancellation notice is a separate choice (FR-055).
 4. **Given** a group request is running, **When** the office opens «حصص اليوم», **Then** an urgent
    strip lists running requests above the sessions table, the rail shows a badge, and the cancelled
    row stays one line with «ردود الأولياء» followed by answered/total.
@@ -222,8 +240,97 @@ call the mother, record the outcome and the hand-over.
 
 ---
 
+### User Story 7 - Cancel a session from wherever it is shown (Priority: P1)
+
+*(Added 2026-12-22.)* The director sees a session in a timetable, on «حصص اليوم», on the session's page
+or in Spotlight, and cancels it there. The same confirmation opens every time. It names the group, day
+and time, asks for a reason with one tap, and says what families will receive. One button cancels the
+session at once, with no draft to publish.
+
+**Why this priority**: today the action is the fourth option of a "change session" form, needs a typed
+reason, and cannot call the guardians. The founder looked for it and did not find it.
+
+**Independent Test**: As نبيلة حداد, cancel four sessions, starting from a group's week, «حصص اليوم»,
+the session page and Spotlight. Check that the same confirmation opens and count the steps (SC-009).
+
+**Acceptance Scenarios**:
+
+1. **Given** the director is on the week of «الأولى أ», **When** they open a session and choose «إلغاء
+   الحصة», **Then** the confirmation shows that dated session and nothing is written yet.
+2. **Given** the director types «إلغاء حصة الأولى أ غدًا» in Spotlight, **When** one session matches,
+   **Then** choosing the result opens the confirmation; when several match, they choose one first.
+3. **Given** a session starts in 25 minutes, **When** the confirmation opens, **Then** calling the
+   guardians is ticked; **Given** it starts in three hours, **Then** it is offered unticked;
+   **Given** it is tomorrow, **Then** it is not offered and the cancellation notice is ticked.
+4. **Given** the session's teacher has a confirmed absence, **When** the director cancels from the
+   timetable, **Then** «غياب المعلّم» is already chosen and the session leaves the cover desk's
+   undecided list.
+5. **Given** the register already holds a mark, **When** anyone looks for the action, **Then** it is not
+   offered, and a confirmation opened before the mark is refused with the cause.
+6. **Given** a session was cancelled without calling the guardians, **When** the director opens it
+   before its end time, **Then** «اطلب حضور الأولياء» is available there.
+
+---
+
+### User Story 8 - A teacher cancels their own session (Priority: P1)
+
+*(Added 2026-12-22.)* A teacher opens «جدولي», chooses one of their sessions and cancels it before it
+starts. The direction is told at once, because only the direction can call the guardians.
+
+**Why this priority**: the teacher is often the first to know, and today must phone the office.
+
+**Independent Test**: As أمينة بوزيد, cancel tomorrow's session from the phone. Check the direction's
+push and card, the families' notice, and that a colleague's session offers no cancellation.
+
+**Acceptance Scenarios**:
+
+1. **Given** a teacher's own session tomorrow, **When** they cancel it with a reason, **Then** it is
+   cancelled at once, the direction gets a push and a card, and the families get the notice.
+2. **Given** a teacher's session starts in 30 minutes, **When** they cancel it, **Then** the confirmation
+   tells them the office will be alerted to call the guardians, and the direction's card has «اطلب
+   حضور الأولياء» as its action.
+3. **Given** a colleague's session, one the teacher covers as a substitute, or one of theirs that has
+   started, **When** they try to cancel it by any route, **Then** it is refused.
+4. **Given** a teacher cancelled by mistake, **When** the director restores the session before its start,
+   **Then** it returns to the timetable, and whoever was told of the cancellation is told of the return.
+
+---
+
+### User Story 9 - Families learn that a session is cancelled (Priority: P1)
+
+*(Added 2026-12-22.)* Guardians get a short notice naming the group, day and time, with a push. A
+guardian asked to come and collect a child gets the request alone, not both.
+
+**Why this priority**: otherwise a child travels to school for a session that does not take place.
+
+**Independent Test**: Cancel tomorrow's «الأولى أ» with the notice ticked, then another session with it
+unticked. Check الرسائل, the demo mailbox and the child's week as لينا عمراني.
+
+**Acceptance Scenarios**:
+
+1. **Given** the notice is ticked, **When** the session is cancelled, **Then** each currently linked
+   guardian of a pupil in the group gets one notice in الرسائل, with no reason in it.
+2. **Given** the notice is unticked, **When** the session is cancelled, **Then** nothing is sent and the
+   child's week still shows «ملغاة».
+3. **Given** a group request is sent, **When** a pupil is left out of it because they have another
+   session that day, **Then** that pupil's guardians get the notice instead, if it is ticked.
+
+---
+
 ### Edge Cases
 
+- *(2026-12-22)* Two people cancel the same session: one cancellation is recorded, the second sees that
+  it is already cancelled, and families are told once.
+- *(2026-12-22)* The session is moved, covered or marked while the confirmation is open: the
+  confirmation is refused and shows the session as it is now.
+- *(2026-12-22)* A repeating weekly session in a timetable: only the chosen date is cancelled. The
+  weekly slot stays (FR-051).
+- *(2026-12-22)* A draft change to the same session is waiting to be published: the cancellation wins,
+  and publishing that draft is refused as it is today for a session that can no longer change.
+- *(2026-12-22)* A session on a holiday or closure is already cancelled by the calendar: no action.
+- *(2026-12-22)* A group with no pupils, or pupils with no linked guardian: the session is cancelled and
+  the confirmation says that nobody will be told.
+- *(2026-12-22)* The phone is offline: the action needs a connection, says so, and is never queued.
 - Guardian link ended, pupil archived or transferred while the request is open: the guardian loses
   access at once (re-checked at read time) and the office sees the row as no longer reachable.
 - Both guardians answer «أنا قادم/ة»: both answers are kept; the office sees both on the row.
@@ -232,7 +339,7 @@ call the mother, record the outcome and the hand-over.
 - The office cancels a request (wrong pupil, situation resolved): a reason is required, guardians see
   «أُلغي الطلب» on the detail, the Home card disappears, history keeps everything.
 - The session cancellation is itself reversed: the request is not withdrawn automatically; the office
-  is prompted to cancel it with a reason.
+  is prompted to cancel it with a reason (restoring: FR-059).
 - A second urgent request for the same pupil while one is open: the office is shown the open one and
   cannot create a duplicate.
 - Push fails, no permission, or app not installed: the request detail is still on Home and the child's
@@ -244,8 +351,9 @@ call the mother, record the outcome and the hand-over.
   send one as a teacher.
 - Adult pupil (FR-012) in a cancelled group: left out of the group request and listed as such; the office can
   still send a single request to their guardians from the pupil page if any are linked.
-- A cover coordinator who is not director or administrator cancels a session: the cancel confirmation
-  shows no request option, exactly as in 004.
+- A cover coordinator who is not director or administrator cancels a session at the cover desk: the
+  confirmation shows no request option. Their cover-desk right is unchanged and does not extend to other
+  sessions (FR-048).
 - A school assigned the urgent follow-up to a teacher: for presence requests that teacher gets no
   escalation and sees no request or reason; an administrator, then the director, is alerted instead
   (FR-005, FR-027).
@@ -260,7 +368,9 @@ call the mother, record the outcome and the hand-over.
 - **FR-001**: A presence request MUST concern exactly one pupil and be either urgent or non-urgent. A
   group request is a set of per-pupil requests created together and tracked on one page.
 - **FR-002**: An urgent request MUST carry exactly one preset reason: teacher absent and session
-  cancelled; medical emergency; pupil finished their programme and must leave. There is no free-text
+  cancelled; session cancelled *(added 2026-12-22)*; medical emergency; pupil finished their programme and
+  must leave. "Session cancelled" is set only by the group request, when the cancellation is not for a
+  teacher absence (FR-054); the compose screen does not offer it. There is no free-text
   reason. An optional note (max 280 characters) MAY add where the pupil waits, with the existing hint
   «لا تكتب تفاصيل صحية أو طبية.».
 - **FR-003**: The medical-emergency reason MUST be stored and shown as «حالة صحية طارئة». Because it
@@ -299,14 +409,15 @@ In this spec "the office" means the director and administrators. 038 does not us
   on the call list from the moment the request is sent.
 - **FR-008**: At most one open urgent request per pupil.
 
-**Group request from a cancellation (004)**
+**Group request from a cancellation**
 
-- **FR-009**: The 004 cancel-session confirmation MUST offer the group request, ticked by default,
-  showing pupil count, recipient count, guardians without the app, and the pupils excluded (another
+- **FR-009** *(amended 2026-12-22)*: The cancel confirmation, from the 004 cover flow or any other place
+  (FR-047), MUST offer the group request to request handlers under the rule of FR-053, showing pupil count, recipient count, guardians without the app, and the pupils excluded (another
   session later that day, or adult per FR-012), who receive nothing.
 - **FR-010**: The group request MUST offer an optional waiting place; when empty, guardians are told
   to come to «مكتب الإدارة». It MUST show a preview of the guardian's in-app text before confirming.
-- **FR-011**: Unticking the option MUST leave the 004 cancellation unchanged and send nothing.
+- **FR-011** *(amended 2026-12-22)*: Unticking the option MUST leave the cancellation unchanged and create
+  no presence request. The cancellation notice is chosen separately (FR-055).
 - **FR-012**: An adult pupil MUST be left out of the group request automatically. A pupil is adult
   when 002's adult-learner indicator is set (002 FR-001) or when they are 18 or over on the day of the
   request, computed from the stored date of birth in the school's timezone; a pupil with no date of
@@ -381,6 +492,9 @@ In this spec "the office" means the director and administrators. 038 does not us
   | No answer after the escalation delay, or answer «اتصلوا بي» | Urgent follow-up owner, then backup | «طلبات الحضور العاجلة» (mandatory) |
   | Urgent request cancelled by the office | Saved recipients still linked | «طلبات الحضور العاجلة» (mandatory) |
   | Non-urgent request sent, or office reminder while unanswered | Saved recipients still linked | School notices (optional) |
+  | Session cancelled or restored, families' notice *(2026-12-22)* | Guardians of FR-055, or of FR-059 for a restoration | School notices (optional) |
+  | Teacher cancels their own session *(2026-12-22)* | Current director and administrators | Cover action (mandatory) |
+  | Office cancels or restores a session *(2026-12-22)* | The session's teacher, and its substitute if covered, excluding the actor | Cover action (mandatory) |
 
   These are 037's inventory rows for 038. Other answers produce no push to the office; they update
   tracking. Private replies use 037's private-messages row.
@@ -388,7 +502,7 @@ In this spec "the office" means the director and administrators. 038 does not us
   switch (037 FR-015) and its platform presentation (037 FR-016). Non-urgent pushes follow the
   school-notices preference (037 FR-018).
 - **FR-030**: Push wording follows 037 FR-017 (urgent, guardian, staff escalation and cancellation) and 037 FR-018
-  (non-urgent, «لديك تنبيه جديد من المدرسة.»): no reason, child name, note, waiting place or slot.
+  (non-urgent, «لديك تنبيه جديد من {اسم المدرسة}.»), with the school's own name in the line: no reason, child name, note, waiting place or slot.
 - **FR-031**: Lock-screen quick replies («أنا قادم/ة», «اتصلوا بي») MUST require the phone to be
   unlocked; «أنا قادم/ة» from the lock screen records "coming, no arrival time".
 
@@ -463,6 +577,98 @@ In this spec "the office" means the director and administrators. 038 does not us
 
   This replaces the escalated card and the "needs follow-up" listing as this feature's own office-home
   patterns. The Today strip and rail badge (FR-023) are on «حصص اليوم», not the office home, and stay.
+  *(2026-12-22)* FR-058 adds one more card, for a session a teacher cancelled.
+
+**Cancelling a session from anywhere** *(added 2026-12-22)*
+
+- **FR-047**: There MUST be one cancel confirmation, «إلغاء الحصة», for every session and every entry point
+  of FR-052. It names the group, day, date and time, asks for a reason, and states what families will
+  receive. Nothing is written before its confirm button. Confirming applies the cancellation at once; there
+  is no draft and no second page. The "change session" form keeps room, time and teacher, and links to this
+  confirmation in place of its own cancel option.
+- **FR-048**: The director and administrators MUST be able to cancel any session of the school, extra
+  sessions included, while its register holds no mark. After the session's end time nothing is offered to
+  families. The cover coordinator keeps only the 004 cover-desk decision.
+- **FR-049**: A teacher MUST be able to cancel a session only when they are its regular teacher, are still
+  assigned to the group on that date, it has not started and its register holds no mark. It applies at once
+  and needs no approval. A substitute, or a teacher whose session is covered by someone else, cannot cancel
+  it. Extra sessions keep 039 FR-025. Finance officers, students and guardians never see the action. These
+  rules are re-checked when the confirmation opens and when it is confirmed.
+- **FR-050**: The reason MUST be one choice from a short list: «غياب المعلّم», «ظرف في المدرسة», «عدد
+  التلاميذ غير كافٍ», or «سبب آخر» with 3 to 280 characters and the hint «لا تكتب تفاصيل صحية أو طبية.». No
+  reason is chosen in advance, except «غياب المعلّم» when a confirmed absence covers the session. For an
+  extra session the reason stays optional (039 FR-026). The reason is kept in the history and shown to the
+  direction and the session's teacher, never to families. Choosing «غياب المعلّم» records no absence; the
+  direction gets a link to record one (004).
+- **FR-051**: A cancellation always concerns one dated session. Started from a repeating slot of a published
+  weekly timetable, the confirmation asks which date, with the next session chosen, and says the weekly
+  slot is unchanged. A draft timetable offers no cancellation.
+- **FR-052**: «إلغاء الحصة» MUST be reachable from every place below, for whoever may cancel that session
+  (FR-048, FR-049), and absent for everyone else:
+
+  | Place | Who | How |
+  |---|---|---|
+  | «حصص اليوم» | Direction | Action on the row |
+  | The office home's table of today | Direction | Open the session, first action on its page |
+  | «البحث في الحصص» | Direction | Action on the row |
+  | Week of a group, a teacher or a room | Direction; the teacher for their own | Open the session, first action on its page; on wide screens also the button in the block's corner |
+  | Published weekly timetable («الجداول الأسبوعية») | Direction | Slot menu, then the date (FR-051) |
+  | «جدولي» and the teacher's Home | Teacher | Open the session, action on its page |
+  | Dated session page, before and during the session | Direction; teacher until the start | Button visible without scrolling |
+  | «مكتب التعويض» | Direction, cover coordinator | «قرار التعويض», as today |
+  | «الحصص الإضافية» | Direction; the teacher who added it | Action in the session's details |
+  | Spotlight (044) | Direction; the teacher for their own | «إلغاء حصة» with a group, teacher or date, or as an action on a group, teacher or session found |
+  | Director's MCP server (026) | Director | A tool, marked destructive (FR-063) |
+
+  On phones every list and week opens the session's page, whose first action is «إلغاء الحصة»; Spotlight, the
+  extra session's details and the change form open the confirmation directly. The weekly slot of FR-051 is on
+  the web only. A session that cannot be cancelled says why on
+  its page: already cancelled, register started, or started (for a teacher).
+- **FR-053**: Calling the guardians to collect their children MUST be offered to request handlers only, for
+  a session today that has not ended. It is ticked when the session has started or starts within 60 minutes,
+  and unticked otherwise. The 60 minutes are the same for every school. This rule also applies in the 004
+  cover flow.
+- **FR-054**: The group request from any cancellation follows FR-008, FR-010, FR-012 and FR-021 to FR-027.
+  Its reason is "teacher absent" when the cancellation reason is «غياب المعلّم», and "session cancelled"
+  «أُلغيت الحصة» otherwise, so guardians are never told a teacher is absent when that is not the reason.
+- **FR-055**: The confirmation MUST offer a cancellation notice to families, ticked by default, for a
+  session that has not ended, to whoever cancels, teacher included. It goes to every guardian with an active
+  link to a pupil in the group on that date, once per guardian, as an automatic non-urgent 005 notice in
+  «رسائل المدرسة». A guardian who receives the group request for the same cancellation does not also get the
+  notice, unless another of their children in the group was left out of the request. An extra session keeps
+  039's own follow-up notice, which has no switch (039 FR-030, FR-032).
+- **FR-056**: The notice MUST state the group, day, date and time and that the session is cancelled, and link
+  to the child's week. It contains no reason, teacher name or pupil name.
+  Its push is 037's generic school-notices line.
+- **FR-057**: After a cancellation, a request handler MUST be able to call the guardians from the cancelled
+  session's page and its «حصص اليوم» row until the session's end time, if no group request was sent for it.
+- **FR-058**: When a teacher cancels a session, the direction MUST get a push at once and a card in
+  «يحتاج انتباهك»: group and time as title, the teacher and the reason as status line. For a session today
+  under the 60-minute rule of FR-053 the card is urgent and its action is «اطلب حضور الأولياء»; otherwise the
+  action is «عرض الحصة». The card leaves when guardians are called, when a member of the direction opens the
+  session, or when the session's end time passes. When pupils may be at school, the teacher's confirmation
+  says that the office will be alerted to call the guardians.
+- **FR-059**: The direction MUST be able to restore a session cancelled by the office or by a teacher until
+  its start time, as today for office cancellations, if its room, teacher and group are still free. Everyone
+  who was sent the cancellation notice, and the teacher concerned, is told it takes place again. An open
+  group request is not withdrawn automatically; the office is prompted to cancel it.
+- **FR-060**: Cancelling a session with a confirmed absence that is still undecided MUST record the 004 cover
+  decision in the same step, from every entry point, so that the cover desk and the timetable agree. If a
+  substitute was assigned, the assignment ends under 004 and the substitute is told.
+- **FR-061**: Every cancellation and restoration MUST be a new history record with actor, time, reason and
+  channel. Confirming twice records one cancellation and tells each family once. If the session changed after
+  the confirmation opened, nothing is written and the current state is shown.
+- **FR-062**: The cancellation, its cover decision and the group request are saved together or not at all.
+  The families' notice and every push are sent afterwards in small repeatable steps (FR-045), and none of them
+  can undo the cancellation.
+- **FR-063**: Web, Android and iPhone MUST ship the confirmation, the entry points and the teacher's flow in
+  the same change (FR-037). The director's MCP server gains cancel (destructive), restore and call the
+  guardians after a cancellation (state-changing), with the same checks. Its preview returns the counts and
+  what families will receive before anything is written.
+- **FR-064**: Access tests MUST prove that a teacher cannot cancel a colleague's session, a covered one, one
+  that has started or one of another school, by page, API or Spotlight; that a finance officer, student or
+  guardian cannot cancel any; and that a teacher cannot send a group request. The demo school MUST include a
+  session cancelled by a teacher with its card and notice, and every new message goes to the demo mailbox.
 
 ### Key Entities *(include if feature involves data)*
 
@@ -478,14 +684,16 @@ In this spec "the office" means the director and administrators. 038 does not us
 - **Request event**: the history entry for each send, delivery, open, answer, call, escalation,
   hand-over and cancellation.
 - **School setting**: escalation delay (5–30 minutes, default 10).
+- **Session cancellation** *(2026-12-22)*: one dated session, who cancelled it and from where, the reason,
+  whether families were told, and the group request if one was sent. A restoration is a new record.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
 - **SC-001**: The office sends an urgent request for one pupil in under 30 seconds from the pupil page.
-- **SC-002**: Cancelling a session and asking its guardians to come takes one extra confirmation, no
-  more than the 004 cancel flow alone.
+- **SC-002** *(amended 2026-12-22)*: Cancelling a session and asking its guardians to come takes one
+  confirmation, whatever the entry point.
 - **SC-003**: Within 10 minutes of an urgent request, every recipient guardian has either answered or
   is on the follow-up owner's call list; no unanswered urgent request goes without an alert.
 - **SC-004**: A guardian answers an urgent request in two taps from the push.
@@ -500,6 +708,12 @@ In this spec "the office" means the director and administrators. 038 does not us
   edited in place.
 - **SC-008**: The feature works for the second fixture school with different days, palette and
   escalation delay.
+- **SC-009** *(2026-12-22)*: From any place in FR-052 that shows a dated session, the confirmation opens in
+  at most two taps, and the session is cancelled in at most two more (reason, confirm).
+- **SC-010** *(2026-12-22)*: In a trial with at least five members of the direction and teachers, each finds
+  how to cancel a given session without help within 15 seconds.
+- **SC-011** *(2026-12-22)*: In every cancellation test, no guardian gets both the notice and the request for
+  the same child, none gets either twice, and no message to a family contains a reason written by staff.
 
 ## Assumptions
 
@@ -521,6 +735,12 @@ In this spec "the office" means the director and administrators. 038 does not us
   then a teacher tells the office in person or by phone.
 - Stale mockup copy to replace during planning (FR-020): the cancel confirmation says the request
   «يظهر في صندوق رسائلهم» and the compose screen says «إشعار فوري + صندوق الرسائل».
+- *(2026-12-22)* Out of scope: cancelling several sessions at once (a holiday or closure in the calendar
+  covers a whole day), ending a repeating slot (the timetable editor does it), and proposing a replacement
+  date (add an extra session, 039).
+- *(2026-12-22)* A cancellation by a teacher changes no pay and records no absence (004 FR-003, 007).
+- *(2026-12-22)* This amends 003 (FR-014, FR-021), 004 (FR-005, FR-010), 037 (inventory, FR-024) and 044
+  (FR-005); each carries a dated note. 039 is unchanged.
 - The shared `.seg` segmented control still fills the selected segment with ink; fixing it is a
   design-system change outside 038 (009/012).
 

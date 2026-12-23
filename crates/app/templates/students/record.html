@@ -15,13 +15,13 @@
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% for w in warnings %}{{ fb::banner("warning", w) }}{% endfor %}
-<div class="cluster">
-  {{ portrait::avatar(title, photo) }}
+<div class="student-head">
+  {% if photo_edit %}{{ portrait::editable(tr, title, photo_action, photo) }}{% else %}{{ portrait::avatar(title, photo) }}{% endif %}
   {% include "students/_record_header.html" %}
 </div>
+{% if let Some(p) = guardians.presence %}{% include "presence/_record_band.html" %}{% endif %}
 {{ nav::tabs(tabs_label, tabs, "record-panel") }}
 <div id="record-panel" role="tabpanel" class="stack">
   {% if tab == "guardians" %}{% include "students/_tab_guardians.html" %}{% else if tab == "groups" %}{% include "students/_tab_groups.html" %}{% else if tab == "history" %}{% include "students/_tab_history.html" %}{% else if tab == "behaviour" %}{% include "behaviour/_student_tab.html" %}{% else %}{% include "students/_tab_overview.html" %}{% endif %}
 </div>
-{% if photo_edit %}{{ portrait::editor(tr, photo_action, photo) }}{% endif %}
 {% endblock %}

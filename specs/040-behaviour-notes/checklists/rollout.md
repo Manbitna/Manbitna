@@ -22,7 +22,7 @@ before real school data reaches the feature. Merging does not wait for them; the
 - [ ] **SC-001**: a teacher writes and sends a one-motive note from the register in under 20 seconds on
   a low-end physical Android phone and on the oldest supported iPhone, with 200 % text.
 - [ ] **Real push delivery** (FR-035, 037 FR-019, FR-021): FCM and APNs show only the school name and
-  «لديك تنبيه جديد من المدرسة.» on the lock screen; the push opens the note in one tap (SC-005).
+  «لديك تنبيه جديد من {اسم المدرسة}.» on the lock screen; the push opens the note in one tap (SC-005).
 - [ ] **Staff pushes** on real phones: a note to the direction, a direction acknowledgement and
   staff-thread messages reach the right phones through the staff-alert carrier, never the actor, and
   open the note.

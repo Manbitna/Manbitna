@@ -122,6 +122,7 @@ async fn today_page(auth: Auth, State(config): State<Config>, Extension(db): Ext
         for r in rows.iter_mut() {
             if let Some((label, _)) = uuid::Uuid::parse_str(&r.id).ok().and_then(|id| p.by_session.get(&id)) {
                 r.notes.push(label.clone());
+                r.call_href.clear();
             }
         }
     }

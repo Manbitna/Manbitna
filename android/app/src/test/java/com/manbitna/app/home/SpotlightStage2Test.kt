@@ -57,7 +57,7 @@ class SpotlightStage2Test {
             SchoolRoute(SchoolPage.SubjectWeek, "5a1c0000-0000-4000-8000-000000000002", "student", "2026-12-23"),
             first("spotlight-dated-timetable.json"),
         )
-        assertEquals(SchoolRoute(SchoolPage.Changes, "5e550000-0000-4000-8000-000000000003", date = "2026-12-23"), first("spotlight-lesson-change.json"))
+        assertEquals(SchoolRoute(SchoolPage.SessionCancellation, "5e550000-0000-4000-8000-000000000003", date = "2026-12-23"), first("spotlight-lesson-change.json"))
         val cover = fixture("spotlight-cover-and-absence.json").rows.map { requireNotNull(spotlightRoute(requireNotNull(it.target))) }
         assertEquals(
             listOf(

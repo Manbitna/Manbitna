@@ -404,7 +404,9 @@ async fn cancel_pushes_and_history_cannot_be_rewritten() {
 /// default waiting place, handlers only, and a 40-pupil group in a fixed number of statements.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn group_request_of_a_cancelled_session() {
-    let Some(db) = attendance::start().await else { return };
+    let Some(db) = attendance::start().await else {
+        return;
+    };
     let (sidr, _) = attendance::seed_both_schools(&db.owner).await;
     let r = sidr.rows;
     let pupils = attendance::enrol_pupils(&db.owner, r.school, r.group, r.created_by, 40).await;
@@ -425,7 +427,7 @@ async fn group_request_of_a_cancelled_session() {
     let included = preview.iter().filter(|p| p.excluded.is_none()).count();
     assert!(included >= 38);
     let started = std::time::Instant::now();
-    let sent = presence::group_send(&req, r.session, None, "طلب حضور عاجل", new_id()).await.unwrap().expect("a group");
+    let sent = presence::group_send(&req, r.session, domain::presence::Reason::TeacherAbsent, None, "طلب حضور عاجل", new_id()).await.unwrap().expect("a group");
     let elapsed = started.elapsed();
     req.commit().await.unwrap();
     assert_eq!(sent.requests.len(), included, "one request per included pupil");

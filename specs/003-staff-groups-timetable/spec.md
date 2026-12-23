@@ -277,6 +277,9 @@ correct sessions for today and this week, including a one-off room change.
   *(Amended 2026-12-20, 039 FR-015.)* An extra one-off session added by a teacher, or applied at once by
   the office, goes live without a draft; the office keeps the option to save one as a draft. For an extra
   session the reason is optional when adding, editing or cancelling (039 FR-004, FR-026).
+  *(Amended 2026-12-22, 038 FR-047, FR-050.)* Cancelling a session is no longer one kind of change in the
+  change form: it has its own confirmation, applies at once without a draft, and takes a reason from a
+  short list.
 - **FR-015**: Cancelled sessions MUST be excluded from expected attendance.
 - **FR-016**: Edits MUST preserve previously taught sessions and submitted registers unchanged.
 - **FR-017**: All times MUST be entered and displayed in the school's timezone.
@@ -297,6 +300,8 @@ correct sessions for today and this week, including a one-off room change.
     group she is assigned to on the session's date, with herself as its teacher, and edit or cancel an
     extra session she added while she is still its teacher and assigned to the group, until its start time
     and as long as its register holds no mark; she is told a room is taken without learning who holds it;
+  - *(amended 2026-12-22, 038 FR-049)* a teacher may cancel a session she is the regular teacher of, before it
+    starts and while its register holds no mark; restoring it is the office's;
   - a teacher sees the roster (names only) of a group only while assigned to it, their own sessions, and
     their own staff record, never a colleague's record or phone number;
   - a student or guardian sees only published sessions of the student's own groups (guardians through an

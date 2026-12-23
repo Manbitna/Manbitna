@@ -53,5 +53,6 @@ internal fun framedPageTitle(route: SchoolRoute): Int = when (route.page) {
     SchoolPage.PresenceRequest -> R.string.presence_app_title
     SchoolPage.PresenceGroup -> R.string.presence_app_tracking_title
     SchoolPage.PresenceCompose -> R.string.presence_app_compose_title
+    SchoolPage.SessionCancellation -> R.string.session_cancel_action
     else -> R.string.home_title
 }

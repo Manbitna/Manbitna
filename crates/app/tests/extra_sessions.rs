@@ -273,7 +273,13 @@ async fn a_teacher_adds_an_extra_session_and_the_direction_reviews_it() {
     let office_edit = site.get(&format!("/s/sidr/director/office/extra-sessions/{id}/edit"), &director).await;
     assert_eq!(office_edit.status, StatusCode::OK, "{}", office_edit.body);
     assert!(office_edit.body.contains(r#"data-testid="extra-teacher-picker""#));
-    let cancelled = site.post(&format!("/s/sidr/director/office/extra-sessions/{id}/cancel"), &director, &[("reason", "")]).await;
+    // It goes through 038's one confirmation, where an extra session needs no reason.
+    let confirm = format!("/s/sidr/director/sessions/{id}/cancel");
+    assert!(office_edit.body.contains(&confirm));
+    let page = site.get(&confirm, &director).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    let hidden = |name: &str| page.body.split(&format!(r#"name="{name}" value=""#)).nth(1).unwrap().split('"').next().unwrap().to_string();
+    let cancelled = site.post(&confirm, &director, &[("cancellation_id", &hidden("cancellation_id")), ("revision", &hidden("revision"))]).await;
     assert_eq!(cancelled.status, StatusCode::SEE_OTHER, "{}", cancelled.body);
     let list = site.get("/s/sidr/director/office/extra-sessions?period=all&filter=cancelled", &director).await;
     assert!(list.body.contains(&format!(r#"data-session="{id}""#)) && list.body.contains(r#"data-state="cancelled""#));

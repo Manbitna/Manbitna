@@ -3132,6 +3132,7 @@ groups-field-active-until = أول يوم بعد انتهاء نشاط المج�
 groups-error-activity-period = اختر فترة ضمن السنة الدراسية يكون تاريخ بدايتها قبل تاريخ انتهائها.
 calendar-error-year-excludes-groups = ستقع بعض المجموعات خارج التواريخ الجديدة للسنة الدراسية.
 profile-photo-optional = الصورة الشخصية (اختيارية)
+profile-photo-change = تغيير الصورة
 profile-photo-save = حفظ الصورة
 profile-photo-remove = إزالة الصورة
 profile-photo-invalid = تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.
@@ -4100,10 +4101,10 @@ notification-category-required = ضروري
 notification-category-urgent-presence-requests = طلبات الحضور العاجلة
 notification-category-teacher-notes = ملاحظات المعلّمين
 notification-category-extra-sessions = الحصص الإضافية
-push-urgent-request = طلب عاجل: نرجو حضوركم إلى المدرسة
+push-urgent-request = طلب عاجل: نرجو حضوركم إلى { $school }
 push-urgent-cancelled = أُلغي الطلب العاجل، لا حاجة للحضور.
 push-urgent-escalation = طلب حضور عاجل يحتاج متابعتك.
-push-neutral = لديك تنبيه جديد من المدرسة.
+push-neutral = لديك تنبيه جديد من { $school }.
 ## 037 T051: optional alerts switch
 inbox-push-optional-off = إيقاف التنبيهات الاختيارية
 inbox-push-optional-off-hint = تبقى التنبيهات الضرورية مفعّلة، ومنها طلبات الحضور العاجلة.
@@ -4617,7 +4618,7 @@ behaviour-compose-recipients = { $count ->
        *[other] { $count } وليّ أمر
     }
 behaviour-compose-no-recipient = لا يصل هذا التلميذ إلى أي وليّ أمر؛ ستصل الملاحظة إلى الإدارة فقط إن اخترتها.
-behaviour-compose-push-line = يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من المدرسة.»
+behaviour-compose-push-line = يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من (اسم المدرسة).»
 behaviour-compose-next = التالي
 behaviour-compose-back = رجوع
 behaviour-compose-send = إرسال
@@ -4958,3 +4959,68 @@ pdf-signature = التوقيع
 pdf-filtered = المحدد
 pdf-truncated = القائمة طويلة: طُبع أول { $count }.
 pdf-cards-batch = دفعة البطاقات
+
+# 038 amendment 2026-12-22: cancelling a session from anywhere (FR-047 to FR-062).
+presence-reason-session-cancelled = أُلغيت الحصة
+session-cancel-reason-teacher = ألغاها المعلّم.
+session-cancel-action = إلغاء الحصة
+session-cancel-lead = تُلغى هذه الحصة وحدها ولا يتغيّر الجدول الأسبوعي. لا يُحفظ شيء قبل التأكيد.
+session-cancel-why = سبب الإلغاء
+session-cancel-why-optional = سبب الإلغاء (اختياري)
+session-cancel-why-teacher-absence = غياب المعلّم
+session-cancel-why-school = ظرف في المدرسة
+session-cancel-why-few = عدد التلاميذ غير كافٍ
+session-cancel-why-other = سبب آخر
+session-cancel-why-text = اكتب السبب
+session-cancel-why-hint = لا تكتب تفاصيل صحية أو طبية. تقرؤه الإدارة والمعلّم فقط.
+session-cancel-notify = أبلِغ أولياء التلاميذ بالإلغاء
+session-cancel-notify-count =
+    { $count ->
+        [zero] لا يوجد ولي مرتبط بتلاميذ هذه المجموعة.
+        [one] يصل الإشعار إلى ولي واحد.
+        [two] يصل الإشعار إلى وليّين.
+        [few] يصل الإشعار إلى { $count } أولياء.
+        [many] يصل الإشعار إلى { $count } وليًّا.
+       *[other] يصل الإشعار إلى { $count } ولي.
+    }
+session-cancel-notify-once = من يصله طلب الحضور لا يصله هذا الإشعار.
+session-cancel-extra-note = يصل إشعار الإلغاء تلقائيًا إلى من أُبلغوا بهذه الحصة الإضافية.
+session-cancel-ended-note = انتهى وقت الحصة، فلا يُرسل شيء إلى الأولياء.
+session-cancel-office-alert = قد يكون بعض التلاميذ في المدرسة الآن. ستُنبَّه الإدارة فورًا لتطلب حضور الأولياء.
+session-cancel-office-told = تُبلَّغ الإدارة بالإلغاء.
+session-cancel-confirm = تأكيد إلغاء الحصة
+session-cancel-open = فتح الحصة
+session-cancel-reason-required = اختر سبب الإلغاء.
+session-cancel-reason-text = اكتب السبب في 3 إلى 280 حرفًا.
+session-cancel-refused-forbidden = لا يمكنك إلغاء هذه الحصة. يلغي المعلّم حصصه هو فقط، وتلغي الإدارة أي حصة.
+session-cancel-refused-call = الإدارة وحدها تطلب حضور الأولياء.
+session-cancel-refused-cancelled = هذه الحصة ملغاة من قبل.
+session-cancel-refused-marks = لا يمكن إلغاء الحصة لأن في سجلها علامات حضور.
+session-cancel-refused-started = بدأت الحصة. اتصل بالإدارة.
+session-cancel-refused-closed = لا يمكن تغيير هذه الحصة.
+session-cancel-refused-changed = تغيّرت هذه الحصة بعد فتح الصفحة. راجع التفاصيل ثم أكّد من جديد.
+session-cancel-done = أُلغيت الحصة.
+session-cancel-record-absence = تسجيل غياب المعلّم
+session-cancel-call = اطلب حضور الأولياء
+session-cancel-call-lead = يصل طلب الحضور إلى أولياء التلاميذ القاصرين في هذه المجموعة لاستلام أبنائهم.
+session-cancel-call-send = إرسال الطلب
+session-cancel-call-none = لا يوجد تلميذ يحتاج إلى طلب حضور.
+session-cancel-call-closed = لا يمكن طلب حضور الأولياء لهذه الحصة الآن.
+session-restore-action = إعادة الحصة
+session-restore-body = تعود الحصة إلى موعدها، ويُبلَّغ المعلّم وكل من وصله إشعار الإلغاء.
+session-restore-open-request = طلب حضور الأولياء لا يزال مفتوحًا. ألغِه إن لم يعد لازمًا.
+session-restore-done = عادت الحصة إلى موعدها.
+session-restore-clash = لا يمكن إعادة الحصة: القاعة أو المعلّم أو المجموعة مشغول في هذا الوقت.
+session-cancel-slot-title = إلغاء حصة من الجدول الأسبوعي
+session-cancel-slot-lead = اختر تاريخ الحصة التي تُلغى. تبقى الحصة الأسبوعية كما هي في بقية الأسابيع.
+session-cancel-slot-none = لا توجد حصة قادمة لهذا الموعد.
+session-cancel-slot-continue = متابعة
+session-cancel-notice-title = أُلغيت حصة «{ $group }»
+session-cancel-notice-body = أُلغيت حصة يوم { $day } { $date } من { $start } إلى { $to }.
+session-cancel-notice-week = تجد بقية الحصص في جدول الأسبوع.
+session-cancel-notice-restored-title = تُعقد حصة «{ $group }» في موعدها
+session-cancel-notice-restored-body = تُعقد حصة يوم { $day } { $date } من { $start } إلى { $to } في موعدها بعد إشعار إلغائها.
+session-cancel-card-word = حصة ملغاة
+session-cancel-card-status = ألغاها { $teacher } · { $reason }
+session-cancel-card-view = عرض الحصة
+session-restore-open-request-action = فتح الطلب

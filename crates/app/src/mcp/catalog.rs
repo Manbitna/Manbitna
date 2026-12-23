@@ -1761,6 +1761,39 @@ pub const TOOLS: &[ToolDef] = &[
         true,
         "Cancel an open presence request with a required reason; guardians of an urgent request are told it is cancelled."
     ),
+    // 038 FR-063: cancelling a dated session. `…/cancellation/seen` is left out: it only clears the
+    // home's card for whoever opened the session on a screen.
+    read_tool!(
+        "session_cancel_preview",
+        "/sessions/{sessionId}/cancellation",
+        ["sessionId"],
+        [],
+        "Before cancelling a dated session: whether it can be cancelled and why not, its `revision`, whether a reason is required, the families' notice with its number of guardians, and the pupils whose guardians could be asked to collect them. Writes nothing."
+    ),
+    write_tool!(
+        "session_cancel",
+        Post,
+        "/sessions/{sessionId}/cancellation",
+        ["sessionId"],
+        true,
+        "Cancel one dated session at once. Call `session_cancel_preview` first and pass its `revision`, a new UUID as `cancellationId`, `reason` (teacherAbsence, schoolCircumstance, tooFewPupils, or other with `reasonText`), `notifyFamilies` and `callGuardians` (asks guardians to collect their children now), optional `waitingPlace`. Families cannot un-receive a message; repeating a cancellationId writes nothing more."
+    ),
+    write_tool!(
+        "session_restore",
+        Post,
+        "/sessions/{sessionId}/restoration",
+        ["sessionId"],
+        false,
+        "Restore a cancelled session before its start time; the guardians told of the cancellation are told it takes place."
+    ),
+    write_tool!(
+        "session_call_guardians",
+        Post,
+        "/sessions/{sessionId}/presence-group",
+        ["sessionId"],
+        false,
+        "Ask the guardians to collect their children after a session was cancelled, until its end time: optional `waitingPlace`. Returns the group request to follow with `presence_group_get`."
+    ),
     // -------------------------------------------------------------------------
     // 040 behaviour notes (040 FR-038; contracts/mcp-tools.md)
     //

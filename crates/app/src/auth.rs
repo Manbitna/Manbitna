@@ -151,6 +151,9 @@ pub struct Auth {
     /// The raw `ret` query value (027 FR-007), up to 512 bytes: where a dated page returns to. Read it
     /// through [`Auth::return_to`], which checks it.
     pub ret: Option<String>,
+    /// The search, filters and page of the list a form was sent from (013 FR-036), for the refusals that show
+    /// that list again; empty for a read.
+    pub filters: HashMap<String, String>,
     /// From `Accept-Language`, for errors raised before the actor (and so the person's language)
     /// is known.
     pub translator: Translator,
@@ -225,6 +228,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
             surface: problem_surface,
             path,
             ret,
+            filters: crate::http::page_filters(&parts.method, &parts.uri, &parts.headers),
             translator,
             facts: parts.extensions.get::<crate::obs::RequestFacts>().cloned(),
         })

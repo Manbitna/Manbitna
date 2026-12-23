@@ -100,7 +100,8 @@ struct SchoolNavigationTests {
         // + PresenceRequest, PresenceGroup, PresenceCompose (038).
         // + BehaviourNotes, MyBehaviourNotes (040 behaviour notes).
         // + NotificationCenter (041).
-        #expect(SchoolPage.allCases.count == 83)
+        // + SessionCancellation (038).
+        #expect(SchoolPage.allCases.count == 84)
     }
 
     /// 028 T015: back from a dated register returns to the screen it came from, after a process restart too.

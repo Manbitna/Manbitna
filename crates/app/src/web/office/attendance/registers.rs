@@ -152,6 +152,8 @@ struct OfficeRegisterPage {
     /// The late context next to an open scanner after the class ended (028 FR-027).
     scan_late: String,
     change_href: String,
+    /// 038: cancel, call the guardians, restore.
+    actions: crate::web::session_cancel::SessionActions,
     words: crate::ui::AttendanceWords,
     correction: CorrectionFeedback,
     corrected_id: String,
@@ -198,20 +200,29 @@ struct SessionStatePage {
     back_href: String,
     back_label: String,
     cancelled: bool,
-    notice: Option<String>,
+    notice: Option<(&'static str, String)>,
     cancel_text: String,
     teacher_name: String,
     room_name: String,
     scan_note: String,
     change_href: String,
+    actions: crate::web::session_cancel::SessionActions,
 }
 
 /// The page of a cancelled or not yet open session: the same facts as the register, no attendance actions
-/// (feature 027 FR-008).
-async fn render_unavailable(req: &db::context::Request<'_>, auth: &Auth, session_id: Uuid, cancelled: bool, now: chrono::DateTime<chrono::Utc>, notice: Option<String>) -> Result<Response, Problem> {
+/// (feature 027 FR-008). A teacher of the session reads it too, with what they may do (038 FR-052).
+pub(crate) async fn render_unavailable(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+    session_id: Uuid,
+    cancelled: bool,
+    now: chrono::DateTime<chrono::Utc>,
+    notice: Option<(&'static str, String)>,
+) -> Result<Response, Problem> {
     let internal = |e: db::Error| auth.internal(e);
     let v = db::timetable::reads::office_session(&req.tx, session_id).await.map_err(internal)?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let state = db::sessions::state(&req.tx, session_id, false).await.map_err(internal)?;
+    let state = db::session_cancel::view(req, session_id).await.map_err(internal)?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let office = req.actor.role.is_office();
     let scan = db::check_in::session_scan(req, session_id, now).await.map_err(internal)?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
@@ -228,17 +239,21 @@ async fn render_unavailable(req: &db::context::Request<'_>, auth: &Auth, session
     };
     let back_href = match &ret {
         Some(r) => format!("{}#row-{session_id}", r.href),
-        None => format!("{root}/registers/outstanding"),
+        None if office => format!("{root}/registers/outstanding"),
+        None => format!("{root}/schedule"),
     };
     let reason = match v.cancel_reason.as_deref() {
         Some("holiday" | "closure") => v.holiday_label.clone().unwrap_or_default(),
         Some(r) => tr.t(&format!("session-cancel-reason-{r}")),
         None => String::new(),
     };
-    let cancel_text = [reason, v.cancel_note.clone().unwrap_or_default()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
-    let scan_note = scan.filter(|_| !cancelled).map(|sc| tr.t_args("session-scan-opens", &i18n::Args::new().str("time", fmt.time(sc.opens_at)))).unwrap_or_default();
+    // The reason is for the direction and the session's own teacher (038 FR-050).
+    let note = v.cancel_note.clone().filter(|_| office || state.facts.own);
+    let cancel_text = [reason, note.unwrap_or_default()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
+    let scan_note =
+        scan.filter(|_| !cancelled).map(|sc| tr.t_args("session-scan-opens", &i18n::Args::new().str("time", fmt.time(sc.opens_at)))).unwrap_or_default();
     let change_base = format!("{root}/office/sessions/{session_id}/change");
-    let change_href = if state.as_ref().is_some_and(|s| s.editable()) {
+    let change_href = if office && state.facts.editable {
         match auth.return_to(slug) {
             Some(r) => crate::page::with_return(&change_base, &r.href),
             None => change_base,
@@ -262,6 +277,7 @@ async fn render_unavailable(req: &db::context::Request<'_>, auth: &Auth, session
         room_name: v.room_name.unwrap_or_else(|| tr.t("session-no-room")),
         scan_note,
         change_href,
+        actions: crate::web::session_cancel::actions(auth, req, tr, &state),
     };
     Ok(crate::web::no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -301,8 +317,18 @@ async fn show_register(
     let view = match registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now).await {
         Ok(view) => view,
         // A cancelled or not yet open session still has its page: facts, reason and the way to manage it.
-        Err(registers::Refusal::SessionCancelled) => return render_unavailable(&req, &auth, session_id, true, now, query.get("notice").map(|k| crate::page::translator_for_actor(&req.actor).t(k))).await,
-        Err(registers::Refusal::SessionInFuture) => return render_unavailable(&req, &auth, session_id, false, now, query.get("notice").map(|k| crate::page::translator_for_actor(&req.actor).t(k))).await,
+        Err(r @ (registers::Refusal::SessionCancelled | registers::Refusal::SessionInFuture)) => {
+            let cancelled = matches!(r, registers::Refusal::SessionCancelled);
+            let tr = crate::page::translator_for_actor(&req.actor);
+            let notice = crate::web::session_cancel::notice(tr, &query).or_else(|| query.get("notice").map(|k| ("success", tr.t(k))));
+            let page = render_unavailable(&req, &auth, session_id, cancelled, now, notice).await?;
+            if cancelled {
+                // 038 FR-058: the direction has seen the cancellation; its card leaves.
+                db::session_cancel::mark_seen(&req, session_id).await.map_err(|e| auth.internal(e))?;
+                req.commit().await.map_err(|e| auth.internal(e))?;
+            }
+            return Ok(page);
+        }
         Err(r) => return Err(map_register_refusal(r, &auth)),
     };
     let tr = crate::page::translator_for_actor(&req.actor);
@@ -335,7 +361,7 @@ pub(crate) async fn render_register_page(
     let session_id = view.session.id;
     let hist = registers::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
     let origins = db::check_in::register_origins(req, session_id).await.map_err(|e| auth.internal(e))?;
-    let session_state = db::sessions::state(&req.tx, session_id, false).await.map_err(|e| auth.internal(e))?;
+    let session_state = db::session_cancel::view(req, session_id).await.map_err(|e| auth.internal(e))?;
     let scan = db::check_in::session_scan(req, session_id, view.server_time).await.map_err(|e| auth.internal(e))?;
 
     let tr = crate::page::translator_for_actor(&req.actor);
@@ -480,7 +506,8 @@ pub(crate) async fn render_register_page(
     };
     let here = auth.return_to(slug).map(|r| r.href);
     let change_base = format!("{root}/office/sessions/{session_id}/change");
-    let change_href = if session_state.as_ref().is_some_and(|s| s.editable()) {
+    let actions = session_state.as_ref().map(|v| crate::web::session_cancel::actions(auth, req, tr, v)).unwrap_or_default();
+    let change_href = if session_state.as_ref().is_some_and(|s| s.facts.editable) {
         match &here {
             Some(h) => crate::page::with_return(&change_base, h),
             None => change_base,
@@ -536,6 +563,7 @@ pub(crate) async fn render_register_page(
         scan_note,
         scan_late,
         change_href,
+        actions,
         words,
         correction: correction.unwrap_or_default(),
         corrected_id,

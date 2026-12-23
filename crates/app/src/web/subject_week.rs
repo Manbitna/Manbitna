@@ -116,6 +116,7 @@ pub struct GroupLesson {
     pub teacher: String,
     pub teacher_href: Option<String>,
     pub href: String,
+    pub cancel_href: String,
     pub cancelled: bool,
     pub marks: Vec<String>,
 }
@@ -222,7 +223,12 @@ impl LinkSet {
         } else {
             String::new()
         };
-        CellLinks { primary, subjects: Some(links), overlap: false }
+        CellLinks {
+            primary,
+            subjects: Some(links),
+            cancel: if self.office { schedule::cancel_link(v, &self.root, ret) } else { String::new() },
+            ..CellLinks::default()
+        }
     }
 }
 
@@ -348,6 +354,7 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut q
                     teacher: v.teacher_name.clone().unwrap_or_default(),
                     teacher_href: link_of(cell.subjects.as_ref().map(|l| &l.teacher)),
                     href: cell.primary,
+                    cancel_href: cell.cancel,
                     cancelled: v.status == "cancelled",
                     marks: {
                         let mut marks: Vec<String> = crate::schedule::session_marks(v).iter().map(|m| tr.t(m.key())).collect();

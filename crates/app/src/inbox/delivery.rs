@@ -431,11 +431,14 @@ async fn deliver(
         "/inbox/open/{}",
         locator(target.membership_id, target.recipient_id)
     );
-    let prompt = tr.t(if target.feature {
-        "notification-school-alert"
-    } else {
-        domain::notifications::prompt_key(target.event.as_deref())
-    });
+    let prompt = tr.t_args(
+        if target.feature {
+            "notification-school-alert"
+        } else {
+            domain::notifications::prompt_key(target.event.as_deref())
+        },
+        &i18n::Args::new().str("school", target.school.clone()),
+    );
     let email = if target.kind.is_none() {
         #[cfg(not(feature = "demo"))]
         {
@@ -677,6 +680,7 @@ pub fn link_auth(
             translator,
             path: parts.uri.path().to_string(),
             ret: None,
+            filters: Default::default(),
             facts: parts.extensions.get::<crate::obs::RequestFacts>().cloned(),
         },
         recipient,

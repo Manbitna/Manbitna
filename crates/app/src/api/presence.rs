@@ -108,7 +108,11 @@ pub async fn detail_json(req: &db::context::Request<'_>, id: Uuid, viewer: Viewe
 }
 
 /// openapi `GroupPreview`.
-pub fn group_preview_json(tr: Translator, pupils: &[presence::GroupPupil]) -> Value {
+pub fn group_preview_json(
+    tr: Translator,
+    pupils: &[presence::GroupPupil],
+    why: domain::presence::Reason,
+) -> Value {
     let included: Vec<_> = pupils.iter().filter(|p| p.excluded.is_none()).collect();
     json!({
         "pupilCount": included.len(),
@@ -117,7 +121,7 @@ pub fn group_preview_json(tr: Translator, pupils: &[presence::GroupPupil]) -> Va
         "excluded": pupils.iter().filter_map(|p| p.excluded.map(|e| json!({
             "studentId": p.student_id, "name": p.name, "cause": e.json(), "causeLabel": tr.t(e.label_key()),
         }))).collect::<Vec<_>>(),
-        "messagePreview": words::group_message(tr, None),
+        "messagePreview": words::group_message(tr, why, None),
     })
 }
 
@@ -263,13 +267,14 @@ async fn recipients(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = translator_for_actor(&req.actor);
+    let school = crate::page::display_name_for(tr.lang, Some(&req.actor.school.name_ar), req.actor.school.name_latin.as_deref());
     let r = presence::recipients(&req, student).await.map_err(|r| problem(&auth, r))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &recipients_json(tr, &r, urgent)))
+    Ok(reply(StatusCode::OK, &recipients_json(tr, &r, urgent, &school)))
 }
 
 /// openapi `RecipientPreviewPage`.
-pub fn recipients_json(tr: Translator, r: &presence::Recipients, urgent: bool) -> Value {
+pub fn recipients_json(tr: Translator, r: &presence::Recipients, urgent: bool, school: &str) -> Value {
     let first = r.guardians.iter().map(|g| g.priority).min().unwrap_or(1);
     json!({
         "studentName": r.student_name,
@@ -280,7 +285,7 @@ pub fn recipients_json(tr: Translator, r: &presence::Recipients, urgent: bool) -
         })).collect::<Vec<_>>(),
         "escalationMinutes": r.escalation_minutes,
         "openUrgentRequestId": r.open_urgent,
-        "pushPreview": tr.t(if urgent { "push-urgent-request" } else { "push-neutral" }),
+        "pushPreview": tr.t_args(if urgent { "push-urgent-request" } else { "push-neutral" }, &i18n::Args::new().str("school", school)),
     })
 }
 
@@ -291,7 +296,10 @@ async fn group_preview(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<H
     let tr = translator_for_actor(&req.actor);
     let pupils = presence::group_preview(&req, session).await.map_err(|r| problem(&auth, r))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &group_preview_json(tr, &pupils)))
+    Ok(reply(
+        StatusCode::OK,
+        &group_preview_json(tr, &pupils, domain::presence::Reason::TeacherAbsent),
+    ))
 }
 
 async fn list(

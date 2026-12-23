@@ -85,7 +85,8 @@ enum StaffPages: PageArea {
             let from = route.date ?? SchedDates.iso(SchedDates.today(zone: school.school.timezone))
             let to = SchedDates.addingDays(7, to: from) ?? from
             return AnyView(ChangesView(
-                model: ChangesModel(service: service), from: from, to: to, initialSessionId: route.id, monthNames: monthNames
+                model: ChangesModel(service: service), from: from, to: to, initialSessionId: route.id, monthNames: monthNames,
+                onCancelSession: { open(SchoolRoute(.SessionCancellation, id: $0)) }
             ))
         case .SubjectWeek:
             guard let id = route.id, let kind = SubjectKind(rawValue: route.relatedId ?? "") else { return nil }

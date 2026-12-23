@@ -190,11 +190,31 @@
   document.addEventListener("htmx:sendError", (e) => fail(e, "unconfirmed"));
   document.addEventListener("htmx:timeout", (e) => fail(e, "unconfirmed"));
   document.addEventListener("htmx:afterSwap", (e) => {
+    // A tab swaps only its panel: move the selection to it.
+    const tab = e.detail.requestConfig?.elt;
+    if (tab?.matches?.('[role="tab"]')) {
+      tab.parentElement.querySelectorAll('[role="tab"]').forEach((t) => {
+        t.setAttribute("aria-selected", String(t === tab));
+        if (t === tab) t.dataset.selected = "true";
+        else delete t.dataset.selected;
+      });
+    }
     init(e.target);
     const d = e.target.closest("dialog[data-person-editor]");
     if (d) modal(d);
   });
   init(document);
+
+  // A form names the page it was sent from, so a list keeps its filters even after a refusal, whose page
+  // has the form's address and not the list's (013 FR-036, http.rs `sent_from`). Attributes, not properties:
+  // a field named "action" hides the property.
+  document.addEventListener("submit", (e) => {
+    if (!location.search || e.target.getAttribute("method") !== "post" || e.submitter?.hasAttribute("formaction")) return;
+    const to = new URL(e.target.getAttribute("action") || "", location.href);
+    if (to.searchParams.has("sent_from")) return;
+    to.searchParams.set("sent_from", new URLSearchParams(location.search).get("sent_from") || location.pathname + location.search);
+    e.target.setAttribute("action", to.pathname + to.search);
+  });
 
   // A [data-refresh] block (012 FR-047) asks htmx for a fresh copy every 5 minutes while the page is
   // visible, and when the person comes back to it after a minute away. Never while keyboard focus is

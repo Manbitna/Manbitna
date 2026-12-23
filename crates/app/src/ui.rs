@@ -272,6 +272,8 @@ pub struct GridSlot {
     pub id: String,
     /// Where choosing the block goes (the slot's form), empty for a read-only block.
     pub href: String,
+    /// «إلغاء الحصة» in the block's corner (038 FR-052), empty when there is none.
+    pub cancel_href: String,
     pub weekday: i16,
     /// The group, the main line.
     pub title: String,

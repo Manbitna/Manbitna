@@ -362,6 +362,8 @@ struct DialogPage {
     session: Option<Row>,
     session_label: String,
     no_kinds: bool,
+    /// 038 FR-047: the one confirmation, in place of a cancel option here.
+    cancel_href: String,
     adding: bool,
     form_title: String,
     form: FormView,
@@ -377,21 +379,11 @@ struct DialogPage {
     draft_action: String,
 }
 
-/// The kinds a session can be given now: the three field changes only while it has not started, a cancel
-/// while it is editable (even after its date), a restore for a cancel by the office.
+/// The kinds a session can be given now: the three field changes, while it has not started. Cancelling and
+/// restoring are on the session's page, with what families are told (038 FR-047, FR-059).
 fn kinds_for(state: &db::sessions::SessionState, tr: Translator) -> Vec<Choice> {
     let pick = |k: &str| Choice::new(k, tr.t(&format!("changes-kind-{k}")));
-    if state.editable() {
-        if state.not_started {
-            vec![pick("room"), pick("time"), pick("teacher"), pick("cancel")]
-        } else {
-            vec![pick("cancel")]
-        }
-    } else if state.status == "cancelled" && state.cancel_reason.as_deref() == Some("office") && !state.locked && !state.taught && state.not_started {
-        vec![pick("restore")]
-    } else {
-        Vec::new()
-    }
+    if state.editable() && state.not_started { vec![pick("room"), pick("time"), pick("teacher")] } else { Vec::new() }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -462,6 +454,10 @@ async fn build_dialog(
         session_label: view.as_ref().map(|v| format!("{} · {}", fmt.date(v.date), v.group_label)).unwrap_or_default(),
         session: row,
         no_kinds: !adding && kinds.is_empty(),
+        cancel_href: match (session_id, &state) {
+            (Some(id), Some(s)) if s.editable() => crate::session_cancel::cancel_href(actor, id),
+            _ => String::new(),
+        },
         adding,
         form_title: tr.t(if adding { "changes-new-title" } else { "changes-form-title" }),
         form,

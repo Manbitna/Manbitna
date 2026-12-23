@@ -1,3 +1,4 @@
+{% import "components/feedback.html" as fb %}
 {% macro avatar(name, photo) %}
 <span class="avatar profile-avatar" aria-hidden="true">
   {% if let Some(initial) = name.chars().next() %}{{ initial }}{% endif %}
@@ -25,4 +26,13 @@
   </form>
   {% endif %}
 </div>
+{% endmacro %}
+
+{# The portrait as the button that changes it: the form is in a sheet, not on the page. #}
+{% macro editable(tr, name, action, photo) %}
+<a class="profile-photo-edit" href="#profile-photo-sheet" data-sheet-open aria-haspopup="dialog" aria-label="{{ tr.t("profile-photo-change") }}" data-testid="photo-edit">
+  {{ avatar(name, photo) }}
+  <span class="profile-photo-badge" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-camera"/></svg></span>
+</a>
+{% call fb::sheet("profile-photo-sheet", tr.t("profile-photo-change"), tr.t("action-close")) %}{{ editor(tr, action, photo) }}{% endcall %}
 {% endmacro %}

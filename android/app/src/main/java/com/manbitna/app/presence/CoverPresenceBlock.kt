@@ -16,14 +16,14 @@ import com.manbitna.app.ui.theme.LocalMbSpacing
 /**
  * The 004 cancel confirmation's option (038 FR-009 to FR-012): ticked by default, the counts, the pupils left out with
  * their cause, an optional waiting place («مكتب الإدارة» when empty) and the guardians' text. Unticked, the cancel is
- * exactly 004's and nothing is sent. Without a preview (not a request handler, or offline) nothing is shown or sent.
+ * exactly 004's and nothing is sent. Not [askable] after the cancellation, where the page's button sends it. Without a preview (not a request handler, or offline) nothing is shown or sent.
  */
 @Composable
-fun CoverPresenceBlock(option: CoverPresenceOption, modifier: Modifier = Modifier) {
+fun CoverPresenceBlock(option: CoverPresenceOption, modifier: Modifier = Modifier, askable: Boolean = true) {
     val preview = option.preview ?: return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
-        MbCheckbox(option.ask, { option.ask = it }, stringResource(R.string.presence_app_group_ask))
-        if (!option.ask) return@Column
+        if (askable) MbCheckbox(option.ask, { option.ask = it }, stringResource(R.string.presence_app_group_ask))
+        if (askable && !option.ask) return@Column
         PresenceText(stringResource(R.string.presence_app_group_counts, preview.pupilCount, preview.recipientCount, preview.withoutAppCount), quiet = true)
         if (preview.excluded.isNotEmpty()) {
             MbSectionHeader(stringResource(R.string.presence_app_group_excluded), count = preview.excluded.size.toString())

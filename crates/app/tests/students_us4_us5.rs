@@ -490,6 +490,10 @@ async fn the_history_tab_reads_in_words_newest_first_and_hides_flags_numbers_and
         assert!(page.body.contains(r#"role="tab""#), "the tabs");
     }
     // A fragment for htmx.
+    // The browser's Back after a tab change gets the whole page, not the panel alone.
+    let back = Request::builder().uri(format!("{amine}?tab=history")).header("cookie", &director).header("hx-request", "true").header("hx-history-restore-request", "true");
+    let back = site.send(back.body(Body::empty()).unwrap()).await;
+    assert!(back.body.contains("<html") && back.body.contains(r#"id="record-panel""#), "the page on history restore");
     let fragment = site.get_fragment(&format!("{amine}?tab=history"), &director).await;
     assert!(!fragment.body.contains("<html") && fragment.body.contains("history-events"));
     // Paged by cursor.

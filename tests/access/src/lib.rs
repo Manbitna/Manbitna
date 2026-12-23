@@ -82,7 +82,7 @@ pub const TENANT_TABLES: [(&str, &str); 27] = [
 /// ([`timetable::seed_both_schools`]), and each table moves into [`TENANT_TABLES`] when its user story's
 /// seed task lands (T090 timetable). The calendar tables moved with T034, the staff tables with T049 and
 /// the group tables with T064. The structural suites (RLS on, nothing without a context) chain this list.
-pub const TIMETABLE_TABLES: [(&str, &str); 10] = [
+pub const TIMETABLE_TABLES: [(&str, &str); 13] = [
     ("timetables", "school_id"),
     ("timetable_slots", "school_id"),
     ("sessions", "school_id"),
@@ -94,6 +94,10 @@ pub const TIMETABLE_TABLES: [(&str, &str); 10] = [
     ("extra_session_events", "school_id"),
     ("extra_session_seen", "school_id"),
     ("extra_session_notices", "school_id"),
+    // 038 amendment 2026-12-22
+    ("session_cancellations", "school_id"),
+    ("session_cancellation_notices", "school_id"),
+    ("session_cancellation_seen", "school_id"),
 ];
 
 /// Feature 030's tenant tables that are private inside the school too: the author and the directors.

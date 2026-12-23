@@ -278,6 +278,33 @@ a.wg-primary:focus-visible {
   line-height: var(--mb-caption-line);
 }
 
+/* «إلغاء الحصة» in the corner of a block (038 FR-052). */
+.wg-cancel {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  padding: var(--mb-space-1);
+  color: inherit;
+}
+
+/* With the cancel button in its corner a block is no longer one link, since links cannot nest: the time's
+   link is stretched over the whole block, so a tap anywhere still opens the session (015 FR-005). */
+.wg-slot:has(> .wg-cancel):not(:has(> .wg-subject)) > .wg-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.wg-slot:has(> .wg-cancel) > :first-child {
+  padding-inline-end: var(--mb-space-5);
+}
+
+/* The typed reason, only with «سبب آخر» (038 FR-050). */
+.radios:not(:has([value="other"]:checked)) + .sc-other {
+  display: none;
+}
+
 .wg-range {
   display: flex;
   flex-wrap: wrap;
@@ -352,7 +379,8 @@ a.wg-primary:focus-visible {
 }
 
 .wg-overflow .wg-slot {
-  position: static;
+  position: relative;
+  inset: auto;
   block-size: auto;
   margin: var(--mb-space-1);
   overflow: visible;

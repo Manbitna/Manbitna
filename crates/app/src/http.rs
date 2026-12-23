@@ -449,6 +449,12 @@ pub enum ProblemCode {
     PresenceReasonRequired,
     PresenceSlotsInvalid,
     PresenceAnswerKindInvalid,
+    SessionCancelForbidden,
+    SessionCancelCallForbidden,
+    SessionAlreadyCancelled,
+    SessionStarted,
+    SessionChanged,
+    SessionCancelReasonRequired,
 }
 
 impl ProblemCode {
@@ -515,7 +521,7 @@ impl ProblemCode {
     ];
 
     /// The codes feature 038 adds (guardian presence requests).
-    pub const FEATURE_038: [ProblemCode; 7] = [
+    pub const FEATURE_038: [ProblemCode; 13] = [
         ProblemCode::PresenceNotHandler,
         ProblemCode::PresenceUrgentOpen,
         ProblemCode::PresenceClosed,
@@ -523,6 +529,12 @@ impl ProblemCode {
         ProblemCode::PresenceReasonRequired,
         ProblemCode::PresenceSlotsInvalid,
         ProblemCode::PresenceAnswerKindInvalid,
+        ProblemCode::SessionCancelForbidden,
+        ProblemCode::SessionCancelCallForbidden,
+        ProblemCode::SessionAlreadyCancelled,
+        ProblemCode::SessionStarted,
+        ProblemCode::SessionChanged,
+        ProblemCode::SessionCancelReasonRequired,
     ];
 
     /// The ledger refusal of a `db::tuition` problem code, if it is one of 006's.
@@ -613,6 +625,12 @@ impl ProblemCode {
             ProblemCode::PresenceReasonRequired => "presence_reason_required",
             ProblemCode::PresenceSlotsInvalid => "presence_slots_invalid",
             ProblemCode::PresenceAnswerKindInvalid => "presence_answer_kind_invalid",
+            ProblemCode::SessionCancelForbidden => "session_cancel_forbidden",
+            ProblemCode::SessionCancelCallForbidden => "session_cancel_call_forbidden",
+            ProblemCode::SessionAlreadyCancelled => "session_already_cancelled",
+            ProblemCode::SessionStarted => "session_started",
+            ProblemCode::SessionChanged => "session_changed",
+            ProblemCode::SessionCancelReasonRequired => "session_cancel_reason_required",
         }
     }
 
@@ -697,6 +715,12 @@ impl ProblemCode {
             ProblemCode::PresenceReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::PresenceSlotsInvalid => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::PresenceAnswerKindInvalid => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::SessionCancelForbidden => StatusCode::FORBIDDEN,
+            ProblemCode::SessionCancelCallForbidden => StatusCode::FORBIDDEN,
+            ProblemCode::SessionAlreadyCancelled => StatusCode::CONFLICT,
+            ProblemCode::SessionStarted => StatusCode::CONFLICT,
+            ProblemCode::SessionChanged => StatusCode::CONFLICT,
+            ProblemCode::SessionCancelReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
 
@@ -783,6 +807,12 @@ impl ProblemCode {
             ProblemCode::PresenceReasonRequired => "presence-problem-reason-required",
             ProblemCode::PresenceSlotsInvalid => "presence-problem-slots-invalid",
             ProblemCode::PresenceAnswerKindInvalid => "presence-problem-answer-invalid",
+            ProblemCode::SessionCancelForbidden => "session-cancel-refused-forbidden",
+            ProblemCode::SessionCancelCallForbidden => "session-cancel-refused-call",
+            ProblemCode::SessionAlreadyCancelled => "session-cancel-refused-cancelled",
+            ProblemCode::SessionStarted => "session-cancel-refused-started",
+            ProblemCode::SessionChanged => "session-cancel-refused-changed",
+            ProblemCode::SessionCancelReasonRequired => "session-cancel-reason-required",
         }
     }
 
@@ -1102,6 +1132,89 @@ pub fn is_same_origin(headers: &axum::http::HeaderMap) -> bool {
     }
 }
 
+/// The query names that say which part of a list or week a page shows: its search, filters, period and page.
+/// Never a one-time word (`notice`, `error`) or what opens a form (`slot`, `new`, `student`), which would
+/// come back after the save.
+const PAGE_FILTERS: &[&str] = &[
+    "archived", "attention", "author", "childId", "cursor", "date", "day", "filter", "follow_up", "from", "group", "hizb",
+    "kind", "month", "number", "on", "period", "programme", "q", "range", "room", "schedule", "show", "state", "status",
+    "tab", "teacher", "term", "through", "to", "type", "unread", "view", "week", "year",
+];
+
+/// The path of the page a form was sent from and the filters in its address. `Referer` names it (`secure`
+/// sets `Referrer-Policy: same-origin`, so our own pages send their whole address). A page that shows a
+/// refusal has the form's address instead: there `sent_from`, which static/js/ui.js adds, names the list.
+/// Only compared with our own redirect and read for [`PAGE_FILTERS`], so a forged one leads nowhere.
+fn sent_from(uri: &axum::http::Uri, headers: &axum::http::HeaderMap) -> Option<(String, Vec<(String, String)>)> {
+    let split = |address: &str| {
+        let (path, query) = address.split_once('?').unwrap_or((address, ""));
+        (path.to_owned(), form_urlencoded::parse(query.as_bytes()).into_owned().collect::<Vec<_>>())
+    };
+    let named = |query: &[(String, String)]| query.iter().find(|(k, _)| k == "sent_from").map(|(_, v)| split(v));
+    let own = form_urlencoded::parse(uri.query().unwrap_or("").as_bytes()).into_owned().collect::<Vec<_>>();
+    let (path, query) = named(&own).or_else(|| {
+        let (_, rest) = headers.get(header::REFERER)?.to_str().ok()?.split_once("://")?;
+        let page = split(rest[rest.find('/')?..].split('#').next()?);
+        Some(named(&page.1).unwrap_or(page))
+    })?;
+    let filters = query.into_iter().filter(|(k, v)| PAGE_FILTERS.contains(&k.as_str()) && !v.is_empty()).collect();
+    Some((path, filters))
+}
+
+/// The filters of the page a form was sent from, for a handler that shows that page again with a refusal.
+pub fn page_filters(method: &Method, uri: &axum::http::Uri, headers: &axum::http::HeaderMap) -> std::collections::HashMap<String, String> {
+    if !is_unsafe(method) {
+        return Default::default();
+    }
+    sent_from(uri, headers).map(|(_, filters)| filters.into_iter().collect()).unwrap_or_default()
+}
+
+/// `to` with the filters it does not set itself.
+fn with_filters(to: &str, filters: &[(String, String)]) -> String {
+    let (address, anchor) = to.split_once('#').map_or((to, None), |(a, b)| (a, Some(b)));
+    let (path, query) = address.split_once('?').unwrap_or((address, ""));
+    let set: Vec<_> = form_urlencoded::parse(query.as_bytes()).map(|(k, _)| k).collect();
+    let mut query = query.to_owned();
+    for (k, v) in filters.iter().filter(|(k, _)| !set.iter().any(|s| s == k)) {
+        if !query.is_empty() {
+            query.push('&');
+        }
+        query.push_str(&format!("{k}={}", crate::forms::url_encode(v)));
+    }
+    let mut to = path.to_owned();
+    if !query.is_empty() {
+        to.push('?');
+        to.push_str(&query);
+    }
+    if let Some(anchor) = anchor {
+        to.push('#');
+        to.push_str(anchor);
+    }
+    to
+}
+
+/// A form that returns to the page it was sent from returns to it as it was: same search, filters and
+/// page (013 FR-036). A redirect to any other page is left alone.
+pub async fn keep_page_filters(request: Request, next: Next) -> Response {
+    if !is_unsafe(request.method()) || Surface::of_path(request.uri().path()) != Surface::Web {
+        return next.run(request).await;
+    }
+    let from = sent_from(request.uri(), request.headers());
+    let mut response = next.run(request).await;
+    let Some((page, filters)) = from.filter(|(_, filters)| !filters.is_empty()) else {
+        return response;
+    };
+    for name in [header::LOCATION, axum::http::HeaderName::from_static("hx-redirect")] {
+        let Some(to) = response.headers().get(&name).and_then(|v| v.to_str().ok()) else { continue };
+        if to.split(['?', '#']).next() == Some(page.as_str())
+            && let Ok(value) = axum::http::HeaderValue::from_str(&with_filters(to, &filters))
+        {
+            response.headers_mut().insert(name, value);
+        }
+    }
+    response
+}
+
 /// The CSP of a response (`contracts/web-routes.md`, with the inline `<style>` of the base layout
 /// under the same nonce, and `base-uri`, `form-action` and `object-src` closed).
 pub fn content_security_policy(nonce: &str) -> String {
@@ -1299,6 +1412,20 @@ mod tests {
     }
 
     #[test]
+    fn a_redirect_keeps_the_filters_it_does_not_set_and_never_a_one_time_word() {
+        let uri = |u: &str| u.parse::<axum::http::Uri>().unwrap();
+        let h = headers(&[("referer", "https://m.example/s/x/director/staff?q=a%26b&kind=teacher&notice=saved&slot=1&cursor=")]);
+        let (path, filters) = sent_from(&uri("/s/x/director/staff/1/end"), &h).unwrap();
+        assert_eq!(path, "/s/x/director/staff");
+        assert_eq!(with_filters("/s/x/director/staff?notice=ended#row", &filters), "/s/x/director/staff?notice=ended&q=a%26b&kind=teacher#row");
+        assert_eq!(with_filters("/s/x/director/staff?q=new", &filters), "/s/x/director/staff?q=new&kind=teacher");
+        // The form's own word wins over the header.
+        let (path, filters) = sent_from(&uri("/post?sent_from=%2Flist%3Fday%3D3"), &h).unwrap();
+        assert_eq!((path.as_str(), filters), ("/list", vec![("day".to_string(), "3".to_string())]));
+        assert!(sent_from(&uri("/post"), &HeaderMap::new()).is_none());
+    }
+
+    #[test]
     fn accept_language_prefers_weight_and_defaults_to_arabic() {
         assert_eq!(accept_language(None), Lang::Ar);
         assert_eq!(accept_language(Some("")), Lang::Ar);
@@ -1471,6 +1598,7 @@ mod tests {
         .chain(ProblemCode::FEATURE_003)
         .chain(ProblemCode::FEATURE_004)
         .chain(ProblemCode::FEATURE_006)
+        .chain(ProblemCode::FEATURE_038)
         {
             assert_ne!(tr.t(code.title_key()), code.title_key(), "{code:?}");
             let (t, b) = code.page_keys();

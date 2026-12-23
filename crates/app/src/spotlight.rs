@@ -173,6 +173,9 @@ const OFFICE: &[Role] = &[Role::Director, Role::Administrator];
 const STAFF: &[Role] = &[Role::Director, Role::Administrator, Role::Teacher];
 const TEACHER: &[Role] = &[Role::Teacher];
 const GUARDIAN: &[Role] = &[Role::Guardian];
+/// Cancelling from a group or a teacher: how many records are read, and how many lessons each lists.
+const CANCEL_RECORDS: usize = 3;
+const CANCEL_LESSONS: usize = 4;
 const WRITERS: &[Role] = &[Role::Director, Role::Teacher];
 const FINANCE: &[Role] = &[Role::Director, Role::Administrator, Role::FinanceOfficer];
 
@@ -207,7 +210,10 @@ const TASKS: &[Def] = &[
     def!("extra-session", Some(Kind::Group), "calendar", "extra_session_form", "extra-sessions/new?group={id}", TEACHER, false),
     def!("group-presence", Some(Kind::Group), "bell", "presence_group", "presence/groups/{id}", OFFICE, false),
     // Stage 2 (FR-013 to FR-017). Cover and absence are the cover desk's: the office or the coordinator.
-    def!("cancel-lesson", Some(Kind::Session), "calendar", "session_change", "office/sessions/{id}/change", OFFICE, false),
+    // Cancelling opens 038's one confirmation (038 FR-052). From a group or a teacher it asks which lesson.
+    def!("cancel-lesson", Some(Kind::Session), "calendar", "session_cancellation", "sessions/{id}/cancel", STAFF, false),
+    def!("cancel-group-lesson", Some(Kind::Group), "calendar", "session_cancellation", "", STAFF, false),
+    def!("cancel-teacher-lesson", Some(Kind::Staff), "calendar", "session_cancellation", "", OFFICE, false),
     def!("move-lesson", Some(Kind::Session), "calendar", "session_change", "office/sessions/{id}/change", OFFICE, false),
     def!("cover-lesson", Some(Kind::Staff), "user", "cover_options", "cover", STAFF, false),
     def!("teacher-absence", Some(Kind::Staff), "user", "report_absence", "absences/new?staff={id}", STAFF, false),
@@ -218,10 +224,18 @@ const TASKS: &[Def] = &[
 /// The tasks that take a typed date (FR-013): attendance, timetables, changing and covering a lesson,
 /// a teacher's absence.
 fn dated(key: &str) -> bool {
-    matches!(
-        key,
-        "register" | "attendance" | "timetable" | "child-timetable" | "staff-record" | "cancel-lesson" | "move-lesson" | "cover-lesson" | "teacher-absence"
-    )
+    matches!(key, "register" | "attendance" | "timetable" | "child-timetable" | "staff-record" | "move-lesson" | "cover-lesson" | "teacher-absence")
+        || cancels(key)
+}
+
+/// Cancelling a lesson, from the lesson itself, its group or its teacher (038 FR-052).
+fn cancels(key: &str) -> bool {
+    matches!(key, "cancel-lesson" | "cancel-group-lesson" | "cancel-teacher-lesson")
+}
+
+/// The key of a task's words: the three ways to cancel a lesson read the same.
+fn words_key(key: &str) -> &str {
+    if cancels(key) { "cancel-lesson" } else { key }
 }
 
 /// The tasks that take recipients (FR-017).
@@ -243,7 +257,8 @@ fn defs(req: &Request<'_>, cover_desk: bool) -> Vec<Def> {
             "guardians" | "guardian-record" => may(actor, Action::SearchGuardians),
             "staff-record" => may(actor, Action::ViewStaffDirectory),
             "roster" => may(actor, Action::ViewGroups),
-            "cancel-lesson" | "move-lesson" => may(actor, Action::ManageSessionChanges),
+            "cancel-lesson" | "cancel-group-lesson" => teaches || may(actor, Action::ManageSessionChanges),
+            "cancel-teacher-lesson" | "move-lesson" => may(actor, Action::ManageSessionChanges),
             "cover-lesson" | "teacher-absence" => cover_desk,
             "group-notice" => teaches || may(actor, Action::ViewGroups),
             _ => true,
@@ -435,7 +450,9 @@ fn value_words(actor: &db::context::Actor, tr: Translator, fmt: &SchoolFormat, d
         let others: HashSet<String> = defs
             .iter()
             .filter(|d| d.key != "pay")
-            .flat_map(|d| engine::words(&format!("{} {}", tr.t(&format!("spotlight-task-{}", d.key)), tr.t(&format!("spotlight-alias-{}", d.key)))))
+            .flat_map(|d| {
+                engine::words(&format!("{} {}", tr.t(&format!("spotlight-task-{}", words_key(d.key))), tr.t(&format!("spotlight-alias-{}", words_key(d.key)))))
+            })
             .collect();
         let title: Vec<String> = engine::words(&tr.t("spotlight-task-pay")).into_iter().filter(|w| !others.contains(w)).collect();
         format!("{} {}", title.join(" "), tr.t("spotlight-alias-pay"))
@@ -545,8 +562,8 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     let defs = defs(req, cover_desk);
     let pages: Vec<crate::nav::Entry> = crate::nav::items(&member(actor), &actor.school.slug).into_iter().filter(|e| e.id != "home").collect();
     let text = |d: &Def| Task {
-        title: tr.t(&format!("spotlight-task-{}", d.key)),
-        aliases: tr.t(&format!("spotlight-alias-{}", d.key)),
+        title: tr.t(&format!("spotlight-task-{}", words_key(d.key))),
+        aliases: tr.t(&format!("spotlight-alias-{}", words_key(d.key))),
         target: d.target,
         page: false,
         attendance: d.attendance,
@@ -712,7 +729,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         }
     }
     // A lesson that has passed is not changed (FR-013): its rows go, or the date is the problem.
-    let changes = |r: &engine::Ranked| matches!(task_key(r), Some("cancel-lesson" | "move-lesson"));
+    let changes = |r: &engine::Ranked| task_key(r).is_some_and(|k| cancels(k) || k == "move-lesson");
     let past = typed_date.is_some_and(|d| d < today) && !ranked.is_empty() && ranked.iter().all(changes);
     if typed_date.is_some_and(|d| d < today) {
         ranked.retain(|r| !changes(r));
@@ -792,11 +809,35 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     let payers = db::spotlight::payers(&req.tx, &paying, today).await?;
     let desk = if ranked.iter().any(|r| task_key(r) == Some("cover-lesson")) { db::cover::desk(&req.tx, on).await? } else { Vec::new() };
     let dated_pupils: HashSet<Uuid> = if typed_date.is_some() { row_students("attendance").into_iter().collect() } else { HashSet::new() };
+    // The lessons a group or a teacher has on the typed date, else over the next two weeks, for the first
+    // records found: one read each (038 FR-052).
+    let mut upcoming: HashMap<Uuid, Vec<SessionView>> = HashMap::new();
+    for r in ranked.iter().filter(|r| matches!(task_key(r), Some("cancel-group-lesson" | "cancel-teacher-lesson"))) {
+        let Some(f) = r.record.map(|i| &found[i]) else {
+            continue;
+        };
+        if upcoming.len() == CANCEL_RECORDS {
+            break;
+        }
+        let (from, to) = typed_date.map_or((today, today + Duration::days(14)), |d| (d, d + Duration::days(1)));
+        let mut list = if actor.role == Role::Teacher {
+            db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, from, to).await?
+        } else {
+            let filter = match f.kind {
+                Kind::Group => db::timetable::reads::Filter { group_id: Some(f.id), ..Default::default() },
+                _ => db::timetable::reads::Filter { teacher_id: Some(f.id), ..Default::default() },
+            };
+            db::timetable::reads::office_sessions(&req.tx, from, to, &filter).await?
+        };
+        list.retain(|s| s.editable && s.status != "cancelled" && (f.kind != Kind::Group || s.group_id == f.id));
+        list.truncate(CANCEL_LESSONS);
+        upcoming.insert(f.id, list);
+    }
     let lesson_groups: Vec<Uuid> = {
-        let mut ids: Vec<Uuid> = sessions.iter().map(|s| s.group_id).chain(desk.iter().map(|a| a.group_id)).collect();
+        let mut ids: Vec<Uuid> = sessions.iter().chain(upcoming.values().flatten()).map(|s| s.group_id).chain(desk.iter().map(|a| a.group_id)).collect();
         ids.sort();
         ids.dedup();
-        let wanted = !dated_pupils.is_empty() || !desk.is_empty() || ranked.iter().any(|r| matches!(task_key(r), Some("cancel-lesson" | "move-lesson")));
+        let wanted = !dated_pupils.is_empty() || !desk.is_empty() || ranked.iter().any(changes);
         if wanted { ids } else { Vec::new() }
     };
     let programmes = db::spotlight::programmes(&req.tx, &lesson_groups).await?;
@@ -887,7 +928,9 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                         for s in sessions.iter().filter(|s| groups.contains(&s.group_id) && s.date <= today) {
                             // In daily mode a group's lessons share the register its first lesson keeps;
                             // the others have no register page: the day is offered once (FR-014).
-                            let Some(&register) = register_of.get(&s.id) else { continue };
+                            let Some(&register) = register_of.get(&s.id) else {
+                                continue;
+                            };
                             let status = &sessions.iter().find(|x| x.id == register).unwrap_or(s).status;
                             let state = tr.t(if status == "taught" { "spotlight-lesson-submitted" } else { "spotlight-lesson-open" });
                             rows.push(task_row(
@@ -906,8 +949,32 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                             ));
                         }
                     }
+                    ("cancel-group-lesson" | "cancel-teacher-lesson", record) => {
+                        // Without a group or a teacher, «إلغاء حصة» itself asks for the lesson.
+                        let Some(f) = record else { continue };
+                        for s in upcoming.get(&f.id).into_iter().flatten() {
+                            rows.push(task_row(
+                                format!("task:cancel-lesson:{}", s.id),
+                                Some("session"),
+                                input.tasks[j].title.clone(),
+                                Some(format!("{} · {}", lesson(s.group_id, &s.group_label, s.start), day_label(tr, &fmt, s.date))),
+                                d.icon,
+                                "cancel-lesson",
+                                Target {
+                                    screen: "session_cancellation",
+                                    id: Some(s.id),
+                                    query: vec![("date", s.date.to_string())],
+                                    web_path: format!("{root}/sessions/{}/cancel", s.id),
+                                },
+                            ));
+                        }
+                    }
                     ("cancel-lesson" | "move-lesson", Some(f)) => {
                         let s = sessions.iter().find(|s| s.id == f.id);
+                        // A lesson marked, locked or gone cannot be cancelled: it is not offered.
+                        if d.key == "cancel-lesson" && s.is_some_and(|s| !s.editable) {
+                            continue;
+                        }
                         rows.push(task_row(
                             format!("task:{}:{}", d.key, f.id),
                             Some("session"),
@@ -952,7 +1019,9 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                     }
                     // A payment with an amount: one row per payer, never one picked for the person (FR-016).
                     ("pay", Some(f)) if matches!(read.amount.as_ref().map(|v| &v.value), Some(Amount::Minor(_))) => {
-                        let Some(Amount::Minor(minor)) = read.amount.as_ref().map(|v| v.value.clone()) else { continue };
+                        let Some(Amount::Minor(minor)) = read.amount.as_ref().map(|v| v.value.clone()) else {
+                            continue;
+                        };
                         let amount = major(minor, units);
                         match payers.get(&f.id).map(Vec::as_slice) {
                             Some(list) if !list.is_empty() => {

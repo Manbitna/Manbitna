@@ -3,9 +3,12 @@
    bottom sheet on a phone and a centred dialog from 600 px (#36), open on load; closing returns to the
    guardians tab. Urgent: one of three preset reasons, the note with its no-health-details hint, the
    recipients with their 002 flags (attendance receivers preselected), the escalation line and both
-   previews. Non-urgent: subject, message, up to five slots, the slot policy and the reply-by date. #}
+   previews. Non-urgent: subject, message, one slot and a button for up to five, the slot policy and the reply-by date. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/brand.html" as brand %}
+{% import "components/actions.html" as ui %}
+{% block page_head %}<script src="/js/presence-compose.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name) }}
 {% call fb::sheet("presence-compose", title, tr.t("action-close"), "default", true, back_href) %}
@@ -42,13 +45,16 @@
   </fieldset>
   <fieldset class="field" data-testid="presence-slots">
     <legend class="field-label">{{ tr.t("presence-app-slots") }}</legend>
+    {# One time to start with; presence-compose.js reveals the others one by one. Without it, one time. #}
     {% for i in slots %}
-    <div class="cluster">
-      <label class="visually-hidden" for="slot-date-{{ i }}">{{ tr.t("presence-app-date") }}</label><input class="field-input" id="slot-date-{{ i }}" name="slot_date_{{ i }}" type="date">
-      <label class="visually-hidden" for="slot-time-{{ i }}">{{ tr.t("presence-app-time") }}</label><input class="field-input" id="slot-time-{{ i }}" name="slot_time_{{ i }}" type="time">
-      <label class="visually-hidden" for="slot-min-{{ i }}">{{ tr.t("presence-ios-slot-duration") }}</label><input class="field-input" id="slot-min-{{ i }}" name="slot_min_{{ i }}" type="number" min="5" max="180" value="30" inputmode="numeric">
+    <div class="pr-slot" data-slot{% if *i > 0 %} hidden{% endif %}>
+      <div><label class="t-small" for="slot-date-{{ i }}">{{ tr.t("presence-app-date") }}</label><input class="field-input" id="slot-date-{{ i }}" name="slot_date_{{ i }}" type="date"></div>
+      <div><label class="t-small" for="slot-time-{{ i }}">{{ tr.t("presence-app-time") }}</label><input class="field-input" id="slot-time-{{ i }}" name="slot_time_{{ i }}" type="time"></div>
+      <div><label class="t-small" for="slot-min-{{ i }}">{{ tr.t("presence-ios-slot-duration") }}</label><input class="field-input" id="slot-min-{{ i }}" name="slot_min_{{ i }}" type="number" min="5" max="180" value="30" inputmode="numeric"></div>
+      {% if *i > 0 %}{{ ui::icon_button("x", tr.t("presence-app-remove-slot")) }}{% endif %}
     </div>
     {% endfor %}
+    <div data-slot-add hidden>{{ ui::button(tr.t("presence-app-add-slot"), "secondary", "button", "plus") }}</div>
   </fieldset>
   <div class="field">
     <label class="field-label" for="presence-reply-by">{{ tr.t("presence-app-reply-by-label") }}</label>
@@ -57,16 +63,34 @@
   {% endif %}
   <fieldset class="field" data-testid="presence-recipients">
     <legend class="field-label">{{ tr.t("presence-app-recipients") }}</legend>
+    {% if recipients.is_empty() %}<p class="t-small">{{ tr.t("guardians-empty") }}</p>{% endif %}
     {% for g in recipients %}
     <label class="choice" data-guardian="{{ g.id }}"><input type="checkbox" name="guardian" value="{{ g.id }}"{% if g.checked %} checked{% endif %}> <span><bdi>{{ g.name }}</bdi> ({{ g.relationship }})<small class="t-small"> · {{ g.flags }}</small></span></label>
     {% endfor %}
   </fieldset>
   {% if urgent %}<p class="t-small" data-testid="presence-escalation-line">{{ escalation_line }}</p>{% endif %}
-  <div class="card stack" data-testid="presence-previews">
-    <p class="t-caption">{{ tr.t("presence-app-lock-preview") }}</p>
-    <p class="t-body"><b>{{ push_preview }}</b></p>
-    <p class="t-caption">{{ tr.t("presence-app-message-preview") }}</p>
-    <p class="t-body">{{ in_app_preview }}</p>
+  {# The push as a phone draws it (school and generic line only, FR-030), then the request as its page shows
+     it. presence-compose.js copies the chosen reason and the typed text into the second one. #}
+  <div class="pr-preview" data-testid="presence-previews">
+    <p class="field-label">{{ tr.t("presence-app-lock-preview") }}</p>
+    <div class="pr-lock"><div class="pr-push">
+      <span class="pr-mark" aria-hidden="true">{% if shell.logo_url.is_empty() %}{% call brand::mark("school", 36) %}{% endcall %}{% else %}{% call brand::mark("logo", 36, "", shell.logo_url) %}{% endcall %}{% endif %}</span>
+      <div class="pr-push-text">
+        <p class="pr-push-head t-small"><b><bdi>{{ school }}</bdi></b><span>{{ tr.t("conversations-time-now") }}</span></p>
+        <p class="t-small">{{ push_preview }}</p>
+      </div>
+    </div></div>
+    <p class="field-label">{{ tr.t("presence-app-message-preview") }}</p>
+    <div class="pr-app" data-testid="presence-preview-app">
+      {% if urgent %}
+      <p class="pr-kind t-small">{{ in_app_preview }}</p>
+      <p class="t-heading" data-preview-of="reason" hidden></p>
+      <p class="t-body" data-preview-of="note" dir="auto" hidden></p>
+      {% else %}
+      <p class="t-heading" data-preview-of="subject" data-empty="{{ in_app_preview }}" dir="auto">{{ in_app_preview }}</p>
+      <p class="t-body" data-preview-of="message" dir="auto" hidden></p>
+      {% endif %}
+    </div>
   </div>
   {% if none_reachable %}{{ fb::banner("warning", tr.t("presence-app-no-reachable")) }}{% endif %}
   {% if confirm %}<label class="choice"><input type="checkbox" name="confirm_no_recipient" value="1"> <span>{{ tr.t("presence-app-confirm-send") }}</span></label>{% endif %}

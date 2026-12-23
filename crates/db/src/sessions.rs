@@ -37,7 +37,7 @@ pub mod actions {
 pub enum CancelReason {
     Office,
     TeacherAbsence,
-    /// 039: a teacher cancels an extra session she added (FR-026).
+    /// A teacher cancels an extra session she added (039 FR-026) or her own session (038 FR-049).
     Teacher,
 }
 

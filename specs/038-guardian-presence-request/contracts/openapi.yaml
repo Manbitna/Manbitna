@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Manbitna API — 038 Guardian presence request
-  version: 0.2.0
+  version: 0.3.0
   description: |-
     Nullable objects are written as a plain optional `$ref` (null or absent decodes as none), as in 005: the
     Swift generator drops `oneOf` with `null`.
@@ -45,7 +45,63 @@ security:
 tags:
 - name: presence-office
 - name: presence-guardian
+- name: session-cancel
 paths:
+  /m/{membershipId}/sessions/{sessionId}/cancellation:
+    get:
+      tags: [session-cancel]
+      operationId: previewSessionCancellation
+      summary: What the confirmation shows; writes nothing (FR-047, FR-053, FR-055)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      responses:
+        '200': {description: 'Preview; a session that cannot be cancelled answers 200 with canCancel false and refusal', content: {application/json: {schema: {$ref: '#/components/schemas/SessionCancelPreview'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [session-cancel]
+      operationId: cancelSession
+      summary: Cancel one dated session at once (FR-047 to FR-062). MCP marks this tool destructive (FR-063)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SessionCancelInput'}}}
+      responses:
+        '201': {description: 'Cancelled; the same cancellationId again returns the first result', content: {application/json: {schema: {$ref: '#/components/schemas/SessionCancellation'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/sessions/{sessionId}/cancellation/seen:
+    post:
+      tags: [session-cancel]
+      operationId: markSessionCancellationSeen
+      summary: The direction opened a cancelled session, so its card leaves the home (FR-058)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      responses:
+        '204': {description: Seen}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/sessions/{sessionId}/restoration:
+    post:
+      tags: [session-cancel]
+      operationId: restoreSession
+      summary: Restore before the start, direction only (FR-059)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      responses:
+        '201': {description: Restored, content: {application/json: {schema: {$ref: '#/components/schemas/SessionCancellation'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/sessions/{sessionId}/presence-group:
+    post:
+      tags: [session-cancel]
+      operationId: callGuardiansAfterCancellation
+      summary: Group request for a session already cancelled, until its end time, direction only (FR-057)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/sessionId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {waitingPlace: {type: [string, 'null'], maxLength: 80}}}}}
+      responses:
+        '201': {description: Sent, content: {application/json: {schema: {type: object, required: [presenceGroupId], properties: {presenceGroupId: {type: string, format: uuid}}}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/students/{studentId}/presence-requests:
     post:
       tags: [presence-office]
@@ -196,13 +252,18 @@ components:
           description: >-
             presence_not_handler, presence_urgent_open (FR-008), presence_closed (FR-015), presence_reason_required,
             presence_slots_invalid, presence_answer_kind_invalid, presence_no_recipient (005 FR-030: confirm),
-            presence_not_found, or a 001/005 code
+            presence_not_found, session_cancel_forbidden (403), session_cancel_call_forbidden (403),
+            session_already_cancelled (409), session_has_marks (409), session_started (409, teacher),
+            session_changed (409), session_cancel_reason_required (422), or a 001/005 code
         title: {type: string}
     Urgency: {type: string, enum: [urgent, nonUrgent]}
     Reason:
       type: string
       enum: [teacherAbsent, medicalEmergency, programmeFinished, urgentReasonRemoved]
-      description: Omitted for MCP callers on urgent requests and for anyone who is not a handler or recipient guardian
+      description: >-
+        Omitted for MCP callers on urgent requests and for anyone who is not a handler or recipient guardian.
+        Also omitted for a request sent because a session was cancelled for another cause than the teacher's
+        absence (FR-054): `reasonLabel` carries the text, because installed iPhone apps refuse a new enum value (R18).
     SlotPolicy: {type: string, enum: [slots, slotsOrPropose, guardianProposes]}
     RequestState: {type: string, enum: [open, handedOver, closed, cancelled]}
     PresenceRequestInput:
@@ -264,6 +325,51 @@ components:
       properties:
         ask_guardians: {type: boolean, default: true}
         waiting_place: {type: [string, 'null'], maxLength: 80}
+    SessionCancelReason: {type: string, enum: [teacherAbsence, schoolCircumstance, tooFewPupils, other]}
+    SessionCancelPreview:
+      type: object
+      required: [sessionId, revision, sessionLabel, status, canCancel, canRestore, canCallGuardians, reasonRequired, noticeOffered, noticeTicked, guardianCount, callOffered, callTicked, officeWillBeAlerted]
+      properties:
+        sessionId: {type: string, format: uuid}
+        revision: {type: string, description: 'Opaque; sent back on confirm to refuse a session changed meanwhile (FR-061)'}
+        sessionLabel: {type: string, description: 'Group, day, date and time, translated'}
+        teacherName: {type: [string, 'null']}
+        status: {type: string, description: scheduled or cancelled}
+        canCancel: {type: boolean}
+        refusal: {type: [string, 'null'], description: 'Why it cannot be cancelled, translated; shown in place of the form'}
+        canRestore: {type: boolean, description: 'Direction, before the start (FR-059)'}
+        canCallGuardians: {type: boolean, description: 'Direction, after a cancellation, until the end time, once (FR-057)'}
+        openPresenceGroupId: {type: [string, 'null'], format: uuid, description: The group request still open although the session was restored (FR-059)}
+        reasonRequired: {type: boolean, description: False for an extra session (FR-050)}
+        suggestedReason: {$ref: '#/components/schemas/SessionCancelReason'}
+        noticeOffered: {type: boolean, description: 'False after the end time and for an extra session, which has its own notice'}
+        noticeTicked: {type: boolean}
+        guardianCount: {type: integer}
+        noticePreview: {type: [string, 'null']}
+        callOffered: {type: boolean, description: 'Direction only, today, before the end time (FR-053)'}
+        callTicked: {type: boolean, description: 'Started, or starts within 60 minutes'}
+        call: {$ref: '#/components/schemas/GroupPreview'}
+        officeWillBeAlerted: {type: boolean, description: Teacher's confirmation when pupils may be at school (FR-058)}
+    SessionCancelInput:
+      type: object
+      required: [cancellationId, revision, notifyFamilies, callGuardians]
+      additionalProperties: false
+      properties:
+        cancellationId: {type: string, format: uuid, description: Chosen by the client when the confirmation opens}
+        revision: {type: string}
+        reason: {$ref: '#/components/schemas/SessionCancelReason'}
+        reasonText: {type: [string, 'null'], minLength: 3, maxLength: 280, description: Required with other}
+        notifyFamilies: {type: boolean}
+        callGuardians: {type: boolean, description: 403 session_cancel_call_forbidden when sent by a teacher}
+        waitingPlace: {type: [string, 'null'], maxLength: 80}
+    SessionCancellation:
+      type: object
+      required: [sessionId, status, at]
+      properties:
+        sessionId: {type: string, format: uuid}
+        status: {type: string}
+        at: {type: string, format: date-time}
+        presenceGroupId: {type: [string, 'null'], format: uuid}
     AnswerKind: {type: string, enum: [coming, someoneElse, callMe, slot, propose]}
     AnswerInput:
       type: object

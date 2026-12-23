@@ -331,7 +331,7 @@ pub(crate) async fn page_with_problem(
     problem: String,
     status: StatusCode,
 ) -> Result<Response, Problem> {
-    let state = State_ { problem: Some(problem), ..State_::default() };
+    let state = State_ { problem: Some(problem), ..kept(auth) };
     page_response(req, auth, &state, false, status).await
 }
 
@@ -529,6 +529,18 @@ fn context_query(state: &State_) -> String {
     query
 }
 
+/// The list as it was when a form of this page was sent (013 FR-036).
+fn kept(auth: &Auth) -> State_ {
+    let f = &auth.filters;
+    State_ {
+        q: f.get("q").cloned().unwrap_or_default(),
+        show: f.get("show").and_then(|v| Audience::parse(v)),
+        filter: f.get("filter").and_then(|v| PeopleFilter::parse(v)),
+        offset: f.get("cursor").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0).max(0),
+        ..State_::default()
+    }
+}
+
 fn edit_context(form: &Form) -> State_ {
     State_ {
         q: form.text("q"),
@@ -582,7 +594,18 @@ struct PersonEditPage {
 async fn edit_response(req: &Request<'_>, auth: &Auth, id: Uuid, state: &State_, values: Option<&Form>, errors: &crate::people::FieldErrors, enhanced: bool, status: StatusCode) -> Result<Response, Problem> {
     let person = db::persons::get_person(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let (tr, layout, shell) = crate::web::students::common::chrome(req, auth, &translator_for_actor(&req.actor).t("erg-person-edit")).await?;
-    let row = person_view(&req.actor, tr, &person);
+    let mut row = person_view(&req.actor, tr, &person);
+    // The invitation and role actions of this page return to the list it was opened from.
+    let from = format!("?sent_from={}", crate::forms::url_encode(&format!("{}{}", people_path(&req.actor), context_query(state))));
+    for m in &mut row.memberships {
+        if let Some(i) = &mut m.invitation {
+            i.resend_action.push_str(&from);
+            i.revoke_action.push_str(&from);
+        }
+        for d in [&mut m.end_role, &mut m.end_sessions].into_iter().flatten() {
+            d.action.push_str(&from);
+        }
+    }
     let mut choices = vec![Choice::new("", tr.t("erg-address-unset"))];
     choices.extend(crate::people::form_of_address_choices(tr));
     let edit = PersonEdit {
@@ -664,6 +687,12 @@ async fn build(
         ..PeopleQuery::default()
     };
     let (mut entries, counts) = db::persons::list_people_with_facets(&req.tx, &query).await.map_err(|e| auth.internal(e))?;
+    // The last person of a page no longer matches: the first page, not an empty one.
+    let mut offset = state.offset;
+    if entries.is_empty() && offset > 0 {
+        offset = 0;
+        entries = db::persons::list_people_with_facets(&req.tx, &PeopleQuery { offset, ..query }).await.map_err(|e| auth.internal(e))?.0;
+    }
     let has_more = entries.len() as i64 > PAGE_SIZE;
     entries.truncate(PAGE_SIZE as usize);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
@@ -746,7 +775,7 @@ async fn build(
         if let Some(filter) = state.filter { href.push_str(&format!("&filter={}", filter.as_str())); }
         href
     };
-    let next_href = has_more.then(|| list_href(show, state.offset + PAGE_SIZE));
+    let next_href = has_more.then(|| list_href(show, offset + PAGE_SIZE));
     let facets = [
         (None, "erg-filter-all", counts.all),
         (Some(PeopleFilter::WithoutEmail), "erg-filter-without-email", counts.without_email),
@@ -944,7 +973,7 @@ async fn add_person(
             _ => person.errors.email = text,
         }
     }
-    let state = State_ { person_open: true, person, ..State_::default() };
+    let state = State_ { person_open: true, person, ..kept(&auth) };
     page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
 }
 
@@ -971,7 +1000,7 @@ async fn save_email(
         }
         EmailOutcome::NoSuchPerson => Err(auth.problem(ProblemCode::NotFound)),
         EmailOutcome::Refused(key) => {
-            let state = State_ { problem: Some(tr.t(key)), ..State_::default() };
+            let state = State_ { problem: Some(tr.t(key)), ..kept(&auth) };
             page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
         }
     }
@@ -1129,7 +1158,7 @@ async fn revoke_invitation(
             },
         }
     };
-    let state = State_ { problem, ..State_::default() };
+    let state = State_ { problem, ..kept(&auth) };
     page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
 }
 
@@ -1158,7 +1187,7 @@ async fn resend_invitation(
         }
         Err(error) => match invite_error_message(&error) {
             Some((_, key)) => {
-                let state = State_ { problem: Some(tr.t(key)), ..State_::default() };
+                let state = State_ { problem: Some(tr.t(key)), ..kept(&auth) };
                 page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
             }
             None => Err(auth.internal(error)),

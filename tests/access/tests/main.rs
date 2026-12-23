@@ -78,6 +78,7 @@ mod revocation;
 mod schedule;
 mod school_hosts;
 mod school_maintenance;
+mod session_cancel;
 mod session_changes;
 mod settings;
 mod sign_in_codes;

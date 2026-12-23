@@ -405,11 +405,12 @@ pub struct GroupSent {
     pub intents: Vec<Uuid>,
 }
 
-/// FR-009 to FR-012, FR-045: inside the 004 cancel transaction, one urgent request per included pupil
-/// (reason teacher absent), set-based whatever the group's size. `None` when no pupil is included.
+/// FR-009 to FR-012, FR-045, FR-054: with a cancellation or after it (FR-057), one urgent request per
+/// included pupil for `reason`, set-based whatever the group's size. `None` when no pupil is included.
 pub async fn group_send(
     req: &Request<'_>,
     session: Uuid,
+    reason: Reason,
     waiting_place: Option<&str>,
     body: &str,
     key: Uuid,
@@ -460,7 +461,7 @@ pub async fn group_send(
             ), written AS (
                 INSERT INTO presence_requests (id, school_id, student_id, urgent, reason, waiting_place, group_id, sent_by,
                     next_escalation_at)
-                SELECT ci.notice_id, ci.school_id, ci.student_id, true, 'teacher_absent', $2, grp.id,
+                SELECT ci.notice_id, ci.school_id, ci.student_id, true, $6, $2, grp.id,
                        app.current_membership_id(), now() + make_interval(mins => $5::int)
                 FROM inbox_child_items ci CROSS JOIN grp
                 WHERE ci.school_id = app.current_school_id() AND ci.draft_id = $4
@@ -478,6 +479,7 @@ pub async fn group_send(
                 (&excluded, Type::JSONB),
                 (&draft, Type::UUID),
                 (&i32::from(minutes), Type::INT4),
+                (&reason.code(), Type::TEXT),
             ],
         )
         .await?;

@@ -135,7 +135,7 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
             school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id))
         },
         subjects: Some(schedule::SubjectLinks { group: links.group(v.group_id, w.from), teacher: schedule::Name::Hidden, room: schedule::Name::Plain }),
-        overlap: false,
+        ..schedule::CellLinks::default()
     });
     let page = WeekPage {
         layout,

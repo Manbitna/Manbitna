@@ -9,7 +9,7 @@
 //!   history and the actions (seen, edit, cancel, open the session).
 //! - `POST …/{id}/seen`, `POST …/seen-all`: «اطّلعت» for the current member.
 //! - `POST …/check`: the check fragment with every name and the teacher picker, free teachers first.
-//! - `GET …/{id}/edit`, `POST …/{id}`, `POST …/{id}/cancel`: edit (teacher included) or cancel.
+//! - `GET …/{id}/edit`, `POST …/{id}`: edit (teacher included); cancelling is 038's confirmation.
 //! - 003's `GET|POST …/office/sessions/new` is [`new_form`] and [`create`]: type, note, optional reason, the
 //!   live check, «تأكيد التغيير» (live) or «حفظ المسودّة» (a draft for «مسودّات للنشر»).
 //! - `…/admin/settings/extra-session-types`: rename, add, hide, show (1 to 12 active).
@@ -48,7 +48,10 @@ use crate::render::SchoolFormat;
 use crate::school_host::school_path;
 use crate::ui::{Detail as Fact, HeaderAction, Tab};
 use crate::web::students::common::{allow, chrome};
-use crate::web::teacher::extra_sessions::{Mode, Queue, Shown, announce_after, commit_for_announce, WhereFragment, change_of, form_page, not_editable, notice_text, shown_fields, shown_refusal, typed_of, typed_of_session, where_view};
+use crate::web::teacher::extra_sessions::{
+    Mode, Queue, WhereFragment, announce_after, change_of, commit_for_announce, form_page, not_editable, notice_text, shown_fields, shown_refusal, typed_of,
+    typed_of_session, where_view,
+};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -61,7 +64,6 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{o}/{{id}}"), get(detail).post(save_edit))
         .route(&format!("{o}/{{id}}/edit"), get(edit_form))
         .route(&format!("{o}/{{id}}/seen"), post(seen_one))
-        .route(&format!("{o}/{{id}}/cancel"), post(cancel))
         .route(t, get(types_page).post(type_add))
         .route(&format!("{t}/{{id}}"), post(type_rename))
         .route(&format!("{t}/{{id}}/hide"), post(type_hide))
@@ -257,7 +259,7 @@ pub(crate) struct Detail {
     pub history: Vec<HistoryLine>,
     pub seen_action: String,
     pub edit_href: String,
-    pub cancel_action: String,
+    pub cancel_href: String,
     pub open_href: String,
     pub back: String,
 }
@@ -331,7 +333,11 @@ async fn detail(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<Strin
         history: xs::history(events, tr, &fmt),
         seen_action: if r.seen { String::new() } else { format!("{base}/{id}/seen") },
         edit_href: if i.editable && may(actor, Action::ManageSessionChanges) { format!("{base}/{id}/edit") } else { String::new() },
-        cancel_action: if i.editable && may(actor, Action::ManageSessionChanges) { format!("{base}/{id}/cancel") } else { String::new() },
+        cancel_href: if i.editable && may(actor, Action::ManageSessionChanges) {
+            crate::page::with_return(&crate::session_cancel::cancel_href(actor, id), &back)
+        } else {
+            String::new()
+        },
         open_href: school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/register", actor.role.as_str())),
         back: back.clone(),
     };
@@ -352,7 +358,9 @@ async fn seen_one(auth: Auth, Path(params): Path<HashMap<String, String>>, Exten
         Ok(()) => {}
         Err(Refusal::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
         Err(Refusal::NotReachable) => return Err(auth.problem(ProblemCode::Forbidden)),
-        Err(other) => return Err(auth.internal(format!("extra session seen refused: {}", refusal_kind(&other)))),
+        Err(other) => {
+            return Err(auth.internal(format!("extra session seen refused: {}", refusal_kind(&other))));
+        }
     }
     let to = back_to(&req.actor, &f.text("back"));
     req.commit().await.map_err(|e| auth.internal(e))?;
@@ -365,7 +373,9 @@ async fn seen_all(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Resu
     match seen::mark_all(&req, Channel::Web).await {
         Ok(_) => {}
         Err(Refusal::NotReachable) => return Err(auth.problem(ProblemCode::Forbidden)),
-        Err(other) => return Err(auth.internal(format!("extra sessions seen-all refused: {}", refusal_kind(&other)))),
+        Err(other) => {
+            return Err(auth.internal(format!("extra sessions seen-all refused: {}", refusal_kind(&other))));
+        }
     }
     let to = back_to(&req.actor, &f.text("back"));
     req.commit().await.map_err(|e| auth.internal(e))?;
@@ -424,7 +434,9 @@ pub(crate) async fn create(auth: Auth, State(config): State<Config>, queue: Queu
                 let base = list_base(&req.actor);
                 let to = match added {
                     add::Added::Live { .. } => format!("{base}?period=week&week={}&notice=extra-added-office", new.date),
-                    add::Added::Draft { .. } => format!("{}/changes?notice=drafted", office_root(&req.actor)),
+                    add::Added::Draft { .. } => {
+                        format!("{}/changes?notice=drafted", office_root(&req.actor))
+                    }
                 };
                 let done = commit_for_announce(req, &auth).await?;
                 drop(conn);
@@ -470,31 +482,6 @@ async fn save_edit(auth: Auth, State(config): State<Config>, queue: Queue, Path(
     };
     drop(req);
     let req = auth.begin(&mut conn).await?;
-    let page = form_page(&req, &auth, Mode::OfficeEdit(id), &typed, refused.errors, Some(refused.banner)).await?;
-    Ok(no_store(render(refused.status, &page, &HeaderMap::new())?))
-}
-
-async fn cancel(auth: Auth, State(config): State<Config>, queue: Queue, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
-    let id = id_of(&params, "id", &auth)?;
-    let f = Form::parse(&body);
-    begin!(auth, db, conn, req, Action::ManageSessionChanges);
-    let tr = translator_for_actor(&req.actor);
-    let refused = match domain::extra_sessions::reason(Some(&f.text("reason"))) {
-        Err(key) => Shown { status: StatusCode::UNPROCESSABLE_ENTITY, errors: BTreeMap::new(), banner: tr.t(key) },
-        Ok(reason) => match edit::cancel(&req, Channel::Web, id, reason.as_deref()).await {
-            Ok(()) => {
-                let to = format!("{}?notice=extra-cancelled", list_base(&req.actor));
-                let done = commit_for_announce(req, &auth).await?;
-                drop(conn);
-                announce_after(&db, &queue, done, (config.now_ms)()).await;
-                return Ok(see_other(&to));
-            }
-            Err(r) => shown_refusal(r, Viewer::Office, tr, &auth)?,
-        },
-    };
-    drop(req);
-    let req = auth.begin(&mut conn).await?;
-    let typed = typed_of_session(&req, &auth, id).await?;
     let page = form_page(&req, &auth, Mode::OfficeEdit(id), &typed, refused.errors, Some(refused.banner)).await?;
     Ok(no_store(render(refused.status, &page, &HeaderMap::new())?))
 }

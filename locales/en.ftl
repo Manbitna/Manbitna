@@ -3068,6 +3068,7 @@ groups-field-active-until = First day inactive (optional)
 groups-error-activity-period = Use dates within the academic year. The last active day must fall before the first inactive day.
 calendar-error-year-excludes-groups = Some groups would fall outside the new academic year dates.
 profile-photo-optional = Profile photo (optional)
+profile-photo-change = Change the photo
 profile-photo-save = Save photo
 profile-photo-remove = Remove photo
 profile-photo-invalid = This image could not be used. Choose another still photo.
@@ -4010,10 +4011,10 @@ notification-category-required = Required
 notification-category-urgent-presence-requests = Urgent presence requests
 notification-category-teacher-notes = Teachers' notes
 notification-category-extra-sessions = Extra sessions
-push-urgent-request = Urgent request: please come to the school
+push-urgent-request = Urgent request: please come to { $school }
 push-urgent-cancelled = The urgent request is cancelled, no need to come.
 push-urgent-escalation = An urgent presence request needs your follow-up.
-push-neutral = You have a new alert from the school.
+push-neutral = You have a new alert from { $school }.
 ## 037 T051: optional alerts switch
 inbox-push-optional-off = Turn off optional alerts
 inbox-push-optional-off-hint = Required alerts stay on, including urgent presence requests.
@@ -4501,7 +4502,7 @@ behaviour-compose-recipients = { $count ->
        *[other] { $count } guardians
     }
 behaviour-compose-no-recipient = This pupil reaches no guardian; the note goes to the direction only if you choose it.
-behaviour-compose-push-line = The family gets a generic alert with no name or text: "You have a new alert from the school."
+behaviour-compose-push-line = The family gets a generic alert with no name or text: "You have a new alert from (school name)."
 behaviour-compose-next = Next
 behaviour-compose-back = Back
 behaviour-compose-send = Send
@@ -4838,3 +4839,64 @@ pdf-signature = Signature
 pdf-filtered = Selection
 pdf-truncated = Long list: the first { $count } are printed.
 pdf-cards-batch = Card batch
+
+# 038 amendment 2026-12-22: cancelling a session from anywhere (FR-047 to FR-062).
+presence-reason-session-cancelled = Session cancelled
+session-cancel-reason-teacher = Cancelled by the teacher.
+session-cancel-action = Cancel the session
+session-cancel-lead = Only this session is cancelled; the weekly timetable does not change. Nothing is saved before you confirm.
+session-cancel-why = Reason
+session-cancel-why-optional = Reason (optional)
+session-cancel-why-teacher-absence = Teacher absent
+session-cancel-why-school = Something at the school
+session-cancel-why-few = Too few pupils
+session-cancel-why-other = Another reason
+session-cancel-why-text = Write the reason
+session-cancel-why-hint = Do not write health or medical details. Only the office and the teacher read it.
+session-cancel-notify = Tell the pupils' guardians it is cancelled
+session-cancel-notify-count =
+    { $count ->
+        [one] One guardian gets the notice.
+       *[other] { $count } guardians get the notice.
+    }
+session-cancel-notify-once = Guardians asked to come do not get this notice too.
+session-cancel-extra-note = Everyone told about this extra session is told automatically that it is cancelled.
+session-cancel-ended-note = The session time is over, so nothing is sent to guardians.
+session-cancel-office-alert = Some pupils may be at school now. The office is alerted at once to call the guardians.
+session-cancel-office-told = The office is told about the cancellation.
+session-cancel-confirm = Confirm cancellation
+session-cancel-open = Open the session
+session-cancel-reason-required = Choose a reason.
+session-cancel-reason-text = Write the reason in 3 to 280 characters.
+session-cancel-refused-forbidden = You cannot cancel this session. Teachers cancel only their own sessions; the office can cancel any.
+session-cancel-refused-call = Only the office can call the guardians.
+session-cancel-refused-cancelled = This session is already cancelled.
+session-cancel-refused-marks = The session cannot be cancelled: its register already has marks.
+session-cancel-refused-started = The session has started. Contact the office.
+session-cancel-refused-closed = This session can no longer be changed.
+session-cancel-refused-changed = This session changed after you opened the page. Check the details and confirm again.
+session-cancel-done = The session is cancelled.
+session-cancel-record-absence = Record the teacher's absence
+session-cancel-call = Ask the guardians to come
+session-cancel-call-lead = The guardians of this group's minor pupils are asked to come and collect their children.
+session-cancel-call-send = Send the request
+session-cancel-call-none = No pupil needs a request.
+session-cancel-call-closed = The guardians cannot be called for this session now.
+session-restore-action = Restore the session
+session-restore-body = The session takes place again. The teacher and everyone who got the cancellation notice are told.
+session-restore-open-request = The request to the guardians is still open. Cancel it if it is no longer needed.
+session-restore-done = The session takes place again.
+session-restore-clash = The session cannot be restored: its room, teacher or group is busy at that time.
+session-cancel-slot-title = Cancel one session of the weekly timetable
+session-cancel-slot-lead = Choose the date of the session to cancel. The weekly slot stays as it is in the other weeks.
+session-cancel-slot-none = This slot has no session to come.
+session-cancel-slot-continue = Continue
+session-cancel-notice-title = The session of “{ $group }” is cancelled
+session-cancel-notice-body = The session on { $day } { $date } from { $start } to { $to } is cancelled.
+session-cancel-notice-week = The other sessions are in the week's timetable.
+session-cancel-notice-restored-title = The session of “{ $group }” takes place after all
+session-cancel-notice-restored-body = The session on { $day } { $date } from { $start } to { $to } takes place at its usual time after all.
+session-cancel-card-word = Session cancelled
+session-cancel-card-status = Cancelled by { $teacher } · { $reason }
+session-cancel-card-view = View the session
+session-restore-open-request-action = Open the request

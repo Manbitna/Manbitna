@@ -27,9 +27,29 @@ re-checks access at read; office routes answer only request handlers (FR-005).
   `ask_guardians` and `waiting_place` (FR-009–FR-011). Shown only to request handlers.
 - `office/today.html` («حصص اليوم»): urgent strip above the table and a rail badge while an urgent
   request is open; the cancelled row shows «ملغاة» and one link «ردود الأولياء n/m» (FR-022, FR-023).
-- Student record, guardians tab: band action «طلب حضور وليّ الأمر»; per-row «اطلب الحضور» beside
-  «اتصال» in a fixed end column; running-request banner with «ردود الأولياء» (FR-022).
+- Student record: «طلب حضور وليّ الأمر» is the first page-header action and the running-request banner,
+  with «ردود الأولياء n/m», sits above the tabs, both on every tab; on the guardians tab, per-row «اطلب
+  الحضور» beside «اتصال» in a fixed end column (FR-022).
 - Office home: the foundation renders the three card types (FR-046); 038 adds no block of its own.
+
+## Cancelling a session *(added 2026-12-22; FR-047 to FR-062)*
+
+| Method | Path | Page | Who | Spec |
+|---|---|---|---|---|
+| GET | `/s/{slug}/{role}/sessions/{id}/cancel` | Confirmation: session, reason, call the guardians, notice. Writes nothing | Direction; the session's own teacher | FR-047 to FR-056 |
+| POST | same | Cancels, then opens the session's own page with a banner, or the group tracking when guardians were called | same | FR-047, FR-061 |
+| POST | `/s/{slug}/{role}/sessions/{id}/restore` | Restores | Direction | FR-059 |
+| GET/POST | `/s/{slug}/{role}/sessions/{id}/call-guardians` | Group request after a cancellation; POST redirects to group tracking | Direction | FR-057 |
+| GET | `/s/{slug}/{role}/office/timetables/{tid}/slots/{slot}/cancel` | Choice of date for a weekly slot, next session chosen; continues to the confirmation | Direction | FR-051 |
+
+A refusal re-renders the confirmation with what was chosen. 409 when the session changed or is already
+cancelled, 403 when the person may not cancel it, 404 for a session they may not see.
+
+Pages that gain the action (FR-052): `office/today`, the office home table, `office/sessions`, the weeks of a
+group, teacher and room, `office/timetables` (published), the dated session page, `teacher/schedule`, the
+teacher's Home, `extra-sessions`. The cover desk's cancel button opens the same confirmation. The change
+form drops its `cancel` option and links here. On wide screens a block of a week carries a corner link; no
+new script. The former POST routes that cancelled an extra session are gone: its page links here too.
 
 ## Guardian
 

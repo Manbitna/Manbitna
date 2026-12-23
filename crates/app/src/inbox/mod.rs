@@ -4,6 +4,7 @@ pub mod attendance;
 pub mod delivery;
 // 039 exceptional session
 pub mod extra_sessions;
+pub mod session_cancel;
 
 use db::inbox::{Notice, Refusal};
 use i18n::Translator;
