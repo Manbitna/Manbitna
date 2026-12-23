@@ -67,3 +67,5 @@ Strings in ar, fr and en (the shared ones are `dv-*`), demo rows for every view,
 - In the browser suite, five phone specs fail when the desktop project ran first on the same database:
   `attendance-offline:478`, `redesign/register:11`, `redesign/session-manage:11`,
   `timetable/editor:33` and `timetable/index:35`. Run them on a fresh database.
+- `OpenApiContractTest` in `android/api` counts the operations of each OpenAPI file: raise the number
+  when you add a `print` operation, then run `./gradlew :api:test`. Gradle needs Java 17.
