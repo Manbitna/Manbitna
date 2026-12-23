@@ -10,7 +10,7 @@
       "best": true,
       "record": null,
       "needs": null,
-      "task": "cancel-lesson",
+      "task": "cancel-lesson", "subject": null, "membershipId": null, "roleLabel": null,
       "target": {
         "screen": "session_cancellation",
         "id": "5e550000-0000-4000-8000-000000000003",

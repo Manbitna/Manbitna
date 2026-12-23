@@ -172,6 +172,8 @@ final class AppModel {
     var pendingInvitationToken: String?
     /// The teacher is a verified cover coordinator (set by the cover desk once the school confirmed it).
     var verifiedCoverCoordinator = false
+    /// A Spotlight row of another role, waiting for the switch to it (044 FR-023).
+    var spotlightHandoff: SpotlightHandoff?
     /// Set once the school says the suggestion box exists for this person (030 FR-001).
     var suggestionBox = false
 

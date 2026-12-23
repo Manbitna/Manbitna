@@ -137,7 +137,7 @@ struct TuitionFigures: View {
             .padding(Tokens.Space.s3)
             .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
             .overlay {
-                RoundedRectangle(cornerRadius: theme.radius.control).strokeBorder(theme.colors.stone, lineWidth: Tokens.Size.hair)
+                RoundedRectangle(cornerRadius: theme.radius.control).strokeBorder(theme.colors.line, lineWidth: Tokens.Size.hair)
             }
             .accessibilityElement(children: .combine)
         }

@@ -158,3 +158,71 @@ No new crate. Domain module, one app module, existing client folders.
 ## Complexity Tracking
 
 None.
+
+## Amendment 2026-12-23: phone surface and combined roles
+
+Story 6, FR-002, FR-003, FR-011, FR-023, SC-008; constitution 1.12.0.
+[Mockup](../../design/mockups/045-spotlight-surface/index.html) (layout A).
+
+### Combining roles without new SQL
+
+A membership is one role, and `app.begin_request(token, membership)` already sets the context for any
+of the account's memberships. So the server runs the existing `spotlight::run` once per active
+membership of the same school, each in its own transaction under its own context, and merges the
+answers in a pure function. No query, policy or function changes, so no role's grant can widen
+another's.
+
+```text
+my_memberships(token) ─ keep the school of the request
+  ─▶ for each: begin(membership) ─▶ spotlight::run ─▶ commit
+  ─▶ domain::spotlight::merge(active first) ─▶ rows with membershipId + roleLabel
+```
+
+- The school comes from the request's own membership, never from the client.
+- A membership that fails `begin_request` contributes nothing. A database error fails the whole answer.
+- Merge: tier first, then the active role, then the existing order. FR-011 limits apply after the
+  merge. `total` is the sum. Parts and suggestion come from the active role; another role adds them
+  only when the active one has no rows.
+- Idle shortcuts: the active role's, then the others'. Identical page rows keep the active one.
+
+### Contract
+
+See [contracts/amendment-2026-12-23.md](contracts/amendment-2026-12-23.md). Combining is opt-in
+(`roles=all`), so installed app builds, which cannot switch before opening, keep one role. The
+director MCP never sends it.
+
+### Clients
+
+| Client | Work |
+|---|---|
+| Web | Send `roles=all` from the dialog and the search page. A row's `webPath` already carries its role, so following it switches. Narrow sheet: field under the list, close button, no header. Desktop keeps its dialog. |
+| iPhone | Field and close button outside the `ScrollView`, at the bottom; focus once on open. This fixes the keyboard reopening. Hide navigation and tab bars on Search. Tiles, best-hit actions, chip. Before opening another role's row, `switchContext`, then open only if it succeeded. |
+| Android | Field moves below the list with `imePadding`; dragging hides the keyboard. Hide the shell bars on Search. Same tiles, actions, chip and `switchContext`. |
+
+A chip task or a browsed record from another role sends `as={membershipId}`; the server accepts only a
+membership of the same account and school.
+
+### Constitution check (1.12.0)
+
+| Principle | How |
+|---|---|
+| II One school | Memberships are filtered to the request's school before any read. |
+| III Access | One context per run; merge sees only permitted rows. The exception is used by the signed-in search alone. |
+| IV History | Nothing is written. |
+| VII Phone first | Web, Android and iPhone in one change (017 FR-003). |
+| VIII Simplicity | No migration, table or dependency. |
+
+No violations.
+
+### Limits to prove first
+
+- **CPU (10 ms) and subrequests (50)**: cost grows with the number of roles. A run is about 7
+  subrequests, so six roles stay under 50. CPU is not known: measure a three-role director before
+  building the clients. If it does not fit, the fallback is one request per role from the client.
+- **Database leases**: the runs are sequential on one connection.
+
+### Delivery
+
+1. iPhone keyboard fix (bug under FR-003), with a test. Can ship alone.
+2. Server: merge, `roles=all`, `subject`, `as`, access tests. Measure.
+3. Web, iPhone, Android surface and role switching.

@@ -15,6 +15,8 @@ paths:
       - {name: record, in: query, schema: {type: string}, description: '`kind:uuid`, lists the tasks of that record'}
       - {name: student, in: query, schema: {type: string, format: uuid}, description: The pupil the client has open}
       - {name: all, in: query, schema: {type: boolean}, description: Every permitted match instead of the first ones}
+      - {name: roles, in: query, schema: {type: string, enum: [all]}, description: "Every role of the account in this school (FR-023); send it only when the client switches role before opening a row"}
+      - {name: as, in: query, schema: {type: string, format: uuid}, description: "Answer a `task` or `record` step under this membership of the same account and school"}
       responses:
         "200":
           description: Ranked rows. Never contains anything the membership cannot open.
@@ -22,6 +24,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Spotlight"}
         "401": {description: Not signed in}
+        "404": {description: "`as` is not a membership of this account in this school"}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
@@ -63,6 +66,9 @@ components:
         subtitle: {type: [string, "null"]}
         icon: {type: string}
         best: {type: boolean}
+        subject: {type: [string, "null"], description: "`kind:uuid` of the record the row is or acts on"}
+        membershipId: {type: [string, "null"], format: uuid, description: "Set when the row belongs to another role than the path's: switch to it before opening"}
+        roleLabel: {type: [string, "null"], description: Translated role of that membership, with the child's name for a family row}
         record: {type: [string, "null"], description: Pass back as `record` to browse its tasks}
         needs: {type: [string, "null"], description: Pass `task` back to choose a target of this kind}
         task: {type: [string, "null"], description: "The task key; with `needs`, may be followed by `:` and the typed values its chooser keeps. Pass it back unchanged"}

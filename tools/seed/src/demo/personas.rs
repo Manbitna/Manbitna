@@ -20,7 +20,7 @@ use tokio_postgres::Transaction;
 
 use super::groups::THIRD_A;
 use super::people::{ADMINISTRATOR, DIRECTOR, FINANCE_OFFICER, TEACHER_1};
-use super::{Account, Audit, Grant, Ids, Membership, Rows, SCHOOL};
+use super::{Account, Audit, Grant, Guardian, Ids, Link, Membership, Rows, SCHOOL};
 use crate::Result;
 
 /// The persona keys in entrance order; the position plus one is `demo_personas.sort`.
@@ -76,6 +76,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         r.memberships.push(membership);
     }
     r.teacher_persona = Some(r.staff[TEACHER_1].id);
+    teacher_is_also_a_guardian(r, ids);
 
     // Two fictional classmates have accounts for the demo. Visitors use the named student persona.
     let persona = r.student_persona.expect("the student persona");
@@ -133,6 +134,26 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     for (days_before, action, entity_type, entity_id) in audit {
         r.audit.push(Audit { id: ids.id(), days_before, action, entity_type, entity_id });
     }
+}
+
+/// 044 FR-023: the teacher persona is also the aunt and second guardian of a pupil, on the same account,
+/// so that search shows two roles of one person.
+fn teacher_is_also_a_guardian(r: &mut Rows, ids: &mut Ids) {
+    let person = r.staff[TEACHER_1].person;
+    let account = r.memberships.iter().find(|m| m.person == person && m.role == "teacher").and_then(|m| m.account);
+    let (student, starts_on) = r
+        .links
+        .iter()
+        .filter(|l| l.relationship == "mother" && l.ends_on.is_none())
+        .filter(|l| !r.links.iter().any(|o| o.student == l.student && o.relationship != "mother"))
+        .filter(|l| r.students.iter().any(|s| s.id == l.student && s.status == "enrolled"))
+        .map(|l| (l.student, l.starts_on))
+        .next()
+        .expect("a pupil with one guardian");
+    let guardian = Guardian { id: ids.id(), person, verified: true };
+    r.links.push(Link { id: ids.id(), guardian: guardian.id, student, relationship: "aunt", priority: 2, attendance: true, charges: false, payer: false, starts_on, ends_on: None, verified: true });
+    r.guardians.push(guardian);
+    r.memberships.push(Membership { id: ids.id(), person, account, role: "guardian", status: "active", created_by: Some(r.director) });
 }
 
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {

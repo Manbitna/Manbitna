@@ -297,6 +297,7 @@ access appears in the school's audit trail and stops after expiry.
 - **FR-013**: The header MUST always show the current school and the active role.
 - **FR-014**: A person holding several roles or school memberships MUST switch context explicitly;
   data, counts, search results and notifications MUST belong to the active context only.
+  *Amended 2026-12-23 (044 FR-023)*: Spotlight alone combines the roles held in the current school. Other searches, lists, counts and notifications stay with the active context, and nothing crosses schools.
 - **FR-015**: Guardian access MUST be granted per linked child and per billing relationship; a
   shared address, surname, phone number or household MUST NOT grant access.
 - **FR-016**: The school MUST be able to decide, per student, whether the student gets their own

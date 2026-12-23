@@ -5,11 +5,19 @@
 - **Status**: Draft · full V3 scope
 - **Input**: Let anyone in a school find people, places and services or start an authorised task in one Arabic-first field, including commands with dates, amounts and audiences.
 
-[Interactive design](../../design/mockups/044-spotlight/index.html) · [Design decisions and research](../../design/mockups/044-spotlight/NOTES.md)
+[Interactive design](../../design/mockups/044-spotlight/index.html) · [Design decisions and research](../../design/mockups/044-spotlight/NOTES.md) · [Phone surface, approved 2026-12-23](../../design/mockups/045-spotlight-surface/index.html) ([notes](../../design/mockups/045-spotlight-surface/NOTES.md))
 
 The [playground](../../design/mockups/044-spotlight/overview.png) demonstrates role comparison and ranking. This specification also covers behaviour beyond the playground. Story priorities express user impact. All stories belong to the target experience. Delivery boundaries remain open.
 
 ## Clarifications
+
+### Session 2026-12-23 (phone surface)
+
+- Q: Where does the field sit on phones? A: Directly above the keyboard, with a close button beside it.
+- Q: What closes search besides the close button and Back? A: Pulling down at the top of the results, and tapping the empty space below them.
+- Q: Must search show the school and role? A: No. Search combines every role the person holds in the current school.
+- Q: Is there an app bar or tab bar while searching? A: No. Search covers both.
+- Q: How are actions offered? A: On the best hit, with «المزيد» for the rest, and action first then the person.
 
 ### Session 2026-12-22 (stage 2)
 
@@ -71,6 +79,19 @@ A member can reach a common task without typing and can override the suggested c
 2. **Given** Ahmed's profile, **when** an authorised officer enters دفع, **then** offer Ahmed's payment form. Adding مريم replaces Ahmed. Removing the name restores the visible profile context.
 3. **When** a member pins a permitted task, **then** it appears on their other signed-in devices in that school and role. Unpinning, resetting usage and losing access each remove the corresponding influence. No preference transfers to the second account.
 
+### User Story 6 - Search and act from the bottom of the phone (Priority: P1)
+
+A member opens search on a phone and can type, read results and start a task with one hand, without the keyboard jumping.
+
+**Independent test** — As a director on an iPhone and an Android phone, with enough results to scroll.
+
+1. **When** they open search, **then** the keyboard and suggestions appear at once: up to four tiles, then a list, with the field above the keyboard, a close button beside it and no app bar or tab bar.
+2. **When** they type a pupil's name, **then** the best hit shows that pupil with up to three permitted actions and «المزيد».
+3. **When** they choose a task first, **then** it shows as a removable choice in the field and the eligible people are listed.
+4. **When** they drag the results, **then** the keyboard closes once, the field and close button stay visible, and the keyboard returns only when they tap the field.
+5. **When** they use the close button, **then** search closes; **when** they use Android Back, **then** search unwinds one step at a time. Either way they finally return to the previous page at the same scroll position.
+6. **Given** a person who is a teacher and a parent in this school, **when** they type a name in either role, **then** entries from both appear, those from the other role labelled, and choosing one switches role before opening. A person with one role sees no labels.
+
 ### Edge Cases
 
 - A teacher who is also a parent changes roles while a search is pending. Late results, drafts, counts and suggestions cannot cross the switch.
@@ -86,8 +107,11 @@ A member can reach a common task without typing and can override the suggested c
 #### Entry and interaction
 
 - **FR-001** Provide one school-scoped field on desktop and responsive web, Android and iPhone. Reuse the web rail and School search. Add a visible phone Home entry and a reachable search control from school pages. Keep school and role visible throughout. Preserve local page filters and manual web search.
+  *Amended 2026-12-23*: the search surface itself need not show school or role; the pages it opens do.
 - **FR-002** Open a centred desktop dialog or a bottom sheet on narrow screens and phones. Focus the field on explicit opening. Support Ctrl/⌘ K where available, arrows to highlight, Enter to open, a visible way to browse a record's actions and Tab as a shortcut to them. Keep keyboard exit possible. Escape, Back and dismissal gestures unwind one step, then restore focus, scroll and prior work. Protect unsaved edits. On phone homes the entry is a search button at the end of the school header; the school name alone then opens the account and school switcher, without a chevron. The desktop rail is unchanged.
+  *Amended 2026-12-23*: on Android and iPhone, search covers the whole screen, with no app bar, title or tab bar. On phones and narrow web the field sits below the results, above the keyboard when it is open, with a close button beside it that always closes search; clearing the typed words is the field's own clear button. Narrow web stays a bottom sheet; the desktop dialog is unchanged. Pulling down at the top of the results while the keyboard is closed, or tapping the empty space below them, also closes search. A first drag only closes the keyboard.
 - **FR-003** Apply school branding, Arabic RTL reading and focus order, translated copy, isolated mixed-script values and school date and digit preferences. Support enlarged text, screen readers, keyboard-only use and one-handed touch. Keep input and first result reachable above the keyboard. Announce loading, count, selection, failure and empty states without moving typing focus.
+  *Amended 2026-12-23*: dragging the results on a phone closes the keyboard once. The field and close button stay in place, and nothing but a tap on the field or choosing a task that needs typing brings the keyboard back. Scrolling never takes focus.
 - **FR-004** Refresh record matches after a brief pause starting by two characters. Show task and page matches from the first character. Only the latest query and context may populate results. Clearing restores shortcuts. Distinguish no results from unavailable search, provide retry and retain permitted input. Offline, keep safe navigation available and require fresh access before showing protected records or acting.
 
 #### Coverage and matching
@@ -126,6 +150,7 @@ A member can reach a common task without typing and can override the suggested c
 | Urgency, 5 | Pending attendance for the active lesson receives 5. |
 
 - **FR-011** With no query show the current pending register if applicable, then pinned tasks in chosen order, then frequent and role-relevant shortcuts without duplicates. Start with attendance and notes for teaching, payment and receipts for finance, child progress and communication for families, enrolment and school operations for directors. With a query, label the best match and group remaining matches by kind in order of each group's strongest match. Initially show at most three records, three actions and two pages including the best match. Offer all permitted matches.
+  *Amended 2026-12-23*: with no query, up to eight entries show; on phones the first four are tiles and the rest a list. «عرض الكل» adds the other results to the same list, with no back row. A task or person chosen is left through its removable choice in the field, or Back. When the best match is a person, it carries up to three of that person's permitted actions, in FR-010 order, and «المزيد» for all of them; these are the actions counted in the initial limit. When the words name both a task and a person, that task is the best match. A task chosen before its target, or a person being browsed, shows as a removable choice in the field.
 - **FR-012** Allow pinning, reordering and removing task types, disabling usage ranking and clearing usage across devices. Remove these preferences and usage records on membership retirement under the school retention policy. Keep only task preferences, counts and last-opened times per member, school and role to support ordering. Count intentional task openings only. Never store targets with pins. Disabling usage stops collection and removes its influence. Clearing deletes counts and times.
 
 #### Expressive commands and review
@@ -139,7 +164,9 @@ A member can reach a common task without typing and can override the suggested c
 
 #### Access, privacy and parity
 
-- **FR-019** Restrict every result, hint, count, preview and action to the active school, role, current verified relationships and separate grants. Recheck on search, selection, review and execution. Directory access alone grants no contact, tuition or salary visibility. Never combine a teacher's assignments with their family access. On revocation or context change discard obsolete results, inferred choices and pending responses. Preserve only drafts allowed by the destination's isolation rules.
+- **FR-023** *(added 2026-12-23, constitution III)* Search covers every role the signed-in person holds in the current school, on all surfaces. Each candidate, count and action is checked under the single role that grants it; no role's grant widens another's. An entry from a role other than the active one carries that role's label, and for a family role the child's name. The same person found through two roles appears once per role. Choosing such an entry switches the active role, which the destination shows, then opens it; if the role or grant has ended, nothing opens. Within an FR-010 tier the active role's entries come first. Idle shortcuts start with the active role's and then add the others'. Pins and usage stay per role. No entry, count or hint from another school appears. Director search through 026 stays limited to the director role.
+
+- **FR-019** Restrict every result, hint, count, preview and action to the active school, role, current verified relationships and separate grants. Recheck on search, selection, review and execution. Directory access alone grants no contact, tuition or salary visibility. Never combine a teacher's assignments with their family access, except as FR-023 lists them side by side. On revocation or context change discard obsolete results, inferred choices and pending responses. Preserve only drafts allowed by the destination's isolation rules.
 - **FR-020** Keep queries and temporary selections within the active search journey. Do not retain raw searches, names, amounts, contacts or query-derived history in logs, personalisation, shared links, device-wide search or the idle screen. Preserve required business records and audit history. Access failures for hidden records must reveal no more than an unknown record.
 - **FR-021** Provide equivalent actions, ranking, access checks, error recovery and review on web, Android and iPhone. Respect 017 parity and 033 return navigation. Director search through 026 must support the same authorised discovery and interpretation. Keep existing execution permissions and confirmations. Personal shortcuts and interactive focus controls belong to the signed-in school interface.
 - **FR-022** Searching, pinning and previewing generate no push, email or inbox event. A confirmed task retains only the owning feature's recipients, preferences, delivery, deduplication and demo mailbox behaviour under 037–041. Include fictional demo scenarios for ambiguous names, pending registers, role-specific usage and payer and audience boundaries. No new outbound channel.
@@ -158,9 +185,10 @@ A member can reach a common task without typing and can override the suggested c
 - **SC-001** In a moderated Arabic usability test with at least four participants per role across the four example roles, at least 90% of assigned eligible tasks reach the correct record or prepared workflow within 15 seconds unaided. At least 80% rate ease of finding the task 4 or 5 out of 5.
 - **SC-002** For every unambiguous example in stories 1–4, the intended result ranks first and opens in one selection after typing. All ambiguous examples require disambiguation before commitment. Zero wrong-person, wrong-day, wrong-amount or wrong-audience commitments in these scenarios.
 - **SC-003** Across 100 trials per surface on representative pilot devices, at least 95% show a usable field within 100 ms of opening from a loaded page, shortcut changes within 50 ms and fresh record matches within one second of the last keystroke on a 150 ms round-trip connection. No outdated response replaces a newer query.
-- **SC-004** All access tests pass across two schools, including an unrelated child, a sibling with another payer, expired cover, a dual-role member, revoked contact access and a switch during a pending request. Zero hidden results, counts, hints, preferences or unauthorised effects.
+- **SC-004** All access tests pass across two schools, including an unrelated child, a sibling with another payer, expired cover, a dual-role member, revoked contact access and a switch during a pending request. For a member with several roles, every combined entry is one that some single role of theirs in this school already permits. Zero hidden results, counts, hints, preferences or unauthorised effects.
 - **SC-005** The same eligible examples produce the same top result and review values across desktop, narrow web, Android and iPhone using both school styles and a second school's vocabulary, timezone, digits and currency. Complete the primary journeys by keyboard and screen reader, and at 320 CSS pixels with enlarged text without losing controls.
 - **SC-006** In every cancellation, duplicate confirmation and interrupted-response scenario, the owning workflow records zero or one intended change, with no duplicate communication or receipt. Every correction preserves the original and its attribution.
+- **SC-008** On iPhone and Android, across 20 open, type, drag and tap cycles, the keyboard never reopens without a tap or a chosen task, and the field and close button are never off screen.
 - **SC-007** In the two-class fixture, switching active lessons reverses the two equivalent absence matches. With the second-most used task, the active match scores 98 and the other 78. Disabling usage removes eight points from each. Reset and pin changes survive reopening on another device without affecting a different role.
 
 ## Assumptions

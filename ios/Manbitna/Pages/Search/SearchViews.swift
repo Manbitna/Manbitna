@@ -79,24 +79,27 @@ struct SpotlightView: View {
     let allows: (SchoolPage) -> Bool
     let open: (SchoolRoute) -> Void
     let notes: BehaviourService?
+    /// Switches to the row's role, then opens it (FR-023).
+    var openAs: (SpotlightHandoff) -> Void = { _ in }
+    /// The note form a switch of role was made for.
+    var resume: SpotlightTarget?
+    var resumed: () -> Void = {}
 
     @State private var composing: BehaviourComposeModel?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.dismiss) private var dismiss
+
+    /// When the keyboard went away; nil while the field holds it.
+    @State private var keyboardGone: Date?
+    @State private var atTop = true
+    @State private var mayPullClosed: Bool?
 
     var body: some View {
         VStack(spacing: 0) {
-            // Outside the scroll view: a lazy row is rebuilt on scroll and would take the keyboard again (FR-003).
-            MbSearchField(
-                label: l10n.t("spotlight-placeholder"), query: $model.query, loading: model.loading,
-                clearLabel: l10n.t("spotlight-clear"), showsLabel: false, autofocus: true
-            )
-            .padding(Tokens.Space.s4)
+            GeometryReader { area in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if model.canStepBack {
-                        MbListRow(primary: l10n.t("spotlight-back"), onTap: model.stepBack)
-                    }
                     if model.stale {
                         MbBanner(kind: .info, text: l10n.t("spotlight-stale")).padding(.horizontal, Tokens.Space.s4)
                     }
@@ -105,10 +108,51 @@ struct SpotlightView: View {
                     }
                     content
                 }
+                // A tap on empty space closes (FR-002); rows keep their own taps.
+                .frame(maxWidth: .infinity, minHeight: area.size.height, alignment: .top)
+                .contentShape(Rectangle())
+                .onTapGesture { dismiss() }
+                .background(GeometryReader { inner in
+                    Color.clear.onChange(of: inner.frame(in: .named("spotlight")).minY >= -1, initial: true) { _, top in atTop = top }
+                })
             }
+            .coordinateSpace(name: "spotlight")
             .scrollDismissesKeyboard(.immediately)
+            // With the keyboard already away, a pull down at the top closes; the drag that hides it does not.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 20)
+                    .onChanged { _ in
+                        if mayPullClosed == nil {
+                            mayPullClosed = atTop && keyboardGone.map { Date().timeIntervalSince($0) > 0.5 } == true
+                        }
+                    }
+                    .onEnded { drag in
+                        if mayPullClosed == true, drag.translation.height > 90 { dismiss() }
+                        mayPullClosed = nil
+                    }
+            )
+            }
+            // Under the results, so it sits above the keyboard; outside the scroll view, so no row rebuild takes
+            // the keyboard again (FR-002, FR-003).
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                if let choice = model.choice {
+                    MbButton("\(choice) ×", variant: .secondary, action: model.stepBack)
+                }
+                HStack(spacing: Tokens.Space.s2) {
+                    MbSearchField(
+                        label: l10n.t("spotlight-placeholder"), query: $model.query, loading: model.loading,
+                        clearLabel: l10n.t("spotlight-clear"), showsLabel: false, autofocus: true,
+                        onFocus: { keyboardGone = $0 ? nil : Date() }
+                    )
+                    MbIconButton(icon: "x", label: l10n.t("spotlight-close")) {
+                        dismiss()
+                    }
+                }
+            }
+            .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
+        .onAppear { if let resume, compose(resume) { resumed() } }
         .onChange(of: model.query) {
             model.all = false
             model.stale = false
@@ -154,45 +198,106 @@ struct SpotlightView: View {
     }
 
     @ViewBuilder private func rows(_ answer: SpotlightAnswer) -> some View {
-        ForEach(Array(answer.rows.enumerated()), id: \.element.id) { index, row in
-            if index == 0, model.step.task == nil, model.step.record == nil {
-                if model.step.q.isEmpty {
-                    MbSectionHeader(text: l10n.t("spotlight-suggested"))
-                } else if row.best {
-                    MbSectionHeader(text: l10n.t("spotlight-best"))
-                }
+        let first = model.step.task == nil && model.step.record == nil
+        let idle = first && model.step.q.isEmpty
+        let best = first && answer.rows.first?.best == true ? answer.rows.first : nil
+        let quick = SpotlightRules.quick(best, in: answer.rows)
+        let tiles = idle ? Array(answer.rows.prefix(4)) : []
+        let listed = answer.rows.dropFirst(tiles.count).filter { row in !quick.contains { $0.id == row.id } && row.id != best?.id }
+        if idle { MbSectionHeader(text: l10n.t("spotlight-suggested")) }
+        if !tiles.isEmpty {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Tokens.Space.s2) {
+                ForEach(tiles) { row in tile(row) }
             }
-            if index == 1, answer.rows.first?.best == true { MbSectionHeader(text: l10n.t("spotlight-more")) }
-            if let record = row.record {
-                MbListRow(
-                    primary: row.title, secondary: row.subtitle, trailingIsAction: true, onTap: { choose(row) },
-                    leading: { MbIconTile(icon: row.icon) },
-                    trailing: {
-                        MbIconButton(icon: "chevron-right", label: "\(l10n.t("spotlight-browse")): \(row.title)") {
-                            model.browse(record)
-                        }
-                    }
-                )
-            } else {
-                MbListRow(primary: row.title, secondary: row.subtitle, onTap: { choose(row) }, leading: { MbIconTile(icon: row.icon) })
-            }
+            .padding(.horizontal, Tokens.Space.s4)
         }
+        if let best {
+            MbSectionHeader(text: l10n.t("spotlight-best"))
+            line(best, browse: quick.isEmpty, divider: quick.isEmpty)
+            if !quick.isEmpty {
+                MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
+                    ForEach(quick) { row in
+                        MbButton(row.title, variant: .secondary, icon: row.icon) { choose(row) }
+                    }
+                    if let record = best.record {
+                        MbButton(l10n.t("nav-more"), variant: .quiet) { browse(record, best) }
+                    }
+                }
+                .padding(.horizontal, Tokens.Space.s4)
+                // The divider closes the best hit and its actions together, not the name alone.
+                MbHairline(inset: Tokens.Space.s4).padding(.top, Tokens.Space.s3)
+            }
+            if !listed.isEmpty { MbSectionHeader(text: l10n.t("spotlight-more")) }
+        }
+        ForEach(listed) { row in line(row) }
         if !model.all, answer.total > answer.rows.count {
             MbListRow(primary: l10n.t("spotlight-all"), onTap: { model.all = true }, trailing: { MbChevron() })
         }
     }
 
+    /// The row's detail, then the role it belongs to when it is not the active one (FR-023).
+    private func detail(_ row: SpotlightRow) -> String? {
+        let parts = [row.subtitle, row.roleLabel].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    @ViewBuilder private func line(_ row: SpotlightRow, browse showsBrowse: Bool = true, divider: Bool = true) -> some View {
+        if let record = row.record, showsBrowse {
+            MbListRow(
+                primary: row.title, secondary: detail(row), showDivider: divider, trailingIsAction: true, onTap: { choose(row) },
+                leading: { MbIconTile(icon: row.icon) },
+                trailing: {
+                    MbIconButton(icon: "chevron-right", label: "\(l10n.t("spotlight-browse")): \(row.title)") {
+                        browse(record, row)
+                    }
+                }
+            )
+        } else {
+            MbListRow(primary: row.title, secondary: detail(row), showDivider: divider, onTap: { choose(row) }, leading: { MbIconTile(icon: row.icon) })
+        }
+    }
+
+    private func tile(_ row: SpotlightRow) -> some View {
+        Button { choose(row) } label: {
+            HStack(spacing: Tokens.Space.s3) {
+                MbIconTile(icon: row.icon)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: row.title).mbText(theme.type.body).foregroundStyle(theme.colors.fg).lineLimit(2)
+                    if let detail = detail(row) {
+                        Text(verbatim: detail).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2).lineLimit(2)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .padding(Tokens.Space.s3)
+            .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
+            .overlay(RoundedRectangle(cornerRadius: theme.radius.control).stroke(theme.colors.line, lineWidth: Tokens.Size.hair))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func browse(_ record: String, _ row: SpotlightRow) {
+        model.browse(record, label: row.title, acting: row.membershipId)
+    }
+
     private func choose(_ row: SpotlightRow) {
         if row.needs != nil, let task = row.task {
-            model.choose(task: task)
+            model.choose(task: task, label: row.title, acting: row.membershipId)
             return
         }
         guard let target = row.target, model.mayOpen() else { return }
-        if target.screen == "behaviour_compose", let notes, let id = target.id {
-            composing = BehaviourComposeModel.live(notes, studentIds: [id], groupId: nil)
+        if let membershipId = row.membershipId {
+            openAs(SpotlightHandoff(membershipId: membershipId, target: target))
             return
         }
+        if compose(target) { return }
         if let route = spotlightRoute(target, role: role), allows(route.page) { open(route) }
+    }
+
+    @discardableResult private func compose(_ target: SpotlightTarget) -> Bool {
+        guard target.screen == "behaviour_compose", let notes, let id = target.id else { return false }
+        composing = BehaviourComposeModel.live(notes, studentIds: [id], groupId: nil)
+        return true
     }
 }
 

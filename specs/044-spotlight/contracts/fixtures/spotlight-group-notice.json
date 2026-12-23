@@ -10,7 +10,7 @@
       "best": true,
       "record": null,
       "needs": null,
-      "task": "group-notice",
+      "task": "group-notice", "subject": null, "membershipId": null, "roleLabel": null,
       "target": {
         "screen": "compose",
         "id": null,
@@ -31,7 +31,7 @@
       "best": false,
       "record": null,
       "needs": null,
-      "task": "group-notice",
+      "task": "group-notice", "subject": null, "membershipId": null, "roleLabel": null,
       "target": {
         "screen": "compose",
         "id": null,
@@ -52,7 +52,7 @@
       "best": false,
       "record": null,
       "needs": null,
-      "task": "group-notice",
+      "task": "group-notice", "subject": null, "membershipId": null, "roleLabel": null,
       "target": {
         "screen": "compose",
         "id": null,

@@ -298,6 +298,8 @@ private fun ManbitnaAppRoot(
     var pendingAlert by remember { mutableStateOf<SchoolRoute?>(null) }
     var pendingLink by remember { mutableStateOf<String?>(null) }
     var pendingStaffAlert by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    // A Spotlight row of another role, waiting for the switch to it (044 FR-023).
+    var spotlightHandoff by remember { mutableStateOf<com.manbitna.app.home.SpotlightHandoff?>(null) }
     var selectionScope by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedChild by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -346,6 +348,7 @@ private fun ManbitnaAppRoot(
             pendingAlert = null
             pendingLink = null
             pendingStaffAlert = null
+            spotlightHandoff = null
             if (token == null) {
                 signInGeneration++
                 onConsumeInboxLink()
@@ -396,6 +399,24 @@ private fun ManbitnaAppRoot(
             pendingLink = null
             onConsumeInboxLink()
         }
+    }
+    // Not keyed on the handoff itself: it is read once the switch it asked for has loaded. A role that
+    // ended loads another one, and nothing opens (044 FR-023).
+    LaunchedEffect(context?.membershipId, state.loading, scopeId) {
+        val handoff = spotlightHandoff ?: return@LaunchedEffect
+        if (state.loading || context == null || navigation == null) return@LaunchedEffect
+        if (context.membershipId != handoff.membershipId) {
+            spotlightHandoff = null
+            return@LaunchedEffect
+        }
+        val access = SchoolAccess(context.role, context.permissions)
+        // A note form opens over search, which takes the handoff itself.
+        if (handoff.target.screen == "behaviour_compose") {
+            savedNavigation = navigation.push(SchoolRoute(SchoolPage.Search)).save()
+            return@LaunchedEffect
+        }
+        com.manbitna.app.home.spotlightOpen(handoff.target, context.role, access::allows)?.let { savedNavigation = navigation.push(it).save() }
+        spotlightHandoff = null
     }
     val presenceLink by presenceLinks.collectAsState()
     LaunchedEffect(presenceLink, navigation != null, state.loading) {
@@ -523,6 +544,9 @@ private fun ManbitnaAppRoot(
                                     selectedChildId = selectedChild.takeIf { selectionScope == scopeId },
                                     onSelectChild = { selectionScope = scopeId; selectedChild = it },
                                     onSwitchContext = { choosing = true },
+                                    spotlightResume = spotlightHandoff?.takeIf { it.membershipId == context.membershipId }?.target,
+                                    onSpotlightResumed = { spotlightHandoff = null },
+                                    onOpenAs = { handoff -> spotlightHandoff = handoff; switchContext(handoff.membershipId) },
                                     onSignOut = contextVm::signOut,
                                     refreshContext = contextVm::refreshActiveContext,
                                     onSignInExpired = contextVm::retry,
@@ -562,6 +586,9 @@ private fun SignedInSchool(
     selectedChildId: String?,
     onSelectChild: (String) -> Unit,
     onSwitchContext: () -> Unit,
+    spotlightResume: com.manbitna.app.api.Target?,
+    onSpotlightResumed: () -> Unit,
+    onOpenAs: (com.manbitna.app.home.SpotlightHandoff) -> Unit,
     onSignOut: (Boolean) -> Unit,
     refreshContext: () -> Unit,
     onSignInExpired: () -> Unit,
@@ -843,7 +870,7 @@ private fun SignedInSchool(
                         onBack = backAction,
                         modifier = detailInsets,
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -927,6 +954,10 @@ private fun SignedInSchool(
                                 clients.office, context.role, access::allows, open, modifier,
                                 behaviour = clients.behaviour.takeIf { context.role == "teacher" || context.role == "director" },
                                 timezone = context.settings.timezone,
+                                onClose = back,
+                                onOpenAs = onOpenAs,
+                                resume = spotlightResume,
+                                onResumed = onSpotlightResumed,
                             )
                             // 028 FR-032 (M12): حسابي is a menu; each row is its own page, named by the route id.
                             SchoolPage.Account -> state.me?.let {
@@ -1066,7 +1097,7 @@ private fun SignedInSchool(
         // The register keeps its own progress footer (028 M01).
         // It also steps aside for the keyboard, so forms get the whole height.
         val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        val showBar = route.page != SchoolPage.Register && route.page != SchoolPage.Correction && !typing
+        val showBar = route.page != SchoolPage.Register && route.page != SchoolPage.Correction && route.page != SchoolPage.Search && !typing
         Column(Modifier.fillMaxSize()) {
             val above = if (showBar) Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier
             Box(Modifier.weight(1f).then(above)) { adaptive() }
