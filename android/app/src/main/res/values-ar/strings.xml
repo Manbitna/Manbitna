@@ -4619,4 +4619,23 @@
     <string name="register_view_all">الكل</string>
     <string name="register_view_absent">الغائبون</string>
     <string name="register_view_late">المتأخرون</string>
+    <string name="calendar_room_in_use">مستعملة</string>
+    <string name="calendar_room_archive_title">أرشفة القاعة</string>
+    <string name="calendar_room_archive_body">لن تُعرض القاعة للحصص الجديدة، وتحتفظ الحصص السابقة بها.</string>
+    <string name="extra_types_empty">لا توجد أنواع بعد.</string>
+    <string name="grant_reason_role_default">من صلاحيات الدور</string>
+    <string name="grant_col_granted">مُنحت</string>
+    <string name="grant_details">التفاصيل</string>
+    <string name="support_col_from">من</string>
+    <string name="support_col_until">إلى</string>
+    <string name="support_col_accesses">الطلبات</string>
+    <string name="sessions_view_late">سجلها متأخر</string>
+    <string name="sessions_view_no_teacher">بلا معلّم</string>
+    <string name="sessions_view_cancelled">ملغاة</string>
+    <string name="sessions_action_group_week">جدول الأسبوع</string>
+    <string name="sessions_filter_date">التاريخ</string>
+    <string name="sessions_field_to">إلى</string>
+    <string name="extra_view_upcoming">القادمة</string>
+    <string name="extra_view_past">السابقة</string>
+    <string name="extra_filter_by">أضافها</string>
 </resources>

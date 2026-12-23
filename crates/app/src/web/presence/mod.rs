@@ -1004,11 +1004,16 @@ pub async fn record_band(req: &Request<'_>, tr: Translator, student: Uuid) -> db
 /// The Today strip (FR-023): running urgent requests, one line each, with the tracking link; the
 /// session row note «ردود الأولياء n/m»; and whether the rail shows a badge. Handlers only.
 pub struct TodayPresence {
-    pub strip: Vec<(String, String, String)>,
     pub by_session: HashMap<Uuid, (String, String)>,
 }
 
-pub async fn today(req: &Request<'_>, tr: Translator, day: NaiveDate) -> db::Result<Option<TodayPresence>> {
+/// The replies of each cancelled session's group request (038 FR-022), for the day's rows. The
+/// unanswered urgent requests are Home's and الإشعارات's (046 FR-008).
+pub async fn today(
+    req: &Request<'_>,
+    tr: Translator,
+    day: NaiveDate,
+) -> db::Result<Option<TodayPresence>> {
     if !domain::presence::is_request_handler(req.actor.role) {
         return Ok(None);
     }
@@ -1016,37 +1021,13 @@ pub async fn today(req: &Request<'_>, tr: Translator, day: NaiveDate) -> db::Res
         Refusal::Db(e) => e,
         _ => db::Error::Data("presence".into()),
     };
-    let urgent = presence::open_urgent_list(req).await.map_err(fail)?;
     let groups = presence::groups_on(req, day).await.map_err(fail)?;
     let root = root(&req.actor);
-    let mut strip = Vec::new();
-    let mut seen = Vec::new();
-    for s in &urgent {
-        match s.request.group_id {
-            Some(g) if !seen.contains(&g) => {
-                seen.push(g);
-                let rows: Vec<&Summary> = urgent.iter().filter(|x| x.request.group_id == Some(g)).collect();
-                let answered = rows.iter().filter(|x| x.answered()).count() as i64;
-                let label = presence::group(req, g).await.map_err(fail)?.group_label;
-                strip.push((
-                    tr.t_args("presence-card-group", &Args::new().str("group", label)),
-                    words::replies_label(tr, answered, rows.len() as i64),
-                    format!("{root}/presence/groups/{g}"),
-                ));
-            }
-            Some(_) => {}
-            None => strip.push((
-                s.request.student_name.clone(),
-                words::row_state_label(tr, s.state),
-                format!("{root}/presence/{}", s.request.id),
-            )),
-        }
-    }
     let by_session = groups
         .into_iter()
         .map(|(session, group, answered, total)| (session, (words::replies_label(tr, answered, total), format!("{root}/presence/groups/{group}"))))
         .collect();
-    Ok(Some(TodayPresence { strip, by_session }))
+    Ok(Some(TodayPresence { by_session }))
 }
 
 /// The group request as a confirmation shows it (FR-009 to FR-012, FR-053): counts, who is left out and

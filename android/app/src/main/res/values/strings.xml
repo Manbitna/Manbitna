@@ -4511,4 +4511,23 @@
     <string name="register_view_all">All</string>
     <string name="register_view_absent">Absent</string>
     <string name="register_view_late">Late</string>
+    <string name="calendar_room_in_use">In use</string>
+    <string name="calendar_room_archive_title">Archive the room</string>
+    <string name="calendar_room_archive_body">The room is no longer offered for new slots. Past sessions keep it.</string>
+    <string name="extra_types_empty">No types yet.</string>
+    <string name="grant_reason_role_default">Part of the role</string>
+    <string name="grant_col_granted">Granted</string>
+    <string name="grant_details">Details</string>
+    <string name="support_col_from">From</string>
+    <string name="support_col_until">Until</string>
+    <string name="support_col_accesses">Accesses</string>
+    <string name="sessions_view_late">Register late</string>
+    <string name="sessions_view_no_teacher">No teacher</string>
+    <string name="sessions_view_cancelled">Cancelled</string>
+    <string name="sessions_action_group_week">Group week</string>
+    <string name="sessions_filter_date">Date</string>
+    <string name="sessions_field_to">To</string>
+    <string name="extra_view_upcoming">Upcoming</string>
+    <string name="extra_view_past">Past</string>
+    <string name="extra_filter_by">Added by</string>
 </resources>

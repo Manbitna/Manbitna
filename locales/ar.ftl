@@ -5168,3 +5168,14 @@ grant-details = التفاصيل
 support-col-from = من
 support-col-until = إلى
 support-col-accesses = الطلبات
+
+## 046 day lists
+sessions-view-late = سجلها متأخر
+sessions-view-no-teacher = بلا معلّم
+sessions-view-cancelled = ملغاة
+sessions-action-group-week = جدول الأسبوع
+sessions-filter-date = التاريخ
+sessions-field-to = إلى
+extra-view-upcoming = القادمة
+extra-view-past = السابقة
+extra-filter-by = أضافها

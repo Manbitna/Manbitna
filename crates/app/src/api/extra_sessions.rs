@@ -49,6 +49,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{m}/extra-sessions"), get(list).post(add))
         .route(&format!("{m}/extra-sessions/check"), post(check))
+        .route(&format!("{m}/extra-sessions/print"), post(print))
         .route(&format!("{m}/extra-sessions/seen-all"), post(seen_all))
         .route(&format!("{m}/extra-sessions/{{sessionId}}"), get(detail).patch(edit))
         .route(&format!("{m}/extra-sessions/{{sessionId}}/cancel"), post(cancel))
@@ -230,6 +231,38 @@ async fn add(
 async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, office, tr);
     let q = |k: &str| query.get(k).map(String::as_str).filter(|v| !v.is_empty());
+    // The direction's data view (046 T030), only when asked: installed apps refuse keys they do not know.
+    if office && query.contains_key("view") {
+        use crate::web::office::extra_sessions as list_page;
+        let state = crate::data_view::ListState::parse(
+            list_page::DEF,
+            query.iter().map(|(k, v)| (k.as_str(), v.as_str())),
+        );
+        let (items, shown) = list_page::items(&req, tr, &state)
+            .await
+            .map_err(|e| auth.internal(e))?;
+        let raw = |id: Uuid| {
+            let item = items.iter().find(|i| i.id == id)?;
+            let extra_item = shown.iter().find(|i| i.row.session_id == id)?;
+            let mut json = extra::item_json(extra_item, true);
+            let chip = item.row.cells.last();
+            json["title"] = json!(extra_item.row.group_label);
+            json["second"] = json!(item.row.second);
+            json["state_kind"] = json!(chip.map(|c| c.chip_kind.as_str()));
+            json["state_label"] = json!(chip.map(|c| c.chip_label.as_str()));
+            Some(json)
+        };
+        let mut body = crate::queue::answer(
+            &state,
+            &list_page::spec(tr, String::new()),
+            &items,
+            &query,
+            raw,
+        );
+        let summary = extra::summary(&shown.iter().map(|i| i.row.clone()).collect::<Vec<_>>());
+        body["summary"] = json!({ "count": summary.count, "by_teachers": summary.by_teachers, "minutes": summary.minutes });
+        return Ok(reply(StatusCode::OK, &body));
+    }
     let mut errors = Errors::new();
     let period = q("period").map_or(Some(Period::Week), |p| ["week", "month", "all"].contains(&p).then(|| Period::parse(p)));
     if period.is_none() {
@@ -470,4 +503,19 @@ async fn print_types(auth: Auth, Extension(db): Extension<Db>, Extension(service
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     crate::web::office::extra_sessions::types_document(req, &auth, &services, &form).await
+}
+
+async fn print(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    body: axum::body::Bytes,
+) -> Result<Response, Problem> {
+    crate::web::office::extra_sessions::print_list(
+        auth,
+        &db,
+        &services,
+        &crate::queue::print_form(&body),
+    )
+    .await
 }

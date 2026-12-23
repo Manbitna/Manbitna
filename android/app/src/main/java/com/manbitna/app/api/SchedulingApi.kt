@@ -15,7 +15,12 @@ import java.net.URLEncoder
  * Contract interface for all feature 003 endpoints (`/api/v1/m/{membershipId}/...`).
  * ViewModels depend only on this interface; server errors throw [ProblemException].
  */
-interface SchedulingApi {
+interface SchedulingApi : com.manbitna.app.followup.QueueSource {
+    /** 046: a data view, its print and its row actions. Fakes that show no list leave them. */
+    override suspend fun page(path: String, query: List<Pair<String, String>>): JSONObject = error("no list")
+    override suspend fun print(path: String, body: JSONObject): ByteArray = error("no list")
+    override suspend fun act(path: String, body: JSONObject): Unit = error("no list")
+
     // US1: Calendar
     suspend fun listAcademicYears(): List<AcademicYear>
     suspend fun createAcademicYear(label: String, startsOn: String, endsOn: String): AcademicYear
@@ -464,6 +469,15 @@ class HttpSchedulingApi(
 
     override suspend fun printList(path: String, body: JSONObject): ByteArray =
         request("POST", path, body, pdf = true).toByteArray(Charsets.ISO_8859_1)
+
+    override suspend fun page(path: String, query: List<Pair<String, String>>): JSONObject =
+        JSONObject(request("GET", "$path?" + query.joinToString("&") { (k, v) -> "$k=${enc(v)}" }))
+
+    override suspend fun print(path: String, body: JSONObject): ByteArray = printList(path, body)
+
+    override suspend fun act(path: String, body: JSONObject) {
+        request("POST", path, body)
+    }
 
     override suspend fun browseRoster(groupId: String, query: Map<String, String>): DataPage<RosterEntry> {
         val asked = buildMap {

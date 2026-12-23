@@ -23,7 +23,7 @@ enum ExtraSessionPages: PageArea {
             return AnyView(ExtraFormView(model: model, monthNames: monthNames, onBack: context.back, onOpen: context.open)
                 .environment(\.schoolWeekendDays, context.app.weekendDays.map(Set.init)))
         case .ExtraSessions:
-            return AnyView(ExtraListView(model: ExtraListModel(service: service, openId: route.id), monthNames: monthNames, open: context.open))
+            return AnyView(ExtraListView(model: ExtraListModel(service: service, openId: route.id), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames, open: context.open))
         default:
             return AnyView(ExtraTypesView(model: ExtraTypesModel(service: service)))
         }

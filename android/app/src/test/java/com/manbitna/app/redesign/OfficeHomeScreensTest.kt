@@ -5,7 +5,6 @@ import java.time.LocalDate
 import com.manbitna.app.schedule.WeekAgendaData
 import com.manbitna.app.schedule.WeekAgendaContent
 import com.manbitna.app.schedule.PlanningWarning
-import com.manbitna.app.schedule.OfficeTodayContent
 import com.manbitna.app.home.lateRegisters
 import com.manbitna.app.followup.CoverDeskList
 import com.manbitna.app.followup.LateRegistersScreen
@@ -117,8 +116,18 @@ class OfficeHomeScreensTest {
 
     private val now = LocalDateTime.of(2026, 12, 15, 18, 5)
 
-    @Test fun todayLight() = snap("office_today_390_light", SchoolPage.School, MbAppearance.Light, height = 3200) {
-        OfficeTodayContent(OfficeFixtures.today, OfficeFixtures.outstanding, now, null, null, {}, {}, {}, {}, {})
+    @Test fun todayLight() = snap("office_today_390_light", SchoolPage.School, MbAppearance.Light) {
+        Column(Modifier.fillMaxSize()) {
+            MbTopBar(title = stringResource(R.string.today_title))
+            com.manbitna.app.schedule.OfficeTodayList(
+                com.manbitna.app.api.FakeAttendanceApi(), {}, {},
+                preview = org.json.JSONObject(
+                    """{"items":[{"session":{"id":"s1"},"title":"الأولى أ","second":"08:00–09:00 · أمينة بوزيد · غرفة 1","register_kind":"absent","register_label":"متأخر","cancellable":true},
+                    {"session":{"id":"s2"},"title":"الثانية ب","second":"10:30–11:30 · بلا معلّم · غرفة 4","change_kind":"neutral","change_label":"ملغاة"}],
+                    "views":[{"key":"all","count":2},{"key":"late","count":1},{"key":"noteacher","count":0},{"key":"cancelled","count":1}],"total":2,"next_cursor":null}""",
+                ),
+            )
+        }
     }
 
     @Test fun weekLight() = snap("office_week_390_light", SchoolPage.Week, MbAppearance.Light, height = 3200) {

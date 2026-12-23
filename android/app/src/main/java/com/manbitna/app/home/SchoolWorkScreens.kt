@@ -69,7 +69,6 @@ import com.manbitna.app.followup.ReleaseQueueList
 import com.manbitna.app.groups.GroupDetailScreen
 import com.manbitna.app.groups.GroupsListScreen
 import com.manbitna.app.groups.GroupsViewModel
-import com.manbitna.app.schedule.OfficeTodayScreen
 import com.manbitna.app.schedule.ScheduleViewModel
 import com.manbitna.app.schedule.SubjectHeading
 import com.manbitna.app.schedule.SubjectWeekScreen
@@ -187,20 +186,12 @@ internal fun SchedulingDestination(
         requireNotNull(attendance).listOutstandingRegisters(from, to).items
     }
     when (route.page) {
-        SchoolPage.Today -> {
-            val vm = rememberKept("today", api) { ScheduleViewModel(api) }
-            OfficeTodayScreen(
-                vm, today.toString(), arabicIndic,
-                now = { LocalDateTime.now(zone) },
-                loadOutstanding = outstanding,
-                onOpenSession = { open(sessionRoute(it)) },
-                onOpenOutstanding = { open(SchoolRoute(SchoolPage.Outstanding)) },
-                onOpenCover = { open(SchoolRoute(SchoolPage.CoverDesk)) },
-                onBack = back,
-                modifier = modifier,
-                monthNames = monthNames,
-            )
-        }
+        SchoolPage.Today -> com.manbitna.app.schedule.OfficeTodayList(
+            requireNotNull(attendance),
+            onOpenSession = { open(sessionRoute(it)) },
+            onCancelSession = { open(SchoolRoute(SchoolPage.SessionCancellation, it)) },
+            modifier = modifier,
+        )
         SchoolPage.Week -> WeekAgendaScreen(
             api, now = { LocalDateTime.now(zone) }, weekendDays = weekendDays, monthNames = monthNames,
             loadOutstanding = outstanding,
