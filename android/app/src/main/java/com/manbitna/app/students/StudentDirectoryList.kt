@@ -13,7 +13,9 @@ class StudentDirectoryList(private val api: StudentsApi, private val membershipI
         private set
 
     val data = DataList<StudentSummary> { query, cursor ->
-        val asked = if (cursor == null) query else query + ("cursor" to cursor)
+        // Without `view` the API keeps its old default, applicants included, which no tab says.
+        val viewed = mapOf("view" to "enrolled") + query
+        val asked = if (cursor == null) viewed else viewed + ("cursor" to cursor)
         when (val res = studentRequest { api.listDirectory(membershipId, asked) }) {
             is ApiResult.Ok -> {
                 if (res.value.groupChoices.isNotEmpty()) groups = res.value.groupChoices

@@ -11,7 +11,8 @@ final class StudentDirectoryModel {
 
     init(service: StudentsService) {
         data = MbDataList { [weak self] query, cursor in
-            let page = try await service.listDirectory(query, cursor: cursor)
+            // Without `view` the API keeps its old default, applicants included, which no tab says.
+            let page = try await service.listDirectory(query.merging(["view": "enrolled"]) { asked, _ in asked }, cursor: cursor)
             if let choices = page.groupChoices { self?.groups = choices.map { MbOption(id: $0.id, label: $0.label) } }
             return MbDataPage(
                 items: page.items, nextCursor: page.nextCursor,
