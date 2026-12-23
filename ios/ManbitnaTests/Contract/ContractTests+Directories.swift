@@ -7,19 +7,21 @@ import Testing
 extension ContractTests {
     @Test func directorPrintsTheStudentAndStaffDirectories() async throws {
         let director = try await ContractHarness.shared.demo(.director)
-        let students = StudentDirectoryPrint(api: director.api, membershipId: director.membershipId, query: "", status: "current", attention: nil)
-        let pdf = try await read("printStudentDirectory") { try await students.document() }
+        let students = StudentsService(client: director.api.students, membershipId: director.membershipId)
+        let pdf = try await read("printStudentSelection") { () async throws(APIError) -> Data in
+            try await students.printSelection(MbDataViewState(), cards: false)
+        }
         #expect(pdf.starts(with: Data("%PDF".utf8)))
         let staff = StaffDirectoryPrint(api: director.api, membershipId: director.membershipId, employees: false, query: "")
         let staffPdf = try await read("printStaffDirectory") { try await staff.document() }
         #expect(staffPdf.starts(with: Data("%PDF".utf8)))
     }
 
-    @Test func teacherCannotPrintTheStudentDirectory() async throws {
+    /// 046 FR-021: a teacher prints their own list.
+    @Test func teacherPrintsTheStudentsOfTheirOwnList() async throws {
         let teacher = try await ContractHarness.shared.demo(.teacher)
-        let students = StudentDirectoryPrint(api: teacher.api, membershipId: teacher.membershipId, query: "", status: "current", attention: nil)
-        do { _ = try await students.document(); Issue.record("a teacher printed the students") } catch {
-            if case .problem(let problem) = error { #expect(problem.status == 403) } else { Issue.record("not a 403: \(error)") }
-        }
+        let students = StudentsService(client: teacher.api.students, membershipId: teacher.membershipId)
+        let pdf = try await students.printSelection(MbDataViewState(), cards: false)
+        #expect(pdf.starts(with: Data("%PDF".utf8)))
     }
 }

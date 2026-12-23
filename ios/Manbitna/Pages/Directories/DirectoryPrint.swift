@@ -8,25 +8,6 @@ protocol DirectoryPrinting: Sendable {
     func document() async throws(APIError) -> Data
 }
 
-struct StudentDirectoryPrint: DirectoryPrinting {
-    let api: API
-    let membershipId: String
-    let query: String
-    let status: String
-    let attention: String?
-
-    func document() async throws(APIError) -> Data {
-        let (client, id) = (api.directories, membershipId)
-        let (q, status, attention) = (query.isEmpty ? nil : query, self.status == "current" ? nil : self.status, attention)
-        return try await API.run {
-            let body = try await client.printStudentDirectory(
-                path: .init(membershipId: id), query: .init(q: q, status: status, attention: attention)
-            ).ok.body.pdf
-            return try await Data(collecting: body, upTo: 16 << 20)
-        }
-    }
-}
-
 struct StaffDirectoryPrint: DirectoryPrinting {
     let api: API
     let membershipId: String
