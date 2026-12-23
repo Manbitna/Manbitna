@@ -199,6 +199,8 @@ fun MbDataView(
     onDraftChange: (MbDataViewState) -> Unit = {},
     /** Scrolls above the card: a money total line. */
     header: (@Composable () -> Unit)? = null,
+    /** The one line of totals of a money list, above the footer (046 FR-003). */
+    totals: String? = null,
 ) {
     val space = LocalMbSpacing.current
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -258,6 +260,12 @@ fun MbDataView(
                             onSelect = { onStateChange(state.startSelecting(row.id)) },
                             onMenu = { menuFor = row.id },
                         )
+                    }
+                }
+                if (totals != null) item("totals") {
+                    val spacing = LocalMbSpacing.current
+                    Box(Modifier.cardSlice(top = false, bottom = false).padding(horizontal = spacing.s4, vertical = spacing.s2)) {
+                        BasicText(totals, style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg, fontFeatureSettings = "tnum"))
                     }
                 }
                 item("footer") { Footer(rows.size, total, loadingMore, onLoadMore) }
