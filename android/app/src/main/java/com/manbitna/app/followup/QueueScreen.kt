@@ -97,10 +97,16 @@ internal fun QueueScreen(
     onOpen: ((JSONObject) -> Unit)? = null,
     /** A page to draw before the first answer: the snapshots. */
     preview: JSONObject? = null,
+    /** Scrolls above the list: the record the list belongs to. */
+    header: (@Composable () -> Unit)? = null,
+    /** The filters the list opens with, from its route. */
+    initialFilters: Map<String, String> = emptyMap(),
+    /** Ask the list again when this changes. */
+    refreshKey: Any? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var state by rememberSaveable(path) { mutableStateOf(MbDataViewState()) }
+    var state by rememberSaveable(path, initialFilters) { mutableStateOf(MbDataViewState(filters = initialFilters)) }
     var loaded by remember(path) { mutableStateOf(preview?.let(::parse)) }
     var failed by remember(path) { mutableStateOf(false) }
     var more by remember(path) { mutableStateOf(false) }
@@ -119,7 +125,7 @@ internal fun QueueScreen(
         }
     }
 
-    LaunchedEffect(source, query, attempt) {
+    LaunchedEffect(source, query, attempt, refreshKey) {
         // Typing settles before the list is asked again.
         if (state.q.isNotEmpty()) delay(250)
         failed = false
@@ -140,6 +146,7 @@ internal fun QueueScreen(
         emptyText = emptyText,
         onPrint = { run { printPdf(context, printName, source.print(printPath, queueSelection(state, first))) } },
         modifier = modifier,
+        header = header,
         views = views.map { (key, label) -> MbViewTab(key, label, loaded?.counts?.get(key) ?: 0) },
         searchLabel = searchLabel,
         filters = filters.map { (name, label) ->

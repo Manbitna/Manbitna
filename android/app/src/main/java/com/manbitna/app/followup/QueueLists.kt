@@ -5,12 +5,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
 import com.manbitna.app.api.AttendanceApi
+import com.manbitna.app.cover.coverStateLabel
+import com.manbitna.app.ui.formatDayDate
+import com.manbitna.app.ui.formatMoment
+import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.mbLtr
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
 import org.json.JSONObject
 
 /** Late registers (046 T014): the views of the web, a reminder per row and for a selection. */
@@ -152,4 +161,176 @@ internal fun ReleaseQueueList(api: AttendanceApi, onOpenRegister: (String) -> Un
             )
         },
     )
+}
+
+/** Cover desk (046 T015): the sessions of one day that an absence hits. */
+@Composable
+internal fun CoverDeskList(
+    api: AttendanceApi,
+    date: String?,
+    onDecide: (JSONObject) -> Unit,
+    onHistory: (session: String) -> Unit,
+    modifier: Modifier = Modifier,
+    preview: JSONObject? = null,
+) {
+    val digits = LocalMbDigits.current
+    val row = deskRow(onDecide, onHistory) { session, substitute ->
+        val time = digits.format("${session.getString("start_time")}–${session.getString("end_time")}")
+        listOfNotNull(mbLtr(time), substitute.first, substitute.second).joinToString(" · ")
+    }
+    QueueScreen(
+        source = api,
+        path = "/cover/desk",
+        views = deskViews(),
+        filters = listOf("date" to stringResource(R.string.ui_col_date), "teacher" to stringResource(R.string.ui_col_teacher)),
+        searchLabel = stringResource(R.string.cover_search),
+        emptyText = stringResource(R.string.cover_desk_empty),
+        printName = stringResource(R.string.cover_desk_title),
+        modifier = modifier,
+        onOpen = onDecide,
+        preview = preview,
+        initialFilters = if (date == null) emptyMap() else mapOf("date" to date),
+        row = { item, _, _ -> row(item) },
+    )
+}
+
+/** The sessions one absence hits (046 T015), under the absence itself as [header]. */
+@Composable
+internal fun AffectedSessionsList(
+    api: AttendanceApi,
+    absenceId: String,
+    status: String,
+    onDecide: (JSONObject) -> Unit,
+    onHistory: (session: String) -> Unit,
+    header: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    monthNames: String? = null,
+) {
+    val digits = LocalMbDigits.current
+    val language = uiLanguage()
+    val row = deskRow(onDecide, onHistory) { session, substitute ->
+        val date = formatDayDate(LocalDate.parse(session.getString("session_date")), language, monthNames, digits)
+        val time = mbLtr(digits.format("${session.getString("start_time")}–${session.getString("end_time")}"))
+        listOfNotNull("$date $time", substitute.second).joinToString(" · ")
+    }
+    QueueScreen(
+        source = api,
+        path = "/absences/$absenceId/sessions",
+        views = deskViews(),
+        filters = emptyList(),
+        searchLabel = null,
+        emptyText = stringResource(R.string.absence_affected_empty),
+        printName = stringResource(R.string.absence_affected_title),
+        modifier = modifier,
+        onOpen = onDecide,
+        header = header,
+        refreshKey = status,
+        row = { item, _, _ -> row(item) },
+    )
+}
+
+/** The office's list of teacher absences (046 T015). */
+@Composable
+internal fun TeacherAbsencesList(
+    api: AttendanceApi,
+    zone: String,
+    monthNames: String?,
+    onOpenAbsence: (String) -> Unit,
+    onEnterOnBehalf: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val digits = LocalMbDigits.current
+    val language = uiLanguage()
+    val confirm = stringResource(R.string.absence_action_confirm)
+    val openAbsence = stringResource(R.string.absence_action_open)
+    val onBehalf = stringResource(R.string.absence_on_behalf_title)
+    val statuses = mapOf(
+        "reported" to (MbStatusKind.Late to stringResource(R.string.absence_status_reported)),
+        "confirmed" to (MbStatusKind.Present to stringResource(R.string.absence_status_confirmed)),
+        "withdrawn" to (MbStatusKind.Neutral to stringResource(R.string.absence_status_withdrawn)),
+    )
+    QueueScreen(
+        source = api,
+        path = "/absences",
+        views = listOf(
+            "reported" to stringResource(R.string.absence_status_reported),
+            "confirmed" to stringResource(R.string.absence_status_confirmed),
+            "past" to stringResource(R.string.absence_view_past),
+        ),
+        filters = listOf(
+            "teacher" to stringResource(R.string.absence_field_teacher),
+            "from" to stringResource(R.string.absence_field_starts),
+            "to" to stringResource(R.string.absence_field_ends),
+        ),
+        searchLabel = stringResource(R.string.absence_search),
+        emptyText = stringResource(R.string.absence_empty),
+        printName = stringResource(R.string.absence_office_title),
+        modifier = modifier,
+        onOpen = { onOpenAbsence(it.getString("id")) },
+        header = onEnterOnBehalf?.let { enter -> { MbButton(onBehalf, enter, variant = MbButtonVariant.Secondary) } },
+        row = { item, _, run ->
+            val id = item.getString("id")
+            val status = item.getString("status")
+            val chip = statuses[status]
+            // The server's «past»: ended or withdrawn. There is nothing left to confirm there.
+            val running = runCatching { OffsetDateTime.parse(item.getString("ends_at")).toInstant() > Instant.now() }.getOrDefault(true)
+            MbDataRow(
+                id = id,
+                title = item.getJSONObject("staff").getString("name"),
+                second = listOf("starts_at", "ends_at").joinToString(" – ") { formatMoment(item.getString(it), zone, language, monthNames, digits) },
+                chip = chip?.let { MbDataChip(it.first, it.second) },
+                button = if (status == "reported" && running) {
+                    MbDataAction(confirm, R.drawable.ic_check) { run { api.confirmAbsence(id) } }
+                } else {
+                    null
+                },
+                menu = listOf(MbDataAction(openAbsence, R.drawable.ic_clock) { onOpenAbsence(id) }),
+            )
+        },
+    )
+}
+
+@Composable
+private fun deskViews() = listOf(
+    "todecide" to stringResource(R.string.cover_view_to_decide),
+    "decided" to stringResource(R.string.cover_view_decided),
+)
+
+/** A session an absence hits; [second] gets the session and the (absent teacher, substitute) names. */
+@Composable
+private fun deskRow(
+    onDecide: (JSONObject) -> Unit,
+    onHistory: (String) -> Unit,
+    second: (JSONObject, Pair<String, String?>) -> String,
+): (JSONObject) -> MbDataRow {
+    val decide = stringResource(R.string.cover_action_decide)
+    val history = stringResource(R.string.cover_action_history)
+    val states = listOf("pending_confirmation", "pending", "assigned", "cancelled", "uncovered")
+        .associateWith { stringResource(coverStateLabel(it)) }
+    return { item ->
+        val session = item.getJSONObject("session")
+        val id = session.getString("id")
+        val state = item.getString("state")
+        val substitute = item.optJSONObject("decision")?.optJSONObject("substitute")?.optString("name")?.takeIf { it.isNotEmpty() }
+        MbDataRow(
+            id = id,
+            title = session.getJSONObject("group").getString("label"),
+            second = second(session, item.getJSONObject("absent_teacher").getString("name") to substitute),
+            chip = MbDataChip(
+                when (state) {
+                    "assigned" -> MbStatusKind.Present
+                    "uncovered" -> MbStatusKind.Absent
+                    "cancelled" -> MbStatusKind.Neutral
+                    else -> MbStatusKind.Late
+                },
+                states[state] ?: state,
+            ),
+            button = if (item.getString("absence_status") == "confirmed") {
+                MbDataAction(decide, R.drawable.ic_users) { onDecide(item) }
+            } else {
+                null
+            },
+            menu = listOf(MbDataAction(history, R.drawable.ic_clock) { onHistory(id) }),
+        )
+    }
 }

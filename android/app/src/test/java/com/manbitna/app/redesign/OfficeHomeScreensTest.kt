@@ -7,6 +7,7 @@ import com.manbitna.app.schedule.WeekAgendaContent
 import com.manbitna.app.schedule.PlanningWarning
 import com.manbitna.app.schedule.OfficeTodayContent
 import com.manbitna.app.home.lateRegisters
+import com.manbitna.app.followup.CoverDeskList
 import com.manbitna.app.followup.LateRegistersScreen
 import com.manbitna.app.attendance.UpcomingLessonContent
 import com.manbitna.app.attendance.UpcomingLesson
@@ -142,6 +143,20 @@ class OfficeHomeScreensTest {
                     """{"items":[{"session":{"id":"s1","group":{"id":"g1","label":"الأولى أ"},"session_date":"2026-12-18","start_time":"08:00","end_time":"09:00"},"teacher":{"name":"أمينة بوزيد"},"last_reminded_at":null},
                     {"session":{"id":"s2","group":{"id":"g2","label":"حلقة القرآن"},"session_date":"2026-12-18","start_time":"13:30","end_time":"14:30"},"teacher":{"name":"رشيد زيتوني"},"last_reminded_at":"2026-12-18T15:00:00Z"}],
                     "views":[{"key":"today","count":2},{"key":"week","count":6},{"key":"unreminded","count":5}],"total":2,"next_cursor":null}""",
+                ),
+            )
+        }
+    }
+
+    @Test fun coverDeskLight() = snap("office_cover_desk_390_light", SchoolPage.School, MbAppearance.Light) {
+        Column(Modifier.fillMaxSize()) {
+            MbTopBar(title = stringResource(R.string.cover_desk_title))
+            CoverDeskList(
+                com.manbitna.app.api.FakeAttendanceApi(), null, {}, {},
+                preview = org.json.JSONObject(
+                    """{"items":[{"session":{"id":"s1","group":{"id":"g1","label":"الأولى أ"},"session_date":"2026-12-18","start_time":"08:00","end_time":"09:00"},"absence_id":"a1","absence_status":"confirmed","absent_teacher":{"id":"t1","name":"أمينة بوزيد"},"state":"pending","decision":null},
+                    {"session":{"id":"s2","group":{"id":"g2","label":"حلقة القرآن"},"session_date":"2026-12-18","start_time":"13:30","end_time":"14:30"},"absence_id":"a2","absence_status":"reported","absent_teacher":{"id":"t2","name":"رشيد زيتوني"},"state":"pending_confirmation"}],
+                    "views":[{"key":"todecide","count":2},{"key":"decided","count":1}],"total":2,"next_cursor":null}""",
                 ),
             )
         }

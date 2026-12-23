@@ -57,6 +57,8 @@ struct QueuePage<Item: Decodable & Sendable>: Decodable, Sendable {
     var total: Int?
     var next_cursor: String?
     var filters: [Filter]?
+    /// The cover desk's day.
+    var date: String?
 }
 
 struct QueueView<Item: Decodable & Sendable>: View {
@@ -73,10 +75,20 @@ struct QueueView<Item: Decodable & Sendable>: View {
     /// `(path suffix, button)`.
     var bulk: [(String, MbDataAction)] = []
     var onOpen: ((Item) -> Void)?
+    /// The filters the list opens with.
+    var start: [String: String] = [:]
+    /// What scrolls above the card; it gets the answer's `date`.
+    var header: (String?) -> AnyView? = { _ in nil }
+    /// Run on a pull, besides loading the list.
+    var onRefresh: () async -> Void = {}
     /// The row of an item; `run` performs a change and loads the list again.
     let row: (Item, @escaping (@escaping @MainActor () async throws -> Void) -> Void) -> (id: String, row: MbDataRow)
 
-    @State private var state = MbDataViewState()
+    @State private var changed: MbDataViewState?
+    private var state: MbDataViewState {
+        get { changed ?? MbDataViewState(filters: start) }
+        nonmutating set { changed = newValue }
+    }
     @State private var page: QueuePage<Item>?
     @State private var failed = false
     @State private var more = false
@@ -90,7 +102,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
         let items = page?.items ?? []
         let rows = items.map { row($0, run) }
         MbDataView(
-            state: $state, rows: rows.map(\.row), total: page?.total ?? 0, emptyText: emptyText,
+            state: Binding(get: { state }, set: { state = $0 }), rows: rows.map(\.row), total: page?.total ?? 0, emptyText: emptyText,
             views: views.map { key, label in
                 MbViewTab(key: key, label: label, count: page?.views?.first { $0.key == key }?.count ?? 0)
             },
@@ -124,7 +136,8 @@ struct QueueView<Item: Decodable & Sendable>: View {
                     let pdf = try await source.post(printPath ?? "\(path)/print", json: queueSelection(state, firstView: first))
                     document = try PrintedPDF.write(pdf, name: printName)
                 }
-            }
+            },
+            header: { header(page?.date) }
         )
         .quickLookPreview($document)
         .task(id: query.map { "\($0.0)=\($0.1)" }.joined(separator: "&") + "#\(attempt)") {
@@ -132,7 +145,10 @@ struct QueueView<Item: Decodable & Sendable>: View {
             if !state.q.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
             if !Task.isCancelled { await load() }
         }
-        .refreshable { await load() }
+        .refreshable {
+            await onRefresh()
+            await load()
+        }
     }
 
     private func fetch(_ query: [(String, String)]) async throws -> QueuePage<Item> {

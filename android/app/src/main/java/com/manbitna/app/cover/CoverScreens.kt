@@ -37,54 +37,6 @@ import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
 import kotlinx.coroutines.launch
 
-/** Cover desk screen (feature 004 US2 T079). Reached by director, admin, and coordinator from teacher home. */
-@Composable
-fun CoverDeskScreen(
-    vm: CoverDeskViewModel,
-    date: String? = null,
-    onOpenOptions: (DeskItemDto) -> Unit,
-    onOpenHistory: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LoadEffect("cover-desk", vm, date) { if (!vm.load(date)) markFailed() }
-    val groups = vm.grouped()
-
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.cover_desk_title))
-        vm.problem?.let { Text(it.title.ifBlank { stringResource(R.string.android_school_work_unavailable) }) }
-        if (vm.loading) CircularProgressIndicator()
-        if (groups.isEmpty() && !vm.loading && vm.problem == null) {
-            MbEmptyState(text = stringResource(R.string.cover_desk_empty))
-        } else {
-            groups.forEach { (state, list) ->
-                MbSectionHeader(text = stringResource(coverStateLabel(state)), count = list.size.toString())
-                list.forEach { item ->
-                    MbListRow(
-                        primary = "${item.session.group.label} · ${item.absentTeacher.name}",
-                        secondary = "\u2066${item.session.startTime}-${item.session.endTime}\u2069",
-                        trailing = {
-                            Column {
-                                if (item.absenceStatus == "confirmed") {
-                                    OutlinedButton(onClick = { onOpenOptions(item) }) {
-                                        Text(stringResource(R.string.cover_options_title))
-                                    }
-                                }
-                                OutlinedButton(onClick = { onOpenHistory(item.session.id) }) {
-                                    Text(stringResource(R.string.cover_action_history))
-                                }
-                            }
-                        },
-                        onClick = { if (item.absenceStatus == "confirmed") onOpenOptions(item) else onOpenHistory(item.session.id) },
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** Cover options sheet: free teachers first, override behind reason, blocked greyed, external invite & announcements (T079). */
 @Composable
 fun CoverOptionsSheet(

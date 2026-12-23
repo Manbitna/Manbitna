@@ -32,7 +32,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 ## Phase 3: Queues (session `queues`, wave 2)
 
 - [x] T014 [US1] Late registers with remind and bulk remind; it stops being a section tab and becomes a view (FR-008, FR-025)
-- [ ] T015 [US1] Cover desk, Teacher absences, Sessions hit by an absence
+- [x] T015 [US1] Cover desk, Teacher absences, Sessions hit by an absence
 - [x] T016 [US1] Absent pupils, Register release
 - [ ] T017 [US1] Presence requests, Group presence request
 - [ ] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
@@ -126,3 +126,5 @@ Queues (Phase 3):
   so their counts add no statement.
 - Absent pupils shows one day (today unless the date filter says otherwise) and at most 200 rows of it.
   Register release has no views; release stays one register at a time.
+- Cover desk on the web and phones shows one day. A desk that opens on a date keeps it as a filter.
+- Phones: a row refused by the server (confirm) shows the list's failed state, not the reason.

@@ -36,7 +36,6 @@ import com.manbitna.api.students.StudentStatus
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
 import com.manbitna.app.absence.AbsenceDetailScreen
-import com.manbitna.app.absence.AbsencesScreen
 import com.manbitna.app.absence.AbsencesViewModel
 import com.manbitna.app.absence.MyAbsencesScreen
 import com.manbitna.app.absence.ReportAbsenceScreen
@@ -54,12 +53,13 @@ import com.manbitna.app.calendar.CalendarScreen
 import com.manbitna.app.calendar.CalendarViewModel
 import com.manbitna.app.changes.ChangesScreen
 import com.manbitna.app.changes.ChangesViewModel
-import com.manbitna.app.cover.CoverDeskScreen
-import com.manbitna.app.cover.CoverDeskViewModel
 import com.manbitna.app.cover.CoverHistoryScreen
 import com.manbitna.app.cover.CoverOptionsSheet
 import com.manbitna.app.cover.CoverOptionsViewModel
 import com.manbitna.app.followup.AbsentPupilsList
+import com.manbitna.app.followup.AffectedSessionsList
+import com.manbitna.app.followup.CoverDeskList
+import com.manbitna.app.followup.TeacherAbsencesList
 import com.manbitna.app.followup.CallSheet
 import com.manbitna.app.followup.CallSheetViewModel
 import com.manbitna.app.followup.LateRegistersScreen
@@ -387,6 +387,18 @@ internal fun AttendanceWorkDestination(
             else SchoolRoute(SchoolPage.CoverHistory, it.session.id),
         )
     }
+    // The same decision from a row of the cover desk or of an absence (046).
+    val decideCover: (org.json.JSONObject) -> Unit = {
+        val session = it.getJSONObject("session")
+        open(
+            if (it.getString("absence_status") == "confirmed") {
+                SchoolRoute(SchoolPage.CoverOptions, session.getString("id"), it.getString("absence_id"), session.getString("session_date"))
+            } else {
+                SchoolRoute(SchoolPage.CoverHistory, session.getString("id"))
+            },
+        )
+    }
+    val coverHistory: (String) -> Unit = { open(SchoolRoute(SchoolPage.CoverHistory, it)) }
     when (route.page) {
         SchoolPage.ReportMyAbsence, SchoolPage.ReportTeacherAbsence -> {
             val vm = remember(api) { ReportAbsenceViewModel(api) }
@@ -425,16 +437,12 @@ internal fun AttendanceWorkDestination(
                 monthNames = monthNames,
             )
         }
-        SchoolPage.OfficeAbsences -> {
-            val vm = rememberKept("office-absences", api) { AbsencesViewModel(api) }
-            AbsencesScreen(
-                vm, { open(SchoolRoute(SchoolPage.OfficeAbsence, it)) },
-                onEnterOnBehalf = if (access.office) ({ open(SchoolRoute(SchoolPage.PickAbsentTeacher)) }) else null,
-                modifier = modifier,
-                zone = schoolTimeZone,
-                monthNames = monthNames,
-            )
-        }
+        SchoolPage.OfficeAbsences -> TeacherAbsencesList(
+            api, schoolTimeZone, monthNames,
+            { open(SchoolRoute(SchoolPage.OfficeAbsence, it)) },
+            onEnterOnBehalf = if (access.office) ({ open(SchoolRoute(SchoolPage.PickAbsentTeacher)) }) else null,
+            modifier = modifier,
+        )
         SchoolPage.PickAbsentTeacher -> {
             val vm = rememberKept("pick-teacher", scheduling) { StaffViewModel(scheduling) }
             StaffDirectoryScreen(
@@ -450,17 +458,16 @@ internal fun AttendanceWorkDestination(
                 onReviewCover = reviewCover.takeIf { access.coverDesk },
                 zone = schoolTimeZone,
                 monthNames = monthNames,
+                sessions = if (route.page == SchoolPage.OfficeAbsence && access.coverDesk) {
+                    { status, header ->
+                        AffectedSessionsList(api, route.requiredId, status, decideCover, coverHistory, header, modifier, monthNames)
+                    }
+                } else {
+                    null
+                },
             )
         }
-        SchoolPage.CoverDesk -> {
-            val vm = rememberKept("cover-desk", api) { CoverDeskViewModel(api) }
-            CoverDeskScreen(
-                vm, route.date,
-                onOpenOptions = reviewCover,
-                onOpenHistory = { open(SchoolRoute(SchoolPage.CoverHistory, it)) },
-                modifier = modifier,
-            )
-        }
+        SchoolPage.CoverDesk -> CoverDeskList(api, route.date, decideCover, coverHistory, modifier)
         SchoolPage.CoverOptions -> LoadForRoute(route, {
             api.getCoverDesk(route.date).firstOrNull {
                 it.session.id == route.id && it.absenceId == route.relatedId && it.absenceStatus == "confirmed"
