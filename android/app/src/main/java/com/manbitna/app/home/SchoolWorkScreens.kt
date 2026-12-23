@@ -248,6 +248,7 @@ internal fun SchedulingDestination(
                 onAddExtra = { open(com.manbitna.app.extrasessions.extraSessionAddRoute(route.requiredId)) }
                     .takeIf { access.allows(SchoolPage.ExtraSessionForm) },
                 behaviour = behaviour?.takeIf { access.role == "teacher" || access.role == "director" }, // 040 behaviour notes
+                print = print,
                 searchStudents = if (!access.office) null else { query ->
                     val result = studentRequest { students.listStudents(membershipId, q = query, statuses = listOf(StudentStatus.Enrolled), limit = 25) }
                     when (result) {

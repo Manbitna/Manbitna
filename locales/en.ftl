@@ -4977,3 +4977,6 @@ people-view-invited = Invited
 groups-view-active = Active
 groups-action-archive = Archive the group
 inventory-action-edit = Edit
+groups-roster-view-current = Current
+groups-roster-view-upcoming = Joining later
+groups-roster-view-ended = Left

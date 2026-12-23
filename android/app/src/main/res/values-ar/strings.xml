@@ -4564,4 +4564,7 @@
     <string name="groups_view_active">النشطة</string>
     <string name="groups_action_archive">أرشفة المجموعة</string>
     <string name="inventory_action_edit">تعديل</string>
+    <string name="groups_roster_view_current">الحاليون</string>
+    <string name="groups_roster_view_upcoming">المنتظرون</string>
+    <string name="groups_roster_view_ended">المغادرون</string>
 </resources>

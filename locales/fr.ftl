@@ -4977,3 +4977,6 @@ people-view-invited = Invités
 groups-view-active = Actifs
 groups-action-archive = Archiver le groupe
 inventory-action-edit = Modifier
+groups-roster-view-current = En cours
+groups-roster-view-upcoming = À venir
+groups-roster-view-ended = Partis

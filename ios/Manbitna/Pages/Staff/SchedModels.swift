@@ -100,6 +100,18 @@ enum Sched {
         var entries: [Ref]
     }
 
+    /// One row of the office's roster list (046): a pupil and the membership behind the row.
+    struct RosterRow: Equatable, Sendable {
+        var studentId: String
+        var name: String
+        var enrolmentId: String?
+        var startsOn: String?
+        var endsOn: String?
+        var transferred = false
+        var endedReason: String?
+        var overrideReason: String?
+    }
+
     // MARK: Timetables
 
     struct Timetable: Identifiable, Equatable, Sendable {
@@ -296,6 +308,10 @@ protocol GroupsService: Sendable {
     func teachers(groupId: String) async throws -> [Sched.Assignment]
     func enrolments(groupId: String) async throws -> [Sched.Enrolment]
     func roster(groupId: String, on: String?) async throws -> Sched.Roster
+    /// The office's roster list (046): `view`, `q` and the `on` date; the whole view at once.
+    func browseRoster(groupId: String, query: [String: String]) async throws(APIError) -> MbDataPage<Sched.RosterRow>
+    func printRoster(groupId: String, state: MbDataViewState) async throws(APIError) -> Data
+    func endEnrolment(id: String, effectiveOn: String, reason: String) async throws
     func addStudent(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String?) async throws
     func transferStudent(
         studentId: String, from: String, to: String, effectiveOn: String, reason: String, capacityOverrideReason: String?
@@ -305,6 +321,11 @@ protocol GroupsService: Sendable {
 }
 
 extension GroupsService {
+    func browseRoster(groupId: String, query: [String: String]) async throws(APIError) -> MbDataPage<Sched.RosterRow> {
+        MbDataPage()
+    }
+    func printRoster(groupId: String, state: MbDataViewState) async throws(APIError) -> Data { Data() }
+    func endEnrolment(id: String, effectiveOn: String, reason: String) async throws {}
     func groupsList(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Sched.Group> {
         let groups = try await API.run { try await listGroups(query: query["q"]) }
         return MbDataPage(items: groups, total: groups.count)

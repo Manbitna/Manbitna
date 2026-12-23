@@ -198,6 +198,42 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         return .init(on: roster.on, entries: roster.entries.map { .init(id: $0.studentId, name: $0.name) })
     }
 
+    func browseRoster(groupId: String, query q: [String: String]) async throws(APIError) -> MbDataPage<Sched.RosterRow> {
+        try await API.run {
+            let roster = try await scheduling.getGroupRoster(
+                path: .init(membershipId: membershipId, groupId: groupId),
+                query: .init(on: q["on"], view: .init(rawValue: q["view"] ?? "current"), q: q["q"])
+            ).ok.body.json
+            let rows = roster.entries.map {
+                Sched.RosterRow(
+                    studentId: $0.studentId, name: $0.name, enrolmentId: $0.enrolmentId, startsOn: $0.startsOn,
+                    endsOn: $0.endsOn, transferred: $0.transferred ?? false, endedReason: $0.endedReason,
+                    overrideReason: $0.overrideReason
+                )
+            }
+            return MbDataPage(items: rows, views: (roster.views ?? []).map { ($0.key, $0.count) }, total: roster.total ?? rows.count)
+        }
+    }
+
+    func printRoster(groupId: String, state: MbDataViewState) async throws(APIError) -> Data {
+        let body = SC.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, filters: .init(additionalProperties: state.filters),
+            ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = try await scheduling.printGroupRoster(
+                path: .init(membershipId: membershipId, groupId: groupId), body: .json(body)
+            ).ok.body.pdf
+            return try await Data(collecting: pdf, upTo: 16 << 20)
+        }
+    }
+
+    func endEnrolment(id: String, effectiveOn: String, reason: String) async throws {
+        _ = try await scheduling.endGroupEnrolment(
+            path: .init(membershipId: membershipId, enrolmentId: id), body: .json(.init(effectiveOn: .init(value1: effectiveOn), reason: reason))
+        ).ok
+    }
+
     func addStudent(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String?) async throws {
         _ = try await scheduling.addStudentToGroup(
             path: .init(membershipId: membershipId, groupId: groupId),

@@ -47,6 +47,9 @@ class GroupsViewModel(private val api: SchedulingApi) {
         private set
     var assignments by mutableStateOf<List<TeachingAssignment>>(emptyList())
         private set
+    /** The office's roster list (046), kept with the group. */
+    fun rosterList(groupId: String) = com.manbitna.app.home.DataList<com.manbitna.app.api.RosterEntry> { query, _ -> api.browseRoster(groupId, query) }
+
     var roster by mutableStateOf<GroupRoster?>(null)
         private set
     var rosterDate by mutableStateOf<String?>(null)

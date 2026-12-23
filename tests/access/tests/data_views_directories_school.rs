@@ -147,3 +147,38 @@ async fn old_addresses_open_the_same_view_and_search_and_order_apply() {
         assert_eq!(up, down, "{page}");
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_group_roster_counts_prints_and_stays_in_its_school() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let group = seed::scheduling::groups::ids::SIDR_FIRST_A;
+    let path = format!("/s/sidr/director/office/groups/{group}");
+    let shown = site.web(Who::Director, Method::GET, &path, None).await;
+    assert_eq!(shown.status, StatusCode::OK, "{}", shown.body);
+    let first = selectable(&shown.body)[0].to_string();
+    let listed = site.api(Who::Director, Method::GET, &format!("/groups/{group}/roster?view=current"), None).await;
+    let total = listed.json()["total"].as_i64().unwrap();
+    assert!(total > 0, "{}", listed.body);
+    let all = print(&site, Who::Director, &path, "view=current&all=1").await;
+    assert_eq!(rows(&all.body) as i64, total, "{}", all.body);
+    assert_eq!(rows(&print(&site, Who::Director, &path, &format!("id={first}")).await.body), 1);
+    assert_eq!(rows(&print(&site, Who::Director, &path, &format!("id={}", new_id())).await.body), 0);
+
+    // Another school's director finds no such group, on the page, the print or the API.
+    let theirs = format!("/s/nour/director/office/groups/{group}");
+    assert_eq!(site.web(Who::NourDirector, Method::GET, &theirs, None).await.status, StatusCode::NOT_FOUND);
+    assert!(!print(&site, Who::NourDirector, &theirs, "all=1").await.body.starts_with("%PDF"));
+    assert_ne!(site.api(Who::NourDirector, Method::GET, &format!("/groups/{group}/roster"), None).await.status, StatusCode::OK);
+    // A guardian reads nothing of it.
+    assert_ne!(site.api(Who::Fatima, Method::GET, &format!("/groups/{group}/roster"), None).await.status, StatusCode::OK);
+    assert!(!print(&site, Who::Fatima, &format!("/s/sidr/guardian/office/groups/{group}"), "all=1").await.body.starts_with("%PDF"));
+
+    let entry: String = site
+        .db
+        .owner
+        .query_one("SELECT row_to_json(a)::text FROM audit_events a WHERE school_id = $1 AND action = 'directory.printed' LIMIT 1", &[&ids::SIDR])
+        .await
+        .unwrap()
+        .get(0);
+    assert!(entry.contains("roster"), "{entry}");
+}

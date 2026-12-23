@@ -13,7 +13,7 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% import "office/groups/_roster.html" as roster_forms %}
+{% import "components/data-view.html" as dv %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
@@ -21,24 +21,28 @@
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <div class="of-group-page">
-<div class="of-group-main stack" data-testid="group-history">
-<section class="of-panel" aria-labelledby="roster-h" data-testid="group-roster">
-  <div class="of-panel-head">
-    <h2 class="t-heading" id="roster-h">{{ tr.t("groups-roster-title") }} <span data-testid="roster-total">({{ total }})</span></h2>
-    {% if manage_enrolments && !archived %}<a class="btn" data-variant="primary" href="#add-pupil" data-sheet-open><svg class="icon icon-md" aria-hidden="true"><use href="#i-user-plus"/></svg><span class="btn-label">{{ tr.t("groups-add-student-title") }}</span></a>{% endif %}
-  </div>
-  <form method="get" action="{{ roster_action }}" class="of-filter" hx-get="{{ roster_action }}" hx-target="#roster" hx-swap="outerHTML" hx-trigger="change, input changed delay:250ms" data-testid="roster-date-form">
-    {{ inputs::search("q", tr.t("groups-roster-search"), "", "", q, "") }}
-    {% call dates::date("on", tr.t("groups-roster-on"), date_cfg, on) %}{% endcall %}
-    {% call actions::button(tr.t("groups-roster-show"), "secondary", "submit") %}{% endcall %}
-  </form>
-  {% if manage_enrolments %}{% let manage = true %}{% include "office/groups/_roster.html" %}{% else %}{% let manage = false %}{% include "office/groups/_roster.html" %}{% endif %}
+<div class="of-group-main stack">
+<section class="stack" id="roster" data-testid="group-roster">
+  <h2 class="t-heading">{{ tr.t("groups-roster-title") }}</h2>
+  {% if manage_enrolments && !archived %}<p><a class="btn" data-variant="primary" href="#add-pupil" data-sheet-open><svg class="icon icon-md" aria-hidden="true"><use href="#i-user-plus"/></svg><span class="btn-label">{{ tr.t("groups-add-student-title") }}</span></a></p>{% endif %}
+  {{ dv::data_view(roster) }}
 </section>
+
+{% if let Some(h) = ending %}{% if let Some(end) = h.end %}
+{% call fb::sheet(end.name("sheet"), tr.t("groups-membership-end"), tr.t("action-close"), "action", true, picker_action) %}
+  <form method="post" action="{{ end.action }}" class="stack form-body" novalidate data-testid="end-form">
+    <p class="t-body-strong"><bdi>{{ h.student }}</bdi></p>
+    {% call dates::date(end.name("effective_on"), tr.t("groups-end-from"), date_cfg, end.v("effective_on"), false, "", tr.t("groups-end-from-help"), end.e("effective_on"), true) %}{% endcall %}
+    {% call inputs::field(end.name("reason"), tr.t("field-reason-required"), "text", end.v("reason"), tr.t("sched-reason-hint"), end.e("reason"), true) %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(tr.t("groups-membership-end"), "danger", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ picker_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
+  </form>
+{% endcall %}
+{% endif %}{% endif %}
 
 {% if manage_enrolments && !archived %}
 {% call fb::sheet("add-pupil", tr.t("groups-add-student-title"), tr.t("action-close"), "action", add_open, picker_action) %}
 <div class="stack" data-testid="group-add">
-  <p class="t-small">{{ roster.group_label }}</p>
+  <p class="t-small">{{ group_label }}</p>
   <form method="post" action="{{ add.action }}" class="stack form-body picker" novalidate data-testid="add-form" role="search">
   <div class="filter-bar" hx-get="{{ picker_action }}" hx-trigger="input changed delay:250ms, search" hx-include="#pq" hx-params="pq" hx-target="#group-student-choices" hx-select="#group-student-choices" hx-swap="outerHTML" hx-sync="this:replace">
     {{ inputs::search("pq", tr.t("groups-student-search"), "", "", pq, "") }}
@@ -61,57 +65,6 @@
 {% endcall %}
 {% endif %}
 
-<details class="disclosure-card"{% if history_open %} open{% endif %}>
-  <summary id="history-h">{{ tr.t("groups-history-title") }}</summary>
-  <div class="disclosure-body">
-  {% if history.is_empty() %}
-  {{ fb::empty(tr.t("sched-empty-history"), "", "", "", "users") }}
-  {% else %}
-  <div class="table-responsive-wrap">
-  <table class="table table-responsive">
-    <thead><tr>
-      <th scope="col">{{ tr.t("ui-col-name") }}</th>
-      <th scope="col">{{ tr.t("ui-col-period") }}</th>
-      <th scope="col">{{ tr.t("ui-col-details") }}</th>
-      {% if manage_enrolments %}<th scope="col">{{ tr.t("ui-col-actions") }}</th>{% endif %}
-    </tr></thead>
-    <tbody>
-    {% for h in history %}
-    <tr data-testid="history-row">
-      <td><bdi>{{ h.student }}</bdi></td>
-      <td data-label="{{ tr.t("ui-col-period") }}"><span class="sched-range">{{ h.period }}</span></td>
-      <td data-label="{{ tr.t("ui-col-details") }}">
-        {% if h.transfer_note %}<span class="cell-sub">{{ tr.t("groups-membership-transferred") }}</span>{% endif %}
-        {% if !h.reason.is_empty() %}<span class="cell-sub">{{ tr.t("groups-membership-reason") }}: {{ h.reason }}</span>{% endif %}
-        {% if !h.override_reason.is_empty() %}<span class="cell-sub">{{ tr.t("groups-membership-override") }}: {{ h.override_reason }}</span>{% endif %}
-        {% if !h.transfer_note && h.reason.is_empty() && h.override_reason.is_empty() %}{{ tr.t("ui-empty-cell") }}{% endif %}
-      </td>
-      {% if manage_enrolments %}
-      <td data-label="{{ tr.t("ui-col-actions") }}">
-        <div class="td-actions">
-          {% if let Some(f) = h.transfer %}{{ roster_forms::transfer_sheet(f, tr, date_cfg, to_groups, title, roster.transfer_stays, picker_action, h.student) }}{% endif %}
-          {% if let Some(end) = h.end %}
-          <a class="link" href="#{{ end.name("sheet") }}" data-sheet-open>{{ tr.t("groups-membership-end") }}</a>
-          {% call fb::sheet(end.name("sheet"), tr.t("groups-membership-end"), tr.t("action-close"), "action", !end.errors.is_empty(), picker_action) %}
-            <form method="post" action="{{ end.action }}" class="stack form-body" novalidate>
-              <p class="t-body-strong"><bdi>{{ h.student }}</bdi></p>
-              {% call dates::date(end.name("effective_on"), tr.t("groups-end-from"), date_cfg, end.v("effective_on"), false, "", tr.t("groups-end-from-help"), end.e("effective_on"), true) %}{% endcall %}
-              {% call inputs::field(end.name("reason"), tr.t("field-reason-required"), "text", end.v("reason"), tr.t("sched-reason-hint"), end.e("reason"), true) %}{% endcall %}
-              <div class="sheet-actions">{% call actions::button(tr.t("groups-membership-end"), "danger", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ picker_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
-            </form>
-          {% endcall %}
-          {% endif %}
-        </div>
-      </td>
-      {% endif %}
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% endif %}
-  </div>
-</details>
 </div>
 <aside class="of-group-side stack">
 <section class="of-panel of-pad stack" aria-labelledby="facts-h" data-testid="group-facts">

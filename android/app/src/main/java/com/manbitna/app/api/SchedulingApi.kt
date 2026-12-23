@@ -57,6 +57,10 @@ interface SchedulingApi {
     suspend fun endAssignment(assignmentId: String, effectiveOn: String, reason: String): TeachingAssignment
     suspend fun listGroupEnrolments(groupId: String, includeEnded: Boolean = true): List<GroupEnrolment>
     suspend fun getGroupRoster(groupId: String, on: String? = null): GroupRoster
+
+    /** The office's roster as a list (046): `view`, `q` and the `on` date; the whole view at once. */
+    suspend fun browseRoster(groupId: String, query: Map<String, String>): DataPage<RosterEntry> =
+        DataPage(getGroupRoster(groupId, query["on"]).entries)
     suspend fun addStudentToGroup(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String? = null): GroupEnrolment
     suspend fun endEnrolment(enrolmentId: String, effectiveOn: String, reason: String): GroupEnrolment
     suspend fun transferStudent(
@@ -435,6 +439,23 @@ class HttpSchedulingApi(
             on = obj.getString("on"),
             entries = obj.getJSONArray("entries").mapObjects { RosterEntry(it.getString("student_id"), it.getString("name")) },
         )
+    }
+
+    override suspend fun browseRoster(groupId: String, query: Map<String, String>): DataPage<RosterEntry> {
+        val asked = buildMap {
+            put("view", "current")
+            putAll(query)
+        }.entries.joinToString("&") { "${it.key}=${enc(it.value)}" }
+        val body = JSONObject(request("GET", "/groups/$groupId/roster?$asked"))
+        fun JSONObject.text(key: String) = optString(key).takeIf { !isNull(key) && it.isNotEmpty() }
+        val entries = body.getJSONArray("entries").mapObjects {
+            RosterEntry(
+                it.getString("student_id"), it.getString("name"), it.text("enrolment_id"), it.text("starts_on"), it.text("ends_on"),
+                it.optBoolean("transferred"), it.text("ended_reason"), it.text("override_reason"),
+            )
+        }
+        val views = body.getJSONArray("views").mapObjects { it.getString("key") to it.getInt("count") }
+        return DataPage(entries, views = views, total = body.getInt("total"))
     }
 
     override suspend fun addStudentToGroup(

@@ -4456,4 +4456,7 @@
     <string name="groups_view_active">Active</string>
     <string name="groups_action_archive">Archive the group</string>
     <string name="inventory_action_edit">Edit</string>
+    <string name="groups_roster_view_current">Current</string>
+    <string name="groups_roster_view_upcoming">Joining later</string>
+    <string name="groups_roster_view_ended">Left</string>
 </resources>

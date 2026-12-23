@@ -40,6 +40,24 @@ final class GroupsModel: Failing {
         data = MbDataList { query, cursor in try await service.groupsList(query, cursor: cursor) }
     }
 
+    /// The office's roster list (046), and ending a membership from its row.
+    func rosterList(groupId: String) -> MbDataList<Sched.RosterRow> {
+        MbDataList { [service] query, _ in try await service.browseRoster(groupId: groupId, query: query) }
+    }
+
+    func rosterDocument(groupId: String, _ state: MbDataViewState) async throws(APIError) -> Data {
+        try await service.printRoster(groupId: groupId, state: state)
+    }
+
+    func endMembership(groupId: String, enrolmentId: String, on: String, reason: String) async -> Bool {
+        failure = nil
+        await attempt {
+            try await service.endEnrolment(id: enrolmentId, effectiveOn: on, reason: reason)
+            enrolments = try await service.enrolments(groupId: groupId)
+        }
+        return failure == nil
+    }
+
     func loadFilters() async { (programmes, years) = await service.groupFilters() }
 
     func clearProblem() {

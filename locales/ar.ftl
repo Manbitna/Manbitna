@@ -5101,3 +5101,6 @@ people-view-invited = مدعوّون
 groups-view-active = النشطة
 groups-action-archive = أرشفة المجموعة
 inventory-action-edit = تعديل
+groups-roster-view-current = الحاليون
+groups-roster-view-upcoming = المنتظرون
+groups-roster-view-ended = المغادرون

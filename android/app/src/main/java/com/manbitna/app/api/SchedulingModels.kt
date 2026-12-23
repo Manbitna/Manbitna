@@ -178,7 +178,17 @@ data class GroupEnrolment(
     val capacityOverrideReason: String? = null,
 )
 
-data class RosterEntry(val studentId: String, val name: String)
+data class RosterEntry(
+    val studentId: String,
+    val name: String,
+    // The office's roster list (046) alone: the membership behind the row.
+    val enrolmentId: String? = null,
+    val startsOn: String? = null,
+    val endsOn: String? = null,
+    val transferred: Boolean = false,
+    val endedReason: String? = null,
+    val overrideReason: String? = null,
+)
 
 data class GroupRoster(
     val groupId: String,
