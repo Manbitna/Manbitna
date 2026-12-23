@@ -7,7 +7,7 @@ needsDatabase(test.skip);
 
 async function newDraft(page: Page) {
   await page.goto('/s/sidr/director/inbox/drafts');
-  await page.locator('form[action$="/drafts"] button').click();
+  await page.locator('form[method="post"][action$="/drafts"] > button').click();
   await expect(page).toHaveURL(/\/inbox\/drafts\/[0-9a-f-]{36}$/);
   return new URL(page.url()).pathname;
 }
