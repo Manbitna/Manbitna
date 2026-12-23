@@ -857,8 +857,8 @@ pub const TOOLS: &[ToolDef] = &[
         "absences_list",
         "/absences",
         [],
-        ["from", "to", "staff_id", "status"],
-        "List teacher absences with optional date range, staff, and status filters."
+        ["from", "to", "staff_id", "status", "view", "q", "sort", "teacher"],
+        "List teacher absences with optional date range, staff, and status filters. With view (reported, confirmed, past), the count of every view too."
     ),
     read_tool!(
         "absences_get",
@@ -911,8 +911,8 @@ pub const TOOLS: &[ToolDef] = &[
         "cover_desk_get",
         "/cover/desk",
         [],
-        ["from", "to", "date"],
-        "Get the cover desk view of uncovered and covered sessions needing attention."
+        ["from", "to", "date", "view", "q", "sort", "teacher"],
+        "Get the cover desk view of uncovered and covered sessions needing attention. With view (todecide, decided), the count of every view too."
     ),
     read_tool!(
         "cover_options_get",

@@ -160,19 +160,19 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await paired(page);
 
   await page.goto(`${base}/director/absences`);
-  const absences = await page.getByTestId('absence-row').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!));
-  await page.getByTestId('absence-row').first().locator('a').click();
-  await expect(page.getByTestId('affected-session-row').first()).toBeVisible();
+  const absences = await page.locator('tbody .dv-r a.dv-id').evaluateAll(links => links.map(link => link.getAttribute('href')!));
+  await page.locator('tbody .dv-r a.dv-id').first().click();
+  await expect(page.getByTestId('affected-sessions').locator('tbody .dv-r').first()).toBeVisible();
   await paired(page);
   await shot('affected');
   await page.goto(absences[1]);
   await paired(page);
-  await page.getByTestId('affected-decide').first().click();
+  await page.getByTestId('affected-sessions').locator('tbody .dv-r a.dv-id').first().click();
   await expect(page.getByTestId('cover-options')).toBeVisible();
   await page.locator('.app-page .page-header a.hdr-btn').first().click();
-  const coverRow = page.getByTestId('cover-desk-row').first();
+  const coverRow = page.locator('tbody .dv-r').first();
   const historyHref = await coverRow.locator('a[href$="/history"]').getAttribute('href');
-  const optionsHref = await coverRow.getByTestId('decide-btn').getAttribute('href');
+  const optionsHref = await coverRow.locator('a.dv-id').getAttribute('href');
   await paired(page);
   await page.goto(historyHref!);
   await expect(page.getByTestId('cover-history-row').first()).toBeVisible();

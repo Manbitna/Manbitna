@@ -541,6 +541,26 @@ paths:
         - $ref: '#/components/parameters/To'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
+        - name: view
+          in: query
+          description: reported, confirmed or past (046). With it the answer carries the counts and the total.
+          schema:
+            type: string
+        - name: q
+          in: query
+          description: Search.
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: name or starts, with a leading - for descending.
+          schema:
+            type: string
+        - name: teacher
+          in: query
+          description: Staff id.
+          schema:
+            type: string
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -553,6 +573,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/AbsencePage'
         '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/absences/print:
+    post:
+      tags: [absences]
+      operationId: printAbsences
+      summary: The list as a PDF, the selected rows or every result of the state (046 FR-023)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListSelection'
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '429':
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/absences/{absenceId}:
     get:
@@ -607,6 +654,80 @@ paths:
         '409':
           $ref: '#/components/responses/Problem'
         '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/absences/{absenceId}/sessions/print:
+    post:
+      tags: [absences]
+      operationId: printAffectedSessions
+      summary: The list as a PDF, the selected rows or every result of the state (046 FR-023)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/AbsenceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListSelection'
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/absences/{absenceId}/sessions:
+    get:
+      tags: [absences]
+      operationId: viewAffectedSessions
+      summary: The list as the data view (046)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/AbsenceId'
+        - name: view
+          in: query
+          description: todecide or decided
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: group
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The rows of the state, the counts and the filter choices.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeskItem'
+                  views:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ListView'
+                  filters:
+                    type: array
+                    items:
+                      type: object
+                  total:
+                    type: integer
+                  next_cursor:
+                    type: [string, 'null']
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/absences/{absenceId}/confirm:
     post:
@@ -713,6 +834,26 @@ paths:
       parameters:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/Date'
+        - name: view
+          in: query
+          description: todecide or decided (046). With it the answer carries the counts and the total.
+          schema:
+            type: string
+        - name: q
+          in: query
+          description: Search.
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: group or teacher.
+          schema:
+            type: string
+        - name: teacher
+          in: query
+          description: Staff id.
+          schema:
+            type: string
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -725,6 +866,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/CoverDesk'
         '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/cover/desk/print:
+    post:
+      tags: [cover]
+      operationId: printCoverDesk
+      summary: The list as a PDF, the selected rows or every result of the state (046 FR-023)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListSelection'
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '429':
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/sessions/{sessionId}/cover-options:
     get:
@@ -2281,6 +2449,18 @@ components:
       type: object
       required: [items]
       properties:
+        views:
+          type: array
+          description: The views of the list with their counts (046), when `view` is sent.
+          items:
+            $ref: '#/components/schemas/ListView'
+        total:
+          type: integer
+          description: Results of the view, search and filters (046).
+        filters:
+          type: array
+          items:
+            type: object
         items:
           type: array
           items:
@@ -2360,6 +2540,18 @@ components:
       type: object
       required: [date, items]
       properties:
+        views:
+          type: array
+          description: The views of the list with their counts (046), when `view` is sent.
+          items:
+            $ref: '#/components/schemas/ListView'
+        total:
+          type: integer
+          description: Results of the view, search and filters (046).
+        filters:
+          type: array
+          items:
+            type: object
         date:
           type: string
           format: date

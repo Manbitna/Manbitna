@@ -6,9 +6,9 @@ use axum::Router;
 
 use crate::Config;
 
-pub mod absences;
+pub(crate) mod absences;
 pub(crate) mod contact;
-pub mod cover;
+pub(crate) mod cover;
 pub mod outstanding;
 pub mod registers;
 pub(crate) mod release;

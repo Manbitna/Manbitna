@@ -4446,4 +4446,10 @@
     <string name="contact_view_to_call">To call</string>
     <string name="contact_col_followup">Follow-up</string>
     <string name="contact_absent_search">Pupil or group</string>
+    <string name="cover_view_to_decide">To decide</string>
+    <string name="cover_view_decided">Decided</string>
+    <string name="cover_search">Search the class or teacher</string>
+    <string name="absence_view_past">Past</string>
+    <string name="absence_search">Search the teacher</string>
+    <string name="absence_action_open">Open the absence</string>
 </resources>

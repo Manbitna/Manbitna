@@ -4554,4 +4554,10 @@
     <string name="contact_view_to_call">للاتصال</string>
     <string name="contact_col_followup">المتابعة</string>
     <string name="contact_absent_search">الطالب أو المجموعة</string>
+    <string name="cover_view_to_decide">تنتظر القرار</string>
+    <string name="cover_view_decided">تم القرار</string>
+    <string name="cover_search">ابحث عن قسم أو أستاذ</string>
+    <string name="absence_view_past">السابقة</string>
+    <string name="absence_search">ابحث عن أستاذ</string>
+    <string name="absence_action_open">افتح الغياب</string>
 </resources>

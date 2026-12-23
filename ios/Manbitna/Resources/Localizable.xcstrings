@@ -70,6 +70,29 @@
         }
       }
     },
+    "absence-action-open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح الغياب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the absence"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir l’absence"
+          }
+        }
+      }
+    },
     "absence-action-report" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -668,6 +691,29 @@
         }
       }
     },
+    "absence-search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث عن أستاذ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the teacher"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher un enseignant"
+          }
+        }
+      }
+    },
     "absence-status-confirmed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -733,6 +779,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirée"
+          }
+        }
+      }
+    },
+    "absence-view-past" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السابقة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Past"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passées"
           }
         }
       }
@@ -20534,6 +20603,29 @@
         }
       }
     },
+    "cover-search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث عن قسم أو أستاذ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the class or teacher"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher une classe ou un enseignant"
+          }
+        }
+      }
+    },
     "cover-section-assign" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20645,6 +20737,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La séance reste sur le bureau comme ayant encore besoin d'un remplacement. Une note est requise."
+          }
+        }
+      }
+    },
+    "cover-view-decided" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم القرار"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decided"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décidées"
+          }
+        }
+      }
+    },
+    "cover-view-to-decide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنتظر القرار"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To decide"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À décider"
           }
         }
       }

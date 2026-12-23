@@ -21,7 +21,7 @@ test.describe('004 US2: cover desk and options', () => {
       const page = await ctx.newPage();
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-      await expect(page.getByTestId('cover-date-filter')).toBeVisible();
+      await expect(page.getByTestId('data-view')).toBeVisible();
       await ctx.close();
     }
   });

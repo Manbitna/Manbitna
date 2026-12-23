@@ -202,3 +202,60 @@ async fn absent_pupils_and_register_release_stay_inside_the_school_and_the_offic
     let left = site.api(Who::NourDirector, Method::GET, "/registers/awaiting-release/view", None).await.json();
     assert_eq!(left["total"], 0, "{left}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_cover_lists_count_filter_and_print_only_what_the_desk_may_see() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let day = today(&site).await + Duration::days(7);
+    let (first, second) = site.seed_amina_sessions(day).await;
+    let reported = site
+        .api(Who::Amina, Method::POST, "/absences", Some(json!({ "starts_at": format!("{day}T06:00:00Z"), "ends_at": format!("{day}T12:00:00Z") })))
+        .await;
+    assert_eq!(reported.status, StatusCode::CREATED, "{}", reported.body);
+    let absence = reported.json()["id"].as_str().unwrap().to_string();
+    let row = |id: &str| format!("value=\"{id}\"");
+    let desk = "/s/sidr/director/cover";
+    let list = "/s/sidr/director/absences";
+
+    // Reported: waiting in its view, not yet in the past.
+    let page = site.web(Who::Director, Method::GET, list, None).await;
+    assert!(table(&page.body).contains(&row(&absence)), "{}", page.body);
+    let past = site.web(Who::Director, Method::GET, &format!("{list}?view=past"), None).await;
+    assert!(!table(&past.body).contains(&row(&absence)));
+    let api = site.api(Who::Director, Method::GET, &format!("/absences?view=reported&staff_id={}", staff::STAFF_SIDR_AMINA), None).await.json();
+    assert_eq!(api["total"], 1, "{api}");
+    let one = post(&site, Who::Director, &format!("{list}/print"), &format!("view=reported&id={absence}")).await;
+    assert_eq!(printed(&one).matches("<tr").count(), 1, "{}", one.body);
+    let entry = audit_of_print(&site).await;
+    assert!(entry.contains("absences") && !entry.contains(&absence), "{entry}");
+    assert_eq!(site.api(Who::Coordinator, Method::POST, &format!("/absences/{absence}/confirm"), None).await.status, StatusCode::OK);
+
+    // Both sessions wait for a decision, on the desk and under the absence.
+    let api = site.api(Who::Director, Method::GET, &format!("/cover/desk?view=todecide&date={day}"), None).await.json();
+    assert_eq!(api["total"], 2, "{api}");
+    let page = site.web(Who::Director, Method::GET, &format!("{desk}?date={day}"), None).await;
+    assert!(table(&page.body).contains(&row(&first.to_string())) && table(&page.body).contains(&row(&second.to_string())), "{}", page.body);
+    let decided = site.web(Who::Director, Method::GET, &format!("{desk}?date={day}&view=decided"), None).await;
+    assert!(!table(&decided.body).contains(&first.to_string()));
+    let hit = site.api(Who::Director, Method::GET, &format!("/absences/{absence}/sessions?view=todecide"), None).await.json();
+    assert_eq!(hit["total"], 2, "{hit}");
+    let one = post(&site, Who::Director, &format!("{list}/{absence}/print"), &format!("view=todecide&id={first}")).await;
+    assert_eq!(printed(&one).matches("<tr").count(), 1, "{}", one.body);
+    let one = site.api(Who::Director, Method::POST, "/cover/desk/print", Some(json!({ "view": "todecide", "filters": { "date": day.to_string() }, "ids": [second] }))).await;
+    assert_eq!(printed(&one).matches("<tr").count(), 1, "{}", one.body);
+
+    // A teacher without the desk, and the other school, get none of it.
+    for path in [format!("/cover/desk?view=todecide&date={day}"), format!("/absences/{absence}/sessions?view=todecide")] {
+        assert_eq!(site.api(Who::Amina, Method::GET, &path, None).await.status, StatusCode::FORBIDDEN, "{path}");
+    }
+    assert_eq!(site.api(Who::Amina, Method::GET, "/absences?view=reported", None).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(post(&site, Who::Amina, "/s/sidr/teacher/cover/print", "all=1").await.status, StatusCode::FORBIDDEN);
+    let theirs = site.api(Who::NourDirector, Method::GET, &format!("/cover/desk?view=todecide&date={day}"), None).await;
+    assert!(!theirs.body.contains(&first.to_string()), "{}", theirs.body);
+    let forged = post(&site, Who::NourDirector, "/s/nour/director/cover/print", &format!("view=todecide&date={day}&id={first}")).await;
+    assert_eq!(printed(&forged).matches("<td").count(), 0, "{}", forged.body);
+    let forged = post(&site, Who::NourDirector, "/s/nour/director/absences/print", &format!("view=confirmed&id={absence}")).await;
+    assert_eq!(printed(&forged).matches("<td").count(), 0, "{}", forged.body);
+    assert_eq!(site.web(Who::NourDirector, Method::GET, &format!("/s/nour/director/absences/{absence}"), None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(post(&site, Who::NourDirector, &format!("/s/nour/director/absences/{absence}/print"), "all=1").await.status, StatusCode::NOT_FOUND);
+}
