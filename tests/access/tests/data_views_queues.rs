@@ -457,3 +457,30 @@ async fn old_addresses_open_their_view_and_filters_and_order_narrow_the_rows() {
     assert_eq!(first(&january), ids[0]);
     assert_eq!(january["views"].as_array().unwrap().len(), 4, "{january}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn import_rows_views_count_the_batch_and_refuse_others() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let made = site
+        .api(Who::Director, Method::POST, "/student-imports", Some(json!({ "file_name": "fictional.csv", "source_format": "csv", "date_format": "ymd", "rows_expected": 2 })))
+        .await;
+    assert_eq!(made.status, StatusCode::CREATED, "{}", made.body);
+    let batch = made.json()["batch_id"].as_str().unwrap().to_string();
+    let row = |n: i32, name: &str, born: &str| json!({ "row_no": n, "student": { "name_ar": name, "date_of_birth": born, "sex": "male" }, "guardians": [{ "name_ar": "ولي أمر خيالي", "relationship": "father", "phone": "0551000001", "is_payer": "true" }] });
+    let rows = json!({ "first_row_no": 1, "rows": [row(1, "تلميذ خيالي", "2014-01-01"), row(2, "تلميذة خيالية", "nonsense")] });
+    let put = site.api(Who::Director, Method::PUT, &format!("/student-imports/{batch}/chunks/0"), Some(rows)).await;
+    assert_eq!(put.status, StatusCode::OK, "{}", put.body);
+    let analysed = site.api(Who::Director, Method::POST, &format!("/student-imports/{batch}/analyse"), None).await;
+    assert_eq!(analysed.status, StatusCode::OK, "{}", analysed.body);
+
+    let page = format!("/s/sidr/director/students/import/{batch}/rows");
+    // The rows are a fragment of the batch page; a plain visit is sent there.
+    let htmx = [("hx-request", "true")];
+    let shown = site.web_with(Who::Director, Method::GET, &format!("{page}?filter=error"), &htmx, None).await;
+    assert_eq!(shown.status, StatusCode::OK, "{}", shown.body);
+    assert!(shown.body.contains("class=\"dv-views\"") && shown.body.contains("تلميذة خيالية"), "{}", shown.body);
+    assert!(!table(&shown.body).contains("تلميذ خيالي<"), "the ready row is not under errors");
+    assert_eq!(site.web_with(Who::Amina, Method::GET, &format!("/s/sidr/teacher/students/import/{batch}/rows"), &htmx, None).await.status, StatusCode::FORBIDDEN);
+    let other = site.web_with(Who::Director, Method::GET, &format!("/s/sidr/director/students/import/{}/rows", new_id()), &htmx, None).await;
+    assert_eq!(other.status, StatusCode::NOT_FOUND, "{}", other.body);
+}
