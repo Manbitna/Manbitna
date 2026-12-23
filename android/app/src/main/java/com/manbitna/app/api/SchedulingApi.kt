@@ -1,5 +1,7 @@
 package com.manbitna.app.api
 
+import com.manbitna.app.home.DataPage
+import com.manbitna.app.home.dataPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -44,6 +46,10 @@ interface SchedulingApi {
 
     // US3: Groups & Enrolments
     suspend fun listGroups(q: String? = null, includeArchived: Boolean = false): List<GroupSummary>
+
+    /** The group list of the data view (046): `view`, `q`, `programme`, `year`, `sort`. */
+    suspend fun groupsList(query: Map<String, String>, cursor: String?): DataPage<GroupSummary> =
+        DataPage(listGroups(q = query["q"], includeArchived = false))
     suspend fun getGroup(id: String): GroupSummary
     suspend fun createGroup(programmeId: String, termId: String, label: String, capacity: Int?): GroupSummary
     suspend fun listGroupTeachers(groupId: String): List<TeachingAssignment>
@@ -381,6 +387,14 @@ class HttpSchedulingApi(
         }.joinToString("&")
         val qs = if (params.isEmpty()) "" else "?$params"
         return JSONObject(request("GET", "/groups$qs")).getJSONArray("items").mapObjects(::parseGroupSummary)
+    }
+
+    override suspend fun groupsList(query: Map<String, String>, cursor: String?): DataPage<GroupSummary> {
+        val names = mapOf("programme" to "programme_id", "year" to "academic_year_id")
+        val params = (query.map { (key, value) -> "${names[key] ?: key}=${enc(value)}" } + listOfNotNull(cursor?.let { "cursor=${enc(it)}" }))
+            .joinToString("&")
+        val qs = if (params.isEmpty()) "" else "?$params"
+        return dataPage(JSONObject(request("GET", "/groups$qs")), ::parseGroupSummary)
     }
 
     override suspend fun getGroup(id: String): GroupSummary =

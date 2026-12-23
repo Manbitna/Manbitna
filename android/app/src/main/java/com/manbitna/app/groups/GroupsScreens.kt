@@ -1,5 +1,11 @@
 package com.manbitna.app.groups
 
+import com.manbitna.app.home.DataListView
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataFilter
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbViewTab
 import com.manbitna.app.home.LoadEffect
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalContext
@@ -54,19 +60,48 @@ import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import kotlinx.coroutines.launch
 
-/** US3 Group list screen (used by office for all groups and by teachers for their assigned groups). */
+/** The groups of the school on the data view (046): active and archived, programme and year filters. */
 @Composable
-fun GroupsListScreen(
+internal fun GroupsListScreen(
     vm: GroupsViewModel,
     teacherMode: Boolean = false,
     onOpenGroup: (String) -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray,
+    onOpenWeek: ((String) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
-    val space = LocalMbSpacing.current
-
-    LoadEffect("groups", vm) { if (!vm.loadGroups()) markFailed() }
+    val digits = LocalMbDigits.current
+    val timetable = stringResource(R.string.staff_action_timetable)
+    val archived = stringResource(R.string.groups_archived_chip)
+    val full = stringResource(R.string.groups_full_chip)
+    val rows = vm.data.page.items.map { g ->
+        val size = digits.format(if (g.capacity != null) "${g.studentCount}/${g.capacity}" else "${g.studentCount}")
+        MbDataRow(
+            id = g.id,
+            title = g.label,
+            second = listOf(g.programmeName, g.teachers.joinToString("، ") { it.name }, size).filter { it.isNotEmpty() }.joinToString(" · "),
+            chip = when {
+                g.archived -> MbDataChip(MbStatusKind.Neutral, archived)
+                g.capacity != null && g.studentCount >= g.capacity -> MbDataChip(MbStatusKind.Late, full)
+                else -> null
+            },
+            menu = listOfNotNull(onOpenWeek?.let { open -> MbDataAction(timetable, R.drawable.ic_calendar) { open(g.id) } }),
+        )
+    }
+    val views = vm.data.page.views.map { (key, count) ->
+        MbViewTab(key, stringResource(if (key == "archived") R.string.groups_archived_chip else R.string.groups_view_active), count)
+    }
+    val filters = listOfNotNull(
+        vm.programmes.takeIf { it.isNotEmpty() }?.let { choices ->
+            MbDataFilter("programme", stringResource(R.string.groups_filter_programme), choices.map { MbOption(it.id, it.name) })
+        },
+        vm.years.takeIf { it.isNotEmpty() }?.let { choices ->
+            MbDataFilter("year", stringResource(R.string.groups_field_year), choices.map { MbOption(it.id, it.name) })
+        },
+    )
+    LaunchedEffect(vm) { vm.loadFilters() }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
@@ -74,56 +109,18 @@ fun GroupsListScreen(
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
         )
-        vm.problem?.let { p ->
-            MbBanner(
-                kind = MbBannerKind.Error,
-                text = p.title,
-                onClose = vm::clearProblem,
-                closeLabel = stringResource(R.string.action_close),
-                modifier = Modifier.padding(space.s4),
-            )
-        }
-        if (vm.groups.isEmpty()) {
-            MbEmptyState(text = stringResource(if (teacherMode) R.string.groups_teacher_empty else R.string.groups_title))
-        } else {
-            GroupsListContent(vm.groups, onOpenGroup, Modifier.weight(1f))
-        }
-    }
-}
-
-/** M08 groups: totals, a search over group and teacher names that survives opening a group, then the cards. */
-@Composable
-internal fun GroupsListContent(groups: List<GroupSummary>, onOpenGroup: (String) -> Unit, modifier: Modifier = Modifier) {
-    val space = LocalMbSpacing.current
-    val digits = LocalMbDigits.current
-    var query by rememberSaveable { mutableStateOf("") }
-    val shown = groups.filter { g ->
-        foldedContains(g.label, query) || g.teachers.any { foldedContains(it.name, query) }
-    }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = space.s3), verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
-            BasicText(
-                stringResource(R.string.groups_totals, digits.format(groups.size.toString()), digits.format(groups.sumOf { it.studentCount }.toString())),
-                style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg),
-            )
-            MbSearchField(query, { query = it }, stringResource(R.string.groups_search_or_teacher), showsLabel = false)
-        }
-        if (shown.isEmpty()) MbEmptyState(stringResource(R.string.groups_no_match))
-        else MbListCard(Modifier.padding(horizontal = space.s4)) {
-            shown.forEachIndexed { i, g ->
-                // %d takes the device locale's digits; normalise the whole chip to the school's.
-                val count = digits.format(
-                    if (g.capacity != null) stringResource(R.string.groups_count_of, g.studentCount, g.capacity.toString())
-                    else stringResource(R.string.groups_count_plain, g.studentCount),
-                )
-                MbListRow(
-                    primary = g.label,
-                    secondary = listOfNotNull(g.teachers.joinToString("، ") { it.name }.ifEmpty { null }, g.programmeName).joinToString(" · "),
-                    trailing = { MbStatusChip(MbStatusKind.Neutral, count) },
-                    chevron = true, showDivider = i < shown.lastIndex, onClick = { onOpenGroup(g.id) },
-                )
-            }
-        }
+        DataListView(
+            name = "groups-list",
+            list = vm.data,
+            rows = rows,
+            emptyText = stringResource(if (teacherMode) R.string.groups_teacher_empty else R.string.groups_no_match),
+            print = { print("groups/print", it) },
+            modifier = Modifier.weight(1f),
+            views = views,
+            searchLabel = stringResource(R.string.groups_search_label),
+            filters = filters,
+            onOpen = { onOpenGroup(it.id) },
+        )
     }
 }
 

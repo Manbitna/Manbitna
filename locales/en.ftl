@@ -4974,3 +4974,5 @@ people-view-all = Everyone
 people-view-without-email = No email
 people-view-address-unset = Form of address unset
 people-view-invited = Invited
+groups-view-active = Active
+groups-action-archive = Archive the group

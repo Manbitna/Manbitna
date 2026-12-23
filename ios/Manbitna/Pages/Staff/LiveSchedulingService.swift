@@ -138,6 +138,42 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
             .ok.body.json.items.map(Self.mapGroup)
     }
 
+    func groupsList(_ q: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Sched.Group> {
+        try await API.run {
+            let page = try await scheduling.listGroups(
+                path: .init(membershipId: membershipId),
+                query: .init(
+                    academicYearId: q["year"], programmeId: q["programme"], q: q["q"], cursor: cursor,
+                    view: q["view"].flatMap { .init(rawValue: $0) }, sort: q["sort"]
+                )
+            ).ok.body.json
+            return MbDataPage(
+                items: page.items.map(Self.mapGroup), nextCursor: page.nextCursor,
+                views: (page.views ?? []).map { ($0.key, $0.count) }, total: page.total ?? page.items.count
+            )
+        }
+    }
+
+    func printGroups(_ state: MbDataViewState) async throws(APIError) -> Data {
+        let body = SC.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = try await scheduling.printGroups(path: .init(membershipId: membershipId), body: .json(body)).ok.body.pdf
+            return try await Data(collecting: pdf, upTo: 16 << 20)
+        }
+    }
+
+    func groupFilters() async -> (programmes: [MbOption], years: [MbOption]) {
+        let programmes = (try? await self.programmes()) ?? []
+        let years = (try? await self.years()) ?? []
+        return (
+            programmes.filter(\.enabled).map { MbOption(id: $0.id, label: $0.name) },
+            years.map { MbOption(id: $0.id, label: $0.label) }
+        )
+    }
+
     func group(id: String) async throws -> Sched.Group {
         try Self.mapGroup(await scheduling.getGroup(path: .init(membershipId: membershipId, groupId: id)).ok.body.json)
     }
@@ -196,7 +232,8 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         .init(
             id: group.id, label: group.label, programmeName: group.programmeName ?? "", termLabel: group.termLabel ?? "",
             academicYearLabel: group.academicYearLabel ?? "",
-            capacity: group.capacity, studentCount: group.studentCount, archived: group.archived
+            capacity: group.capacity, studentCount: group.studentCount, archived: group.archived,
+            teachers: (group.teachers ?? []).map(\.name).joined(separator: "، ")
         )
     }
 

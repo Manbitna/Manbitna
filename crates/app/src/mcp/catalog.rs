@@ -417,8 +417,8 @@ pub const TOOLS: &[ToolDef] = &[
         "groups_list",
         "/groups",
         [],
-        ["programme_id", "academic_year_id", "status", "q"],
-        "List student groups/classes with optional programme, academic year, status, or search filter."
+        ["programme_id", "academic_year_id", "view", "q", "sort", "include_archived"],
+        "List student groups/classes. view: active (default) or archived; optional programme, academic year, search and sort (name, -name); answers the counts of each view."
     ),
     read_tool!(
         "groups_get",

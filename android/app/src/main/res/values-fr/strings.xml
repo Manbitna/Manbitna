@@ -4453,4 +4453,6 @@
     <string name="people_view_without_email">Sans e-mail</string>
     <string name="people_view_address_unset">Civilité non définie</string>
     <string name="people_view_invited">Invités</string>
+    <string name="groups_view_active">Actifs</string>
+    <string name="groups_action_archive">Archiver le groupe</string>
 </resources>

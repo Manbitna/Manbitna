@@ -20,7 +20,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::context::Request;
-use db::groups::{EnrolmentRow, GroupQuery, GroupRow, TeacherRef};
+use db::groups::{EnrolmentRow, GroupRow, TeacherRef};
 use db::staff::directory::Assignment;
 use domain::{Action, Role};
 use serde_json::{Value, json};
@@ -30,6 +30,9 @@ use crate::Config;
 use crate::api::staff::{allow, object, problem_of, text};
 use crate::api::reply;
 use crate::auth::Auth;
+use crate::services::Services;
+use crate::web::list::ApiPrint;
+use crate::web::office::groups as office_groups;
 use crate::groups::{self, AssignForm, EndForm, EnrolForm, Failed, GroupForm, GroupUpdateForm, LoadError, TransferForm};
 use crate::http::{Db, Problem, ProblemCode, Surface, uuid_v7};
 use crate::page::translator_for_actor;
@@ -38,6 +41,7 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/groups"), get(list).post(create))
+        .route(&format!("{m}/groups/print"), post(print))
         .route(&format!("{m}/groups/{{groupId}}"), get(one).patch(change))
         .route(&format!("{m}/groups/{{groupId}}/archive"), post(archive))
         .route(&format!("{m}/groups/{{groupId}}/teachers"), get(teachers).post(assign))
@@ -167,21 +171,43 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
             }),
         }
     };
-    let q = GroupQuery {
-        term_id: uuid("term_id")?,
-        academic_year_id: uuid("academic_year_id")?,
-        programme_id: uuid("programme_id")?,
-        q: query.get("q").cloned().filter(|q| !q.trim().is_empty()),
-        include_archived: query.get("include_archived").is_some_and(|v| v == "true" || v == "1") && groups::office(&req.actor),
-        taught_by_person: None,
-        limit: groups::PAGE_SIZE + 1,
-        offset,
-    };
-    let rows = groups::list(&req, q).await.map_err(|e| auth.internal(e))?;
-    let more = rows.len() as i64 > groups::PAGE_SIZE;
-    let items: Vec<Value> = rows.iter().take(groups::PAGE_SIZE as usize).map(|(g, t)| group_json(g, t)).collect();
-    let next = more.then(|| (offset + groups::PAGE_SIZE).to_string());
-    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next })))
+    let (programme, year, term) = (uuid("programme_id")?, uuid("academic_year_id")?, uuid("term_id")?);
+    let text = |id: Option<Uuid>| id.map(|id| id.to_string()).unwrap_or_default();
+    let (programme, year, term) = (text(programme), text(year), text(term));
+    let get = |key: &str| query.get(key).map_or("", String::as_str);
+    let state = office_groups::list_state([
+        ("view", get("view")),
+        ("q", get("q")),
+        ("sort", get("sort")),
+        ("programme", programme.as_str()),
+        ("year", year.as_str()),
+        ("term", term.as_str()),
+    ]);
+    // `include_archived` without a view is the older clients' "both".
+    let both = get("view").is_empty() && matches!(get("include_archived"), "true" | "1") && groups::office(&req.actor);
+    let (rows, counts) = office_groups::records(&req, &state, both).await.map_err(|e| auth.internal(e))?;
+    let total = rows.len() as i64;
+    let items: Vec<Value> = rows.iter().skip(offset as usize).take(groups::PAGE_SIZE as usize).map(|(g, t)| group_json(g, t)).collect();
+    let next = (total > offset + groups::PAGE_SIZE).then(|| (offset + groups::PAGE_SIZE).to_string());
+    let mut views = vec![json!({ "key": "active", "count": counts[0] })];
+    if groups::office(&req.actor) {
+        views.push(json!({ "key": "archived", "count": counts[1] }));
+    }
+    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next, "views": views, "total": total })))
+}
+
+async fn print(
+    auth: Auth,
+    Path(_): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let asked: ApiPrint = serde_json::from_slice(&body).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    office_or_teacher(&auth, &req)?;
+    office_groups::print_groups(req, &auth, &services, &asked.form(&["programme", "year", "term"])).await
 }
 
 async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {

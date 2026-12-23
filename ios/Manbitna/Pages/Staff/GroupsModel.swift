@@ -9,7 +9,8 @@ final class GroupsModel: Failing {
     var loading = false
     var failure: APIError?
     private(set) var groups: [Sched.Group] = []
-    private(set) var answered = false
+    private(set) var programmes: [MbOption] = []
+    private(set) var years: [MbOption] = []
     private(set) var current: Sched.Group?
     private(set) var assignments: [Sched.Assignment] = []
     private(set) var roster: Sched.Roster?
@@ -31,9 +32,15 @@ final class GroupsModel: Failing {
 
     @ObservationIgnored private let service: any GroupsService
 
+    /// The list on the data view (046).
+    @ObservationIgnored let data: MbDataList<Sched.Group>
+
     init(service: any GroupsService) {
         self.service = service
+        data = MbDataList { query, cursor in try await service.groupsList(query, cursor: cursor) }
     }
+
+    func loadFilters() async { (programmes, years) = await service.groupFilters() }
 
     func clearProblem() {
         failure = nil
@@ -42,8 +49,10 @@ final class GroupsModel: Failing {
 
     func clearNotice() { notice = nil }
 
+    func document(_ state: MbDataViewState) async throws(APIError) -> Data { try await service.printGroups(state) }
+
     func loadGroups() async {
-        if await attempt({ groups = try await service.listGroups(query: nil) }) { answered = true }
+        await attempt { groups = try await service.listGroups(query: nil) }
     }
 
     func loadGroup(id: String, on date: String? = nil, office: Bool = true) async {

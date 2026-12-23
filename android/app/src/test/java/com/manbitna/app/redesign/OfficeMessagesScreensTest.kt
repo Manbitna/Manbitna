@@ -15,10 +15,7 @@ import com.manbitna.api.inbox.generated.models.DraftContent
 import com.manbitna.api.inbox.generated.models.Flags
 import com.manbitna.api.inbox.generated.models.Preview
 import com.manbitna.api.inbox.generated.models.Selection
-import com.manbitna.app.api.GroupSummary
-import com.manbitna.app.api.NamedRef
 import com.manbitna.app.api.TuitionSummary
-import com.manbitna.app.groups.GroupsListContent
 import com.manbitna.app.home.FeeSummary
 import com.manbitna.app.inbox.NoticeForm
 import com.manbitna.app.inbox.NoticeReview
@@ -61,6 +58,11 @@ class OfficeMessagesScreensTest {
     private val groups = listOf("g1" to "تحفيظ القرآن للبنات", "g2" to "تحفيظ القرآن للبنين", "g3" to "تحفيظ القرآن للكبيرين")
     private fun content(selection: Selection) = DraftContent("اجتماع أولياء الأمور يوم الخميس.", selection, Flags(false, false, null))
 
+    // The groups themselves are the data view (046), covered by its own snapshots.
+    @Test fun fees() = snap("office_fees_390_ar_light") {
+        FeeSummary(TuitionSummary(250000, 120000, 250000, 2, 2), "DZD")
+    }
+
     @Test fun form_empty() = snap("office_composer_390_ar_light") {
         NoticeForm(content(Selection(Selection.Mode.GROUPS)), true, false, false, false, {}, {}, {}, {})
     }
@@ -71,16 +73,6 @@ class OfficeMessagesScreensTest {
 
     @Test fun review() = snap("office_notice_review_390_ar_light") {
         NoticeReview(Preview("مدرسة الأمل", listOf("تحفيظ القرآن للبنين"), 42, 3, "a".repeat(64)), "اجتماع أولياء الأمور يوم الخميس.", Selection(Selection.Mode.GROUPS), true, {}, {})
-    }
-
-    @Test fun groups_and_fees() = snap("office_groups_fees_390_ar_light") {
-        FeeSummary(TuitionSummary(250000, 120000, 250000, 2, 2), "DZD")
-        GroupsListContent(
-            listOf(
-                GroupSummary("g1", "p", "تحفيظ", null, null, "تحفيظ القرآن للبنات", 12, 9, false, listOf(NamedRef("t1", "سلمى ناصر"))),
-                GroupSummary("g2", "p", "تحفيظ", null, null, "تحفيظ القرآن للبنين", null, 14, false, listOf(NamedRef("t2", "خليل عادل"))),
-            ), {},
-        )
     }
 
     @Test fun no_default_audience_and_changed_category_starts_empty() {

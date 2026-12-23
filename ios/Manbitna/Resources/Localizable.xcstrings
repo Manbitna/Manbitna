@@ -31147,6 +31147,29 @@
         }
       }
     },
+    "groups-action-archive" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرشفة المجموعة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive the group"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiver le groupe"
+          }
+        }
+      }
+    },
     "groups-add" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -33880,6 +33903,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nouveau groupe"
+          }
+        }
+      }
+    },
+    "groups-view-active" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النشطة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actifs"
           }
         }
       }

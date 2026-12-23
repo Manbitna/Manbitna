@@ -36,6 +36,9 @@ use uuid::Uuid;
 use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Target};
+use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row, RowActions};
+use crate::services::Services;
+use crate::web::list;
 use crate::calendar::Refused;
 use crate::forms::Form;
 use crate::groups::{self, AssignForm, EndForm, EnrolForm, Failed, GroupForm, GroupUpdateForm, LoadError, TransferForm};
@@ -43,7 +46,7 @@ use crate::http::{Db, Lease, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
-use crate::ui::{Cell, Column, Detail as Fact, HeaderAction, TableRow};
+use crate::ui::{Cell, Detail as Fact, HeaderAction};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::office::staff::{FormView, Typed};
 use crate::web::students::common::{allow, chrome, date_cfg, record_path};
@@ -53,6 +56,7 @@ pub fn routes() -> Router<Config> {
     let o = "/s/{slug}/{role}/office";
     Router::new()
         .route(&format!("{o}/groups"), get(list).post(create))
+        .route(&format!("{o}/groups/print"), post(print))
         .route(&format!("{o}/groups/{{id}}"), get(detail).post(update))
         .route(&format!("{o}/groups/{{id}}/archive"), post(archive))
         .route(&format!("{o}/groups/{{id}}/teachers"), post(assign))
@@ -147,64 +151,8 @@ fn facts(tr: Translator, fmt: &SchoolFormat, g: &GroupRow) -> Vec<Fact> {
 // ---------------------------------------------------------------------------------------------
 // The list
 
-pub struct GroupRowView {
-    pub label: String,
-    pub href: String,
-    pub programme: String,
-    pub period: String,
-    pub count: String,
-    pub teachers: String,
-    pub chip_kind: &'static str,
-    pub chip_label: String,
-}
-
-fn row_view(tr: Translator, actor: &Actor, g: &GroupRow, teachers: &[db::groups::TeacherRef]) -> GroupRowView {
-    let (chip_kind, chip_label) = if g.archived {
-        ("neutral", tr.t("groups-archived-chip"))
-    } else if g.capacity.is_some_and(|c| g.student_count >= i64::from(c)) {
-        ("late", tr.t("groups-full-chip"))
-    } else {
-        ("", String::new())
-    };
-    GroupRowView {
-        label: g.label.clone(),
-        href: group_path(actor, g.id),
-        programme: g.programme_name.clone(),
-        period: g.period_label(),
-        count: count_text(tr, g.student_count, g.capacity),
-        teachers: teachers.iter().map(|t| t.name.clone()).collect::<Vec<_>>().join("، "),
-        chip_kind,
-        chip_label,
-    }
-}
-
-/// The list as the data table (009 #31, 012 FR-031); the phone list comes from the same rows.
-fn table(tr: Translator, rows: Vec<GroupRowView>) -> (Vec<Column>, Vec<TableRow>) {
-    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
-    let columns =
-        ["ui-col-group", "ui-col-programme", "groups-field-year", "ui-col-teacher", "ui-col-capacity", "ui-col-status"].map(column).to_vec();
-    let empty = || Cell::plain(tr.t("ui-empty-cell"));
-    let rows = rows
-        .into_iter()
-        .map(|g| TableRow {
-            cells: vec![
-                Cell::link(g.label, g.href),
-                Cell::plain(g.programme),
-                Cell::plain(g.period),
-                if g.teachers.is_empty() { empty() } else { Cell::plain(g.teachers) },
-                Cell::plain(g.count),
-                if g.chip_kind.is_empty() { empty() } else { Cell::chip(g.chip_kind, g.chip_label) },
-            ],
-            testid: "group-row".into(),
-            ..TableRow::default()
-        })
-        .collect();
-    (columns, rows)
-}
-
 #[derive(Template)]
 #[template(path = "office/groups.html")]
-#[allow(dead_code)]
 struct ListPage {
     /// 012 FR-031: the summary numbers above the list.
     stats: Vec<crate::ui::Stat>,
@@ -213,18 +161,11 @@ struct ListPage {
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
-    back_href: String,
     notice: Option<String>,
     problem: Option<String>,
+    list: DataView,
+    /// The page without a query: where a closed sheet returns.
     search_action: String,
-    q: String,
-    year: String,
-    programme: String,
-    years: Vec<Choice>,
-    programmes: Vec<Choice>,
-    include_archived: bool,
-    columns: Vec<Column>,
-    table: Vec<TableRow>,
     manage: bool,
     create: FormView,
     create_years: Vec<Choice>,
@@ -232,6 +173,138 @@ struct ListPage {
     create_open: bool,
     /// 027 FR-006: reached from the rail's "group week" without a group, so it asks which one.
     pick_week: Option<String>,
+}
+
+// The list on the data view (046).
+
+const FILTERS: [&str; 3] = ["programme", "year", "term"];
+/// shortcut: every group the caller may see is read and split here (two views, counts); page in SQL
+/// when a school passes this.
+const EVERY: i64 = 1000;
+
+pub(crate) fn list_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> ListState {
+    ListState::parse(
+        ListDef { views: &["active", "archived"], filters: &FILTERS, sorts: &["name"], aliases: &[("archived", "1", "view", "archived")] },
+        pairs,
+    )
+}
+
+/// The groups of the state, and both views' counts. A teacher gets their own groups.
+pub(crate) async fn records(req: &Request<'_>, state: &ListState, both: bool) -> db::Result<(Vec<(GroupRow, Vec<db::groups::TeacherRef>)>, [i64; 2])> {
+    let id = |name: &str| Uuid::parse_str(state.filter(name)).ok();
+    let mut rows = groups::list(
+        req,
+        GroupQuery {
+            term_id: id("term"),
+            academic_year_id: id("year"),
+            programme_id: id("programme"),
+            q: Some(state.q.clone()).filter(|q| !q.is_empty()),
+            include_archived: groups::office(&req.actor),
+            taught_by_person: None,
+            limit: EVERY,
+            offset: 0,
+        },
+    )
+    .await?;
+    let archived = rows.iter().filter(|(g, _)| g.archived).count() as i64;
+    let counts = [rows.len() as i64 - archived, archived];
+    rows.retain(|(g, _)| both || g.archived == (state.view == "archived"));
+    if state.desc {
+        rows.reverse();
+    }
+    Ok((rows, counts))
+}
+
+async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListState) -> Result<list::Listing, Problem> {
+    let actor = &req.actor;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let (groups, counts) = records(req, state, false).await.map_err(db_problem(auth))?;
+    let rows = groups
+        .iter()
+        .map(|(g, teachers)| {
+            let href = group_path(actor, g.id);
+            let teachers = teachers.iter().map(|t| t.name.clone()).collect::<Vec<_>>().join("، ");
+            let size = match g.capacity {
+                Some(c) => fmt.digits(&format!("{}/{c}", g.student_count)),
+                None => fmt.digits(&g.student_count.to_string()),
+            };
+            let status = if g.archived {
+                Cell::chip("neutral", tr.t("groups-archived-chip"))
+            } else if g.capacity.is_some_and(|c| g.student_count >= i64::from(c)) {
+                Cell::chip("late", tr.t("groups-full-chip"))
+            } else {
+                Cell::plain("–")
+            };
+            let mut items = vec![
+                DvAction::link("calendar", tr.t("staff-action-timetable"), format!("{href}/timetable")),
+                DvAction::link("users", tr.t("groups-roster-title"), format!("{href}#roster")),
+            ];
+            if may(actor, Action::ManageGroups) && !g.archived {
+                items.push(DvAction { danger: true, ..DvAction::link("circle-minus", tr.t("groups-action-archive"), format!("{href}#manage-group")) });
+            }
+            Row {
+                id: g.id.to_string(),
+                name: g.label.clone(),
+                href,
+                second: [g.programme_name.as_str(), teachers.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "),
+                cells: vec![
+                    Cell::plain(g.label.clone()),
+                    Cell::plain(g.programme_name.clone()),
+                    Cell::plain(g.period_label()),
+                    Cell::plain(if teachers.is_empty() { "–".to_string() } else { teachers }),
+                    Cell::plain(size),
+                    status,
+                ],
+                actions: RowActions { button: None, items },
+                day: None,
+                selected: false,
+            }
+        })
+        .collect();
+    let mut views = vec![("active", tr.t("groups-view-active"), counts[0])];
+    if groups::office(actor) {
+        views.push(("archived", tr.t("groups-archived-chip"), counts[1]));
+    }
+    let pairs = |choices: Vec<Choice>| choices.into_iter().map(|c| (c.value, c.label)).collect();
+    let years = db::calendar::years::list(&req.tx).await.map_err(db_problem(auth))?;
+    let filters = vec![
+        list::filter("programme", tr.t("groups-filter-programme"), pairs(programme_choices(req, auth, tr, false).await?)),
+        list::filter("year", tr.t("groups-field-year"), years.iter().map(|y| (y.id.to_string(), y.label.clone())).collect()),
+    ];
+    let mut programme = list::column(tr, "programme", "ui-col-programme", 18);
+    programme.optional = true;
+    let mut year = list::column(tr, "year", "groups-field-year", 14);
+    year.optional = true;
+    let mut size = list::column(tr, "capacity", "ui-col-capacity", 10);
+    size.column.numeric = true;
+    let mut status = list::column(tr, "status", "ui-col-status", 12);
+    status.trail = true;
+    Ok(list::Listing {
+        id: "groups",
+        title_key: "groups-title",
+        base: groups_path(actor),
+        search: Some(tr.t("groups-search-label")),
+        views,
+        filters,
+        columns: vec![list::column(tr, "name", "ui-col-group", 22), programme, year, list::column(tr, "teacher", "ui-col-teacher", 20), size, status],
+        rows,
+        paged: None,
+        empty: tr.t("sched-empty-groups"),
+        bulk: Vec::new(),
+    })
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewGroups);
+    print_groups(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The web's and the API's print of the list.
+pub(crate) async fn print_groups(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = list_state(list::posted(form));
+    let list = listing(&req, auth, tr, &state).await?;
+    list::print(list, req, auth, services, tr, &state, form).await
 }
 
 async fn programme_choices(req: &Request<'_>, auth: &Auth, tr: Translator, with_all: bool) -> Result<Vec<Choice>, Problem> {
@@ -277,30 +350,10 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
     let actor = &req.actor;
     let tr_title = crate::page::translator_for_actor(actor).t("groups-title");
     let (tr, layout, shell) = chrome(req, auth, &tr_title).await?;
-    let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
-    let year = query.get("year").filter(|t| Uuid::parse_str(t).is_ok()).cloned().unwrap_or_default();
-    let programme = query.get("programme").filter(|t| Uuid::parse_str(t).is_ok()).cloned().unwrap_or_default();
-    let include_archived = query.get("archived").is_some_and(|v| v == "1");
-    let listed = groups::list(
-        req,
-        GroupQuery {
-            term_id: query.get("term").and_then(|id| Uuid::parse_str(id).ok()),
-            academic_year_id: Uuid::parse_str(&year).ok(),
-            programme_id: Uuid::parse_str(&programme).ok(),
-            q: Some(q.clone()).filter(|q| !q.is_empty()),
-            include_archived,
-            taught_by_person: None,
-            limit: groups::PAGE_SIZE,
-            offset: 0,
-        },
-    )
-    .await
-    .map_err(db_problem(auth))?;
-    let (columns, table) = table(tr, listed.iter().map(|(g, t)| row_view(tr, actor, g, t)).collect());
+    let state = list_state(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let academic_years = db::calendar::years::list(&req.tx).await.map_err(db_problem(auth))?;
     let year_options = || academic_years.iter().map(|y| Choice::new(y.id.to_string(), y.label.clone()));
-    let years = std::iter::once(Choice::new("", tr.t("groups-filter-all-years"))).chain(year_options()).collect();
-    let default_year = academic_years.iter().find(|y| y.id.to_string() == year)
+    let default_year = academic_years.iter().find(|y| y.id.to_string() == state.filter("year"))
         .or_else(|| academic_years.iter().find(|y| y.starts_on <= actor.school.today && actor.school.today < y.ends_on))
         .map_or_else(String::new, |y| y.id.to_string());
     let manage = may(actor, Action::ManageGroups);
@@ -315,6 +368,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
     let c = db::summaries::groups(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?;
     let n = |v: i64| fmt.digits(&v.to_string());
     let stats = crate::ui::stats(tr, &[("groups-stat-open", n(c[0]), ""), ("groups-stat-seats", fmt.digits(&format!("{}/{}", c[1], c[2])), ""), ("groups-stat-full", n(c[3]), "late")]);
+    let list = listing(req, auth, tr, &state).await?;
     Ok(ListPage {
         stats,
         layout,
@@ -322,18 +376,10 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
         shell,
         title: tr.t("groups-title"),
         no_actions: if manage { vec![HeaderAction { href: "#new-group".into(), icon: "plus".into(), label: tr.t("groups-add") }] } else { Vec::new() },
-        back_href: String::new(),
         notice: view.notice.clone(),
         problem: view.problem.clone(),
+        list: list::data_view(list, tr, &fmt, state, &["name"]),
         search_action: groups_path(actor),
-        q,
-        year,
-        programme,
-        years,
-        programmes: programme_choices(req, auth, tr, true).await?,
-        include_archived,
-        columns,
-        table,
         manage,
         create,
         create_years: with_prompt(tr, year_options().collect()),
@@ -343,12 +389,15 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
     })
 }
 
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn list(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewGroups);
     let tr = crate::page::translator_for_actor(&req.actor);
     let view = View { notice: notice_text(tr, &query), ..View::default() };
     let page = build_list(&req, &auth, &query, &view).await?;
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: page.list }, &headers)?));
+    }
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
 async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {

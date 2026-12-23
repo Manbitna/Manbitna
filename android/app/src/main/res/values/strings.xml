@@ -4453,4 +4453,6 @@
     <string name="people_view_without_email">No email</string>
     <string name="people_view_address_unset">Form of address unset</string>
     <string name="people_view_invited">Invited</string>
+    <string name="groups_view_active">Active</string>
+    <string name="groups_action_archive">Archive the group</string>
 </resources>

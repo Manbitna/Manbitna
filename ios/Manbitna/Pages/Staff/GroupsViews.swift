@@ -6,81 +6,72 @@ struct GroupsListView: View {
     let teacherMode: Bool
     let monthNames: String?
     let onOpen: (String) -> Void
+    var onOpenWeek: ((String) -> Void)?
 
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
-    init(model: GroupsModel, teacherMode: Bool, monthNames: String?, onOpen: @escaping (String) -> Void) {
+    init(
+        model: GroupsModel, teacherMode: Bool, monthNames: String?, onOpenWeek: ((String) -> Void)? = nil,
+        onOpen: @escaping (String) -> Void
+    ) {
+        self.onOpenWeek = onOpenWeek
         _model = State(initialValue: model)
         self.teacherMode = teacherMode
         self.monthNames = monthNames
         self.onOpen = onOpen
     }
 
-    @State private var query = ""
-
-    /// Group and teacher names are matched the Arabic-tolerant way (FR-028).
-    private var shown: [Sched.Group] {
-        model.groups.filter { ArabicSearch.matches("\($0.label) \($0.programmeName)", query) }
-    }
-
     var body: some View {
         PageFormatReader(monthNames: monthNames) { format in
-            SchedPage(padded: false) {
-                FailureBanner(failure: model.failure, onRetry: { Task { await model.loadGroups() } }) { model.clearProblem() }
+            VStack(spacing: 0) {
+                FailureBanner(failure: model.failure) { model.clearProblem() }
                     .padding(.horizontal, Tokens.Space.s4)
-                if model.groups.isEmpty {
-                    if model.answered && !model.loading {
-                        MbEmptyState(text: l10n.t(teacherMode ? "groups-teacher-empty" : "groups-title"), icon: "users")
-                    } else if model.failure == nil {
-                        MbSkeleton(rows: 4).padding(.horizontal, Tokens.Space.s4)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                        Text(verbatim: format.t("groups-totals", format.number(model.groups.count), format.number(model.groups.reduce(0) { $0 + $1.studentCount })))
-                            .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                        MbSearchField(
-                            label: l10n.t("groups-search-or-teacher"), query: $query, clearLabel: l10n.t("action-close"),
-                            showsLabel: false
-                        )
-                        if shown.isEmpty {
-                            MbEmptyState(
-                                text: l10n.t("more-no-results"), icon: "search",
-                                actionLabel: l10n.t("more-clear-search"), onAction: { query = "" }
-                            )
-                        } else {
-                            MbListCard {
-                                ForEach(shown) { group in
-                                    MbListRow(
-                                        primary: group.label, secondary: "\(group.programmeName) · \(group.periodLabel)",
-                                        showDivider: group.id != shown.last?.id, onTap: { onOpen(group.id) },
-                                        leading: { MbIconTile(icon: "users") },
-                                        trailing: {
-                                            HStack(spacing: Tokens.Space.s2) {
-                                                MbStatusChip(kind: .neutral, label: countLabel(group, format), showsIcon: false)
-                                                MbChevron()
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                            // Without .contain the label would replace every row's own label.
-                            .accessibilityElement(children: .contain)
-                            .accessibilityLabel(l10n.t("groups-list-label"))
-                        }
-                    }
-                    .padding(.horizontal, Tokens.Space.s4)
-                }
+                MbDataListView(
+                    list: model.data, rows: model.data.page.items.map { row($0, format) },
+                    emptyText: l10n.t(teacherMode ? "groups-teacher-empty" : "groups-no-match"), views: views,
+                    searchLabel: l10n.t("groups-search-label"), filters: filters,
+                    onOpen: { onOpen($0.id) },
+                    onFailure: { if let failure = $0 as? APIError { model.failure = failure } },
+                    title: l10n.t(teacherMode ? "groups-teacher-title" : "groups-title"),
+                    document: { [model] state throws(APIError) in try await model.document(state) }
+                )
             }
-            .mbLoad(owner: model, name: "groups") { await model.loadGroups(); return model.failure == nil }
+            .background(theme.colors.bg)
+            .task { await model.loadFilters() }
         }
     }
 
-    private func countLabel(_ group: Sched.Group, _ format: PageFormat) -> String {
-        if let capacity = group.capacity {
-            return format.t("groups-count-of", group.studentCount, format.number(capacity))
+    private var views: [MbViewTab] {
+        model.data.page.views.map {
+            MbViewTab(key: $0.key, label: l10n.t($0.key == "archived" ? "groups-archived-chip" : "groups-view-active"), count: $0.count)
         }
-        return format.t("groups-count-plain", group.studentCount)
+    }
+
+    private var filters: [MbDataFilter] {
+        var out: [MbDataFilter] = []
+        if !model.programmes.isEmpty { out.append(MbDataFilter(name: "programme", label: l10n.t("groups-filter-programme"), choices: model.programmes)) }
+        if !model.years.isEmpty { out.append(MbDataFilter(name: "year", label: l10n.t("groups-field-year"), choices: model.years)) }
+        return out
+    }
+
+    private func row(_ group: Sched.Group, _ format: PageFormat) -> MbDataRow {
+        let size = group.capacity.map { "\(format.number(group.studentCount))/\(format.number($0))" } ?? format.number(group.studentCount)
+        var chip: MbDataChip?
+        if group.archived {
+            chip = MbDataChip(kind: .neutral, label: l10n.t("groups-archived-chip"))
+        } else if let capacity = group.capacity, group.studentCount >= capacity {
+            chip = MbDataChip(kind: .late, label: l10n.t("groups-full-chip"))
+        }
+        var menu: [MbDataAction] = []
+        if let onOpenWeek {
+            menu.append(MbDataAction(label: l10n.t("staff-action-timetable"), icon: "calendar") { onOpenWeek(group.id) })
+        }
+        return MbDataRow(
+            id: group.id, title: group.label,
+            second: [group.programmeName, group.teachers, size].filter { !$0.isEmpty }.joined(separator: " · "),
+            chip: chip, menu: menu
+        )
     }
 }
 

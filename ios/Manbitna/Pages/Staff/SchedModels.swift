@@ -76,6 +76,8 @@ enum Sched {
         var capacity: Int?
         var studentCount: Int
         var archived: Bool
+        /// The teachers assigned today, names joined.
+        var teachers: String = ""
     }
 
     struct Assignment: Identifiable, Equatable, Sendable {
@@ -285,6 +287,11 @@ extension StaffService {
 /// 003 US3: groups, their teachers, rosters and enrolments, and the students an office may add.
 protocol GroupsService: Sendable {
     func listGroups(query: String?) async throws -> [Sched.Group]
+    /// The group list of the data view (046): `view`, `q`, `programme`, `year`, `sort`.
+    func groupsList(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Sched.Group>
+    func printGroups(_ state: MbDataViewState) async throws(APIError) -> Data
+    /// The filter choices; a role that may not read the calendar gets none.
+    func groupFilters() async -> (programmes: [MbOption], years: [MbOption])
     func group(id: String) async throws -> Sched.Group
     func teachers(groupId: String) async throws -> [Sched.Assignment]
     func enrolments(groupId: String) async throws -> [Sched.Enrolment]
@@ -295,6 +302,15 @@ protocol GroupsService: Sendable {
     ) async throws
     func searchStudents(_ query: String) async throws -> [Sched.Ref]
     func sessions(from: String, to: String) async throws -> [Sched.Session]
+}
+
+extension GroupsService {
+    func groupsList(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Sched.Group> {
+        let groups = try await API.run { try await listGroups(query: query["q"]) }
+        return MbDataPage(items: groups, total: groups.count)
+    }
+    func printGroups(_ state: MbDataViewState) async throws(APIError) -> Data { Data() }
+    func groupFilters() async -> (programmes: [MbOption], years: [MbOption]) { ([], []) }
 }
 
 /// 003 US4: timetable versions, the draft editor, the publish preview and publication.

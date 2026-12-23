@@ -234,8 +234,10 @@ async fn the_template_holds_the_content_of_the_data_model() {
     assert_eq!(n("terms", "").await, 6, "three terms this year and three the year before");
     assert_eq!(n("programmes", "").await, 3, "full-time, Arabic and Qur'an");
     assert_eq!(n("rooms", "").await, 6, "six rooms");
-    assert_eq!(n("staff", "").await, 12, "twelve staff");
-    assert_eq!(n("groups", "").await, 8, "eight groups");
+    assert_eq!(n("staff", " AND (ends_on IS NULL OR ends_on > '2026-09-01')").await, 12, "twelve staff");
+    assert_eq!(n("staff", "").await, 13, "and one whose stint is over (046 ended view)");
+    assert_eq!(n("groups", " AND archived_at IS NULL").await, 8, "eight groups");
+    assert_eq!(n("groups", " AND archived_at IS NOT NULL").await, 1, "and one archived (046 archived view)");
     assert_eq!(n("demo_personas", "").await, 7, "seven personas");
     // 020: three pupils with accounts, two checked in, and a guardian who is told.
     assert_eq!(n("memberships", " AND role = 'student' AND account_id IS NOT NULL").await, 4, "the persona, two classmates and the adult learner");

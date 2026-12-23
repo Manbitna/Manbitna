@@ -4561,4 +4561,6 @@
     <string name="people_view_without_email">بلا بريد</string>
     <string name="people_view_address_unset">بلا صيغة مخاطبة</string>
     <string name="people_view_invited">مدعوّون</string>
+    <string name="groups_view_active">النشطة</string>
+    <string name="groups_action_archive">أرشفة المجموعة</string>
 </resources>

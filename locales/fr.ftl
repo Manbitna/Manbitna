@@ -4974,3 +4974,5 @@ people-view-all = Tous
 people-view-without-email = Sans e-mail
 people-view-address-unset = Civilité non définie
 people-view-invited = Invités
+groups-view-active = Actifs
+groups-action-archive = Archiver le groupe

@@ -233,7 +233,10 @@ internal fun SchedulingDestination(
         }
         SchoolPage.Groups -> {
             val vm = rememberScreenDraft("groups") { GroupsViewModel(api) }
-            GroupsListScreen(vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier)
+            GroupsListScreen(
+                vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier, print = print,
+                onOpenWeek = { open(subjectWeek(SubjectKind.Group, it)) },
+            )
         }
         SchoolPage.GroupDetail -> {
             val vm = rememberKept("group-detail", api) { GroupsViewModel(api) }

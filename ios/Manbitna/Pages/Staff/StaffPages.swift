@@ -47,9 +47,10 @@ enum StaffPages: PageArea {
                 onSavePhoto: savePhoto
             ))
         case .Groups:
-            return AnyView(GroupsListView(model: GroupsModel(service: service), teacherMode: teacherMode, monthNames: monthNames) {
-                open(SchoolRoute(.GroupDetail, id: $0))
-            })
+            return AnyView(GroupsListView(
+                model: GroupsModel(service: service), teacherMode: teacherMode, monthNames: monthNames,
+                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: $0)) }
+            ) { open(SchoolRoute(.GroupDetail, id: $0)) })
         case .GroupDetail:
             guard let id = route.id else { return nil }
             return AnyView(GroupDetailView(

@@ -76,9 +76,21 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         r.numbers.push(Number { person: person.id, e164: format!("+2135550100{:02}", i + 1), verified: i % 3 != 2 });
         r.persons.push(person);
     }
+    r.persons.push(Person { id: ids.id(), name_ar: FORMER.0.to_string(), name_latin: FORMER.1.to_string(), form_of_address: Some("m") });
 }
 
+/// An employee whose stint is over, for the "ended" view (046). Kept out of `Rows::staff`, whose
+/// positions the other modules use.
+pub const FORMER: (&str, &str) = ("جمال فرحات", "Djamel Ferhat");
+
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
+    let former = r.persons.iter().find(|p| p.name_latin == FORMER.1).expect("built with the staff");
+    tx.execute(
+        "INSERT INTO public.staff (id, school_id, person_id, kind, title, starts_on, ends_on, ended_reason, created_by, teaching) \
+         VALUES (app.uuid_v7(), $1, $2, 'regular'::public.staff_kind, 'عون استقبال', $3, $4, 'انتهى العقد', $5, false)",
+        &[&SCHOOL, &former.id, &day(2025, 9, 1), &day(2026, 6, 30), &r.director],
+    )
+    .await?;
     for s in &r.staff {
         let reason: Option<&str> = s.ends_on.map(|_| FIXED_TERM_REASON);
         tx.execute(
