@@ -4438,4 +4438,15 @@
     <string name="students_action_presence">Demander la venue du responsable</string>
     <string name="students_action_message">Écrire au responsable</string>
     <string name="students_action_call">Appeler le responsable</string>
+    <string name="staff_view_current">En poste</string>
+    <string name="staff_view_ending">Contrat bientôt terminé</string>
+    <string name="staff_view_ended">Terminés</string>
+    <string name="staff_action_timetable">Emploi du temps</string>
+    <string name="staff_empty">Personne dans cette liste</string>
+    <string name="guardians_view_all">Tous</string>
+    <string name="guardians_view_unverified">Numéro non vérifié</string>
+    <string name="guardians_col_children">Enfants</string>
+    <string name="guardians_col_identity">Identité</string>
+    <string name="guardians_col_number">Téléphone</string>
+    <string name="guardians_action_verify">Vérifier le numéro</string>
 </resources>

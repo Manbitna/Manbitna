@@ -12,8 +12,10 @@ extension ContractTests {
             try await students.printSelection(MbDataViewState(), cards: false)
         }
         #expect(pdf.starts(with: Data("%PDF".utf8)))
-        let staff = StaffDirectoryPrint(api: director.api, membershipId: director.membershipId, employees: false, query: "")
-        let staffPdf = try await read("printStaffDirectory") { try await staff.document() }
+        let staff = LiveSchedulingService(api: director.api, membershipId: director.membershipId)
+        let staffPdf = try await read("printStaffSelection") { () async throws(APIError) -> Data in
+            try await staff.printStaff(MbDataViewState(), directory: .teachers)
+        }
         #expect(staffPdf.starts(with: Data("%PDF".utf8)))
     }
 

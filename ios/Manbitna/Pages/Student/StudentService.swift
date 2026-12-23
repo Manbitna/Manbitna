@@ -211,6 +211,32 @@ struct StudentsService: Sendable, StudentImportService {
         }
     }
 
+    /// The guardians of the data view (046): `view`, `q`, `sort`.
+    func listGuardianDirectory(_ q: [String: String], cursor: String?) async throws(StudentFailure) -> StudentSchemas.GuardianPage {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.listGuardians(
+                path: .init(membershipId: id),
+                query: .init(
+                    q: q["q"], cursor: cursor, limit: 25,
+                    view: q["view"].flatMap { .init(rawValue: $0) }, sort: q["sort"].flatMap { .init(rawValue: $0) }
+                )
+            ).ok.body.json
+        }
+    }
+
+    func printGuardians(_ state: MbDataViewState) async throws(APIError) -> Data {
+        let (client, id) = (client, membershipId)
+        let body = StudentSchemas.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = try await client.printGuardians(path: .init(membershipId: id), body: .json(body)).ok.body.pdf
+            return try await Data(collecting: pdf, upTo: 16 << 20)
+        }
+    }
+
     func getGuardian(_ guardianId: String) async throws(StudentFailure) -> StudentSchemas.GuardianDetail {
         let (client, id) = (client, membershipId)
         return try await call {

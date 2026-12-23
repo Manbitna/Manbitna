@@ -4438,4 +4438,15 @@
     <string name="students_action_presence">Ask the guardian to come</string>
     <string name="students_action_message">Message the guardian</string>
     <string name="students_action_call">Call the guardian</string>
+    <string name="staff_view_current">Current</string>
+    <string name="staff_view_ending">Contract ending</string>
+    <string name="staff_view_ended">Ended</string>
+    <string name="staff_action_timetable">Weekly timetable</string>
+    <string name="staff_empty">No one in this list</string>
+    <string name="guardians_view_all">All</string>
+    <string name="guardians_view_unverified">Number not verified</string>
+    <string name="guardians_col_children">Children</string>
+    <string name="guardians_col_identity">Identity</string>
+    <string name="guardians_col_number">Phone</string>
+    <string name="guardians_action_verify">Verify the number</string>
 </resources>

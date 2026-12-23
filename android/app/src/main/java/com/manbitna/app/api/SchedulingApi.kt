@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import com.manbitna.app.home.dataPage
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -29,6 +30,9 @@ interface SchedulingApi {
 
     // US2: Staff
     suspend fun listStaff(q: String? = null, kind: String? = null, directory: StaffDirectory? = null): List<StaffSummary>
+    /** The staff list of the data view (046): `directory`, `view`, `q`, `kind`, `on`, `sort`, `cursor`. */
+    suspend fun staffPage(query: Map<String, String>): com.manbitna.app.home.DataPage<StaffSummary> =
+        com.manbitna.app.home.DataPage(emptyList())
     suspend fun getStaff(id: String): StaffDetail
     suspend fun getMyStaff(): StaffDetail
     suspend fun updateStaffPhoto(id: String, photo: String?) { error("Unavailable") }
@@ -293,6 +297,12 @@ class HttpSchedulingApi(
         }.joinToString("&")
         val qs = if (params.isEmpty()) "" else "?$params"
         return JSONObject(request("GET", "/staff$qs")).getJSONArray("items").mapObjects(::parseStaffSummary)
+    }
+
+    override suspend fun staffPage(query: Map<String, String>): com.manbitna.app.home.DataPage<StaffSummary> {
+        // The API calls the `on` day `active_on`.
+        val qs = query.entries.joinToString("&") { (k, v) -> "${if (k == "on") "active_on" else k}=${enc(v)}" }
+        return dataPage(JSONObject(request("GET", "/staff?$qs")), ::parseStaffSummary)
     }
 
     override suspend fun getStaff(id: String): StaffDetail =

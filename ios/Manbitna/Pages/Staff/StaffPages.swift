@@ -29,10 +29,7 @@ enum StaffPages: PageArea {
             var view = StaffDirectoryView(model: StaffModel(service: service, directory: directory, canInvite: context.app.access?.canInvite ?? false, canCreate: !teacherMode), monthNames: monthNames) {
                 open(SchoolRoute(.StaffDetail, id: $0))
             }
-            if !teacherMode {
-                let (api, membershipId) = (context.app.api, school.membershipId)
-                view.printer = { StaffDirectoryPrint(api: api, membershipId: membershipId, employees: directory == .employees, query: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
-            }
+            view.onOpenWeek = { open(SubjectWeekRoute.route(.teacher, id: $0)) }
             return AnyView(view)
         case .StaffDetail, .OwnStaff:
             let weekOf = route.page == .StaffDetail ? route.id : nil

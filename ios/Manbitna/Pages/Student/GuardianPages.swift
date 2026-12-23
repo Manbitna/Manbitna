@@ -1,86 +1,70 @@
 import SwiftUI
 
-/// Guardian search and directory (Android `GuardianListScreen`; 002 T066; FR-009, FR-012).
+/// Guardian search and directory on the data view (Android `GuardianListScreen`; 002 T066; 046; FR-009, FR-012).
 struct GuardianListPage: View {
     let page: StudentPageContext
 
-    @State private var query = ""
-    @State private var items: [StudentSchemas.GuardianSummary] = []
-    @State private var nextCursor: String?
-    @State private var loading = false
-    @State private var loaded = false
-    @State private var failure: StudentFailure?
+    @State private var data: MbDataList<StudentSchemas.GuardianSummary>
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
+    @Environment(\.openURL) private var openURL
+
+    init(page: StudentPageContext) {
+        self.page = page
+        _data = State(initialValue: MbDataList { [service = page.service] query, cursor in
+            let result = try await service.listGuardianDirectory(query, cursor: cursor)
+            return MbDataPage(
+                items: result.items, nextCursor: result.nextCursor,
+                views: (result.views ?? []).map { ($0.key, $0.count) }, total: result.total ?? result.items.count
+            )
+        })
+    }
 
     private var hasContactVisibility: Bool { page.access.contacts }
 
     var body: some View {
-        VStack(spacing: 0) {
-            MbSearchField(
-                label: l10n.t(hasContactVisibility ? "guardians-directory-search-label-contact" : "guardians-directory-search-label"),
-                query: $query, loading: loading, clearLabel: l10n.t("action-close")
-            )
-            .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s2)
-            if let failure { MbBanner(kind: .error, text: failure.message(l10n)).padding(Tokens.Space.s4) }
-            ScrollView {
-                if items.isEmpty && loaded && failure == nil {
-                    MbEmptyState(text: l10n.t("guardians-directory-empty"), icon: "users").frame(maxWidth: .infinity, minHeight: 320)
-                } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(items, id: \.guardianId) { guardian in row(guardian) }
-                        if nextCursor != nil {
-                            MbButton(l10n.t("students-more"), variant: .secondary, size: .wide, enabled: !loading) {
-                                Task { await load(cursor: nextCursor) }
-                            }
-                            .padding(Tokens.Space.s4)
-                        }
-                    }
-                }
-            }
-        }
-        .background(theme.colors.bg)
-        .mbLoad(id: query) {
-            if loaded { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled else { return false }
-            await load(cursor: nil)
-            return failure == nil
-        }
-    }
-
-    private func row(_ guardian: StudentSchemas.GuardianSummary) -> some View {
-        var parts = [digits.format(l10n.t("guardians-children-count", guardian.childrenCount ?? 0))]
-        if hasContactVisibility, let phone = guardian.phoneDisplay, !phone.isEmpty { parts.append(studentIsolate(phone)) }
-        return MbListRow(
-            primary: guardian.displayName, secondary: parts.joined(separator: " · "),
-            onTap: { page.open(.GuardianRecord, id: guardian.guardianId) },
-            trailing: {
-                MbStatusChip(
-                    kind: .neutral,
-                    label: l10n.t(guardian.identityVerified ? "guardians-identity-verified" : "guardians-identity-unverified")
+        MbDataListView(
+            list: data, rows: data.page.items.map(row), emptyText: l10n.t("guardians-directory-empty"),
+            views: data.page.views.map { view in
+                MbViewTab(
+                    key: view.key, label: l10n.t(view.key == "unverified" ? "guardians-view-unverified" : "guardians-view-all"),
+                    count: view.count
                 )
-            }
+            },
+            searchLabel: l10n.t(hasContactVisibility ? "guardians-directory-search-label-contact" : "guardians-directory-search-label"),
+            onOpen: { page.open(.GuardianRecord, id: $0.id) },
+            onFailure: { page.report(StudentFailure($0)) }, title: l10n.t("guardians-directory-title"),
+            document: { [service = page.service] state throws(APIError) in try await service.printGuardians(state) }
         )
+        .background(theme.colors.bg)
     }
 
-    private func load(cursor: String?) async {
-        let asked = query
-        loading = true
-        failure = nil
-        defer { loading = false }
-        let text = asked.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            let result = try await page.service.listGuardians(query: text.isEmpty ? nil : text, cursor: cursor)
-            guard asked == query else { return }
-            items = cursor == nil ? result.items : items + result.items
-            nextCursor = result.nextCursor
-            loaded = true
-        } catch {
-            guard asked == query else { return }
-            if !error.cancelled { failure = error }
-            page.report(error)
+    private func row(_ guardian: StudentSchemas.GuardianSummary) -> MbDataRow {
+        let phone = hasContactVisibility ? guardian.phoneDisplay.flatMap { $0.isEmpty ? nil : $0 } : nil
+        let numberUnverified = phone != nil && guardian.phoneVerified != true
+        var parts = [digits.format(l10n.t("guardians-children-count", guardian.childrenCount ?? 0))]
+        if let phone { parts.append(studentIsolate(phone)) }
+        var menu: [MbDataAction] = []
+        if let phone {
+            menu.append(MbDataAction(label: l10n.t("students-action-call"), icon: "phone") {
+                if let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) { openURL(url) }
+            })
+            if numberUnverified {
+                menu.append(MbDataAction(label: l10n.t("guardians-action-verify"), icon: "shield-check") {
+                    page.open(.GuardianRecord, id: guardian.guardianId)
+                })
+            }
         }
+        var chip: MbDataChip?
+        if numberUnverified {
+            chip = MbDataChip(kind: .late, label: l10n.t("guardians-view-unverified"))
+        } else if !guardian.identityVerified {
+            chip = MbDataChip(kind: .neutral, label: l10n.t("guardians-identity-unverified"))
+        }
+        return MbDataRow(
+            id: guardian.guardianId, title: guardian.displayName, second: parts.joined(separator: " · "), chip: chip, menu: menu
+        )
     }
 }
 

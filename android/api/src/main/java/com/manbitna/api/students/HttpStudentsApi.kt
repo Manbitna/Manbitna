@@ -241,6 +241,19 @@ class HttpStudentsApi(
         }
     }
 
+    override fun listGuardianDirectory(membershipId: String, query: Map<String, String>): ApiResult<GuardianPage> {
+        val qs = queryString(*query.map { (k, v) -> k to v }.toTypedArray())
+        return request("GET", "/m/$membershipId/guardians$qs") {
+            val o = JSONObject(it)
+            GuardianPage(
+                items = o.optJSONArray("items").mapObjects(::parseGuardianSummary),
+                nextCursor = o.optNullableString("next_cursor"),
+                views = o.optJSONArray("views").mapObjects { v -> v.getString("key") to v.getInt("count") },
+                total = o.optInt("total", o.optJSONArray("items")?.length() ?: 0),
+            )
+        }
+    }
+
     override fun getGuardian(membershipId: String, guardianId: String): ApiResult<GuardianDetail> =
         request("GET", "/m/$membershipId/guardians/$guardianId") { parseGuardianDetail(JSONObject(it)) }
 

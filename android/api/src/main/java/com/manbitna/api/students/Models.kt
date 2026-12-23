@@ -357,6 +357,9 @@ data class GuardianSummary(
 data class GuardianPage(
     val items: List<GuardianSummary>,
     val nextCursor: String? = null,
+    /** Each view of the list with its count (046). */
+    val views: List<Pair<String, Int>> = emptyList(),
+    val total: Int = items.size,
 )
 
 data class GuardianChild(

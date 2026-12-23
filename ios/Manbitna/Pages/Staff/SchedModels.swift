@@ -22,6 +22,7 @@ enum Sched {
         var title: String?
         var startsOn: String
         var endsOn: String?
+        var groups: [String] = []
     }
 
     struct Window: Equatable, Hashable, Sendable {
@@ -262,6 +263,9 @@ enum Sched {
 /// 003 US2: the staff directory, one record, the teacher's own record and its availability.
 protocol StaffService: Sendable {
     func listStaff(query: String?, kind: String?, directory: Sched.StaffDirectory?) async throws -> [Sched.StaffMember]
+    /// The staff list of the data view (046): `view`, `q`, `kind`, `on`, `sort`.
+    func staffPage(_ query: [String: String], directory: Sched.StaffDirectory?, cursor: String?) async throws -> MbDataPage<Sched.StaffMember>
+    func printStaff(_ state: MbDataViewState, directory: Sched.StaffDirectory?) async throws(APIError) -> Data
     func staff(id: String) async throws -> Sched.StaffRecord
     func myStaff() async throws -> Sched.StaffRecord
     func findStaffPersonCandidates(query: String) async throws -> [Sched.StaffPersonCandidate]
@@ -272,6 +276,10 @@ protocol StaffService: Sendable {
 
 extension StaffService {
     func findStaffPersonCandidates(query: String) async throws -> [Sched.StaffPersonCandidate] { [] }
+    func staffPage(_ query: [String: String], directory: Sched.StaffDirectory?, cursor: String?) async throws -> MbDataPage<Sched.StaffMember> {
+        MbDataPage()
+    }
+    func printStaff(_ state: MbDataViewState, directory: Sched.StaffDirectory?) async throws(APIError) -> Data { Data() }
 }
 
 /// 003 US3: groups, their teachers, rosters and enrolments, and the students an office may add.

@@ -4546,4 +4546,15 @@
     <string name="students_action_presence">طلب حضور وليّ الأمر</string>
     <string name="students_action_message">مراسلة وليّ الأمر</string>
     <string name="students_action_call">اتصال بوليّ الأمر</string>
+    <string name="staff_view_current">الحاليون</string>
+    <string name="staff_view_ending">عقود تنتهي قريبًا</string>
+    <string name="staff_view_ended">انتهت</string>
+    <string name="staff_action_timetable">الجدول الأسبوعي</string>
+    <string name="staff_empty">لا أحد في هذه القائمة</string>
+    <string name="guardians_view_all">الكل</string>
+    <string name="guardians_view_unverified">رقم غير مؤكَّد</string>
+    <string name="guardians_col_children">الأبناء</string>
+    <string name="guardians_col_identity">الهوية</string>
+    <string name="guardians_col_number">الهاتف</string>
+    <string name="guardians_action_verify">تأكيد الرقم</string>
 </resources>

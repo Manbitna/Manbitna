@@ -24,6 +24,17 @@ class StaffViewModel(
 ) {
     suspend fun findPeople(query: String) = api.findStaffPersonCandidates(query)
 
+    /** The directory on the data view (046). */
+    val data = com.manbitna.app.home.DataList<com.manbitna.app.api.StaffSummary> { query, cursor ->
+        val asked = buildMap {
+            put("view", "current")
+            putAll(query)
+            directoryFilter?.let { put("directory", it.value) }
+            cursor?.let { put("cursor", it) }
+        }
+        api.staffPage(asked)
+    }
+
     var loading by mutableStateOf(false)
         private set
     var query by mutableStateOf("")

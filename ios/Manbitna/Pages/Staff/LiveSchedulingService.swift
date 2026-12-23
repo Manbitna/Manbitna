@@ -1,3 +1,4 @@
+import Directories018
 import Foundation
 import OpenAPIRuntime
 import Scheduling003
@@ -14,12 +15,14 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
     let scheduling: Scheduling003.Client
     let students: Students002.Client
     let workspace: Workspace001.Client
+    let directories: Directories018.Client
 
     init(api: API, membershipId: String) {
         self.membershipId = membershipId
         scheduling = api.scheduling
         students = api.students
         workspace = api.workspace
+        directories = api.directories
     }
 
     /// A JSON `null` (nil) or string for a field that must be able to clear: no room, no teacher.
@@ -36,6 +39,41 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         ).ok.body.json
         return page.items.map {
             .init(id: $0.id, name: $0.name, kind: $0.kind.rawValue, title: $0.title, startsOn: $0.startsOn, endsOn: $0.endsOn)
+        }
+    }
+
+    func staffPage(_ q: [String: String], directory: Sched.StaffDirectory?, cursor: String?) async throws -> MbDataPage<Sched.StaffMember> {
+        let page = try await scheduling.listStaff(
+            path: .init(membershipId: membershipId),
+            query: .init(
+                q: q["q"], kind: q["kind"].flatMap(SC.StaffKind.init(rawValue:)),
+                directory: directory.flatMap { SC.StaffDirectory(rawValue: $0.rawValue) }, activeOn: q["on"], cursor: cursor,
+                view: q["view"].flatMap { .init(rawValue: $0) }, sort: q["sort"].flatMap { .init(rawValue: $0) }
+            )
+        ).ok.body.json
+        return MbDataPage(
+            items: page.items.map {
+                .init(
+                    id: $0.id, name: $0.name, kind: $0.kind.rawValue, title: $0.title, startsOn: $0.startsOn, endsOn: $0.endsOn,
+                    groups: ($0.currentGroups ?? []).map(\.label)
+                )
+            },
+            nextCursor: page.nextCursor, views: (page.views ?? []).map { ($0.key, $0.count) }, total: page.total ?? page.items.count
+        )
+    }
+
+    func printStaff(_ state: MbDataViewState, directory: Sched.StaffDirectory?) async throws(APIError) -> Data {
+        let id = membershipId
+        let body = Directories018.Components.Schemas.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run { [directories] in
+            let pdf = try await directories.printStaffSelection(
+                path: .init(membershipId: id), query: .init(directory: directory.flatMap { .init(rawValue: $0.rawValue) }),
+                body: .json(body)
+            ).ok.body.pdf
+            return try await Data(collecting: pdf, upTo: 16 << 20)
         }
     }
 

@@ -72,6 +72,8 @@ fun StaffDirectoryScreen(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     selectionOnly: Boolean = false,
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
+    onOpenWeek: ((String) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -85,6 +87,7 @@ fun StaffDirectoryScreen(
     })
 
     LoadEffect("staff", vm, searchText) {
+        if (!selectionOnly) return@LoadEffect
         if (searchText.isNotEmpty()) kotlinx.coroutines.delay(300)
         if (!vm.search(q = searchText)) markFailed()
     }
@@ -120,10 +123,9 @@ fun StaffDirectoryScreen(
             )
         }
 
-        val printFilters = com.manbitna.app.home.LocalPrintFilters.current
-        androidx.compose.runtime.SideEffect {
-            printFilters.q = vm.query
-            printFilters.kind = vm.kindFilter
+        if (!showAdd && !selectionOnly) {
+            StaffDirectoryList(vm, print, onOpenStaff, onOpenWeek, Modifier.weight(1f))
+            return@Column
         }
         Column(
             modifier = Modifier
@@ -515,7 +517,7 @@ fun StaffDetailScreen(
     }
 }
 
-private fun staffKindRes(kind: String): Int = when (kind) {
+internal fun staffKindRes(kind: String): Int = when (kind) {
     "occasional" -> R.string.staff_kind_occasional
     "external" -> R.string.staff_kind_external
     else -> R.string.staff_kind_regular

@@ -138,7 +138,7 @@ internal fun StudentsNavGraph(
             }
         }
         SchoolPage.Guardians -> GuardianListScreen(
-            api, membershipId, access.contacts, { open(SchoolRoute(SchoolPage.GuardianRecord, it)) }, back, modifier,
+            api, membershipId, access.contacts, { open(SchoolRoute(SchoolPage.GuardianRecord, it)) }, back, modifier, print = print,
         )
         SchoolPage.GuardianRecord -> GuardianRecordScreen(
             api = api,

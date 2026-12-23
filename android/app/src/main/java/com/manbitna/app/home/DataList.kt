@@ -33,6 +33,18 @@ data class DataPage<T>(
     val total: Int = items.size,
 )
 
+/** `items`, `next_cursor`, `views` and `total` of a list answer. */
+fun <T> dataPage(body: JSONObject, item: (JSONObject) -> T): DataPage<T> {
+    fun objects(key: String) = body.optJSONArray(key)?.let { array -> (0 until array.length()).map(array::getJSONObject) }.orEmpty()
+    val items = objects("items").map(item)
+    return DataPage(
+        items,
+        body.optString("next_cursor").takeIf { !body.isNull("next_cursor") && it.isNotEmpty() },
+        objects("views").map { it.getString("key") to it.getInt("count") },
+        body.optInt("total", items.size),
+    )
+}
+
 /** The address parameters of a state (046 contracts). */
 fun MbDataViewState.query(): Map<String, String> = buildMap {
     view?.let { put("view", it) }

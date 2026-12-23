@@ -139,9 +139,6 @@ import androidx.compose.foundation.layout.widthIn
 import com.manbitna.app.home.DRAWER_ROLES
 import com.manbitna.app.home.OfficeDrawerSheet
 import com.manbitna.app.home.OfficeHomeScreen
-import com.manbitna.app.home.directoryDocument
-import com.manbitna.app.home.directoryWebPath
-import com.manbitna.app.home.printPdf
 import com.manbitna.app.home.SearchScreen
 import com.manbitna.app.home.sheetSections
 import com.manbitna.app.home.schoolSections
@@ -658,32 +655,6 @@ private fun SignedInSchool(
     val hasBar = hasDrawer && !twoPane
     // Sub-pages carry no school · role line: the home's green band names the school once (the drawer still does).
     val shell = MbShell(rootBack = back.takeIf { navigation.current.root })
-    // The directories print from the web page, in the system browser (018 plan, 022 FR-009).
-    val androidContext = LocalContext.current
-    val printLabel = stringResource(R.string.directory_print_action)
-    val printPath = directoryWebPath(route.page)?.takeIf { access.allows(route.page) && context.role in DRAWER_ROLES }
-    val printFilters = remember(current.key) { com.manbitna.app.api.PrintFilters() }
-    var printFailure by remember { mutableStateOf<Throwable?>(null) }
-    printFailure?.let { error ->
-        val text = com.manbitna.app.ui.failureText(error)
-        LaunchedEffect(error) {
-            android.widget.Toast.makeText(androidContext, text, android.widget.Toast.LENGTH_LONG).show()
-            printFailure = null
-        }
-    }
-    val printAction: (() -> Unit)? = printPath?.let {
-        {
-            scope.launch {
-                try {
-                    printPdf(androidContext, printLabel, directoryDocument(clients.directories, route.page, printFilters))
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    printFailure = error
-                }
-            }
-        }
-    }
     val masterDetail = twoPane && masterOf(route.page) != null && access.allows(masterOf(route.page)!!)
     val childItemsSource = remember(api, session, membership, context.settings.timezone) {
         val inbox = api.inbox.withSession(session).forMembership(membership)
@@ -699,6 +670,7 @@ private fun SignedInSchool(
                 clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
                 weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
                 monthNames = context.settings.monthNames, behaviour = clients.behaviour, // 040 behaviour notes
+                print = clients.directories::list,
             )
         }
     }
@@ -708,8 +680,7 @@ private fun SignedInSchool(
             CompositionLocalProvider(
                 LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
                 LocalKept provides KeptOwner(kept, route),
-                com.manbitna.app.home.LocalPrintFilters provides printFilters,
-                LocalMbShell provides shell.copy(onPrint = printAction, printLabel = printLabel),
+                LocalMbShell provides shell,
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
             ) {
                 val backAction = back.takeIf { navigation.hasPrevious }
@@ -763,7 +734,7 @@ private fun SignedInSchool(
                     route.page == SchoolPage.StudentProgress -> com.manbitna.app.students.progress.StudentProgressScreen(
                         clients.progress, route.requiredId, back, detailInsets,
                     )
-                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone) // 040
+                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list) // 040
                     route.page in com.manbitna.app.extrasessions.extraSessionPages -> com.manbitna.app.extrasessions.ExtraSessionsDestination(
                         clients.scheduling, route, access.office, today, context.settings.timezone, context.settings.monthNames,
                         open, back, detailInsets,
@@ -772,6 +743,7 @@ private fun SignedInSchool(
                         clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
                         weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
                         monthNames = context.settings.monthNames,
+                        print = clients.directories::list,
                     )
                     route.page == SchoolPage.Register -> RegisterScreen(
                         vm = requireNotNull(registerVm), sessionId = route.requiredId,
