@@ -940,8 +940,8 @@ pub const TOOLS: &[ToolDef] = &[
         "registers_outstanding_list",
         "/registers/outstanding",
         [],
-        ["date", "from", "to"],
-        "List attendance registers not yet submitted."
+        ["date", "from", "to", "view", "q", "sort", "teacher", "progress"],
+        "List attendance registers not yet submitted. With view (today, week, unreminded), the overdue ones with the count of every view."
     ),
     read_tool!(
         "registers_awaiting_release_list",

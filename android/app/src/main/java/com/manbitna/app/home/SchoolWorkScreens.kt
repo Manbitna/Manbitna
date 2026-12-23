@@ -63,8 +63,7 @@ import com.manbitna.app.followup.AbsentPupilsScreen
 import com.manbitna.app.followup.AbsentPupilsViewModel
 import com.manbitna.app.followup.CallSheet
 import com.manbitna.app.followup.CallSheetViewModel
-import com.manbitna.app.followup.OutstandingRegistersScreen
-import com.manbitna.app.followup.OutstandingRegistersViewModel
+import com.manbitna.app.followup.LateRegistersScreen
 import com.manbitna.app.followup.PupilAttendanceScreen
 import com.manbitna.app.followup.PupilAttendanceViewModel
 import com.manbitna.app.followup.ReleaseQueueScreen
@@ -477,13 +476,9 @@ internal fun AttendanceWorkDestination(
             val vm = rememberKept("cover-history", api) { CoverOptionsViewModel(api) }
             CoverHistoryScreen(vm, route.requiredId, modifier)
         }
-        SchoolPage.Outstanding -> {
-            val vm = rememberScreenDraft("outstanding") { OutstandingRegistersViewModel(api) }
-            OutstandingRegistersScreen(
-                vm, LocalDate.now(ZoneId.of(schoolTimeZone)),
-                { open(SchoolRoute(SchoolPage.Register, it.id, it.group.id, it.sessionDate)) }, modifier, monthNames = monthNames,
-            )
-        }
+        SchoolPage.Outstanding -> LateRegistersScreen(
+            api, { session, group, date -> open(SchoolRoute(SchoolPage.Register, session, group, date)) }, modifier,
+        )
         SchoolPage.ReleaseQueue -> {
             val vm = rememberKept("release-queue", api) { ReleaseQueueViewModel(api) }
             ReleaseQueueScreen(vm, modifier, onOpenRegister = { open(SchoolRoute(SchoolPage.Register, it)) })

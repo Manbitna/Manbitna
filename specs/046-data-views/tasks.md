@@ -31,7 +31,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 ## Phase 3: Queues (session `queues`, wave 2)
 
-- [ ] T014 [US1] Late registers with remind and bulk remind; it stops being a section tab and becomes a view (FR-008, FR-025)
+- [x] T014 [US1] Late registers with remind and bulk remind; it stops being a section tab and becomes a view (FR-008, FR-025)
 - [ ] T015 [US1] Cover desk, Teacher absences, Sessions hit by an absence
 - [ ] T016 [US1] Absent pupils, Register release
 - [ ] T017 [US1] Presence requests, Group presence request
@@ -112,3 +112,16 @@ Android and iPhone core (Phase 2):
   fetches the PDF and gives it to `printPdf` on Android or `PrintedPDF` on iPhone, both from 045.
 - (contracts "Android and iPhone"): `bulk` is a list of actions, not one, because the
   drafts list needs publish and discard (FR-025). A danger action uses the danger button.
+
+Queues (Phase 3):
+
+- Late registers opens on today, as the list contract says; the old page opened on the last seven days.
+  Addresses with `from`/`to` still open that period. The page has no control for a period of several
+  days any more: the date filter picks one day.
+- Late registers: the reminder is sent from the row without the review dialog of 027 (046 US1,
+  scenario 2). Without a teacher or once reminded the row has no button. A bulk reminder sends at most
+  30 at a time (Worker subrequests).
+- Late registers' view in today's sessions («سجلها متأخر») is Phase 5's (day-lists).
+- Queues decide views, filters and order in Rust over the list's own rows (`crates/app/src/queue.rs`),
+  so their counts add no statement.
+

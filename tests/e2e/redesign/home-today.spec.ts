@@ -12,8 +12,8 @@ test.describe('027 US1: home, today and the late list', () => {
     await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
     const page = await ctx.newPage();
 
-    await page.goto('/s/sidr/director/registers/outstanding');
-    const listed = await page.getByTestId('outstanding-row').count();
+    await page.goto('/s/sidr/director/registers/outstanding?view=week');
+    const listed = await page.locator('tbody .dv-r').count();
 
     const digits = (t: string) => Number(t.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, '') || '0');
     await page.goto('/s/sidr/director/office/today');
@@ -21,8 +21,8 @@ test.describe('027 US1: home, today and the late list', () => {
     expect(onToday, 'Today counts what the list shows').toBe(listed);
     if (listed === 0) return;
 
-    await page.goto('/s/sidr/director/registers/outstanding');
-    await page.getByTestId('outstanding-open').first().click();
+    await page.goto('/s/sidr/director/registers/outstanding?view=week');
+    await page.locator('tbody .dv-r a.dv-id').first().click();
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]+\/register/);
     await page.getByTestId('return-link').click();
     await expect(page).toHaveURL(/registers\/outstanding/);

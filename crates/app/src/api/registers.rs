@@ -38,6 +38,8 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{m}/registers/mine"), get(list_mine))
         .route(&format!("{m}/registers/outstanding"), get(list_outstanding))
+        .route(&format!("{m}/registers/outstanding/print"), post(print_outstanding))
+        .route(&format!("{m}/registers/outstanding/remind"), post(remind_outstanding))
         .route(&format!("{m}/registers/awaiting-release"), get(list_awaiting_release))
         .route(&format!("{m}/sessions/{{sessionId}}/register"), get(get_one))
         .route(&format!("{m}/sessions/{{sessionId}}/register/sync"), post(sync_one))
@@ -389,6 +391,10 @@ async fn list_mine(
     }
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
+    // 046: with a `view`, the answer is the web's data view of the list; without one, as before.
+    if query.contains_key("view") {
+        return outstanding_view(&auth, &req, &query, now).await;
+    }
     let from = match query.get("from").filter(|s| !s.is_empty()) {
         Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today,
@@ -545,6 +551,10 @@ async fn list_outstanding(
     }
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
+    // 046: with a `view`, the answer is the web's data view of the list; without one, as before.
+    if query.contains_key("view") {
+        return outstanding_view(&auth, &req, &query, now).await;
+    }
     let from = match query.get("from").filter(|s| !s.is_empty()) {
         Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today,
@@ -580,6 +590,39 @@ async fn list_outstanding(
     });
     fill_extra_sessions(&req.tx, translator_for_actor(&req.actor), &mut body).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
+}
+
+/// The overdue registers of a view, searched, filtered and ordered as on the web, with the counts of
+/// every view and `total`.
+async fn outstanding_view(auth: &Auth, req: &db::context::Request<'_>, query: &HashMap<String, String>, now: DateTime<Utc>) -> Result<Response, Problem> {
+    use crate::web::office::attendance::outstanding as list;
+    let tr = translator_for_actor(&req.actor);
+    let pairs = query.iter().map(|(k, v)| (match k.as_str() { "staff_id" => "teacher", "group_id" => "group", other => other }, v.as_str()));
+    let state = crate::data_view::ListState::parse(list::DEF, pairs);
+    let (items, overdue) = list::load(req, tr, &state, now).await.map_err(|e| auth.internal(e))?;
+    let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
+    let counts = crate::queue::counts(&state, &items, &list::view_labels(tr, &fmt));
+    let kept = crate::queue::kept(&state, &items);
+    let limit = query.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(100).clamp(1, 200);
+    let offset = query.get("cursor").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+    let page: Vec<Value> = kept.iter().skip(offset).take(limit).filter_map(|i| overdue.iter().find(|o| o.session.id == i.id)).map(outstanding_item_json).collect();
+    let next = (offset.saturating_add(page.len()) < kept.len()).then(|| (offset + page.len()).to_string());
+    let mut body = json!({ "items": page, "views": crate::queue::views_json(&counts), "filters": crate::queue::filters_json(&items, &["teacher", "progress", "group"]), "total": kept.len(), "next_cursor": next });
+    fill_extra_sessions(&req.tx, tr, &mut body).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn print_outstanding(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    crate::web::office::attendance::outstanding::print_list(auth, &config, &db, &services, &crate::queue::print_form(&body)).await
+}
+
+async fn remind_outstanding(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let form = crate::queue::print_form(&body);
+    let sent = crate::web::office::attendance::outstanding::remind_chosen(&req, &auth, &config, &form).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({ "reminded": sent })))
 }
 
 async fn list_awaiting_release(

@@ -21,36 +21,6 @@ import java.util.UUID
 internal fun overdueWindow(today: LocalDate): Pair<String, String> =
     today.minusDays(6).toString() to today.plusDays(1).toString()
 
-/** US4 T121: office outstanding registers and hourly reminder. */
-class OutstandingRegistersViewModel(private val api: AttendanceApi) {
-    var items by mutableStateOf<List<OutstandingItemDto>>(emptyList())
-        private set
-    var totals by mutableStateOf(OutstandingTotalsDto(0, 0))
-        private set
-    var problem by mutableStateOf<ApiProblem?>(null)
-        private set
-
-    suspend fun load(from: String? = null, to: String? = null): Boolean = runCatchingProblem {
-        val page = api.listOutstandingRegisters(from, to)
-        items = page.items
-        totals = page.totals
-    }
-
-    /** Reminded since the list was loaded; the school's `lastRemindedAt` covers the earlier ones. */
-    var reminded by mutableStateOf<Set<String>>(emptySet())
-        private set
-
-    suspend fun remind(sessionId: String): Boolean = runCatchingProblem {
-        api.remindRegisterTeacher(sessionId)
-        reminded = reminded + sessionId
-    }
-
-    private suspend fun runCatchingProblem(block: suspend () -> Unit): Boolean {
-        problem = null
-        return try { block(); true } catch (e: ProblemException) { problem = e.problem; false }
-    }
-}
-
 /** US4 T121 + US6 T143: pupil attendance history + separate contact attempts. */
 class PupilAttendanceViewModel(private val api: AttendanceApi, private val loadContactAttempts: Boolean = true) {
     var attendance by mutableStateOf<StudentAttendanceDto?>(null)

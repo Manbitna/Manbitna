@@ -10,7 +10,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 /** Contract interface for all feature 004 API endpoints (`/api/v1/m/{membershipId}/...`). */
-interface AttendanceApi {
+interface AttendanceApi : com.manbitna.app.followup.QueueSource {
     // US1: Absences & settings
     suspend fun listAbsences(status: String? = null, staffId: String? = null): List<AbsenceDto>
     suspend fun getAbsence(absenceId: String): AbsenceDto
@@ -49,6 +49,11 @@ interface AttendanceApi {
     // US4: Office follow-up
     suspend fun listOutstandingRegisters(from: String? = null, to: String? = null): OutstandingPageDto
     suspend fun remindRegisterTeacher(sessionId: String)
+
+    /** 046: a queue list, its print and its bulk actions. Fakes that show no list leave them. */
+    override suspend fun page(path: String, query: List<Pair<String, String>>): JSONObject = error("no queue list")
+    override suspend fun print(path: String, body: JSONObject): ByteArray = error("no queue list")
+    override suspend fun act(path: String, body: JSONObject): Unit = error("no queue list")
     suspend fun getRegisterHistory(sessionId: String): List<CorrectionItemDto>
     suspend fun getStudentAttendance(studentId: String, from: String? = null, to: String? = null): StudentAttendanceDto
 
@@ -98,7 +103,10 @@ class HttpAttendanceApi(
     }
 
     /** One HTTP exchange; returns the 2xx body or throws the server's problem or a transport failure. */
-    private fun exchange(method: String, path: String, body: JSONObject?): String = translatingTransport {
+    private fun exchange(method: String, path: String, body: JSONObject?): String =
+        exchange(method, path, body) { requireJsonBody(it.bufferedReader(Charsets.UTF_8).readText()) }
+
+    private fun <T> exchange(method: String, path: String, body: JSONObject?, read: (java.io.InputStream) -> T): T = translatingTransport {
         val url = URL("${baseUrl.trimEnd('/')}/api/v1/m/$membershipId$path")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = method
@@ -116,10 +124,10 @@ class HttpAttendanceApi(
             if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = conn.responseCode
             com.manbitna.api.DataRevision.record(method, status)
-            val stream = if (status in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) throw ProblemException(parseProblem(status, text))
-            requireJsonBody(text)
+            if (status !in 200..299) {
+                throw ProblemException(parseProblem(status, conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()))
+            }
+            conn.inputStream.use(read)
         } finally {
             conn.disconnect()
         }
@@ -549,6 +557,17 @@ class HttpAttendanceApi(
 
     override suspend fun remindRegisterTeacher(sessionId: String) {
         request("POST", "/sessions/$sessionId/register/remind", JSONObject())
+    }
+
+    override suspend fun page(path: String, query: List<Pair<String, String>>): JSONObject =
+        request("GET", "$path?" + query.joinToString("&") { (k, v) -> "$k=${java.net.URLEncoder.encode(v, "UTF-8")}" })!!
+
+    override suspend fun print(path: String, body: JSONObject): ByteArray = withContext(Dispatchers.IO) {
+        exchange("POST", path, body) { it.readBytes() }
+    }
+
+    override suspend fun act(path: String, body: JSONObject) {
+        request("POST", path, body)
     }
 
     private fun parseCorrectionItem(o: JSONObject): CorrectionItemDto {

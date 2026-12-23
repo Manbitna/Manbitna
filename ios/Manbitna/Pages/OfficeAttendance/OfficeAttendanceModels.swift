@@ -142,46 +142,6 @@ final class OfficeSettingsModel {
 // MARK: - Registers (P36)
 
 @Observable @MainActor
-final class OutstandingModel {
-    private(set) var loaded = false
-    private(set) var items: [OutstandingRegister] = []
-    private(set) var problem: APIError?
-    /// The registers whose teacher was reminded on this page.
-    private(set) var remindedIds: Set<String> = []
-    private(set) var busyId: String?
-
-    private let service: any OfficeRegistersService
-
-    init(service: any OfficeRegistersService) {
-        self.service = service
-    }
-
-    func load() async {
-        problem = nil
-        defer { loaded = true }
-        do throws(APIError) {
-            items = try await service.outstanding()
-        } catch {
-            problem = error
-        }
-    }
-
-    /// One reminder per register per clock hour: the school refuses a second.
-    func remind(_ sessionId: String) async {
-        guard busyId == nil else { return }
-        problem = nil
-        busyId = sessionId
-        defer { busyId = nil }
-        do throws(APIError) {
-            try await service.remind(sessionId: sessionId)
-            remindedIds.insert(sessionId)
-        } catch {
-            problem = error
-        }
-    }
-}
-
-@Observable @MainActor
 final class ReleaseQueueModel {
     private(set) var loaded = false
     private(set) var items: [AwaitingRelease] = []

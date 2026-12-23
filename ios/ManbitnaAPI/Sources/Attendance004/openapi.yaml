@@ -288,6 +288,31 @@ paths:
             format: uuid
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
+        - name: view
+          in: query
+          description: today, week or unreminded (046)
+          schema:
+            type: string
+        - name: q
+          in: query
+          description: Group or teacher
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: name or date, with a leading - for descending
+          schema:
+            type: string
+        - name: date
+          in: query
+          description: One day, ISO
+          schema:
+            type: string
+        - name: progress
+          in: query
+          description: The register state key
+          schema:
+            type: string
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -299,6 +324,61 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OutstandingPage'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/registers/outstanding/print:
+    post:
+      tags: [registers]
+      operationId: printOutstandingRegisters
+      summary: The list as a PDF, the selected rows or every result of the state (046 FR-023)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListSelection'
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/registers/outstanding/remind:
+    post:
+      tags: [registers]
+      operationId: remindOutstandingRegisters
+      summary: Remind the teachers of the selected registers (046 FR-025)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListSelection'
+      responses:
+        '200':
+          description: How many rows it acted on.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reminded]
+                properties:
+                  reminded:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/Problem'
         '403':
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/registers/awaiting-release:
@@ -1163,6 +1243,36 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    ListView:
+      type: object
+      required: [key, count]
+      properties:
+        key:
+          type: string
+        count:
+          type: integer
+    ListSelection:
+      type: object
+      description: The state of a list and the selection (046). Every field is optional.
+      properties:
+        view:
+          type: string
+        q:
+          type: string
+        sort:
+          type: string
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        ids:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        all:
+          type: boolean
     Problem:
       type: object
       required: [type, title, status, code]
@@ -1878,6 +1988,33 @@ components:
       type: object
       required: [items]
       properties:
+        views:
+          type: array
+          description: The views of the list with their counts (046), when `view` is sent.
+          items:
+            $ref: '#/components/schemas/ListView'
+        total:
+          type: integer
+          description: Results of the view, search and filters (046).
+        filters:
+          type: array
+          description: The choices of the filters (046).
+          items:
+            type: object
+            required: [name, choices]
+            properties:
+              name:
+                type: string
+              choices:
+                type: array
+                items:
+                  type: object
+                  required: [value, label]
+                  properties:
+                    value:
+                      type: string
+                    label:
+                      type: string
         items:
           type: array
           items:
