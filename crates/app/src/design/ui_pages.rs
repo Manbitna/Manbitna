@@ -721,6 +721,7 @@ fn sample_list(id: &str, label: &str) -> DataView {
         .enumerate()
         .map(|(i, (name, group, guardian, status))| Row {
             id: format!("{i}"),
+            anchor: String::new(),
             name: s(name),
             href: s("#"),
             cells: vec![Cell::plain(*name), Cell::link(*group, "#"), Cell::plain(*guardian), Cell::chip("neutral", *status)],

@@ -346,6 +346,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
             }
             DvRow {
                 id: hit.student_id.to_string(),
+                anchor: String::new(),
                 name: row.name,
                 actions: row_actions(tr, actor, &row.href, &root, hit.student_id),
                 href: row.href,

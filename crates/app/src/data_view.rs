@@ -252,6 +252,8 @@ pub struct RowActions {
 #[derive(Clone, Debug, Default)]
 pub struct Row {
     pub id: String,
+    /// The row's element id, when a page links back to it.
+    pub anchor: String,
     /// The record's name: names the checkbox and the ⋯ button.
     pub name: String,
     /// The page the row opens; empty for a row that opens nothing.
