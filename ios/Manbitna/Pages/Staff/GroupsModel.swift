@@ -69,6 +69,20 @@ final class GroupsModel: Failing {
         }
     }
 
+    private(set) var classRoster: Sched.ClassRoster?
+
+    func loadClassRoster(groupId: String, view: String, query: String) async {
+        await attempt { classRoster = try await service.classRoster(groupId: groupId, view: view, query: query) }
+    }
+
+    func loadHeading(groupId: String) async {
+        await attempt { current = try await service.group(id: groupId) }
+    }
+
+    func printSource(groupId: String?, state: MbDataViewState) -> ClassPrint {
+        ClassPrint(service: service, groupId: groupId, state: state)
+    }
+
     func loadRoster(groupId: String, on date: String?) async {
         await attempt {
             rosterDate = date

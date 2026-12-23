@@ -25,6 +25,15 @@ struct GroupsListView: View {
     }
 
     var body: some View {
+        // 046: a teacher's classes are one data view.
+        if teacherMode {
+            MyGroupsList(model: model, onOpen: onOpen)
+        } else {
+            office
+        }
+    }
+
+    private var office: some View {
         PageFormatReader(monthNames: monthNames) { format in
             SchedPage(padded: false) {
                 FailureBanner(failure: model.failure, onRetry: { Task { await model.loadGroups() } }) { model.clearProblem() }
@@ -127,6 +136,18 @@ struct GroupDetailView: View {
     }
 
     var body: some View {
+        // 046: a teacher's class is one data view.
+        if teacherMode {
+            ClassRosterView(
+                model: model, groupId: groupId, onOpenWeek: onOpenWeek, onAddExtra: onAddExtra,
+                noteService: noteService, onOpenStudent: onOpenStudent
+            )
+        } else {
+            office
+        }
+    }
+
+    private var office: some View {
         PageFormatReader(monthNames: monthNames) { format in
             SchedPage {
                 FailureBanner(failure: model.failure, onRetry: { Task { await load() } }) { model.clearProblem() }
