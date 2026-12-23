@@ -4579,4 +4579,6 @@
     <string name="inbox_drafts_audience_selected_staff">موظفون محددون</string>
     <string name="inbox_drafts_audience_groups">لم يُختر قسم</string>
     <string name="inbox_drafts_audience_pupils">تلاميذ محددون</string>
+    <string name="tuition_view_month">مستحقة هذا الشهر</string>
+    <string name="tuition_col_due">تاريخ الاستحقاق</string>
 </resources>

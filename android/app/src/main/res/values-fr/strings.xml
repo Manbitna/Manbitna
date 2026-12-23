@@ -4471,4 +4471,6 @@
     <string name="inbox_drafts_audience_selected_staff">Personnel choisi</string>
     <string name="inbox_drafts_audience_groups">Aucune classe choisie</string>
     <string name="inbox_drafts_audience_pupils">Élèves choisis</string>
+    <string name="tuition_view_month">À payer ce mois</string>
+    <string name="tuition_col_due">Échéance</string>
 </resources>

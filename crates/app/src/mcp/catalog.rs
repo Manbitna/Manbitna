@@ -1240,8 +1240,8 @@ pub const TOOLS: &[ToolDef] = &[
         "tuition_charges_list",
         "/tuition/charges",
         [],
-        ["status", "payer_id", "student_id", "month", "q", "cursor", "limit"],
-        "List tuition charges with optional status, payer, student, month, and search filters. Requires `tuition` permission."
+        ["status", "payer_id", "student_id", "month", "q", "cursor", "limit", "view", "sort", "group"],
+        "List tuition charges with optional status, payer, student, month, and search filters. With view (overdue, month, paid, all) the count of every view and the totals too; month is then YYYY-MM and payer_id and student_id are not read. Requires `tuition` permission."
     ),
     read_tool!(
         "tuition_charge_get",

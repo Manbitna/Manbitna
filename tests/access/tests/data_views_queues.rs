@@ -333,3 +333,38 @@ async fn drafts_are_the_senders_own_and_bulk_publish_rechecks_every_one() {
     let none = post(&site, Who::NourDirector, "/s/nour/director/inbox/drafts/print", &format!("id={draft}")).await;
     assert_eq!(printed(&none).matches("<td").count(), 0, "{}", none.body);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fee_follow_up_totals_only_what_the_caller_may_see() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let base = "/s/sidr/director/finance/tuition";
+    let made = site
+        .api(
+            Who::Director,
+            Method::POST,
+            "/tuition/charges",
+            Some(json!({ "studentId": seed::students::ids::STUDENT_AMINE, "payerId": seed::students::ids::GUARDIAN_KARIM, "kind": "tuition", "description": "fictional", "periodMonth": "2020-01-01", "amount": 123_400, "dueOn": "2020-01-05" })),
+        )
+        .await;
+    assert!(made.status.is_success(), "{} {}", made.status, made.body);
+    let list = site.api(Who::Director, Method::GET, "/tuition/charges?view=overdue", None).await.json();
+    let charge = list["items"][0]["id"].as_str().expect("a row").to_string();
+    let sum: i64 = list["items"].as_array().unwrap().iter().map(|r| r["outstanding"].as_i64().unwrap()).sum();
+    assert_eq!(list["totals"][0]["amount"].as_i64(), Some(sum), "{list}");
+    let page = site.web(Who::Director, Method::GET, base, None).await;
+    assert!(table(&page.body).contains(&charge) && page.body.contains("dv-totals"), "{}", page.body);
+    let paid = site.web(Who::Director, Method::GET, &format!("{base}?status=paid"), None).await;
+    assert!(!table(&paid.body).contains(&charge), "an old address opens the paid view");
+    let one = post(&site, Who::Director, &format!("{base}/print"), &format!("view=overdue&id={charge}")).await;
+    assert_eq!(printed(&one).matches("<tr").count(), 2, "the row and the total: {}", one.body);
+    let entry = audit_of_print(&site).await;
+    assert!(entry.contains("followup") && !entry.contains(&charge), "{entry}");
+
+    assert!(!site.web(Who::Amina, Method::GET, "/s/sidr/teacher/finance/tuition", None).await.status.is_success());
+    assert!(!post(&site, Who::Amina, "/s/sidr/teacher/finance/tuition/print", "all=1").await.status.is_success());
+    assert!(!site.api(Who::Amina, Method::GET, "/tuition/charges?view=overdue", None).await.status.is_success());
+    let theirs = site.api(Who::NourDirector, Method::GET, "/tuition/charges?view=all", None).await;
+    assert!(!theirs.body.contains(&charge), "{}", theirs.body);
+    let forged = post(&site, Who::NourDirector, "/s/nour/director/finance/tuition/print", &format!("view=all&id={charge}")).await;
+    assert!(!printed(&forged).contains("1\u{202F}234"), "{}", forged.body);
+}

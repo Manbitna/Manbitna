@@ -45,6 +45,29 @@ paths:
       responses:
         '200': {description: Totals, content: {application/json: {schema: {$ref: '#/components/schemas/Summary'}}}}
         '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/charges/print:
+    post:
+      operationId: printCharges
+      tags: [tuition]
+      summary: The follow-up as a PDF with its total (046 FR-023, FR-024)
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                view: {type: string}
+                q: {type: string}
+                sort: {type: string}
+                filters: {type: object, additionalProperties: {type: string}}
+                ids: {type: array, maxItems: 1000, items: {type: string, format: uuid}}
+                all: {type: boolean}
+      responses:
+        '200': {description: The document, content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '403': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/charges:
     get:
       operationId: listCharges
@@ -58,6 +81,9 @@ paths:
       - {name: programmeId, in: query, schema: {type: string, format: uuid}}
       - {name: payerId, in: query, schema: {type: string, format: uuid}}
       - {name: q, in: query, schema: {type: string, maxLength: 80}, description: "Student or payer name, Arabic-tolerant"}
+      - {name: view, in: query, schema: {type: string}, description: 'overdue, month, paid or all (046): the answer is then the data view, with views, total and totals. month is then YYYY-MM.'}
+      - {name: sort, in: query, schema: {type: string}, description: 'student or amount.'}
+      - {name: group, in: query, schema: {type: string}, description: 'Class id, with view.'}
       - {name: cursor, in: query, schema: {type: string}}
       responses:
         '200':
@@ -70,6 +96,10 @@ paths:
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/ChargeRow'}}
                   nextCursor: {type: [string, 'null']}
+                  views: {type: array, items: {type: object, required: [key, count], properties: {key: {type: string}, count: {type: integer}}}}
+                  filters: {type: array, items: {type: object}}
+                  total: {type: integer}
+                  totals: {type: array, items: {type: object, required: [label, amount, text], properties: {label: {type: string}, amount: {type: integer}, text: {type: string}}}}
         '403': {$ref: '#/components/responses/Problem'}
     post:
       operationId: createCharge

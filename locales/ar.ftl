@@ -5114,3 +5114,5 @@ inbox-drafts-audience-teachers-only = المعلمون فقط
 inbox-drafts-audience-selected-staff = موظفون محددون
 inbox-drafts-audience-groups = لم يُختر قسم
 inbox-drafts-audience-pupils = تلاميذ محددون
+tuition-view-month = مستحقة هذا الشهر
+tuition-col-due = تاريخ الاستحقاق

@@ -4471,4 +4471,6 @@
     <string name="inbox_drafts_audience_selected_staff">Selected staff</string>
     <string name="inbox_drafts_audience_groups">No class chosen</string>
     <string name="inbox_drafts_audience_pupils">Selected pupils</string>
+    <string name="tuition_view_month">Due this month</string>
+    <string name="tuition_col_due">Due date</string>
 </resources>

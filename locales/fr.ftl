@@ -4990,3 +4990,5 @@ inbox-drafts-audience-teachers-only = Enseignants seulement
 inbox-drafts-audience-selected-staff = Personnel choisi
 inbox-drafts-audience-groups = Aucune classe choisie
 inbox-drafts-audience-pupils = Élèves choisis
+tuition-view-month = À payer ce mois
+tuition-col-due = Échéance

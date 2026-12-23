@@ -460,6 +460,8 @@ pub struct FollowUpFilter {
     pub payer: Option<Uuid>,
     /// The last row of the previous page: its overdue amount, row id and payer.
     pub after: Option<(i64, Uuid, Uuid)>,
+    /// Rows to return instead of one page: the data view counts and filters all of them (046).
+    pub limit: Option<usize>,
 }
 
 /// One row: a charge, or (by student) a student's charges billed to one payer.
@@ -472,6 +474,7 @@ pub struct FollowRow {
     pub payer_guardian_id: Uuid,
     pub payer: String,
     pub group: String,
+    pub group_id: Option<Uuid>,
     pub period_month: Option<NaiveDate>,
     pub next_due_on: Option<NaiveDate>,
     pub adjusted_amount: i64,
@@ -537,12 +540,12 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
         ) \
         SELECT p.key, p.student_id, coalesce(sp.name_ar, sp.name_latin, ''), p.payer, coalesce(pp.name_ar, pp.name_latin, ''), \
                coalesce(grp.label, ''), p.period_month, p.next_due, p.adjusted, p.paid, p.outstanding, p.overdue, p.status, \
-               p.charges, p.total, p.all_outstanding, p.all_overdue, p.description, rc.id \
+               p.charges, p.total, p.all_outstanding, p.all_overdue, p.description, rc.id, grp.id \
           FROM page p \
           JOIN students s ON s.id = p.student_id JOIN persons sp ON sp.id = s.person_id \
           JOIN guardians g ON g.id = p.payer JOIN persons pp ON pp.id = g.person_id \
           LEFT JOIN LATERAL ( \
-               SELECT gr.label FROM group_enrolments e JOIN groups gr ON gr.id = e.group_id \
+               SELECT gr.id, gr.label FROM group_enrolments e JOIN groups gr ON gr.id = e.group_id \
                  LEFT JOIN fee_schedules fs ON fs.id = p.schedule \
                 WHERE e.student_id = p.student_id AND e.starts_on <= coalesce(p.next_due, p.period_month, $1) \
                   AND (e.ends_on IS NULL OR coalesce(p.next_due, p.period_month, $1) < e.ends_on) \
@@ -561,7 +564,8 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
         None => (None, None, None),
     };
     // One row more than a page, to know whether there is a next one.
-    let limit = FOLLOW_UP_PAGE as i64 + 1;
+    let size = f.limit.unwrap_or(FOLLOW_UP_PAGE);
+    let limit = size as i64 + 1;
     let rows = tx
         .query_typed(
             sql,
@@ -587,7 +591,7 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
     }
     page.rows = rows
         .iter()
-        .take(FOLLOW_UP_PAGE)
+        .take(size)
         .map(|r| FollowRow {
             key: r.get(0),
             student_id: r.get(1),
@@ -605,9 +609,10 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
             charges: r.get(13),
             description: r.get(17),
             receipt_id: r.get(18),
+            group_id: r.get(19),
         })
         .collect();
-    if rows.len() > FOLLOW_UP_PAGE {
+    if rows.len() > size {
         page.next = page.rows.last().map(|r| (r.overdue_amount, r.key, r.payer_guardian_id));
     }
     Ok(page)

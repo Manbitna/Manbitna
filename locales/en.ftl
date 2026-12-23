@@ -4990,3 +4990,5 @@ inbox-drafts-audience-teachers-only = Teachers only
 inbox-drafts-audience-selected-staff = Selected staff
 inbox-drafts-audience-groups = No class chosen
 inbox-drafts-audience-pupils = Selected pupils
+tuition-view-month = Due this month
+tuition-col-due = Due date
