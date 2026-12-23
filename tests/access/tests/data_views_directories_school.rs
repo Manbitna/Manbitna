@@ -1,0 +1,121 @@
+//! The `directories-school` lists on the data view (046 FR-010, FR-011, FR-029): counts, rows and prints
+//! stay in the caller's school, a forged id prints nothing, only the roles of the page reach it, and a
+//! print leaves an audit entry without what was typed.
+
+use crate::common;
+
+use access_tests::attendance::Who;
+use access_tests::new_id;
+use axum::http::{Method, StatusCode};
+use common::AttendanceSite;
+use seed::ids;
+
+/// Page under `/s/{slug}/{role}/`, its API list and the query that asks for every row the print holds.
+const LISTS: [(&str, &str, &str); 6] = [
+    ("guardians", "/guardians", "view=all"),
+    ("office/staff", "/staff?directory=teachers", "view=current"),
+    ("admin/employees", "/staff?directory=employees", "view=current"),
+    ("admin/people", "/admin/people?show=staff", ""),
+    ("office/groups", "/groups", "view=active"),
+    ("office/inventory", "/inventory", "view=service"),
+];
+
+/// The rows of a list page or of a printed document (the fake PDF is its HTML).
+fn rows(body: &str) -> usize {
+    body.split("<tbody").nth(1).and_then(|t| t.split("</tbody>").next()).map_or(0, |t| t.matches("<tr").count())
+}
+
+/// The ids a page offers to select.
+fn selectable(body: &str) -> Vec<&str> {
+    body.split("name=\"id\" value=\"").skip(1).filter_map(|p| p.split('"').next()).collect()
+}
+
+async fn print(site: &AttendanceSite, who: Who, path: &str, form: &str) -> common::HttpReply {
+    site.web_with(who, Method::POST, &format!("{path}/print"), &[("sec-fetch-site", "same-origin")], Some(form)).await
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_list_counts_shows_and_prints_only_its_own_school() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    for (page, api, view) in LISTS {
+        let path = format!("/s/sidr/director/{page}");
+        let shown = site.web(Who::Director, Method::GET, &path, None).await;
+        assert_eq!(shown.status, StatusCode::OK, "{page}: {}", shown.body);
+        let own = selectable(&shown.body);
+        assert!(!own.is_empty(), "{page} has rows");
+        let nour = site.web(Who::NourDirector, Method::GET, &format!("/s/nour/director/{page}"), None).await;
+        assert_eq!(nour.status, StatusCode::OK, "{page}: {}", nour.body);
+        let theirs = selectable(&nour.body);
+        assert!(own.iter().all(|id| !theirs.contains(id)), "{page}: no row is in both schools");
+
+        // The API's total of the view is what printing all of the view holds.
+        let join = if api.contains('?') { '&' } else { '?' };
+        let listed = site.api(Who::Director, Method::GET, &format!("{api}{join}{view}"), None).await;
+        assert_eq!(listed.status, StatusCode::OK, "{page}: {}", listed.body);
+        let all = print(&site, Who::Director, &path, &format!("{view}&all=1")).await;
+        assert_eq!(all.status, StatusCode::OK, "{page}: {}", all.body);
+        assert!(all.body.starts_with("%PDF-fake"), "{page}");
+        if let Some(total) = listed.json()["total"].as_i64() {
+            assert_eq!(rows(&all.body) as i64, total, "{page}: {}", listed.body);
+        }
+
+        let one = print(&site, Who::Director, &path, &format!("{view}&id={}", own[0])).await;
+        assert_eq!(rows(&one.body), 1, "{page}: {}", one.body);
+        let mut forged: Vec<String> = vec![new_id().to_string(), "x".into()];
+        forged.extend(theirs.first().map(|id| (*id).to_string()));
+        for id in forged {
+            let none = print(&site, Who::Director, &path, &format!("{view}&id={id}")).await;
+            assert_eq!(none.status, StatusCode::OK, "{page}: {}", none.body);
+            assert!(!own.iter().any(|o| none.body.contains(o)) && (id == "x" || !none.body.contains(&id)), "{page} {id}");
+            assert_eq!(rows(&none.body), 0, "{page} {id}: {}", none.body);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_teacher_and_a_guardian_reach_none_of_these_lists() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    for (page, api, _) in LISTS {
+        for (who, role) in [(Who::Busy, "teacher"), (Who::Fatima, "guardian")] {
+            let path = format!("/s/sidr/{role}/{page}");
+            let shown = site.web(who, Method::GET, &path, None).await;
+            assert_ne!(shown.status, StatusCode::OK, "{role} {page}");
+            let printed = print(&site, who, &path, "all=1").await;
+            assert!(!printed.body.starts_with("%PDF"), "{role} {page}");
+            // A teacher may read the groups and the colleagues their own screens name; the rest is closed.
+            if role == "guardian" {
+                let listed = site.api(who, Method::GET, api, None).await;
+                assert_ne!(listed.status, StatusCode::OK, "{role} {api}: {}", listed.body);
+            }
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_print_leaves_an_audit_entry_without_the_search_text() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    for (page, _, view) in LISTS {
+        let path = format!("/s/sidr/director/{page}");
+        let before: i64 = count(&site).await;
+        let reply = print(&site, Who::Director, &path, &format!("{view}&q=zzqx&all=1")).await;
+        assert_eq!(reply.status, StatusCode::OK, "{page}: {}", reply.body);
+        assert_eq!(count(&site).await, before + 1, "{page}");
+    }
+    let typed: i64 = site
+        .db
+        .owner
+        .query_one("SELECT count(*) FROM audit_events a WHERE action = 'directory.printed' AND row_to_json(a)::text LIKE '%zzqx%'", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(typed, 0);
+}
+
+async fn count(site: &AttendanceSite) -> i64 {
+    site.db
+        .owner
+        .query_one("SELECT count(*) FROM audit_events WHERE school_id = $1 AND action = 'directory.printed'", &[&ids::SIDR])
+        .await
+        .unwrap()
+        .get(0)
+}
