@@ -5,6 +5,8 @@
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
+{# A data view needs the full page: below 800px it shows the phone layout. #}
+{% block ops_width %}{% endblock %}
 {% block ops_page %}
 <p class="t-body">{{ intro }}</p>
 {% for text in alerts %}{{ fb::banner("warning", text) }}{% endfor %}

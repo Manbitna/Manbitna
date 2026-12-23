@@ -186,9 +186,9 @@ async fn roster_list(req: &Request<'_>, auth: &Auth, group: Uuid, state: &ListSt
     }
     list.columns = vec![
         listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &path),
-        DvColumn { trail: true, ..listing::column(tr, "absence", "progress-absence", 24) },
-        DvColumn { optional: true, ..listing::column(tr, "memorization", "progress-memorization", 22) },
-        DvColumn { optional: true, ..listing::column(tr, "repetition", "progress-repetition", 22) },
+        DvColumn { optional: true, ..listing::column(tr, "absence", "progress-absence", 34) },
+        DvColumn { optional: true, ..listing::column(tr, "memorization", "progress-memorization", 18) },
+        DvColumn { optional: true, ..listing::column(tr, "repetition", "progress-repetition", 18) },
     ];
     list.rows = pupils
         .into_iter()
@@ -197,7 +197,7 @@ async fn roster_list(req: &Request<'_>, auth: &Auth, group: Uuid, state: &ListSt
             Row {
                 id: p.student.to_string(),
                 name: p.name.clone(),
-                second: format!("{mark} · {repetition}"),
+                second: format!("{absence} · {mark} · {repetition}"),
                 cells: vec![Cell::plain(p.name), Cell::plain(absence), Cell::plain(mark), Cell::plain(repetition)],
                 actions: RowActions { button: None, items: vec![RowAction::link("file-text", tr.t("progress-open-report"), p.report.clone())] },
                 href: p.report,

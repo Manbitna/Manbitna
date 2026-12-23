@@ -4,6 +4,8 @@
 {% import "components/data-view.html" as dv %}
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
+{# A data view needs the full page: below 800px it shows the phone layout. #}
+{% block ops_width %}{% endblock %}
 {% block ops_page %}
 <a class="btn" data-variant="quiet" href="{{ back_href }}">{{ back_label }}</a>
 {{ fb::banner("info", banner) }}

@@ -223,9 +223,9 @@ pub(crate) async fn roster_list(req: &Request<'_>, auth: &Auth, group: Uuid, sta
     list.search = Some((tr.t("groups-student-search"), state.q.clone()));
     list.columns = vec![
         listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &path),
-        DvColumn { trail: true, ..listing::column(tr, "absence", "progress-absence", 24) },
-        DvColumn { optional: true, ..listing::column(tr, "memorization", "progress-memorization", 22) },
-        DvColumn { optional: true, ..listing::column(tr, "repetition", "progress-repetition", 22) },
+        DvColumn { optional: true, ..listing::column(tr, "absence", "progress-absence", 34) },
+        DvColumn { optional: true, ..listing::column(tr, "memorization", "progress-memorization", 18) },
+        DvColumn { optional: true, ..listing::column(tr, "repetition", "progress-repetition", 18) },
     ];
     list.rows = pupils
         .into_iter()

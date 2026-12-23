@@ -6,7 +6,7 @@
 {% import "components/navigation.html" as nav %}
 {% block head %}<script src="/js/ui.js" defer></script><script src="/js/forms.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block content %}
-<div class="page page-reading stack" data-page="ops">
+<div class="page {% block ops_width %}page-reading{% endblock %} stack" data-page="ops">
   {{ nav::page_header(title, no_actions) }}
   {{ nav::tabs(nav_label, tabs) }}
   {% block ops_page %}{% endblock %}

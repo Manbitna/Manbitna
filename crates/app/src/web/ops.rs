@@ -548,9 +548,9 @@ async fn school_list(session: &Session, db: &Db, state: &ListState, ids: Option<
     list.search = Some((tr.t("ops-schools-search"), state.q.clone()));
     list.columns = vec![
         listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, "/ops/"),
-        DvColumn { optional: true, ..listing::column(tr, "slug", "ops-school-detail-slug", 20) },
+        DvColumn { optional: true, ..listing::column(tr, "slug", "ops-school-detail-slug", 16) },
         DvColumn { trail: true, ..listing::column(tr, "status", "ops-school-detail-status", 18) },
-        DvColumn { optional: true, ..listing::column(tr, "support", "ops-school-detail-support", 30) },
+        DvColumn { optional: true, ..listing::column(tr, "support", "ops-school-detail-support", 34) },
     ];
     list.rows = found_schools
         .iter()

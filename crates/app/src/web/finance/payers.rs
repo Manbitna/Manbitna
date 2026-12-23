@@ -294,10 +294,10 @@ pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, r
 
     let columns = vec![
         listing::sortable(listing::column(tr, "date", "tuition-date", 18), state, &path),
-        listing::column(tr, "kind", "tuition-kind", 24),
-        DvColumn { optional: true, ..listing::column(tr, "method", "tuition-method", 18) },
-        DvColumn { trail: true, ..listing::numeric(listing::sortable(listing::column(tr, "paid", "tuition-amount", 14), state, &path)) },
-        DvColumn { optional: true, ..listing::numeric(listing::column(tr, "allocated", "tuition-allocated", 14)) },
+        listing::column(tr, "kind", "tuition-kind", 18),
+        DvColumn { optional: true, ..listing::column(tr, "method", "tuition-method", 16) },
+        DvColumn { trail: true, ..listing::numeric(listing::sortable(listing::column(tr, "paid", "tuition-amount", 18), state, &path)) },
+        DvColumn { optional: true, ..listing::numeric(listing::column(tr, "allocated", "tuition-allocated", 18)) },
         listing::column(tr, "receipt", "tuition-receipt-number", 12),
     ];
     let rows = payments
