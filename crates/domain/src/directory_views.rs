@@ -4,3 +4,8 @@
 pub fn owes(outstanding: i64) -> bool {
     outstanding > 0
 }
+
+/// Whether a notice recipient counts as having opened it; acknowledging means they did (046).
+pub fn opened(state: &str) -> bool {
+    matches!(state, "opened" | "acknowledged")
+}

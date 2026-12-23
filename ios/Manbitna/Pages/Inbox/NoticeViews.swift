@@ -1,3 +1,4 @@
+import QuickLook
 import Inbox005
 import Observation
 import SwiftUI
@@ -174,12 +175,23 @@ struct NoticeView: View {
 
 // MARK: Recipient status
 
+/// What the school counted for the views of a notice's recipients, and the view asked for.
+@Observable @MainActor
+private final class RecipientViews {
+    var view = "unopened"
+    var counts: [String: Int] = [:]
+    var total: Int?
+}
+
 struct NoticeStatusView: View {
     let env: InboxEnv
     let id: String
     let onBack: () -> Void
 
     @State private var pager: InboxPager<InboxSchemas.RecipientStatus>
+    @State private var shown: RecipientViews
+    @State private var listState = MbDataViewState()
+    @State private var printing = DirectoryPrintModel()
     @State private var notice: InboxSchemas.NoticeDetail?
     @State private var reminded = false
     @Environment(\.l10n) private var l10n
@@ -189,36 +201,70 @@ struct NoticeStatusView: View {
         self.id = id
         self.onBack = onBack
         let actions = InboxActions(onFailure: env.onFailure)
+        let shown = RecipientViews()
+        _shown = State(initialValue: shown)
         _pager = State(initialValue: InboxPager(actions: actions, identity: { $0.id }) { cursor in
-            let page = try await env.service.recipients(id, cursor: cursor)
+            let page = try await env.service.recipients(id, cursor: cursor, view: shown.view)
+            shown.counts = Dictionary((page.views ?? []).map { ($0.key, $0.count) }, uniquingKeysWith: { first, _ in first })
+            shown.total = page.total
             return (page.items, page.nextCursor)
         })
     }
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-recipient-status"), onBack: onBack) {
-            InboxFeedback(actions: pager.actions, fallback: pager.loaded ? nil : { Task { await load() } })
+        Group {
             if pager.loaded {
-                if pager.items.isEmpty { InboxText(text: l10n.t("inbox-no-recipients")) }
-                VStack(spacing: 0) {
-                    ForEach(pager.items, id: \.id) { row in
-                        MbListRow(primary: row.label, secondary: stateLabel(row.state))
-                    }
-                }
-                InboxMoreButton(pager: pager)
-                if let notice, !notice.item.archived, notice.item.flags.requestAcknowledgement {
-                    if reminded { InboxText(text: l10n.t("inbox-reminded")) }
-                    InboxButton(l10n.t("inbox-remind"), enabled: !pager.actions.busy && !reminded) {
-                        let sequence = notice.item.sequence
-                        pager.actions.write { [env, id] key in
-                            _ = try await env.service.remind(id, sequence: sequence, key: key)
-                            reminded = true
-                        }
-                    }
+                list
+            } else {
+                InboxPage {
+                    InboxFeedback(actions: pager.actions, fallback: { Task { await load() } })
                 }
             }
         }
+        .navigationTitle(l10n.t("inbox-recipient-status"))
+        .navigationBarTitleDisplayMode(.inline)
         .mbLoad(owner: pager) { await load(); return pager.actions.error == nil }
+        .onChange(of: listState.view) { _, view in
+            shown.view = view ?? "unopened"
+            Task { await pager.reload() }
+        }
+    }
+
+    private var list: some View {
+        MbDataView(
+            state: $listState,
+            rows: pager.items.map { MbDataRow(id: $0.id, title: $0.label, second: stateLabel($0.state)) },
+            total: shown.total ?? pager.items.count, emptyText: l10n.t("inbox-no-recipients"),
+            views: [
+                MbViewTab(key: "unopened", label: l10n.t("inbox-not-opened"), count: shown.counts["unopened"] ?? 0),
+                MbViewTab(key: "opened", label: l10n.t("inbox-opened"), count: shown.counts["opened"] ?? 0),
+                MbViewTab(key: "all", label: l10n.t("dv-all"), count: shown.counts["all"] ?? 0),
+            ],
+            onLoadMore: { Task { await pager.more() } },
+            bulk: [],
+            onPrint: {
+                var state = listState
+                state.view = shown.view
+                Task { await printing.run(InboxPrint(service: env.service, list: .recipients(id), state: state), title: l10n.t("inbox-recipient-status")) }
+            },
+            header: { header }
+        )
+        .quickLookPreview($printing.document)
+    }
+
+    @ViewBuilder private var header: some View {
+        InboxFeedback(actions: pager.actions, fallback: nil)
+        if let failure = printing.failure { AbsenceProblemBanner(error: failure) }
+        if let notice, !notice.item.archived, notice.item.flags.requestAcknowledgement {
+            if reminded { InboxText(text: l10n.t("inbox-reminded")) }
+            InboxButton(l10n.t("inbox-remind"), enabled: !pager.actions.busy && !reminded) {
+                let sequence = notice.item.sequence
+                pager.actions.write { [env, id] key in
+                    _ = try await env.service.remind(id, sequence: sequence, key: key)
+                    reminded = true
+                }
+            }
+        }
     }
 
     private func load() async {

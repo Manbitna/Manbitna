@@ -1084,7 +1084,7 @@ pub const TOOLS: &[ToolDef] = &[
         "inbox_notice_recipients_get",
         "/inbox/notices/{noticeId}/recipients",
         ["noticeId"],
-        ["status", "cursor", "limit"],
+        ["view", "cursor", "limit"],
         "Get per-recipient delivery, read, and acknowledgement follow-up status for a sent notice."
     ),
     read_tool!(

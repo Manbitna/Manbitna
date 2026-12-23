@@ -276,11 +276,12 @@ private struct InboxListView: View {
                 }
             }
             MbHairline()
-            InboxPage {
-                if env.role == "guardian" { GuardianFilter(env: env, child: $child) }
-                if showsDrafts {
-                    DraftsList(env: env, refresh: refresh) { sheet = .compose($0) }
-                } else {
+            if showsDrafts {
+                // 046: the drafts are a data view, which scrolls itself.
+                DraftsList(env: env, refresh: refresh) { sheet = .compose($0) }
+            } else {
+                InboxPage {
+                    if env.role == "guardian" { GuardianFilter(env: env, child: $child) }
                     NoticeList(env: env, view: view, child: view == .sent ? nil : child, refresh: refresh, onReceived: { self.view = .received }) {
                         sheet = .notice($0)
                     }

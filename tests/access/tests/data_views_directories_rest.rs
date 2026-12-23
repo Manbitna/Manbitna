@@ -148,3 +148,54 @@ async fn a_guardian_statement_lists_and_prints_only_what_they_pay() {
         assert!(!refused.body.contains("رسوم أولى"), "{}", refused.status);
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn drafts_stay_with_their_author_and_recipients_with_the_sender() {
+    use access_tests::inbox as fixtures;
+    use domain::inbox::{Flags, Selection};
+
+    let Some(site) = AttendanceSite::start().await else { return };
+    fixtures::verify_sidr_guardians(&site.db).await;
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let notice = fixtures::publish(&req, Selection::AllGuardians, Flags::default()).await;
+    let content = domain::inbox::Content { body: "مسودة المدير".into(), flags: Flags::default(), selection: Selection::AllStaff };
+    let draft = db::inbox::create_draft(&req, new_id(), &content).await.unwrap().id;
+    req.commit().await.unwrap();
+
+    let drafts = "/s/sidr/director/inbox/drafts";
+    let page = site.web(Who::Director, Method::GET, drafts, None).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(table(&page.body).contains("مسودة المدير"));
+    let print = format!("{drafts}/print");
+    let own = post(&site, Who::Director, &print, &format!("id={draft}")).await;
+    assert!(printed(&own.body).contains("مسودة المدير"), "{}", own.body);
+    audit_of(&site, "notice_drafts").await;
+    let forged = post(&site, Who::Director, &print, &format!("id={}", new_id())).await;
+    assert!(!printed(&forged.body).contains("مسودة المدير"));
+    // Another author, a guardian and another school read none of it.
+    for (who, path) in [(Who::DeskAdmin, print.clone()), (Who::Karim, "/s/sidr/guardian/inbox/drafts/print".into()), (Who::NourDirector, print.clone())] {
+        let reply = post(&site, who, &path, &format!("id={draft}")).await;
+        assert!(!reply.body.contains("مسودة المدير"), "{who:?} {}", reply.status);
+    }
+
+    let at = format!("/s/sidr/director/inbox/notices/{}/recipients", notice.id);
+    let karim = fixtures::notice_recipient(&site.db, notice.id, Who::Karim.membership()).await;
+    let name: String = site.db.owner.query_one("SELECT coalesce(p.name_ar, p.name_latin) FROM inbox_recipients r JOIN persons p ON p.school_id = r.school_id AND p.id = r.person_id WHERE r.id = $1", &[&karim]).await.unwrap().get(0);
+    let page = site.web(Who::Director, Method::GET, &at, None).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(table(&page.body).contains(&name));
+    let empty = site.web(Who::Director, Method::GET, &format!("{at}?view=opened"), None).await;
+    assert!(!table(&empty.body).contains(&name), "nobody has opened it");
+    let print = format!("{at}/print");
+    let one = post(&site, Who::Director, &print, &format!("id={karim}")).await;
+    assert!(printed(&one.body).contains(&name), "{}", one.body);
+    let entry = audit_of(&site, "notice_recipients").await;
+    assert!(!entry.contains(&karim.to_string()) && !entry.contains(&notice.id.to_string()), "{entry}");
+    let forged = post(&site, Who::Director, &print, &format!("id={}", new_id())).await;
+    assert!(!printed(&forged.body).contains(&name));
+    for who in [Who::Karim, Who::Morning, Who::NourDirector] {
+        let refused = post(&site, who, &print, "view=all").await;
+        assert!(!refused.body.contains(&name), "{who:?} {}", refused.status);
+    }
+}

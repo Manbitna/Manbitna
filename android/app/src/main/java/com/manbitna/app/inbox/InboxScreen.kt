@@ -1,5 +1,12 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.ui.components.MbDataViewState
+import com.manbitna.app.ui.components.MbDataView
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.home.rememberListPrint
+import com.manbitna.app.api.printBody
 import com.manbitna.app.home.rememberKept
 import com.manbitna.app.ui.theme.MbTokens
 import com.manbitna.app.ui.theme.LocalMbType
@@ -277,7 +284,10 @@ private fun InboxList(
             createLabel = stringResource(R.string.inbox_new_notice),
             onCreate = onCompose.takeIf { canCompose },
         )
-        Column(
+        // 046: the drafts are a data view, which scrolls itself.
+        if (view == NoticeView.Drafts) {
+            DraftList(membership, onOpenDraft, Modifier.weight(1f))
+        } else Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = space.s3),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
@@ -288,8 +298,7 @@ private fun InboxList(
             }
             Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
                 key(view, child) {
-                    if (view == NoticeView.Drafts) DraftList(membership, onOpenDraft)
-                    else NoticeList(membership, view, child, context.settings.timezone, { onView(NoticeView.Received) }, onOpen)
+                    NoticeList(membership, view, child, context.settings.timezone, { onView(NoticeView.Received) }, onOpen)
                 }
             }
         }
@@ -311,29 +320,33 @@ private fun GuardianFilter(api: KtorManbitnaApi, id: String, child: String?, onS
 }
 
 @Composable
-private fun DraftList(membership: InboxApi.Membership, onOpen: (String) -> Unit) {
+private fun DraftList(membership: InboxApi.Membership, onOpen: (String) -> Unit, modifier: Modifier) {
     val actions = rememberInboxActions()
-    var nextCursor by rememberKept("drafts-next") { mutableStateOf<String?>(null) }
-    var additional by rememberKept("drafts-more") { mutableStateOf<List<com.manbitna.api.inbox.generated.models.Draft>>(emptyList()) }
-    InboxLoad("drafts", actions, { membership.drafts().also { nextCursor = it.nextCursor } }) { firstPage, _ ->
-        val drafts = (firstPage.items + additional).distinctBy { it.id }
-        if (drafts.isEmpty()) MbEmptyState(stringResource(R.string.inbox_no_drafts))
-        else MbListCard {
-            drafts.forEachIndexed { i, draft ->
-                MbListRow(
-                    draft.content.body.ifBlank { stringResource(R.string.inbox_empty_draft) },
-                    icon = R.drawable.ic_mail, chevron = true, showDivider = i < drafts.lastIndex, onClick = { onOpen(draft.id) },
-                )
+    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
+    var printing by remember { mutableStateOf(MbDataViewState()) }
+    val printer = rememberListPrint(stringResource(R.string.inbox_drafts)) { membership.printList("drafts", printing.printBody().toString()) }
+    val empty = stringResource(R.string.inbox_empty_draft)
+    Column(modifier) {
+        printer.failure?.let { MbBanner(MbBannerKind.Error, it) }
+        InboxLoad("drafts", actions, {
+            // A person's own drafts are few: read them all, so the count and "select all" are true.
+            var page = membership.drafts()
+            val all = page.items.toMutableList()
+            while (page.nextCursor != null) {
+                page = membership.drafts(page.nextCursor)
+                all += page.items
             }
-        }
-        nextCursor?.let { cursor ->
-            InboxButton(R.string.inbox_more, !actions.busy) {
-                actions.run {
-                    val page = membership.drafts(cursor)
-                    additional = additional + page.items
-                    nextCursor = page.nextCursor
-                }
-            }
+            all.toList()
+        }) { drafts, _ ->
+            MbDataView(
+                state = state,
+                onStateChange = { state = it },
+                rows = drafts.map { MbDataRow(it.id, it.content.body.ifBlank { empty }) },
+                total = drafts.size,
+                emptyText = stringResource(R.string.inbox_no_drafts),
+                onPrint = { printing = state; printer.print() },
+                onOpen = { onOpen(it.id) },
+            )
         }
     }
 }

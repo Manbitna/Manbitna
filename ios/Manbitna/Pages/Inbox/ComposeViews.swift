@@ -1,3 +1,4 @@
+import QuickLook
 import Inbox005
 import Observation
 import SwiftUI
@@ -308,10 +309,12 @@ struct DraftsView: View {
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-drafts"), onBack: onBack) {
-            InboxButton(l10n.t("inbox-new-draft")) { onOpen(nil) }
+        VStack(spacing: Tokens.Space.s2) {
+            InboxButton(l10n.t("inbox-new-draft")) { onOpen(nil) }.padding(.horizontal, Tokens.Space.s4)
             DraftsList(env: env, onOpen: onOpen)
         }
+        .navigationTitle(l10n.t("inbox-drafts"))
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -323,36 +326,55 @@ struct DraftsList: View {
     let onOpen: (String?) -> Void
 
     @State private var pager: InboxPager<InboxSchemas.Draft>
+    @State private var listState = MbDataViewState()
+    @State private var printing = DirectoryPrintModel()
     @Environment(\.l10n) private var l10n
 
     init(env: InboxEnv, refresh: Int = 0, onOpen: @escaping (String?) -> Void) {
         self.env = env
         self.refresh = refresh
         self.onOpen = onOpen
-        _pager = State(initialValue: InboxPager(actions: InboxActions(onFailure: env.onFailure), identity: { $0.id }) { cursor in
-            let page = try await env.service.drafts(cursor: cursor)
-            return (page.items, page.nextCursor)
+        // A person's own drafts are few: read them all, so the count and "select all" are true.
+        _pager = State(initialValue: InboxPager(actions: InboxActions(onFailure: env.onFailure), identity: { $0.id }) { _ in
+            var page = try await env.service.drafts(cursor: nil)
+            var all = page.items
+            while let next = page.nextCursor {
+                page = try await env.service.drafts(cursor: next)
+                all += page.items
+            }
+            return (all, nil)
         })
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            InboxFeedback(actions: pager.actions, fallback: pager.loaded ? nil : { Task { await pager.reload() } })
+        Group {
             if pager.loaded {
-                if pager.items.isEmpty { InboxText(text: l10n.t("inbox-no-drafts")) }
-                MbListCard {
-                    ForEach(pager.items, id: \.id) { draft in
-                        MbListRow(
-                            primary: draft.content.body.isEmpty ? l10n.t("inbox-empty-draft") : draft.content.body,
-                            showDivider: draft.id != pager.items.last?.id, onTap: { onOpen(draft.id) },
-                            leading: { MbIconTile(icon: "mail") }, trailing: { MbChevron() }
-                        )
-                    }
-                }
-                InboxMoreButton(pager: pager)
+                list
+            } else {
+                InboxFeedback(actions: pager.actions, fallback: { Task { await pager.reload() } })
+                Spacer()
             }
         }
         .mbLoad(id: refresh, owner: pager) { await pager.reload(); return pager.actions.error == nil }
+    }
+
+    private var list: some View {
+        MbDataView(
+            state: $listState,
+            rows: pager.items.map {
+                MbDataRow(id: $0.id, title: $0.content.body.isEmpty ? l10n.t("inbox-empty-draft") : $0.content.body)
+            },
+            total: pager.items.count, emptyText: l10n.t("inbox-no-drafts"),
+            onOpen: { onOpen($0.id) }, bulk: [],
+            onPrint: {
+                Task { await printing.run(InboxPrint(service: env.service, list: .drafts, state: listState), title: l10n.t("inbox-drafts")) }
+            },
+            header: {
+                InboxFeedback(actions: pager.actions, fallback: nil)
+                if let failure = printing.failure { AbsenceProblemBanner(error: failure) }
+            }
+        )
+        .quickLookPreview($printing.document)
     }
 }
 
