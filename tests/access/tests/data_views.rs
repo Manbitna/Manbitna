@@ -153,3 +153,43 @@ async fn the_audit_entry_of_a_print_names_the_filters_and_nothing_typed() {
     let first_name = amine.split_whitespace().next().unwrap();
     assert!(!entry.contains(first_name) && !entry.contains("unverified") && !entry.contains(&sids::STUDENT_AMINE.to_string()), "{entry}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_finance_officer_prints_what_their_screen_shows_without_birth_date_or_guardian() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    // The fixtures hold no finance officer: the second teacher takes the role and the `tuition` grant.
+    let finance = Who::Busy.membership();
+    let o = &site.db.owner;
+    o.execute("UPDATE memberships SET role = 'finance_officer' WHERE id = $1", &[&finance]).await.unwrap();
+    o.execute(
+        "INSERT INTO permission_grants (id, school_id, membership_id, permission, granted_by, reason) VALUES (app.uuid_v7(), $1, $2, 'tuition', $3, 'test')",
+        &[&ids::SIDR, &finance, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+    )
+    .await
+    .unwrap();
+    let amine = name_of(&site, sids::STUDENT_AMINE).await;
+    let born: chrono::NaiveDate = o.query_one("SELECT date_of_birth FROM students WHERE id = $1", &[&sids::STUDENT_AMINE]).await.unwrap().get(0);
+    let guardians: Vec<String> = o
+        .query(
+            "SELECT p.name_ar FROM guardian_links l JOIN guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+             JOIN persons p ON p.school_id = g.school_id AND p.id = g.person_id WHERE l.student_id = $1",
+            &[&sids::STUDENT_AMINE],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    assert!(!guardians.is_empty());
+
+    let own = post(&site, Who::Busy, "/s/sidr/finance_officer/students/print", &format!("id={}", sids::STUDENT_AMINE)).await;
+    assert_eq!(own.status, StatusCode::OK, "{}", own.body);
+    let rows = printed(&own.body);
+    assert!(rows.contains(&amine), "{rows}");
+    assert!(!own.body.contains(&born.to_string()), "no birth date");
+    assert!(guardians.iter().all(|g| !own.body.contains(g.as_str())), "no guardian");
+    let forged = post(&site, Who::Busy, "/s/sidr/finance_officer/students/print", &format!("id={}", sids::STUDENT_NOUR_FIRST)).await;
+    assert!(!printed(&forged.body).contains(&name_of(&site, sids::STUDENT_NOUR_FIRST).await));
+    let cards = post(&site, Who::Busy, "/s/sidr/finance_officer/students/print-cards", "all=1").await;
+    assert_eq!(cards.status, StatusCode::FORBIDDEN, "{}", cards.body);
+}
