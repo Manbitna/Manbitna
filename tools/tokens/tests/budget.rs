@@ -1,5 +1,5 @@
 //! T081: the budget report (research R8, quickstart D13). Fixture trees are built in a temporary
-//! directory; the last test measures the real repository and must be within budget.
+//! directory; the last test measures the real repository's deployed assets and must be within budget.
 
 use std::path::{Path, PathBuf};
 
@@ -150,6 +150,6 @@ fn a_script_loaded_from_another_host_is_refused() {
 #[test]
 fn the_repository_is_within_every_budget() {
     let root = tokens::find_root(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
-    let report = budget::measure(&root).unwrap();
+    let report = budget::measure_shipped(&root).unwrap();
     assert!(report.failures().is_empty(), "{}", report.render());
 }

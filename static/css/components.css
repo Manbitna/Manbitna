@@ -5625,8 +5625,17 @@ line-height: var(--mb-caption-line);
 position: absolute;
 inset-block-start: 0;
 inset-inline-end: 0;
+z-index: 1;
 padding: var(--mb-space-1);
 color: inherit;
+}
+.wg-slot:has(> .wg-cancel):not(:has(> .wg-subject)) > .wg-primary::after {
+content: "";
+position: absolute;
+inset: 0;
+}
+.wg-slot:has(> .wg-cancel) > :first-child {
+padding-inline-end: var(--mb-space-5);
 }
 .radios:not(:has([value="other"]:checked)) + .sc-other {
 display: none;
@@ -5692,7 +5701,8 @@ z-index: 3;
 box-shadow: var(--mb-shadow-raised);
 }
 .wg-overflow .wg-slot {
-position: static;
+position: relative;
+inset: auto;
 block-size: auto;
 margin: var(--mb-space-1);
 overflow: visible;

@@ -13,35 +13,39 @@ test.describe('027 US2: session management', () => {
     const start = info.project.name === 'phone' ? '00:05' : '00:35';
     await withOneOffRegister(browser, await (await browser.newContext({ baseURL: url })).newPage(), url, start, async ({ href, officeCookies }) => {
       const id = href.match(/sessions\/([0-9a-f-]+)\/register/)![1];
-      const dialog = `/s/nour/director/office/sessions/${id}/change`;
-      const open = async () => {
+      const director = '/s/nour/director';
+      const open = async (path: string) => {
         const ctx = await browser.newContext({ baseURL: url });
         await ctx.addCookies(officeCookies!);
         const page = await ctx.newPage();
-        await page.goto(dialog);
+        await page.goto(`${director}/${path}`);
         return page;
       };
-      const stale = await open();
-      const page = await open();
+      const stale = await open(`sessions/${id}/cancel`);
+      // 038 FR-047: the change page links to the one confirmation in place of a cancel option of its own.
+      const page = await open(`office/sessions/${id}/change`);
+      await expect(page.locator('input[name=kind][value=cancel]')).toHaveCount(0);
+      await page.getByTestId('session-cancel-link').click();
 
-      // The reason is required: the dialog answers on the field and keeps the session as it was.
-      await page.locator('input[name=kind][value=cancel]').check();
-      await page.getByTestId('apply-note').waitFor();
-      await page.getByRole('button', { name: 'تأكيد التغيير' }).click();
-      await expect(page.locator('[data-testid=change-form]')).toContainText('مطلوب');
+      // The reason is required: the confirmation answers on the field and keeps the session as it was.
+      await page.getByTestId('btn-confirm-cancel').click();
+      await expect(page.getByTestId('session-cancel-reasons').locator('.fmsg[data-kind=error]')).toBeVisible();
 
-      await page.locator('input[name=kind][value=cancel]').check();
-      await page.locator('textarea[name=reason]').fill('تعطّل التدفئة في القاعة');
-      await page.getByRole('button', { name: 'تأكيد التغيير' }).click();
+      await page.locator('input[name=reason][value=other]').check();
+      await page.locator('input[name=reason_text]').fill('تعطّل التدفئة في القاعة');
+      // Calling the guardians is its own journey, on the guardians' answers page.
+      for (const box of await page.locator('input[name=ask_guardians]').all()) await box.uncheck();
+      await page.getByTestId('btn-confirm-cancel').click();
       await expect(page).toHaveURL(new RegExp(`sessions/${id}/register`));
       await expect(page.getByTestId('session-cancelled')).toBeVisible();
-      await expect(page.locator('.banner').first()).toContainText('تم تطبيق التغيير');
+      await expect(page.locator('.banner').first()).toContainText('أُلغيت الحصة');
 
       // The page opened before the cancellation is refused and names the situation.
-      await stale.locator('input[name=kind][value=cancel]').check();
-      await stale.locator('textarea[name=reason]').fill('محاولة ثانية');
-      await stale.getByRole('button', { name: 'تأكيد التغيير' }).click();
-      await expect(stale.locator('.banner').first()).toContainText('تغيّرت الحصة');
+      await stale.locator('input[name=reason][value=other]').check();
+      await stale.locator('input[name=reason_text]').fill('محاولة ثانية');
+      await stale.getByTestId('btn-confirm-cancel').click();
+      await expect(stale.locator('.banner').first()).toContainText('ملغاة');
+      await expect(stale.getByTestId('session-cancel-form')).toHaveCount(0);
     });
   });
 });

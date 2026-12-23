@@ -40,6 +40,7 @@ fn parse_args() -> Result<Args, String> {
 
 fn run() -> Result<bool, String> {
     let args = parse_args()?;
+    let explicit_root = args.root.is_some();
     let root = match args.root {
         Some(r) => r,
         None => tokens::find_root(&std::env::current_dir().map_err(|e| e.to_string())?)?,
@@ -103,7 +104,8 @@ fn run() -> Result<bool, String> {
             }
         }
         "budget" => {
-            let report = tokens::budget::measure(&root)?;
+            // `--root` names an already staged tree; the repository itself is staged first.
+            let report = if explicit_root { tokens::budget::measure(&root)? } else { tokens::budget::measure_shipped(&root)? };
             print!("{}", report.render());
             let over = report.failures().len();
             if over == 0 {

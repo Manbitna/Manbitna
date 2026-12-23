@@ -6,16 +6,23 @@ use crate::common;
 use access_tests::attendance::Who;
 use access_tests::new_id;
 use axum::http::{Method, StatusCode};
-use chrono::{Duration, NaiveDate, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use common::AttendanceSite;
 use seed::ids;
 use seed::scheduling::groups::ids as gid;
 use seed::scheduling::staff::ids as staff;
-use serde_json::json;
+use serde_json::{json, Value};
+
+/// Half past the hour the test started in, so the hourly reminder limit never straddles two clock hours.
+fn mid_hour_ms() -> u64 {
+    static AT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *AT.get_or_init(|| (Utc::now().timestamp() as u64 / 3600 * 3600 + 1800) * 1000)
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn attendance_outstanding_lists_missing_excludes_cancelled_and_rate_limits_remind() {
-    let Some(site) = AttendanceSite::start().await else { return };
+    let config = app::Config { now_ms: mid_hour_ms, ..app::Config::default() };
+    let Some(site) = AttendanceSite::start_with_config(config).await else { return };
     let today: NaiveDate = site
         .db
         .owner
@@ -48,7 +55,7 @@ async fn attendance_outstanding_lists_missing_excludes_cancelled_and_rate_limits
         .map(|r| r["student_id"].as_str().unwrap().to_string())
         .collect();
     assert!(!roster1.is_empty());
-    let now = Utc::now();
+    let now = DateTime::from_timestamp_millis(mid_hour_ms() as i64).unwrap();
     let ops1: Vec<_> = roster1
         .iter()
         .map(|sid| json!({ "op_id": new_id(), "student_id": sid, "mark": "present", "marked_at": now.to_rfc3339() }))
@@ -106,11 +113,13 @@ async fn attendance_outstanding_lists_missing_excludes_cancelled_and_rate_limits
         )
         .await
         .unwrap();
-    for (session, told) in [(s2, "rate"), (s1, "submitted"), (s4, "sent")] {
+    for (session, told, code) in [(s2, "rate", Some("rate_limited")), (s1, "submitted", Some("register_submitted")), (s4, "sent", None)] {
         let path = format!("/s/sidr/administrator/sessions/{session}/register/remind");
         let reply = site.web_with(Who::DeskAdmin, Method::POST, &path, &[("hx-request", "true"), ("sec-fetch-site", "same-origin")], None).await;
         assert_eq!(reply.status, StatusCode::NO_CONTENT, "{told}: {}", reply.body);
-        assert!(reply.headers["hx-trigger"].to_str().unwrap().starts_with(r#"{"toast":{"message":"#), "{told}");
+        let trigger: Value = serde_json::from_str(reply.headers["hx-trigger"].to_str().unwrap()).unwrap();
+        assert!(trigger["toast"]["message"].as_str().is_some_and(|m| !m.is_empty()), "{told}: {trigger}");
+        assert_eq!(trigger["toast"]["errorCode"].as_str(), code, "{told}: {trigger}");
     }
     let audited: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE entity_id = $1", &[&s4]).await.unwrap().get(0);
     assert_eq!(audited, 1, "the reminder from the home is audited like any other");

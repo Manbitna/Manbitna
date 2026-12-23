@@ -122,9 +122,13 @@ test.describe('027: no internal link or form action on the office pages is dead'
       const id = href.match(/sessions\/([0-9a-f-]+)\/register/)![1];
       await page.goto(`/s/nour/director/office/sessions/${id}/change`);
       await crawl(page, 'management page');
-      await page.locator('input[name=kind][value=cancel]').check();
-      await page.locator('textarea[name=reason]').fill('اختبار الروابط');
-      await page.getByRole('button', { name: 'تأكيد التغيير' }).click();
+      await page.getByTestId('session-cancel-link').click();
+      await expect(page.getByTestId('session-cancel-form')).toBeVisible();
+      await crawl(page, 'cancel confirmation');
+      await page.locator('input[name=reason][value=other]').check();
+      await page.locator('input[name=reason_text]').fill('اختبار الروابط');
+      for (const box of await page.locator('input[name=ask_guardians]').all()) await box.uncheck();
+      await page.getByTestId('btn-confirm-cancel').click();
       await expect(page.getByTestId('session-cancelled')).toBeVisible();
       await crawl(page, 'cancelled session');
       const next = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);

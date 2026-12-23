@@ -250,7 +250,20 @@ fn script_path(src: &str) -> Result<String, String> {
     }
 }
 
-/// Measures everything and compares it with the budgets.
+/// Measures what is deployed: `tools/deploy/build-static.sh` stages the assets (it minifies the shared
+/// scripts, feature 032) and they are measured there. Needs `npx`, or `ESBUILD_BIN` naming esbuild.
+pub fn measure_shipped(root: &Path) -> Result<Report, String> {
+    let staged = std::env::temp_dir().join(format!("manbitna-web-build-{}", std::process::id()));
+    let status = std::process::Command::new(root.join("tools/deploy/build-static.sh"))
+        .arg(&staged)
+        .status()
+        .map_err(|e| format!("tools/deploy/build-static.sh: {e}"))?;
+    let report = if status.success() { measure(&staged) } else { Err(format!("tools/deploy/build-static.sh failed: {status}")) };
+    let _ = std::fs::remove_dir_all(&staged); // does not follow the `crates` symlink
+    report
+}
+
+/// Measures the files under `root` as they are and compares them with the budgets.
 pub fn measure(root: &Path) -> Result<Report, String> {
     let mut lines = Vec::new();
 
