@@ -3068,6 +3068,7 @@ groups-field-active-until = First day inactive (optional)
 groups-error-activity-period = Use dates within the academic year. The last active day must fall before the first inactive day.
 calendar-error-year-excludes-groups = Some groups would fall outside the new academic year dates.
 profile-photo-optional = Profile photo (optional)
+profile-photo-change = Change the photo
 profile-photo-save = Save photo
 profile-photo-remove = Remove photo
 profile-photo-invalid = This image could not be used. Choose another still photo.
@@ -4010,10 +4011,10 @@ notification-category-required = Required
 notification-category-urgent-presence-requests = Urgent presence requests
 notification-category-teacher-notes = Teachers' notes
 notification-category-extra-sessions = Extra sessions
-push-urgent-request = Urgent request: please come to the school
+push-urgent-request = Urgent request: please come to { $school }
 push-urgent-cancelled = The urgent request is cancelled, no need to come.
 push-urgent-escalation = An urgent presence request needs your follow-up.
-push-neutral = You have a new alert from the school.
+push-neutral = You have a new alert from { $school }.
 ## 037 T051: optional alerts switch
 inbox-push-optional-off = Turn off optional alerts
 inbox-push-optional-off-hint = Required alerts stay on, including urgent presence requests.
@@ -4501,7 +4502,7 @@ behaviour-compose-recipients = { $count ->
        *[other] { $count } guardians
     }
 behaviour-compose-no-recipient = This pupil reaches no guardian; the note goes to the direction only if you choose it.
-behaviour-compose-push-line = The family gets a generic alert with no name or text: "You have a new alert from the school."
+behaviour-compose-push-line = The family gets a generic alert with no name or text: "You have a new alert from (school name)."
 behaviour-compose-next = Next
 behaviour-compose-back = Back
 behaviour-compose-send = Send

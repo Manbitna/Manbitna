@@ -6,10 +6,10 @@ Registered with the foundation; 038 adds no category, channel or card layout of 
 
 | Event key | Trigger | Recipients | Category | Body (037) |
 |---|---|---|---|---|
-| `presence.urgent.sent` | urgent request sent, or office reminder while unanswered | saved recipients still linked | «طلبات الحضور العاجلة» (mandatory, 037 FR-015) | «طلب عاجل: نرجو حضوركم إلى المدرسة» (037 FR-017) |
+| `presence.urgent.sent` | urgent request sent, or office reminder while unanswered | saved recipients still linked | «طلبات الحضور العاجلة» (mandatory, 037 FR-015) | «طلب عاجل: نرجو حضوركم إلى {اسم المدرسة}» (037 FR-017) |
 | `presence.urgent.escalated` | delay passed with no answer, or «اتصلوا بي» | urgent owner, then backup; replaced by an administrator, then the director, when not a request handler (FR-027) | «طلبات الحضور العاجلة» | «طلب حضور عاجل يحتاج متابعتك.» (037 FR-017) |
 | `presence.urgent.cancelled` | office cancels an urgent request | saved recipients still linked | «طلبات الحضور العاجلة» | «أُلغي الطلب العاجل، لا حاجة للحضور.» (037 FR-017) |
-| `presence.non_urgent.sent` | non-urgent sent, or reminder while unanswered | saved recipients still linked | school notices (optional, 037 FR-018) | «لديك تنبيه جديد من المدرسة.» |
+| `presence.non_urgent.sent` | non-urgent sent, or reminder while unanswered | saved recipients still linked | school notices (optional, 037 FR-018) | «لديك تنبيه جديد من {اسم المدرسة}.» |
 
 Payload: school name, body key, opaque reference only (037 FR-005). Presentation: iPhone
 `time-sensitive`, Android channel «طلبات الحضور العاجلة» (037 FR-016). Demo: every event goes to the

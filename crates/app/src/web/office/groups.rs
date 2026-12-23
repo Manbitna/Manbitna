@@ -771,13 +771,13 @@ async fn refuse(auth: &Auth, conn: &mut Lease, failed: Failed, back: Back, mut t
     let response = match back {
         Back::List => {
             let view = View { problem, typed: Some(typed), ..View::default() };
-            let page = build_list(&req, auth, &HashMap::new(), &view).await?;
+            let page = build_list(&req, auth, &auth.filters, &view).await?;
             render(status, &page, &HeaderMap::new())?
         }
         Back::Group { id, on } => {
             let pq = typed.form.text("pq");
             let view = View { problem, typed: Some(typed), over, ..View::default() };
-            let page = build_group(&req, auth, id, on, &pq, "", &view).await?;
+            let page = build_group(&req, auth, id, on, &pq, auth.filters.get("q").map_or("", String::as_str), &view).await?;
             render(status, &page, &HeaderMap::new())?
         }
         Back::Transfer { student, from } => {

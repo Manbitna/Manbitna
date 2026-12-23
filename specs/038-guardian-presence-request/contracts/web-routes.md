@@ -27,8 +27,9 @@ re-checks access at read; office routes answer only request handlers (FR-005).
   `ask_guardians` and `waiting_place` (FR-009–FR-011). Shown only to request handlers.
 - `office/today.html` («حصص اليوم»): urgent strip above the table and a rail badge while an urgent
   request is open; the cancelled row shows «ملغاة» and one link «ردود الأولياء n/m» (FR-022, FR-023).
-- Student record, guardians tab: band action «طلب حضور وليّ الأمر»; per-row «اطلب الحضور» beside
-  «اتصال» in a fixed end column; running-request banner with «ردود الأولياء» (FR-022).
+- Student record: «طلب حضور وليّ الأمر» is the first page-header action and the running-request banner,
+  with «ردود الأولياء n/m», sits above the tabs, both on every tab; on the guardians tab, per-row «اطلب
+  الحضور» beside «اتصال» in a fixed end column (FR-022).
 - Office home: the foundation renders the three card types (FR-046); 038 adds no block of its own.
 
 ## Guardian

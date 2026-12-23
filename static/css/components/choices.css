@@ -326,3 +326,31 @@
   background-color: var(--mb-stone);
   color: var(--mb-surface);
 }
+
+/* Segments that are links (a page per choice): the current one takes the school tint, never ink, and the
+   danger tint only for «عاجل» (038 FR-038). */
+a.seg-item {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.seg-item:focus-visible {
+  outline: none;
+}
+
+a.seg-item:focus-visible > .seg-text {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: -4px;
+}
+
+.seg-item[aria-current="page"] > .seg-text {
+  background-color: var(--mb-main-tint);
+  color: var(--mb-main-text);
+  box-shadow: inset 0 0 0 2px var(--mb-main);
+}
+
+.seg-item[aria-current="page"][data-kind="danger"] > .seg-text {
+  background-color: color-mix(in srgb, var(--mb-absent) 12%, var(--mb-raised));
+  color: color-mix(in srgb, var(--mb-absent) 85%, var(--mb-fg));
+  box-shadow: inset 0 0 0 2px var(--mb-absent);
+}

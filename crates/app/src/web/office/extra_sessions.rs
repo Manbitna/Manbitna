@@ -483,7 +483,8 @@ async fn cancel(auth: Auth, State(config): State<Config>, queue: Queue, Path(par
         Err(key) => Shown { status: StatusCode::UNPROCESSABLE_ENTITY, errors: BTreeMap::new(), banner: tr.t(key) },
         Ok(reason) => match edit::cancel(&req, Channel::Web, id, reason.as_deref()).await {
             Ok(()) => {
-                let to = format!("{}?notice=extra-cancelled", list_base(&req.actor));
+                let to = back_to(&req.actor, &f.text("back"));
+                let to = format!("{to}{}notice=extra-cancelled", if to.contains('?') { '&' } else { '?' });
                 let done = commit_for_announce(req, &auth).await?;
                 drop(conn);
                 announce_after(&db, &queue, done, (config.now_ms)()).await;

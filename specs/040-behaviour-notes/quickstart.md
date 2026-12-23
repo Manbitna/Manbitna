@@ -25,7 +25,7 @@ the apps.
    send. Expect: back on the same row, toast, count 1 on the button, unsent marks untouched. Repeat in
    airplane mode on Android: the note waits with the register and arrives once.
 2. **Guardian (US2).** Switch to that pupil's guardian. Expect: the demo mailbox shows a push
-   «لديك تنبيه جديد من المدرسة.» with no name; Home shows the card; the child's page lists the note under
+   «لديك تنبيه جديد من {اسم المدرسة}.» with no name; Home shows the card; the child's page lists the note under
    «ملاحظات المعلّمين»; nothing in «الرسائل». Acknowledge, reply privately; the teacher sees both.
 3. **Direction (US3).** As نبيلة حداد, send an incident to the direction first as the teacher. Expect a card
    in «يحتاج انتباهك» and an unread badge on «ملاحظات السلوك». Acknowledge, forward with a word, set a

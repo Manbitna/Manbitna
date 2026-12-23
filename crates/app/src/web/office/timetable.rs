@@ -1254,7 +1254,7 @@ async fn remove_slot(auth: Auth, Path(params): Path<HashMap<String, String>>, Ex
             let fmt = SchoolFormat::new(&req.actor.school, tr);
             let shown = show(failed, tr, &fmt, &auth)?;
             let view = View { problem: Some(shown.banner), ..View::default() };
-            let page = build_editor(&req, &auth, timetable, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, timetable, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
@@ -1283,7 +1283,7 @@ async fn update(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensi
             let shown = show(failed, tr, &fmt, &auth)?;
             let typed = Typed { key: "change".into(), form, errors: shown.errors };
             let view = View { problem: Some(shown.banner), typed: Some(typed), ..View::default() };
-            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
@@ -1305,7 +1305,7 @@ async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
             let fmt = SchoolFormat::new(&req.actor.school, tr);
             let shown = show(failed, tr, &fmt, &auth)?;
             let view = View { problem: Some(shown.banner), ..View::default() };
-            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
@@ -1449,7 +1449,7 @@ async fn preview(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
             // The editor says why (the draft is not a draft, an overlap, a past first day).
             let req = auth.begin(&mut conn).await?;
             let view = View { problem: Some(shown.banner), ..View::default() };
-            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }
@@ -1480,7 +1480,7 @@ async fn publish(auth: Auth, State(config): State<Config>, Path(params): Path<Ha
                     drop(req);
                     let req = auth.begin(&mut conn).await?;
                     let view = View { problem, ..View::default() };
-                    let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+                    let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
                     Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
                 }
             }
@@ -1505,7 +1505,7 @@ async fn withdraw(auth: Auth, State(config): State<Config>, Path(params): Path<H
                 banner = reason.clone();
             }
             let view = View { problem: Some(banner), ..View::default() };
-            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;
             Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
         }
     }

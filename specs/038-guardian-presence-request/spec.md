@@ -74,7 +74,7 @@ today except by phoning one number after another.
    **When** the office opens the compose screen, **Then** the guardian receiving attendance updates is
    selected, the other can be added, and each shows their 002 flags (verified number, app active).
 2. **Given** an urgent request is sent, **When** the push reaches the guardian's lock screen,
-   **Then** it shows only the school name and «طلب عاجل: نرجو حضوركم إلى المدرسة» (037 FR-017),
+   **Then** it shows only the school name and «طلب عاجل: نرجو حضوركم إلى {اسم المدرسة}» (037 FR-017),
    with no reason and no child name.
 3. **Given** the guardian opens the push, **When** the app opens, **Then** it shows the request
    detail directly (never the الرسائل tab), with the reason, the waiting place, the three answers and
@@ -388,7 +388,7 @@ In this spec "the office" means the director and administrators. 038 does not us
   switch (037 FR-015) and its platform presentation (037 FR-016). Non-urgent pushes follow the
   school-notices preference (037 FR-018).
 - **FR-030**: Push wording follows 037 FR-017 (urgent, guardian, staff escalation and cancellation) and 037 FR-018
-  (non-urgent, «لديك تنبيه جديد من المدرسة.»): no reason, child name, note, waiting place or slot.
+  (non-urgent, «لديك تنبيه جديد من {اسم المدرسة}.»), with the school's own name in the line: no reason, child name, note, waiting place or slot.
 - **FR-031**: Lock-screen quick replies («أنا قادم/ة», «اتصلوا بي») MUST require the phone to be
   unlocked; «أنا قادم/ة» from the lock screen records "coming, no arrival time".
 

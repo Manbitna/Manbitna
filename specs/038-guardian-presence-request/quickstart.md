@@ -36,7 +36,7 @@ SC-006). Android and iOS suites run per their READMEs.
    ticked, 18 pupils, the guardians without the app, and two pupils excluded for another session.
    Confirm with the waiting place empty. Expect: the guardian text says «مكتب الإدارة»; the row shows
    «ملغاة» and «ردود الأولياء 0/18»; the strip and rail badge appear.
-2. As لينا عمراني (guardian, phone): the push reads «طلب عاجل: نرجو حضوركم إلى المدرسة» with no name;
+2. As لينا عمراني (guardian, phone): the push reads «طلب عاجل: نرجو حضوركم إلى {اسم المدرسة}» with no name;
    tapping opens the detail, not «الرسائل». Answer «أنا قادمة · 30 د». Expect: Home card pinned with
    the answer; زكرياء sees «لينا: قادمة · خلال 30 د».
 3. As the director, open آدم خليفي, send an urgent request with «حالة صحية طارئة». As زينب خليفي, open
@@ -48,7 +48,7 @@ SC-006). Android and iOS suites run per their READMEs.
 5. Print the group collection list. Expect: no reason on the page; `printed` in the history.
 6. As a teacher, open آدم's record and «حصص اليوم». Expect: no banner, strip, badge or reason.
 7. Send a non-urgent meeting to لينا with three slots and reply-by Monday; pick Tuesday on the phone.
-   Expect: optional-category push «لديك تنبيه جديد من المدرسة.»; the chosen slot on tracking.
+   Expect: optional-category push «لديك تنبيه جديد من {اسم المدرسة}.»; the chosen slot on tracking.
 8. Open the demo mailbox. Expect: every push above is there, none sent externally.
 9. Repeat 1–3 in the second fixture school with an escalation delay of 5 minutes (SC-008).
 

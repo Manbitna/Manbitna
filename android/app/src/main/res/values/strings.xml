@@ -2751,6 +2751,7 @@
     <string name="groups_error_activity_period">Use dates within the academic year. The last active day must fall before the first inactive day.</string>
     <string name="calendar_error_year_excludes_groups">Some groups would fall outside the new academic year dates.</string>
     <string name="profile_photo_optional">Profile photo (optional)</string>
+    <string name="profile_photo_change">Change the photo</string>
     <string name="profile_photo_save">Save photo</string>
     <string name="profile_photo_remove">Remove photo</string>
     <string name="profile_photo_invalid">This image could not be used. Choose another still photo.</string>
@@ -3587,10 +3588,10 @@
     <string name="notification_category_urgent_presence_requests">Urgent presence requests</string>
     <string name="notification_category_teacher_notes">Teachers\' notes</string>
     <string name="notification_category_extra_sessions">Extra sessions</string>
-    <string name="push_urgent_request">Urgent request: please come to the school</string>
+    <string name="push_urgent_request">Urgent request: please come to %1$s</string>
     <string name="push_urgent_cancelled">The urgent request is cancelled, no need to come.</string>
     <string name="push_urgent_escalation">An urgent presence request needs your follow-up.</string>
-    <string name="push_neutral">You have a new alert from the school.</string>
+    <string name="push_neutral">You have a new alert from %1$s.</string>
     <string name="inbox_push_optional_off">Turn off optional alerts</string>
     <string name="inbox_push_optional_off_hint">Required alerts stay on, including urgent presence requests.</string>
     <string name="inbox_push_optional_on">Turn optional alerts back on</string>
@@ -4017,7 +4018,7 @@
         <item quantity="other">%1$d guardians</item>
     </plurals>
     <string name="behaviour_compose_no_recipient">This pupil reaches no guardian; the note goes to the direction only if you choose it.</string>
-    <string name="behaviour_compose_push_line">The family gets a generic alert with no name or text: \"You have a new alert from the school.\"</string>
+    <string name="behaviour_compose_push_line">The family gets a generic alert with no name or text: \"You have a new alert from (school name).\"</string>
     <string name="behaviour_compose_next">Next</string>
     <string name="behaviour_compose_back">Back</string>
     <string name="behaviour_compose_send">Send</string>

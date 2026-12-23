@@ -9359,19 +9359,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من المدرسة.»"
+            "value" : "يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من (اسم المدرسة).»"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The family gets a generic alert with no name or text: \"You have a new alert from the school.\""
+            "value" : "The family gets a generic alert with no name or text: \"You have a new alert from (school name).\""
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La famille reçoit une alerte générique, sans nom ni texte : « Vous avez une nouvelle alerte de l'école. »"
+            "value" : "La famille reçoit une alerte générique, sans nom ni texte : « (nom de l’école) : vous avez une nouvelle alerte. »"
           }
         }
       }
@@ -61134,6 +61134,29 @@
         }
       }
     },
+    "profile-photo-change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير الصورة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the photo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer la photo"
+          }
+        }
+      }
+    },
     "profile-photo-invalid" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -66819,19 +66842,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لديك تنبيه جديد من المدرسة."
+            "value" : "لديك تنبيه جديد من %1$@."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You have a new alert from the school."
+            "value" : "You have a new alert from %1$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous avez une nouvelle alerte de l’école."
+            "value" : "%1$@ : vous avez une nouvelle alerte."
           }
         }
       }
@@ -66888,19 +66911,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "طلب عاجل: نرجو حضوركم إلى المدرسة"
+            "value" : "طلب عاجل: نرجو حضوركم إلى %1$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Urgent request: please come to the school"
+            "value" : "Urgent request: please come to %1$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demande urgente : merci de venir à l’école"
+            "value" : "%1$@ : demande urgente, merci de venir à l’école"
           }
         }
       }

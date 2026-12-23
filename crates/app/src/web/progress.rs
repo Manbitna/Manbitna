@@ -798,7 +798,7 @@ async fn save_lesson(
         }
     };
     let subject = subject(&req, &auth, student).await?;
-    respond(&req, &auth, subject, root, None, Typed { form: Some(values), errors, ..Typed::default() }, &HashMap::new()).await
+    respond(&req, &auth, subject, root, None, Typed { form: Some(values), errors, ..Typed::default() }, &auth.filters).await
 }
 
 async fn void_lesson(
@@ -872,7 +872,7 @@ async fn add_practice(
     }
     let subject = subject(&req, &auth, student).await?;
     let typed = Typed { practice: Some((count_text, date_text, reason)), errors, ..Typed::default() };
-    respond(&req, &auth, subject, Some(root), None, typed, &HashMap::new()).await
+    respond(&req, &auth, subject, Some(root), None, typed, &auth.filters).await
 }
 
 /// The teacher's feedback and suggested activity for the running term (FR-028).
@@ -902,7 +902,7 @@ async fn save_note(
     if !errors.is_empty() {
         let subject = subject(&req, &auth, student).await?;
         let typed = Typed { note: Some((note.feedback, note.home_activity)), errors, ..Typed::default() };
-        return respond(&req, &auth, subject, None, None, typed, &HashMap::new()).await;
+        return respond(&req, &auth, subject, None, None, typed, &auth.filters).await;
     }
     let terms = db::calendar::terms::list(&req.tx).await.map_err(|e| auth.internal(e))?;
     let today = req.actor.school.today;

@@ -329,7 +329,7 @@ async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<
             if let Err(key) = quantity {
                 errors.insert("quantity", key);
             }
-            return respond(&req, &auth, &HashMap::new(), values, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
+            return respond(&req, &auth, &auth.filters, values, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
         }
     };
     let ids: Vec<Uuid> = (0..quantity).map(|_| uuid_v7((config.now_ms)())).collect();
@@ -344,7 +344,7 @@ async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<
             // The refused insert aborted the transaction.
             drop(req);
             let req = auth.begin(&mut conn).await?;
-            respond(&req, &auth, &HashMap::new(), values, errors, StatusCode::UNPROCESSABLE_ENTITY).await
+            respond(&req, &auth, &auth.filters, values, errors, StatusCode::UNPROCESSABLE_ENTITY).await
         }
     }
 }

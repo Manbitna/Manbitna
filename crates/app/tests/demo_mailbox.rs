@@ -24,6 +24,13 @@ use http_body_util::BodyExt;
 use serde_json::Value;
 use tower::ServiceExt;
 
+/// A lock-screen line of the demo school in a language (037 FR-017, FR-018: the line names the school).
+fn push_line(lang: &str, key: &str) -> String {
+    let school = if lang == "ar" { "مدرسة النور النموذجية" } else { "École Nour (démo)" };
+    i18n::Translator::new(i18n::Lang::parse(lang).unwrap(), arabic::DigitSystem::Latn)
+        .t_args(key, &i18n::Args::new().str("school", school))
+}
+
 struct TestSource(Arc<TestDb>);
 struct TestHolder(Client);
 
@@ -621,7 +628,7 @@ async fn the_new_categories_push_into_the_copys_mailbox_with_their_wording() {
     let bodies: Vec<String> = rows.iter().map(|r| r.get(0)).collect();
     assert_eq!(bodies.len(), 3, "{bodies:?}");
     let line = |key: &str| -> Vec<String> {
-        ["ar", "fr", "en"].iter().map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t(key)).collect()
+        ["ar", "fr", "en"].iter().map(|l| push_line(l, key)).collect()
     };
     for key in ["push-urgent-request", "push-neutral"] {
         assert!(bodies.iter().any(|b| line(key).iter().any(|l| b.starts_with(l.as_str()))), "{key}: {bodies:?}");
@@ -861,7 +868,7 @@ async fn an_urgent_presence_request_pushes_into_the_copys_mailbox_without_detail
         "SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push' ORDER BY created_at, id", &[&school],
     ).await.unwrap().iter().map(|r| r.get(0)).collect();
     let urgent_line: Vec<String> = ["ar", "fr", "en"].iter()
-        .map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t("push-urgent-request")).collect();
+        .map(|l| push_line(l, "push-urgent-request")).collect();
     let urgent = bodies.iter().find(|b| urgent_line.iter().any(|l| b.starts_with(l.as_str()))).expect("the urgent push");
     let reason: Vec<String> = ["ar", "fr", "en"].iter()
         .map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t("presence-reason-medical-emergency")).collect();
@@ -929,7 +936,7 @@ async fn a_behaviour_note_push_lands_in_the_copys_mailbox_with_the_neutral_line(
     ).await.unwrap().iter().map(|r| r.get(0)).collect();
     assert_eq!(bodies.len(), 1, "{bodies:?}");
     let neutral: Vec<String> = ["ar", "fr", "en"].iter()
-        .map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t("push-neutral")).collect();
+        .map(|l| push_line(l, "push-neutral")).collect();
     assert!(neutral.iter().any(|l| bodies[0].starts_with(l.as_str())), "{bodies:?}");
     let child_name: String = site.db.owner.query_one(
         "SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", &[&child],

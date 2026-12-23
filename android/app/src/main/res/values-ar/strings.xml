@@ -2807,6 +2807,7 @@
     <string name="groups_error_activity_period">اختر فترة ضمن السنة الدراسية يكون تاريخ بدايتها قبل تاريخ انتهائها.</string>
     <string name="calendar_error_year_excludes_groups">ستقع بعض المجموعات خارج التواريخ الجديدة للسنة الدراسية.</string>
     <string name="profile_photo_optional">الصورة الشخصية (اختيارية)</string>
+    <string name="profile_photo_change">تغيير الصورة</string>
     <string name="profile_photo_save">حفظ الصورة</string>
     <string name="profile_photo_remove">إزالة الصورة</string>
     <string name="profile_photo_invalid">تعذّر استخدام هذه الصورة. اختر صورة ثابتة أخرى.</string>
@@ -3668,10 +3669,10 @@
     <string name="notification_category_urgent_presence_requests">طلبات الحضور العاجلة</string>
     <string name="notification_category_teacher_notes">ملاحظات المعلّمين</string>
     <string name="notification_category_extra_sessions">الحصص الإضافية</string>
-    <string name="push_urgent_request">طلب عاجل: نرجو حضوركم إلى المدرسة</string>
+    <string name="push_urgent_request">طلب عاجل: نرجو حضوركم إلى %1$s</string>
     <string name="push_urgent_cancelled">أُلغي الطلب العاجل، لا حاجة للحضور.</string>
     <string name="push_urgent_escalation">طلب حضور عاجل يحتاج متابعتك.</string>
-    <string name="push_neutral">لديك تنبيه جديد من المدرسة.</string>
+    <string name="push_neutral">لديك تنبيه جديد من %1$s.</string>
     <string name="inbox_push_optional_off">إيقاف التنبيهات الاختيارية</string>
     <string name="inbox_push_optional_off_hint">تبقى التنبيهات الضرورية مفعّلة، ومنها طلبات الحضور العاجلة.</string>
     <string name="inbox_push_optional_on">تشغيل التنبيهات الاختيارية</string>
@@ -4121,7 +4122,7 @@
         <item quantity="other">%1$d وليّ أمر</item>
     </plurals>
     <string name="behaviour_compose_no_recipient">لا يصل هذا التلميذ إلى أي وليّ أمر؛ ستصل الملاحظة إلى الإدارة فقط إن اخترتها.</string>
-    <string name="behaviour_compose_push_line">يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من المدرسة.»</string>
+    <string name="behaviour_compose_push_line">يصل إلى الأسرة تنبيه عام دون اسم أو نص: «لديك تنبيه جديد من (اسم المدرسة).»</string>
     <string name="behaviour_compose_next">التالي</string>
     <string name="behaviour_compose_back">رجوع</string>
     <string name="behaviour_compose_send">إرسال</string>

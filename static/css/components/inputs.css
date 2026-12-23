@@ -9,6 +9,13 @@
   min-inline-size: 0;
 }
 
+/* A group of choices is a fieldset: no browser frame around it. */
+:where(fieldset).field {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+}
+
 .field-label {
   display: block;
   padding: 0;

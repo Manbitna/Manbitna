@@ -289,6 +289,27 @@ async fn standalone_invite_and_resend_keep_working_with_one_connection_on_web_an
         &[&person],
     ).await.unwrap().get(0);
     assert!(site.form(&format!("{web}/{web_id}/resend"), &cookie, "").await.header("location").ends_with("notice=invite-resent"));
+    // 013 FR-036: from a filtered list, a refused revoke shows that list and an accepted one returns to it.
+    let list = "/s/sidr/director/admin/people?show=everyone&q=%D8%A7&filter=invited&notice=invite-resent";
+    let revoke = |uri: String, from: String, reason: &'static str| {
+        site.send(Request::builder().method(Method::POST).uri(uri)
+            .header("content-type", "application/x-www-form-urlencoded").header("sec-fetch-site", "same-origin")
+            .header("cookie", &cookie).header("referer", format!("https://sidr.example{from}")).body(Body::from(reason)).unwrap())
+    };
+    // A resend replaces the invitation.
+    let live: Uuid = site.db.owner.query_one(
+        "SELECT i.id FROM invitations i JOIN memberships m ON m.id=i.membership_id WHERE m.person_id=$1 AND m.role='teacher' ORDER BY i.id DESC LIMIT 1",
+        &[&person],
+    ).await.unwrap().get(0);
+    let path = format!("{web}/{live}/revoke");
+    let refused = revoke(path.clone(), list.into(), "reason=").await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(refused.body.contains("value=\"\u{627}\""), "the search is still in its field");
+    // The second try is sent from the refusal, whose address names the list.
+    let retry = format!("{path}?sent_from={}", enc(list));
+    let done = revoke(path, retry, "reason=duplicate").await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER, "{}", done.body);
+    assert_eq!(done.header("location"), "/s/sidr/director/admin/people?notice=invite-revoked&show=everyone&q=%D8%A7&filter=invited");
     let added = site.api(Method::POST, &api, &token, Some(json!({"person_id": person, "role": "finance_officer"}))).await;
     assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
     let api_id: Uuid = site.db.owner.query_one(

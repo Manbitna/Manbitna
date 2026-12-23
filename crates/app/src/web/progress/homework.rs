@@ -211,7 +211,7 @@ async fn create(
     let due = typed.due.parse::<NaiveDate>().ok();
     let bad = [!fits(&typed.title, MAX_TITLE), !fits(&typed.subject, MAX_SUBJECT), due.is_none()];
     let Some(due) = due.filter(|_| bad == [false; 3]) else {
-        return respond(&req, &auth, group, &HashMap::new(), Some((typed, bad))).await;
+        return respond(&req, &auth, group, &auth.filters, Some((typed, bad))).await;
     };
     progress::create(&req, uuid_v7((config.now_ms)()), group, &typed.title, &typed.subject, due).await.map_err(|e| auth.internal(e))?;
     let to = format!("{}?saved=1", base_of(&req, group));
