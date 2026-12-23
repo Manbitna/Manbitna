@@ -175,8 +175,8 @@ pub const TOOLS: &[ToolDef] = &[
         "guardians_list",
         "/guardians",
         [],
-        ["q", "cursor", "limit"],
-        "List or search guardians in the active school."
+        ["q", "view", "sort", "cursor", "limit"],
+        "List or search guardians in the active school. `view` is all or unverified (number not verified); `sort` is name or -name. Answers the count of each view and the total."
     ),
     read_tool!(
         "guardians_get",
@@ -363,8 +363,8 @@ pub const TOOLS: &[ToolDef] = &[
         "staff_list",
         "/staff",
         [],
-        ["q", "kind", "status", "cursor", "limit"],
-        "List or search teachers and employees in the school staff directory."
+        ["q", "kind", "status", "directory", "view", "sort", "cursor", "limit"],
+        "List or search teachers and employees in the school staff directory. `directory` is teachers or employees; `view` is current, ending (contract ending soon) or ended; `sort` is name or -name. Answers the count of each view and the total."
     ),
     read_tool!(
         "staff_get",

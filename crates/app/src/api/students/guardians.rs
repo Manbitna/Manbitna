@@ -24,12 +24,14 @@ use crate::api::{read_json, reply};
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{may, translator_for_actor};
-use crate::students::{Code, GuardianPage, guardian_directory};
+use crate::students::Code;
+use crate::web::students::guardians::{every_guardian, unverified};
 
 pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/guardians";
     Router::new()
         .route(base, get(list))
+        .route(&format!("{base}/print"), axum::routing::post(print))
         .route(&format!("{base}/{{guardianId}}"), get(read).patch(patch))
         .route(&format!("{base}/{{guardianId}}/number"), axum::routing::post(number))
         .route(&format!("{base}/{{guardianId}}/verify"), axum::routing::post(verify))
@@ -62,21 +64,44 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         p.errors.insert(field.to_string(), tr.t("validation-choice-invalid"));
         p
     };
-    let cursor = match query.get("cursor").filter(|c| !c.is_empty()) {
-        Some(c) => Some(db::search::Cursor::decode(c).ok_or_else(|| bad("cursor"))?),
-        None => None,
+    let offset = match query.get("cursor").filter(|c| !c.is_empty()) {
+        Some(c) => c.strip_prefix("o:").and_then(|n| n.parse::<usize>().ok()).ok_or_else(|| bad("cursor"))?,
+        None => 0,
     };
-    let limit = limit_of(&query).ok_or_else(|| bad("limit"))?;
+    let limit = db::search::page_size(limit_of(&query).ok_or_else(|| bad("limit"))?) as usize;
     let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
-    let Some(GuardianPage { hits, next, contact }) = guardian_directory(&req, &q, cursor.as_ref(), limit).await.map_err(|e| auth.internal(e))? else {
+    let Some((hits, contact)) = every_guardian(&req, &q).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::Forbidden));
     };
+    // As on the web: the number's state is contact data, so without the grant there is one view.
+    let mut shown: Vec<_> = hits.iter().filter(|h| !contact || query.get("view").is_none_or(|v| v != "unverified") || unverified(h)).collect();
+    if query.get("sort").is_some_and(|s| s == "-name") {
+        shown.reverse();
+    }
+    let mut views = vec![json!({ "key": "all", "count": hits.len() })];
+    if contact {
+        views.push(json!({ "key": "unverified", "count": hits.iter().filter(|h| unverified(h)).count() }));
+    }
     let region = req.actor.school.phone_region.as_str();
     let body = json!({
-        "items": hits.iter().map(|h| hit_json(h, contact, region)).collect::<Vec<_>>(),
-        "next_cursor": next.map(|n| n.encode()),
+        "items": shown.iter().skip(offset).take(limit).map(|h| hit_json(h, contact, region)).collect::<Vec<_>>(),
+        "next_cursor": (offset + limit < shown.len()).then(|| format!("o:{}", offset + limit)),
+        "views": views,
+        "total": shown.len(),
     });
     Ok(reply(StatusCode::OK, &body))
+}
+
+/// `POST /guardians/print` (046 FR-023): the selected guardians, or every result of the state.
+async fn print(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let body: crate::web::list::ApiPrint = read_json(&headers, &body)?;
+    crate::web::students::guardians::print_form(auth, &db, &services, &body.form(&[])).await
 }
 
 // ---------------------------------------------------------------------------------------------

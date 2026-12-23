@@ -311,7 +311,7 @@ fn def() -> ListDef<'static> {
 }
 
 /// The list's state from its address or its print form. A value the list does not know is dropped.
-fn state_of<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
+pub(crate) fn state_of<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
     let mut state = ListState::parse(def(), pairs);
     if StaffKind::parse(state.filter("kind")).is_none() {
         state.drop_filter("kind");
