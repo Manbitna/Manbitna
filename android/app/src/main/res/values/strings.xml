@@ -4452,4 +4452,10 @@
     <string name="absence_view_past">Past</string>
     <string name="absence_search">Search the teacher</string>
     <string name="absence_action_open">Open the absence</string>
+    <string name="presence_view_no_answer">No answer</string>
+    <string name="presence_view_answered">Answered</string>
+    <string name="presence_view_coming">Coming</string>
+    <string name="presence_search">Search the pupil or guardian</string>
+    <string name="presence_remind">Remind</string>
+    <string name="presence_open">Open the request</string>
 </resources>

@@ -1697,8 +1697,8 @@ pub const TOOLS: &[ToolDef] = &[
         "presence_list",
         "/presence-requests",
         [],
-        ["state"],
-        "List presence requests (state open or closed), one row per pupil, sorted by what needs action. Urgent requests carry no reason."
+        ["state", "view", "q", "sort", "date", "group"],
+        "List presence requests (state open or closed), one row per pupil, sorted by what needs action. Urgent requests carry no reason. With view (noanswer, answered, closed), the count of every view too."
     ),
     read_tool!(
         "presence_get",

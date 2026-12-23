@@ -4560,4 +4560,10 @@
     <string name="absence_view_past">السابقة</string>
     <string name="absence_search">ابحث عن أستاذ</string>
     <string name="absence_action_open">افتح الغياب</string>
+    <string name="presence_view_no_answer">دون رد</string>
+    <string name="presence_view_answered">تم الرد</string>
+    <string name="presence_view_coming">قادمون</string>
+    <string name="presence_search">ابحث عن تلميذ أو ولي</string>
+    <string name="presence_remind">تذكير</string>
+    <string name="presence_open">افتح الطلب</string>
 </resources>

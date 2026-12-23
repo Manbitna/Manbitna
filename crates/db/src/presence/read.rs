@@ -615,3 +615,20 @@ mod tests {
         assert!(RowState::CallMe < RowState::NotReached && RowState::NoAnswer < RowState::Coming);
     }
 }
+
+/// The class of each group request of these ids: `(group request, class, label)` (046 filter).
+pub async fn group_classes(req: &Request<'_>, ids: &[Uuid]) -> Result<Vec<(Uuid, Uuid, String)>> {
+    handler(req)?;
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT g.id, gr.id, gr.label
+             FROM presence_request_groups g
+             JOIN sessions s ON s.school_id = g.school_id AND s.id = g.session_id
+             JOIN groups gr ON gr.school_id = s.school_id AND gr.id = s.group_id
+             WHERE g.school_id = app.current_school_id() AND g.id = ANY ($1)",
+            &[(&ids, Type::UUID_ARRAY)],
+        )
+        .await?;
+    Ok(rows.iter().map(|r| (r.get(0), r.get(1), r.get(2))).collect())
+}

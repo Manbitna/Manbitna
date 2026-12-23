@@ -35,6 +35,9 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/students/{{studentId}}/presence-requests/recipients"), get(recipients))
         .route(&format!("{m}/sessions/{{sessionId}}/presence-group-preview"), get(group_preview))
         .route(&format!("{m}/presence-requests"), get(list))
+        .route(&format!("{m}/presence-requests/print"), post(print_list))
+        .route(&format!("{m}/presence-request-groups/{{groupId}}/rows"), get(group_rows))
+        .route(&format!("{m}/presence-request-groups/{{groupId}}/rows/print"), post(print_group_rows))
         .route(&format!("{m}/presence-request-groups/{{groupId}}"), get(group))
         .route(&format!("{m}/presence-requests/{{requestId}}"), get(detail))
         .route(&format!("{m}/presence-requests/{{requestId}}/answers"), post(answer))
@@ -308,6 +311,19 @@ async fn list(
     Extension(db): Extension<Db>,
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
+    if q.contains_key("view") {
+        use crate::web::presence::lists;
+        let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+        let req = auth.begin(&mut conn).await?;
+        let tr = translator_for_actor(&req.actor);
+        let fmt = SchoolFormat::new(&req.actor.school, tr);
+        let state = crate::data_view::ListState::parse(lists::LIST, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        let now = now(&config);
+        let (items, rows) = lists::list_load(&req, tr, now).await.map_err(|r| problem(&auth, r))?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        let body = crate::queue::answer(&state, &lists::list_spec(tr, String::new()), &items, &q, |id| rows.iter().find(|s| s.request.id == id).map(|s| words::row_json(tr, &fmt, s, now)));
+        return Ok(reply(StatusCode::OK, &body));
+    }
     let open = match q.get("state").map(String::as_str) {
         None | Some("open") => true,
         Some("closed") => false,
@@ -321,6 +337,30 @@ async fn list(
     req.commit().await.map_err(|e| auth.internal(e))?;
     let now = now(&config);
     Ok(reply(StatusCode::OK, &json!({"rows": rows.iter().map(|s| words::row_json(tr, &fmt, s, now)).collect::<Vec<_>>()})))
+}
+
+async fn group_rows(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    use crate::web::presence::lists;
+    let id = param(&p, "groupId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let tr = translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let g = presence::group(&req, id).await.map_err(|r| problem(&auth, r))?;
+    let state = crate::data_view::ListState::parse(lists::GROUP, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let now = now(&config);
+    let items = lists::group_items(&req, tr, &g.rows, now);
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let body = crate::queue::answer(&state, &lists::group_spec(tr, String::new()), &items, &q, |id| g.rows.iter().find(|s| s.request.id == id).map(|s| words::row_json(tr, &fmt, s, now)));
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn print_list(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: axum::body::Bytes) -> Result<Response, Problem> {
+    crate::web::presence::print_list(auth, &config, &db, &services, &crate::queue::print_form(&body)).await
+}
+
+async fn print_group_rows(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(p): Path<HashMap<String, String>>, body: axum::body::Bytes) -> Result<Response, Problem> {
+    crate::web::presence::print_group_rows(auth, &config, &db, &services, &p, &crate::queue::print_form(&body)).await
 }
 
 async fn group(

@@ -259,3 +259,38 @@ async fn the_cover_lists_count_filter_and_print_only_what_the_desk_may_see() {
     assert_eq!(site.web(Who::NourDirector, Method::GET, &format!("/s/nour/director/absences/{absence}"), None).await.status, StatusCode::NOT_FOUND);
     assert_eq!(post(&site, Who::NourDirector, &format!("/s/nour/director/absences/{absence}/print"), "all=1").await.status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn presence_requests_count_filter_and_print_only_for_those_who_handle_them() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    access_tests::inbox::verify_sidr_guardians(&site.db).await;
+    let sent = site
+        .api(
+            Who::Director,
+            Method::POST,
+            &format!("/students/{}/presence-requests", seed::students::ids::STUDENT_AMINE),
+            Some(json!({ "urgency": "urgent", "reason": "medicalEmergency", "recipientGuardianIds": [seed::students::ids::GUARDIAN_FATIMA] })),
+        )
+        .await;
+    assert!(sent.status.is_success(), "{} {}", sent.status, sent.body);
+    let list = site.api(Who::Director, Method::GET, "/presence-requests?view=noanswer", None).await.json();
+    assert_eq!(list["total"], 1, "{list}");
+    let request = list["items"][0]["requestId"].as_str().unwrap().to_string();
+    let base = "/s/sidr/director/presence";
+    let page = site.web(Who::Director, Method::GET, base, None).await;
+    assert!(table(&page.body).contains(&request), "{}", page.body);
+    let past = site.web(Who::Director, Method::GET, &format!("{base}?state=closed"), None).await;
+    assert!(!table(&past.body).contains(&request), "an old address opens the past view");
+    let one = post(&site, Who::Director, &format!("{base}/print"), &format!("view=noanswer&id={request}")).await;
+    assert_eq!(printed(&one).matches("<tr").count(), 1, "{}", one.body);
+    let entry = audit_of_print(&site).await;
+    assert!(entry.contains("presence") && !entry.contains(&request), "{entry}");
+
+    assert_eq!(site.web(Who::Amina, Method::GET, "/s/sidr/teacher/presence", None).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(post(&site, Who::Amina, "/s/sidr/teacher/presence/print", "all=1").await.status, StatusCode::NOT_FOUND);
+    assert!(!site.api(Who::Amina, Method::GET, "/presence-requests?view=noanswer", None).await.status.is_success());
+    let theirs = site.api(Who::NourDirector, Method::GET, "/presence-requests?view=noanswer", None).await;
+    assert!(!theirs.body.contains(&request), "{}", theirs.body);
+    let forged = post(&site, Who::NourDirector, "/s/nour/director/presence/print", &format!("view=noanswer&id={request}")).await;
+    assert_eq!(printed(&forged).matches("<td").count(), 0, "{}", forged.body);
+}
