@@ -190,6 +190,7 @@ struct MbDataView<Header: View>: View {
     var onDraftChange: (MbDataViewState) -> Void = { _ in }
     /// The one line of totals of a money list, above the footer (046 FR-003).
     var totals: String?
+    var cut = false
     let onPrint: () -> Void
     /// Scrolls above the card: a money total line.
     @ViewBuilder var header: () -> Header
@@ -472,7 +473,7 @@ struct MbDataView<Header: View>: View {
 
     private var footer: some View {
         MbDataFooter(
-            shown: rows.count, total: total, more: rows.count < total, loadingMore: loadingMore, onLoadMore: onLoadMore
+            shown: rows.count, total: total, more: rows.count < total, loadingMore: loadingMore, cut: cut, onLoadMore: onLoadMore
         )
     }
 
@@ -512,6 +513,8 @@ struct MbDataFooter: View {
     let total: Int
     let more: Bool
     var loadingMore = false
+    /// `total` is a lower bound: the list stopped at its row limit.
+    var cut = false
     let onLoadMore: () -> Void
 
     @Environment(\.mbTheme) private var theme
@@ -520,7 +523,7 @@ struct MbDataFooter: View {
 
     var body: some View {
         HStack {
-            Text(verbatim: l10n.t("mobile-data-view-count", digits.format(shown), digits.format(total)))
+            Text(verbatim: l10n.t("mobile-data-view-count", digits.format(shown), digits.format(total) + (cut ? "+" : "")))
                 .mbText(theme.type.small)
                 .monospacedDigit()
                 .foregroundStyle(theme.colors.fg2)

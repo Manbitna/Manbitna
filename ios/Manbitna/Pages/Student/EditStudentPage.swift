@@ -139,6 +139,7 @@ struct DuplicatesPage: View {
     @State private var pairs: [StudentSchemas.DuplicatePair] = []
     @State private var nextCursor: String?
     @State private var total = 0
+    @State private var cut = false
     @State private var loading = false
     @State private var loaded = false
     @State private var failure: StudentFailure?
@@ -164,7 +165,7 @@ struct DuplicatesPage: View {
                 if !pairs.isEmpty {
                     // The school counts up to 100, so the next page decides whether there is more.
                     MbDataFooter(
-                        shown: pairs.count, total: max(total, pairs.count), more: nextCursor != nil, loadingMore: loading
+                        shown: pairs.count, total: max(total, pairs.count), more: nextCursor != nil, loadingMore: loading, cut: cut
                     ) { Task { await load(cursor: nextCursor) } }
                 }
             }
@@ -219,6 +220,7 @@ struct DuplicatesPage: View {
             pairs = cursor == nil ? result.items : pairs + result.items
             nextCursor = result.nextCursor
             total = result.total ?? 0
+            cut = result.truncated == true
             loaded = true
         } catch {
             if !error.cancelled { failure = error }

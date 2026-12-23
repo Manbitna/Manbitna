@@ -37,7 +37,7 @@ struct TuitionFollowUpList: View {
                 let payer = item.payerId
                 return (item.id, MbDataRow(
                     id: item.id, title: item.studentName,
-                    second: [item.payerName, words.day(item.nextDueOn), words.amount(item.outstanding)]
+                    second: [words.amount(item.outstanding), words.day(item.nextDueOn), item.payerName]
                         .compactMap { $0 }.joined(separator: " · "),
                     chip: MbDataChip(kind: TuitionFormat.statusKind(item.status), label: words.status(item.status)),
                     button: payer.flatMap { payer in

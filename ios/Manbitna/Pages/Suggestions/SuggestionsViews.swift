@@ -90,7 +90,7 @@ struct SuggestionsView: View {
                 let moment = suggestionMoment(item.sentAt, app: app, l10n: l10n, digits: digits)
                 return (item.id, MbDataRow(
                     id: item.id, title: isolate(item.text),
-                    second: [item.authorName.map(isolate), moment].compactMap { $0 }.joined(separator: " · "),
+                    second: [moment, item.authorName.map(isolate)].compactMap { $0 }.joined(separator: " · "),
                     chip: item.unseen
                         ? MbDataChip(kind: .late, label: l10n.t("suggestions-unseen"))
                         : MbDataChip(kind: .neutral, label: l10n.t("suggestions-state-\(item.state.rawValue)")),

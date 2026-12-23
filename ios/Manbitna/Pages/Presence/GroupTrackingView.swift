@@ -40,7 +40,7 @@ struct GroupTrackingView: View {
                 let remindable = !item.answered && item.state == "noAnswer"
                 return (id, MbDataRow(
                     id: id, title: item.studentName,
-                    second: [item.firstGuardian, item.sinceLabel]
+                    second: [item.sinceLabel, item.firstGuardian]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
                     chip: MbDataChip(kind: Self.kind(item.state), label: item.answerLabel ?? item.stateLabel),
                     button: remindable ? MbDataAction(label: l10n.t("presence-remind"), icon: "bell") {

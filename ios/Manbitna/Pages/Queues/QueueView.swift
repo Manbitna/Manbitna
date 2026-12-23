@@ -57,6 +57,8 @@ struct QueuePage<Item: Decodable & Sendable>: Decodable, Sendable {
     var items: [Item]
     var views: [Count]?
     var total: Int?
+    /// The list stopped at its row limit: `total` reads «200+».
+    var truncated: Bool?
     var next_cursor: String?
     var filters: [Filter]?
     /// The cover desk's day.
@@ -132,6 +134,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
             totals: page?.totals.flatMap { totals in
                 totals.isEmpty ? nil : totals.map { "\($0.label) \(mbLtr($0.text))" }.joined(separator: " · ")
             },
+            cut: page?.truncated == true,
             onPrint: {
                 run {
                     let pdf = try await source.post(printPath ?? "\(path)/print", json: queueSelection(state, firstView: first))
