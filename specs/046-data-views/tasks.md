@@ -34,7 +34,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 - [x] T014 [US1] Late registers with remind and bulk remind; it stops being a section tab and becomes a view (FR-008, FR-025)
 - [x] T015 [US1] Cover desk, Teacher absences, Sessions hit by an absence
 - [x] T016 [US1] Absent pupils, Register release
-- [ ] T017 [US1] Presence requests, Group presence request
+- [x] T017 [US1] Presence requests, Group presence request
 - [ ] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
 - [ ] T019 [US2] Fee follow-up with its total
 - [ ] T020 [US1] Suggestions, Import rows, Possible duplicates (views, bar and footer only)
@@ -128,3 +128,5 @@ Queues (Phase 3):
   Register release has no views; release stays one register at a time.
 - Cover desk on the web and phones shows one day. A desk that opens on a date keeps it as a filter.
 - Phones: a row refused by the server (confirm) shows the list's failed state, not the reason.
+- Presence: the phones have no office presence-requests list page, so only the group request is a data view there.
+- Presence: the class filter reads group requests; a single-pupil request has no class.

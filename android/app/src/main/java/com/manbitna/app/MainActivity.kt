@@ -885,7 +885,7 @@ private fun SignedInSchool(
                             )
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
                             SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose ->
-                                com.manbitna.app.presence.PresenceDestination(route, clients.presence, access.office, zone, open, replace, modifier)
+                                com.manbitna.app.presence.PresenceDestination(route, clients.presence, clients.attendance, access.office, zone, open, replace, modifier)
                             SchoolPage.SessionCancellation -> {
                                 val vm = com.manbitna.app.home.rememberScreenDraft("session-cancellation") {
                                     com.manbitna.app.sessioncancel.SessionCancelViewModel(clients.sessionCancel, route.requiredId, access.office)

@@ -42,4 +42,18 @@ class PresenceSnapshotTest {
     @Test fun trackingScreen() = snap("presence_tracking_390_ar_light") {
         OfficeTrackingContent(OfficeTrackingViewModel(api, "r1"), officeDetail(), zone, onOpenGroup = {})
     }
+
+    @Test fun groupScreen() = snap("presence_group_390_ar_light") {
+        GroupTrackingContent(
+            PresenceGroup(
+                "g1", "الأولى أ · 08:00", "مكتب الإدارة", PresenceCounts(1, 0, 0, 1, 0, 0, 1, 2), "ردود الأولياء 1/2", null, emptyList(),
+            ),
+            api, com.manbitna.app.api.FakeAttendanceApi(), onOpenRequest = {},
+            preview = org.json.JSONObject(
+                """{"items":[{"requestId":"r1","studentName":"آدم منصور","firstGuardian":"لينا منصور","sinceLabel":"14 دقيقة","state":"noAnswer","stateLabel":"لا رد","answerLabel":null,"answered":false},
+                {"requestId":"r2","studentName":"مريم أمين","firstGuardian":"زكرياء أمين","sinceLabel":"14 دقيقة","state":"coming","stateLabel":"قادم","answerLabel":"سيأتي","answered":true}],
+                "views":[{"key":"noanswer","count":1},{"key":"coming","count":1},{"key":"all","count":2}],"total":2,"next_cursor":null}""",
+            ),
+        )
+    }
 }
