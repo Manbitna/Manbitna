@@ -518,5 +518,5 @@ pub async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services)
         .find(|(k, _)| k == "directory")
         .map_or(Some(db::staff::Directory::Teachers), |(_, v)| db::staff::Directory::parse(&v))
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-    crate::web::office::staff::print_directory(auth, &db, &services, directory, query.as_bytes()).await
+    crate::web::office::staff::print_directory(auth, &db, &services, directory, &crate::forms::Form::parse(query.as_bytes()), true).await
 }

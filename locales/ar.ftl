@@ -5081,3 +5081,16 @@ students-filter-guardian-unverified = وليّ أمر غير متحقق منه
 students-action-presence = طلب حضور وليّ الأمر
 students-action-message = مراسلة وليّ الأمر
 students-action-call = اتصال بوليّ الأمر
+
+## 046 directories-school
+staff-view-current = الحاليون
+staff-view-ending = عقود تنتهي قريبًا
+staff-view-ended = انتهت
+staff-action-timetable = الجدول الأسبوعي
+staff-empty = لا أحد في هذه القائمة
+guardians-view-all = الكل
+guardians-view-unverified = رقم غير مؤكَّد
+guardians-col-children = الأبناء
+guardians-col-identity = الهوية
+guardians-col-number = الهاتف
+guardians-action-verify = تأكيد الرقم

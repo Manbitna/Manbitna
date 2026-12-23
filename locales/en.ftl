@@ -4957,3 +4957,16 @@ students-filter-guardian-unverified = Guardian not verified
 students-action-presence = Ask the guardian to come
 students-action-message = Message the guardian
 students-action-call = Call the guardian
+
+## 046 directories-school
+staff-view-current = Current
+staff-view-ending = Contract ending
+staff-view-ended = Ended
+staff-action-timetable = Weekly timetable
+staff-empty = No one in this list
+guardians-view-all = All
+guardians-view-unverified = Number not verified
+guardians-col-children = Children
+guardians-col-identity = Identity
+guardians-col-number = Phone
+guardians-action-verify = Verify the number

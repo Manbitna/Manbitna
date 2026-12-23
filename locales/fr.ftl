@@ -4957,3 +4957,16 @@ students-filter-guardian-unverified = Responsable non vérifié
 students-action-presence = Demander la venue du responsable
 students-action-message = Écrire au responsable
 students-action-call = Appeler le responsable
+
+## 046 directories-school
+staff-view-current = En poste
+staff-view-ending = Contrat bientôt terminé
+staff-view-ended = Terminés
+staff-action-timetable = Emploi du temps
+staff-empty = Personne dans cette liste
+guardians-view-all = Tous
+guardians-view-unverified = Numéro non vérifié
+guardians-col-children = Enfants
+guardians-col-identity = Identité
+guardians-col-number = Téléphone
+guardians-action-verify = Vérifier le numéro
