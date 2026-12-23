@@ -1,0 +1,14 @@
+{# What a dated session's own page offers (038 FR-052, FR-057, FR-059): cancel, call the guardians, restore,
+   and why it cannot be cancelled. `a` is a web::session_cancel::SessionActions. #}
+{% import "components/feedback.html" as fb %}
+{% macro buttons(a, tr) %}
+{% if !a.call_href.is_empty() %}<a class="btn" data-variant="primary" href="{{ a.call_href }}" data-testid="session-call-guardians"><span class="btn-label">{{ tr.t("session-cancel-call") }}</span></a>{% endif %}
+{% if !a.answers_href.is_empty() %}<a class="btn" data-variant="primary" href="{{ a.answers_href }}" data-testid="session-call-answers"><span class="btn-label">{{ tr.t("presence-app-tracking-title") }}</span></a>{% endif %}
+{% if !a.cancel_href.is_empty() %}<a class="btn" data-variant="danger" href="{{ a.cancel_href }}" data-testid="session-cancel-link"><span class="btn-label">{{ tr.t("session-cancel-action") }}</span></a>{% endif %}
+{% endmacro %}
+{% macro notes(a, tr) %}
+{% if !a.request_href.is_empty() %}{{ fb::banner("warning", tr.t("session-restore-open-request"), tr.t("session-restore-open-request-action"), a.request_href) }}{% endif %}
+{% if !a.absence_href.is_empty() %}<p><a class="link" href="{{ a.absence_href }}" data-testid="session-record-absence">{{ tr.t("session-cancel-record-absence") }}</a></p>{% endif %}
+{% if !a.why_not.is_empty() %}<p class="t-small" data-testid="session-cancel-why-not">{{ a.why_not }}</p>{% endif %}
+{% if !a.restore_action.is_empty() %}<form method="post" action="{{ a.restore_action }}" class="stack"><p class="t-small">{{ tr.t("session-restore-body") }}</p><p><button class="btn" data-variant="secondary" type="submit" data-testid="session-restore">{{ tr.t("session-restore-action") }}</button></p></form>{% endif %}
+{% endmacro %}

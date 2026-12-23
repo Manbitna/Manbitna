@@ -28,6 +28,7 @@ pub mod policy;
 pub mod ports;
 pub mod progress;
 pub mod roles;
+pub mod session_cancel;
 pub mod staff;
 pub mod settings;
 pub mod students;

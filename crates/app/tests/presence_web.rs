@@ -180,7 +180,7 @@ async fn group_tracking_print_and_today_strip() {
     let (sidr, _) = access_tests::timetable::seed_both_schools(&db.owner).await;
     let mut conn = db.app().await;
     let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let sent = db::presence::group_send(&req, sidr.session, None, "طلب حضور عاجل", access_tests::new_id())
+    let sent = db::presence::group_send(&req, sidr.session, domain::presence::Reason::TeacherAbsent, None, "طلب حضور عاجل", access_tests::new_id())
         .await
         .unwrap()
         .expect("the test group has a pupil");
@@ -317,7 +317,7 @@ async fn call_list_co_guardians_meeting_slots_close_and_cancel_on_the_web() {
     assert_eq!(state, "closed");
 }
 
-/// FR-009 to FR-011, FR-005: the cover cancel confirmation offers the group request to a request handler
+/// FR-009 to FR-011, FR-005, FR-047: the direction cancels on the one confirmation, which offers the group request to a request handler
 /// (counts and preview with «مكتب الإدارة»), not to a cover coordinator.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cover_cancel_confirmation_offers_the_group_request_to_handlers_only() {
@@ -326,15 +326,50 @@ async fn cover_cancel_confirmation_offers_the_group_request_to_handlers_only() {
         return;
     };
     let (sidr, _) = attendance::seed_both_schools(&db.owner).await;
+    // FR-053: calling is ticked within the hour. At noon in a school's zone the lesson starts in 30 minutes, the
+    // pupils' only one that day, whatever the hour the test runs at.
+    let hour: i32 = db.owner.query_one("SELECT extract(hour FROM now() AT TIME ZONE 'UTC')::int4", &[]).await.unwrap().get(0);
+    let zone = match 12 - hour {
+        0 => "Etc/GMT".to_string(),
+        ahead if ahead > 0 => format!("Etc/GMT-{ahead}"),
+        behind => format!("Etc/GMT+{}", -behind),
+    };
+    db.owner.execute("UPDATE schools SET timezone = $1", &[&zone]).await.unwrap();
+    db.owner
+        .execute(
+            "UPDATE sessions SET status = 'cancelled', cancel_reason = 'office' WHERE id <> $1 AND status IN ('scheduled', 'changed')",
+            &[&sidr.rows.session],
+        )
+        .await
+        .unwrap();
+    db.owner
+        .execute(
+            "UPDATE sessions SET session_date = (now() AT TIME ZONE $2)::date, start_time = (now() AT TIME ZONE $2)::time + interval '30 minutes', \
+                    end_time = (now() AT TIME ZONE $2)::time + interval '90 minutes' WHERE id = $1",
+            &[&sidr.rows.session, &zone],
+        )
+        .await
+        .unwrap();
     let db = Arc::new(db);
     let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
     let path = format!("/s/sidr/{{role}}/cover/sessions/{}", sidr.rows.session);
     let body = format!("absence_id={}&kind=cancelled&note=x", sidr.absence);
     let director = session(&db, Who::Director.membership()).await;
-    let (st, page) = post_page(&router, &path.replace("{role}", "director"), &director, &body).await;
+    let (st, _) = post_page(&router, &path.replace("{role}", "director"), &director, &body).await;
+    assert_eq!(st, StatusCode::SEE_OTHER, "the cover desk opens the shared confirmation");
+    let (st, page) = get(&router, &format!("/s/sidr/director/sessions/{}/cancel", sidr.rows.session), &director).await;
     assert_eq!(st, StatusCode::OK, "{page}");
     assert!(page.contains("presence-cover-option") && page.contains("name=\"ask_guardians\" value=\"1\" checked"));
     assert!(page.contains("مكتب الإدارة"), "default waiting place in the preview");
+    // Confirming with the call opens the guardians' answers, and the session's page keeps the way back to them.
+    let value = |name: &str| page.split_once(&format!("name=\"{name}\" value=\"")).and_then(|(_, r)| r.split_once('"')).expect(name).0.to_string();
+    let form = format!("cancellation_id={}&revision={}&reason=school_circumstance&ask_guardians=1&notify=1", value("cancellation_id"), value("revision"));
+    let session_path = format!("/s/sidr/director/sessions/{}", sidr.rows.session);
+    let (st, to) = post(&router, &format!("{session_path}/cancel"), &director, &form).await;
+    assert_eq!(st, StatusCode::SEE_OTHER, "{to}");
+    assert!(to.contains("/s/sidr/director/presence/groups/"), "{to}");
+    let (_, own) = get(&router, &format!("{session_path}/register"), &director).await;
+    assert!(own.contains("session-call-answers") && own.contains(&to), "{own}");
     let coordinator = session(&db, Who::Coordinator.membership()).await;
     let (_, page) = post_page(&router, &path.replace("{role}", "teacher"), &coordinator, &body).await;
     assert!(!page.contains("presence-cover-option"), "coordinator gets no option");

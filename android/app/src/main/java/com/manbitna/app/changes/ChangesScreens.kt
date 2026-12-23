@@ -56,6 +56,7 @@ fun ChangesScreen(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     initialSessionId: String? = null,
+    onCancelSession: ((String) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -185,6 +186,7 @@ fun ChangesScreen(
             groups = groups,
             teachers = teachers,
             rooms = rooms,
+            onCancelSession = onCancelSession,
             onDismiss = { sheetOpen = false },
         )
     }
@@ -197,6 +199,7 @@ private fun ChangeDraftSheet(
     groups: List<GroupRef>,
     teachers: List<NamedRef>,
     rooms: List<NamedRef>,
+    onCancelSession: ((String) -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val space = LocalMbSpacing.current
@@ -210,7 +213,7 @@ private fun ChangeDraftSheet(
     var groupId by rememberSaveable(session?.id) { mutableStateOf(session?.group?.id ?: groups.firstOrNull()?.id.orEmpty()) }
     var sessionDate by rememberSaveable(session?.id) { mutableStateOf(session?.sessionDate.orEmpty()) }
 
-    val availableKinds = if (session == null) listOf("add") else listOf("room", "time", "teacher", "cancel", "restore")
+    val availableKinds = if (session == null) listOf("add") else listOf("room", "time", "teacher")
 
     MbBottomSheet(
         onDismiss = onDismiss,
@@ -284,6 +287,10 @@ private fun ChangeDraftSheet(
                 enabled = vm.isReasonValid(reason),
                 loading = vm.loading,
             )
+            // 038 FR-047: cancelling has its own confirmation, applied at once.
+            if (session != null && onCancelSession != null) {
+                MbButton(stringResource(R.string.session_cancel_action), { onDismiss(); onCancelSession(session.id) }, variant = MbButtonVariant.Danger)
+            }
         }
     }
 }

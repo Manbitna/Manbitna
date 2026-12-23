@@ -9,6 +9,7 @@ enum PresenceCards {
         "presence_escalated": "phone",
         "presence_urgent": "triangle-alert",
         "presence_follow_up": "calendar",
+        "session_cancelled_by_teacher": "triangle-alert",
     ]
 
     /// `presence_call` opens the tracking page, whose guardian rows hold the call buttons. `presence_request` is the
@@ -17,6 +18,9 @@ enum PresenceCards {
         "presence_request": { id in id.map { SchoolRoute(.PresenceRequest, id: $0) } },
         "presence_tracking": { id in id.map { SchoolRoute(.PresenceRequest, id: $0) } },
         "presence_call": { id in id.map { SchoolRoute(.PresenceRequest, id: $0) } },
+        // FR-058: a lesson its teacher cancelled (the card), and the staff alert of a cancelled or restored lesson.
+        "session_cancellation": { id in id.map { SchoolRoute(.SessionCancellation, id: $0) } },
+        "session": { id in id.map { SchoolRoute(.SessionCancellation, id: $0) } },
         "presence_group": { id in id.map { SchoolRoute(.PresenceGroup, id: $0) } },
     ]
 }

@@ -115,7 +115,6 @@ import Testing
             return detailResult
         }
         func edit(id: String, _ input: Extra.Input) async throws(APIError) -> Extra.Session { throw .transport(.offline) }
-        func cancel(id: String, reason: String?) async throws(APIError) -> Extra.Session { throw .transport(.offline) }
         func markSeen(id: String) async throws(APIError) {}
         func markAllSeen() async throws(APIError) {}
         func types(all: Bool) async throws(APIError) -> [Extra.SessionType] { [Extra.SessionType(id: "ty-1", label: "حصة تعويضية", active: true)] }

@@ -52,6 +52,28 @@ SC-006). Android and iOS suites run per their READMEs.
 8. Open the demo mailbox. Expect: every push above is there, none sent externally.
 9. Repeat 1–3 in the second fixture school with an escalation delay of 5 minutes (SC-008).
 
+## Cancelling a session from anywhere (2026-12-22 amendment)
+
+1. As نبيلة حداد, open the week of «الأولى أ», open a session tomorrow, «إلغاء الحصة». Expect: no option to
+   call the guardians, the notice ticked, no reason chosen. Choose «ظرف في المدرسة» and confirm. Expect: the
+   session's page with «ملغاة»; the notice, without the reason, in the demo mailbox.
+2. Do the same from «حصص اليوم», «البحث في الحصص», the published weekly timetable (it asks the date), the
+   session page and Spotlight («إلغاء حصة الأولى أ غدًا»). Expect: the same confirmation, at most two taps to
+   reach it.
+3. Set the clock 25 minutes before a session, then three hours before. Expect: calling the guardians ticked,
+   then unticked. Confirm the first: guardians of included pupils get the request only.
+4. Cancel a session today without calling, open it again, «اطلب حضور الأولياء». Expect: group tracking.
+5. As أمينة بوزيد, cancel a session starting in 30 minutes from «جدولي». Expect: the page says the office will
+   be alerted; the director has an urgent card with «اطلب حضور الأولياء».
+6. As أمينة بوزيد, open the cancel address of a colleague's session and of one that has started. Expect: refused.
+7. As the director, restore the session of step 1. Expect: families told once that it takes place.
+8. Cancel, from the timetable, a session whose teacher has a confirmed absence. Expect: «غياب المعلّم» chosen;
+   the cover desk shows it decided.
+
+```bash
+cargo test -p access-tests --test access -- session_cancel::
+```
+
 ## Manual gates
 
 - G1: Arabic-speaking school user reviews every new string.

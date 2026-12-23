@@ -25,16 +25,18 @@ struct ChangesView: View {
     let to: String
     let initialSessionId: String?
     let monthNames: String?
+    var onCancelSession: ((String) -> Void)?
 
     @State private var target: Target?
     @Environment(\.l10n) private var l10n
 
-    init(model: ChangesModel, from: String, to: String, initialSessionId: String?, monthNames: String?) {
+    init(model: ChangesModel, from: String, to: String, initialSessionId: String?, monthNames: String?, onCancelSession: ((String) -> Void)? = nil) {
         _model = State(initialValue: model)
         self.from = from
         self.to = to
         self.initialSessionId = initialSessionId
         self.monthNames = monthNames
+        self.onCancelSession = onCancelSession
     }
 
     var body: some View {
@@ -54,6 +56,15 @@ struct ChangesView: View {
             ) {
                 ChangeDraftSheet(model: model, session: session, format: format) { target = nil }
                     .id(session?.id ?? "new")
+                // 038 FR-047: cancelling has its own confirmation, applied at once.
+                if let session, let onCancelSession {
+                    MbButton(l10n.t("session-cancel-action"), variant: .danger, size: .wide) {
+                        target = nil
+                        onCancelSession(session.id)
+                    }
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.bottom, Tokens.Space.s4)
+                }
             }
         }
     }
@@ -186,7 +197,7 @@ private struct ChangeDraftSheet: View {
         _date = State(initialValue: session.flatMap { LocalDate(iso: $0.date) })
     }
 
-    private var kinds: [String] { session == nil ? ["add"] : ["room", "time", "teacher", "cancel", "restore"] }
+    private var kinds: [String] { session == nil ? ["add"] : ["room", "time", "teacher"] }
     private var usesRoom: Bool { kind == "room" || kind == "add" }
     private var usesTeacher: Bool { kind == "teacher" || kind == "add" }
     private var usesTime: Bool { kind == "time" || kind == "add" }

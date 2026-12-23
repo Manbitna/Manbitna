@@ -68,6 +68,7 @@ internal fun spotlightRoute(target: Target): SchoolRoute? {
         // A teacher's timetable on a typed date: the week holding it, that day selected (FR-013).
         "staff_member" -> if (date != null) id?.let { SchoolRoute(SchoolPage.SubjectWeek, it, "teacher", date) } else routeFor(target)
         "session_change" -> id?.let { SchoolRoute(SchoolPage.Changes, it, date = date) }
+        "session_cancellation" -> id?.let { SchoolRoute(SchoolPage.SessionCancellation, it, date = date) }
         "cover_options" -> id?.let { session -> target.query["absence"]?.let { SchoolRoute(SchoolPage.CoverOptions, session, it, date) } }
         "report_absence" -> target.query["staff"]?.let { SchoolRoute(SchoolPage.ReportTeacherAbsence, it, date = date, prefill = target.query) }
         "payment_new" -> id?.let { SchoolRoute(SchoolPage.RecordPayment, it, prefill = target.query) }

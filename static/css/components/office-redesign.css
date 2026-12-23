@@ -367,6 +367,14 @@
   gap: var(--mb-space-6);
 }
 
+/* A tablet: the actions stack, so none of them hides behind a sideways scroll. */
+@media (max-width: 75em) {
+  .of-open .td-actions {
+    flex-wrap: wrap;
+    gap: 0 var(--mb-space-3);
+  }
+}
+
 .of-table .of-link,
 .of-open .td-actions > a,
 .of-launch > a {

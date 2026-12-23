@@ -49,7 +49,9 @@ internal fun UpcomingLessonContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenStudent: ((String) -> Unit)? = null,
-    /** 039: «تعديل» and «إلغاء الحصة» of an extra session, drawn under its facts. */
+    /** 038 FR-052: cancel the lesson, or call the guardians and restore it once cancelled; first on the page. */
+    sessionActions: (@Composable (String) -> Unit)? = null,
+    /** 039: «تعديل» of an extra session, drawn under its facts. */
     extraActions: (@Composable (SessionView) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
@@ -87,6 +89,7 @@ internal fun UpcomingLessonContent(
                     extra.note?.takeIf { it.isNotBlank() }?.let { BasicText(it, style = type.small.copy(color = colors.fg)) }
                 }
             }
+            sessionActions?.invoke(s.id)
             if (s.extra && s.status != "cancelled") extraActions?.let { Column(Modifier.padding(horizontal = space.s4)) { it(s) } }
             if (s.status != "cancelled") {
                 MbListCard(Modifier.padding(horizontal = space.s4)) {

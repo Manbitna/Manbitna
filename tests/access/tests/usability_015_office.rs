@@ -27,7 +27,9 @@ fn between<'a>(text: &'a str, start: &str, end: &str) -> Option<&'a str> {
 /// The tabs of the daily operations bar: each address and whether it is the current one. The bar is
 /// the `tabs` container whichever markup its macro uses.
 fn tabs(body: &str) -> Vec<(String, bool)> {
-    let Some(start) = body.find(r#"class="tabs""#) else { return Vec::new() };
+    let Some(start) = body.find(r#"class="tabs""#) else {
+        return Vec::new();
+    };
     let bar = &body[start..];
     let end = ["</nav>", "</div>"].iter().filter_map(|close| bar.find(close)).min().unwrap_or(bar.len());
     bar[..end]
@@ -84,15 +86,10 @@ async fn count(site: &AttendanceSite, sql: &str, params: &[&(dyn db::tokio_postg
 async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinator() {
     // FR-003: Today and Sessions are offered, and open, on all six office attendance pages, and the
     // coordinator keeps the two tabs that are hers.
-    let Some(site) = AttendanceSite::start().await else { return };
-    let pages = [
-        "cover",
-        "registers/outstanding",
-        "attendance/absent",
-        "absences",
-        "registers/release",
-        "admin/attendance-settings",
-    ];
+    let Some(site) = AttendanceSite::start().await else {
+        return;
+    };
+    let pages = ["cover", "registers/outstanding", "attendance/absent", "absences", "registers/release", "admin/attendance-settings"];
     for (who, role) in [(Who::Director, "director"), (Who::DeskAdmin, "administrator")] {
         for page in pages {
             let url = format!("/s/sidr/{role}/{page}");
@@ -133,7 +130,9 @@ async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinat
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_teacher_finds_report_my_absence_on_home_and_my_absences_from_the_week() {
-    let Some(site) = AttendanceSite::start().await else { return };
+    let Some(site) = AttendanceSite::start().await else {
+        return;
+    };
     for who in [Who::Amina, Who::Busy] {
         let home = site.web(who, Method::GET, "/s/sidr/teacher/", None).await;
         assert_eq!(home.status, StatusCode::OK);
@@ -166,7 +165,9 @@ async fn a_teacher_finds_report_my_absence_on_home_and_my_absences_from_the_week
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shortcuts_to_people_and_school_settings_follow_the_destination_permission() {
-    let Some(site) = AttendanceSite::start().await else { return };
+    let Some(site) = AttendanceSite::start().await else {
+        return;
+    };
     let settings = "/s/sidr/administrator/admin/attendance-settings";
     let guardian = format!("/s/sidr/administrator/guardians/{}", st::GUARDIAN_FATIMA);
 
@@ -213,7 +214,9 @@ async fn shortcuts_to_people_and_school_settings_follow_the_destination_permissi
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cover_options_are_a_page_and_a_cancellation_is_confirmed_before_it_is_written() {
-    let Some(site) = AttendanceSite::start().await else { return };
+    let Some(site) = AttendanceSite::start().await else {
+        return;
+    };
     let sunday = next_sunday(school_today(&site).await + Duration::days(7));
     let (first, second) = site.seed_amina_sessions(sunday).await;
     let absence = report(&site, sunday).await;
@@ -247,11 +250,15 @@ async fn cover_options_are_a_page_and_a_cancellation_is_confirmed_before_it_is_w
     let form = |extra: &str| format!("absence_id={absence}&expected_decision_id=&date={sunday}{extra}");
     let decisions = "SELECT count(*) FROM cover_decisions WHERE school_id = $1 AND session_id = $2";
 
-    // Asking to cancel only asks: the class and the time are named and nothing is written.
+    // Asking to cancel only asks: the shared confirmation (038 FR-047) names the class and the time, and
+    // nothing is written.
     let ask = post(&site, Who::Director, &url, &form("&kind=cancelled")).await;
-    assert_eq!(ask.status, StatusCode::OK);
-    assert!(ask.body.contains(r#"data-testid="cover-cancel-confirm""#));
-    assert!(ask.body.contains("الأولى أ") && ask.body.contains("08:00-09:00"), "it names the class and the time");
+    assert_eq!(ask.status, StatusCode::SEE_OTHER, "{}", ask.body);
+    let confirmation = ask.headers["location"].to_str().unwrap().to_string();
+    assert!(confirmation.starts_with(&format!("/s/sidr/director/sessions/{first}/cancel")), "{confirmation}");
+    let ask = site.web(Who::Director, Method::GET, &confirmation, None).await;
+    assert_eq!(ask.status, StatusCode::OK, "{}", ask.body);
+    assert!(ask.body.contains("الأولى أ") && ask.body.contains("08:00"), "it names the class and the time");
     assert_eq!(count(&site, decisions, &[&ids::SIDR, &first]).await, 0, "asking writes nothing");
 
     // Confirming does it, once, and returns to the row.
@@ -297,7 +304,9 @@ async fn cover_options_are_a_page_and_a_cancellation_is_confirmed_before_it_is_w
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn confirming_an_absence_refreshes_its_page_and_a_refusal_is_explained_there() {
-    let Some(site) = AttendanceSite::start().await else { return };
+    let Some(site) = AttendanceSite::start().await else {
+        return;
+    };
     let sunday = next_sunday(school_today(&site).await + Duration::days(7));
     let (first, _) = site.seed_amina_sessions(sunday).await;
     let absence = report(&site, sunday).await;
@@ -335,7 +344,9 @@ async fn confirming_an_absence_refreshes_its_page_and_a_refusal_is_explained_the
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_dial_and_its_chosen_outcome_are_one_attempt_on_a_page_that_reads_like_the_student_record() {
-    let Some(site) = AttendanceSite::start().await else { return };
+    let Some(site) = AttendanceSite::start().await else {
+        return;
+    };
     let today = school_today(&site).await;
     let desk = Who::DeskAdmin;
     let sheet = format!("/s/sidr/administrator/students/{}/contact", st::STUDENT_AMINE);
@@ -447,7 +458,9 @@ async fn a_dial_and_its_chosen_outcome_are_one_attempt_on_a_page_that_reads_like
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_absent_list_links_to_the_call_sheet_page_which_alone_loads_the_call_script() {
     // FR-027: Call is a normal link to a page, and the call script is that page's, not the list's.
-    let Some(site) = AttendanceSite::start().await else { return };
+    let Some(site) = AttendanceSite::start().await else {
+        return;
+    };
     let today = school_today(&site).await;
     let (first, _) = site.seed_amina_sessions(today).await;
     // Amina submits her register: the first pupil absent, the second late, the rest present.

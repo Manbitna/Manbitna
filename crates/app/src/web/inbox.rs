@@ -1194,6 +1194,8 @@ const STAFF_ALERT_ROUTES: &[(&str, fn(&Actor, Uuid) -> String)] = &[
     ("presence_request", |actor, id| school_path(&actor.school.slug, format_args!("/{}/presence/{id}", actor.role.as_str()))),
     // 039 exceptional session
     ("extra_session", crate::web::office::extra_sessions::staff_alert_path),
+    // 038 FR-058: a cancelled or restored session opens its own page.
+    ("session", |actor, id| school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/register", actor.role.as_str()))),
     // 040 behaviour notes: the note's detail page.
     (db::behaviour::alerts::ROUTE, |a: &Actor, id: Uuid| crate::behaviour::web_href(&a.school.slug, a.role, id)),
 ];

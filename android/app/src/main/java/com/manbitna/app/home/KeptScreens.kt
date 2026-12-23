@@ -163,7 +163,7 @@ internal class LoadRun(scope: CoroutineScope) : CoroutineScope by scope {
 internal fun pullable(route: SchoolRoute): Boolean = when (route.page) {
     SchoolPage.Scan, SchoolPage.Register, SchoolPage.Correction, SchoolPage.Enrol, SchoolPage.EditStudent, SchoolPage.Import,
     SchoolPage.RecordPayment, SchoolPage.ReversePayment, SchoolPage.ReportMyAbsence, SchoolPage.ReportTeacherAbsence,
-    SchoolPage.ExtraSessionForm, SchoolPage.PresenceCompose, SchoolPage.Enquiry, SchoolPage.Settings,
+    SchoolPage.ExtraSessionForm, SchoolPage.PresenceCompose, SchoolPage.SessionCancellation, SchoolPage.Enquiry, SchoolPage.Settings,
     SchoolPage.AttendanceSettings, SchoolPage.Conversations, SchoolPage.ConversationDetail -> false
     SchoolPage.Inbox -> route.id != com.manbitna.app.inbox.COMPOSE_ID
     SchoolPage.Account -> route.id in setOf(null, com.manbitna.app.account.AccountPage.DEVICES, com.manbitna.app.account.AccountPage.NOTIFICATIONS)

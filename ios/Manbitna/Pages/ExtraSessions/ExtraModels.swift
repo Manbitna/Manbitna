@@ -166,7 +166,6 @@ protocol ExtraSessionsService: Sendable {
     func detail(id: String) async throws(APIError) -> Extra.Detail
     /// `teacherId` is sent only by the direction.
     func edit(id: String, _ input: Extra.Input) async throws(APIError) -> Extra.Session
-    func cancel(id: String, reason: String?) async throws(APIError) -> Extra.Session
     func markSeen(id: String) async throws(APIError)
     func markAllSeen() async throws(APIError)
     func types(all: Bool) async throws(APIError) -> [Extra.SessionType]

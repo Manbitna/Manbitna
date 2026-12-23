@@ -58,7 +58,9 @@ pub(crate) fn window(query: &HashMap<String, String>, auth: &Auth, tr: i18n::Tra
         domain::calendar::parse_date(query.get(name).map_or("", String::as_str)).map_err(|key| errors.push((name, tr.t(key)))).ok()
     };
     let (from, to) = (date("from"), date("to"));
-    let (Some(from), Some(to)) = (from, to) else { return Err(crate::api::validation(&axum::http::HeaderMap::new(), &errors)) };
+    let (Some(from), Some(to)) = (from, to) else {
+        return Err(crate::api::validation(&axum::http::HeaderMap::new(), &errors));
+    };
     if to <= from || (to - from).num_days() > 31 {
         let mut p = auth.problem(ProblemCode::ValidationFailed);
         p.errors.insert("to".into(), tr.t("schedule-error-window"));
@@ -170,7 +172,11 @@ async fn group_sessions(
     reach_subject(&req, &auth, Subject::Group(group), from, to).await?;
     let filter = Filter { group_id: Some(group), ..Filter::default() };
     let views = reads::office_sessions(&req.tx, from, to, &filter).await.map_err(|e| auth.internal(e))?;
-    let shown: Vec<SessionView> = views.into_iter().filter(|v| !v.is_holiday()).collect();
+    let mut shown: Vec<SessionView> = views.into_iter().filter(|v| !v.is_holiday()).collect();
+    if !req.actor.role.is_office() {
+        // 038 FR-050: the reason stays with the direction and the session's own teacher.
+        shown.iter_mut().for_each(|s| s.cancel_note = None);
+    }
     Ok(reply(StatusCode::OK, &list_json(&shown, crate::page::translator_for_actor(&req.actor))))
 }
 
@@ -208,7 +214,9 @@ async fn student_sessions(
 ) -> Result<Response, Problem> {
     let student = path_id(&params, "studentId", &auth)?;
     begin!(auth, db, conn, req);
-    let Some(reach) = reach_of(req.actor.role) else { return Err(auth.problem(ProblemCode::Forbidden)) };
+    let Some(reach) = reach_of(req.actor.role) else {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    };
     let tr = translator_for_actor(&req.actor);
     let (from, to) = window(&query, &auth, tr)?;
     let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;

@@ -83,7 +83,7 @@ import Testing
         #expect(try routes("spotlight-dated-timetable") == [
             SchoolRoute(.SubjectWeek, id: "5a1c0000-0000-4000-8000-000000000002", relatedId: "student", date: "2026-12-23"),
         ])
-        #expect(try routes("spotlight-lesson-change") == [SchoolRoute(.Changes, id: "5e550000-0000-4000-8000-000000000003", date: "2026-12-23")])
+        #expect(try routes("spotlight-lesson-change") == [SchoolRoute(.SessionCancellation, id: "5e550000-0000-4000-8000-000000000003", date: "2026-12-23")])
         #expect(try routes("spotlight-cover-and-absence") == [
             SchoolRoute(.CoverOptions, id: "5e550000-0000-4000-8000-000000000003", relatedId: "ab5e0000-0000-4000-8000-000000000001", date: "2026-12-23"),
             SchoolRoute(.ReportTeacherAbsence, id: "57af0000-0000-4000-8000-000000000001", date: "2026-12-23", prefill: ["staffName": "أمينة سعدي"]),

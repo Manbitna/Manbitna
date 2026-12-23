@@ -113,3 +113,38 @@ demo session cookie; screens were checked by their markers.
   -only-testing:ManbitnaTests`: 567 tests, 0 failures.
 - Not verified locally: the wasm32 Worker build (this machine's wasm target is broken; the worker crate's
   code, including `events.rs`, compiles natively), real devices (G3), staging budget (G4).
+
+## Phase 10: cancel a session from anywhere (2026-12-23)
+
+Walked in the browser on the demo school, Arabic, at 1024 px, with the confirmation and the session page also
+at 375 px:
+
+- Direction: from «حصص اليوم», a group's week and Spotlight («إلغاء حصة الأولى أ») the confirmation opens in one
+  step; from the general timetable in two (the session's page first). Reason and confirm are two more (SC-009).
+- Confirming without a reason returns the form with the error beside the choices. The typed reason shows only
+  with «سبب آخر».
+- Cancelling with the call opens the guardians' answers (13 pupils); the cancelled session's page keeps a button to
+  them. Restoring says so and warns that the request is still open.
+- A weekly slot of the published timetable asks for the date first.
+- Teacher: the action is on their own coming session; a session with marks says why it cannot be cancelled.
+
+When no pupil needs a request, because each has another session later that day or no guardian to ask, the page
+says so in place of the call option.
+
+Checks:
+
+- Access suite `session_cancel::`: 6 tests. `presence_web`: 4 tests, one of them now following a cancellation with
+  the call to the answers page. Full run of `app`, `access-tests`,
+  `domain`, `db` and `seed`: 1,524 passed, 13 failed. All 13 failed before this phase: 11 in the app
+  integration tests and two in the access suite (`editor_page_javascript…30kb`,
+  `attendance_outstanding…rate_limits_remind`).
+- Android: unit tests, Paparazzi snapshots and `assembleDemo` pass. iPhone: 626 tests pass.
+- `tokens verify` and `parity`, `i18n-export --check`, contract sync and the iPhone source rules pass. CSS is
+  26.9 of 27.0 KB gzip.
+
+Open:
+
+- T095: the quickstart was not walked on an emulator, a simulator or a device.
+- G1 covers the new `session-cancel-*` and `session-restore-*` strings too.
+- SC-010, the trial with five members of staff.
+- The weekly slot is on the web only (FR-052).

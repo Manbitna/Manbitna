@@ -53,6 +53,7 @@ pub mod suggestions;
 pub mod extra_sessions;
 // 038 guardian presence request
 pub mod presence;
+pub mod session_cancel;
 // 040 behaviour notes
 pub mod behaviour;
 
@@ -565,6 +566,8 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     extra_sessions::write(tx, r).await?;
     // 038 guardian presence request: last, on top of the inbox, families and the cancelled session.
     presence::write(tx, r).await?;
+    // After presence, whose group request belongs to the latest cancelled session.
+    session_cancel::write(tx, r).await?;
     // 040 behaviour notes
     behaviour::write(tx, r).await?;
     tx.execute(

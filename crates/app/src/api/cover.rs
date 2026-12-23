@@ -215,9 +215,9 @@ async fn decide(
     let mut group = None;
     if ask && domain::presence::is_request_handler(req.actor.role) {
         let place = presence.and_then(|p| p.get("waiting_place")).and_then(Value::as_str);
-        let tr = crate::presence::school_translator(&req.actor);
-        let body = crate::presence::notice_body(tr, true, None);
-        group = db::presence::group_send(&req, session_id, place, &body, uuid_v7((config.now_ms)()))
+        let why = domain::presence::Reason::TeacherAbsent;
+        let body = crate::session_cancel::group_body(crate::presence::school_translator(&req.actor), why, place);
+        group = db::presence::group_send(&req, session_id, why, place, &body, uuid_v7((config.now_ms)()))
             .await
             .map_err(|r| crate::api::presence::problem(&auth, r))?;
     }

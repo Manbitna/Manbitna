@@ -8,7 +8,6 @@ struct ExtraListView: View {
     let monthNames: String?
     let open: (SchoolRoute) -> Void
 
-    @State private var cancelling: Extra.Session?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -56,15 +55,6 @@ struct ExtraListView: View {
                 title: l10n.t("extra-form-details")
             ) {
                 sheet(format)
-            }
-            .mbBottomSheet(isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } }), title: l10n.t("extra-cancel-title")) {
-                if let session = cancelling {
-                    ExtraCancelForm { reason in
-                        let done = await model.cancel(session.id, reason: reason)
-                        if done { cancelling = nil }
-                        return done
-                    } onKeep: { cancelling = nil }
-                }
             }
         }
     }
@@ -132,7 +122,8 @@ struct ExtraListView: View {
                             open(SchoolRoute(.ExtraSessionForm, id: s.id))
                         }
                         MbButton(l10n.t("extra-cancel-session"), variant: .danger, size: .wide) {
-                            cancelling = s
+                            model.close()
+                            open(SchoolRoute(.SessionCancellation, id: s.id))
                         }
                     }
                     MbButton(l10n.t("extra-open-session"), variant: .quiet, size: .wide) {
@@ -227,39 +218,5 @@ extension ExtraListText {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd HH:mm"
         return f.string(from: date)
-    }
-}
-
-/// The cancel dialog of an extra session (FR-026): an optional reason, then «إلغاء الحصة» or «تراجع».
-struct ExtraCancelForm: View {
-    let onCancel: (String) async -> Bool
-    let onKeep: () -> Void
-
-    @State private var reason = ""
-    @State private var sending = false
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            SchedBody(text: l10n.t("extra-cancel-lead"))
-            MbTextArea(
-                label: l10n.t("extra-field-reason"), text: $reason, maxChars: ExtraFormModel.reasonLimit,
-                help: l10n.t("extra-field-reason-hint"),
-                error: reason.schedTrimmed.count > ExtraFormModel.reasonLimit ? l10n.t("extra-error-reason-length") : nil
-            )
-            MbButton(
-                l10n.t("extra-cancel-session"), variant: .dangerFill, size: .wide, loading: sending,
-                enabled: reason.schedTrimmed.count <= ExtraFormModel.reasonLimit
-            ) {
-                Task {
-                    sending = true
-                    _ = await onCancel(reason)
-                    sending = false
-                }
-            }
-            .accessibilityIdentifier("extra.cancel.confirm")
-            MbButton(l10n.t("extra-cancel-keep"), variant: .secondary, size: .wide, action: onKeep)
-        }
-        .padding(Tokens.Space.s4)
     }
 }

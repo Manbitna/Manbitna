@@ -19,7 +19,7 @@ One row per pupil request; 1:1 with a foundation child-specific item of type `pr
 | school_id | uuid | RLS |
 | pupil_id | uuid | 002 student, enrolled; FR-001 |
 | urgency | enum `urgent`, `non_urgent` | FR-001 |
-| reason | enum `teacher_absent`, `medical_emergency`, `programme_finished`, `urgent_reason_removed`, null | required when urgent, null otherwise (FR-002); `urgent_reason_removed` only via retention (R4) |
+| reason | enum `teacher_absent`, `session_cancelled` (*2026-12-22*, group requests only, FR-054), `medical_emergency`, `programme_finished`, `urgent_reason_removed`, null | required when urgent, null otherwise (FR-002); `urgent_reason_removed` only via retention (R4) |
 | note | text ≤ 280, null | urgent only (FR-002) |
 | waiting_place | text ≤ 80, null | null renders «مكتب الإدارة» (FR-010) |
 | subject, message | text, null | required when non-urgent (FR-004) |
@@ -95,6 +95,39 @@ free text other than the cancel reason.
 Kinds: `sent`, `delivered`, `not_reached`, `opened`, `answered`, `reminded`, `escalated`
 (level, target), `called` (contact event id), `printed`, `handed_over`, `cancelled` (reason ≤ 280),
 `closed`, `retention.reason_removed`. Unique `(request_id, kind, level)` for `escalated`.
+
+## session_cancellations (insert-only, FR-061) *(added 2026-12-22)*
+
+| Field | Type | Rule |
+|---|---|---|
+| id | uuid | chosen when the confirmation opens; a second confirm with the same id writes nothing |
+| school_id | uuid | RLS |
+| session_id | uuid | one dated session |
+| kind | enum `cancelled`, `restored` | |
+| reason_code | enum `teacher_absence`, `school_circumstance`, `too_few_pupils`, `other`, null | required for `cancelled` except an extra session (FR-050); null for `restored` |
+| reason_text | text 3 to 280, null | required with `other`, null otherwise |
+| actor | membership id | |
+| channel | enum `web`, `android`, `iphone`, `mcp` | |
+| lifts_id | uuid, null | the cancellation a `restored` row lifts |
+| notify_families | boolean | the choice made (FR-055); always true for an extra session (039 FR-032) |
+| cover_decision_id | uuid, null | when 004's decision was recorded (FR-060) |
+| created_at | timestamptz | |
+
+The group request points to the session (`presence_request_groups.session_id`), so a request sent later
+(FR-057) needs no change here. At most one group request per cancellation.
+
+Two insert-only companions, both under RLS: `session_cancellation_notices` (`cancellation_id`, `notice_id`),
+one notice per row so the queue may repeat its work, and `session_cancellation_seen` (`cancellation_id`,
+`membership_id`, `seen_at`), who of the direction opened it (FR-058).
+
+```text
+scheduled | changed ──cancel (office, or own teacher before the start)──▶ cancelled
+cancelled (reason office or teacher) ──restore (office, before the start)──▶ scheduled | changed
+```
+
+A session cancelled through a cover decision is changed by a new decision at the cover desk (004).
+`sessions.cancel_reason` keeps its values: `office`, `teacher_absence`, `teacher` (now also for an ordinary
+session).
 
 ## Changes to existing tables
 

@@ -22,6 +22,8 @@ pub async fn project(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<Ve
     }
     // 039: the extra-session rows of the message are projected (and marked processed) first.
     let mut work = super::extra_sessions::project(db, message, now_ms).await?;
+    // 038: likewise the cancelled and restored sessions.
+    work.extend(super::session_cancel::project(db, message, now_ms).await?);
     let mut conn = db.lease().await.map_err(|_| JobError("inbox database unavailable".into()))?;
     let job = begin_job(&mut conn, message.school_id, job_id(now_ms)).await?;
     let facts = attendance::facts(&job, &message.outbox_ids).await?;

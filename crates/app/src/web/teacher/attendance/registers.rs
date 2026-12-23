@@ -100,7 +100,9 @@ pub(crate) struct Suggested {
 /// Reads `?student=&mark=absent`; a pupil who is not on this roster is ignored.
 pub(crate) fn suggested(query: &HashMap<String, String>, view: &RegisterView, tr: Translator) -> Suggested {
     let pupil = query.get("student").and_then(|s| Uuid::parse_str(s).ok()).and_then(|id| view.roster.iter().find(|e| e.student_id == id));
-    let (Some(pupil), Some("absent")) = (pupil, query.get("mark").map(String::as_str)) else { return Suggested::default() };
+    let (Some(pupil), Some("absent")) = (pupil, query.get("mark").map(String::as_str)) else {
+        return Suggested::default();
+    };
     let name = i18n::Args::new().str("name", pupil.name.clone());
     let message = if pupil.mark.as_deref() == Some("absent") {
         tr.t_args("spotlight-register-already", &name)
@@ -224,6 +226,8 @@ struct RegisterPage {
     digits: String,
     /// 039 T056: an extra session she added: type, note, reason, history and «تعديل».
     extra: Option<crate::web::teacher::extra_sessions::Block>,
+    /// 038 FR-052: «إلغاء الحصة» until the session starts, and why not after.
+    actions: crate::web::session_cancel::SessionActions,
 }
 
 /// The progress card of a register (data-model.md `RegisterView.progress`; FR-028).
@@ -408,6 +412,8 @@ async fn render_register_page(
     let title = view.session.group_label.clone();
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
     let extra = crate::web::teacher::extra_sessions::block(req, sid, tr).await.map_err(|e| auth.internal(e))?;
+    let session = db::session_cancel::view(req, sid).await.map_err(|e| auth.internal(e))?;
+    let actions = session.map(|v| crate::web::session_cancel::actions(auth, req, tr, &v)).unwrap_or_default();
     // 040 behaviour notes (FR-002): one query for the lesson's counts.
     let notes = crate::web::behaviour::lesson_counts(req, sid).await;
     let note = |student: Uuid| -> (String, String, bool) {
@@ -501,6 +507,7 @@ async fn render_register_page(
         scan_late: if view.can_scan_cards { crate::web::office::scan::late_note(&tr, &fmt, view.arrival_alert_until, view.server_time) } else { String::new() },
         digits: req.actor.school.digit_system.clone(),
         extra,
+        actions,
     };
     let response = render(status, &page, headers)?;
     Ok(if let Some(until) = view.offline_until.filter(|_| status.is_success()) {
@@ -528,10 +535,21 @@ pub(crate) async fn show(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
-    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
-        .await
-        .map_err(|r| map_register_refusal(r, &auth))?;
     let tr = crate::page::translator_for_actor(&req.actor);
+    let view = match registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now).await {
+        Ok(view) => view,
+        // 038 FR-052: a session to come or cancelled still has its page, for whoever teaches it.
+        Err(r @ (registers::Refusal::SessionCancelled | registers::Refusal::SessionInFuture)) => {
+            let session = db::session_cancel::view(&req, session_id).await.map_err(|e| auth.internal(e))?;
+            if !session.is_some_and(|s| s.teaches) {
+                return Err(map_register_refusal(r, &auth));
+            }
+            let cancelled = matches!(r, registers::Refusal::SessionCancelled);
+            let notice = crate::web::session_cancel::notice(tr, &query).or_else(|| query.get("notice").map(|k| ("success", tr.t(k))));
+            return crate::web::office::attendance::registers::render_unavailable(&req, &auth, session_id, cancelled, now, notice).await;
+        }
+        Err(r) => return Err(map_register_refusal(r, &auth)),
+    };
     let notice = query.get("notice").map(|k| tr.t(k));
     let undo_ids = query.get("undo").cloned().unwrap_or_default();
     let suggested = suggested(&query, &view, tr);

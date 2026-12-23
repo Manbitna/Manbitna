@@ -68,13 +68,6 @@ struct LiveExtraSessionsService: ExtraSessionsService {
         return Self.session(session)
     }
 
-    func cancel(id: String, reason: String?) async throws(APIError) -> Extra.Session {
-        let (client, m) = (client, membershipId)
-        return Self.session(try await API.run {
-            try await client.cancelExtraSession(path: .init(membershipId: m, sessionId: id), body: .json(.init(reason: reason))).ok.body.json
-        })
-    }
-
     func markSeen(id: String) async throws(APIError) {
         let (client, m) = (client, membershipId)
         _ = try await API.run { try await client.markExtraSessionSeen(path: .init(membershipId: m, sessionId: id)).noContent }

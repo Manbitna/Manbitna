@@ -1051,38 +1051,32 @@ pub async fn today(req: &Request<'_>, tr: Translator, day: NaiveDate) -> db::Res
     Ok(Some(TodayPresence { strip, by_session }))
 }
 
-/// The cover-cancel option block (FR-009 to FR-012). `None` for anyone but a request handler, so
-/// the 004 confirmation is unchanged for them.
+/// The group request as a confirmation shows it (FR-009 to FR-012, FR-053): counts, who is left out and
+/// why, and what guardians will read for `why`.
 pub struct CoverOption {
     pub pupils: String,
+    pub included: bool,
     pub excluded: Vec<String>,
     pub preview: String,
     pub default_place: String,
 }
 
-pub async fn cover_option(req: &Request<'_>, tr: Translator, session: Uuid) -> db::Result<Option<CoverOption>> {
-    if !domain::presence::is_request_handler(req.actor.role) {
-        return Ok(None);
-    }
-    let pupils = match presence::group_preview(req, session).await {
-        Ok(p) => p,
-        Err(Refusal::Db(e)) => return Err(e),
-        Err(_) => return Ok(None),
-    };
-    let v = crate::api::presence::group_preview_json(tr, &pupils);
+pub fn cover_option(tr: Translator, pupils: &[presence::GroupPupil], why: Reason) -> CoverOption {
+    let v = crate::api::presence::group_preview_json(tr, pupils, why);
     let n = |k: &str| v[k].as_i64().unwrap_or(0);
-    Ok(Some(CoverOption {
+    CoverOption {
         pupils: tr.t_args(
             "presence-app-group-counts",
             &Args::new().num("students", n("pupilCount")).num("guardians", n("recipientCount")).num("total", n("withoutAppCount")),
         ),
+        included: n("pupilCount") > 0,
         excluded: v["excluded"]
             .as_array()
             .map(|a| a.iter().map(|e| format!("{} · {}", e["name"].as_str().unwrap_or_default(), e["causeLabel"].as_str().unwrap_or_default())).collect())
             .unwrap_or_default(),
         preview: v["messagePreview"].as_str().unwrap_or_default().to_string(),
         default_place: tr.t("presence-waiting-place-default"),
-    }))
+    }
 }
 
 /// One guardian Home card or child-page row of a presence request (FR-018, FR-019).

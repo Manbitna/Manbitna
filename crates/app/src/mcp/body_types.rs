@@ -47,6 +47,7 @@ use Kind::{Array, Boolean, Integer, Object};
 /// Every tool with a non-text body field, from the request schemas of the feature contracts.
 const TABLE: &[(&str, &[(&str, Kind)])] = &[
     ("presence_send", &[("slots", Array), ("recipientGuardianIds", Array), ("confirmNoRecipient", Boolean)]),
+    ("session_cancel", &[("notifyFamilies", Boolean), ("callGuardians", Boolean)]),
     ("admin_grant_create", &[("scope", Object)]),
     ("admin_invitation_create", &[("grants", Array)]),
     ("admin_settings_update", &[("weekend_days", Array), ("enabled_languages", Array)]),

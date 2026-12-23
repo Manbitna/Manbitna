@@ -8,18 +8,20 @@ import SwiftUI
 final class PresenceCoverOption {
     var askGuardians = true
     var waitingPlace = ""
-    private(set) var preview: PresenceWire.GroupPreview?
+    /// The cover desk loads it here; the session's cancellation gets it with its own preview.
+    var preview: PresenceWire.GroupPreview?
     private(set) var failure: APIError?
 
-    private let service: any PresenceService
+    private let service: (any PresenceService)?
     private let sessionId: String
 
-    init(service: any PresenceService, sessionId: String) {
+    init(service: (any PresenceService)? = nil, sessionId: String = "") {
         self.service = service
         self.sessionId = sessionId
     }
 
     func load() async {
+        guard let service else { return }
         do throws(APIError) {
             preview = try await service.groupPreview(sessionId: sessionId)
             failure = nil
@@ -28,15 +30,22 @@ final class PresenceCoverOption {
         }
     }
 
+    /// The waiting place as it is sent; nil when left empty.
+    var place: String? {
+        let place = waitingPlace.trimmingCharacters(in: .whitespacesAndNewlines)
+        return place.isEmpty ? nil : String(place.prefix(80))
+    }
+
     /// The member sent with the cancellation: always, so an untick is said, not guessed.
     var request: CoverCancelPresence {
-        let place = waitingPlace.trimmingCharacters(in: .whitespacesAndNewlines)
-        return CoverCancelPresence(askGuardians: askGuardians, waitingPlace: askGuardians && !place.isEmpty ? String(place.prefix(80)) : nil)
+        CoverCancelPresence(askGuardians: askGuardians, waitingPlace: askGuardians ? place : nil)
     }
 }
 
 struct PresenceCoverBlock: View {
     @Bindable var option: PresenceCoverOption
+    /// False after the cancellation, where the page's own button sends it.
+    var askable = true
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -44,9 +53,11 @@ struct PresenceCoverBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            MbCheckbox(label: l10n.t("presence-app-group-ask"), isOn: $option.askGuardians)
-                .accessibilityIdentifier("cover.presence.ask")
-            if option.askGuardians {
+            if askable {
+                MbCheckbox(label: l10n.t("presence-app-group-ask"), isOn: $option.askGuardians)
+                    .accessibilityIdentifier("cover.presence.ask")
+            }
+            if option.askGuardians || !askable {
                 if let p = option.preview {
                     Text(verbatim: digits.format(l10n.t(
                         "presence-app-group-counts", String(p.pupilCount), String(p.recipientCount), String(p.withoutAppCount)

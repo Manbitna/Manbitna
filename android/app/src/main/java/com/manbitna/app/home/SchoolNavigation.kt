@@ -30,6 +30,8 @@ internal enum class SchoolPage {
     ExtraSessionForm, ExtraSessions, ExtraSessionTypes,
     // 038: a presence request (guardian detail or office tracking), a group request, and the office compose.
     PresenceRequest, PresenceGroup, PresenceCompose,
+    // 038: a dated session's cancel confirmation; after it, calling the guardians and restoring (id = session).
+    SessionCancellation,
     // 040 behaviour notes: the director's feed «ملاحظات السلوك» and the teacher's «ملاحظاتي»; with an id, one note.
     BehaviourNotes, MyBehaviourNotes,
 }
@@ -59,7 +61,7 @@ internal data class SchoolRoute(
         SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register,
         SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge,
         SchoolPage.ConversationDetail, SchoolPage.StudentProgress, SchoolPage.ChildItem,
-        SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose -> id != null
+        SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose, SchoolPage.SessionCancellation -> id != null
         SchoolPage.ReversePayment -> id != null && relatedId != null
         else -> true
     }
@@ -124,6 +126,8 @@ internal data class SchoolAccess(
         // 038 FR-005: only the director and administrators handle requests; a guardian reads their own.
         SchoolPage.PresenceRequest -> office || role == "guardian"
         SchoolPage.PresenceGroup, SchoolPage.PresenceCompose -> office
+        // FR-048, FR-049: which sessions, the server says on the page.
+        SchoolPage.SessionCancellation -> office || role == "teacher"
         // 040 behaviour notes: the direction is the Director role only, never administrators (FR-019). A teacher reaches
         // this page only with a note id (attention card or staff alert for her own note); the server checks the note.
         SchoolPage.BehaviourNotes -> role == "director" || role == "teacher"

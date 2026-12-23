@@ -19,6 +19,7 @@ func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
     case "student_timetable": return id.map { SchoolRoute(.SubjectWeek, id: $0, relatedId: "student", date: date) }
     // Stage 2 (FR-013, FR-016, FR-017): each destination opens with the typed value filled in, nothing saved.
     case "session_change": return id.map { SchoolRoute(.Changes, id: $0, date: date) }
+    case "session_cancellation": return id.map { SchoolRoute(.SessionCancellation, id: $0, date: date) }
     case "cover_options":
         guard let id, let absence = query["absence"], let date else { return nil }
         return SchoolRoute(.CoverOptions, id: id, relatedId: absence, date: date)

@@ -303,6 +303,7 @@ internal fun SchedulingDestination(
                     vm, from.toString(), from.plusDays(7).toString(),
                     choices.groups, choices.teachers, choices.rooms, back, modifier,
                     initialSessionId = route.id,
+                    onCancelSession = { open(SchoolRoute(SchoolPage.SessionCancellation, it)) },
                 )
             }
         }

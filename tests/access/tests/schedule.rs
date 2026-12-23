@@ -317,15 +317,19 @@ async fn families_see_published_sessions_with_their_marks_and_a_holiday_as_a_ban
     assert_eq!(child.status, StatusCode::OK);
     assert!(child.body.contains("معدّلة"));
 
-    // A cancel by the office: the word and the reason.
+    // A cancel by the office: the word, never the typed reason.
     let next = day + Duration::days(7);
     let second = session_id(&site.db, keys["second_sun"], next).await;
     change_and_publish(&site, &director, json!({ "kind": "cancel", "session_id": second, "reason": "غياب المعلّمة" })).await;
     let after = site.api(Method::GET, &api(guardian, &sessions_path(salma)), &g_token, None).await.json();
     let cancelled = after.as_array().unwrap().iter().find(|s| s["id"] == second.to_string()).unwrap();
-    assert_eq!((cancelled["status"].as_str(), cancelled["cancel_reason"].as_str(), cancelled["cancel_note"].as_str()), (Some("cancelled"), Some("office"), Some("غياب المعلّمة")));
+    assert_eq!(
+        (cancelled["status"].as_str(), cancelled["cancel_reason"].as_str(), cancelled["cancel_note"].as_str()),
+        (Some("cancelled"), Some("office"), None),
+        "038 FR-050: the typed reason stays with the staff"
+    );
     let page = site.get(&format!("/s/sidr/guardian/child/{salma}/schedule?week={next}"), &cookie_g).await;
-    assert!(page.body.contains("ملغاة") && page.body.contains("غياب المعلّمة"), "the word and the reason of an office cancel");
+    assert!(page.body.contains("ملغاة") && !page.body.contains("غياب المعلّمة"), "the word of an office cancel, without its typed reason");
 
     // A holiday on the third Sunday: a banner on its day, no row for families, still listed for the office.
     let holiday_day = day + Duration::days(14);

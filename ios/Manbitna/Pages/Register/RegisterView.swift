@@ -111,6 +111,9 @@ private struct RegisterLoading: View {
                         kind: .error, text: problem.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
                         onAction: { Task { await model?.open(sessionId) } }
                     )
+                    if case .problem(let refusal) = problem, refusal.code == "session_cancelled" {
+                        SessionCancelEntry(context: context, sessionId: sessionId)
+                    }
                 } else {
                     MbSkeleton(rows: 4)
                 }
@@ -176,6 +179,12 @@ private struct RegisterContent: View {
                 .pullUp(Self.overlap)
                 .accessibilityIdentifier("register-progress")
                 EndedRoleNotice(offline: context.app.offline, monthNames: school?.monthNames)
+                // 038 FR-052. A lesson with a mark cannot be cancelled: nothing is offered, nor asked.
+                if model.savedCopyAt == nil && counts.marked == 0 {
+                    SessionCancelEntry(context: context, sessionId: sessionId)
+                        .padding(.horizontal, Tokens.Space.s4)
+                        .padding(.top, Tokens.Space.s3)
+                }
                 if model.extra != nil {
                     ExtraSessionPanel(context: context, sessionId: sessionId)
                         .padding(.horizontal, Tokens.Space.s4)

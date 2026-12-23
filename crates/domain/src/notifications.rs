@@ -165,10 +165,14 @@ pub enum Event {
     ExtraSessionCancelled,
     ExtraSessionByTeacher,
     ExtraSessionForTeacher,
+    SessionCancelled,
+    SessionRestored,
+    SessionCancelledByTeacher,
+    SessionChangedByOffice,
 }
 
 impl Event {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 19] = [
         Self::UrgentRequestSent,
         Self::UrgentRequestReminded,
         Self::UrgentRequestEscalated,
@@ -184,6 +188,10 @@ impl Event {
         Self::ExtraSessionCancelled,
         Self::ExtraSessionByTeacher,
         Self::ExtraSessionForTeacher,
+        Self::SessionCancelled,
+        Self::SessionRestored,
+        Self::SessionCancelledByTeacher,
+        Self::SessionChangedByOffice,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -203,6 +211,10 @@ impl Event {
             Self::ExtraSessionCancelled => "extra_session_cancelled",
             Self::ExtraSessionByTeacher => "extra_session_by_teacher",
             Self::ExtraSessionForTeacher => "extra_session_for_teacher",
+            Self::SessionCancelled => "session_cancelled",
+            Self::SessionRestored => "session_restored",
+            Self::SessionCancelledByTeacher => "session_cancelled_by_teacher",
+            Self::SessionChangedByOffice => "session_changed_by_office",
         }
     }
 
@@ -212,20 +224,20 @@ impl Event {
 
     pub const fn category(self) -> Category {
         match self {
-            Self::UrgentRequestSent
-            | Self::UrgentRequestReminded
-            | Self::UrgentRequestEscalated
-            | Self::UrgentRequestCancelled => Category::UrgentPresenceRequests,
+            Self::UrgentRequestSent | Self::UrgentRequestReminded | Self::UrgentRequestEscalated | Self::UrgentRequestCancelled => {
+                Category::UrgentPresenceRequests
+            }
             Self::RequestSent
             | Self::RequestReminded
             | Self::ExtraSessionLive
             | Self::ExtraSessionChanged
-            | Self::ExtraSessionCancelled => Category::SchoolNotices,
-            Self::NoteToGuardians
-            | Self::NoteToDirection
-            | Self::NoteAnsweredToAuthor
-            | Self::AuthorAnswerToFamily => Category::TeacherNotes,
+            | Self::ExtraSessionCancelled
+            | Self::SessionCancelled
+            | Self::SessionRestored => Category::SchoolNotices,
+            Self::NoteToGuardians | Self::NoteToDirection | Self::NoteAnsweredToAuthor | Self::AuthorAnswerToFamily => Category::TeacherNotes,
             Self::ExtraSessionByTeacher | Self::ExtraSessionForTeacher => Category::ExtraSessions,
+            // 038 FR-028: mandatory, pupils may be waiting or a teacher may travel for nothing.
+            Self::SessionCancelledByTeacher | Self::SessionChangedByOffice => Category::CoverAction,
         }
     }
 
@@ -241,11 +253,11 @@ impl Event {
             Self::NoteToDirection => Recipients::DirectionInRole,
             Self::NoteAnsweredToAuthor => Recipients::AuthorWhileReaching,
             Self::AuthorAnswerToFamily => Recipients::ThreadGuardiansStillLinked,
-            Self::ExtraSessionLive => Recipients::GroupGuardiansOnDate,
+            Self::ExtraSessionLive | Self::SessionCancelled => Recipients::GroupGuardiansOnDate,
             Self::ExtraSessionChanged => Recipients::FirstNoticeGuardiansStillEligible,
-            Self::ExtraSessionCancelled => Recipients::FirstNoticeGuardiansStillLinked,
-            Self::ExtraSessionByTeacher => Recipients::DirectorAndAdministrators,
-            Self::ExtraSessionForTeacher => Recipients::SessionTeacher,
+            Self::ExtraSessionCancelled | Self::SessionRestored => Recipients::FirstNoticeGuardiansStillLinked,
+            Self::ExtraSessionByTeacher | Self::SessionCancelledByTeacher => Recipients::DirectorAndAdministrators,
+            Self::ExtraSessionForTeacher | Self::SessionChangedByOffice => Recipients::SessionTeacher,
         }
     }
 
@@ -256,9 +268,7 @@ impl Event {
             Self::UrgentRequestCancelled => "push-urgent-cancelled",
             Self::UrgentRequestEscalated => "push-urgent-escalation",
             // 039's family notices are in الرسائل, so they keep the inbox line (FR-020).
-            Self::ExtraSessionLive | Self::ExtraSessionChanged | Self::ExtraSessionCancelled => {
-                NOTICE_PROMPT
-            }
+            Self::ExtraSessionLive | Self::ExtraSessionChanged | Self::ExtraSessionCancelled | Self::SessionCancelled | Self::SessionRestored => NOTICE_PROMPT,
             _ => "push-neutral",
         }
     }
@@ -369,6 +379,10 @@ mod tests {
             (ExtraSessionCancelled, Category::SchoolNotices, NOTICE_PROMPT),
             (ExtraSessionByTeacher, Category::ExtraSessions, "push-neutral"),
             (ExtraSessionForTeacher, Category::ExtraSessions, "push-neutral"),
+            (SessionCancelled, Category::SchoolNotices, NOTICE_PROMPT),
+            (SessionRestored, Category::SchoolNotices, NOTICE_PROMPT),
+            (SessionCancelledByTeacher, Category::CoverAction, "push-neutral"),
+            (SessionChangedByOffice, Category::CoverAction, "push-neutral"),
         ] {
             assert_eq!(event.category(), category, "{event:?}");
             assert_eq!(event.prompt_key(), prompt, "{event:?}");

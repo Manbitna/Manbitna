@@ -30,6 +30,7 @@ enum SchoolPageRouter {
         ConversationsPages.self,
         ExtraSessionPages.self,
         PresencePages.self, // 038
+        SessionCancelPages.self, // 038
         NotificationCenterPages.self,
         BehaviourPages.self, // 040 behaviour notes
     ]
