@@ -91,7 +91,7 @@ internal class StudentProgressViewModel(private val api: ProgressApi, private va
 
     fun close() = artPages.values.forEach(ArtPage::destroy)
 
-    suspend fun printable(): String = api.printable(studentId, kind, on)
+    suspend fun printable(): ByteArray = api.printable(studentId, kind, on)
 }
 
 /**

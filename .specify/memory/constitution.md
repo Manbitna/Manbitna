@@ -218,8 +218,9 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   before implementation (the `contracts/` of `/speckit-plan`); both clients are generated from it.
 - **Translations**: one catalog (Fluent) is the single source of Arabic and other strings for
   the web pages and the Android and iPhone apps.
-- Receipts are rendered as HTML and printed from the browser; no server-side PDF generation in
-  the pilot.
+- Printable documents (receipts, lists, reports, cards) are server-built PDFs: the Worker renders a
+  self-contained HTML page and Cloudflare Browser Run (headless Chrome) turns it into the PDF, behind
+  one adapter (feature 045).
 
 **Sign-in**
 
@@ -228,8 +229,9 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 
 **Cost and vendors**
 
-- The pilot runs on free tiers only: Cloudflare Workers Free, Neon Free and a free transactional
-  email tier. The only accepted costs are the one-off Google Play developer registration, the
+- The pilot runs on free tiers: Cloudflare Workers Free, Neon Free and a free transactional
+  email tier. Browser Run starts on its free allowance; the owner pays for it when measured use
+  calls for it (decided 2026-12-23, feature 045). The only accepted costs are the one-off Google Play developer registration, the
   yearly Apple Developer Program membership (from feature 017) and the domain.
 - Moving any component to a paid plan (the first expected is Cloudflare Workers Paid) is a
   recorded decision in the relevant plan, taken when measured usage approaches a free-plan limit
@@ -314,4 +316,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.11.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-20
+**Version**: 1.12.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-23

@@ -89,6 +89,7 @@ async fn site_with_queue(single: bool, failure: Arc<AtomicU8>) -> Option<Site> {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let source = if single {
         let test_db = db.clone();

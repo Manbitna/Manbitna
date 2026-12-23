@@ -58,7 +58,7 @@ import com.manbitna.app.api.ProgressAbsences
 import com.manbitna.app.api.ProgressApi
 import com.manbitna.app.api.ProgressPeriod
 import com.manbitna.app.api.ProgressReport
-import com.manbitna.app.home.printHtml
+import com.manbitna.app.home.printPdf
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
@@ -106,7 +106,7 @@ internal fun StudentProgressScreen(
         scope.launch {
             try {
                 // The document links the school's stylesheets (print.css hides the menus): resolve them on its host.
-                printHtml(context, listOfNotNull(printTitle, vm.studentName).joinToString(" · "), vm.printable(), com.manbitna.app.api.schoolApiRoot(com.manbitna.app.BuildConfig.API_BASE_URL) + "/")
+                printPdf(context, listOfNotNull(printTitle, vm.studentName).joinToString(" · "), vm.printable())
             } catch (c: CancellationException) {
                 throw c
             } catch (e: Exception) {

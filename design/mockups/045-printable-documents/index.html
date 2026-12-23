@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>045 · مستندات منبتنا المطبوعة</title>
+<style>
+@font-face{font-family:'Noto Kufi Arabic';src:url(../../../static/fonts/noto-kufi-arabic.woff2);font-weight:400 700}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url(../../../static/fonts/plex-arabic-400.woff2);font-weight:400}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url(../../../static/fonts/plex-arabic-600.woff2);font-weight:600 700}
+:root{--main:#0F5A50;--second:#C4913A;--ink:#1d1b17;--ink2:#575044;--line:#e4ddcf;--tint:#f5f1e8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:var(--ink);background:#d9d6cf;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3,.k{font-family:'Noto Kufi Arabic','IBM Plex Sans Arabic',sans-serif}
+.cap{direction:ltr;text-align:center;font:14px/1.5 system-ui;color:#3c3a35;max-width:210mm;margin:32px auto 10px}
+.cap b{display:block;font-size:16px}
+.sheet{width:210mm;height:297mm;background:#fff;margin:0 auto;padding:14mm 14mm 12mm;position:relative;box-shadow:0 2px 14px #0002;display:flex;flex-direction:column;overflow:hidden;font-size:10pt}
+/* letterhead */
+.head{display:flex;align-items:center;gap:4mm;padding-bottom:4mm}
+.mark{width:15mm;height:15mm;flex:none}
+.school{font:700 13pt/1.5 'Noto Kufi Arabic'}
+.sub{font-size:8.5pt;color:var(--ink2)}
+.meta{margin-inline-start:auto;text-align:end;font-size:8.5pt;color:var(--ink2)}
+.meta b{display:block;color:var(--ink);font-size:10pt}
+.rule{height:1.2mm;background:var(--main);position:relative;border-radius:1mm}
+.rule::after{content:"";position:absolute;inset-inline-start:0;top:0;width:34mm;height:100%;background:var(--second);border-radius:1mm}
+.title{display:flex;align-items:baseline;gap:4mm;margin:6mm 0 4mm}
+.title h1{font-size:18pt;line-height:1.5}
+.chip{font-size:8.5pt;border:.3mm solid var(--line);border-radius:10mm;padding:0 3mm;color:var(--ink2);white-space:nowrap}
+.title .chip:first-of-type{margin-inline-start:auto}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{font:600 8.5pt/1.6 'Noto Kufi Arabic';color:var(--main);text-align:start;padding:2mm 2.5mm;border-bottom:.5mm solid var(--main)}
+td{padding:0 2.5mm;height:8.2mm;border-bottom:.25mm solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tbody tr:nth-child(even){background:#faf8f3}
+.num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.n{color:var(--ink2);font-size:8.5pt}
+.foot{margin-top:auto;border-top:.25mm solid var(--line);padding-top:2.5mm;display:flex;justify-content:space-between;font-size:7.5pt;color:var(--ink2)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-bottom:6mm}
+.stat{background:var(--tint);border-radius:2.5mm;padding:3mm 4mm}
+.stat span{font-size:8.5pt;color:var(--ink2)}
+.stat b{display:block;font:700 17pt/1.6 'Noto Kufi Arabic';color:var(--main)}
+.stat small{font-size:8pt;color:var(--ink2)}
+.idbox{display:flex;gap:10mm;border:.25mm solid var(--line);border-radius:2.5mm;padding:3mm 4mm;margin-bottom:4mm}
+.idbox div span{display:block;font-size:8pt;color:var(--ink2)}
+.idbox b{font-size:11pt}
+h2{font-size:11pt;color:var(--main);margin:2mm 0 1mm}
+.note{border-inline-start:1mm solid var(--second);padding:1mm 4mm;margin-top:2mm}
+.sign{display:flex;gap:16mm;margin:8mm 0 4mm}
+.sign div{flex:1;border-bottom:.25mm solid var(--ink2);height:14mm;font-size:8.5pt;color:var(--ink2)}
+.box{display:inline-block;width:4mm;height:4mm;border:.35mm solid var(--ink);border-radius:.8mm;vertical-align:middle}
+/* cards */
+.cards{display:grid;grid-template-columns:repeat(2,85mm);grid-auto-rows:54mm;gap:2mm 3mm;justify-content:center;margin-top:-4mm}
+.card{border:.25mm dashed #999;border-radius:3mm;overflow:hidden;display:grid;grid-template-rows:14mm 1fr;direction:rtl}
+.card header{background:var(--main);color:#fff;display:flex;align-items:center;gap:2.5mm;padding:0 3.5mm;border-bottom:.8mm solid var(--second)}
+.card header .mark{width:9mm;height:9mm}
+.card header b{font:700 9.5pt/1.5 'Noto Kufi Arabic'}
+.card header small{display:block;font-size:7pt;opacity:.85}
+.card .body{display:flex;gap:3mm;padding:3mm 3.5mm;align-items:center}
+.ph{width:17mm;height:22mm;border-radius:1.5mm;background:var(--tint);display:grid;place-items:center;font:700 16pt 'Noto Kufi Arabic';color:var(--main);flex:none}
+.card .who{flex:1;min-width:0;font-size:7.5pt;color:var(--ink2)}
+.card .who b{display:block;font-size:10pt;color:var(--ink)}
+.qr{width:27mm;height:27mm;flex:none}
+/* receipt */
+.rc{height:128mm;border:.35mm solid var(--main);border-radius:3mm;padding:7mm 8mm;display:flex;flex-direction:column;position:relative}
+.rc-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4mm}
+.rc-head .c{text-align:center}
+.rc-head .c .mark{width:16mm;height:16mm}
+.rc-no{justify-self:end;text-align:end}
+.rc-no b{display:block;font-size:14pt}
+.stamp{display:inline-block;border:.4mm solid currentColor;border-radius:1mm;padding:0 3mm;font-size:8pt;font-weight:600}
+.field{display:flex;gap:3mm;align-items:baseline;border-bottom:.25mm dotted #aaa;padding:2mm 0}
+.field span{color:var(--ink2);font-size:8.5pt;min-width:24mm}
+.field b{font-size:11pt}
+.amount{display:flex;justify-content:space-between;align-items:center;background:var(--tint);border-radius:2.5mm;padding:2mm 5mm;margin:3mm 0 1mm}
+.amount b{font:700 20pt/1.6 'Noto Kufi Arabic';color:var(--main)}
+.cut{border-top:.3mm dashed #999;margin:7.5mm -6mm;text-align:center;height:0}
+.cut span{position:relative;top:-3mm;background:#fff;padding:0 3mm;font-size:8pt;color:#777}
+/* phones */
+.phones{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.phone{width:300px;height:620px;border:9px solid #171717;border-radius:40px;background:#f2f2f4;overflow:hidden;display:flex;flex-direction:column}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:14px;background:#fff;font-weight:600;font-size:13px}
+.bar i{font-style:normal;color:var(--main)}
+.view{flex:1;padding:14px;overflow:hidden}
+.thumb{width:254px;height:359px;overflow:hidden;margin:0 auto 12px;box-shadow:0 1px 8px #0002}
+.thumb .sheet{zoom:.32;margin:0;box-shadow:none}
+.act{margin:12px;border-radius:10px;background:var(--main);color:#fff;text-align:center;padding:12px;font-weight:600;font-size:13px}
+.act.alt{background:#fff;color:var(--main);border:1px solid var(--line);margin-top:-4px}
+@page{size:A4;margin:0}
+@media print{body{background:#fff}.cap,.screen{display:none}.sheet{box-shadow:none;break-after:page}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><symbol id="m" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="#fff" stroke="#C4913A" stroke-width="2"/><path d="M24 36V22" stroke="#0F5A50" stroke-width="2.5" fill="none"/><path d="M24 24C14 24 12 16 12 14c8-1 12 3 12 10zM24 22c0-8 5-12 12-11 0 7-5 11-12 11z" fill="#0F5A50"/></symbol></svg>
+<main id="docs"></main>
+<div class="screen">
+<div class="cap"><b>6 · Phone: one tap opens the finished PDF</b>Same file on web, iPhone, Android. Viewer and share sheet are the system's: print, save, send.</div>
+<div class="phones" id="phones"></div><div style="height:40px"></div></div>
+<script>
+const mark='<svg class="mark"><use href="#m"/></svg>';
+const num=s=>`<bdi class="num">${s}</bdi>`;
+const head=(a,b)=>`<div class="head">${mark}<div><div class="school">مدرسة السدرة القرآنية</div><div class="sub">حي النخيل، وهران · ${num('041 00 00 00')}</div></div><div class="meta">${a}<b>${b}</b></div></div><div class="rule"></div>`;
+const title=(t,...c)=>`<div class="title"><h1>${t}</h1>${c.map(x=>`<span class="chip">${x}</span>`).join('')}</div>`;
+const foot=(p,n)=>`<div class="foot"><span>وثيقة داخلية · طبعها: أمين بوعلام · ${num('23/12/2026 09:56')}</span><span>منبتنا</span><span>صفحة ${num(p+' / '+n)}</span></div>`;
+const table=(cols,widths,rows)=>`<table><colgroup>${widths.map(w=>`<col style="width:${w}">`).join('')}</colgroup><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+const first='مريم ياسين آية عبدالرحمن سارة يوسف هبة إلياس نور أنس خديجة زكرياء إيمان بلال رحاب'.split(' ');
+const last='بن علي,حمادي,بوزيد,مرابط,قاسمي,زروقي,بلقاسم,شريف,منصوري,عمراني,سعيدي'.split(',');
+const name=i=>first[i%first.length]+' '+last[i%last.length];
+const groups=['براعم الفجر','أشبال القرآن','حلقة الإتقان','زهرات الضحى'];
+const students=(from,n)=>Array.from({length:n},(_,k)=>{const i=from+k;return[`<span class="n">${num(i+1)}</span>`,name(i),num('2026-'+String(i+101).padStart(4,'0')),groups[i%4],num(`0550 ${10+i%80} 22 ${30+i%60}`)]});
+const sCols=['#','التلميذ','رقم التسجيل','المجموعة','هاتف الولي'],sW=['9%','29%','19%','23%','20%'];
+const qr=seed=>{let s=seed,r='';const f=(x,y)=>`<path d="M${x} ${y}h7v7h-7zM${x+1} ${y+1}v5h5v-5zM${x+2} ${y+2}h3v3h-3z"/>`;for(let y=0;y<25;y++)for(let x=0;x<25;x++){s=(s*75+74)%65537;if(!((x<8&&(y<8||y>16))||(x>16&&y<8))&&s%2)r+=`M${x} ${y}h1v1h-1z`}return`<svg class="qr" viewBox="0 0 25 25" shape-rendering="crispEdges"><path d="${r}"/>${f(0,0)}${f(18,0)}${f(0,18)}</svg>`};
+const sheet=(cap,sub,body)=>`<div class="cap"><b>${cap}</b>${sub}</div><section class="sheet">${body}</section>`;
+
+const dir1=head('السنة الدراسية','2026 / 2027')+title('قائمة التلاميذ','المسجلون حاليًا',num('64')+' تلميذًا')+table(sCols,sW,students(0,26))+foot(1,3);
+const dir2=head('قائمة التلاميذ','المسجلون حاليًا')+'<div style="height:5mm"></div>'+table(sCols,sW,students(26,29))+foot(2,3);
+const staff=head('السنة الدراسية','2026 / 2027')+title('دليل المعلمين',num('12')+' معلمًا')+table(['المعلم','المادة','المجموعات','الهاتف'],['28%','22%','30%','20%'],Array.from({length:12},(_,i)=>[(i%2?'الأستاذة ':'الأستاذ ')+name(i+3),['القرآن الكريم','اللغة العربية','التربية الإسلامية'][i%3],groups[i%4]+'، '+groups[(i+1)%4],num(`0661 ${10+i} 45 ${20+i}`)]))+foot(1,1);
+const report=head('الفترة','1 - 23 ديسمبر 2026')+title('تقرير متابعة التلميذة','براعم الفجر')+`<div class="idbox"><div><span>التلميذة</span><b>مريم بن علي</b></div><div><span>رقم التسجيل</span><b>${num('2026-0101')}</b></div><div><span>المعلمة</span><b>الأستاذة سارة حمادي</b></div></div>
+<div class="stats"><div class="stat"><span>الغياب</span><b>${num('2')}</b><small>الفترة السابقة: ${num('3')}</small></div><div class="stat"><span>الحفظ</span><b>${num('16/20')}</b><small>الفترة السابقة: ${num('14/20')}</small></div><div class="stat"><span>التكرار</span><b>${num('85%')}</b><small>الفترة السابقة: ${num('78%')}</small></div></div>
+<h2>الدروس</h2>${table(['التاريخ','الدرس','التقدير'],['18%','57%','25%'],[['20/12','سورة النبأ، الآيات 1 - 16','قراءة متقنة'],['17/12','سورة المرسلات، مراجعة','جيد'],['13/12','سورة المرسلات، الآيات 29 - 50','جيد جدًا'],['10/12','سورة المرسلات، الآيات 1 - 28','يحتاج مراجعة']].map(r=>[num(r[0]),r[1],r[2]]))}
+<h2 style="margin-top:6mm">الغياب</h2>${table(['التاريخ','الحالة'],['18%','82%'],[[num('08/12'),'بعذر'],[num('15/12'),'بدون عذر']])}
+<h2 style="margin-top:6mm">ملاحظة المعلمة</h2><div class="note">تقدم ملحوظ في مخارج الحروف. نشاط منزلي: مراجعة سورة المرسلات مرتين قبل النوم.</div>
+<div class="sign"><div>توقيع المعلمة</div><div>توقيع الإدارة</div><div>توقيع الولي</div></div>`+foot(1,1);
+const presence=head('حصة اليوم','10:00 - 11:30')+title('قائمة استلام التلاميذ','براعم الفجر',num('18')+' تلميذًا')+table(['التلميذ','الأولياء المبلَّغون','الرد','المستلم','التوقيع'],['23%','24%','16%','19%','18%'],Array.from({length:18},(_,i)=>[name(i),'السيد '+last[i%last.length],i%3==2?'لم يرد':'قادم '+num('10:'+(15+i)),'',''] ))+foot(1,1);
+const cards=`<div class="cards">${Array.from({length:10},(_,i)=>`<div class="card"><header>${mark}<div><b>مدرسة السدرة القرآنية</b><small>بطاقة حضور التلميذ · 2026 / 2027</small></div></header><div class="body"><div class="ph">${first[i][0]}</div><div class="who"><b>${name(i)}</b>تاريخ الميلاد<br>${num('2017-0'+(i%9+1)+'-12')}<br>الرقم ${num('2026-0'+(101+i))}</div>${qr(i*977+13)}</div></div>`).join('')}</div>`;
+const rc=mk=>`<div class="rc"><div class="rc-head"><div><div class="school">مدرسة السدرة القرآنية</div><span class="stamp">${mk}</span></div><div class="c">${mark}<div class="sub">حي النخيل، وهران</div></div><div class="rc-no"><span class="sub">وصل رقم</span><b>${num('2026-000482')}</b></div></div><div class="rule" style="margin:4mm 0 2mm"></div>
+<div class="field"><span>التلميذة</span><b>مريم بن علي</b><span style="margin-inline-start:auto;min-width:0">المجموعة</span><b>براعم الفجر</b></div><div class="field"><span>استلمنا من</span><b>السيد كريم بن علي</b></div><div class="field"><span>وذلك عن</span><b>حقوق التمدرس، ديسمبر 2026</b></div>
+<div class="amount"><span>المبلغ</span><b><bdi>${num('2 500,00')} دج</bdi></b></div><div class="field"><span>بالحروف</span><b>ألفان وخمسمائة دينار جزائري</b></div>
+<div style="display:flex;gap:10mm;margin-top:auto;align-items:flex-end"><div><div class="sub">التاريخ</div><b>${num('23/12/2026')}</b></div><div><div class="sub">طريقة الدفع</div><b>نقدًا</b></div><div style="margin-inline-start:auto;width:45mm;height:14mm;border-bottom:.25mm solid var(--ink2)" class="sub">التوقيع والختم</div></div></div>`;
+const receipt=rc('الأصل · للولي')+'<div class="cut"><span>✂ قصّ هنا</span></div>'+rc('نسخة · للمدرسة');
+
+docs.innerHTML=
+ sheet('1 · Student directory, page 1 of 3','Letterhead, filter as chips, numbered rows. Also the employee directory.',dir1)+
+ sheet('1b · Continuation page','Short letterhead, column header repeats, no 100-row "next batch" button.',dir2)+
+ sheet('2 · Teacher directory','',staff)+
+ sheet('3 · Pupil progress report','One A4, signature lines.',report)+
+ sheet('4 · Guardian collection list','Blank collector and signature columns, filled by hand at the door.',presence)+
+ sheet('5 · Student cards','10 per A4, 85 × 54 mm, dashed cut lines.',cards)+
+ sheet('5b · Tuition receipt','Approved 2026-12-15 layout, restyled. Two A5 landscape on A4.',receipt);
+
+const phone=(os,bar)=>`<div><div class="cap" style="margin:0 0 8px">${os}</div><div class="phone">${bar}<div class="view"><div class="thumb"><section class="sheet">${dir1}</section></div><div class="thumb"><section class="sheet">${dir2}</section></div></div></div></div>`;
+phones.innerHTML=
+ `<div><div class="cap" style="margin:0 0 8px">Before the PDF: the page action</div><div class="phone"><div class="bar"><span>التلاميذ</span><i>‹</i></div><div class="view">${['مريم بن علي','ياسين حمادي','آية بوزيد','سارة قاسمي'].map(n=>`<div style="background:#fff;border-radius:10px;padding:14px;margin-bottom:8px;font-size:13px">${n}</div>`).join('')}</div><div class="act">تنزيل القائمة PDF</div><div class="act alt">بطاقات الحضور PDF</div></div></div>`+
+ phone('iPhone: Quick Look','<div class="bar"><i>تم</i><span>قائمة-التلاميذ.pdf</span><i>⇪</i></div>')+
+ phone('Android: system viewer','<div class="bar"><i>→</i><span>قائمة-التلاميذ.pdf</span><i>⎙ ⋮</i></div>');
+</script>
+</body>
+</html>

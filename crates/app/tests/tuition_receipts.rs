@@ -70,6 +70,7 @@ async fn site() -> Option<Site> {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services));
     Some(Site { app, db })
@@ -274,13 +275,14 @@ async fn a_payment_issues_a_receipt_the_desk_prints_once_as_the_original() {
     assert_eq!(site.count("receipt_prints").await, prints, "a view records no print");
     let before = prints;
 
-    // Desk print records the print in receipt_prints and answers with data-auto-print.
+    // Desk print records the print in receipt_prints and answers the PDF: the guardian's sheet and the school's copy (045).
     let first = site.form(&format!("{url}/print"), &finance, &[]).await;
     assert_eq!(first.status, StatusCode::OK, "{}", first.body);
-    assert!(first.body.contains("data-auto-print"));
-    assert!(!first.body.contains("data-testid=\"receipt-mark\""));
+    assert!(first.body.starts_with("%PDF"), "{}", first.body);
+    assert_eq!(first.body.matches("<article class=\"rc\">").count(), 2);
+    assert!(first.body.contains("نسخة للمدرسة") && first.body.contains("ثمانية آلاف وخمسمائة دينار جزائري"));
     let second = site.form(&format!("{url}/print"), &finance, &[]).await;
-    assert!(second.body.contains("data-auto-print") && !second.body.contains("data-testid=\"receipt-mark\""));
+    assert!(second.body.starts_with("%PDF"), "{}", second.body);
     assert_eq!(site.count("receipt_prints").await, before + 2);
 }
 
@@ -326,9 +328,12 @@ async fn only_the_payer_opens_a_receipt_from_the_statement_and_the_open_is_audit
     let page = site.get(&url, &karim).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
     assert!(page.body.contains("data-testid=\"receipt\"") && !page.body.contains("data-testid=\"receipt-mark\""));
-    assert!(!page.body.contains("data-auto-print") && !page.body.contains("/print\""), "no desk print form for a guardian");
+    assert!(!page.body.contains("/print\""), "no desk print form for a guardian");
     let after: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'tuition.receipt.downloaded'", &[]).await.unwrap().get(0);
     assert_eq!(after, before + 1);
+    let pdf = site.get(&format!("{url}/pdf"), &karim).await;
+    assert_eq!(pdf.status, StatusCode::OK, "{}", pdf.body);
+    assert_eq!(pdf.body.matches("<article class=\"rc\">").count(), 1, "a guardian gets one copy");
 
     // The other parent, even with "can see charges", gets nothing.
     site.db

@@ -31,35 +31,27 @@ test('teacher and employee listings open profiles from their own section', async
   await expect(page).toHaveURL(new URL(profile!, baseURL).toString());
 });
 
-test('filtered print batches contain directory rows and school identity in RTL', async ({ browser, page, baseURL }) => {
+test('a filtered directory prints as one RTL document with the school identity', async ({ browser, page, baseURL }) => {
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
 
   for (const [directory, title, filter] of [
     [teachers, 'المعلّمون', 'أمينة بوزيد'],
     [employees, 'الموظفون', 'ليلى بن علي'],
-    [`${office}/students`, '', ''],
+    [`${office}/students`, 'الطلاب', ''],
   ]) {
-    await page.goto(directory);
-    if (filter) await page.locator('#q').fill(filter);
-    await page.getByRole('button', { name: 'طباعة القائمة' }).click();
-    await expect(page).toHaveURL(`${directory}/print`);
-    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.locator('.directory-print h1')).toBeVisible();
-    if (title) await expect(page.locator('.directory-print h1')).toHaveText(title);
-    const rows = page.locator('.directory-print tbody tr');
+    // The devserver's fake renderer answers the document's HTML behind a PDF marker (045).
+    const response = await page.request.post(`${directory}/print`, { form: { q: filter }, headers: { Origin: new URL(baseURL!).origin } });
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toBe('application/pdf');
+    const document = await response.text();
+    expect(document).toContain('dir="rtl"');
+    expect(document).toContain('مدرسة السدر');
+    expect(document).toContain(`<h1>${title}</h1>`);
     if (filter) {
-      await expect(rows).toHaveCount(1);
-      await expect(rows.first()).toContainText(filter);
-    } else {
-      await expect(rows.first()).toBeVisible();
+      expect(document.match(/<td class="n">/g)).toHaveLength(1);
+      expect(document).toContain(filter);
     }
-    await expect(page.locator('.directory-print')).not.toContainText('+213');
-    await expect(page.locator('.app-rail')).toHaveCount(1);
-    await page.emulateMedia({ media: 'print' });
-    await expect(page.locator('.app-rail')).toBeHidden();
-    await expect(page.locator('[data-directory-print]')).toBeHidden();
-    await expect(page.locator('.directory-print thead')).toHaveCSS('display', 'table-header-group');
-    await page.emulateMedia({ media: 'screen' });
+    expect(document).not.toContain('+213');
   }
 
   await page.goto(`${office}/admin/audit`);

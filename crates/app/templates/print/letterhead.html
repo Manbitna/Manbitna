@@ -1,0 +1,5 @@
+<div class="head">
+  {% if head.logo.is_empty() %}<svg class="mark"><use href="#school"/></svg>{% else %}<img class="mark" src="{{ head.logo }}" alt="">{% endif %}
+  <div><div class="school"><bdi>{{ head.school }}</bdi></div>{% if !head.contact.is_empty() %}<div class="sub"><bdi>{{ head.contact }}</bdi></div>{% endif %}</div>
+</div>
+<div class="rule"></div>

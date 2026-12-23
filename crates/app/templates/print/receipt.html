@@ -1,0 +1,32 @@
+{% extends "print/base.html" %}
+{# The tuition receipt (006; layout approved 2026-12-15, restyled 045): one A4 page per sheet, with the
+   school's copy under the guardian's when the desk prints. `lang` and `dir` are the receipt's own. #}
+{% block title %}{{ title }}{% endblock %}
+{% block page_css %}@page{size:A4;margin:14mm 14mm}{% endblock %}
+{% block body %}
+{% for page in pages %}
+<section class="receipt" lang="{{ page.v.lang }}" dir="{{ page.v.dir }}">
+  {% for mark in page.copies %}
+  {% if !loop.first %}<div class="cut">✂</div>{% endif %}
+  <article class="rc">
+    <div class="rc-head">
+      <div><div class="school"><bdi>{{ page.v.school_name }}</bdi></div>{% for m in page.v.marks %}<span class="stamp">{{ m }}</span>{% endfor %}{% if !mark.is_empty() %}<span class="stamp">{{ mark }}</span>{% endif %}</div>
+      <div class="c">{% if head.logo.is_empty() %}<svg class="mark"><use href="#school"/></svg>{% else %}<img class="mark" src="{{ head.logo }}" alt="">{% endif %}{% if !page.v.address.is_empty() %}<div class="sub">{{ page.v.address }}</div>{% endif %}</div>
+      <div class="rc-no"><span class="sub">{{ page.v.number_label }}</span><b><bdi>{{ page.sheet.number }}</bdi></b>{% if !page.v.replaced_by.is_empty() %}<span class="sub">{{ page.v.replaced_by }}</span>{% endif %}</div>
+    </div>
+    <div class="rule" style="margin:4mm 0 2mm"></div>
+    {% if !page.sheet.pupil.is_empty() %}<div class="field"><span>{{ page.v.pupil_label }}</span><b><bdi>{{ page.sheet.pupil }}</bdi></b>{% if !page.sheet.group.is_empty() %}<span class="end">{{ page.v.group_label }}</span><b><bdi>{{ page.sheet.group }}</bdi></b>{% endif %}</div>{% endif %}
+    <div class="field"><span>{{ page.v.received_from_label }}</span><b><bdi>{{ page.v.payer }}</bdi></b></div>
+    <div class="field">{% if !page.sheet.charge_label.is_empty() %}<span>{{ page.sheet.charge_label }}</span>{% endif %}<b>{{ page.sheet.charge }}</b></div>
+    <div class="field"><span>{{ page.v.amount_label }}</span><b><bdi>{{ page.sheet.amount }}</bdi></b></div>
+    {% if !page.sheet.words.is_empty() %}<div class="field"><span>{{ page.v.words_label }}</span><b>{{ page.sheet.words }}</b></div>{% endif %}
+    <div class="rc-foot">
+      <div><div class="sub">{{ page.v.date_label }}</div><b><bdi>{{ page.v.date }}</bdi></b></div>
+      <div><div class="sub">{{ page.v.method_label }}</div><b>{{ page.v.method }}{% if !page.v.reference.is_empty() %} · <bdi class="ltr">{{ page.v.reference }}</bdi>{% endif %}</b></div>
+      <div class="signature sub">{{ page.v.signature_label }}</div>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}

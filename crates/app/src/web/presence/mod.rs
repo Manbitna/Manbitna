@@ -741,58 +741,67 @@ async fn group(
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
-pub struct PrintRow {
-    pub pupil: String,
-    pub guardians: String,
-    pub answer: String,
-    pub collector: String,
-}
-
 #[derive(Template)]
-#[template(path = "presence/print.html")]
+#[template(path = "print/table.html")]
 struct PrintPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
+    head: crate::pdf::Head,
     title: String,
-    back_href: String,
-    session_label: String,
-    rows: Vec<PrintRow>,
+    chips: Vec<String>,
+    columns: Vec<String>,
+    rows: Vec<Vec<String>>,
+    empty: String,
+    note: String,
 }
 
-/// FR-025: pupil, guardians asked, answer and collector; never the reason. Recorded in each history.
+/// FR-025: pupil, guardians asked, answer and collector; never the reason. Recorded in each history
+/// once the PDF exists (045 FR-007). The last two columns leave room to write and sign at the door.
 async fn print(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
     Path(p): Path<HashMap<String, String>>,
-    headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let g = load_group(&auth, &req, &p).await?;
+    crate::pdf::mark(&req).await.map_err(|e| auth.internal(e))?;
     presence::printed(&req, g.id).await.map_err(|e| web_problem(&auth, e))?;
-    let tr0 = crate::page::translator_for_actor(&req.actor);
-    let title = tr0.t("presence-web-print-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let root = root(&req.actor);
     let mut rows = Vec::with_capacity(g.rows.len());
     for s in &g.rows {
         // The hand-over is on the request detail; one read per pupil of a ≈40-pupil group.
         let d = presence::office_detail(&req, s.request.id).await.map_err(|e| web_problem(&auth, e))?;
         let v = words::office_json(tr, &fmt, &d, Viewer::Mcp, false, now_utc(&config));
-        rows.push(PrintRow {
-            pupil: s.request.student_name.clone(),
-            guardians: s.guardians.iter().map(|x| format!("{} ({})", x.name, words::relationship(tr, &x.relationship))).collect::<Vec<_>>().join("، "),
-            answer: words::row_state_label(tr, s.state),
-            collector: v["handover"]["collector"].as_str().unwrap_or_default().to_string(),
-        });
+        rows.push(vec![
+            s.request.student_name.clone(),
+            s.guardians.iter().map(|x| format!("{} ({})", x.name, words::relationship(tr, &x.relationship))).collect::<Vec<_>>().join("، "),
+            words::row_state_label(tr, s.state),
+            v["handover"]["collector"].as_str().unwrap_or_default().to_string(),
+            String::new(),
+        ]);
     }
-    req.commit().await.map_err(|e| auth.internal(e))?;
     let label = crate::api::presence::group_json(tr, &fmt, &g, now_utc(&config))["sessionLabel"].as_str().unwrap_or_default().to_string();
-    let page = PrintPage { layout, tr, shell, title, back_href: format!("{root}/presence/groups/{}", g.id), session_label: label, rows };
-    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+    let page = PrintPage {
+        head: crate::pdf::head(&req, &services).await,
+        title: tr.t("presence-web-print-title"),
+        chips: vec![label],
+        columns: ["ui-col-name", "presence-app-recipients", "ui-col-status", "presence-app-collector-name", "pdf-signature"].map(|k| tr.t(k)).to_vec(),
+        rows,
+        empty: tr.t("directory-print-empty"),
+        note: String::new(),
+    };
+    let html = page.render().map_err(|e| auth.internal(e))?;
+    let bytes = match crate::pdf::render(&req, &services, &html).await {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            crate::pdf::undo(&req).await.map_err(|e| auth.internal(e))?;
+            return Err(crate::pdf::refuse(&auth, req, error).await);
+        }
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(crate::pdf::file(bytes, "collection-list"))
 }
 
 // ---------------------------------------------------------------------------------------------

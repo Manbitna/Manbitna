@@ -1,19 +1,19 @@
 {% extends "layouts/app.html" %}
-{# One receipt (006 receipts milestone). The desk prints with the POST button, which records the print and
-   answers this page with `auto_print`; the plain view is a copy and records nothing. #}
+{# One receipt (006 receipts milestone). Printing is the server's PDF (045): the desk posts, which
+   records the print; a payer's link fetches a copy. #}
 {% import "components/receipt.html" as rc %}
-{% block page_head %}<link rel="stylesheet" href="/css/receipt.css"><script src="/js/receipt-print.js" defer></script>{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/receipt.css">{% endblock %}
 {% block page %}
 <div class="stack receipt-page">
   <div class="filter-bar no-print">
-    {% if let Some(print_action) = print_action %}
-    <form method="post" action="{{ print_action }}"><button class="btn" type="submit" data-testid="receipt-print">{{ tr.t("receipt-print") }}</button></form>
+    {% if print_posts %}
+    <form method="post" action="{{ print_href }}" target="_blank"><button class="btn" type="submit" data-testid="receipt-print">{{ tr.t("receipt-print") }}</button></form>
     {% else %}
-    <button class="btn" type="button" data-receipt-print data-testid="receipt-print">{{ tr.t("receipt-print") }}</button>
+    <a class="btn" href="{{ print_href }}" target="_blank" data-testid="receipt-print">{{ tr.t("receipt-print") }}</a>
     {% endif %}
     <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
   </div>
-  <div class="receipt-sheets" data-receipt-document data-testid="receipt"{% if auto_print %} data-auto-print{% endif %}>
+  <div class="receipt-sheets" data-testid="receipt">
   {% for v in views %}{% call rc::receipt(v) %}{% endcall %}{% endfor %}
   </div>
 </div>

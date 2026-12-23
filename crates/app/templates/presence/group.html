@@ -9,7 +9,7 @@
   <p class="t-heading">{{ replies }}</p>
   <p class="t-body">{{ tr.t("presence-app-waiting-place") }}: {{ waiting_place }}</p>
   <ul class="cluster" aria-label="{{ replies }}">{% for c in counts %}<li class="chip" data-kind="neutral"><span>{{ c }}</span></li>{% endfor %}</ul>
-  <a class="btn" data-variant="secondary" href="{{ print_href }}" data-testid="presence-print">{{ tr.t("presence-web-print") }}</a>
+  <a class="btn" data-variant="secondary" href="{{ print_href }}" target="_blank" data-testid="presence-print">{{ tr.t("presence-web-print") }}</a>
 </section>
 {{ content::table(title, columns, rows, tr.t("presence-web-empty")) }}
 {% if !excluded.is_empty() %}

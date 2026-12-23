@@ -113,3 +113,8 @@ view. Check the names, school identity, page continuation and right-to-left layo
   dialog. Native directories share the split and staff profiles.
 - Directory classification has no effect on teaching, contact, pay or sign-in permissions.
 - The school controls the recipients and retention of physical copies.
+
+## Amendment (2026-12-23): server PDFs
+
+Since [feature 045](../045-printable-documents/spec.md) directories are printed from a PDF the server builds, not from
+a web page. Where this spec describes a printable web page or HTML document, 045 applies.

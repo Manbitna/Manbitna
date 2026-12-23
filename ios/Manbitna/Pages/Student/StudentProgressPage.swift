@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 
 /// One pupil's progress, read only (029 FR-031; web `progress/report.html`, `absences.html`, `map.html` and
@@ -348,14 +349,16 @@ private struct ProgressReportView: View {
     @Environment(\.l10n) private var l10n
 
     var body: some View {
+        @Bindable var model = model
         let hasPeriod = report.period.label != nil
-        VStack(alignment: .leading, spacing: Tokens.Space.s4) {
+        return VStack(alignment: .leading, spacing: Tokens.Space.s4) {
             VStack(alignment: .trailing, spacing: Tokens.Space.s3) {
                 ProgressPeriodTabs(model: model)
                 if hasPeriod {
                     MbButton(l10n.t("progress-print"), variant: .secondary, icon: "printer", loading: model.printing) {
                         Task { await model.printReport(jobName: [report.student.name, report.period.label].compactMap { $0 }.joined(separator: " · ")) }
                     }
+                    .quickLookPreview($model.document)
                     .accessibilityIdentifier("progress.print")
                 }
             }

@@ -88,6 +88,7 @@ async fn site() -> Option<Site> {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let config = Config { now_ms: clock, ..Config::default() };
     let queue = Arc::new(InboxQueue::default());
@@ -345,6 +346,7 @@ async fn a_demo_build_wires_no_outbound_sender_that_is_not_the_demo_mailbox() {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let ports = demo.outbound();
     assert_eq!(ports.len(), 4, "{ports:?}");

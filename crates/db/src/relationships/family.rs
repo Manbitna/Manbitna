@@ -24,6 +24,8 @@
 //! The trait methods answer `false` when the database refuses: the caller is denied, never
 //! admitted by an error.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, NaiveDate, Utc};
 use domain::RelationshipProvider;
 use tokio_postgres::GenericClient;
@@ -229,6 +231,25 @@ pub struct DeskStamp {
     pub document: String,
     pub verified_by_name_ar: Option<String>,
     pub verified_by_name_latin: Option<String>,
+}
+
+/// The names of the guardians linked to each student on `on`, in priority order: the printed
+/// student directory (045). Names only, never a contact.
+pub async fn guardian_names(tx: &impl GenericClient, students: &[Uuid], on: NaiveDate) -> Result<HashMap<Uuid, Vec<String>>> {
+    let sql = format!(
+        "SELECT l.student_id, coalesce(nullif(btrim(p.name_ar), ''), p.name_latin, '') \
+           FROM public.guardian_links l \
+           JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+           JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
+          WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = ANY($1) AND {} \
+          ORDER BY l.priority, l.starts_on, l.id",
+        current_on!("$2")
+    );
+    let mut out: HashMap<Uuid, Vec<String>> = HashMap::new();
+    for r in tx.query_typed(&sql, &[(&students, Type::UUID_ARRAY), (&on, Type::DATE)]).await? {
+        out.entry(r.try_get(0)?).or_default().push(r.try_get(1)?);
+    }
+    Ok(out)
 }
 
 /// The guardians linked to a student on `on`, in priority order (ties by link start, then id).

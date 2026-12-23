@@ -4826,3 +4826,15 @@ spotlight-register-suggest = Mark { $name } absent?
 spotlight-register-suggest-hint = Nothing is recorded yet. Tap "Absent" to record it.
 spotlight-register-already = { $name } is already marked absent.
 spotlight-register-submitted = This register is submitted. A correction needs a reason.
+
+# Feature 045: printable documents.
+ops-metric-browser-ms = Browser time (ms)
+ops-metric-pdf-refused = Documents refused, allowance used up
+pdf-busy = The document could not be prepared just now. Try again shortly.
+pdf-footer = Internal document · printed by { $name } · { $at }
+pdf-page = Page
+pdf-receipt-school-copy = School copy
+pdf-signature = Signature
+pdf-filtered = Selection
+pdf-truncated = Long list: the first { $count } are printed.
+pdf-cards-batch = Card batch

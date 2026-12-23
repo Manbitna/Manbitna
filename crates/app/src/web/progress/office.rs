@@ -24,7 +24,7 @@ use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
-use crate::page::{Shell, display_name, home_path};
+use crate::page::{Shell, home_path};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
 use crate::ui::{HeaderAction, Tab};
@@ -182,15 +182,11 @@ const PRINTED_ABSENCES: usize = 12;
 const PRINTED_LESSONS: usize = 10;
 
 #[derive(Template)]
-#[template(path = "progress/print.html")]
-#[allow(dead_code)]
+#[template(path = "print/report.html")]
 struct PrintPage {
-    layout: Layout,
+    head: crate::pdf::Head,
     tr: Translator,
-    shell: Shell,
     title: String,
-    school: String,
-    back_href: String,
     period: String,
     previous_label: String,
     lines: Vec<Line>,
@@ -204,7 +200,7 @@ struct PrintPage {
 }
 
 /// `family` is the web address used (staff or family); the API has one address for every reader (`None`).
-pub(super) async fn print(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: Option<bool>) -> Result<Response, Problem> {
+pub(super) async fn print(auth: Auth, db: Db, services: crate::services::Services, params: HashMap<String, String>, query: HashMap<String, String>, family: Option<bool>) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -213,7 +209,7 @@ pub(super) async fn print(auth: Auth, db: Db, params: HashMap<String, String>, q
     }
     let subject = subject(&req, &auth, student).await?;
     let actor = &req.actor;
-    let (tr, layout, shell) = chrome(&req, &auth, &subject.name).await?;
+    let tr = crate::page::translator_for_actor(actor);
     let fmt = SchoolFormat::new(&actor.school, tr);
     let digits = |n: usize| fmt.digits(&n.to_string());
     let periods = Periods::load(&req, tr, &fmt, &query).await.map_err(|e| auth.internal(e))?;
@@ -259,15 +255,10 @@ pub(super) async fn print(auth: Auth, db: Db, params: HashMap<String, String>, q
         .collect();
     let note = progress::note(&req.tx, student, &periods.terms_within()).await.map_err(|e| auth.internal(e))?;
 
-    let report = href(&actor.school.slug, actor.role, student);
-    let kept = periods.query();
     let page = PrintPage {
-        layout,
+        head: crate::pdf::head(&req, &services).await,
         tr,
-        shell,
         title: subject.name,
-        school: display_name(Some(&actor.school.name_ar), actor.school.name_latin.as_deref()),
-        back_href: if kept.is_empty() { report } else { format!("{report}?{kept}") },
         period: periods.current.as_ref().map(|p| p.label.clone()).unwrap_or_else(|| tr.t("progress-no-period")),
         previous_label: periods.previous.as_ref().map(|p| p.label.clone()).unwrap_or_default(),
         lines,
@@ -278,25 +269,33 @@ pub(super) async fn print(auth: Auth, db: Db, params: HashMap<String, String>, q
         attendance: subject.attendance,
         note,
     };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    let html = page.render().map_err(|e| auth.internal(e))?;
+    let bytes = match crate::pdf::render(&req, &services, &html).await {
+        Ok(bytes) => bytes,
+        Err(error) => return Err(crate::pdf::refuse(&auth, req, error).await),
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(crate::pdf::file(bytes, "progress"))
 }
 
 async fn staff_print(
     auth: Auth,
     Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    print(auth, db, params, query, Some(false)).await
+    print(auth, db, services, params, query, Some(false)).await
 }
 
 async fn family_print(
     auth: Auth,
     Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    print(auth, db, params, query, Some(true)).await
+    print(auth, db, services, params, query, Some(true)).await
 }
 
 #[derive(Template)]

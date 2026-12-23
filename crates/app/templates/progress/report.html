@@ -39,7 +39,7 @@
 {% else %}
 <div class="progress-controls">
   {{ nav::tabs(tr.t("progress-period-label"), period.tabs) }}
-  {% if !period.label.is_empty() %}<a class="btn" data-variant="secondary" href="{{ print_href }}">{% call actions::sym("printer") %}{% endcall %} {{ tr.t("progress-print") }}</a>{% endif %}
+  {% if !period.label.is_empty() %}<a class="btn" data-variant="secondary" href="{{ print_href }}" target="_blank">{% call actions::sym("printer") %}{% endcall %} {{ tr.t("progress-print") }}</a>{% endif %}
 </div>
 {% include "progress/_stepper.html" %}
 <section class="progress-hero" aria-labelledby="results-h">
@@ -89,7 +89,7 @@
   {% if goals.awards.is_empty() %}
     {{ fb::empty(tr.t("progress-awards-empty")) }}
   {% else %}
-    <ul class="progress-awards">{% for a in goals.awards %}<li><span class="progress-medal" aria-hidden="true">{% call actions::sym("circle-check") %}{% endcall %}</span><b>{{ a.0 }}</b><a class="btn" data-variant="secondary" href="{{ a.1 }}" aria-label="{{ a.0 }}">{{ tr.t("progress-certificate") }}</a></li>{% endfor %}</ul>
+    <ul class="progress-awards">{% for a in goals.awards %}<li><span class="progress-medal" aria-hidden="true">{% call actions::sym("circle-check") %}{% endcall %}</span><b>{{ a.0 }}</b><a class="btn" data-variant="secondary" href="{{ a.1 }}" target="_blank" aria-label="{{ a.0 }}">{{ tr.t("progress-certificate") }}</a></li>{% endfor %}</ul>
   {% endif %}
 </details>
 <details class="progress-card">

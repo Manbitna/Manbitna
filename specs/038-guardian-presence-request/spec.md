@@ -523,3 +523,8 @@ In this spec "the office" means the director and administrators. 038 does not us
   «يظهر في صندوق رسائلهم» and the compose screen says «إشعار فوري + صندوق الرسائل».
 - The shared `.seg` segmented control still fills the selected segment with ink; fixing it is a
   design-system change outside 038 (009/012).
+
+## Amendment (2026-12-23): server PDFs
+
+Since [feature 045](../045-printable-documents/spec.md) the collection list is printed from a PDF the server builds, not from
+a web page. Where this spec describes a printable web page or HTML document, 045 applies.

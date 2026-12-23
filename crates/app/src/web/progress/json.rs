@@ -100,7 +100,7 @@ pub(crate) async fn map_json(auth: Auth, db: Db, student: Uuid, repetition: bool
 }
 
 /// The one-pupil A4 report, the same document the web prints (FR-004, SC-003).
-pub(crate) async fn print_document(auth: Auth, db: Db, student: Uuid, query: HashMap<String, String>) -> Result<Response, Problem> {
+pub(crate) async fn print_document(auth: Auth, db: Db, services: crate::services::Services, student: Uuid, query: HashMap<String, String>) -> Result<Response, Problem> {
     let params = HashMap::from([("student_id".to_string(), student.to_string())]);
-    office::print(auth, db, params, query, None).await
+    office::print(auth, db, services, params, query, None).await
 }

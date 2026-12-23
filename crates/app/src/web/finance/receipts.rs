@@ -1,9 +1,9 @@
 //! A receipt on the finance desk (006 receipts milestone; FR-008, FR-009, FR-011; research R16, R17).
 //!
 //! - `GET receipts/{id}`: the receipt on screen as a copy. Records nothing.
-//! - `POST receipts/{id}/print`: records the desk print and answers the document with `auto-print`.
-//!   The first print of a receipt issued with its payment is the original; every other is a copy.
-//!   The answer is the page itself and not a redirect, so a reload cannot silently print again.
+//! - `POST receipts/{id}/print`: records the desk print and answers its PDF (045): the guardian's
+//!   sheet with the school's copy under it. The first print of a receipt issued with its payment is
+//!   the original; every other is a copy. Nothing is recorded when no PDF could be built.
 
 use std::collections::HashMap;
 
@@ -23,8 +23,10 @@ use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
+use crate::pdf;
 use crate::page::{Shell, layout_for_actor, translator_for_actor};
-use crate::tuition::receipt::{ReceiptView, view};
+use crate::services::Services;
+use crate::tuition::receipt::{ReceiptView, SheetView, view};
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
@@ -43,21 +45,35 @@ struct Page {
     shell: Shell,
     tr: Translator,
     views: Vec<ReceiptView>,
-    /// The desk's print form; `None` when the page is already the answer to a print.
-    print_action: Option<String>,
+    /// The desk's print form posts here; a payer's link fetches this address.
+    print_href: String,
+    print_posts: bool,
     back_href: String,
-    auto_print: bool,
 }
 
-/// The receipt page for whoever the database lets read `id`: `back_href` and `print_action` are the
-/// caller's. The guardian's page reuses it (row-level security leaves a payer only their own).
-pub(crate) async fn respond(auth: &Auth, req: &db::context::Request<'_>, id: Uuid, back_href: String, print_action: Option<String>, kind: Option<PrintKind>) -> Result<Response, Problem> {
+#[derive(Template)]
+#[template(path = "print/receipt.html")]
+struct Document<'a> {
+    head: pdf::Head,
+    title: String,
+    pages: Vec<DocumentPage<'a>>,
+}
+
+struct DocumentPage<'a> {
+    v: &'a ReceiptView,
+    sheet: &'a SheetView,
+    /// One mark per half of the page; the guardian's sheet has none.
+    copies: Vec<String>,
+}
+
+/// The receipt page for whoever the database lets read `id`; the guardian's page reuses it
+/// (row-level security leaves a payer only their own).
+pub(crate) async fn respond(auth: &Auth, req: &db::context::Request<'_>, id: Uuid, back_href: String, print_href: String) -> Result<Response, Problem> {
     let receipt = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let v = view(&receipt, &req.actor.school, kind != Some(PrintKind::Original));
-    respond_many(auth, req, vec![v], back_href, print_action, kind.is_some()).await
+    respond_many(auth, req, vec![view(&receipt, &req.actor.school, true)], back_href, print_href, false).await
 }
 
-async fn respond_many(auth: &Auth, req: &db::context::Request<'_>, views: Vec<ReceiptView>, back_href: String, print_action: Option<String>, auto_print: bool) -> Result<Response, Problem> {
+async fn respond_many(auth: &Auth, req: &db::context::Request<'_>, views: Vec<ReceiptView>, back_href: String, print_href: String, print_posts: bool) -> Result<Response, Problem> {
     let tr = translator_for_actor(&req.actor);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     let title = views.first().map(|v| v.title.clone()).unwrap_or_default();
@@ -66,11 +82,42 @@ async fn respond_many(auth: &Auth, req: &db::context::Request<'_>, views: Vec<Re
         shell: Shell::new(&req.actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         tr,
         views,
-        print_action,
+        print_href,
+        print_posts,
         back_href,
-        auto_print,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// The receipts as a PDF; the caller wrote its records after [`pdf::mark`] and commits after this.
+pub(crate) async fn document(auth: &Auth, req: db::context::Request<'_>, services: &Services, views: Vec<ReceiptView>, school_copy: bool) -> Result<Response, Problem> {
+    let mut head = pdf::head(&req, services).await;
+    // The logo as issued, like every other identity of the receipt.
+    let key = views.first().and_then(|v| v.logo_url.strip_prefix("/logos/"));
+    head.logo = pdf::logo_data(services, req.actor.school_id, key).await;
+    let tr = translator_for_actor(&req.actor);
+    let pages = views
+        .iter()
+        .flat_map(|v| v.sheets.iter().map(move |sheet| (v, sheet)))
+        .map(|(v, sheet)| {
+            let mut copies = vec![String::new()];
+            if school_copy {
+                copies.push(tr.t("pdf-receipt-school-copy"));
+            }
+            DocumentPage { v, sheet, copies }
+        })
+        .collect();
+    let title = views.first().map(|v| v.title.clone()).unwrap_or_default();
+    let html = Document { head, title, pages }.render().map_err(|e| auth.internal(e))?;
+    let bytes = match pdf::render(&req, services, &html).await {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            pdf::undo(&req).await.map_err(|e| auth.internal(e))?;
+            return Err(pdf::refuse(auth, req, error).await);
+        }
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(pdf::file(bytes, "receipt"))
 }
 
 /// The payer account the receipt belongs to, for the back link.
@@ -111,12 +158,14 @@ async fn show(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids, Q
         if views.is_empty() {
             return Err(auth.problem(ProblemCode::NotFound));
         }
-        return respond_many(&auth, &req, views, back, Some(action), false).await;
+        return respond_many(&auth, &req, views, back, action, true).await;
     }
-    respond(&auth, &req, id, back, Some(action), None).await
+    let receipt = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let views = vec![view(&receipt, &req.actor.school, true)];
+    respond_many(&auth, &req, views, back, action, true).await
 }
 
-async fn print(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path((_, _, id)): Ids, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::RecordTuition)?;
@@ -128,6 +177,7 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids, 
     } else {
         vec![id]
     };
+    pdf::mark(&req).await.map_err(|e| auth.internal(e))?;
     let mut views = Vec::with_capacity(ids.len());
     for rid in ids {
         let kind = receipts::print(&req, rid).await.map_err(|e| match e {
@@ -138,8 +188,5 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids, 
         let r = receipts::receipt(&req.tx, rid).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
         views.push(view(&r, &req.actor.school, kind != PrintKind::Original));
     }
-    let back = account_href(&req, &auth, id).await?;
-    let response = respond_many(&auth, &req, views, back, None, true).await?;
-    req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(response)
+    document(&auth, req, &services, views, true).await
 }

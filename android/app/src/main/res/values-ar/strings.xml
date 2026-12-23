@@ -4420,4 +4420,14 @@
     <string name="spotlight_register_suggest_hint">لم يُسجَّل شيء بعد. اضغط «غائب» للتسجيل.</string>
     <string name="spotlight_register_already">غياب %1$s مسجّل من قبل.</string>
     <string name="spotlight_register_submitted">هذا السجل مُرسَل. التصحيح يحتاج سببًا.</string>
+    <string name="ops_metric_browser_ms">ساعة المتصفح (ملّي ثانية)</string>
+    <string name="ops_metric_pdf_refused">مستندات رُفضت لنفاد الحصة</string>
+    <string name="pdf_busy">تعذّر تجهيز المستند الآن. أعد المحاولة بعد قليل.</string>
+    <string name="pdf_footer">وثيقة داخلية · طبعها: %1$s · %2$s</string>
+    <string name="pdf_page">صفحة</string>
+    <string name="pdf_receipt_school_copy">نسخة للمدرسة</string>
+    <string name="pdf_signature">التوقيع</string>
+    <string name="pdf_filtered">المحدد</string>
+    <string name="pdf_truncated">القائمة طويلة: طُبع أول %1$d.</string>
+    <string name="pdf_cards_batch">دفعة البطاقات</string>
 </resources>

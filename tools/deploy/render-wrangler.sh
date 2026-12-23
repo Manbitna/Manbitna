@@ -131,6 +131,7 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" --arg revision "$revisio
       },
       triggers: { crons: $d.cron_schedules },
       assets: { directory: $assets },
+      browser: { binding: "BROWSER" },
       ratelimits: [
         {
           name: "CODE_LIMITER",

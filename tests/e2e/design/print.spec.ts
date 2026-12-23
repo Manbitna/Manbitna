@@ -251,9 +251,7 @@ test('the pages are A4 then A5 with 15 mm margins', async ({ page }) => {
   expect(byName['default'].size).toBe('a4');
   expect(byName['a4'].size).toBe('a4');
   expect(byName['a5'].size).toBe('a5');
-  expect(byName['receipts'].size).toBe('a4');
   for (const name of ['default', 'a4', 'a5']) expect(byName[name].margin).toBe('15mm');
-  expect(byName['receipts'].margin).toBe('10mm');
 
   // The browser agrees: the PDF has an A4 page and then an A5 page. MediaBox is in points.
   const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');

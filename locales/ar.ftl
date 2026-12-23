@@ -4946,3 +4946,15 @@ spotlight-register-suggest = سجّل غياب { $name }؟
 spotlight-register-suggest-hint = لم يُسجَّل شيء بعد. اضغط «غائب» للتسجيل.
 spotlight-register-already = غياب { $name } مسجّل من قبل.
 spotlight-register-submitted = هذا السجل مُرسَل. التصحيح يحتاج سببًا.
+
+# Feature 045: printable documents.
+ops-metric-browser-ms = ساعة المتصفح (ملّي ثانية)
+ops-metric-pdf-refused = مستندات رُفضت لنفاد الحصة
+pdf-busy = تعذّر تجهيز المستند الآن. أعد المحاولة بعد قليل.
+pdf-footer = وثيقة داخلية · طبعها: { $name } · { $at }
+pdf-page = صفحة
+pdf-receipt-school-copy = نسخة للمدرسة
+pdf-signature = التوقيع
+pdf-filtered = المحدد
+pdf-truncated = القائمة طويلة: طُبع أول { $count }.
+pdf-cards-batch = دفعة البطاقات

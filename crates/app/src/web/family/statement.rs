@@ -28,7 +28,7 @@ use crate::web::finance::charges::status_chip;
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/s/{slug}/{role}/statement", get(show)).route("/s/{slug}/{role}/statement/receipts/{id}", get(receipt))
+    Router::new().route("/s/{slug}/{role}/statement", get(show)).route("/s/{slug}/{role}/statement/receipts/{id}", get(receipt)).route("/s/{slug}/{role}/statement/receipts/{id}/pdf", get(receipt_pdf))
 }
 
 fn show_amount(req: &Request<'_>, tr: Translator, minor: i64) -> String {
@@ -174,7 +174,22 @@ async fn receipt(auth: Auth, Extension(db): Extension<Db>, axum::extract::Path((
     let found = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     receipts::audit_downloaded(&req, id, found.number).await.map_err(|e| auth.internal(e))?;
     let back = format!("{}/statement", home_path(&req.actor.school.slug, req.actor.role).trim_end_matches('/'));
-    let response = crate::web::finance::receipts::respond(&auth, &req, id, back, None, None).await?;
+    let pdf_href = format!("{back}/receipts/{id}/pdf");
+    let response = crate::web::finance::receipts::respond(&auth, &req, id, back, pdf_href).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(response)
+}
+
+/// The same receipt as a PDF (045), audited like the page.
+async fn receipt_pdf(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, axum::extract::Path((_, _, id)): axum::extract::Path<(String, String, Uuid)>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if req.actor.role != Role::Guardian {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let found = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    crate::pdf::mark(&req).await.map_err(|e| auth.internal(e))?;
+    receipts::audit_downloaded(&req, id, found.number).await.map_err(|e| auth.internal(e))?;
+    let views = vec![crate::tuition::receipt::view(&found, &req.actor.school, true)];
+    crate::web::finance::receipts::document(&auth, req, &services, views, false).await
 }
