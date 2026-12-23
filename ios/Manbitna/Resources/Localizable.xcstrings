@@ -39722,6 +39722,29 @@
         }
       }
     },
+    "import-filter-ready" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جاهزة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêtes"
+          }
+        }
+      }
+    },
     "import-filter-review" : {
       "extractionState" : "manual",
       "localizations" : {

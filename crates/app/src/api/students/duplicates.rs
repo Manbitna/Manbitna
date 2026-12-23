@@ -71,7 +71,9 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let Some((page, _)) = lifecycle::duplicates(&req, cursor, limit).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::Forbidden));
     };
+    let total = lifecycle::duplicates(&req, None, Some(100)).await.map_err(|e| auth.internal(e))?.map_or(0, |(p, _)| p.items.len());
     let body = json!({
+        "total": total,
         "items": page.items.iter().map(|p| json!({
             "student_a": side_json(&p.a),
             "student_b": side_json(&p.b),

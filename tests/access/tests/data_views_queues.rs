@@ -392,3 +392,15 @@ async fn suggestions_show_each_person_only_what_they_already_see() {
     let forged = post(&site, Who::NourDirector, "/s/nour/director/suggestions/print", &format!("view=all&id={id}")).await;
     assert!(!forged.body.contains("water fountain"), "{}", forged.body);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn possible_duplicates_show_their_footer_to_those_who_review_them_only() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let page = site.web(Who::Director, Method::GET, "/s/sidr/director/students/duplicates", None).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    let api = site.api(Who::Director, Method::GET, "/student-duplicates", None).await.json();
+    let total = api["total"].as_u64().unwrap();
+    assert_eq!(page.body.contains("class=\"dv-foot\""), total > 0, "{api}");
+    assert!(!site.web(Who::Amina, Method::GET, "/s/sidr/teacher/students/duplicates", None).await.status.is_success());
+    assert!(!site.api(Who::Amina, Method::GET, "/student-duplicates", None).await.status.is_success());
+}

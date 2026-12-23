@@ -238,6 +238,9 @@ pub struct RowsView {
     pub show_decisions: bool,
     pub show_outcome: bool,
     pub empty_text: String,
+    /// `(key, label, count)` of each view (046 T020), and the footer's «shown of total».
+    pub views: Vec<(&'static str, String, String)>,
+    pub count_text: String,
 }
 
 fn row_view(tr: Translator, r: &RowItem) -> RowView {
@@ -261,6 +264,15 @@ async fn rows_view(req: &Request<'_>, tr: Translator, b: &Batch, filter: RowFilt
     let (items, next) = imports::row_page(req, tr, b.batch_id, filter, after, PAGE_ROWS).await?;
     let base = batch_path(req, b.batch_id);
     let showing_preview = b.status == "analysed";
+    let digits = |n: i64| arabic::digits::localise_digits(&n.to_string(), tr.digits);
+    let counts = [
+        ("needs_review", "import-filter-review", i64::from(b.rows_needs_review)),
+        ("error", "import-filter-error", i64::from(b.rows_error)),
+        ("ready", "import-filter-ready", i64::from(b.rows_ready)),
+        ("all", "import-filter-all", b.rows_received),
+    ];
+    let total = counts.iter().find(|c| c.0 == filter.as_str()).map_or(0, |c| c.2);
+    let count_text = tr.t_args("dv-count", &Args::new().str("loaded", digits(items.len() as i64)).str("total", digits(total)));
     Ok(RowsView {
         rows: items.iter().map(|r| row_view(tr, r)).collect(),
         next_href: next.map(|n| format!("{base}?filter={}&cursor={n}", filter.as_str())),
@@ -271,6 +283,8 @@ async fn rows_view(req: &Request<'_>, tr: Translator, b: &Batch, filter: RowFilt
         show_decisions: showing_preview,
         show_outcome: !showing_preview,
         empty_text: tr.t("import-rows-empty"),
+        views: counts.iter().map(|c| (c.0, tr.t(c.1), digits(c.2))).collect(),
+        count_text,
     })
 }
 
@@ -344,7 +358,6 @@ struct BatchPage {
     file: String,
     summary: Option<Summary>,
     rows: Option<RowsView>,
-    filters: Vec<Choice>,
     filter: String,
     counts: Vec<(String, String)>,
     purged: bool,
@@ -465,11 +478,6 @@ async fn page_of(req: &Request<'_>, auth: &Auth, batch: &Batch, filter: RowFilte
         file: batch.file_name.clone(),
         summary,
         rows,
-        filters: vec![
-            Choice::new("all", tr.t("import-filter-all")),
-            Choice::new("needs_review", tr.t("import-filter-review")),
-            Choice::new("error", tr.t("import-filter-error")),
-        ],
         filter: filter.as_str().to_string(),
         counts,
         purged: batch.payload_purged,

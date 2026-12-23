@@ -46,5 +46,5 @@
   </form>
   {% endfor %}
 </div>
-{% if let Some(href) = next_href %}<p><a class="btn" data-variant="secondary" href="{{ href }}">{{ tr.t("history-more") }}</a></p>{% endif %}
+{% if !pairs.is_empty() %}<div class="dv-foot"><span data-count>{{ count_text }}</span>{% if let Some(href) = next_href %}<a class="dv-tool" href="{{ href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>{{ tr.t("history-more") }}</span></a>{% endif %}</div>{% endif %}
 {% endblock %}

@@ -2083,6 +2083,9 @@ components:
       required:
       - items
       properties:
+        total:
+          type: integer
+          description: Pairs waiting for review, counted up to 100 (046)
         items:
           type: array
           items:

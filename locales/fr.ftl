@@ -4994,3 +4994,4 @@ tuition-view-month = À payer ce mois
 tuition-col-due = Échéance
 suggestions-search = Chercher une suggestion
 suggestions-open-one = Ouvrir la suggestion
+import-filter-ready = Prêtes

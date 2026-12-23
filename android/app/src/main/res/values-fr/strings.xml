@@ -4475,4 +4475,5 @@
     <string name="tuition_col_due">Échéance</string>
     <string name="suggestions_search">Chercher une suggestion</string>
     <string name="suggestions_open_one">Ouvrir la suggestion</string>
+    <string name="import_filter_ready">Prêtes</string>
 </resources>
