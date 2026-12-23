@@ -6,6 +6,9 @@ package com.manbitna.api.students
  */
 interface StudentsApi {
     // Students
+    /** The list of the data view (046): `view`, `q`, `group`, `guardian`, `sort`, `cursor`. */
+    fun listDirectory(membershipId: String, query: Map<String, String>): ApiResult<StudentPage>
+
     fun listStudents(
         membershipId: String,
         q: String? = null,

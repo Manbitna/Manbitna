@@ -1,218 +1,207 @@
 package com.manbitna.app.students
 
-import com.manbitna.app.home.LoadEffect
-import com.manbitna.app.ui.components.MbListCard
+import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.manbitna.api.students.ApiResult
 import com.manbitna.api.students.Attention
+import com.manbitna.api.students.GuardianLinkView
+import com.manbitna.api.students.StudentStatus
 import com.manbitna.api.students.StudentSummary
+import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.DataListView
+import com.manbitna.app.home.printBody
 import com.manbitna.app.home.studentRequest
-import com.manbitna.app.ui.components.MbBanner
-import com.manbitna.app.ui.components.MbBannerKind
-import com.manbitna.app.ui.components.MbButton
-import com.manbitna.app.ui.components.MbButtonSize
-import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataFilter
+import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbIconButton
-import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
-import com.manbitna.app.ui.components.MbSearchField
-import com.manbitna.app.ui.components.MbSegmented
-import com.manbitna.app.ui.components.MbSelect
-import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.MbViewTab
+import com.manbitna.app.ui.components.mbLtr
+import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.theme.LocalMbColors
-import com.manbitna.app.ui.theme.LocalMbSpacing
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import androidx.compose.runtime.remember
 
-/** Student directory screen (002 T065; US2, FR-009, FR-010): search, filters, list rows. */
+/** The most cards one selection prints on a phone: one batch of the server. */
+private const val CARD_BATCH = 30
+
+/** Student directory screen (002 T065; US2, FR-009, FR-010), on the one data view (046). */
 @Composable
 fun StudentDirectoryScreen(
-    viewModel: StudentDirectoryViewModel,
+    list: StudentDirectoryList,
+    api: StudentsApi,
+    membershipId: String,
+    isOffice: Boolean,
+    hasContactVisibility: Boolean,
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray,
     onOpenStudent: (String) -> Unit,
     onEnrolStudent: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenDuplicates: () -> Unit,
+    onRequestPresence: ((String) -> Unit)? = null,
+    onEditStudent: ((String) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val state = viewModel.uiState
-    val colors = LocalMbColors.current
-    val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    val requests = remember { Mutex() }
-    fun runQuery(block: () -> Unit) { scope.launch { requests.withLock { studentRequest(block) } } }
+    val context = LocalContext.current
+    val data = list.data
+    var calling by remember { mutableStateOf<Pair<StudentSummary, GuardianLinkView>?>(null) }
+    val noPhone = stringResource(R.string.attention_no_phone)
 
-    LoadEffect("students", viewModel, state.query, failed = { viewModel.uiState.error != null }) {
-        if (state.query.isNotEmpty()) kotlinx.coroutines.delay(300)
-        requests.withLock { studentRequest { viewModel.refresh() } }
+    fun call(item: StudentSummary) {
+        scope.launch {
+            val links = studentRequest { api.listStudentGuardians(membershipId, item.studentId) }
+            val guardian = (links as? ApiResult.Ok)?.value?.firstOrNull { it.contact?.phoneE164 != null }
+            if (guardian != null) calling = item to guardian
+            else Toast.makeText(context, (links as? ApiResult.Err)?.problem?.title ?: noPhone, Toast.LENGTH_LONG).show()
+        }
     }
 
-    val printFilters = com.manbitna.app.home.LocalPrintFilters.current
-    SideEffect {
-        printFilters.q = state.query
-        printFilters.status = state.statusFilter.takeIf { it != "current" }
-        printFilters.attention = state.attention?.wire
+    val callLabel = stringResource(R.string.students_action_call)
+    val presenceLabel = stringResource(R.string.students_action_presence)
+    val editLabel = stringResource(R.string.action_edit)
+    val rows = data.page.items.map { item ->
+        val via = item.viaGuardian?.takeIf { item.matchedVia == "guardian_name" || item.matchedVia == "guardian_phone" }
+        val guardian = (via ?: item.primaryGuardian)?.let { g ->
+            val template = when {
+                via == null -> R.string.students_row_guardian
+                item.matchedVia == "guardian_name" -> R.string.students_via_name
+                else -> R.string.students_via_phone
+            }
+            stringResource(template, g.relationship?.let { stringResource(StudentLabels.relationship(it)) }.orEmpty(), g.name).trim()
+        }
+        val missing = item.attention.map { stringResource(StudentLabels.attention(it)) }.takeIf { data.state.view == "attention" }.orEmpty()
+        MbDataRow(
+            id = item.studentId,
+            title = item.displayName,
+            second = (missing + item.groups + listOfNotNull(guardian)).joinToString(" · ").ifEmpty { mbLtr(item.schoolNumber) },
+            chip = if (data.state.view == "attention") null else MbDataChip(
+                if (item.status == StudentStatus.Enrolled) MbStatusKind.Present else MbStatusKind.Neutral,
+                stringResource(StudentLabels.status(item.status)),
+            ),
+            menu = listOfNotNull(
+                if (hasContactVisibility) MbDataAction(callLabel, R.drawable.ic_phone) { call(item) } else null,
+                onRequestPresence?.let { ask -> MbDataAction(presenceLabel, R.drawable.ic_bell) { ask(item.studentId) } },
+                onEditStudent?.let { edit -> MbDataAction(editLabel, R.drawable.ic_pencil) { edit(item.studentId) } },
+            ),
+        )
     }
-    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
+    val views = data.page.views.map { (key, count) ->
+        val label = when (key) {
+            "attention" -> R.string.students_stat_attention
+            "applicant" -> R.string.students_stat_applicants
+            "archived" -> R.string.students_view_archived
+            else -> R.string.students_stat_enrolled
+        }
+        MbViewTab(key, stringResource(label), count)
+    }
+    val filters = buildList {
+        if (list.groups.isNotEmpty()) {
+            add(MbDataFilter("group", stringResource(R.string.students_col_group), list.groups.map { MbOption(it.first, it.second) }))
+        }
+        if (isOffice) {
+            add(
+                MbDataFilter(
+                    "guardian", stringResource(R.string.students_col_guardian),
+                    listOf(
+                        MbOption("none", stringResource(R.string.students_filter_guardian_none)),
+                        MbOption("unverified", stringResource(R.string.students_filter_guardian_unverified)),
+                    ),
+                ),
+            )
+            add(
+                MbDataFilter(
+                    "attention", stringResource(R.string.students_filter_attention_label),
+                    Attention.entries.map { MbOption(it.wire, stringResource(StudentLabels.attention(it))) },
+                ),
+            )
+        }
+    }
+    val cards = stringResource(R.string.attendance_cards_print)
+    val printLabel = stringResource(R.string.directory_print_action)
+    var cardsFailure by remember { mutableStateOf<Throwable?>(null) }
+    cardsFailure?.let { error ->
+        val text = failureText(error)
+        androidx.compose.runtime.LaunchedEffect(error) {
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            cardsFailure = null
+        }
+    }
+    val selected = data.state.selectedCount(data.page.total)
+    val bulk = if (isOffice && selected in 1..CARD_BATCH) {
+        val body = data.state.printBody()
+        listOf(
+            MbDataAction(cards, R.drawable.ic_graduation_cap) {
+                scope.launch {
+                    try {
+                        com.manbitna.app.home.printPdf(context, printLabel, print("students/print-cards", body))
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        cardsFailure = error
+                    }
+                }
+            },
+        )
+    } else {
+        emptyList()
+    }
+
+    Column(modifier = modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
         MbTopBar(
             title = stringResource(R.string.students_directory_title),
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
-            actions = if (state.isOffice) {
+            actions = if (isOffice) {
                 {
-                    MbIconButton(
-                        icon = R.drawable.ic_plus,
-                        contentDescription = stringResource(R.string.students_new_title),
-                        onClick = onEnrolStudent,
-                    )
-                    MbIconButton(
-                        icon = R.drawable.ic_upload,
-                        contentDescription = stringResource(R.string.import_action),
-                        onClick = onOpenImport,
-                    )
-                    MbIconButton(
-                        icon = R.drawable.ic_list,
-                        contentDescription = stringResource(R.string.duplicates_title),
-                        onClick = onOpenDuplicates,
-                    )
+                    MbIconButton(R.drawable.ic_plus, stringResource(R.string.students_new_title), onClick = onEnrolStudent)
+                    MbIconButton(R.drawable.ic_upload, stringResource(R.string.import_action), onClick = onOpenImport)
+                    MbIconButton(R.drawable.ic_list, stringResource(R.string.duplicates_title), onClick = onOpenDuplicates)
                 }
             } else {
                 null
             },
         )
-
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s2),
-            verticalArrangement = Arrangement.spacedBy(space.s3),
-        ) {
-            MbSearchField(
-                query = state.query,
-                onQueryChange = viewModel::setQueryInput,
-                label = stringResource(
-                    if (state.hasContactVisibility) R.string.students_directory_search_label_contact
-                    else R.string.students_directory_search_label,
-                ),
-                loading = state.loading,
-                clearLabel = stringResource(R.string.action_close),
-            )
-            MbSegmented(
-                options = listOf(
-                    MbOption("current", stringResource(R.string.students_filter_current)),
-                    MbOption("archived", stringResource(R.string.students_filter_archived)),
-                    MbOption("all", stringResource(R.string.students_filter_all)),
-                ),
-                selectedId = state.statusFilter,
-                onSelect = { filter -> runQuery { viewModel.setStatusFilter(filter) } },
-            )
-            if (state.isOffice) {
-                val attentionOptions = buildList {
-                    add(MbOption("", stringResource(R.string.students_filter_attention_any)))
-                    Attention.entries.forEach { a ->
-                        add(MbOption(a.wire, stringResource(StudentLabels.attention(a))))
-                    }
-                }
-                MbSelect(
-                    options = attentionOptions,
-                    selectedId = state.attention?.wire.orEmpty(),
-                    onSelect = { id -> runQuery { viewModel.setAttention(Attention.fromWire(id.ifEmpty { null })) } },
-                    label = stringResource(R.string.students_filter_attention_label),
-                )
-            }
-            if (state.error != null) {
-                MbBanner(kind = MbBannerKind.Error, text = state.error)
-            }
-        }
-
-        if (state.items.isEmpty() && !state.loading && state.error == null) {
-            val emptyText = when {
-                state.query.isNotBlank() -> stringResource(R.string.students_empty_query, state.query)
-                state.statusFilter != "current" || state.attention != null -> stringResource(R.string.students_empty_filter)
-                state.isOffice -> stringResource(R.string.students_empty_office)
-                else -> stringResource(R.string.students_empty_teacher)
-            }
-            MbEmptyState(
-                text = emptyText,
-                detail = if (state.query.isNotBlank()) stringResource(R.string.students_empty_hint) else null,
-                actionLabel = if (state.isOffice && state.query.isBlank() && state.statusFilter == "current") {
-                    stringResource(R.string.students_new_title)
-                } else {
-                    null
+        DataListView(
+            name = "students",
+            list = data,
+            rows = rows,
+            emptyText = stringResource(
+                when {
+                    data.state.view != null -> R.string.students_empty_filter
+                    isOffice -> R.string.students_empty_office
+                    else -> R.string.students_empty_teacher
                 },
-                onAction = if (state.isOffice) onEnrolStudent else null,
-            )
-        } else {
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                items(state.items, key = { it.studentId }) { item ->
-                    MbListCard(Modifier.padding(horizontal = space.s4, vertical = space.s1)) {
-                        StudentHitRow(item = item, onClick = { onOpenStudent(item.studentId) })
-                    }
-                }
-                if (state.nextCursor != null) {
-                    item {
-                        MbButton(
-                            text = stringResource(R.string.students_more),
-                            variant = MbButtonVariant.Secondary,
-                            size = MbButtonSize.Wide,
-                            onClick = { runQuery { viewModel.loadMore() } },
-                            modifier = Modifier.padding(space.s4),
-                        )
-                    }
-                }
-            }
-        }
+            ),
+            print = { print("students/print", it) },
+            modifier = Modifier.weight(1f),
+            views = views,
+            searchLabel = stringResource(
+                if (hasContactVisibility) R.string.students_directory_search_label_contact
+                else R.string.students_directory_search_label,
+            ),
+            filters = filters,
+            onOpen = { onOpenStudent(it.id) },
+            bulk = bulk,
+        )
     }
-}
-
-@Composable
-private fun StudentHitRow(
-    item: StudentSummary,
-    onClick: () -> Unit,
-) {
-    val secondaryParts = buildList {
-        add("\u2066${item.schoolNumber}\u2069")
-        val via = item.viaGuardian
-        if (item.matchedVia == "guardian_name" && via != null) {
-            val rel = via.relationship?.let { stringResource(StudentLabels.relationship(it)) }.orEmpty()
-            add(stringResource(R.string.students_via_name, rel, via.name))
-        } else if (item.matchedVia == "guardian_phone" && via != null) {
-            val rel = via.relationship?.let { stringResource(StudentLabels.relationship(it)) }.orEmpty()
-            add(stringResource(R.string.students_via_phone, rel, via.name))
-        } else if (item.primaryGuardian != null) {
-            val g = item.primaryGuardian!!
-            val rel = g.relationship?.let { stringResource(StudentLabels.relationship(it)) }.orEmpty()
-            add(stringResource(R.string.students_row_guardian, rel, g.name))
-        }
-        item.attention.forEach { a -> add(stringResource(StudentLabels.attention(a))) }
+    calling?.let { (item, guardian) ->
+        CallSheet(guardian = guardian, studentSex = null, onDismiss = { calling = null })
     }
-    MbListRow(
-        primary = item.displayName,
-        secondary = secondaryParts.joinToString(" · "),
-        trailing = {
-            MbStatusChip(
-                kind = MbStatusKind.Neutral,
-                label = stringResource(StudentLabels.status(item.status)),
-            )
-        },
-        chevron = true,
-        showDivider = false,
-        onClick = onClick,
-    )
 }

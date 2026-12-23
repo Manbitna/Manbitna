@@ -693,7 +693,7 @@ private fun SignedInSchool(
     }
     val pageFor: @Composable (SchoolRoute, Modifier) -> Unit = { r, _ ->
         if (r.page in studentPages) {
-            StudentsNavGraph(students, membership, access, r, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone) // 040
+            StudentsNavGraph(students, membership, access, r, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list) // 040
         } else {
             SchedulingDestination(
                 clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,

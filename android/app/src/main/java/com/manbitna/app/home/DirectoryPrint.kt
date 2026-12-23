@@ -17,7 +17,6 @@ import java.io.IOException
 
 /** The web list a directory prints from; null for a page that is not a directory. */
 internal fun directoryWebPath(page: SchoolPage): String? = when (page) {
-    SchoolPage.Students -> "students"
     SchoolPage.Staff -> "office/staff"
     SchoolPage.Employees -> "admin/employees"
     else -> null
@@ -25,7 +24,6 @@ internal fun directoryWebPath(page: SchoolPage): String? = when (page) {
 
 /** The printable document of a directory page, fetched with the sign-in token (018 FR-007). */
 internal suspend fun directoryDocument(api: DirectoryPrintApi, page: SchoolPage, filters: PrintFilters): ByteArray = when (page) {
-    SchoolPage.Students -> api.students(filters)
     SchoolPage.Employees -> api.staff("employees", filters)
     else -> api.staff("teachers", filters)
 }
