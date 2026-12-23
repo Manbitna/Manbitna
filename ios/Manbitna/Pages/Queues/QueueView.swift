@@ -81,6 +81,10 @@ struct QueueView<Item: Decodable & Sendable>: View {
     var header: (String?) -> AnyView? = { _ in nil }
     /// Run on a pull, besides loading the list.
     var onRefresh: () async -> Void = {}
+    /// A change of it reads the list again.
+    var refresh = 0
+    /// A bulk action that asks first: it gets the chosen items and calls `done` once it has acted.
+    var confirmBulk: (MbDataAction, ([Item], _ done: @escaping () -> Void) -> Void)?
     /// The row of an item; `run` performs a change and loads the list again.
     let row: (Item, @escaping (@escaping @MainActor () async throws -> Void) -> Void) -> (id: String, row: MbDataRow)
 
@@ -121,16 +125,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
             onOpen: onOpen.map { open in
                 { row in if let index = rows.firstIndex(where: { $0.id == row.id }) { open(items[index]) } }
             },
-            bulk: bulk.map { suffix, action in
-                var action = action
-                action.action = {
-                    run {
-                        try await source.post("\(path)/\(suffix)", json: queueSelection(state, firstView: first))
-                        state = state.leaveSelection()
-                    }
-                }
-                return action
-            },
+            bulk: bulkActions(items, rows.map(\.id)),
             onPrint: {
                 run {
                     let pdf = try await source.post(printPath ?? "\(path)/print", json: queueSelection(state, firstView: first))
@@ -140,7 +135,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
             header: { header(page?.date) }
         )
         .quickLookPreview($document)
-        .task(id: query.map { "\($0.0)=\($0.1)" }.joined(separator: "&") + "#\(attempt)") {
+        .task(id: query.map { "\($0.0)=\($0.1)" }.joined(separator: "&") + "#\(attempt)#\(refresh)") {
             // Typing settles before the list is asked again.
             if !state.q.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
             if !Task.isCancelled { await load() }
@@ -149,6 +144,30 @@ struct QueueView<Item: Decodable & Sendable>: View {
             await onRefresh()
             await load()
         }
+    }
+
+    private func bulkActions(_ items: [Item], _ ids: [String]) -> [MbDataAction] {
+        var actions = bulk.map { suffix, action in
+            var action = action
+            action.action = {
+                run {
+                    try await source.post("\(path)/\(suffix)", json: queueSelection(state, firstView: first))
+                    state = state.leaveSelection()
+                }
+            }
+            return action
+        }
+        if var (action, ask) = confirmBulk {
+            action.action = {
+                let chosen = zip(items, ids).filter { state.all || state.ids.contains($0.1) }.map(\.0)
+                ask(chosen) {
+                    state = state.leaveSelection()
+                    attempt += 1
+                }
+            }
+            actions.append(action)
+        }
+        return actions
     }
 
     private func fetch(_ query: [(String, String)]) async throws -> QueuePage<Item> {

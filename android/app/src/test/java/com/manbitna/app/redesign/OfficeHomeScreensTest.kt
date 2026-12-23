@@ -162,6 +162,18 @@ class OfficeHomeScreensTest {
         }
     }
 
+    @Test fun draftsLight() = snap("office_drafts_390_light", SchoolPage.School, MbAppearance.Light) {
+        com.manbitna.app.inbox.DraftsList(
+            com.manbitna.api.KtorManbitnaApi("https://example.test/api/v1", io.ktor.client.engine.mock.MockEngine { throw IllegalStateException("unused") }, { null })
+                .inbox.forMembership("m"),
+            com.manbitna.app.api.FakeAttendanceApi(), {},
+            preview = org.json.JSONObject(
+                """{"items":[{"id":"d1","label":"اجتماع الأولياء يوم السبت على الساعة العاشرة","audience":"الأولى أ"},
+                {"id":"d2","label":"رحلة المكتبة","audience":"كل الأولياء"}],"views":[],"total":2,"next_cursor":null}""",
+            ),
+        )
+    }
+
     @Test fun upcomingLight() = snap("office_upcoming_390_light", SchoolPage.Week, MbAppearance.Light) {
         UpcomingLessonContent(
             UpcomingLesson(

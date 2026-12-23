@@ -51,6 +51,7 @@ import com.manbitna.api.inbox.InboxApi
 import com.manbitna.api.inbox.generated.models.NoticeItem
 import com.manbitna.api.inbox.generated.models.Selection
 import com.manbitna.app.R
+import com.manbitna.app.followup.QueueSource
 import com.manbitna.app.ui.components.MbListRow
 
 private sealed interface InboxRoute {
@@ -136,6 +137,8 @@ fun InboxScreen(
     initialNotice: String?,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The data view calls of the drafts list (046). */
+    queue: QueueSource,
     suggestions: Boolean = false,
     onSuggestions: () -> Unit = {},
     initialDestination: String? = null,
@@ -201,6 +204,8 @@ fun InboxScreen(
                     // As a bottom-bar root the list hands the header the navigator's own back, which it hides (028 M01).
                     back = if (onExit === LocalMbShell.current.rootBack) onExit else back,
                     modifier = modifier,
+                    queue = queue,
+                    composing = route is InboxRoute.Compose,
                 )
                 key(route) {
                     when (val sheet = route) {
@@ -259,6 +264,8 @@ private fun InboxList(
     onSettings: (() -> Unit)?,
     back: () -> Unit,
     modifier: Modifier,
+    queue: QueueSource,
+    composing: Boolean,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -277,7 +284,9 @@ private fun InboxList(
             createLabel = stringResource(R.string.inbox_new_notice),
             onCreate = onCompose.takeIf { canCompose },
         )
-        Column(
+        // The drafts' data view scrolls by itself.
+        if (view == NoticeView.Drafts) DraftsList(membership, queue, onOpenDraft, Modifier.weight(1f), refreshKey = composing)
+        else Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = space.s3),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
@@ -288,8 +297,7 @@ private fun InboxList(
             }
             Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
                 key(view, child) {
-                    if (view == NoticeView.Drafts) DraftList(membership, onOpenDraft)
-                    else NoticeList(membership, view, child, context.settings.timezone, { onView(NoticeView.Received) }, onOpen)
+                    NoticeList(membership, view, child, context.settings.timezone, { onView(NoticeView.Received) }, onOpen)
                 }
             }
         }
@@ -305,34 +313,6 @@ private fun GuardianFilter(api: KtorManbitnaApi, id: String, child: String?, onS
             InboxChoice(stringResource(R.string.inbox_all_children), child == null) { onSelect(null) }
             children.forEach { option ->
                 InboxChoice(option.name, child == option.studentId) { onSelect(option.studentId) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DraftList(membership: InboxApi.Membership, onOpen: (String) -> Unit) {
-    val actions = rememberInboxActions()
-    var nextCursor by rememberKept("drafts-next") { mutableStateOf<String?>(null) }
-    var additional by rememberKept("drafts-more") { mutableStateOf<List<com.manbitna.api.inbox.generated.models.Draft>>(emptyList()) }
-    InboxLoad("drafts", actions, { membership.drafts().also { nextCursor = it.nextCursor } }) { firstPage, _ ->
-        val drafts = (firstPage.items + additional).distinctBy { it.id }
-        if (drafts.isEmpty()) MbEmptyState(stringResource(R.string.inbox_no_drafts))
-        else MbListCard {
-            drafts.forEachIndexed { i, draft ->
-                MbListRow(
-                    draft.content.body.ifBlank { stringResource(R.string.inbox_empty_draft) },
-                    icon = R.drawable.ic_mail, chevron = true, showDivider = i < drafts.lastIndex, onClick = { onOpen(draft.id) },
-                )
-            }
-        }
-        nextCursor?.let { cursor ->
-            InboxButton(R.string.inbox_more, !actions.busy) {
-                actions.run {
-                    val page = membership.drafts(cursor)
-                    additional = additional + page.items
-                    nextCursor = page.nextCursor
-                }
             }
         }
     }

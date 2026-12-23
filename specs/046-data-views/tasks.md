@@ -35,7 +35,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 - [x] T015 [US1] Cover desk, Teacher absences, Sessions hit by an absence
 - [x] T016 [US1] Absent pupils, Register release
 - [x] T017 [US1] Presence requests, Group presence request
-- [ ] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
+- [x] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
 - [ ] T019 [US2] Fee follow-up with its total
 - [ ] T020 [US1] Suggestions, Import rows, Possible duplicates (views, bar and footer only)
 
@@ -130,3 +130,5 @@ Queues (Phase 3):
 - Phones: a row refused by the server (confirm) shows the list's failed state, not the reason.
 - Presence: the phones have no office presence-requests list page, so only the group request is a data view there.
 - Presence: the class filter reads group requests; a single-pupil request has no class.
+- Drafts: there is no discard. The product has no way to delete a draft (no DELETE grant), and 046 adds no migration.
+- Drafts: a bulk publish takes the first 10 chosen; a draft with a pupil nobody can be reached for is left for its own page.

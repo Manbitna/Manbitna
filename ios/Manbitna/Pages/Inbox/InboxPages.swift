@@ -138,7 +138,7 @@ struct InboxView: View {
         case .list:
             InboxListView(env: env, view: $view, child: $child) { go($0) }
         case .drafts:
-            DraftsView(env: env, onOpen: { go(.compose($0)) }, onBack: onExit)
+            DraftsView(env: env, onOpen: { go(.compose($0)) })
         case .compose(let id):
             ComposeNoticeView(env: env, routeId: id, initial: NoticeDraftContent.spotlight(prefill), onBack: onExit) { sent in
                 onExit()
@@ -276,11 +276,12 @@ private struct InboxListView: View {
                 }
             }
             MbHairline()
-            InboxPage {
-                if env.role == "guardian" { GuardianFilter(env: env, child: $child) }
-                if showsDrafts {
-                    DraftsList(env: env, refresh: refresh) { sheet = .compose($0) }
-                } else {
+            if showsDrafts {
+                // The data view scrolls by itself.
+                DraftsList(env: env, refresh: refresh) { sheet = .compose($0) }
+            } else {
+                InboxPage {
+                    if env.role == "guardian" { GuardianFilter(env: env, child: $child) }
                     NoticeList(env: env, view: view, child: view == .sent ? nil : child, refresh: refresh, onReceived: { self.view = .received }) {
                         sheet = .notice($0)
                     }

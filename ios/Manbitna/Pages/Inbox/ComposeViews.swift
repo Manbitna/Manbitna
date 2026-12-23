@@ -303,56 +303,16 @@ extension NoticeDraftSelection {
 struct DraftsView: View {
     let env: InboxEnv
     let onOpen: (String?) -> Void
-    let onBack: () -> Void
 
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
 
     var body: some View {
-        InboxPage(title: l10n.t("inbox-drafts"), onBack: onBack) {
-            InboxButton(l10n.t("inbox-new-draft")) { onOpen(nil) }
-            DraftsList(env: env, onOpen: onOpen)
-        }
-    }
-}
-
-/// The school's drafts, a folder of the list and the page of its own.
-struct DraftsList: View {
-    let env: InboxEnv
-    /// Bumped by the list after a change of the app's own; loads again in place.
-    var refresh = 0
-    let onOpen: (String?) -> Void
-
-    @State private var pager: InboxPager<InboxSchemas.Draft>
-    @Environment(\.l10n) private var l10n
-
-    init(env: InboxEnv, refresh: Int = 0, onOpen: @escaping (String?) -> Void) {
-        self.env = env
-        self.refresh = refresh
-        self.onOpen = onOpen
-        _pager = State(initialValue: InboxPager(actions: InboxActions(onFailure: env.onFailure), identity: { $0.id }) { cursor in
-            let page = try await env.service.drafts(cursor: cursor)
-            return (page.items, page.nextCursor)
-        })
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            InboxFeedback(actions: pager.actions, fallback: pager.loaded ? nil : { Task { await pager.reload() } })
-            if pager.loaded {
-                if pager.items.isEmpty { InboxText(text: l10n.t("inbox-no-drafts")) }
-                MbListCard {
-                    ForEach(pager.items, id: \.id) { draft in
-                        MbListRow(
-                            primary: draft.content.body.isEmpty ? l10n.t("inbox-empty-draft") : draft.content.body,
-                            showDivider: draft.id != pager.items.last?.id, onTap: { onOpen(draft.id) },
-                            leading: { MbIconTile(icon: "mail") }, trailing: { MbChevron() }
-                        )
-                    }
-                }
-                InboxMoreButton(pager: pager)
-            }
-        }
-        .mbLoad(id: refresh, owner: pager) { await pager.reload(); return pager.actions.error == nil }
+        DraftsList(env: env, newDraft: true, onOpen: onOpen)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(theme.colors.bg)
+            .navigationTitle(l10n.t("inbox-drafts"))
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 

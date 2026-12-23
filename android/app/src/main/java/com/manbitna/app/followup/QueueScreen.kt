@@ -103,6 +103,8 @@ internal fun QueueScreen(
     initialFilters: Map<String, String> = emptyMap(),
     /** Ask the list again when this changes. */
     refreshKey: Any? = null,
+    /** Bulk actions the screen runs itself, on the chosen items that are loaded; `leave` ends the selection. */
+    chosen: List<Pair<MbDataAction, (items: List<JSONObject>, leave: () -> Unit) -> Unit>> = emptyList(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -176,6 +178,8 @@ internal fun QueueScreen(
         onOpen = onOpen?.let { open -> { row -> items.getOrNull(rows.indexOfFirst { it.id == row.id })?.let(open); Unit } },
         bulk = bulk.map { (suffix, action) ->
             action.copy(onClick = { run { source.act("$path/$suffix", queueSelection(state, first)); state = state.leaveSelection() } })
+        } + chosen.map { (action, block) ->
+            action.copy(onClick = { block(items.filterIndexed { i, _ -> state.isSelected(rows[i].id) }) { state = state.leaveSelection() } })
         },
     )
 }

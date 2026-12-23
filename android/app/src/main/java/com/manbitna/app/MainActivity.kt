@@ -832,7 +832,7 @@ private fun SignedInSchool(
                     route.page == SchoolPage.Inbox -> Column(detailInsets.fillMaxSize()) {
                         if (route.id == null && route.relatedId == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
                         Box(Modifier.weight(1f)) {
-                            InboxScreen(api, context, session, route.id, back, initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill))
+                            InboxScreen(api, context, session, route.id, back, queue = clients.attendance, initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill))
                         }
                     }
                     route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(

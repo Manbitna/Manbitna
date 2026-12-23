@@ -63,6 +63,31 @@ struct ComposeModelTests {
         func children() async throws(APIError) -> [InboxChild] { throw .unauthenticated }
     }
 
+    /// 046 T018: only a previewed draft is published, ten at most, and a refused one is not counted as sent.
+    @Test func aBulkPublishSendsOnlyWhatWasPreviewed() async {
+        let inbox = Inbox()
+        let recovery = DraftRecovery(
+            scope: DraftScope(session: "session", schoolId: "school", membershipId: "membership"),
+            keys: InMemoryDraftKeyStore(),
+            directory: FileManager.default.temporaryDirectory.appendingPathComponent("drafts-\(UUID().uuidString)", isDirectory: true),
+            now: { Date() }
+        )
+        let publisher = DraftsPublisher(service: inbox, recovery: recovery)
+        let drafts = (1...12).map { (id: "d\($0)", label: "Draft \($0)") }
+
+        let unready = await publisher.review(drafts)
+        #expect(unready.count == 10 && unready.allSatisfy { $0.preview == nil })
+        #expect(await publisher.publish(unready) == (sent: 0, total: 0))
+
+        inbox.previewed = InboxSchemas.Preview(
+            schoolName: "School", classLabels: [], recipientCount: 3, draftRevision: 1,
+            audienceDigest: String(repeating: "a", count: 64)
+        )
+        inbox.publishFailure = .transport(.offline)
+        let ready = await publisher.review(Array(drafts.prefix(2)))
+        #expect(await publisher.publish(ready) == (sent: 0, total: 2))
+    }
+
     private func model(_ inbox: Inbox, routeId: String? = nil, initial: NoticeDraftContent? = nil) -> ComposeModel {
         let recovery = DraftRecovery(
             scope: DraftScope(session: "session", schoolId: "school", membershipId: "membership"),
