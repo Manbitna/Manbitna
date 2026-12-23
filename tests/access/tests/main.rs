@@ -40,6 +40,7 @@ mod calendar;
 mod check_in;
 mod context;
 mod conversations;
+mod data_views;
 mod demo_copy;
 mod demo_dates;
 mod demo_erase;

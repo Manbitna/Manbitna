@@ -57,7 +57,7 @@ and statement counting per endpoint (research R15).
 
 | Request | Statements (incl. BEGIN, `begin_request`, COMMIT) | Notes |
 |---|---|---|
-| Directory search page | 4 | One SQL statement matches students and guardians and computes attention flags |
+| Directory search page | 5 | One SQL statement matches students and guardians and computes attention flags; one more counts the views (046) |
 | Student record | 5 | Record, links and numbers in one statement; groups from 003 in a second |
 | Enrol student with guardians | 6 | Duplicate and shared-phone check, then one CTE statement for every insert, then audit |
 | Change, end or verify a link | 5 | One statement, then audit |

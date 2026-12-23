@@ -1,0 +1,136 @@
+//! The data view's lists answer through their own query (046 FR-010, FR-011, FR-029): counts, rows,
+//! selected ids and prints never reach past the school or a teacher's reach, and the audit entry of a
+//! print holds filter names only. Students is the reference list; each converted list adds its case.
+
+use crate::common;
+
+use access_tests::attendance::Who;
+use access_tests::new_id;
+use access_tests::reach::{clear_fixture_reach, give_reach};
+use app::forms::url_encode;
+use axum::http::{Method, StatusCode};
+use common::AttendanceSite;
+use seed::ids;
+use seed::students::ids as sids;
+use uuid::Uuid;
+
+const SIDR: &str = "/s/sidr/director/students";
+const NOUR: &str = "/s/nour/director/students";
+
+async fn name_of(site: &AttendanceSite, student: Uuid) -> String {
+    site.db
+        .owner
+        .query_one("SELECT p.name_ar FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id WHERE s.id = $1", &[&student])
+        .await
+        .unwrap()
+        .get(0)
+}
+
+/// The rows of a list page.
+fn table(body: &str) -> &str {
+    body.split("<tbody").nth(1).and_then(|t| t.split("</tbody>").next()).unwrap_or("")
+}
+
+async fn post(site: &AttendanceSite, who: Who, path: &str, form: &str) -> common::HttpReply {
+    site.web_with(who, Method::POST, path, &[("sec-fetch-site", "same-origin")], Some(form)).await
+}
+
+/// The names printed, from the fake PDF (the document's HTML).
+fn printed(body: &str) -> &str {
+    assert!(body.starts_with("%PDF-fake"), "{body}");
+    table(body)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn view_counts_and_rows_are_the_callers_own_school() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let amine = name_of(&site, sids::STUDENT_AMINE).await;
+    let nour_first = name_of(&site, sids::STUDENT_NOUR_FIRST).await;
+
+    let reply = site.api(Who::Director, Method::GET, "/students?view=enrolled&limit=100", None).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let json = reply.json();
+    let enrolled: i64 = site
+        .db
+        .owner
+        .query_one("SELECT count(*) FROM students WHERE school_id = $1 AND status = 'enrolled'", &[&ids::SIDR])
+        .await
+        .unwrap()
+        .get(0);
+    let view = json["views"].as_array().unwrap().iter().find(|v| v["key"] == "enrolled").unwrap();
+    assert_eq!(view["count"].as_i64(), Some(enrolled), "{json}");
+    assert_eq!(json["total"].as_i64(), Some(enrolled));
+    assert!(!reply.body.contains(&nour_first));
+
+    let nour = site.web(Who::NourDirector, Method::GET, NOUR, None).await;
+    assert_eq!(nour.status, StatusCode::OK);
+    assert!(table(&nour.body).contains(&nour_first) && !table(&nour.body).contains(&amine));
+    // Another school's pages are not there for this membership.
+    let across = site.web(Who::NourDirector, Method::GET, SIDR, None).await;
+    assert!(!across.body.contains(&amine), "{}", across.status);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_printed_selection_holds_the_selected_rows_and_no_forged_or_unreachable_id() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let amine = name_of(&site, sids::STUDENT_AMINE).await;
+    let leila = name_of(&site, sids::STUDENT_LEILA).await;
+    let nour_first = name_of(&site, sids::STUDENT_NOUR_FIRST).await;
+    let print = format!("{SIDR}/print");
+
+    let one = post(&site, Who::Director, &print, &format!("view=enrolled&id={}", sids::STUDENT_AMINE)).await;
+    assert_eq!(one.status, StatusCode::OK, "{}", one.body);
+    assert!(printed(&one.body).contains(&amine) && !printed(&one.body).contains(&leila));
+
+    // Another school's id, an id that does not exist and text that is no id: a selection of nothing.
+    for id in [sids::STUDENT_NOUR_FIRST.to_string(), new_id().to_string(), "x".to_string()] {
+        let forged = post(&site, Who::Director, &print, &format!("view=enrolled&id={id}")).await;
+        assert_eq!(forged.status, StatusCode::OK, "{}", forged.body);
+        let rows = printed(&forged.body);
+        assert!(!rows.contains(&nour_first) && !rows.contains(&amine) && !rows.contains(&leila), "{id}: {rows}");
+    }
+    let nour = post(&site, Who::NourDirector, &format!("{NOUR}/print"), &format!("id={}", sids::STUDENT_AMINE)).await;
+    assert_eq!(nour.status, StatusCode::OK, "{}", nour.body);
+    assert!(!printed(&nour.body).contains(&amine));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_teacher_lists_and_counts_only_their_reach_and_prints_nothing() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    clear_fixture_reach(&site.db.owner, ids::SIDR).await;
+    give_reach(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, Who::Busy.membership(), &[sids::STUDENT_AMINE]).await;
+    let amine = name_of(&site, sids::STUDENT_AMINE).await;
+    let leila = name_of(&site, sids::STUDENT_LEILA).await;
+
+    let page = site.web(Who::Busy, Method::GET, "/s/sidr/teacher/students", None).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(table(&page.body).contains(&amine) && !table(&page.body).contains(&leila));
+    let json = site.api(Who::Busy, Method::GET, "/students?view=enrolled", None).await.json();
+    assert_eq!(json["total"].as_i64(), Some(1), "{json}");
+    assert!(json["views"].as_array().unwrap().iter().all(|v| v["key"] != "attention"), "{json}");
+    // Office narrowing in the address changes nothing for a teacher.
+    let narrowed = site.api(Who::Busy, Method::GET, "/students?view=enrolled&guardian=none", None).await.json();
+    assert_eq!(narrowed["total"].as_i64(), Some(1), "{narrowed}");
+
+    let print = post(&site, Who::Busy, "/s/sidr/teacher/students/print", &format!("id={}", sids::STUDENT_LEILA)).await;
+    assert_eq!(print.status, StatusCode::FORBIDDEN, "{}", print.body);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_audit_entry_of_a_print_names_the_filters_and_nothing_typed() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let amine = name_of(&site, sids::STUDENT_AMINE).await;
+    let form = format!("view=enrolled&q={}&guardian=unverified&id={}", url_encode(&amine), sids::STUDENT_AMINE);
+    let reply = post(&site, Who::Director, &format!("{SIDR}/print"), &form).await;
+    assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
+    let entry: String = site
+        .db
+        .owner
+        .query_one("SELECT row_to_json(a)::text FROM audit_events a WHERE school_id = $1 AND action = 'directory.printed'", &[&ids::SIDR])
+        .await
+        .unwrap()
+        .get(0);
+    assert!(entry.contains("guardian") && entry.contains("students"), "{entry}");
+    let first_name = amine.split_whitespace().next().unwrap();
+    assert!(!entry.contains(first_name) && !entry.contains("unverified") && !entry.contains(&sids::STUDENT_AMINE.to_string()), "{entry}");
+}
