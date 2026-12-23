@@ -750,6 +750,8 @@ async fn group(
 struct PrintPage {
     head: crate::pdf::Head,
     title: String,
+    heading: String,
+    more: Vec<crate::web::directory_print::Part>,
     chips: Vec<String>,
     columns: Vec<String>,
     numeric: Vec<usize>,
@@ -791,6 +793,8 @@ async fn print(
     }
     let label = crate::api::presence::group_json(tr, &fmt, &g, now_utc(&config))["sessionLabel"].as_str().unwrap_or_default().to_string();
     let page = PrintPage {
+        heading: String::new(),
+        more: Vec::new(),
         numeric: Vec::new(),
         days: Vec::new(),
         total: Vec::new(),

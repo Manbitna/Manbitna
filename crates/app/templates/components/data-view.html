@@ -68,7 +68,7 @@
     <button type="button" class="dv-tool is-icon" data-unselect aria-label="{{ v.tr.t("dv-unselect") }}" title="{{ v.tr.t("dv-unselect") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
   </form>
   {% endif %}
-  {% if v.rows.is_empty() %}{% if !v.failed %}
+  {% if v.no_rows() %}{% if !v.failed %}
   <div class="dv-empty">
     <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
     <b>{{ v.empty.title }}</b>
@@ -76,30 +76,49 @@
     {% if !v.empty.action_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ v.empty.action_href }}">{{ v.empty.action_label }}</a>{% endif %}
   </div>
   {% endif %}{% else %}
+  {% if !v.heading.is_empty() %}<h2 class="dv-h">{{ v.heading }}</h2>{% endif %}
+  {% if v.rows.is_empty() %}<p class="dv-none">{{ v.empty.title }}</p>{% else %}{{ table(v, v.label, v.columns, v.rows, true) }}{% endif %}
+  {% for p in v.more %}
+  <h2 class="dv-h">{{ p.heading }}</h2>
+  {% if p.rows.is_empty() %}<p class="dv-none">{{ p.empty }}</p>{% else %}{{ table(v, p.heading, p.columns, p.rows, false) }}{% endif %}
+  {% endfor %}
+  {% endif %}
+  {% if !v.totals.is_empty() %}<p class="dv-totals">{% for t in v.totals %}<span>{{ t.0 }} <b><bdi class="ltr">{{ t.1 }}</bdi></b></span>{% endfor %}</p>{% endif %}
+  <div class="dv-failed" role="alert"{% if !v.failed %} hidden{% endif %}><b>{{ v.tr.t("dv-failed") }}</b> <a class="btn" data-variant="secondary" href="{{ v.href }}">{{ v.tr.t("dv-retry") }}</a></div>
+  {% if !v.no_rows() %}
+  <div class="dv-foot">
+    <span data-count aria-live="polite">{{ v.count_text }}</span>
+    {% if let Some(next) = v.next_href %}<a class="dv-tool" data-next href="{{ next }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>{{ v.tr.t("dv-more") }}</span></a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro table(v, label, columns, rows, first) %}
   <table role="table">
-    <caption class="visually-hidden">{{ v.label }}</caption>
+    <caption class="visually-hidden">{{ label }}</caption>
     <colgroup>
       {% if !v.print.is_empty() %}<col class="dv-cck">{% endif %}
-      {% for c in v.columns %}<col{% if c.optional %} class="c-opt"{% endif %}{% if c.width > 0 %} data-w="{{ c.width }}"{% endif %}>{% endfor %}
-      {% if v.has_actions() %}<col class="dv-cact">{% endif %}
+      {% for c in columns.iter() %}<col{% if c.optional %} class="c-opt"{% endif %}{% if c.width > 0 %} data-w="{{ c.width }}"{% endif %}>{% endfor %}
+      {% if v.has_actions(rows) %}<col class="dv-cact">{% endif %}
     </colgroup>
     <thead role="rowgroup">
       <tr role="row">
-        {% if !v.print.is_empty() %}<th role="columnheader" class="dv-ckc"><label class="dv-ck"><input type="checkbox" data-page aria-label="{{ v.tr.t("dv-select-loaded") }}"></label></th>{% endif %}
-        {% for c in v.columns %}<th role="columnheader" scope="col" class="{% if c.column.numeric %}is-num {% endif %}{% if c.optional %}c-opt{% endif %}"{% if !c.column.sort.is_empty() %} aria-sort="{{ c.column.sort }}"{% endif %}>
+        {% if !v.print.is_empty() %}<th role="columnheader" class="dv-ckc"><label class="dv-ck">{% if first %}<input type="checkbox" data-page aria-label="{{ v.tr.t("dv-select-loaded") }}">{% endif %}</label></th>{% endif %}
+        {% for c in columns.iter() %}<th role="columnheader" scope="col" class="{% if c.column.numeric %}is-num {% endif %}{% if c.optional %}c-opt{% endif %}"{% if !c.column.sort.is_empty() %} aria-sort="{{ c.column.sort }}"{% endif %}>
           {% if !c.column.href.is_empty() %}<a class="dv-sort" href="{{ c.column.href }}"><span>{{ c.column.label }}</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if c.column.sort == "ascending" %}arrow-up{% else if c.column.sort == "descending" %}arrow-down{% else %}arrow-up-down{% endif %}"/></svg></a>{% else %}{{ c.column.label }}{% endif %}
         </th>{% endfor %}
-        {% if v.has_actions() %}<th role="columnheader"><span class="visually-hidden">{{ v.tr.t("dv-actions") }}</span></th>{% endif %}
+        {% if v.has_actions(rows) %}<th role="columnheader"><span class="visually-hidden">{{ v.tr.t("dv-actions") }}</span></th>{% endif %}
       </tr>
     </thead>
     <tbody role="rowgroup">
-      {% for r in v.rows %}
+      {% for r in rows.iter() %}
       {% let ri = loop.index0 %}
-      {% if let Some(day) = r.day %}<tr role="row" class="dv-day"><th role="columnheader" scope="colgroup" colspan="{{ v.span() }}">{{ day.0 }}{% if !day.1.is_empty() %} <small>{{ day.1 }}</small>{% endif %}</th></tr>{% endif %}
+      {% if let Some(day) = r.day %}<tr role="row" class="dv-day"><th role="columnheader" scope="colgroup" colspan="{{ v.span(columns, rows) }}">{{ day.0 }}{% if !day.1.is_empty() %} <small>{{ day.1 }}</small>{% endif %}</th></tr>{% endif %}
       <tr role="row" class="dv-r{% if r.href.is_empty() %} is-flat{% endif %}" data-testid="row">
         {% if !v.print.is_empty() %}<td role="cell" class="dv-ckc"><label class="dv-ck"><input type="checkbox" name="id" value="{{ r.id }}" form="dv-print-{{ v.id }}" aria-label="{{ v.tr.t("dv-select") }} {{ r.name }}"{% if r.selected %} checked{% endif %}></label></td>{% endif %}
         {% for cell in r.cells %}
-        {% let col = v.columns[loop.index0] %}
+        {% let col = columns[loop.index0] %}
         {% if loop.first %}
         <td role="cell" class="dv-title" title="{{ cell.text }}">{% if r.href.is_empty() %}<span class="dv-id">{{ cell.text }}</span>{% else %}<a class="dv-id" href="{{ r.href }}">{{ cell.text }}</a>{% endif %}{% if !r.second.is_empty() %}<span class="dv-second">{{ r.second }}</span>{% endif %}</td>
         {% else %}
@@ -111,7 +130,7 @@
         </td>
         {% endif %}
         {% endfor %}
-        {% if v.has_actions() %}
+        {% if v.has_actions(rows) %}
         <td role="cell" class="dv-end"><div class="dv-acts">
           {% if let Some(a) = r.actions.button %}{{ action(a, "dv-act", "") }}{% endif %}
           {% if !r.actions.items.is_empty() %}
@@ -126,16 +145,6 @@
       {% endfor %}
     </tbody>
   </table>
-  {% endif %}
-  {% if !v.totals.is_empty() %}<p class="dv-totals">{% for t in v.totals %}<span>{{ t.0 }} <b><bdi class="ltr">{{ t.1 }}</bdi></b></span>{% endfor %}</p>{% endif %}
-  <div class="dv-failed" role="alert"{% if !v.failed %} hidden{% endif %}><b>{{ v.tr.t("dv-failed") }}</b> <a class="btn" data-variant="secondary" href="{{ v.href }}">{{ v.tr.t("dv-retry") }}</a></div>
-  {% if !v.rows.is_empty() %}
-  <div class="dv-foot">
-    <span data-count aria-live="polite">{{ v.count_text }}</span>
-    {% if let Some(next) = v.next_href %}<a class="dv-tool" data-next href="{{ next }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>{{ v.tr.t("dv-more") }}</span></a>{% endif %}
-  </div>
-  {% endif %}
-</section>
 {% endmacro %}
 
 {% macro action(a, class, extra) %}
