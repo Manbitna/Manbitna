@@ -219,7 +219,7 @@ fun ImportWizardScreen(
                                 primary = "#${row.rowNo} ${row.studentName.orEmpty()}",
                                 secondary = notes.ifEmpty { null },
                                 trailing = {
-                                    MbStatusChip(kind = MbStatusKind.Neutral, label = row.status)
+                                    MbStatusChip(kind = MbStatusKind.Neutral, label = stringResource(rowStatusLabel(row.status)))
                                 },
                             )
                             if (row.status == "needs_review") {
@@ -327,4 +327,12 @@ fun ImportWizardScreen(
             onDismiss = { showCancelDialog = false },
         )
     }
+}
+
+/** The words of a preview row's state (`import-row-status-*`). */
+private fun rowStatusLabel(status: String) = when (status) {
+    "ready" -> R.string.import_row_status_ready
+    "needs_review" -> R.string.import_row_status_needs_review
+    "error" -> R.string.import_row_status_error
+    else -> R.string.import_row_status_pending
 }

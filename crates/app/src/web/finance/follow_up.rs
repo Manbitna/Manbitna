@@ -162,7 +162,7 @@ pub(crate) async fn load(
                         Cell::chip(status_chip(&r.status), tr.t(&format!("tuition-status-{}", r.status))),
                     ],
                     // The amount and the date first: a long name is what a narrow row cuts.
-                    second: format!("{} · {due} · {}", money.show(r.outstanding), r.payer),
+                    second: format!("{} · {} · {}", money.show(r.outstanding), r.next_due_on.map(|d| fmt.day_month(d)).unwrap_or_else(|| due.clone()), r.payer),
                     actions: RowActions { button, items: vec![RowAction::link("wallet", tr.t("tuition-open-account"), payer)] },
                     ..Row::default()
                 },

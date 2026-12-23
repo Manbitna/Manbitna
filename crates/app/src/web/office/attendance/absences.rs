@@ -341,6 +341,7 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, state: 
     let (raw, cut) = absences::list(&req.tx, &ListFilter { from: day("from"), to: day("to"), limit: 200, ..Default::default() }).await?;
     let base = base_for(&req.actor);
     let tz = &req.actor.school.timezone;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let items = raw
         .iter()
         .map(|a| {
@@ -356,8 +357,9 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, state: 
                 AbsenceStatus::Reported => "late",
                 AbsenceStatus::Withdrawn => "neutral",
             };
-            let starts = format_school_datetime(a.starts_at, tz);
-            let ends = format_school_datetime(a.ends_at, tz);
+            let starts = fmt.datetime(a.starts_at);
+            let ends = fmt.datetime(a.ends_at);
+            let short = |at| format!("{} \u{2066}{}\u{2069}", fmt.day_month(fmt.local_date(at)), fmt.time(at));
             let href = format!("{base}/{}", a.id);
             Item {
                 cut: false,
@@ -370,8 +372,8 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, state: 
                 row: DvRow {
                     name: a.staff_name.clone(),
                     href: href.clone(),
-                    cells: vec![Cell::plain(a.staff_name.clone()), Cell::chip(kind, status), Cell::ltr_text(starts.clone()), Cell::ltr_text(ends.clone())],
-                    second: format!("\u{2066}{starts}\u{2069} – \u{2066}{ends}\u{2069}"),
+                    cells: vec![Cell::plain(a.staff_name.clone()), Cell::chip(kind, status), Cell::plain(starts.clone()), Cell::plain(ends.clone())],
+                    second: format!("{} – {}", short(a.starts_at), short(a.ends_at)),
                     actions: RowActions {
                         button: (view == "reported").then(|| DvAction { label: tr.t("absence-action-confirm"), icon: "check".into(), post: format!("{href}/confirm"), ..DvAction::default() }),
                         items: vec![DvAction::link("calendar", tr.t("absence-action-open"), href)],
@@ -590,11 +592,13 @@ pub(crate) fn affected_items(req: &db::context::Request<'_>, tr: Translator, row
                 item.row.href.clear();
                 item.row.actions.items.clear();
             }
-            let when = format!("{} \u{2066}{}\u{2069}", fmt.date(s.session_date), fmt.digits(&format!("{}–{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M"))));
+            let time = fmt.digits(&format!("{}–{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M")));
+            let when = format!("{} \u{2066}{time}\u{2069}", fmt.date(s.session_date));
+            let short = format!("\u{2066}{time}\u{2069} · {}", fmt.day_month(s.session_date));
             let substitute = s.decision.as_ref().and_then(|d| d.substitute_name.clone());
             item.row.cells[2] = Cell::plain(substitute.clone().unwrap_or_else(|| tr.t("ui-empty-cell")));
             item.row.cells[3] = Cell::plain(when.clone());
-            item.row.second = substitute.map(|name| format!("{when} · {name}")).unwrap_or(when);
+            item.row.second = substitute.map(|name| format!("{short} · {name}")).unwrap_or(short);
             item
         })
         .collect()

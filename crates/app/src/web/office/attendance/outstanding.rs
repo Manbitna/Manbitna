@@ -135,7 +135,8 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator, state: &ListState, n
                             None => Cell::plain("–"),
                         },
                     ],
-                    second: format!("{date} \u{2066}{time}\u{2069} · {teacher}"),
+                    // Time and day first, without the year: a narrow row cuts the end.
+                    second: format!("\u{2066}{time}\u{2069} · {} · {teacher}", fmt.day_month(i.session.session_date)),
                     actions: RowActions { button, items: menu },
                     ..DvRow::default()
                 },

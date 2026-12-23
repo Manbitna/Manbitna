@@ -216,7 +216,7 @@ internal fun SuggestionBox(
             MbDataRow(
                 id = item.id,
                 title = isolate(item.text),
-                second = listOfNotNull(item.authorName?.takeIf { access.canReview }?.let(::isolate), date).joinToString(" · "),
+                second = listOfNotNull(date, item.authorName?.takeIf { access.canReview }?.let(::isolate)).joinToString(" · "),
                 chip = if (item.unseen) MbDataChip(MbStatusKind.Late, unseen)
                 else MbDataChip(MbStatusKind.Neutral, states[item.state] ?: item.state),
                 menu = listOf(MbDataAction(open, R.drawable.ic_mail) { onOpen(item.id) }),

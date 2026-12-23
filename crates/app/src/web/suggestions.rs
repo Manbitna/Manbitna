@@ -154,7 +154,7 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<I
                     name: s.body.clone(),
                     href: href.clone(),
                     cells,
-                    second: [sender, date].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · "),
+                    second: [date, sender].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · "),
                     actions: RowActions { button: None, items: vec![RowAction::link("eye", tr.t("suggestions-open-one"), href)] },
                     ..Row::default()
                 },

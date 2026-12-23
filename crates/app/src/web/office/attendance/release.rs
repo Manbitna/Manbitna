@@ -78,7 +78,7 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<I
                     name: i.session.group_label.clone(),
                     href: register.clone(),
                     cells: vec![Cell::plain(i.session.group_label.clone()), Cell::plain(date.clone()), Cell::ltr_text(time.clone()), Cell::plain(counts.clone())],
-                    second: format!("{date} \u{2066}{time}\u{2069} · {counts}"),
+                    second: format!("\u{2066}{time}\u{2069} · {} · {counts}", fmt.day_month(i.session.session_date)),
                     actions: RowActions {
                         button: Some(Action { label: tr.t("release-action"), icon: "send".into(), post: format!("{register}/release"), ..Action::default() }),
                         items: vec![Action::link("clipboard-check", tr.t("outstanding-open-register"), register)],

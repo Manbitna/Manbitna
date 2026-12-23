@@ -86,7 +86,7 @@ internal fun GroupTrackingContent(
             MbDataRow(
                 id = id,
                 title = item.getString("studentName"),
-                second = listOf(text("firstGuardian"), text("sinceLabel")).filter { it.isNotEmpty() }.joinToString(" · "),
+                second = listOf(text("sinceLabel"), text("firstGuardian")).filter { it.isNotEmpty() }.joinToString(" · "),
                 chip = MbDataChip(
                     when (state) {
                         "callMe", "notReached" -> MbStatusKind.Absent

@@ -390,7 +390,7 @@ internal fun FeeFollowUpList(
                 id = item.getString("id"),
                 title = item.getString("studentName"),
                 // The amount leads: the row's button and chip leave room for little of this line.
-                second = listOfNotNull(isolate(formatMoney(outstanding, currency, symbol, digits, units)), text("payerName").takeIf { it.isNotEmpty() }, due)
+                second = listOfNotNull(isolate(formatMoney(outstanding, currency, symbol, digits, units)), due, text("payerName").takeIf { it.isNotEmpty() })
                     .joinToString(" · "),
                 chip = MbDataChip(statusKind(status), statuses[status] ?: status),
                 button = if (outstanding > 0 && payer.isNotEmpty()) MbDataAction(pay, R.drawable.ic_wallet) { onPay(payer) } else null,

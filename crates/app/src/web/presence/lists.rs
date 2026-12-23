@@ -64,7 +64,7 @@ fn item(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, s: &Summary, now:
             name: name.clone(),
             href: href.clone(),
             cells: vec![Cell::plain(name), Cell::plain(guardian.clone()), Cell::chip(chip_kind(s.state), label), Cell::plain(since.clone())],
-            second: if guardian.is_empty() { since } else { format!("{guardian} · {since}") },
+            second: if guardian.is_empty() { since } else { format!("{since} · {guardian}") },
             actions: RowActions {
                 button: remindable.then(|| Action { label: tr.t("presence-remind"), icon: "bell".into(), post: format!("{href}/remind"), ..Action::default() }),
                 items: vec![Action::link("user", tr.t("presence-open"), href)],
