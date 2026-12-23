@@ -270,7 +270,7 @@ internal fun RoleShell(
                 SchoolPage.Suggestions -> Column(plain) {
                     MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
                     SuggestionsScreen(
-                        clients.suggestions,
+                        clients.suggestions, clients.attendance,
                         SuggestionIdentity(
                             context.school.nameAr, context.role, context.personName, context.person?.formOfAddress,
                             context.settings.timezone, context.settings.monthNames,

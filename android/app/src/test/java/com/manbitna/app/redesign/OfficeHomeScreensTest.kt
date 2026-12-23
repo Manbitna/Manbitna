@@ -186,6 +186,70 @@ class OfficeHomeScreensTest {
         )
     }
 
+    @Test fun suggestionsLight() = snap("office_suggestions_390_light", SchoolPage.School, MbAppearance.Light) {
+        com.manbitna.app.suggestions.SuggestionBox(
+            com.manbitna.app.api.FakeAttendanceApi(),
+            com.manbitna.app.suggestions.SuggestionIdentity("مدرسة", "director", "نادية", null, "Africa/Algiers", null),
+            com.manbitna.app.api.SuggestionAccess(visible = true, canSend = false, canReview = true, staffEnabled = true, guardiansEnabled = false),
+            com.manbitna.app.suggestions.SuggestionDraft(object : com.manbitna.app.api.SuggestionsApi {
+                override suspend fun access() = error("unused")
+                override suspend fun send(id: String, text: String) = error("unused")
+                override suspend fun detail(id: String) = error("unused")
+                override suspend fun act(id: String, version: Int, state: String, explanation: String?, correctionReason: String?) = error("unused")
+                override suspend fun participation(staff: Boolean, guardians: Boolean, reason: String) = error("unused")
+            }) { "send-1" },
+            onSend = {}, onSettings = {},
+            preview = org.json.JSONObject(
+                """{"items":[{"id":"s1","text":"نقترح فتح المكتبة يوم السبت","sentAt":"2026-12-16T10:00:00Z","state":"received","authorName":"لينا منصور"},
+                {"id":"s2","text":"مظلة عند مدخل المدرسة","sentAt":"2026-12-10T09:00:00Z","state":"review","authorName":"زكرياء أمين"}],
+                "views":[{"key":"open","count":2},{"key":"answered","count":1},{"key":"all","count":3}],"total":2,"next_cursor":null}""",
+            ),
+        ) {}
+    }
+
+    @Test fun importPreviewLight() = snap("office_import_preview_390_light", SchoolPage.School, MbAppearance.Light) {
+        val api = object : com.manbitna.app.students.FakeStudentsApi() {
+            override fun getImport(membershipId: String, batchId: String) = com.manbitna.api.students.ApiResult.Ok(
+                com.manbitna.api.students.ImportBatch(batchId, "roster.csv", "csv", "auto", "analysed", 60, 60, rowsReady = 57, rowsNeedsReview = 2, rowsError = 1),
+            )
+            override fun listImportRows(membershipId: String, batchId: String, filter: String?, cursor: String?, limit: Int?) =
+                com.manbitna.api.students.ApiResult.Ok(
+                    com.manbitna.api.students.ImportRowPage(
+                        listOf(
+                            com.manbitna.api.students.ImportRow(2, "needs_review", "لينا منصور"),
+                            com.manbitna.api.students.ImportRow(3, "ready", "زكرياء أمين"),
+                        ),
+                        "next",
+                    ),
+                )
+        }
+        val vm = com.manbitna.app.imports.ImportWizardViewModel(api, "m-1").apply { resumeBatch("b-1") }
+        // The file picker asks for a registry; a preview never opens it.
+        val registry = object : androidx.activity.result.ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) = Unit
+            }
+        }
+        CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides registry) {
+            com.manbitna.app.imports.ImportWizardScreen(vm, {}, {})
+        }
+    }
+
+    @Test fun duplicatesLight() = snap("office_duplicates_390_light", SchoolPage.School, MbAppearance.Light) {
+        fun pupil(id: String, number: String) = com.manbitna.api.students.StudentSummary(
+            id, "p-$id", number, nameAr = "نور الدين", status = com.manbitna.api.students.StudentStatus.Enrolled,
+        )
+        val api = object : com.manbitna.app.students.FakeStudentsApi() {
+            override fun listDuplicates(membershipId: String, cursor: String?, limit: Int?) = com.manbitna.api.students.ApiResult.Ok(
+                com.manbitna.api.students.DuplicatePage(
+                    listOf(com.manbitna.api.students.DuplicatePair(pupil("a", "S26-01"), pupil("b", "S26-02"), "name_dob")), "next", 4,
+                ),
+            )
+        }
+        val vm = com.manbitna.app.students.DuplicatesViewModel(api, "m-1").apply { load() }
+        com.manbitna.app.students.DuplicatesScreen(vm, {}, {})
+    }
+
     @Test fun upcomingLight() = snap("office_upcoming_390_light", SchoolPage.Week, MbAppearance.Light) {
         UpcomingLessonContent(
             UpcomingLesson(

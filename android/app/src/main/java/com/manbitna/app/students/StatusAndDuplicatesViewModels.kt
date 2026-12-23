@@ -65,6 +65,7 @@ class StatusSheetViewModel(
 data class DuplicatesUiState(
     val pairs: List<DuplicatePair> = emptyList(),
     val nextCursor: String? = null,
+    val total: Int = 0,
     val loading: Boolean = false,
     val resolving: Boolean = false,
     val errorCode: String? = null,
@@ -87,7 +88,7 @@ class DuplicatesViewModel(
         when (val r = api.listDuplicates(membershipId, cursor = cursor, limit = 25)) {
             is ApiResult.Ok -> {
                 val items = if (cursor == null) r.value.items else uiState.pairs + r.value.items
-                uiState = uiState.copy(pairs = items, nextCursor = r.value.nextCursor, loading = false)
+                uiState = uiState.copy(pairs = items, nextCursor = r.value.nextCursor, total = r.value.total, loading = false)
             }
             is ApiResult.Err -> uiState = uiState.copy(loading = false, errorCode = r.problem.code, errorMessage = r.problem.title)
         }
@@ -110,7 +111,7 @@ class DuplicatesViewModel(
                 val remaining = uiState.pairs.filterNot {
                     it.studentA.studentId == pair.studentA.studentId && it.studentB.studentId == pair.studentB.studentId
                 }
-                uiState = uiState.copy(resolving = false, pairs = remaining)
+                uiState = uiState.copy(resolving = false, pairs = remaining, total = uiState.total - (uiState.pairs.size - remaining.size))
             }
             is ApiResult.Err -> uiState = uiState.copy(
                 resolving = false,

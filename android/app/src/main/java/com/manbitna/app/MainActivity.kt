@@ -897,7 +897,7 @@ private fun SignedInSchool(
                             SchoolPage.Suggestions -> Column(modifier) {
                                 MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
                                 SuggestionsScreen(
-                                    clients.suggestions,
+                                    clients.suggestions, clients.attendance,
                                     SuggestionIdentity(
                                         context.school.nameAr, context.role, context.personName, context.person?.formOfAddress,
                                         context.settings.timezone, context.settings.monthNames,

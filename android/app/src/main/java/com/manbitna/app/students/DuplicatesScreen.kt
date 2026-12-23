@@ -27,6 +27,7 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbDataFooter
 import com.manbitna.app.ui.components.MbDialog
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
@@ -117,6 +118,15 @@ fun DuplicatesScreen(
                             )
                         }
                     }
+                }
+                if (state.pairs.isNotEmpty()) item(key = "footer") {
+                    MbDataFooter(
+                        shown = state.pairs.size,
+                        total = state.total,
+                        loadingMore = state.loading,
+                        onLoadMore = { scope.launch { studentRequest { viewModel.load(state.nextCursor) } } },
+                        modifier = Modifier,
+                    )
                 }
             }
         }

@@ -32,6 +32,9 @@ import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonSize
 import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbDataFooter
+import com.manbitna.app.ui.components.MbViewTab
+import com.manbitna.app.ui.components.MbViewTabs
 import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbDialog
@@ -40,7 +43,6 @@ import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbPickedFile
 import com.manbitna.app.ui.components.MbSectionHeader
-import com.manbitna.app.ui.components.MbSegmented
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
@@ -204,15 +206,13 @@ fun ImportWizardScreen(
                                 b.rowsError.toString(),
                             ),
                         )
-                        MbSegmented(
-                            options = listOf(
-                                MbOption("all", stringResource(R.string.import_filter_all)),
-                                MbOption("needs_review", stringResource(R.string.import_filter_review)),
-                                MbOption("error", stringResource(R.string.import_filter_error)),
-                            ),
-                            selectedId = state.rowFilter,
-                            onSelect = { filter -> runImport { viewModel.loadRows(filter = filter) } },
+                        val views = listOf(
+                            MbViewTab("needs_review", stringResource(R.string.import_filter_review), b.rowsNeedsReview),
+                            MbViewTab("error", stringResource(R.string.import_filter_error), b.rowsError),
+                            MbViewTab("ready", stringResource(R.string.import_filter_ready), b.rowsReady),
+                            MbViewTab("all", stringResource(R.string.import_filter_all), b.rowsReceived),
                         )
+                        MbViewTabs(views, state.rowFilter) { filter -> runImport { viewModel.loadRows(filter = filter) } }
                         state.rows.forEach { row ->
                             val notes = row.issues.joinToString(" · ") { it.message }
                             MbListRow(
@@ -237,6 +237,13 @@ fun ImportWizardScreen(
                                 }
                             }
                         }
+                        MbDataFooter(
+                            shown = state.rows.size,
+                            total = views.firstOrNull { it.key == state.rowFilter }?.count ?: state.rows.size,
+                            loadingMore = state.busy,
+                            onLoadMore = { runImport { viewModel.loadRows(cursor = state.nextRowsCursor) } },
+                            modifier = Modifier,
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
                             MbButton(
                                 text = stringResource(R.string.import_confirm_open),

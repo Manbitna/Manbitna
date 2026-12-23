@@ -1,8 +1,6 @@
 package com.manbitna.app.suggestions
 
 import com.manbitna.app.home.LoadEffect
-import com.manbitna.app.home.rememberKept
-import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbBottomSheet
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
@@ -22,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,6 +29,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import com.manbitna.app.R
+import com.manbitna.app.api.parseSuggestion
+import com.manbitna.app.followup.QueueScreen
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataRow
+import org.json.JSONObject
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.api.Suggestion
 import com.manbitna.app.api.SuggestionAccess
@@ -44,7 +50,6 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbCheckbox
 import com.manbitna.app.ui.components.MbEmptyState
-import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSegmented
@@ -59,8 +64,6 @@ import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.uiLanguage
-import com.manbitna.app.home.MessagesFilter
-import com.manbitna.app.home.MessagesFilterRow
 import com.manbitna.app.ui.components.MbTopBar
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -82,9 +85,16 @@ internal data class SuggestionIdentity(
  * participation switches, and one suggestion at a time. Back closes the open suggestion first.
  */
 @Composable
-internal fun SuggestionsScreen(api: SuggestionsApi, identity: SuggestionIdentity, modifier: Modifier = Modifier) {
+internal fun SuggestionsScreen(
+    api: SuggestionsApi,
+    /** The data view calls of the list (046). */
+    queue: QueueSource,
+    identity: SuggestionIdentity,
+    modifier: Modifier = Modifier,
+) {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
-    var answered by rememberSaveable { mutableStateOf(false) }
+    // Keeps the list's view and search while one suggestion is open.
+    val box = rememberSaveableStateHolder()
     var settings by rememberSaveable { mutableStateOf(false) }
     BackHandler(openId != null) { openId = null }
     BackHandler(settings && openId == null) { settings = false }
@@ -103,10 +113,12 @@ internal fun SuggestionsScreen(api: SuggestionsApi, identity: SuggestionIdentity
                 MbTopBar(title = stringResource(R.string.suggestions_who), onBack = { settings = false })
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(LocalMbSpacing.current.s4)) { Participation(api, access) }
             } else if (id == null) {
-                SuggestionBox(
-                    api, identity, access, draft, { sending.launch { draft.send() } },
-                    answered, { answered = it }, onSettings = { settings = true },
-                ) { openId = it }
+                box.SaveableStateProvider("box") {
+                    SuggestionBox(
+                        queue, identity, access, draft, { sending.launch { draft.send() } },
+                        onSettings = { settings = true },
+                    ) { openId = it }
+                }
             } else {
                 val detail = rememberScreenDraft("suggestion-$id") { SuggestionDetail(api, id) }
                 SuggestionDetailView(detail, identity, access.canReview)
@@ -153,100 +165,64 @@ private fun Remaining(text: String) {
     )
 }
 
+/** The entries as the one data view (046 T020), under the send form and the director's "who may send". */
 @Composable
-private fun SuggestionBox(
-    api: SuggestionsApi,
+internal fun SuggestionBox(
+    queue: QueueSource,
     identity: SuggestionIdentity,
     access: SuggestionAccess,
     draft: SuggestionDraft,
     onSend: () -> Unit,
-    answered: Boolean,
-    onAnswered: (Boolean) -> Unit,
     onSettings: () -> Unit,
+    preview: JSONObject? = null,
     onOpen: (String) -> Unit,
 ) {
     val space = LocalMbSpacing.current
-    val scope = rememberCoroutineScope()
-    var rows by rememberKept("suggestions", answered) { mutableStateOf<List<Suggestion>>(emptyList()) }
-    var next by rememberKept("suggestions-next", answered) { mutableStateOf<String?>(null) }
-    var failure by rememberKept("suggestions-failure", answered) { mutableStateOf<Throwable?>(null) }
-    var loaded by rememberKept("suggestions-loaded", answered) { mutableStateOf(false) }
-    var loadingMore by remember { mutableStateOf(false) }
-
-    suspend fun fetch(cursor: String?) {
-        failure = null
-        try {
-            val page = api.list(answered, cursor)
-            rows = if (cursor == null) page.items else (rows + page.items).distinctBy { it.id }
-            next = page.nextCursor
-            loaded = true
-        } catch (c: CancellationException) {
-            throw c
-        } catch (e: Exception) {
-            failure = e
-        }
-    }
-    // The send id changes exactly when a suggestion was delivered: that reloads the list.
-    LoadEffect("suggestions", answered, draft.id, failed = { failure != null }) {
-        fetch(null)
-    }
-
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        if (access.canSend) item(key = "compose") {
-            SuggestionComposer(identity, draft, onSend)
-        }
-        if (access.canReview) item(key = "tabs") {
-            MessagesFilterRow(
-                filters = listOf(
-                    MessagesFilter("open", stringResource(R.string.suggestions_open)),
-                    MessagesFilter("answered", stringResource(R.string.suggestions_answered)),
-                ),
-                selected = if (answered) "answered" else "open",
-                onSelect = { onAnswered(it == "answered") },
-                settingsLabel = stringResource(R.string.suggestions_who),
-                onSettings = onSettings,
-            )
-        } else item(key = "mine") { MbSectionHeader(stringResource(R.string.suggestions_mine)) }
-        items(rows, key = { it.id }) { item ->
-            MbListCard {
-            MbListRow(
-                primary = isolate(item.text),
-                secondary = metaOf(item, identity),
-                chevron = true, showDivider = false,
-                trailing = {
-                    Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
-                        if (item.unseen) MbStatusChip(MbStatusKind.Late, stringResource(R.string.suggestions_unseen))
-                        MbStatusChip(MbStatusKind.Neutral, stateLabel(item.state))
-                    }
-                },
-                onClick = { onOpen(item.id) },
-            )
+    val language = uiLanguage()
+    val digits = LocalMbDigits.current
+    val states = listOf("received", "review", "adopted", "deferred").associateWith { stateLabel(it) }
+    val unseen = stringResource(R.string.suggestions_unseen)
+    val open = stringResource(R.string.suggestions_open_one)
+    val views = listOf(
+        "open" to stringResource(R.string.suggestions_open),
+        "answered" to stringResource(R.string.suggestions_answered),
+        "all" to stringResource(R.string.behaviour_filter_all),
+    )
+    QueueScreen(
+        source = queue,
+        path = "/suggestions",
+        // The director opens on what waits for a decision; a sender on all their own.
+        views = if (access.canReview) views else views.takeLast(1) + views.dropLast(1),
+        filters = emptyList(),
+        searchLabel = stringResource(R.string.suggestions_search),
+        emptyText = stringResource(R.string.suggestions_empty),
+        printName = stringResource(R.string.suggestions_title),
+        modifier = Modifier.fillMaxSize(),
+        onOpen = { onOpen(it.getString("id")) },
+        preview = preview,
+        // The send id changes exactly when a suggestion was delivered.
+        refreshKey = draft.id,
+        header = {
+            Column(Modifier.fillMaxWidth().padding(vertical = space.s3), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                if (access.canSend) SuggestionComposer(identity, draft, onSend)
+                if (access.canReview) {
+                    MbButton(stringResource(R.string.suggestions_who), onSettings, variant = MbButtonVariant.Secondary)
+                }
             }
-        }
-        failure?.let { error ->
-            item(key = "failure") {
-                MbBanner(
-                    MbBannerKind.Error, failureText(error),
-                    actionLabel = stringResource(R.string.sync_retry),
-                    onAction = { scope.launch { fetch(if (loaded) next else null) } },
-                )
-            }
-        }
-        if (loaded && failure == null && rows.isEmpty()) item(key = "empty") { MbEmptyState(stringResource(R.string.suggestions_empty)) }
-        if (next != null) item(key = "more") {
-            MbButton(
-                stringResource(R.string.suggestions_more),
-                onClick = {
-                    loadingMore = true
-                    scope.launch {
-                        fetch(next)
-                        loadingMore = false
-                    }
-                },
-                Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, loading = loadingMore,
+        },
+        row = { json, _, _ ->
+            val item = parseSuggestion(json)
+            val date = formatMoment(item.sentAt, identity.timezone, language, identity.monthNames, digits)
+            MbDataRow(
+                id = item.id,
+                title = isolate(item.text),
+                second = listOfNotNull(item.authorName?.takeIf { access.canReview }?.let(::isolate), date).joinToString(" · "),
+                chip = if (item.unseen) MbDataChip(MbStatusKind.Late, unseen)
+                else MbDataChip(MbStatusKind.Neutral, states[item.state] ?: item.state),
+                menu = listOf(MbDataAction(open, R.drawable.ic_mail) { onOpen(item.id) }),
             )
-        }
-    }
+        },
+    )
 }
 
 @Composable

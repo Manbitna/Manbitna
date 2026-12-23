@@ -268,7 +268,7 @@ fun MbDataView(
                         BasicText(totals, style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg, fontFeatureSettings = "tnum"))
                     }
                 }
-                item("footer") { Footer(rows.size, total, loadingMore, onLoadMore) }
+                item("footer") { MbDataFooter(rows.size, total, loadingMore, onLoadMore) }
             }
         }
     } }
@@ -629,13 +629,20 @@ private fun CheckMark(checked: Boolean) {
 }
 
 @Composable
-private fun Footer(shown: Int, total: Int, loadingMore: Boolean, onLoadMore: () -> Unit) {
+internal fun MbDataFooter(
+    shown: Int,
+    total: Int,
+    loadingMore: Boolean,
+    onLoadMore: () -> Unit,
+    /** The data view's card closes here; a screen with its own rows passes a plain one. */
+    modifier: Modifier = Modifier.cardSlice(top = false, bottom = true),
+) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
     Row(
-        Modifier.cardSlice(top = false, bottom = true).defaultMinSize(minHeight = 56.dp).padding(horizontal = space.s4, vertical = space.s1),
+        modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).padding(horizontal = space.s4, vertical = space.s1),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

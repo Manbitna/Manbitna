@@ -23,7 +23,7 @@ class DuplicatesViewModelTest {
         var resolved: DuplicateResolve? = null
         val api = object : FakeStudentsApi() {
             override fun listDuplicates(membershipId: String, cursor: String?, limit: Int?): ApiResult<DuplicatePage> =
-                ApiResult.Ok(DuplicatePage(listOf(pair)))
+                ApiResult.Ok(DuplicatePage(listOf(pair), total = 3))
 
             override fun resolveDuplicate(membershipId: String, request: DuplicateResolve): ApiResult<Unit> {
                 resolved = request
@@ -43,5 +43,6 @@ class DuplicatesViewModelTest {
         assertEquals("distinct", resolved?.resolution)
         assertEquals("توأمان مختلفان", resolved?.reason)
         assertTrue(vm.uiState.pairs.isEmpty())
+        assertEquals(2, vm.uiState.total)
     }
 }
