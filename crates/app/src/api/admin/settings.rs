@@ -48,6 +48,7 @@ pub fn routes() -> Router<Config> {
         .route("/api/v1/branding/catalog", get(catalog))
         .route(&format!("{base}/settings"), get(show).patch(patch))
         .route(&format!("{base}/settings/logo"), put(upload_logo).delete(delete_logo))
+        .route(&format!("{base}/campuses/print"), post(print_campuses))
         .route(&format!("{base}/campuses"), get(campuses).post(add))
         .route(&format!("{base}/campuses/{{campusId}}/archive"), post(archive))
 }
@@ -359,4 +360,11 @@ async fn archive(
         }
         Err(CampusError::Db(e)) => Err(auth.internal(e)),
     }
+}
+
+async fn print_campuses(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::admin::campuses::document(req, &auth, &services, &form).await
 }

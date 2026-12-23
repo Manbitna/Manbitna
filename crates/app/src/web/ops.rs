@@ -610,27 +610,7 @@ async fn print_schools(session: Session, Extension(db): Extension<Db>, Extension
 /// A console document, under the product's mark in place of a school's letterhead (046 FR-028).
 fn document(session: &Session, table: directory_print::Table) -> Result<String, Box<Problem>> {
     let tr = session.translator;
-    let fmt = SchoolFormat::console(tr);
-    let rtl = tr.lang.dir() == "rtl";
-    let palette = &design::PALETTES[0];
-    let footer = tr.t_args("pdf-footer", &Args::new().str("name", "Manbitna").str("at", utc(chrono::Utc::now(), tr)));
-    let head = directory_print::operator_head(pdf::Head {
-        lang: tr.lang.code(),
-        dir: tr.lang.dir(),
-        start: if rtl { "right" } else { "left" },
-        end: if rtl { "left" } else { "right" },
-        school: String::new(),
-        contact: String::new(),
-        logo: String::new(),
-        main: palette.light.main,
-        second: palette.light.second,
-        fonts: pdf::fonts(),
-        running_school: String::new(),
-        footer: pdf::css_string(&footer),
-        page_word: pdf::css_string(&tr.t("pdf-page")),
-        digits: if matches!(fmt.digits, arabic::digits::DigitSystem::Latn) { "decimal" } else { "arabic-indic" },
-    });
-    directory_print::document(head, tr, |n| fmt.digits(n), table).map_err(|e| Box::new(session.internal(e)))
+    directory_print::product_document(tr, &SchoolFormat::console(tr), table).map_err(|e| Box::new(session.internal(e)))
 }
 
 fn pdf_problem(session: &Session, error: PdfError) -> Box<Problem> {

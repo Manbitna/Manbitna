@@ -33,6 +33,10 @@ use crate::page::{may, translator_for_actor};
 pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
+        .route(&format!("{m}/academic-years/print"), post(print_years))
+        .route(&format!("{m}/calendar-exceptions/print"), post(print_exceptions))
+        .route(&format!("{m}/programmes/print"), post(print_programmes))
+        .route(&format!("{m}/rooms/print"), post(print_rooms))
         .route(&format!("{m}/academic-years"), get(years).post(create_year))
         .route(&format!("{m}/academic-years/{{yearId}}"), patch(update_year))
         .route(&format!("{m}/academic-years/{{yearId}}/terms"), post(create_term))
@@ -384,6 +388,34 @@ async fn update_exception(
     begin!(auth, db, conn, req, Action::ManageCalendarExceptions);
     let result = calendar::update_exception(&req, exception_id, &exception_form(&input)).await;
     done!(auth, req, StatusCode::OK, result, |_: &Request<'_>, e: &CalendarException| exception_json(e))
+}
+
+async fn print_years(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::office::calendar::document(req, &auth, &services, "years", &form).await
+}
+
+async fn print_exceptions(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::office::calendar::document(req, &auth, &services, "exceptions", &form).await
+}
+
+async fn print_programmes(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::office::calendar::document(req, &auth, &services, "programmes", &form).await
+}
+
+async fn print_rooms(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::office::calendar::document(req, &auth, &services, "rooms", &form).await
 }
 
 #[cfg(test)]

@@ -2,9 +2,9 @@
 {% import "components/inputs.html" as inputs %}
 {% import "components/date.html" as dates %}
 {% import "components/actions.html" as actions %}
-{% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
 {% import "components/feedback.html" as fb %}
-{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <header class="band lattice">
   <div class="band-titles"><h1 class="band-title t-display">{{ title }}</h1></div>
@@ -40,65 +40,13 @@
 </section>
 {% endif %}
 </div>
-<div class="tt-index">
-<section class="tt-index-current stack" aria-labelledby="tt-current-h" data-testid="tt-current">
-  <h2 class="t-heading" id="tt-current-h">{{ tr.t("tt-in-force") }}</h2>
-  {% for v in current %}
-    <h3 class="t-title">{{ v.label }}</h3>
-    <p class="t-small">{{ v.since }}</p>
-    <p class="tt-index-facts"><bdi>{{ v.count }}</bdi></p>
-    <p><a class="btn" data-variant="secondary" href="{{ v.href }}">{{ tr.t("tt-full") }}</a></p>
-  {% endfor %}
-  {% if current.is_empty() %}<p class="tt-index-empty">{{ tr.t("tt-no-current") }}{% if manage %} <a class="link" href="#prepare-sheet" data-sheet-open="prepare-sheet">{{ tr.t("tt-prepare") }}</a>{% endif %}</p>{% endif %}
-</section>
-
-<section class="stack" aria-labelledby="tt-draft-h" data-testid="tt-drafts">
-  <h2 class="t-heading" id="tt-draft-h">{{ tr.t("tt-preparing") }}</h2>
-  {% if drafts.is_empty() %}
-    <p class="tt-index-empty">{{ tr.t("tt-no-draft") }}{% if manage %} <a class="link" href="#prepare-sheet" data-sheet-open="prepare-sheet">{{ tr.t("tt-prepare") }}</a>{% endif %}</p>
-  {% else %}
-    {% for v in drafts %}
-    <article class="tt-index-draft stack" data-testid="tt-row">
-      <h3 class="t-heading"><a class="link" href="{{ v.href }}">{{ v.label }}</a></h3>
-      <p>{{ v.kind }} · <bdi>{{ v.dates }}</bdi></p>
-      <p class="t-small">{{ v.source }}</p>
-      <p class="t-small"><bdi>{{ v.count }}</bdi></p>
-      <p>{% if can_publish %}<a class="btn" data-variant="secondary" href="{{ v.preview_href }}">{{ tr.t("tt-preview") }}</a>{% else %}<a class="link" href="{{ v.href }}">{{ tr.t("timetable-change") }}</a>{% endif %}</p>
-    </article>
-    {% endfor %}
-  {% endif %}
-</section>
-
-<section class="stack" aria-labelledby="tt-special-h" data-testid="tt-specials">
-  <h2 class="t-heading" id="tt-special-h">{{ tr.t("tt-periods") }}</h2>
-  {% if periods.is_empty() %}<p class="tt-index-empty">{{ tr.t("tt-no-periods") }}{% if manage %} <a class="link" href="#prepare-sheet" data-sheet-open="prepare-sheet">{{ tr.t("tt-prepare") }}</a>{% endif %}</p>{% endif %}
-  {% for year in periods %}
-    <h3 class="t-heading"><bdi>{{ year.label }}</bdi></h3>
-    <ol class="tt-periods">
-    {% for v in year.rows %}
-      <li data-testid="tt-row"><div class="stack">
-        <h4 class="t-heading"><a class="link" href="{{ v.href }}">{{ v.label }}</a></h4>
-        <p><bdi>{{ v.dates }}</bdi> · {{ v.kind }}</p>
-        {{ content::status(v.chip_kind, v.chip_label) }}
-        {% if v.is_draft %}<p class="t-small">{{ v.source }}</p>{% if can_publish %}<p><a class="link" href="{{ v.preview_href }}">{{ tr.t("tt-preview") }}</a></p>{% endif %}{% endif %}
-      </div></li>
-    {% endfor %}
-    </ol>
-  {% endfor %}
-</section>
-
+<div class="of-page tt-versions">
+{{ dv::data_view(list) }}
 <details class="tt-index-history" data-testid="tt-history">
   <summary>{{ tr.t("tt-past") }}</summary>
-  {% if history.is_empty() %}<p class="t-small">{{ tr.t("sched-empty-history") }}</p>{% endif %}
-  <ul class="tt-periods">{% for v in history %}<li data-testid="tt-row">
-    <a class="link" href="{{ v.href }}">{{ v.label }}</a> · <bdi>{{ v.dates }}</bdi>
-    {{ content::status(v.chip_kind, v.chip_label) }}
-  </li>{% endfor %}</ul>
+  {{ dv::data_view(past) }}
 </details>
-<details class="tt-index-history">
-  <summary>{{ tr.t("tt-history-log") }}</summary>
-  <p><a class="link" href="{{ publications_href }}">{{ tr.t("publication-title") }}</a></p>
-</details>
+<p><a class="btn" data-variant="secondary" href="{{ publications_href }}">{{ tr.t("publication-title") }}</a></p>
 </div>
 
 {% if manage %}

@@ -166,3 +166,9 @@ mod tests {
         ));
     }
 }
+
+/// A permission's stored reason in the reader's language (046 FR-030). The role defaults are stored
+/// in English; a reason someone typed is shown as typed.
+pub(crate) fn reason_text(tr: i18n::Translator, stored: &str) -> String {
+    if stored == "role default" { tr.t("grant-reason-role-default") } else { stored.to_string() }
+}

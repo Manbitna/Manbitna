@@ -4,9 +4,11 @@
    field, #24 status chip, #35 dialog, #18 tabs. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
-{% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% import "components/data-view.html" as dv %}
+{% import "components/list-sheets.html" as sheets %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", "", "", false, true) }}
 {{ nav::tabs(admin_nav_label, admin_tabs) }}
@@ -14,26 +16,16 @@
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <p class="t-body">{{ intro }}</p>
 
-<section class="stack" aria-labelledby="support-h">
-  <h2 class="t-heading" id="support-h">{{ title }}</h2>
-  {% if grants.is_empty() %}{{ fb::empty(empty_text) }}{% endif %}
-  <ul class="people" data-testid="support-grants">
-    {% for g in grants %}
-    <li class="person" data-support="{{ g.id }}" data-state="{{ g.state }}">
-      <div class="person-membership">
-        {{ content::status(g.state, g.state_label) }}
-        <span class="t-body-strong">{{ g.purpose }}</span>
-      </div>
-      {% for d in g.details %}<p class="t-small">{{ d }}</p>{% endfor %}
-      {% if let Some(d) = g.revoke %}
-      <span class="person-actions">{{ fb::dialog_open(d.dialog_id, d.open_label, "quiet") }}</span>
-      {{ fb::dialog(d.dialog_id, d.title, d.body, d.confirm, d.cancel_label, d.action, true, d.reason_label, "", true) }}
-      {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  <a class="btn" data-variant="quiet" href="{{ audit_href }}">{{ audit_label }}</a>
-</section>
+{{ dv::data_view(list) }}
+<p><a class="btn" data-variant="secondary" href="{{ audit_href }}">{{ audit_label }}</a></p>
+{% for g in grants %}
+{% call fb::sheet(g.detail_id, g.title, close_label, "action", false, form_action) %}
+<div class="stack" data-testid="support-details">{% for d in g.details %}<p class="t-body">{{ d }}</p>{% endfor %}</div>
+{% endcall %}
+{% if let Some((dialog_id, action)) = g.revoke %}
+{{ sheets::confirm(tr, dialog_id, tr.t("support-revoke"), tr.t("support-revoke-body"), action, tr.t("support-revoke"), form_action, tr.t("grant-revoke-reason-label")) }}
+{% endif %}
+{% endfor %}
 
 {% call fb::sheet("new-support", form_title, close_label, "action", !form.errors.operator.is_empty() || !form.errors.purpose.is_empty() || !form.errors.duration.is_empty(), form_action) %}
   <form method="post" action="{{ form_action }}" class="stack form-body" novalidate>

@@ -5156,3 +5156,15 @@ groups-roster-view-ended = المغادرون
 register-view-all = الكل
 register-view-absent = الغائبون
 register-view-late = المتأخرون
+
+# 046 settings lists
+calendar-room-in-use = مستعملة
+calendar-room-archive-title = أرشفة القاعة
+calendar-room-archive-body = لن تُعرض القاعة للحصص الجديدة، وتحتفظ الحصص السابقة بها.
+extra-types-empty = لا توجد أنواع بعد.
+grant-reason-role-default = من صلاحيات الدور
+grant-col-granted = مُنحت
+grant-details = التفاصيل
+support-col-from = من
+support-col-until = إلى
+support-col-accesses = الطلبات

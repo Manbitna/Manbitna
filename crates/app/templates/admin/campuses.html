@@ -1,38 +1,22 @@
 {% extends "layouts/app.html" %}
-{# Campuses (feature 001 T055, FR-002; web-routes.md "School administration"): the school's
-   campuses, active first, a form to add one and a button to archive one. A campus is a place of
-   the same school, never a separate workspace. Components #4 text field, #1 button, #24 status
-   chip, #18 tabs, #33 banner. #}
+{# Campuses (feature 001 T055, FR-002): one data view (046) with a sheet to add one and a
+   confirmation with a reason to archive one. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% import "components/data-view.html" as dv %}
+{% import "components/list-sheets.html" as sheets %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", "", "", false, true) }}
 {{ nav::tabs(tabs_label, tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
-
-<section class="stack" aria-labelledby="campuses-h">
-  <h2 class="t-heading" id="campuses-h">{{ title }}</h2>
-  {% if campuses.is_empty() %}
-  <p class="t-body">{{ empty_text }}</p>
-  {% else %}
-  <ul class="campuses" data-testid="campus-list">
-    {% for c in campuses %}
-    <li class="campus" data-state="{% if c.archived %}archived{% else %}active{% endif %}">
-      <span class="campus-name">{{ c.name }}</span>
-      {% if c.archived %}<span class="campus-badge t-small">{{ archived_label }}</span>
-      {% else %}
-      {{ fb::dialog_open(c.dialog_id, archive_label, "secondary") }}
-      {{ fb::dialog(c.dialog_id, c.confirm_title, tr.t("campus-archive-effect"), archive_label, tr.t("action-cancel"), c.archive_action, true, tr.t("field-reason-required"), "", true) }}
-      {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-</section>
-
+{{ dv::data_view(list) }}
+{% for c in campuses %}
+{{ sheets::confirm(tr, c.dialog_id, c.confirm_title, tr.t("campus-archive-effect"), c.archive_action, archive_label, add_action, tr.t("field-reason-required")) }}
+{% endfor %}
 {% call fb::sheet("new-campus", add_title, close_label, "action", !name_error.is_empty(), add_action) %}
   <form method="post" action="{{ add_action }}" class="stack" novalidate>
     {% call inputs::field("name", name_label, "text", name_value, "", name_error, true) %}{% endcall %}

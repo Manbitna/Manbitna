@@ -5032,3 +5032,15 @@ groups-roster-view-ended = Partis
 register-view-all = Tous
 register-view-absent = Absents
 register-view-late = En retard
+
+# 046 settings lists
+calendar-room-in-use = En service
+calendar-room-archive-title = Archiver la salle
+calendar-room-archive-body = La salle ne sera plus proposée pour les nouveaux créneaux. Les séances passées la conservent.
+extra-types-empty = Aucun type pour le moment.
+grant-reason-role-default = Attribuée avec le rôle
+grant-col-granted = Accordée le
+grant-details = Détails
+support-col-from = Du
+support-col-until = Au
+support-col-accesses = Accès

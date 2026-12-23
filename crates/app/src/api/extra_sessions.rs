@@ -31,6 +31,7 @@ use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use crate::Config;
+use crate::api::read_json;
 use crate::api::reply;
 use crate::api::staff::object;
 use crate::api::timetable::path_id;
@@ -52,6 +53,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/extra-sessions/{{sessionId}}"), get(detail).patch(edit))
         .route(&format!("{m}/extra-sessions/{{sessionId}}/cancel"), post(cancel))
         .route(&format!("{m}/extra-sessions/{{sessionId}}/seen"), post(seen))
+        .route(&format!("{m}/extra-session-types/print"), post(print_types))
         .route(&format!("{m}/extra-session-types"), get(types_list).post(type_add))
         .route(&format!("{m}/extra-session-types/{{typeId}}"), patch(type_change))
 }
@@ -461,4 +463,11 @@ async fn type_change(auth: Auth, Path(params): Path<HashMap<String, String>>, Ex
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &extra::type_json(&t, tr)))
+}
+
+async fn print_types(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::office::extra_sessions::types_document(req, &auth, &services, &form).await
 }

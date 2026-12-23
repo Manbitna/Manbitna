@@ -39,6 +39,10 @@ use uuid::Uuid;
 use super::sessions::{begin, id_of, office_root};
 use crate::Config;
 use crate::auth::Auth;
+use crate::data_view::{Action as RowAction, DataView, ListDef, ListState, Row as DvRow, RowActions};
+use crate::services::Services;
+use crate::ui::Cell;
+use crate::web::listing;
 use crate::extra_sessions::{self as xs, CheckLine, HistoryLine, Period};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
@@ -68,6 +72,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{t}/{{id}}"), post(type_rename))
         .route(&format!("{t}/{{id}}/hide"), post(type_hide))
         .route(&format!("{t}/{{id}}/show"), post(type_show))
+        .route(&format!("{t}/print"), post(types_print))
 }
 
 /// The page of a staff alert about an extra session (R13): the direction opens it in the list's sheet, a
@@ -490,11 +495,9 @@ async fn save_edit(auth: Auth, State(config): State<Config>, queue: Queue, Path(
 // The session types (FR-005a)
 
 struct TypeView {
-    label: String,
-    active: bool,
+    sheet: String,
+    value: String,
     rename_action: String,
-    toggle_action: String,
-    toggle_label: String,
     error: String,
 }
 
@@ -509,6 +512,7 @@ struct TypesPage {
     no_actions: Vec<HeaderAction>,
     back_href: String,
     problem: String,
+    list: DataView,
     rows: Vec<TypeView>,
     add_action: String,
     add_value: String,
@@ -528,33 +532,95 @@ struct TypeRefused {
     typed: String,
 }
 
-async fn types_response(auth: &Auth, req: &db::context::Request<'_>, refused: Option<TypeRefused>) -> Result<Response, Problem> {
+const TYPES: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name"], aliases: &[] };
+
+/// The session types as one data view (046): those of the state or of the selection, with what their
+/// rename sheets hold.
+async fn type_list(auth: &Auth, req: &db::context::Request<'_>, state: &ListState, ids: Option<&[Uuid]>, refused: Option<&TypeRefused>) -> Result<(DataView, Vec<TypeView>), Problem> {
+    let actor = &req.actor;
+    let tr = translator_for_actor(actor);
+    let base = types_base(actor);
+    let mut all = types::list(&req.tx, true).await.map_err(|e| auth.internal(e))?;
+    all.retain(|t| listing::chosen(ids, t.id));
+    if state.sort == "name" {
+        all.sort_by_key(|t| arabic::normalise(&xs::type_row_label(tr, t)));
+        if state.desc {
+            all.reverse();
+        }
+    }
+    let mut list = listing::empty_list(tr, "extra-types", tr.t("extra-types-title"), base.clone(), state, tr.t("extra-types-empty"));
+    let mut status = listing::column(tr, "status", "ui-col-status", 20);
+    status.trail = true;
+    list.columns = vec![listing::sortable(listing::column(tr, "name", "extra-types-label", 40), state, &base), status];
+    let mut sheets = Vec::new();
+    for t in all {
+        let label = xs::type_row_label(tr, &t);
+        let mine = refused.filter(|r| r.on == Some(t.id));
+        let sheet = format!("rename-{}", t.id);
+        let toggle = RowAction {
+            label: tr.t(if t.active { "extra-types-hide" } else { "extra-types-show" }),
+            icon: if t.active { "eye-off" } else { "eye" }.into(),
+            post: format!("{base}/{}/{}", t.id, if t.active { "hide" } else { "show" }),
+            ..RowAction::default()
+        };
+        let chip = if t.active { Cell::chip("present", tr.t("calendar-room-in-use")) } else { Cell::chip("neutral", tr.t("extra-types-hidden")) };
+        list.rows.push(DvRow {
+            id: t.id.to_string(),
+            name: label.clone(),
+            href: format!("#{sheet}"),
+            cells: vec![Cell::plain(label.clone()), chip],
+            actions: RowActions { button: None, items: vec![RowAction::link("pencil", tr.t("extra-types-rename"), format!("#{sheet}")), toggle] },
+            testid: "extra-type".into(),
+            data_state: if t.active { "active" } else { "hidden" }.into(),
+            ..DvRow::default()
+        });
+        sheets.push(TypeView {
+            sheet,
+            value: mine.map_or(label, |r| r.typed.clone()),
+            rename_action: format!("{base}/{}", t.id),
+            error: mine.map(|r| r.error.clone()).unwrap_or_default(),
+        });
+    }
+    list.total = list.rows.len() as i64;
+    list.counted(&SchoolFormat::new(&actor.school, tr));
+    Ok((list, sheets))
+}
+
+async fn types_print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    types_document(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The session types on paper; the API's print calls it too.
+pub(crate) async fn types_document(req: db::context::Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    crate::web::students::common::allow(auth, &req.actor, Action::ManageSessionChanges)?;
+    let state = ListState::parse(TYPES, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(form);
+    let (list, _) = type_list(auth, &req, &state, ids.as_deref(), None).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
+    let table = listing::printed(&list, &state, &fmt, "extra_session_types", "extra-types-title", Vec::new(), ids.is_some());
+    listing::print(req, auth, services, table).await
+}
+
+async fn types_response(auth: &Auth, req: &db::context::Request<'_>, refused: Option<TypeRefused>, state: &ListState) -> Result<Response, Problem> {
     let actor = &req.actor;
     let title = translator_for_actor(actor).t("extra-types-title");
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
-    let all = types::list(&req.tx, true).await.map_err(|e| auth.internal(e))?;
     let base = types_base(actor);
     let r = refused.as_ref();
-    let rows = all
-        .iter()
-        .map(|t| TypeView {
-            label: r.filter(|r| r.on == Some(t.id)).map_or_else(|| xs::type_row_label(tr, t), |r| r.typed.clone()),
-            active: t.active,
-            rename_action: format!("{base}/{}", t.id),
-            toggle_action: format!("{base}/{}/{}", t.id, if t.active { "hide" } else { "show" }),
-            toggle_label: tr.t(if t.active { "extra-types-hide" } else { "extra-types-show" }),
-            error: r.filter(|r| r.on == Some(t.id)).map(|r| r.error.clone()).unwrap_or_default(),
-        })
-        .collect();
+    let (list, rows) = type_list(auth, req, state, None, r).await?;
+    let list = listing::paged(list, state, &SchoolFormat::new(&actor.school, tr));
     let adding = r.filter(|r| r.on.is_none());
     let page = TypesPage {
         layout,
         tr,
         shell,
         title,
-        no_actions: Vec::new(),
+        no_actions: vec![HeaderAction { href: "#new-type".into(), icon: "plus".into(), label: tr.t("extra-types-add") }],
         back_href: list_base(actor),
         problem: r.map(|r| r.problem.clone()).unwrap_or_default(),
+        list,
         rows,
         add_action: base,
         add_value: adding.map(|r| r.typed.clone()).unwrap_or_default(),
@@ -564,9 +630,10 @@ async fn types_response(auth: &Auth, req: &db::context::Request<'_>, refused: Op
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
-async fn types_page(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn types_page(auth: Auth, Extension(db): Extension<Db>, axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ManageSessionChanges);
-    types_response(&auth, &req, None).await
+    let state = ListState::parse(TYPES, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    types_response(&auth, &req, None, &state).await
 }
 
 #[derive(Clone, Copy)]
@@ -608,7 +675,7 @@ async fn type_write(auth: Auth, db: Db, write: TypeWrite, body: Bytes) -> Result
             _ => {
                 drop(req);
                 let req = auth.begin(&mut conn).await?;
-                types_response(&auth, &req, Some(refused)).await
+                types_response(&auth, &req, Some(refused), &ListState::parse(TYPES, [])).await
             }
         },
     }
