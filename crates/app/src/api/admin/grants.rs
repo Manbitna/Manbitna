@@ -20,6 +20,7 @@ use axum::{Extension, Router};
 use chrono::{DateTime, Utc};
 use db::grants::GrantRow;
 use domain::{Action, Permission};
+use i18n::Translator;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -35,18 +36,19 @@ pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/admin/grants";
     Router::new()
         .route(base, get(list).post(add))
+        .route(&format!("{base}/print"), post(print_list))
         .route(&format!("{base}/{{grantId}}/revoke"), post(revoke))
 }
 
 /// openapi `Grant`.
-pub fn grant_json(g: &GrantRow) -> Value {
+pub fn grant_json(g: &GrantRow, tr: Translator) -> Value {
     let by = display_name(g.granted_by_name_ar.as_deref(), g.granted_by_name_latin.as_deref());
     json!({
         "grant_id": g.grant_id,
         "membership_id": g.membership_id,
         "permission": g.permission.as_str(),
         "scope": g.group_id.map(|group| json!({ "group_id": group })),
-        "reason": g.reason,
+        "reason": crate::grants::reason_text(tr, &g.reason),
         "granted_by_name": Some(by).filter(|n| !n.is_empty()),
         "granted_at": g.granted_at.to_rfc3339(),
         "ends_at": g.ends_at.map(|d| d.to_rfc3339()),
@@ -104,12 +106,13 @@ fn problem_of(auth: &Auth, tr: i18n::Translator, refusal: GrantRefusal) -> Probl
 async fn list(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    let reader = translator_for_actor(&req.actor);
     if !may(&req.actor, Action::ManageGrants) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let rows = db::grants::list(&req.tx, &req.actor.school.timezone, 200).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &json!({ "items": rows.iter().map(grant_json).collect::<Vec<_>>() })))
+    Ok(reply(StatusCode::OK, &json!({ "items": rows.iter().map(|g| grant_json(g, reader)).collect::<Vec<_>>() })))
 }
 
 async fn add(
@@ -122,7 +125,8 @@ async fn add(
     let request: CreateBody = read_json(&headers, &body)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let tr = translator_for_actor(&req.actor);
+    let reader = translator_for_actor(&req.actor);
+    let tr = reader;
     let Some(permission) = Permission::parse(&request.permission) else {
         return Err(problem_of(&auth, tr, GrantRefusal::Field("permission", "validation-required")));
     };
@@ -143,7 +147,7 @@ async fn add(
     match create_grant(&req, &input, (config.now_ms)()).await {
         Ok(grant) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(reply(StatusCode::CREATED, &grant_json(&grant)))
+            Ok(reply(StatusCode::CREATED, &grant_json(&grant, reader)))
         }
         Err(GrantFailure::Refused(refusal)) => Err(problem_of(&auth, tr, refusal)),
         Err(GrantFailure::Db(e)) => Err(auth.internal(e)),
@@ -160,18 +164,26 @@ async fn revoke(
     let request: ReasonBody = read_json(&headers, &body)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let tr = translator_for_actor(&req.actor);
+    let reader = translator_for_actor(&req.actor);
+    let tr = reader;
     let grant_id = params
         .get("grantId")
         .and_then(|p| Uuid::parse_str(p).ok())
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     match revoke_grant(&req, grant_id, &request.reason).await {
         Ok(grant) => match req.commit().await {
-            Ok(()) => Ok(reply(StatusCode::OK, &grant_json(&grant))),
+            Ok(()) => Ok(reply(StatusCode::OK, &grant_json(&grant, reader))),
             Err(e) if is_last_manager(&e) => Err(problem_of(&auth, tr, GrantRefusal::LastManager)),
             Err(e) => Err(auth.internal(e)),
         },
         Err(GrantFailure::Refused(refusal)) => Err(problem_of(&auth, tr, refusal)),
         Err(GrantFailure::Db(e)) => Err(auth.internal(e)),
     }
+}
+
+async fn print_list(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::admin::grants::document(req, &auth, &services, &form).await
 }

@@ -4,24 +4,15 @@
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
+{% import "components/list-sheets.html" as sheets %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {% include "finance/_frame.html" %}
-<section class="stack" aria-labelledby="schedules-h">
-  <h2 class="t-heading" id="schedules-h">{{ f.title }}</h2>
-  {{ content::table(f.title, columns, rows, tr.t("tuition-schedules-empty")) }}
-  {% if can_write %}
-  <ul class="rows" data-testid="schedule-archive">
-    {% for (dialog_id, archive_action, name) in archives %}
-    <li class="row">
-      <span>{{ name }}</span>
-      {{ fb::dialog_open(dialog_id, tr.t("tuition-schedule-archive"), "secondary") }}
-      {{ fb::dialog(dialog_id, tr.t("tuition-schedule-archive"), tr.t("tuition-schedule-archive-effect"), tr.t("tuition-schedule-archive"), tr.t("action-cancel"), archive_action) }}
-    </li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-</section>
+{{ dv::data_view(list) }}
+{% for (dialog_id, archive_action, name) in archives %}
+{{ sheets::confirm(tr, dialog_id, name, tr.t("tuition-schedule-archive-effect"), archive_action, tr.t("tuition-schedule-archive"), action) }}
+{% endfor %}
 {% if can_write %}
 {% call fb::sheet("new-schedule", tr.t("tuition-schedule-add"), f.close_label, "action", open, action) %}
   <form method="post" action="{{ action }}" class="stack" novalidate>
@@ -29,7 +20,7 @@
     {{ inputs::select("target", tr.t("tuition-schedule-target"), targets, form.target, "", errors.get("target").cloned().unwrap_or_default(), true) }}
     {% call inputs::field("amount", tr.t("tuition-amount"), "text", form.amount, "", errors.get("amount").cloned().unwrap_or_default(), true, false, false, "", "decimal") %}{% endcall %}
     {% call inputs::field("due_day", tr.t("tuition-due-day-label"), "text", form.due_day, tr.t("tuition-due-day-help"), errors.get("due_day").cloned().unwrap_or_default(), true, false, false, "", "numeric") %}{% endcall %}
-    <div class="sheet-actions">{% call actions::button(tr.t("tuition-schedule-add"), "primary", "submit") %}{% endcall %}</div>
+    <div class="sheet-actions">{% call actions::button(tr.t("tuition-schedule-add"), "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
   </form>
 {% endcall %}
 {% endif %}

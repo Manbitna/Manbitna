@@ -25,46 +25,35 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{DateTime, Utc};
 use db::account::{Account, PreferencesError, SessionInfo};
+use db::mcp::McpTokenInfo;
 use i18n::{Args, Translator};
+use uuid::Uuid;
 
 use crate::Config;
 use crate::account::{Preferences, Session, layout_for_account, sign_out_all, translator_for_account};
 use crate::auth::{Token, clear_session_cookie};
+use crate::data_view::{Action as RowAction, DataView, DvColumn, ListDef, ListState, Part, Row, RowActions};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
-use crate::ui::HeaderAction;
+use crate::pdf::{self, PdfError};
+use crate::render::SchoolFormat;
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction};
 use crate::ui_forms::Choice;
-use crate::web::{no_store, render, see_other, see_other_with_cookie};
+use crate::web::{directory_print, listing, no_store, render, see_other, see_other_with_cookie};
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/account", get(page))
+        .route("/account/print", post(print))
         .route("/account/preferences", post(save_preferences))
         .route("/account/sign-out-all", post(sign_out_everywhere))
         .route("/account/mcp-tokens", post(create_mcp_token_web))
         .route("/account/mcp-tokens/{tokenId}/revoke", post(revoke_mcp_token_web))
 }
 
-pub struct SessionView {
-    pub label: String,
-    pub last_seen: String,
-    pub current: bool,
-}
-
-pub struct McpTokenView {
-    pub id: String,
-    pub label: String,
-    pub school_name: String,
-    pub last_seen: String,
-    pub expires_at: String,
-    pub revoke_action: String,
-}
-
-pub struct DirectorMembershipChoice {
-    pub id: String,
-    pub label: String,
-}
+const DEF: ListDef = ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "account/sessions.html")]
@@ -96,16 +85,14 @@ struct AccountPage {
     save_label: String,
     sessions_title: String,
     sessions_count: String,
-    sessions: Vec<SessionView>,
-    current_label: String,
-    last_seen_label: String,
+    list: DataView,
     sign_out_all_label: String,
     sign_out_all_title: String,
     sign_out_all_body: String,
     sign_out_all_action: String,
     cancel_label: String,
-    mcp_director_memberships: Vec<DirectorMembershipChoice>,
-    mcp_tokens: Vec<McpTokenView>,
+    mcp_director_memberships: Vec<Choice>,
+    has_mcp: bool,
     mcp_title: String,
     mcp_help: String,
     mcp_school_label: String,
@@ -113,9 +100,6 @@ struct AccountPage {
     mcp_label_placeholder: String,
     mcp_expiry_label: String,
     mcp_create_label: String,
-    mcp_revoke_label: String,
-    mcp_expires_label: String,
-    mcp_empty_label: String,
     mcp_created_notice: String,
     created_mcp_token: Option<String>,
 }
@@ -133,7 +117,11 @@ struct Shown {
     appearance: Option<String>,
 }
 
-fn session_view(tr: Translator, s: &SessionInfo) -> SessionView {
+fn utc(at: &DateTime<Utc>, tr: Translator) -> String {
+    localise_digits(&at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits)
+}
+
+fn client_label(tr: Translator, s: &SessionInfo) -> String {
     let label = if s.client == "android" {
         tr.t("account-session-client-android")
     } else if s.client == "ios" {
@@ -148,10 +136,94 @@ fn session_view(tr: Translator, s: &SessionInfo) -> SessionView {
         let label = super::browser_label(s.device_label.as_deref().unwrap_or_default());
         if label == "web" { tr.t("account-session-client-web") } else { label }
     };
-    SessionView {
-        label,
-        last_seen: localise_digits(&s.last_seen_at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits),
-        current: s.is_current,
+    label
+}
+
+/// The sessions and, for who holds or may make one, the access tokens. A token's value and hash are
+/// not read at all, so neither the page nor its document can show them.
+fn account_list(tr: Translator, sessions: &[SessionInfo], tokens: &[McpTokenInfo], with_tokens: bool, ids: Option<&[Uuid]>) -> DataView {
+    let state = ListState::parse(DEF, std::iter::empty());
+    let mut list = listing::empty_list(tr, "account", tr.t("account-sessions-title"), "/account".into(), &state, tr.t("ui-empty-cell"));
+    list.heading = tr.t("account-sessions-title");
+    list.columns = vec![
+        listing::column(tr, "name", "ui-col-name", 44),
+        listing::column(tr, "seen", "account-session-last-seen", 30),
+        DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 16) },
+    ];
+    for s in sessions.iter().filter(|s| listing::chosen(ids, s.session_id)) {
+        let (label, seen) = (client_label(tr, s), utc(&s.last_seen_at, tr));
+        list.rows.push(Row {
+            id: s.session_id.to_string(),
+            name: label.clone(),
+            second: seen.clone(),
+            cells: vec![Cell::plain(label), Cell::plain(seen), if s.is_current { Cell::chip("present", tr.t("account-session-current")) } else { Cell::plain(String::new()) }],
+            testid: "session".into(),
+            data_state: if s.is_current { "current".into() } else { "other".into() },
+            ..Row::default()
+        });
+    }
+    if with_tokens {
+        let rows = tokens
+            .iter()
+            .filter(|t| listing::chosen(ids, t.id))
+            .map(|t| {
+                let expires = localise_digits(&t.expires_at.format("%Y-%m-%d").to_string(), tr.digits);
+                Row {
+                    id: t.id.to_string(),
+                    name: t.label.clone(),
+                    second: format!("{expires} · {}", t.school_name_ar),
+                    cells: vec![Cell::plain(t.label.clone()), Cell::plain(t.school_name_ar.clone()), Cell::plain(expires), Cell::plain(utc(&t.last_seen_at, tr))],
+                    actions: RowActions {
+                        button: None,
+                        items: vec![RowAction { post: format!("/account/mcp-tokens/{}/revoke", t.id), danger: true, ..RowAction::link("circle-minus", tr.t("account-mcp-revoke"), String::new()) }],
+                    },
+                    testid: "mcp-token".into(),
+                    ..Row::default()
+                }
+            })
+            .collect();
+        list.more = vec![Part {
+            heading: tr.t("account-mcp-title"),
+            columns: vec![
+                listing::column(tr, "token", "account-mcp-label", 26),
+                listing::column(tr, "school", "account-mcp-school", 24),
+                listing::column(tr, "expires", "account-mcp-expires", 18),
+                DvColumn { optional: true, ..listing::column(tr, "used", "account-session-last-seen", 22) },
+            ],
+            rows,
+            empty: tr.t("account-mcp-empty"),
+        }];
+    }
+    listing::paged(list, &state, &SchoolFormat::console(tr))
+}
+
+/// The account belongs to no school: its document wears the product's mark and, with no school to
+/// hold it, writes no audit entry.
+async fn print(session: Session, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let hash = session.token.hash();
+    let Some(account) = db::account::my_account(&*conn, &hash).await.map_err(|e| session.internal(e))? else {
+        return Err(session.problem(ProblemCode::Unauthenticated));
+    };
+    let sessions = db::account::my_sessions(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    let tokens = db::mcp::list_tokens(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    drop(conn);
+    let tr = translator_for_account(account.preferred_language.as_deref(), session.translator);
+    let form = Form::parse(&body);
+    let ids = listing::selection(&form);
+    let list = account_list(tr, &sessions, &tokens, !tokens.is_empty(), ids.as_deref());
+    let fmt = SchoolFormat::console(tr);
+    let table = listing::printed(&list, &ListState::parse(DEF, std::iter::empty()), &fmt, "account_sessions", "account-title", Vec::new(), ids.is_some());
+    let html = directory_print::product_document(tr, &fmt, table).map_err(|e| session.internal(e))?;
+    // shortcut: a document outside any school is not counted in browser time; a count needs a new SQL function.
+    match services.pdf.render(&html).await {
+        Ok(done) => Ok(pdf::file(done.bytes, "account")),
+        Err(PdfError::Failed(cause)) => Err(session.internal(cause)),
+        Err(PdfError::Busy) => {
+            let mut problem = session.problem(ProblemCode::RateLimited).with_page_body("pdf-busy");
+            problem.retry_after = Some(10);
+            Err(problem)
+        }
     }
 }
 
@@ -193,26 +265,16 @@ async fn build(
     let language = shown.language.clone().unwrap_or_else(|| account.preferred_language.clone().unwrap_or_default());
     let appearance = shown.appearance.clone().unwrap_or_else(|| account.appearance.clone());
     let count = i64::try_from(sessions.len()).unwrap_or(0);
-    let director_memberships: Vec<DirectorMembershipChoice> = memberships
+    let director_memberships: Vec<Choice> = memberships
         .iter()
         .filter(|m| m.role.as_deref() == Some("director"))
         .filter_map(|m| {
             let id = m.membership_id?;
             let school = m.school_name_ar.clone().or_else(|| m.school_slug.clone()).unwrap_or_default();
-            Some(DirectorMembershipChoice { id: id.to_string(), label: school })
+            Some(Choice::new(id.to_string(), school))
         })
         .collect();
-    let mcp_token_views: Vec<McpTokenView> = mcp_tokens
-        .iter()
-        .map(|t| McpTokenView {
-            id: t.id.to_string(),
-            label: t.label.clone(),
-            school_name: t.school_name_ar.clone(),
-            last_seen: localise_digits(&t.last_seen_at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits),
-            expires_at: localise_digits(&t.expires_at.format("%Y-%m-%d").to_string(), tr.digits),
-            revoke_action: format!("/account/mcp-tokens/{}/revoke", t.id),
-        })
-        .collect();
+    let has_mcp = !director_memberships.is_empty() || !mcp_tokens.is_empty();
     let notification_links = memberships.iter().filter_map(|membership| {
         let slug = membership.school_slug.as_deref()?;
         let role = membership.role.as_deref().and_then(domain::Role::parse)?;
@@ -252,16 +314,14 @@ async fn build(
         save_label: tr.t("action-save"),
         sessions_title: tr.t("account-sessions-title"),
         sessions_count: tr.t_args("account-sessions-count", &Args::new().num("count", count)),
-        sessions: sessions.iter().map(|s| session_view(tr, s)).collect(),
-        current_label: tr.t("account-session-current"),
-        last_seen_label: tr.t("account-session-last-seen"),
+        list: account_list(tr, &sessions, &mcp_tokens, has_mcp, None),
         sign_out_all_label: tr.t("action-sign-out-all"),
         sign_out_all_title: tr.t("action-sign-out-all"),
         sign_out_all_body: tr.t("account-sign-out-all-confirm"),
         sign_out_all_action: "/account/sign-out-all".to_string(),
         cancel_label: tr.t("action-cancel"),
         mcp_director_memberships: director_memberships,
-        mcp_tokens: mcp_token_views,
+        has_mcp,
         mcp_title: tr.t("account-mcp-title"),
         mcp_help: tr.t("account-mcp-help"),
         mcp_school_label: tr.t("account-mcp-school"),
@@ -269,9 +329,6 @@ async fn build(
         mcp_label_placeholder: tr.t("account-mcp-label-placeholder"),
         mcp_expiry_label: tr.t("account-mcp-expiry"),
         mcp_create_label: tr.t("account-mcp-create"),
-        mcp_revoke_label: tr.t("account-mcp-revoke"),
-        mcp_expires_label: tr.t("account-mcp-expires"),
-        mcp_empty_label: tr.t("account-mcp-empty"),
         mcp_created_notice: tr.t("account-mcp-created-notice"),
         created_mcp_token: shown.created_mcp_token,
         tr,

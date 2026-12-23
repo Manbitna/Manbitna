@@ -5032,3 +5032,15 @@ groups-roster-view-ended = Left
 register-view-all = All
 register-view-absent = Absent
 register-view-late = Late
+
+# 046 settings lists
+calendar-room-in-use = In use
+calendar-room-archive-title = Archive the room
+calendar-room-archive-body = The room is no longer offered for new slots. Past sessions keep it.
+extra-types-empty = No types yet.
+grant-reason-role-default = Part of the role
+grant-col-granted = Granted
+grant-details = Details
+support-col-from = From
+support-col-until = Until
+support-col-accesses = Accesses

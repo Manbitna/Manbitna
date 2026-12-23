@@ -23,10 +23,13 @@ use axum::{Extension, Router};
 use db::context::{Actor, Request};
 use db::timetable::preview::Plan;
 use db::timetable::publish::PublicationRow;
-use db::timetable::slots::SlotRow;
+use db::timetable::slots::{PreviewSlot, SlotRow};
 use db::timetable::reads::SessionView;
 use db::timetable::versions::TimetableRow;
+use crate::data_view::{Action as RowAction, DataView, DvColumn, ListDef, ListState, Part, Row, RowActions};
+use crate::services::Services;
 use crate::timetable::governing;
+use crate::web::listing;
 use domain::Action;
 use domain::calendar::{exclusive_end, inclusive_end};
 use domain::timetable::{Blocking, BlockingCode, ChangeKind, Clash, WarningCode};
@@ -44,7 +47,7 @@ use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
 use crate::timetable::{self as service, CreateForm, Editor, Failed, LoadError, PublishForm, SlotChangeForm, SlotForm, UpdateForm};
-use crate::ui::{Detail as Fact, GridDay, GridSlot, GridTick, HeaderAction, Tab, WeekGrid, grid_hours};
+use crate::ui::{Cell, Detail as Fact, GridDay, GridSlot, GridTick, HeaderAction, Tab, WeekGrid, grid_hours};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::office::staff::{FormView, Typed};
 use crate::web::students::common::{allow, chrome, date_cfg};
@@ -100,6 +103,8 @@ pub fn routes() -> Router<Config> {
     let o = "/s/{slug}/{role}/office";
     Router::new()
         .route(&format!("{o}/timetables"), get(list).post(create))
+        .route(&format!("{o}/timetables/print"), post(print_now))
+        .route(&format!("{o}/timetables/past/print"), post(print_past))
         .route(&format!("{o}/timetables/{{id}}"), get(editor).post(update))
         .route(&format!("{o}/timetables/{{id}}/day/{{weekday}}"), get(day_fragment))
         .route(&format!("{o}/timetables/{{id}}/slots"), post(add_slot))
@@ -251,37 +256,7 @@ fn blocking_line(tr: Translator, fmt: &SchoolFormat, b: &Blocking) -> String {
 // ---------------------------------------------------------------------------------------------
 // The list
 
-#[derive(Clone)]
-pub struct VersionView {
-    pub label: String,
-    pub href: String,
-    pub kind: String,
-    pub dates: String,
-    pub count: String,
-    pub chip_kind: &'static str,
-    pub chip_label: String,
-    pub source: String,
-    pub preview_href: String,
-    pub since: String,
-    pub is_draft: bool,
-}
-
-fn version_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, t: &TimetableRow) -> VersionView {
-    let (chip_kind, chip_label) = status_chip(tr, &t.status);
-    VersionView {
-        label: t.label.clone(),
-        href: tt_path(actor, t.id),
-        kind: kind_text(tr, &t.kind),
-        dates: dates_text(tr, fmt, t),
-        count: tr.t_args("timetable-slot-count", &Args::new().num("count", t.slot_count)),
-        chip_kind,
-        chip_label,
-        source: String::new(),
-        preview_href: format!("{}/publish", tt_path(actor, t.id)),
-        since: tr.t_args("tt-since", &Args::new().str("date", fmt.date(t.effective_from))),
-        is_draft: t.status == "draft",
-    }
-}
+const DEF: ListDef = ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum VersionState {
@@ -312,9 +287,157 @@ fn classify(t: &TimetableRow, current: Option<Uuid>, today: chrono::NaiveDate) -
     VersionState::Past
 }
 
-struct PeriodYear {
-    label: String,
-    rows: Vec<VersionView>,
+/// The versions as two lists: what is in force, being prepared or to come, and the folded past.
+struct Versions {
+    now: DataView,
+    past: DataView,
+}
+
+/// The source a draft was copied from, or why it has none.
+fn source_text(tr: Translator, rows: &[TimetableRow], t: &TimetableRow) -> String {
+    match t.based_on_id {
+        Some(id) => rows.iter().find(|r| r.id == id).map(|r| tr.t_args("tt-source-copy", &Args::new().str("name", r.label.clone()))).unwrap_or_else(|| tr.t("tt-source-unknown")),
+        None => tr.t("tt-source-blank"),
+    }
+}
+
+/// `slots` are the lessons of the shown week, which hold every one of the version in force.
+#[allow(clippy::too_many_arguments)]
+async fn versions(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, actor: &Actor, rows: &[TimetableRow], slots: &[PreviewSlot], today: chrono::NaiveDate, ids: Option<&[Uuid]>) -> Result<Versions, db::Error> {
+    let years = db::calendar::years::list(&req.tx).await?;
+    let current = governing(rows, today).map(|s| s.id);
+    let can_publish = may(actor, Action::PublishTimetable);
+    let base = list_path(actor);
+    let state = ListState::parse(DEF, std::iter::empty());
+    let mut now = listing::empty_list(tr, "timetables", tr.t("timetable-title"), base.clone(), &state, tr.t("tt-no-current"));
+    now.heading = tr.t("tt-in-force");
+    let name = || listing::column(tr, "name", "ui-col-name", 26);
+    let dates = || listing::column(tr, "dates", "ui-col-date", 30);
+    let kind = || DvColumn { optional: true, ..listing::column(tr, "kind", "timetable-field-kind", 14) };
+    let status = || DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 12) };
+    now.columns = vec![name(), dates(), DvColumn { optional: true, ..listing::column(tr, "sessions", "ui-col-session", 40) }];
+    let mut past = listing::empty_list(tr, "timetables-past", tr.t("tt-past"), base.clone(), &state, tr.t("sched-empty-history"));
+    past.print = format!("{base}/past/print");
+    past.columns = vec![name(), dates(), kind(), status()];
+    let (mut drafts, mut periods): (Vec<Row>, Vec<(chrono::NaiveDate, Row)>) = (Vec::new(), Vec::new());
+    for t in rows.iter().filter(|t| listing::chosen(ids, t.id)) {
+        let when = dates_text(tr, fmt, t);
+        let href = tt_path(actor, t.id);
+        let preview = (t.status == "draft" && can_publish).then(|| RowAction::link("eye", tr.t("tt-preview"), format!("{href}/publish")));
+        let row = |cells: Vec<Cell>, state: &str| Row {
+            id: t.id.to_string(),
+            name: t.label.clone(),
+            href: href.clone(),
+            second: when.clone(),
+            cells,
+            actions: RowActions { button: preview.clone(), items: Vec::new() },
+            testid: "tt-row".into(),
+            data_state: state.into(),
+            ..Row::default()
+        };
+        let named = || vec![Cell::plain(t.label.clone()), Cell::plain(when.clone())];
+        let count = || tr.t_args("timetable-slot-count", &Args::new().num("count", t.slot_count));
+        let (chip_kind, chip_label) = status_chip(tr, &t.status);
+        let period = |scheduled: bool| {
+            let chip = if scheduled { Cell::chip("neutral", tr.t("tt-scheduled")) } else { Cell::chip(chip_kind, chip_label.clone()) };
+            let mut cells = named();
+            cells.extend([Cell::plain(kind_text(tr, &t.kind)), chip]);
+            row(cells, "period")
+        };
+        match classify(t, current, today) {
+            VersionState::InForce => {
+                let groups = slots.iter().filter(|s| s.slot.timetable_id == t.id).map(|s| s.slot.group_id).collect::<std::collections::BTreeSet<_>>().len();
+                let sessions = tr.t_args("tt-weekly-count", &Args::new().num("count", t.slot_count));
+                let groups = tr.t_args("tt-group-count", &Args::new().num("count", groups as i64));
+                let mut cells = named();
+                cells.push(Cell::plain(tr.t_args("tt-stats", &Args::new().str("sessions", sessions).str("groups", groups))));
+                now.rows.push(row(cells, "current"));
+                if t.kind == "special" {
+                    periods.push((t.effective_from, period(false)));
+                }
+            }
+            VersionState::Preparing => {
+                let mut cells = named();
+                cells.extend([Cell::plain(kind_text(tr, &t.kind)), Cell::plain(source_text(tr, rows, t)), Cell::plain(count())]);
+                drafts.push(row(cells, "draft"));
+                if t.kind == "special" {
+                    periods.push((t.effective_from, period(false)));
+                }
+            }
+            VersionState::Scheduled | VersionState::Period => periods.push((t.effective_from, period(t.effective_from > today))),
+            VersionState::Hidden => {}
+            VersionState::Past => {
+                let mut cells = named();
+                cells.extend([Cell::plain(kind_text(tr, &t.kind)), Cell::chip(chip_kind, chip_label.clone())]);
+                past.rows.push(row(cells, "past"));
+            }
+        }
+    }
+    periods.sort_by_key(|(date, _)| *date);
+    let mut last = String::new();
+    let periods = periods
+        .into_iter()
+        .map(|(date, mut row)| {
+            let label = years.iter().find(|y| y.starts_on <= date && date < y.ends_on).map(|y| y.label.clone()).unwrap_or_else(|| fmt.date(date));
+            if label != last {
+                row.day = Some((label.clone(), String::new()));
+                last = label;
+            }
+            // A special period being prepared is in both tables: one checkbox value, two rows.
+            row
+        })
+        .collect();
+    now.more = vec![
+        Part {
+            heading: tr.t("tt-preparing"),
+            columns: vec![name(), dates(), kind(), DvColumn { optional: true, ..listing::column(tr, "source", "timetable-field-source", 26) }, listing::column(tr, "sessions", "ui-col-session", 14)],
+            rows: drafts,
+            empty: tr.t("tt-no-draft"),
+        },
+        Part { heading: tr.t("tt-periods"), columns: vec![name(), dates(), kind(), status()], rows: periods, empty: tr.t("tt-no-periods") },
+    ];
+    Ok(Versions { now: listing::paged(now, &state, fmt), past: listing::paged(past, &state, fmt) })
+}
+
+/// The versions on paper. The web prints the list or the folded past; the API, whose apps show one
+/// list, prints both (`past` is `None`).
+pub(crate) async fn document(req: Request<'_>, auth: &Auth, services: &Services, past: Option<bool>, form: &Form) -> Result<Response, Problem> {
+    allow(auth, &req.actor, Action::ViewDraftTimetable)?;
+    let ids = listing::selection(form);
+    let actor = &req.actor;
+    let tr = crate::page::translator_for_actor(actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let today = db::timetable::today(&req).await.map_err(db_problem(auth))?;
+    let rows = db::timetable::versions::list(&req.tx, None, None).await.map_err(db_problem(auth))?;
+    let slots = week_slots(&req, actor, &rows, today).await.map_err(db_problem(auth))?.1;
+    let lists = versions(&req, tr, &fmt, actor, &rows, &slots, today, ids.as_deref()).await.map_err(db_problem(auth))?;
+    let list = match past {
+        Some(true) => lists.past,
+        Some(false) => lists.now,
+        None => {
+            let mut all = lists.now;
+            all.more.push(Part { heading: tr.t("tt-past"), columns: lists.past.columns, rows: lists.past.rows, empty: String::new() });
+            all
+        }
+    };
+    let table = listing::printed(&list, &ListState::parse(DEF, std::iter::empty()), &fmt, "timetables", "timetable-title", Vec::new(), ids.is_some());
+    listing::print(req, auth, services, table).await
+}
+
+async fn week_slots(req: &Request<'_>, actor: &Actor, rows: &[TimetableRow], today: chrono::NaiveDate) -> Result<((chrono::NaiveDate, chrono::NaiveDate), Vec<PreviewSlot>), db::Error> {
+    let week = crate::schedule::week_window(None, today, domain::calendar::week_start(&actor.school.weekend_days));
+    let ids = crate::timetable::week_versions(rows, None, week.0);
+    Ok((week, db::timetable::slots::list_many(&req.tx, &ids).await?))
+}
+
+async fn print_now(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewDraftTimetable);
+    document(req, &auth, &services, Some(false), &Form::parse(&body)).await
+}
+
+async fn print_past(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewDraftTimetable);
+    document(req, &auth, &services, Some(true), &Form::parse(&body)).await
 }
 
 #[derive(Template)]
@@ -330,10 +453,8 @@ struct ListPage {
     notice: Option<String>,
     problem: Option<String>,
     date_cfg: DateCfg,
-    current: Vec<VersionView>,
-    drafts: Vec<VersionView>,
-    specials: Vec<VersionView>,
-    history: Vec<VersionView>,
+    list: DataView,
+    past: DataView,
     manage: bool,
     create: FormView,
     kinds: Vec<Choice>,
@@ -341,7 +462,6 @@ struct ListPage {
     publications_href: String,
     overview: Overview,
     groups_href: String,
-    periods: Vec<PeriodYear>,
     create_open: bool,
     no_source: bool,
     regular_draft: bool,
@@ -356,53 +476,10 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
     let fmt = SchoolFormat::new(&actor.school, tr);
     let today = db::timetable::today(req).await.map_err(db_problem(auth))?;
     let rows = db::timetable::versions::list(&req.tx, None, None).await.map_err(db_problem(auth))?;
-    let years = db::calendar::years::list(&req.tx).await.map_err(db_problem(auth))?;
     let source = governing(&rows, today);
-    let (week_from, week_to) = crate::schedule::week_window(None, today, domain::calendar::week_start(&actor.school.weekend_days));
-    let ids = crate::timetable::week_versions(&rows, None, week_from);
-    let slots = db::timetable::slots::list_many(&req.tx, &ids).await.map_err(db_problem(auth))?;
+    let ((week_from, week_to), slots) = week_slots(req, actor, &rows, today).await.map_err(db_problem(auth))?;
     let regular_draft = rows.iter().any(|t| t.kind == "regular" && t.status == "draft");
-    let (mut current, mut drafts, specials, mut history) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    let mut period_rows = Vec::new();
-    for t in &rows {
-        let mut v = version_view(tr, &fmt, actor, t);
-        v.source = match t.based_on_id {
-            Some(id) => rows.iter().find(|r| r.id == id).map(|r| tr.t_args("tt-source-copy", &Args::new().str("name", r.label.clone()))).unwrap_or_else(|| tr.t("tt-source-unknown")),
-            None => tr.t("tt-source-blank"),
-        };
-        match classify(t, source.map(|s| s.id), today) {
-            VersionState::InForce => {
-                let group_count = slots.iter().filter(|s| s.slot.timetable_id == t.id).map(|s| s.slot.group_id).collect::<std::collections::BTreeSet<_>>().len();
-                let sessions = tr.t_args("tt-weekly-count", &Args::new().num("count", t.slot_count));
-                let groups = tr.t_args("tt-group-count", &Args::new().num("count", group_count as i64));
-                v.count = tr.t_args("tt-stats", &Args::new().str("sessions", sessions).str("groups", groups));
-                if t.kind == "special" { period_rows.push((t.effective_from, v.clone())); }
-                current.push(v);
-            }
-            VersionState::Preparing => {
-                if t.kind == "special" { period_rows.push((t.effective_from, v.clone())); }
-                drafts.push(v);
-            }
-            VersionState::Scheduled | VersionState::Period => {
-                if t.effective_from > today {
-                    v.chip_kind = "neutral";
-                    v.chip_label = tr.t("tt-scheduled");
-                }
-                period_rows.push((t.effective_from, v));
-            }
-            VersionState::Hidden => {}
-            VersionState::Past => history.push(v),
-        }
-    }
-    period_rows.sort_by_key(|(date, _)| *date);
-    let mut periods: Vec<PeriodYear> = Vec::new();
-    for (date, v) in period_rows {
-        let label = years.iter().find(|y| y.starts_on <= date && date < y.ends_on).map(|y| y.label.clone()).unwrap_or_else(|| fmt.date(date));
-        if periods.last().is_none_or(|y| y.label != label) {
-            periods.push(PeriodYear { label, rows: Vec::new() });
-        }
-        periods.last_mut().expect("year inserted").rows.push(v);
-    }
+    let lists = versions(req, tr, &fmt, actor, &rows, &slots, today, None).await.map_err(db_problem(auth))?;
     let overview = build_overview(req, tr, &fmt, actor, today, week_from, week_to, view.pick.as_deref()).await.map_err(db_problem(auth))?;
     let create = FormView::new(
         "create",
@@ -433,10 +510,8 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         notice: view.notice.clone(),
         problem: view.problem.clone(),
         date_cfg: date_cfg(actor, tr),
-        current,
-        drafts,
-        specials,
-        history,
+        list: lists.now,
+        past: lists.past,
         manage: may(actor, Action::ManageTimetable),
         create,
         kinds,
@@ -444,7 +519,6 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         publications_href: format!("{}/publications", office_root(actor)),
         overview,
         groups_href: format!("{}/groups", office_root(actor)),
-        periods,
         create_open: view.typed.is_some(),
         no_source: source.is_none(),
         regular_draft,

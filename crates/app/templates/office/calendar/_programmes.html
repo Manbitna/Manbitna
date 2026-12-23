@@ -1,33 +1,14 @@
-{# Programmes (feature 003 US1; FR-002): a name and the days it teaches. None ticked means the
-   school's default days (every day except the weekend); an explicit set may include weekend days.
-   A disabled programme is marked and takes no new groups. #}
+{# The forms behind the programmes list (feature 003 US1; FR-002). None of the days ticked means the
+   school's default days. #}
 {% import "components/feedback.html" as fb %}
-{% import "components/content.html" as content %}
 {% import "office/calendar/_forms.html" as forms %}
-<section class="stack" aria-labelledby="programmes-h">
-  <h2 class="t-heading" id="programmes-h">{{ tr.t("calendar-tab-programmes") }}</h2>
-  {% if programmes.is_empty() %}{{ fb::empty(tr.t("sched-empty-programmes"), "", "", "", "book-open") }}{% endif %}
-  {% if !programmes.is_empty() %}
-  <div class="of-panel"><div class="table-responsive-wrap"><table class="table table-responsive">
-    <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th>{% if manage %}<th scope="col">{{ tr.t("ui-col-actions") }}</th>{% endif %}</tr></thead>
-    <tbody>
-    {% for p in programmes %}
-    <tr data-testid="programme" data-enabled="{% if p.enabled %}true{% else %}false{% endif %}">
-      <td><span class="row-primary">{{ p.name }}</span> {% if !p.enabled %}{{ content::status("neutral", tr.t("calendar-programme-disabled")) }}{% endif %}
-        <span class="cell-sub" data-testid="programme-days">{{ p.days }}{% if p.default_days %} · {{ tr.t("calendar-programme-default") }}{% endif %}</span></td>
-      {% if manage %}<td data-label="{{ tr.t("ui-col-actions") }}">
-      <details class="sched-edit"{% if p.edit.open %} open{% endif %}>
-        <summary class="t-small">{{ tr.t("action-edit") }}</summary>
-        {% call forms::programme_form(p.edit, tr, day_options, tr.t("action-save"), true) %}{% endcall %}
-      </details></td>{% endif %}
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table></div></div>
-  {% endif %}
-  {% if manage %}
-  {% call fb::sheet("new-programme", tr.t("calendar-programme-add"), tr.t("action-close"), "action", new_programme.open, sheet_close_href) %}
-    {% call forms::programme_form(new_programme, tr, day_options, tr.t("action-add"), false, true, sheet_close_href) %}{% endcall %}
-  {% endcall %}
-  {% endif %}
-</section>
+{% if manage %}
+{% for p in programmes %}
+{% call fb::sheet(p.edit.sheet(), tr.t("action-edit"), tr.t("action-close"), "action", p.edit.open, sheet_close_href) %}
+  {% call forms::programme_form(p.edit, tr, day_options, tr.t("action-save"), true, true, sheet_close_href) %}{% endcall %}
+{% endcall %}
+{% endfor %}
+{% call fb::sheet("new-programme", tr.t("calendar-programme-add"), tr.t("action-close"), "action", new_programme.open, sheet_close_href) %}
+  {% call forms::programme_form(new_programme, tr, day_options, tr.t("action-add"), false, true, sheet_close_href) %}{% endcall %}
+{% endcall %}
+{% endif %}

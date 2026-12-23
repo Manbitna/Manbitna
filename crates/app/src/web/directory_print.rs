@@ -11,6 +11,7 @@ use crate::auth::Auth;
 use crate::http::Problem;
 use crate::layout::Layout;
 use crate::page::{Shell, translator_for_actor};
+use crate::render::SchoolFormat;
 use crate::pdf::{self, Head};
 use crate::services::Services;
 use crate::web::{no_store, render};
@@ -162,6 +163,31 @@ pub(crate) fn operator_head(mut head: Head) -> Head {
     head.contact.clear();
     head.logo.clear();
     head
+}
+
+/// A table document outside any school (the operator console, the account page): the product's mark,
+/// its default palette and its name in the footer.
+pub(crate) fn product_document(tr: i18n::Translator, fmt: &SchoolFormat, table: Table) -> askama::Result<String> {
+    let rtl = tr.lang.dir() == "rtl";
+    let palette = &design::PALETTES[0];
+    let footer = tr.t_args("pdf-footer", &i18n::Args::new().str("name", "Manbitna").str("at", fmt.digits(&chrono::Utc::now().format("%Y-%m-%d %H:%M UTC").to_string())));
+    let head = operator_head(Head {
+        lang: tr.lang.code(),
+        dir: tr.lang.dir(),
+        start: if rtl { "right" } else { "left" },
+        end: if rtl { "left" } else { "right" },
+        school: String::new(),
+        contact: String::new(),
+        logo: String::new(),
+        main: palette.light.main,
+        second: palette.light.second,
+        fonts: pdf::fonts(),
+        running_school: String::new(),
+        footer: pdf::css_string(&footer),
+        page_word: pdf::css_string(&tr.t("pdf-page")),
+        digits: if matches!(fmt.digits, arabic::digits::DigitSystem::Latn) { "decimal" } else { "arabic-indic" },
+    });
+    document(head, tr, |n| fmt.digits(n), table)
 }
 
 /// The HTML of a table document under `head`.

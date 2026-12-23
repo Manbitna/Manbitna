@@ -1,35 +1,29 @@
 {% extends "layouts/app.html" %}
-{# 039 session types (T062; FR-005a): rename, add, hide and show. A school keeps 1 to 12 active types
-   (`extra_types_limit`); hiding a type changes no session that uses it. Director and administrators. #}
+{# 039 session types (FR-005a) as one data view (046): rename and add open the sheet, hide and show
+   are under ⋯. A school keeps 1 to 12 active types; hiding one changes no session that uses it. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/feedback.html" as fb %}
-{% import "components/content.html" as content %}
 {% import "components/navigation.html" as nav %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page" data-page="extra-session-types">
 {{ nav::page_header(title, no_actions, back_href, tr.t("extra-form-back-list"), tr.t("extra-types-lead")) }}
 {% if !problem.is_empty() %}<div data-testid="extra-problem">{{ fb::banner("error", problem) }}</div>{% endif %}
-<section class="of-panel" aria-labelledby="xs-types-h" data-testid="extra-types">
-  <h2 class="visually-hidden" id="xs-types-h">{{ title }}</h2>
-  <ul class="rows">
-    {% for t in rows %}
-    <li class="row xs-type" data-testid="extra-type"{% if !t.active %} data-hidden="true"{% endif %}>
-      <form method="post" action="{{ t.rename_action }}" class="xs-type-rename" novalidate>
-        {% call inputs::field("label", tr.t("extra-types-label"), "text", t.label, "", t.error, true, false, false, "", "", "", false, "t" ~ loop.index ~ "-") %}{% endcall %}
-        <button class="btn" type="submit" data-variant="secondary">{{ tr.t("extra-types-rename") }}</button>
-      </form>
-      {% if !t.active %}{{ content::status("neutral", tr.t("extra-types-hidden")) }}{% endif %}
-      <form method="post" action="{{ t.toggle_action }}"><button class="btn" type="submit" data-variant="quiet" data-testid="extra-type-toggle">{{ t.toggle_label }}</button></form>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-<section class="of-panel of-pad stack" aria-labelledby="xs-type-add-h">
-  <h2 class="t-heading" id="xs-type-add-h">{{ tr.t("extra-types-add") }}</h2>
+<div data-testid="extra-types">{{ dv::data_view(list) }}</div>
+{% for t in rows %}
+{% call fb::sheet(t.sheet, tr.t("extra-types-rename"), tr.t("action-close"), "action", !t.error.is_empty(), add_action) %}
+  <form method="post" action="{{ t.rename_action }}" class="stack form-body" novalidate>
+    {% call inputs::field("label", tr.t("extra-types-label"), "text", t.value, "", t.error, true, false, false, "", "", "", false, "t" ~ loop.index ~ "-") %}{% endcall %}
+    <div class="sheet-actions"><button class="btn" type="submit" data-variant="primary">{{ tr.t("action-save") }}</button><a class="btn" data-variant="secondary" href="{{ add_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
+  </form>
+{% endcall %}
+{% endfor %}
+{% call fb::sheet("new-type", tr.t("extra-types-add"), tr.t("action-close"), "action", !add_error.is_empty(), add_action) %}
   <form method="post" action="{{ add_action }}" class="stack form-body" novalidate>
     {% call inputs::field("label", tr.t("extra-types-label"), "text", add_value, "", add_error, true, false, false, "", "", "", false, "new-") %}{% endcall %}
-    <div><button class="btn" type="submit" data-variant="primary" data-testid="extra-type-add">{{ tr.t("extra-types-add") }}</button></div>
+    <div class="sheet-actions"><button class="btn" type="submit" data-variant="primary" data-testid="extra-type-add">{{ tr.t("extra-types-add") }}</button><a class="btn" data-variant="secondary" href="{{ add_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
   </form>
-</section>
+{% endcall %}
 </div>
 {% endblock %}

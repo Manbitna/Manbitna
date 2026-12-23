@@ -1,0 +1,19 @@
+{# What a row's ⋯ opens on a settings list (046 FR-013): a confirmation in the sheet, which is a
+   centred dialog on desktop and, without JavaScript, shows through its `:target`. `reason` is the
+   label of a required reason, empty for none. #}
+{% import "components/feedback.html" as fb %}
+{% macro confirm(tr, id, title, body, action, label, close_href, reason="", hint="") %}
+{% call fb::sheet(id, title, tr.t("action-close"), "action", false, close_href) %}
+<form method="post" action="{{ action }}" class="stack form-body">
+  <p class="t-body">{{ body }}</p>
+  {% if !reason.is_empty() %}
+  <div class="dialog-reason">
+    <label class="dialog-reason-label t-caption" for="{{ id }}-reason">{{ reason }}</label>
+    <textarea class="dialog-reason-input" id="{{ id }}-reason" name="reason" rows="3" required minlength="3" dir="auto" data-reason{% if !hint.is_empty() %} aria-describedby="{{ id }}-hint"{% endif %}></textarea>
+    {% if !hint.is_empty() %}<p class="dialog-reason-hint t-small" id="{{ id }}-hint">{{ hint }}</p>{% endif %}
+  </div>
+  {% endif %}
+  <div class="sheet-actions"><button type="submit" class="btn" data-variant="danger" data-fill="true" data-confirm>{{ label }}</button><a class="btn" data-variant="secondary" href="{{ close_href }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
+</form>
+{% endcall %}
+{% endmacro %}

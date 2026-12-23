@@ -25,7 +25,11 @@ use crate::http::{Db, Problem, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::tuition::{self, FieldErrors};
-use crate::ui::{Cell, Column, TableRow};
+use crate::data_view::{Action as RowAction, DataView, ListDef, ListState, Row, RowActions};
+use crate::render::SchoolFormat;
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction};
+use crate::web::listing;
 use crate::ui_forms::Choice;
 use crate::web::{no_store, render, see_other};
 
@@ -33,7 +37,10 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/finance/tuition/schedules", get(list).post(add))
         .route("/s/{slug}/{role}/finance/tuition/schedules/{id}/archive", post(archive))
+        .route("/s/{slug}/{role}/finance/tuition/schedules/print", post(print))
 }
+
+const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name", "amount"], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "finance/schedules.html")]
@@ -43,8 +50,7 @@ struct SchedulesPage {
     tr: Translator,
     shell: Shell,
     f: Frame,
-    columns: Vec<Column>,
-    rows: Vec<TableRow>,
+    list: DataView,
     archives: Vec<(String, String, String)>,
     can_write: bool,
     action: String,
@@ -62,34 +68,85 @@ struct Values {
     target: String,
 }
 
-async fn respond(req: &Request<'_>, auth: &Auth, notice: Option<&str>, form: Values, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
-    let (layout, shell, mut f) = frame(req, auth, "tuition-schedules-title", "schedules", None).await?;
-    let tr = f.tr;
+/// The live schedules as one data view (046), with `(dialog id, archive action, name)` of the rows
+/// the person may archive.
+async fn schedule_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[Uuid]>) -> Result<(DataView, Vec<(String, String, String)>), Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
     let money = Money::of(&req.actor, tr);
-    let list = reads::schedules(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let mut found = reads::schedules(&req.tx).await.map_err(|e| auth.internal(e))?;
     let targets = reads::schedule_targets(&req.tx).await.map_err(|e| auth.internal(e))?;
     let target_name = |id: Option<Uuid>| targets.iter().find(|t| Some(t.id) == id).map(|t| t.name.clone()).unwrap_or_default();
+    found.retain(|s| listing::chosen(ids, s.id));
+    match state.sort.as_str() {
+        "name" => found.sort_by_key(|s| arabic::normalise(&s.name)),
+        "amount" => found.sort_by_key(|s| s.amount),
+        _ => {}
+    }
+    if state.desc {
+        found.reverse();
+    }
+    let b = base(&req.actor);
+    let path = format!("{b}/schedules");
+    let can_write = crate::page::may(&req.actor, Action::RecordTuition);
+    let mut list = listing::empty_list(tr, "schedules", tr.t("tuition-schedules-title"), path.clone(), state, tr.t("tuition-schedules-empty"));
+    list.columns = vec![
+        listing::sortable(listing::column(tr, "name", "tuition-schedule-name", 30), state, &path),
+        listing::column(tr, "target", "tuition-schedule-target", 24),
+        listing::numeric(listing::sortable(listing::column(tr, "amount", "tuition-amount", 18), state, &path)),
+        listing::column(tr, "due", "tuition-due-day-label", 18),
+    ];
+    list.columns[2].trail = true;
+    let mut archives = Vec::new();
+    for s in found {
+        let target = target_name(s.group_id.or(s.programme_id));
+        let due = tr.t_args("tuition-due-day", &i18n::Args::new().num("day", i64::from(s.due_day)));
+        let mut items = Vec::new();
+        if can_write {
+            let dialog = format!("archive-{}", s.id);
+            items.push(RowAction::link("calendar-days", tr.t("tuition-generate-title"), format!("{b}/generate?schedule={}", s.id)));
+            items.push(RowAction { danger: true, ..RowAction::link("circle-minus", tr.t("tuition-schedule-archive"), format!("#{dialog}")) });
+            archives.push((dialog, format!("{path}/{}/archive", s.id), s.name.clone()));
+        }
+        list.rows.push(Row {
+            id: s.id.to_string(),
+            name: s.name.clone(),
+            second: format!("{target} · {due}"),
+            cells: vec![Cell::plain(s.name.clone()), Cell::plain(target), Cell::ltr_text(money.show(s.amount)), Cell::plain(due)],
+            actions: RowActions { button: None, items },
+            testid: format!("schedule-{}", s.id),
+            ..Row::default()
+        });
+    }
+    list.total = list.rows.len() as i64;
+    list.counted(&SchoolFormat::new(&req.actor.school, tr));
+    Ok((list, archives))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    guard(&auth, &req.actor, Action::ViewTuition)?;
+    let form = Form::parse(&body);
+    let state = ListState::parse(DEF, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(&form);
+    let (list, _) = schedule_list(&req, &auth, &state, ids.as_deref()).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
+    let table = listing::printed(&list, &state, &fmt, "fee_schedules", "tuition-schedules-title", Vec::new(), ids.is_some());
+    listing::print(req, &auth, &services, table).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn respond(req: &Request<'_>, auth: &Auth, notice: Option<&str>, form: Values, errors: FieldErrors, state: &ListState, status: StatusCode) -> Result<Response, Problem> {
+    let (layout, shell, mut f) = frame(req, auth, "tuition-schedules-title", "schedules", None).await?;
+    let tr = f.tr;
+    let targets = reads::schedule_targets(&req.tx).await.map_err(|e| auth.internal(e))?;
     let b = base(&req.actor);
     let can_write = crate::page::may(&req.actor, Action::RecordTuition);
-    let rows = list
-        .iter()
-        .map(|s| TableRow {
-            cells: vec![
-                Cell { text: s.name.clone(), ..Cell::default() },
-                Cell { text: target_name(s.group_id.or(s.programme_id)), ..Cell::default() },
-                Cell { text: money.show(s.amount), ltr: true, ..Cell::default() },
-                Cell { text: tr.t_args("tuition-due-day", &i18n::Args::new().num("day", i64::from(s.due_day))), ..Cell::default() },
-                Cell {
-                    text: tr.t("tuition-generate-title"),
-                    href: if can_write { format!("{b}/generate?schedule={}", s.id) } else { String::new() },
-                    ..Cell::default()
-                },
-            ],
-            testid: format!("schedule-{}", s.id),
-            ..TableRow::default()
-        })
-        .collect();
-    let archives = list.iter().map(|s| (format!("archive-{}", s.id), format!("{b}/schedules/{}/archive", s.id), s.name.clone())).collect();
+    let (list, archives) = schedule_list(req, auth, state, None).await?;
+    let list = listing::paged(list, state, &SchoolFormat::new(&req.actor.school, tr));
+    if can_write {
+        f.actions.insert(0, HeaderAction { href: "#new-schedule".into(), icon: "plus".into(), label: tr.t("tuition-schedule-add") });
+    }
     f.notice = notice.map(|k| tr.t(k));
     if !errors.is_empty() {
         f.problem = Some(tr.t("problem-validation-failed"));
@@ -104,12 +161,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, notice: Option<&str>, form: Val
         layout,
         tr,
         shell,
-        columns: ["tuition-schedule-name", "tuition-schedule-target", "tuition-amount", "tuition-due-day-label", ""]
-            .iter()
-            .enumerate()
-            .map(|(i, k)| Column { label: if k.is_empty() { String::new() } else { tr.t(k) }, numeric: i == 2, ..Column::default() })
-            .collect(),
-        rows,
+        list,
         archives,
         can_write,
         action: format!("{b}/schedules"),
@@ -131,7 +183,8 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<
         Some("archived") => Some("tuition-notice-schedule-archived"),
         _ => None,
     };
-    respond(&req, &auth, notice, Values::default(), FieldErrors::default(), StatusCode::OK).await
+    let state = ListState::parse(DEF, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    respond(&req, &auth, notice, Values::default(), FieldErrors::default(), &state, StatusCode::OK).await
 }
 
 async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
@@ -156,7 +209,7 @@ async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<
         errors.put("target", "tuition-error-target");
     }
     let (Some(amount), Some(due_day), Some((is_group, target)), true) = (amount, due_day, target, errors.is_empty()) else {
-        return respond(&req, &auth, None, values, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
+        return respond(&req, &auth, None, values, errors, &ListState::parse(DEF, []), StatusCode::UNPROCESSABLE_ENTITY).await;
     };
     let new = writes::NewSchedule {
         id: uuid_v7((config.now_ms)()),
@@ -176,7 +229,7 @@ async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<
             // A target outside the school fails the foreign key: the picker's value was not one of ours.
             Some(_) => {
                 errors.put("target", "tuition-error-target");
-                respond(&req, &auth, None, values, errors, StatusCode::UNPROCESSABLE_ENTITY).await
+                respond(&req, &auth, None, values, errors, &ListState::parse(DEF, []), StatusCode::UNPROCESSABLE_ENTITY).await
             }
             None => Err(auth.problem(tuition::problem(&e))),
         },
