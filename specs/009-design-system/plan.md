@@ -62,7 +62,7 @@ One visual language for the server-rendered web pages and the native Android app
 native Android app.
 
 **Performance Goals**:
-- Web: CSS for tokens and components ≤ 27 KB gzip (raised from 25 KB; the reasons are in `tools/tokens/src/budget.rs`). Each typeface ≤ 100 KB as a variable woff2
+- Web: CSS for tokens and components ≤ 30 KB gzip (raised from 25 KB; the reasons are in `tools/tokens/src/budget.rs`). Each typeface ≤ 100 KB as a variable woff2
   subset, and a page loads only its school's typeface.
 - Icons as one inline SVG sprite ≤ 15 KB gzip.
 - No added JavaScript beyond the 30 KB budget (htmx plus small islands).

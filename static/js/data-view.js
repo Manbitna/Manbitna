@@ -1,0 +1,143 @@
+/* The one data view (046 FR-004, 013, 016, 017, 021, 022). Every behaviour is an enhancement:
+   selection bar and «تحديد الكل», «عرض المزيد» in place, filters applied on change when they are in
+   the bar, the views' fades, the ⋯ menu beside its button. No strings: the page carries them. */
+(() => {
+  const one = (root, q) => root.querySelector(q);
+  const all = (root, q) => [...root.querySelectorAll(q)];
+  const boxes = (dv) => all(dv, "tbody .dv-ck input");
+  const inBar = (dv) => !one(dv, ".dv-fbtn")?.offsetParent;
+
+  const digits = (dv, n) => new Intl.NumberFormat(/[٠-٩]/.test(dv.dataset.total) ? "ar-u-nu-arab" : "en-u-nu-latn").format(n);
+
+  const sync = (dv) => {
+    const bulk = one(dv, ".dv-bulk");
+    if (!bulk) return;
+    const rows = boxes(dv), ticked = rows.filter((b) => b.checked).length;
+    const every = bulk.elements.all.value === "1";
+    const more = !!one(dv, "[data-next]");
+    dv.toggleAttribute("data-selecting", ticked > 0 || !!one(dv, ".dv-pick")?.checked);
+    one(bulk, "b").textContent = one(bulk, "b").dataset.selected + " " + (every ? dv.dataset.total : digits(dv, ticked));
+    one(bulk, "[data-all]").hidden = every || !more || !ticked || ticked < rows.length;
+    all(bulk, "[type=submit]").forEach((b) => (b.disabled = !ticked && !every));
+    const page = one(dv, "[data-page]");
+    if (page) page.checked = ticked > 0 && ticked === rows.length;
+  };
+  const tick = (dv, on) => {
+    boxes(dv).forEach((b) => (b.checked = on));
+    one(dv, ".dv-bulk").elements.all.value = "";
+  };
+
+  const edges = (row) => {
+    const at = Math.abs(row.scrollLeft), most = row.scrollWidth - row.clientWidth;
+    row.parentElement.toggleAttribute("data-s", at > 4);
+    row.parentElement.toggleAttribute("data-e", at < most - 4);
+  };
+  const init = () =>
+    all(document, "[data-dv]").forEach((dv) => {
+      dv.setAttribute("data-js", "");
+      const views = one(dv, ".dv-views");
+      if (views) {
+        one(views, "[aria-current]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+        views.onscroll = () => edges(views);
+        edges(views);
+      }
+      sync(dv);
+    });
+
+  document.addEventListener("change", async (e) => {
+    const dv = e.target.closest("[data-dv]");
+    if (!dv) return;
+    const t = e.target;
+    if (t.matches("select")) {
+      if (inBar(dv)) return t.form.requestSubmit();
+      // In the panel the choice waits for «عرض النتائج», which says how many it would show.
+      const apply = one(dv, ".dv-apply");
+      const query = new URLSearchParams(new FormData(t.form));
+      const answer = await fetch(t.form.action + "?" + query, { headers: { "HX-Request": "true" } });
+      const total = /data-total="([^"]*)"/.exec(await answer.text())?.[1];
+      if (answer.ok && total) apply.textContent = apply.dataset.apply + " (" + total + ")";
+      return;
+    }
+    if (t.matches("[data-page]")) tick(dv, t.checked);
+    else if (t.matches("tbody .dv-ck input")) one(dv, ".dv-bulk").elements.all.value = "";
+    else if (t.matches(".dv-pick") && !t.checked) tick(dv, false);
+    sync(dv);
+  });
+
+  let held;
+  document.addEventListener("pointerdown", (e) => {
+    const row = e.target.closest(".dv-r"), dv = row?.closest("[data-dv]");
+    if (!dv || e.pointerType === "mouse" || !one(dv, ".dv-picker")?.offsetParent) return;
+    held = setTimeout(() => {
+      held = 0;
+      one(dv, ".dv-pick").checked = true;
+      one(row, ".dv-ck input").checked = true;
+      sync(dv);
+    }, 500);
+  });
+  for (const end of ["pointerup", "pointercancel", "scroll"]) document.addEventListener(end, () => held && clearTimeout(held), true);
+
+  document.addEventListener("click", async (e) => {
+    const dv = e.target.closest("[data-dv]");
+    if (!dv) return;
+    const row = e.target.closest(".dv-r");
+    // While selecting on a phone a tap ticks the row; the press that started it opens nothing.
+    if (row && !e.target.closest(".dv-ck, .dv-end") && (held === 0 || (one(dv, ".dv-picker")?.offsetParent && dv.hasAttribute("data-selecting")))) {
+      e.preventDefault();
+      if (held === 0) return (held = undefined);
+      const box = one(row, ".dv-ck input");
+      box.checked = !box.checked;
+      one(dv, ".dv-bulk").elements.all.value = "";
+      return sync(dv);
+    }
+    const t = e.target.closest("button, a");
+    if (!t) return;
+    if (t.matches("[data-all]")) {
+      one(dv, ".dv-bulk").elements.all.value = "1";
+      sync(dv);
+    } else if (t.matches("[data-unselect]")) {
+      const pick = one(dv, ".dv-pick");
+      if (pick) pick.checked = false;
+      tick(dv, false);
+      sync(dv);
+    } else if (t.matches("[data-nav]")) {
+      const views = one(dv, ".dv-views");
+      views.scrollBy({ left: t.dataset.nav * views.clientWidth * 0.6, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    } else if (t.matches("[data-next]")) {
+      e.preventDefault();
+      const answer = await fetch(t.href, { headers: { "HX-Request": "true" } }).catch(() => null);
+      if (!answer?.ok) return (one(dv, ".dv-failed").hidden = false);
+      const next = new DOMParser().parseFromString(await answer.text(), "text/html");
+      const added = all(next, "tbody > tr");
+      one(dv, "tbody").append(...added);
+      const link = one(next, "[data-next]"), count = one(dv, "[data-count]");
+      if (link) t.href = link.href;
+      else t.remove();
+      // The footer says how many are on the page: swap the first number of the server's line.
+      count.textContent = count.textContent.replace(/[\d٠-٩]+/, digits(dv, boxes(dv).length));
+      one(dv, ".dv-bulk") && (one(dv, ".dv-bulk").elements.all.value = "");
+      sync(dv);
+    }
+  });
+
+  // The ⋯ menu opens beside its button where there is room for that; on a phone it is a sheet.
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      const menu = e.target;
+      if (!menu.matches?.(".dv-menu") || e.newState !== "open" || innerWidth < 600) return;
+      const button = document.querySelector(`[popovertarget="${menu.id}"]`).getBoundingClientRect();
+      const left = document.documentElement.dir === "rtl" ? button.left : button.right - menu.offsetWidth;
+      const below = button.bottom + menu.offsetHeight + 8 < innerHeight;
+      Object.assign(menu.style, { position: "fixed", margin: "0", left: Math.max(8, left) + "px", top: (below ? button.bottom + 4 : button.top - menu.offsetHeight - 4) + "px" });
+    },
+    true,
+  );
+  for (const gone of ["htmx:responseError", "htmx:sendError"])
+    document.addEventListener(gone, (e) => {
+      const failed = e.detail.elt.closest?.("[data-dv]")?.querySelector(".dv-failed");
+      if (failed) failed.hidden = false;
+    });
+  document.addEventListener("htmx:afterSettle", init);
+  init();
+})();
