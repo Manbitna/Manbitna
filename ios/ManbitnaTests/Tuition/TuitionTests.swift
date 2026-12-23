@@ -254,4 +254,5 @@ final class ScriptedTuition: TuitionService, @unchecked Sendable {
     func reverse(paymentId: String, reason: String) async throws(APIError) -> TuitionPayment { try recordResult.get() }
     func statement() async throws(APIError) -> TuitionAccount? { account }
     func childCharges(studentId: String) async throws(APIError) -> [TuitionCharge] { [] }
+    func print(_ list: TuitionList, state: MbDataViewState) async throws(APIError) -> Data { Data() }
 }

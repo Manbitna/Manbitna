@@ -6,6 +6,8 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {% include "finance/_frame.html" %}
 <section class="stack" data-testid="charge" data-status="{{ status_label }}">
@@ -13,15 +15,7 @@
   {{ content::details(facts) }}
   <p><a href="{{ payer_href }}" data-testid="payer-account-link">{{ tr.t("tuition-open-account") }}</a></p>
 </section>
-{% if !instalments.is_empty() %}
-<section class="stack" aria-labelledby="inst-h">
-  <h2 class="t-heading" id="inst-h">{{ tr.t("tuition-instalments") }}</h2>
-  {{ content::table(tr.t("tuition-instalments"), instalment_columns, instalments, "") }}
-</section>
-{% endif %}
-<section class="stack" aria-labelledby="adj-h">
-  <h2 class="t-heading" id="adj-h">{{ tr.t("tuition-adjustments") }}</h2>
-  {{ content::table(tr.t("tuition-adjustments"), adjustment_columns, adjustments, tr.t("tuition-adjustments-empty")) }}
+<section class="stack">
   {% if can_adjust %}
   {% call fb::sheet("adjust", tr.t("tuition-adjust"), f.close_label, "action", open, "") %}
   <form method="post" action="{{ adjust_action }}" class="stack" novalidate data-testid="adjust-form">
@@ -35,8 +29,5 @@
   <a class="btn" data-variant="secondary" href="#adjust">{{ tr.t("tuition-adjust") }}</a>
   {% endif %}
 </section>
-<section class="stack" aria-labelledby="alloc-h">
-  <h2 class="t-heading" id="alloc-h">{{ tr.t("tuition-allocations") }}</h2>
-  {{ content::table(tr.t("tuition-allocations"), allocation_columns, allocations, tr.t("tuition-allocations-empty")) }}
-</section>
+{{ dv::data_view(list) }}
 {% endblock %}

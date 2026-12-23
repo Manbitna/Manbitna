@@ -193,10 +193,34 @@ paths:
       operationId: getPayerAccount
       tags: [tuition]
       summary: Payer account (charges, payments, credit)
-      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/payerId'}]
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/payerId'}, {name: month, in: query, required: false, schema: {type: string}, description: 'YYYY-MM (046)'}, {name: sort, in: query, required: false, schema: {type: string}, description: 'date, paid, amount or outstanding, a leading - for descending (046)'}]
       responses:
         '200': {description: Account, content: {application/json: {schema: {$ref: '#/components/schemas/Account'}}}}
         '404': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/payers/{payerId}/print:
+    post:
+      operationId: printPayerAccount
+      tags: [tuition]
+      summary: PDF of the selected rows, or of every row of the state (046)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/payerId'}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListPrint'}}}}
+      responses:
+        '200': {description: PDF document., content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/charges/{chargeId}/print:
+    post:
+      operationId: printCharge
+      tags: [tuition]
+      summary: PDF of the selected rows, or of every row of the state (046)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {name: chargeId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListPrint'}}}}
+      responses:
+        '200': {description: PDF document., content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/payments:
     post:
       operationId: recordPayment
@@ -362,6 +386,16 @@ components:
               status: {type: integer}
               errors: {type: object, additionalProperties: {type: string}}
   schemas:
+    ListPrint:
+      type: object
+      description: The state of a list and the selection (046). Every field is optional.
+      properties:
+        view: {type: string}
+        q: {type: string}
+        sort: {type: string}
+        filters: {type: object, additionalProperties: {type: string}}
+        ids: {type: array, maxItems: 1000, items: {type: string, format: uuid}}
+        all: {type: boolean}
     Method: {type: string, enum: [cash, transfer]}
     Status: {type: string, enum: [due, overdue, paid, waived]}
     Summary:
@@ -559,6 +593,7 @@ components:
         credit: {type: integer, format: int64}
         charges: {type: array, items: {$ref: '#/components/schemas/Charge'}}
         payments: {type: array, items: {$ref: '#/components/schemas/Payment'}}
+        total: {type: integer, description: 'charges and payments of this answer (046)'}
     MethodTotal:
       type: object
       required: [total, payments]

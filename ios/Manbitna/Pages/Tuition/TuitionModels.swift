@@ -143,6 +143,13 @@ protocol TuitionService: Sendable {
     /// The signed-in guardian's own payer account; nil when the guardian pays nothing (the school answers 404).
     func statement() async throws(APIError) -> TuitionAccount?
     func childCharges(studentId: String) async throws(APIError) -> [TuitionCharge]
+    /// The PDF of a list of the desk or the statement (046 FR-023).
+    func print(_ list: TuitionList, state: MbDataViewState) async throws(APIError) -> Data
+}
+
+enum TuitionList: Equatable, Sendable {
+    case payer(String)
+    case charge(String)
 }
 
 // MARK: - Allocation arithmetic (006 FR-007)

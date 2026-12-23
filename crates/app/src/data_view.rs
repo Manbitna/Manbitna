@@ -260,6 +260,9 @@ pub struct Row {
     pub actions: RowActions,
     /// Ticked when the page opens (the component gallery only).
     pub selected: bool,
+    /// The row's test id instead of `row`, and its `data-state`, on lists whose tests name rows.
+    pub testid: String,
+    pub data_state: String,
 }
 
 /// An action on the selected rows; it posts the print form to `action`.

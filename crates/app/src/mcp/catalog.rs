@@ -1308,7 +1308,7 @@ pub const TOOLS: &[ToolDef] = &[
         "tuition_payer_get",
         "/tuition/payers/{payerId}",
         ["payerId"],
-        [],
+        ["month", "sort"],
         "Get a payer's full statement: charges, payments, unapplied credit, and balance in integer minor units."
     ),
     write_tool!(

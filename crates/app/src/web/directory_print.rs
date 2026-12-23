@@ -104,6 +104,7 @@ pub(crate) struct Part {
     pub columns: Vec<String>,
     pub numeric: Vec<usize>,
     pub rows: Vec<Vec<String>>,
+    pub total: Vec<String>,
 }
 
 /// A list as a document (018, 046 FR-023, FR-024).

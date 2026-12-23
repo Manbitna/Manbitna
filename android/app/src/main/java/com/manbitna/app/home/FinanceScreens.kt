@@ -53,6 +53,15 @@ import com.manbitna.app.ui.components.MbSegmented
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.api.printBody
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataFilter
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDataView
+import com.manbitna.app.ui.components.MbDataViewState
+import com.manbitna.app.ui.formatMonthYear
+import java.time.YearMonth
 import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.formatShortDate
 import com.manbitna.app.ui.isolate
@@ -233,18 +242,7 @@ internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOp
     }
 }
 
-@Composable
-private fun PaymentRow(payment: TuitionPayment, currency: String, onClick: (() -> Unit)?) {
-    MbListRow(
-        onClick = onClick,
-        primary = paymentKindLabel(if (payment.kind == "payment") payment.method else payment.kind),
-        secondary = listOfNotNull(dayText(payment.receivedOn), payment.reference?.let { isolate(it) }, if (payment.reversed) stringResource(R.string.tuition_reversed) else null)
-            .filter { it.isNotEmpty() }.joinToString(" · "),
-        trailing = { BasicText(moneyText(payment.amount, currency), style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg)) },
-    )
-}
-
-/** A payer's account: the totals, the charges, the payments. [onRecord] is null when the viewer may not record. */
+/** A payer's account: the totals, then the charges and the payments in one list (046). [onRecord] is null when the viewer may not record. */
 @Composable
 internal fun AccountView(
     account: PayerAccount,
@@ -253,28 +251,70 @@ internal fun AccountView(
     onCharge: ((String) -> Unit)?,
     onReverse: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
+    onPrint: (MbDataViewState) -> Unit = {},
+    printFailure: String? = null,
 ) {
+    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
     val space = LocalMbSpacing.current
-    LazyColumn(modifier.fillMaxSize()) {
-        item(key = "totals") {
-            Column(Modifier.padding(horizontal = space.s4, vertical = space.s2)) {
-                BasicText(account.payerName, Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg))
-                Figure(stringResource(R.string.tuition_summary_charged), account.charged, currency)
-                Figure(stringResource(R.string.tuition_paid_amount), account.paid, currency)
-                Figure(stringResource(R.string.tuition_outstanding), account.outstanding, currency)
-                Figure(stringResource(R.string.tuition_summary_overdue), account.overdue, currency, late = account.overdue > 0)
-                if (account.credit > 0) Figure(stringResource(R.string.tuition_credit), account.credit, currency)
-                onRecord?.let { MbButton(stringResource(R.string.tuition_record_payment), it, Modifier.padding(top = space.s2)) }
-            }
-        }
-        item(key = "charges-h") { MbSectionHeader(stringResource(R.string.tuition_charges)) }
-        if (account.charges.isEmpty()) item(key = "charges-e") { MbEmptyState(stringResource(R.string.tuition_charges_empty), Modifier.padding(space.s4)) }
-        items(account.charges, key = { "c-${it.id}" }) { c -> ChargeRowItem(c, currency, onCharge?.let { go -> { go(c.id) } }) }
-        item(key = "payments-h") { MbSectionHeader(stringResource(R.string.tuition_payments)) }
-        if (account.payments.isEmpty()) item(key = "payments-e") { MbEmptyState(stringResource(R.string.tuition_payments_empty), Modifier.padding(space.s4)) }
-        items(account.payments, key = { "p-${it.id}" }) { p ->
-            PaymentRow(p, currency, if (onReverse != null && p.kind == "payment" && !p.reversed) ({ onReverse(p.id) }) else null)
-        }
+    val language = uiLanguage()
+    val digits = LocalMbDigits.current
+    val month = state.filters["month"]
+    val charges = account.charges.filter { month == null || it.periodMonth?.startsWith(month) == true }
+    val payments = account.payments.filter { month == null || it.receivedOn.startsWith(month) }
+    val months = (account.charges.mapNotNull { it.periodMonth?.take(7) } + account.payments.map { it.receivedOn.take(7) })
+        .distinct().sortedDescending()
+        .mapNotNull { key -> runCatching { MbOption(key, formatMonthYear(YearMonth.parse(key), language, null, digits)) }.getOrNull() }
+    val chargesHeading = stringResource(R.string.tuition_charges)
+    val paymentsHeading = stringResource(R.string.tuition_payments)
+    val reverse = stringResource(R.string.tuition_reverse)
+    val rows = charges.map { c ->
+        MbDataRow(
+            id = c.id,
+            title = c.description,
+            second = listOf(c.studentName, dayText(c.nextDueOn)).filter { it.isNotEmpty() }.joinToString(" · "),
+            amount = moneyText(c.outstanding, currency),
+            amountDanger = c.status == "overdue",
+            chip = MbDataChip(statusKind(c.status), stringResource(statusLabel(c.status))),
+            day = chargesHeading,
+        )
+    } + payments.map { p ->
+        MbDataRow(
+            id = p.id,
+            title = paymentKindLabel(if (p.kind == "payment") p.method else p.kind),
+            second = listOfNotNull(dayText(p.receivedOn), p.reference?.let { isolate(it) }, if (p.reversed) stringResource(R.string.tuition_reversed) else null)
+                .filter { it.isNotEmpty() }.joinToString(" · "),
+            amount = moneyText(p.amount, currency),
+            menu = if (onReverse != null && p.kind == "payment" && !p.reversed) {
+                listOf(MbDataAction(reverse, R.drawable.ic_undo_2, danger = true) { onReverse(p.id) })
+            } else {
+                emptyList()
+            },
+            day = paymentsHeading,
+        )
+    }
+    Column(modifier.fillMaxSize()) {
+        printFailure?.let { MbBanner(MbBannerKind.Error, it) }
+        MbDataView(
+            state = state,
+            onStateChange = { state = it },
+            rows = rows,
+            total = rows.size,
+            emptyText = stringResource(R.string.tuition_charges_empty),
+            onPrint = { onPrint(state) },
+            filters = if (months.isEmpty()) emptyList() else listOf(MbDataFilter("month", stringResource(R.string.tuition_filter_month), months)),
+            onOpen = onCharge?.let { go -> { row -> if (charges.any { it.id == row.id }) go(row.id) } },
+            header = {
+                Column(Modifier.padding(horizontal = space.s1, vertical = space.s2)) {
+                    BasicText(account.payerName, Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg))
+                    Figure(stringResource(R.string.tuition_summary_charged), account.charged, currency)
+                    Figure(stringResource(R.string.tuition_paid_amount), account.paid, currency)
+                    Figure(stringResource(R.string.tuition_outstanding), account.outstanding, currency)
+                    Figure(stringResource(R.string.tuition_summary_overdue), account.overdue, currency, late = account.overdue > 0)
+                    if (account.credit > 0) Figure(stringResource(R.string.tuition_credit), account.credit, currency)
+                    onRecord?.let { MbButton(stringResource(R.string.tuition_record_payment), it, Modifier.padding(top = space.s2)) }
+                }
+            },
+        )
     }
 }
 
@@ -290,7 +330,13 @@ internal fun TuitionPayerScreen(
     onReverse: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Loaded(payerId to version, { api.payer(payerId) }) { account, _ -> AccountView(account, currency, onRecord, onCharge, onReverse, modifier) }
+    var printing by remember { mutableStateOf(MbDataViewState()) }
+    val printer = rememberListPrint(stringResource(R.string.tuition_payer_title)) {
+        api.printList("/tuition/payers/$payerId/print", printing.printBody())
+    }
+    Loaded(payerId to version, { api.payer(payerId) }) { account, _ ->
+        AccountView(account, currency, onRecord, onCharge, onReverse, modifier, { printing = it; printer.print() }, printer.failure)
+    }
 }
 
 /** The result of the statement read: no payer link is a normal state, not a failure. */
@@ -433,58 +479,69 @@ internal fun TuitionChargeScreen(
     api: TuitionApi, chargeId: String, currency: String, version: Int, modifier: Modifier = Modifier,
     onOpenPayer: ((String) -> Unit)? = null,
 ) {
+    var printing by remember { mutableStateOf(MbDataViewState()) }
+    val printer = rememberListPrint(stringResource(R.string.tuition_charge_title)) {
+        api.printList("/tuition/charges/$chargeId/print", printing.printBody())
+    }
     Loaded(chargeId to version, { api.charge(chargeId) }) { detail, _ ->
-        ChargeView(detail, currency, modifier, detail.charge.payerId?.let { id -> onOpenPayer?.let { open -> { open(id) } } })
+        ChargeView(detail, currency, modifier, detail.charge.payerId?.let { id -> onOpenPayer?.let { open -> { open(id) } } }, { printing = it; printer.print() }, printer.failure)
     }
 }
 
+/** The server's id of the [index]th row of one of the charge's tables (1 instalments, 2 adjustments, 3 allocations). */
+internal fun chargeRowId(table: Int, index: Int) = "00000000-0000-%04x-0000-%012x".format(java.util.Locale.ROOT, table, index + 1)
+
 /** The charge with its adjustments and allocations; apart from the load so a snapshot can draw it from fixed data. */
 @Composable
-internal fun ChargeView(detail: com.manbitna.app.api.ChargeDetail, currency: String, modifier: Modifier = Modifier, onOpenPayer: (() -> Unit)? = null) {
+internal fun ChargeView(
+    detail: com.manbitna.app.api.ChargeDetail,
+    currency: String,
+    modifier: Modifier = Modifier,
+    onOpenPayer: (() -> Unit)? = null,
+    onPrint: (MbDataViewState) -> Unit = {},
+    printFailure: String? = null,
+) {
     val space = LocalMbSpacing.current
-    run {
-        val c = detail.charge
-        LazyColumn(modifier.fillMaxSize()) {
-            item(key = "head") {
-                Column(Modifier.padding(horizontal = space.s4, vertical = space.s2)) {
+    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
+    val c = detail.charge
+    val adjustments = stringResource(R.string.tuition_adjustments)
+    val allocations = stringResource(R.string.tuition_allocations)
+    val rows = detail.adjustments.mapIndexed { i, a ->
+        MbDataRow(
+            id = chargeRowId(2, i),
+            title = stringResource(adjustmentLabel(a.kind)),
+            second = a.reason.orEmpty(),
+            amount = moneyText(a.amount, currency),
+            day = adjustments,
+        )
+    } + detail.allocations.mapIndexed { i, a ->
+        MbDataRow(id = chargeRowId(3, i), title = dayText(a.receivedOn), amount = moneyText(a.amount, currency), day = allocations)
+    }
+    Column(modifier.fillMaxSize()) {
+        printFailure?.let { MbBanner(MbBannerKind.Error, it) }
+        MbDataView(
+            state = state,
+            onStateChange = { state = it },
+            rows = rows,
+            total = rows.size,
+            emptyText = stringResource(R.string.tuition_adjustments_empty),
+            onPrint = { onPrint(state) },
+            header = {
+                Column(Modifier.padding(horizontal = space.s1, vertical = space.s2)) {
                     BasicText(c.studentName, Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg))
                     BasicText(listOfNotNull(c.description, c.payerName, c.groupName).joinToString(" · "), style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg2))
                     MbStatusChip(statusKind(c.status), stringResource(statusLabel(c.status)))
-                }
-                // The statement (028 FR-031): charge, collected and remaining to the minor unit.
-                MbListCard(Modifier.padding(horizontal = space.s4, vertical = space.s2)) {
-                    Column(Modifier.padding(space.s4)) {
-                        Figure(stringResource(R.string.tuition_amount), detail.amount, currency)
-                        Figure(stringResource(R.string.tuition_adjusted_amount), c.adjustedAmount, currency)
-                        Figure(stringResource(R.string.tuition_paid_amount), c.paidAmount, currency)
-                        Figure(stringResource(R.string.tuition_outstanding), c.outstanding, currency, late = c.overdueAmount > 0)
+                    // The statement (028 FR-031): charge, collected and remaining to the minor unit.
+                    Figure(stringResource(R.string.tuition_amount), detail.amount, currency)
+                    Figure(stringResource(R.string.tuition_adjusted_amount), c.adjustedAmount, currency)
+                    Figure(stringResource(R.string.tuition_paid_amount), c.paidAmount, currency)
+                    Figure(stringResource(R.string.tuition_outstanding), c.outstanding, currency, late = c.overdueAmount > 0)
+                    onOpenPayer?.let { open ->
+                        MbButton(stringResource(R.string.tuition_payer_title), open, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
                     }
                 }
-                onOpenPayer?.let { open ->
-                    MbButton(stringResource(R.string.tuition_payer_title), open, Modifier.fillMaxWidth().padding(horizontal = space.s4), variant = MbButtonVariant.Secondary)
-                }
-            }
-            item(key = "pad") { }
-            item(key = "adj-h") { MbSectionHeader(stringResource(R.string.tuition_adjustments)) }
-            if (detail.adjustments.isEmpty()) item(key = "adj-e") { MbEmptyState(stringResource(R.string.tuition_adjustments_empty), Modifier.padding(space.s4)) }
-            items(detail.adjustments.size, key = { "a$it" }) { i ->
-                val a = detail.adjustments[i]
-                MbListRow(
-                    primary = stringResource(adjustmentLabel(a.kind)),
-                    secondary = a.reason,
-                    trailing = { BasicText(moneyText(a.amount, currency), style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg)) },
-                )
-            }
-            item(key = "alloc-h") { MbSectionHeader(stringResource(R.string.tuition_allocations)) }
-            if (detail.allocations.isEmpty()) item(key = "alloc-e") { MbEmptyState(stringResource(R.string.tuition_allocations_empty), Modifier.padding(space.s4)) }
-            items(detail.allocations.size, key = { "p$it" }) { i ->
-                val a = detail.allocations[i]
-                MbListRow(
-                    primary = dayText(a.receivedOn),
-                    trailing = { BasicText(moneyText(a.amount, currency), style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg)) },
-                )
-            }
-        }
+            },
+        )
     }
 }
 

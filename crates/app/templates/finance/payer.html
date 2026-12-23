@@ -5,6 +5,8 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {% include "finance/_frame.html" %}
 <section class="stack" data-testid="payer-account">
@@ -33,12 +35,5 @@
   </form>
 </section>
 {% endif %}
-<section class="stack" aria-labelledby="charges-h">
-  <h2 class="t-heading" id="charges-h">{{ tr.t("tuition-charges") }}</h2>
-  {{ content::table(tr.t("tuition-charges"), charge_columns, charges, tr.t("tuition-charges-empty")) }}
-</section>
-<section class="stack" aria-labelledby="payments-h">
-  <h2 class="t-heading" id="payments-h">{{ tr.t("tuition-payments") }}</h2>
-  {{ content::table(tr.t("tuition-payments"), payment_columns, payments, tr.t("tuition-payments-empty")) }}
-</section>
+{{ dv::data_view(list) }}
 {% endblock %}

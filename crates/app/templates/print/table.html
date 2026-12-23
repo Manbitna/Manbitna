@@ -14,7 +14,7 @@
 {% if part.rows.is_empty() %}<p>{{ empty }}</p>{% else %}
 <table>
   <thead><tr><th class="n">#</th>{% for column in part.columns %}<th{% if part.numeric.contains(&loop.index0) %} class="num-col"{% endif %}>{{ column }}</th>{% endfor %}</tr></thead>
-  <tbody>{% for row in part.rows %}<tr><td class="n">{{ loop.index }}</td>{% for cell in row %}<td{% if part.numeric.contains(&loop.index0) %} class="num-col"{% endif %}><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endfor %}</tbody>
+  <tbody>{% for row in part.rows %}<tr><td class="n">{{ loop.index }}</td>{% for cell in row %}<td{% if part.numeric.contains(&loop.index0) %} class="num-col"{% endif %}><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endfor %}{% if !part.total.is_empty() %}<tr class="sum"><td class="n"></td>{% for cell in part.total %}<td{% if part.numeric.contains(&loop.index0) %} class="num-col"{% endif %}><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endif %}</tbody>
 </table>
 {% endif %}{% endfor %}
 {% if !note.is_empty() %}<p class="sub">{{ note }}</p>{% endif %}

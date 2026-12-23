@@ -2,7 +2,6 @@
 //!
 //! - `GET …/finance/tuition`: the school's three figures, the filter (default `overdue`) and the table,
 //!   50 rows a page, grouped by student with `by=student`.
-//! - `GET …/finance/tuition/payers`: pick a payer by name, to record a payment.
 
 use std::collections::HashMap;
 
@@ -34,7 +33,6 @@ use crate::web::{no_store, render};
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/finance/tuition", get(list))
-        .route("/s/{slug}/{role}/finance/tuition/payers", get(pick_payer))
 }
 
 type Q = Query<HashMap<String, String>>;
@@ -223,38 +221,3 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<R
     Ok(no_store(render(StatusCode::OK, &html, &HeaderMap::new())?))
 }
 
-#[derive(Template)]
-#[template(path = "finance/payers.html")]
-#[allow(dead_code)]
-struct PickPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    f: Frame,
-    action: String,
-    q: String,
-    /// (name, account link)
-    found: Vec<(String, String)>,
-}
-
-/// How many payers the picker lists before asking for a name.
-const PICK_LIMIT: i64 = 30;
-
-async fn pick_payer(auth: Auth, Extension(db): Extension<Db>, Query(q): Q) -> Result<Response, Problem> {
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = auth.begin(&mut conn).await?;
-    guard(&auth, &req.actor, Action::RecordTuition)?;
-    let b = base(&req.actor);
-    let (layout, shell, f) = frame(&req, &auth, "tuition-pick-payer", "", Some(b.clone())).await?;
-    let query = q.get("q").map(|s| s.trim().to_string()).unwrap_or_default();
-    let name = Some(arabic::normalise(&query)).filter(|n| !n.is_empty());
-    let found = reads::payers(&req.tx, req.actor.school.today, name.as_deref(), PICK_LIMIT)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .into_iter()
-        .map(|(id, name)| (name, format!("{b}/payers/{id}")))
-        .collect();
-    let tr = f.tr;
-    let page = PickPage { layout, tr, shell, action: format!("{b}/payers"), q: query, found, f };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
-}

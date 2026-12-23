@@ -9,6 +9,7 @@
 pub mod charges;
 pub mod follow_up;
 pub mod generate;
+pub mod payer_list;
 pub mod payers;
 pub mod receipts;
 pub mod reconciliation;
@@ -46,6 +47,7 @@ pub fn routes() -> Router<Config> {
         .merge(follow_up::routes())
         .merge(reconciliation::routes())
         .merge(charges::routes())
+        .merge(payer_list::routes())
         .merge(payers::routes())
         .merge(receipts::routes())
         .merge(schedules::routes())

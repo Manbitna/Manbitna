@@ -115,7 +115,7 @@
       {% for r in rows.iter() %}
       {% let ri = loop.index0 %}
       {% if let Some(day) = r.day %}<tr role="row" class="dv-day"><th role="columnheader" scope="colgroup" colspan="{{ v.span(columns, rows) }}">{{ day.0 }}{% if !day.1.is_empty() %} <small>{{ day.1 }}</small>{% endif %}</th></tr>{% endif %}
-      <tr role="row" class="dv-r{% if r.href.is_empty() %} is-flat{% endif %}" data-testid="row">
+      <tr role="row" class="dv-r{% if r.href.is_empty() %} is-flat{% endif %}" data-testid="{% if r.testid.is_empty() %}row{% else %}{{ r.testid }}{% endif %}"{% if !r.data_state.is_empty() %} data-state="{{ r.data_state }}"{% endif %}>
         {% if !v.print.is_empty() %}<td role="cell" class="dv-ckc"><label class="dv-ck"><input type="checkbox" name="id" value="{{ r.id }}" form="dv-print-{{ v.id }}" aria-label="{{ v.tr.t("dv-select") }} {{ r.name }}"{% if r.selected %} checked{% endif %}></label></td>{% endif %}
         {% for cell in r.cells %}
         {% let col = columns[loop.index0] %}

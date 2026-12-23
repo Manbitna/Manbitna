@@ -15,6 +15,7 @@ pub mod auth;
 pub mod calendar;
 pub mod conversations;
 pub mod cover;
+pub mod directory_views;
 pub mod events;
 pub mod groups;
 pub mod inbox;

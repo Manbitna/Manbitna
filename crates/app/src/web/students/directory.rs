@@ -352,6 +352,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
                 second: second.join(" · "),
                 day: None,
                 selected: false,
+                ..DvRow::default()
             }
         })
         .collect::<Vec<_>>();

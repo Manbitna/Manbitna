@@ -81,6 +81,8 @@ interface TuitionApi {
     suspend fun statement(): PayerAccount
     suspend fun charge(chargeId: String): ChargeDetail
     suspend fun reversePayment(paymentId: String, reason: String): TuitionPayment
+    /** The PDF of a payer account, a charge or the statement (046): `path` is the list's print address. */
+    suspend fun printList(path: String, body: JSONObject): ByteArray = throw UnsupportedOperationException()
 }
 
 class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : TuitionApi {
@@ -109,6 +111,9 @@ class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, langu
     }
 
     override suspend fun statement(): PayerAccount = parseAccount(http.get("/statement"))
+
+    override suspend fun printList(path: String, body: JSONObject): ByteArray =
+        http.request("POST", path, body, pdf = true).toByteArray(Charsets.ISO_8859_1)
 
     override suspend fun charge(chargeId: String): ChargeDetail = http.get("/tuition/charges/$chargeId").let { o ->
         ChargeDetail(

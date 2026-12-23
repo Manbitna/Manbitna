@@ -720,6 +720,8 @@ fn sample_list(id: &str, label: &str) -> DataView {
         .iter()
         .enumerate()
         .map(|(i, (name, group, guardian, status))| Row {
+            testid: String::new(),
+            data_state: String::new(),
             id: format!("{i}"),
             name: s(name),
             href: s("#"),
