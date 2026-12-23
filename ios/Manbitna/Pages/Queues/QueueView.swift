@@ -51,6 +51,8 @@ struct QueuePage<Item: Decodable & Sendable>: Decodable, Sendable {
     struct Count: Decodable, Sendable { let key: String; let count: Int }
     struct Choice: Decodable, Sendable { let value: String; let label: String }
     struct Filter: Decodable, Sendable { let name: String; let choices: [Choice] }
+    /// A line of money, its amount already formatted.
+    struct Total: Decodable, Sendable { let label: String; let text: String }
 
     var items: [Item]
     var views: [Count]?
@@ -59,6 +61,7 @@ struct QueuePage<Item: Decodable & Sendable>: Decodable, Sendable {
     var filters: [Filter]?
     /// The cover desk's day.
     var date: String?
+    var totals: [Total]?
 }
 
 struct QueueView<Item: Decodable & Sendable>: View {
@@ -77,8 +80,8 @@ struct QueueView<Item: Decodable & Sendable>: View {
     var onOpen: ((Item) -> Void)?
     /// The filters the list opens with.
     var start: [String: String] = [:]
-    /// What scrolls above the card; it gets the answer's `date`.
-    var header: (String?) -> AnyView? = { _ in nil }
+    /// What scrolls above the card; it gets the answer once read.
+    var header: (QueuePage<Item>?) -> AnyView? = { _ in nil }
     /// Run on a pull, besides loading the list.
     var onRefresh: () async -> Void = {}
     /// A change of it reads the list again.
@@ -132,7 +135,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
                     document = try PrintedPDF.write(pdf, name: printName)
                 }
             },
-            header: { header(page?.date) }
+            header: { header(page) }
         )
         .quickLookPreview($document)
         .task(id: query.map { "\($0.0)=\($0.1)" }.joined(separator: "&") + "#\(attempt)#\(refresh)") {

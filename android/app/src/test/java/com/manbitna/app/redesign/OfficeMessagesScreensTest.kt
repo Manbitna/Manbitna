@@ -17,9 +17,7 @@ import com.manbitna.api.inbox.generated.models.Preview
 import com.manbitna.api.inbox.generated.models.Selection
 import com.manbitna.app.api.GroupSummary
 import com.manbitna.app.api.NamedRef
-import com.manbitna.app.api.TuitionSummary
 import com.manbitna.app.groups.GroupsListContent
-import com.manbitna.app.home.FeeSummary
 import com.manbitna.app.inbox.NoticeForm
 import com.manbitna.app.inbox.NoticeReview
 import com.manbitna.app.inbox.RecipientPicker
@@ -74,7 +72,6 @@ class OfficeMessagesScreensTest {
     }
 
     @Test fun groups_and_fees() = snap("office_groups_fees_390_ar_light") {
-        FeeSummary(TuitionSummary(250000, 120000, 250000, 2, 2), "DZD")
         GroupsListContent(
             listOf(
                 GroupSummary("g1", "p", "تحفيظ", null, null, "تحفيظ القرآن للبنات", 12, 9, false, listOf(NamedRef("t1", "سلمى ناصر"))),

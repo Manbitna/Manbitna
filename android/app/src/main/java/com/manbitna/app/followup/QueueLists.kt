@@ -6,6 +6,13 @@ import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
 import com.manbitna.app.api.AttendanceApi
 import com.manbitna.app.cover.coverStateLabel
+import com.manbitna.app.home.statusKind
+import com.manbitna.app.home.statusLabel
+import com.manbitna.app.ui.currencySymbol
+import com.manbitna.app.ui.formatMoney
+import com.manbitna.app.ui.formatShortDate
+import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.schoolMinorUnits
 import com.manbitna.app.ui.formatDayDate
 import com.manbitna.app.ui.formatMoment
 import com.manbitna.app.ui.uiLanguage
@@ -333,4 +340,62 @@ private fun deskRow(
             menu = listOf(MbDataAction(history, R.drawable.ic_clock) { onHistory(id) }),
         )
     }
+}
+
+/** Fee follow-up (046 T019): the charges by view, with the total of what the filters leave. */
+@Composable
+internal fun FeeFollowUpList(
+    api: QueueSource,
+    currency: String,
+    onOpenCharge: (String) -> Unit,
+    onPay: (payer: String) -> Unit,
+    onAccount: (payer: String) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Changes after a payment was recorded or reversed. */
+    version: Int = 0,
+    preview: JSONObject? = null,
+) {
+    val digits = LocalMbDigits.current
+    val language = uiLanguage()
+    val symbol = currencySymbol(currency)
+    val units = schoolMinorUnits(currency)
+    val pay = stringResource(R.string.tuition_pay_action)
+    val account = stringResource(R.string.tuition_open_account)
+    val statuses = listOf("due", "overdue", "paid", "partly_paid", "waived").associateWith { stringResource(statusLabel(it)) }
+    QueueScreen(
+        source = api,
+        path = "/tuition/charges",
+        views = listOf(
+            "overdue" to stringResource(R.string.tuition_status_overdue),
+            "month" to stringResource(R.string.tuition_view_month),
+            "paid" to stringResource(R.string.tuition_status_paid),
+            "all" to stringResource(R.string.behaviour_filter_all),
+        ),
+        filters = listOf("month" to stringResource(R.string.tuition_filter_month), "group" to stringResource(R.string.tuition_filter_group)),
+        sorts = listOf("student" to stringResource(R.string.tuition_student), "amount" to stringResource(R.string.tuition_outstanding)),
+        searchLabel = stringResource(R.string.tuition_filter_search),
+        emptyText = stringResource(R.string.tuition_followup_empty),
+        printName = stringResource(R.string.tuition_followup_title),
+        modifier = modifier,
+        onOpen = { onOpenCharge(it.getString("id")) },
+        preview = preview,
+        refreshKey = version,
+        row = { item, _, _ ->
+            fun text(key: String) = if (item.isNull(key)) "" else item.optString(key)
+            val payer = text("payerId")
+            val status = text("status")
+            val outstanding = item.getLong("outstanding")
+            val due = runCatching { LocalDate.parse(text("nextDueOn")) }.getOrNull()?.let { formatShortDate(it, language, null, digits) }
+            MbDataRow(
+                id = item.getString("id"),
+                title = item.getString("studentName"),
+                // The amount leads: the row's button and chip leave room for little of this line.
+                second = listOfNotNull(isolate(formatMoney(outstanding, currency, symbol, digits, units)), text("payerName").takeIf { it.isNotEmpty() }, due)
+                    .joinToString(" · "),
+                chip = MbDataChip(statusKind(status), statuses[status] ?: status),
+                button = if (outstanding > 0 && payer.isNotEmpty()) MbDataAction(pay, R.drawable.ic_wallet) { onPay(payer) } else null,
+                menu = if (payer.isEmpty()) emptyList() else listOf(MbDataAction(account, R.drawable.ic_wallet) { onAccount(payer) }),
+            )
+        },
+    )
 }

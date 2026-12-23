@@ -23,6 +23,7 @@ import com.manbitna.app.ui.components.MbDataView
 import com.manbitna.app.ui.components.MbDataViewState
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbViewTab
+import com.manbitna.app.ui.isolate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -58,14 +59,18 @@ private data class Loaded(
     val total: Int = 0,
     val next: String? = null,
     val choices: Map<String, List<MbOption>> = emptyMap(),
+    val totals: String? = null,
 )
 
 private fun parse(page: JSONObject): Loaded {
     val items = page.getJSONArray("items")
     val views = page.optJSONArray("views")
     val filters = page.optJSONArray("filters")
+    val totals = page.optJSONArray("totals")
     return Loaded(
         rows = List(items.length()) { items.getJSONObject(it) },
+        totals = List(totals?.length() ?: 0) { totals!!.getJSONObject(it) }
+            .joinToString(" · ") { "${it.getString("label")} ${isolate(it.getString("text"))}" }.ifEmpty { null },
         counts = List(views?.length() ?: 0) { views!!.getJSONObject(it) }.associate { it.getString("key") to it.getInt("count") },
         total = page.optInt("total", items.length()),
         next = page.optString("next_cursor").takeIf { it.isNotEmpty() && !page.isNull("next_cursor") },
@@ -103,6 +108,8 @@ internal fun QueueScreen(
     initialFilters: Map<String, String> = emptyMap(),
     /** Ask the list again when this changes. */
     refreshKey: Any? = null,
+    /** Orders besides the usual one, `sort` value to label. */
+    sorts: List<Pair<String, String>> = emptyList(),
     /** Bulk actions the screen runs itself, on the chosen items that are loaded; `leave` ends the selection. */
     chosen: List<Pair<MbDataAction, (items: List<JSONObject>, leave: () -> Unit) -> Unit>> = emptyList(),
 ) {
@@ -149,6 +156,8 @@ internal fun QueueScreen(
         onPrint = { run { printPdf(context, printName, source.print(printPath, queueSelection(state, first))) } },
         modifier = modifier,
         header = header,
+        totals = loaded?.totals,
+        sorts = sorts.map { (value, label) -> MbOption(value, label) },
         views = views.map { (key, label) -> MbViewTab(key, label, loaded?.counts?.get(key) ?: 0) },
         searchLabel = searchLabel,
         filters = filters.map { (name, label) ->

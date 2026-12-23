@@ -127,7 +127,6 @@ import com.manbitna.app.home.StatementScreen
 import com.manbitna.app.home.TuitionChargeScreen
 import com.manbitna.app.home.ReversePaymentScreen
 import com.manbitna.app.home.TuitionPayerScreen
-import com.manbitna.app.home.TuitionScreen
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.platform.LocalDensity
@@ -862,9 +861,12 @@ private fun SignedInSchool(
                                 open,
                                 modifier,
                             )
-                            SchoolPage.Tuition -> TuitionScreen(
-                                clients.tuition, context.settings.currency, tuitionVersion,
-                                { open(SchoolRoute(SchoolPage.TuitionCharge, it)) }, modifier,
+                            SchoolPage.Tuition -> com.manbitna.app.followup.FeeFollowUpList(
+                                clients.attendance, context.settings.currency,
+                                onOpenCharge = { open(SchoolRoute(SchoolPage.TuitionCharge, it)) },
+                                onPay = { open(SchoolRoute(SchoolPage.RecordPayment, it)) },
+                                onAccount = { open(SchoolRoute(SchoolPage.TuitionPayer, it)) },
+                                modifier = modifier, version = tuitionVersion,
                             )
                             SchoolPage.TuitionPayer -> TuitionPayerScreen(
                                 clients.tuition, route.requiredId, context.settings.currency, tuitionVersion,

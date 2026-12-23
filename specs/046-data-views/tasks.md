@@ -36,7 +36,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 - [x] T016 [US1] Absent pupils, Register release
 - [x] T017 [US1] Presence requests, Group presence request
 - [x] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
-- [ ] T019 [US2] Fee follow-up with its total
+- [x] T019 [US2] Fee follow-up with its total
 - [ ] T020 [US1] Suggestions, Import rows, Possible duplicates (views, bar and footer only)
 
 ## Phase 4: Directories (sessions `directories-school` and `directories-rest`, wave 2)
@@ -132,3 +132,5 @@ Queues (Phase 3):
 - Presence: the class filter reads group requests; a single-pupil request has no class.
 - Drafts: there is no discard. The product has no way to delete a draft (no DELETE grant), and 046 adds no migration.
 - Drafts: a bulk publish takes the first 10 chosen; a draft with a pupil nobody can be reached for is left for its own page.
+- Fee follow-up: the three figure cards are gone (FR-003). "Collected this month" stays on the home page and the reconciliation only.
+- Fee follow-up: the programme filter and the by-pupil grouping have no control any more; old addresses that carry them still apply them on the web.

@@ -174,6 +174,18 @@ class OfficeHomeScreensTest {
         )
     }
 
+    @Test fun followUpLight() = snap("office_fee_follow_up_390_light", SchoolPage.School, MbAppearance.Light) {
+        com.manbitna.app.followup.FeeFollowUpList(
+            com.manbitna.app.api.FakeAttendanceApi(), "DZD", {}, {}, {},
+            preview = org.json.JSONObject(
+                """{"items":[{"id":"c1","studentName":"آدم منصور","payerId":"p1","payerName":"لينا منصور","outstanding":250000,"nextDueOn":"2026-12-01","status":"overdue"},
+                {"id":"c2","studentName":"مريم أمين","payerId":"p2","payerName":"زكرياء أمين","outstanding":0,"nextDueOn":null,"status":"paid"}],
+                "views":[{"key":"overdue","count":1},{"key":"month","count":0},{"key":"paid","count":1},{"key":"all","count":2}],"total":2,"next_cursor":null,
+                "totals":[{"label":"المتبقي","amount":250000,"text":"2 500,00 دج"},{"label":"المتأخر","amount":250000,"text":"2 500,00 دج"}]}""",
+            ),
+        )
+    }
+
     @Test fun upcomingLight() = snap("office_upcoming_390_light", SchoolPage.Week, MbAppearance.Light) {
         UpcomingLessonContent(
             UpcomingLesson(

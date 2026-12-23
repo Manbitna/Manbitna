@@ -66,8 +66,8 @@ struct CoverDeskList: View {
             printName: l10n.t("cover-desk-title"),
             onOpen: { open($0.route) },
             start: date.map { ["date": $0] } ?? [:],
-            header: { day in
-                day.flatMap(LocalDate.init(iso:)).map { day in
+            header: { page in
+                page?.date.flatMap(LocalDate.init(iso:)).map { day in
                     AnyView(AbsenceLine(
                         text: formatFullDate(day, language: l10n.language.rawValue, monthNames: setting.monthNames, digits: digits),
                         muted: true
