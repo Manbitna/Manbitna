@@ -112,3 +112,26 @@ Android and iPhone core (Phase 2):
   fetches the PDF and gives it to `printPdf` on Android or `PrintedPDF` on iPhone, both from 045.
 - (contracts "Android and iPhone"): `bulk` is a list of actions, not one, because the
   drafts list needs publish and discard (FR-025). A danger action uses the danger button.
+
+Directories, school (T021–T024):
+
+- Phones have no «message the guardian» item under ⋯, and the web has no «message» item for staff.
+- Phones print student cards only when 30 or fewer are selected.
+- Guardians, groups and inventory load the whole list and filter it in the app (up to 1,000, 1,000
+  and 10,000 rows).
+- The guardians print shows phone numbers to a role that may see contacts, as its screen does.
+- People and access: ⋯ «invite» opens the invite dialog with
+  the person chosen; the stats row is gone; the audience stays as the filter `show`; the name column
+  does not sort; the phone chip shows the membership status.
+- Groups filter by academic year, not term (`term` is still accepted). The web keeps its stats row.
+  On phones the ⋯ holds the timetable only.
+- Inventory: «retire» opens the item's page.
+- The students search budget went from 5 to 7 statements: the phones' group names and the group
+  choices.
+- The group roster has a «joining later» view as well, shown when someone joins later. On phones the
+  office's roster is its own screen, opened from the group's page.
+- The office roster's ⋯ «transfer» opens the transfer page, not a sheet over the list.
+- The teachers list shows each teacher's groups, not their account roles or «no account».
+- Register office view: the views apply to a sent or read-only register; a register being filled keeps
+  its own screen. ⋯ «history» opens the pupil's attendance. On the web the pupil Spotlight named is
+  named above the list, not highlighted in its row.

@@ -16,11 +16,11 @@ test('013 directory has one list, atomic editing, retained errors and context', 
   expect(response.status()).toBe(303);
   const page = await context.newPage();
   await page.goto('/s/sidr/director/admin/people?show=all&q=' + encodeURIComponent(name));
-  const row = page.getByTestId('person-row');
+  const row = page.getByTestId('row');
   await expect(row).toHaveCount(1);
   await expect(page.locator('.people-cards')).toHaveCount(0);
   await expect(row).toContainText('بلا حساب');
-  const opener = row.getByRole('link', { name: 'تعديل', exact: true });
+  const opener = row.locator('a.dv-id');
   await opener.click();
   const dialog = page.locator('#person-editor');
   await expect(dialog).toBeVisible();
@@ -38,8 +38,8 @@ test('013 directory has one list, atomic editing, retained errors and context', 
   await dialog.locator('[name="email"]').fill(`edit.${Date.now()}@example.test`);
   await dialog.getByRole('button', { name: 'حفظ التغييرات' }).click();
   await expect(page).toHaveURL(/notice=contact-saved/);
-  await expect(page.locator('#q')).toHaveValue(name);
-  await expect(page.getByTestId('person-row')).toContainText('بالمؤنث');
+  await expect(page.locator('.dv input[type=search]')).toHaveValue(name);
+  await expect(page.getByTestId('row')).toContainText('بالمؤنث');
   await expect(page.locator('.banner')).toContainText(name);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
@@ -56,7 +56,7 @@ test('013 actions and person editing work with JavaScript disabled', async ({ br
   await expect(page.locator('#invite-person')).toBeVisible();
   await expect(page.locator('#invite-person input[name="grants"]:checked')).toHaveCount(0);
   await page.locator('#invite-person [data-sheet-close]').first().click();
-  await page.getByTestId('person-row').getByRole('link', { name: 'تعديل', exact: true }).click();
+  await page.getByTestId('row').locator('a.dv-id').click();
   await expect(page).toHaveURL(/\/edit/);
   await expect(page.getByText('عنوان الدخول', { exact: false })).toBeVisible();
   await page.locator('#edit-email').fill('broken');

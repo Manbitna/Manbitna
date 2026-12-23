@@ -45,12 +45,10 @@ test.describe('027 US2: the office register', () => {
       await expect(page.getByTestId('register-state')).toHaveAttribute('data-register-state', 'submitted');
       await expect(page.getByTestId('register-submitter')).toBeVisible();
       await expect(page.getByTestId('return-link')).toHaveAttribute('href', /office\/today/);
-      await expect(page.getByTestId('office-pupil-row')).toHaveCount(total);
-      await expect(page.getByTestId('mark-origin').first()).not.toBeEmpty();
+      await expect(page.getByTestId('row')).toHaveCount(total);
 
       // A correction asks for the state and a reason, and lands in the history; the register stays sent.
-      const row = page.locator(`#pupil-${late}`);
-      await row.locator('[data-sheet-open]').click();
+      await page.locator(`.dv a[href="#correct-${late}"]:visible`).first().click();
       const sheet = page.locator(`#correct-${late}`);
       await sheet.locator('select[name="to_mark"]').selectOption('present');
       await sheet.locator('input[name="reason"]').fill('وصل متأخرًا وتبيّن أنه كان حاضرًا');

@@ -20,7 +20,7 @@ async function openEditor(context: BrowserContext, info: { project: { name: stri
   expect(response.status()).toBe(303);
   const page = await context.newPage();
   await page.goto('/s/sidr/director/admin/people?show=all&q=' + encodeURIComponent(name));
-  await page.getByTestId('person-row').getByRole('link', { name: 'تعديل', exact: true }).click();
+  await page.getByTestId('row').locator('a.dv-id').click();
   const dialog = page.locator('#person-editor');
   await expect(dialog).toBeVisible();
   return { page, dialog, name };
@@ -127,7 +127,7 @@ for (const [label, reply] of [
     await expect(page).toHaveURL(/notice=contact-saved/);
     expect(saves.length, 'one more request, on the tap').toBe(2);
     await expect(page.locator('.form-failure')).toHaveCount(0);
-    await expect(page.getByTestId('person-row')).toContainText(email);
+    await expect(page.getByTestId('row')).toContainText(email);
     await context.close();
   });
 }
@@ -171,7 +171,7 @@ test('no answer within the page\'s wait is also unconfirmed: the form stays, not
   await notice.getByRole('button', { name: 'إعادة الإرسال' }).click();
   await expect(page).toHaveURL(/notice=contact-saved/);
   expect(saves.length, 'one more request, on the tap').toBe(2);
-  await expect(page.getByTestId('person-row')).toContainText(email);
+  await expect(page.getByTestId('row')).toContainText(email);
   await context.close();
 });
 

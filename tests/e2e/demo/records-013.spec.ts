@@ -123,7 +123,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await paired(page);
   await expect(page.getByTestId('register-submitter')).toBeVisible();
   const counts = await page.locator('[data-count]').evaluateAll(nodes => nodes.reduce((total, node) => total + Number(node.getAttribute('data-value')), 0));
-  expect(counts).toBe(await page.getByTestId('office-pupil-row').count());
+  expect(counts).toBe(await page.getByTestId('row').count());
   await shot('sent');
   const opener = page.locator('a[data-sheet-open^="correct-"]').first();
   await opener.focus();
@@ -151,7 +151,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   expect((await new AxeBuilder({ page }).include('main').analyze()).violations).toEqual([]);
   await page.getByTestId('register-history').scrollIntoViewIfNeeded();
   await shot('history');
-  const pupilHref = await page.getByTestId('office-pupil-row').first().locator('a[href$="/attendance"]').getAttribute('href');
+  const pupilHref = await page.getByTestId('row').first().locator('a[href$="/attendance"]').getAttribute('href');
   await page.goto(pupilHref!);
   await expect(page.getByTestId('pupil-entry-row').first()).toBeVisible();
   await paired(page);
