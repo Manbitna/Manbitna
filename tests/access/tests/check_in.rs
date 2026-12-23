@@ -389,6 +389,8 @@ async fn student_cards_are_private_audited_and_printable_by_the_office() {
         &[&revision, &Who::Director.membership(), &ids::SIDR, &seed::students::ids::STUDENT_OMAR],
     ).await.unwrap();
     assert_eq!(photos, 1);
+    let person: uuid::Uuid = site.db.owner.query_one("SELECT person_id FROM students WHERE id = $1", &[&seed::students::ids::STUDENT_OMAR]).await.unwrap().get(0);
+    app::services::LogoStore::put(site.photos.as_ref(), &format!("{}_{person}_{revision}.jpg", ids::SIDR), vec![0xff, 0xd8, 0xff, 0xd9], "image/jpeg").await.unwrap();
     let query = format!("q={}", app::forms::url_encode(name));
     let same_origin = [("sec-fetch-site", "same-origin")];
     let printed = site.web_with(Who::Director, Method::POST, "/s/sidr/director/students/print-cards", &same_origin, Some(&query)).await;
@@ -396,17 +398,13 @@ async fn student_cards_are_private_audited_and_printable_by_the_office() {
     assert!(printed.body.contains("dir=\"rtl\""));
     assert!(printed.body.contains(name));
     assert!(printed.body.contains("data:image/svg+xml;base64,"));
-    assert!(printed.body.contains("class=\"student-card-photo\""));
-    assert!(printed.body.contains(&format!("?revision={revision}")));
-    assert!(printed.body.contains("class=\"student-card-code\""));
-    assert!(printed.body.contains("<article class=\"student-card\" data-pal=\"sidr\">"));
-    assert!(!printed.body.contains("data-pal=\"rumman\""));
-    assert!(!printed.body.contains("card-design"));
+    assert!(printed.body.contains("<img class=\"ph\" src=\"data:image/jpeg;base64,"), "the photo travels inside the document");
+    assert!(printed.body.contains("style=\"--main:#0F5A50;"), "a boy's card is in the Sidr colours");
     assert_eq!(printed.headers["cache-control"], "no-store");
     let girl_query = format!("q={}", app::forms::url_encode("ليلى سعدي"));
     let girl_printed = site.web_with(Who::Director, Method::POST, "/s/sidr/director/students/print-cards", &same_origin, Some(&girl_query)).await;
     assert_eq!(girl_printed.status, StatusCode::OK, "{}", girl_printed.body);
-    assert!(girl_printed.body.contains("<article class=\"student-card\" data-pal=\"rumman\">"));
+    assert!(girl_printed.body.contains("<article class=\"card\"") && !girl_printed.body.contains("style=\"--main:#0F5A50;"), "a girl's card is in the Rumman colours");
     let records = format!(
         "SELECT count(*) FROM audit_events WHERE school_id = '{}' AND actor_membership_id = '{}' AND action = 'directory.printed'",
         ids::SIDR, Who::Director.membership(),

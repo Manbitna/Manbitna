@@ -141,7 +141,7 @@ import com.manbitna.app.home.OfficeDrawerSheet
 import com.manbitna.app.home.OfficeHomeScreen
 import com.manbitna.app.home.directoryDocument
 import com.manbitna.app.home.directoryWebPath
-import com.manbitna.app.home.printHtml
+import com.manbitna.app.home.printPdf
 import com.manbitna.app.home.SearchScreen
 import com.manbitna.app.home.sheetSections
 import com.manbitna.app.home.schoolSections
@@ -675,7 +675,7 @@ private fun SignedInSchool(
         {
             scope.launch {
                 try {
-                    printHtml(androidContext, printLabel, directoryDocument(clients.directories, route.page, printFilters))
+                    printPdf(androidContext, printLabel, directoryDocument(clients.directories, route.page, printFilters))
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {

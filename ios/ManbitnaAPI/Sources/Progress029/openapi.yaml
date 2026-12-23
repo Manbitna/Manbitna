@@ -66,7 +66,8 @@ paths:
       description: The one-pupil A4 report the web prints (FR-004, SC-003).
       parameters: [ { $ref: "#/components/parameters/period" }, { $ref: "#/components/parameters/on" } ]
       responses:
-        "200": { description: Printable document., content: { text/html: { schema: { type: string } } } }
+        "200": { description: PDF document., content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "429": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 components:

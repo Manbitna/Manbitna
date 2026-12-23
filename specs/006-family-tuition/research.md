@@ -426,3 +426,10 @@ which can fetch it instead of drawing the receipt themselves (R20).
   names its variant and version.
 - **Demo**: the demo environment has its own bucket and queue binding; PDFs are built on demand
   from the demo copy's receipts. No demo mailbox: nothing is sent out of the product.
+
+### R22 superseded (2026-12-23)
+
+The founder chose Cloudflare Browser Run (headless Chrome) for every printable page, and to pay for
+it when the free allowance is not enough. See `specs/045-printable-documents/`. A throwaway spike of
+the Rust writer the same day drew one receipt in 1.6 ms and ten in 7.4 ms in Node on a Mac; it was
+not measured on Cloudflare and was not kept.

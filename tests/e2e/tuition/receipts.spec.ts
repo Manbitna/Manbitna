@@ -11,28 +11,16 @@ const KARIM = 'karim.benali@example.test';
 
 test.beforeEach(() => needsDatabase(test.skip));
 
-async function emulatePrint(page: Page) {
-  await page.evaluate(() => document.fonts.ready);
-  await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
-  await page.waitForFunction(() =>
-    Array.from(document.styleSheets).some((s) => {
-      try {
-        return !!s.href && s.href.endsWith('/css/print.css') && s.cssRules.length > 0;
-      } catch {
-        return false;
-      }
-    }),
-  );
-  await page.evaluate(() => document.fonts.ready);
+/** The receipt's PDF: the devserver's fake renderer answers the document's HTML behind a PDF marker (045). */
+async function printed(page: Page, path: string, desk: boolean): Promise<string> {
+  const headers = { Origin: new URL(page.url()).origin };
+  const response = desk ? await page.request.post(path, { headers }) : await page.request.get(path);
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toBe('application/pdf');
+  return response.text();
 }
 
-async function pdfMediaBoxes(page: Page): Promise<number[][]> {
-  const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
-  return [...pdf.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)].map((m) => [
-    Math.round(parseFloat(m[1])),
-    Math.round(parseFloat(m[2])),
-  ]);
-}
+const halves = (document: string) => document.match(/<article class="rc">/g)?.length ?? 0;
 
 async function createCharge(
   page: Page,
@@ -62,7 +50,7 @@ async function createCharge(
   return { chargeId, accountPath: new URL(page.url()).pathname };
 }
 
-test('single-month payment prints on one A5 landscape page and payer reads a copy', async ({ browser, baseURL }, testInfo) => {
+test('single-month payment prints with the school copy and the payer reads theirs', async ({ browser, baseURL }, testInfo) => {
   const desk = await browser.newContext({ baseURL: baseURL! });
   await desk.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   const page = await desk.newPage();
@@ -92,54 +80,14 @@ test('single-month payment prints on one A5 landscape page and payer reads a cop
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 
-  // Desk print issues the original (no copy mark) and stays on the page so reload cannot reprint.
-  await page.evaluate(() => { window.print = () => {}; });
-  await page.locator('[data-testid="receipt-print"]').click();
-  await expect(page.locator('[data-testid="receipt"]')).toBeVisible();
-  await expect(page.locator('[data-testid="receipt-mark"]')).toHaveCount(0);
-
-  // Print media: light tokens forced, one A5 landscape page (595 x 420 pt), legible >= 9 pt and >= 0.5 pt.
-  await emulatePrint(page);
-  const checks = await page.evaluate(() => {
-    const doc = document.querySelector('[data-testid="receipt"]')!;
-    const small: string[] = [];
-    const thin: string[] = [];
-    for (const el of [doc, ...Array.from(doc.querySelectorAll('*'))]) {
-      const s = getComputedStyle(el);
-      const hasText = Array.from(el.childNodes).some((n) => n.nodeType === 3 && (n.textContent ?? '').trim());
-      if (hasText && parseFloat(s.fontSize) < 12 - 0.01) small.push(`${el.tagName}.${el.className} ${s.fontSize}`);
-      for (const side of ['top', 'bottom', 'left', 'right']) {
-        const w = parseFloat(s.getPropertyValue(`border-${side}-width`));
-        const st = s.getPropertyValue(`border-${side}-style`);
-        if (st !== 'none' && st !== 'hidden' && w > 0 && w < 0.5 * (96 / 72) - 0.01) {
-          thin.push(`${el.tagName}.${el.className} ${side} ${w}`);
-        }
-      }
-    }
-    const visibleControls = Array.from(document.querySelectorAll<HTMLElement>('button, a[href], nav')).filter((el) =>
-      el.checkVisibility({ checkVisibilityCSS: true }),
-    );
-    return {
-      scheme: getComputedStyle(document.documentElement).getPropertyValue('color-scheme').trim(),
-      small,
-      thin,
-      visibleControls: visibleControls.length,
-    };
-  });
-  expect(checks.scheme).toBe('light');
-  expect(checks.small).toEqual([]);
-  expect(checks.thin).toEqual([]);
-  expect(checks.visibleControls).toBe(0);
-
-  const boxes = await pdfMediaBoxes(page);
-  expect(boxes).toHaveLength(1);
-  expect(boxes[0][0]).toBeGreaterThanOrEqual(593);
-  expect(boxes[0][0]).toBeLessThanOrEqual(597);
-  expect(boxes[0][1]).toBeGreaterThanOrEqual(840);
-  expect(boxes[0][1]).toBeLessThanOrEqual(844);
+  // Desk print: the guardian's sheet with the school's copy under it, one A4 page.
+  const action = await page.locator('form:has([data-testid="receipt-print"])').getAttribute('action');
+  const document = await printed(page, action!, true);
+  expect(halves(document)).toBe(2);
+  expect(document).toContain('نسخة للمدرسة');
+  expect(document).toContain('ثمانية آلاف وخمسمائة دينار جزائري');
 
   // Reconciliation (FR-015) and paid follow-up rows link directly to the receipt.
-  await page.emulateMedia({ media: 'screen' });
   await page.goto(`${BASE}/reconciliation?from=2026-12-03&to=2026-12-03`);
   await expect(page.locator('a[href*="/receipts/"]:visible').first()).toBeVisible();
   if (testInfo.project.name === 'desktop') {
@@ -157,12 +105,14 @@ test('single-month payment prints on one A5 landscape page and payer reads a cop
   await expect(statement.locator('[data-testid="receipt-mark"]')).toHaveCount(0);
   const familyOverflow = await statement.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(familyOverflow).toBeLessThanOrEqual(0);
+  const href = await statement.locator('[data-testid="receipt-print"]').getAttribute('href');
+  expect(halves(await printed(statement, href!, false))).toBe(1);
 
   await desk.close();
   await family.close();
 });
 
-test('split payment with credit prints one A5 landscape sheet per student plus one for credit', async ({ browser, baseURL }, testInfo) => {
+test('split payment with credit prints one page per student plus one for credit', async ({ browser, baseURL }, testInfo) => {
   // Run once on desktop to keep the suite fast while still exercising multi-sheet print layout.
   test.skip(testInfo.project.name !== 'desktop', 'print sheet check runs on desktop');
 
@@ -191,15 +141,12 @@ test('split payment with credit prints one A5 landscape sheet per student plus o
   expect(nums[1]).not.toContain('/');
   await expect(page.locator('[data-testid="receipt-words"]').first()).toContainText('ثمانية آلاف وخمسمائة دينار جزائري');
 
-  await emulatePrint(page);
-  const boxes = await pdfMediaBoxes(page);
-  expect(boxes).toHaveLength(1);
-  expect(boxes[0][0]).toBeGreaterThanOrEqual(593);
-  expect(boxes[0][1]).toBeGreaterThanOrEqual(840);
+  const action = await page.locator('form:has([data-testid="receipt-print"])').getAttribute('action');
+  expect((await printed(page, action!, true)).match(/<section class="receipt"/g)).toHaveLength(2);
   await desk.close();
 });
 
-test('second fixture school (Nour) prints in Arabic-Indic digits and EUR on one A5 landscape page', async ({ browser, baseURL }, testInfo) => {
+test('second fixture school (Nour) prints in Arabic-Indic digits and EUR', async ({ browser, baseURL }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'second-school print check runs on desktop');
 
   const desk = await browser.newContext({ baseURL: baseURL! });
@@ -222,8 +169,7 @@ test('second fixture school (Nour) prints in Arabic-Indic digits and EUR on one 
   expect(amtText).toMatch(/[٠-٩]/);
   await expect(page.locator('[data-testid="receipt-words"]')).toContainText('يورو');
 
-  await emulatePrint(page);
-  const boxes = await pdfMediaBoxes(page);
-  expect(boxes).toHaveLength(1);
+  const action = await page.locator('form:has([data-testid="receipt-print"])').getAttribute('action');
+  expect(await printed(page, action!, true)).toContain('مدرسة النور');
   await desk.close();
 });

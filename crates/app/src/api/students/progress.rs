@@ -50,7 +50,7 @@ async fn repetition(auth: Auth, Extension(db): Extension<Db>, Path(params): Para
     progress::map_json(auth, db, student, true, query).await
 }
 
-async fn print(auth: Auth, Extension(db): Extension<Db>, Path(params): Params, Query(query): Asked) -> Result<Response, Problem> {
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(params): Params, Query(query): Asked) -> Result<Response, Problem> {
     let student = student_id_of(&auth, &params)?;
-    progress::print_document(auth, db, student, query).await
+    progress::print_document(auth, db, services, student, query).await
 }

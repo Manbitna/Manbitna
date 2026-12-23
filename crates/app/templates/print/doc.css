@@ -1,0 +1,66 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans Arabic',sans-serif;color:#1d1b17;font-size:10pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,th,.school,.k{font-family:'Noto Kufi Arabic','IBM Plex Sans Arabic',sans-serif}
+bdi,.num{font-variant-numeric:tabular-nums}
+.head{display:flex;align-items:center;gap:4mm;padding-bottom:4mm}
+.mark{width:15mm;height:15mm;flex:none;object-fit:contain}
+.school{font-size:13pt;font-weight:700}
+.sub{font-size:8.5pt;color:#575044}
+.meta{margin-inline-start:auto;text-align:end;font-size:8.5pt;color:#575044}
+.rule{height:1.2mm;background:var(--main);position:relative;border-radius:1mm}
+.rule::after{content:"";position:absolute;inset-inline-start:0;top:0;width:34mm;height:100%;background:var(--second);border-radius:1mm}
+.title{display:flex;align-items:baseline;gap:3mm;margin:6mm 0 4mm}
+.title h1{font-size:18pt;margin-inline-end:auto}
+.chip{font-size:8.5pt;border:.3mm solid #e4ddcf;border-radius:10mm;padding:0 3mm;color:#575044;white-space:nowrap}
+table{width:100%;border-collapse:collapse}
+thead{display:table-header-group}
+tr{break-inside:avoid}
+th{font-size:8.5pt;font-weight:600;color:var(--main);text-align:start;padding:2mm 2.5mm;border-bottom:.5mm solid var(--main)}
+td{padding:1.4mm 2.5mm;height:8.2mm;border-bottom:.25mm solid #e4ddcf;overflow-wrap:anywhere}
+tbody tr:nth-child(even){background:#faf8f3}
+.n{width:12mm;color:#575044;font-size:8.5pt}
+h2{font-size:11pt;color:var(--main);margin:6mm 0 1mm;break-after:avoid}
+.stats{display:flex;gap:3mm}
+.stat{flex:1;background:#f5f1e8;border-radius:2.5mm;padding:3mm 4mm}
+.stat span,.stat small{display:block;font-size:8pt;color:#575044}
+.stat b{display:block;font-family:'Noto Kufi Arabic',sans-serif;font-size:15pt;color:var(--main)}
+ul{list-style:none}
+li{padding:1.4mm 0;border-bottom:.25mm solid #e4ddcf}
+.note{border-inline-start:1mm solid var(--second);padding:1mm 4mm}
+.signs{display:flex;gap:16mm;margin-top:10mm;break-inside:avoid}
+.signs div{flex:1;border-bottom:.25mm solid #575044;height:16mm;font-size:8.5pt;color:#575044}
+.cards{display:grid;grid-template-columns:repeat(2,85mm);grid-auto-rows:54mm;gap:2mm 3mm;justify-content:center}
+.card{border:.25mm dashed #999;border-radius:3mm;overflow:hidden;display:grid;grid-template-rows:14mm 1fr;break-inside:avoid}
+.card header{background:var(--main);color:#fff;display:flex;align-items:center;gap:2.5mm;padding:0 3.5mm;border-bottom:.8mm solid var(--second)}
+.card header .mark{width:9mm;height:9mm;background:#fff;border-radius:50%;padding:.8mm}
+.card header b{display:block;font-family:'Noto Kufi Arabic',sans-serif;font-size:9.5pt}
+.card header small{display:block;font-size:7pt}
+.card .body{display:flex;gap:3mm;padding:3mm 3.5mm;align-items:center}
+.ph{width:17mm;height:22mm;border-radius:1.5mm;object-fit:cover;background:#f5f1e8;display:grid;place-items:center;font:700 16pt 'Noto Kufi Arabic',sans-serif;color:var(--main);flex:none}
+.who{flex:1;min-width:0;font-size:7.5pt;color:#575044;overflow-wrap:anywhere}
+.who b{display:block;font-size:10pt;color:#1d1b17}
+.qr{width:27mm;height:27mm;flex:none}
+.receipt{break-after:page}
+.receipt:last-child{break-after:auto}
+.rc{height:124mm;border:.35mm solid var(--main);border-radius:3mm;padding:7mm 8mm;display:flex;flex-direction:column}
+.rc-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4mm}
+.rc-head .c{text-align:center}
+.rc-no{justify-self:end;text-align:end}
+.rc-no b{display:block;font-size:14pt}
+.stamp{display:inline-block;border:.4mm solid currentColor;border-radius:1mm;padding:0 3mm;margin-inline-end:1mm;font-size:8pt;font-weight:600}
+.field{display:flex;gap:3mm;align-items:baseline;border-bottom:.25mm dotted #aaa;padding:2mm 0}
+.field span{color:#575044;font-size:8.5pt;min-width:24mm}
+.field b{font-size:11pt}
+.field .end{margin-inline-start:auto;min-width:0}
+.rc-foot{display:flex;gap:10mm;margin-top:auto;align-items:flex-end}
+.signature{margin-inline-start:auto;width:45mm;height:14mm;border-bottom:.25mm solid #575044}
+.cut{border-top:.3mm dashed #999;margin:7.5mm 0;text-align:center;color:#777;font-size:8pt}
+.cert{height:189mm;position:relative;overflow:hidden;border:2mm double #cfab5c;background:#fffaf0;color:var(--main);text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3mm;padding:12mm 30mm}
+.cert::before,.cert::after{content:"";position:absolute;width:42mm;height:42mm;border-radius:20%;transform:rotate(45deg);background:var(--main);box-shadow:0 0 0 1.3mm #f4d28c,0 0 0 2.1mm var(--main)}
+.cert::before{top:-21mm;inset-inline-start:-21mm}
+.cert::after{bottom:-21mm;inset-inline-end:-21mm}
+.cert .mark{width:22mm;height:22mm}
+.cert h1{font-size:26pt}
+.cert .award{font-size:16pt;color:#9a6b17;font-family:'Noto Kufi Arabic',sans-serif}
+.cert .name{font-size:22pt;font-weight:700;border-bottom:.5mm solid #cfab5c;padding:0 16mm 2mm}
+.cert .signs{width:100%}

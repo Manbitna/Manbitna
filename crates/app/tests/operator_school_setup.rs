@@ -67,6 +67,7 @@ fn router(db: Arc<TestDb>, queue: Arc<TestQueue>, quota: Quota) -> axum::Router 
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     app::router(app::Config::default()).layer(axum::Extension(Db::new(TestSource(db)))).layer(axum::Extension(services))
 }
@@ -409,6 +410,7 @@ async fn demo_operator_route_uses_only_the_demo_mailbox_and_existing_copy_cleanu
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     assert!(services.outbound().iter().all(|(_, is_demo)| *is_demo));
     let site = app::router(app::Config::default()).layer(axum::Extension(handle)).layer(axum::Extension(services));

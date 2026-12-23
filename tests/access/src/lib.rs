@@ -198,7 +198,8 @@ pub const GLOBAL_TABLES: [&str; 7] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 96] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 97] = [
+    "record_pdf_usage",
     "staff_web_alert_allowed",
     "accept_invitation",
     "active_school_ids",

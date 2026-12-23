@@ -71,7 +71,6 @@ struct StaffDirectoryView: View {
                 await model.search(text)
                 return model.failure == nil
             }
-            .directoryPrintNext(printing)
         }
     }
 

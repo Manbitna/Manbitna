@@ -1,0 +1,19 @@
+{% extends "print/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_css %}@page{size:A4;margin:10mm}{% endblock %}
+{% block body %}
+{% if cards.is_empty() %}<p>{{ empty }}</p>{% else %}
+<div class="cards">
+{% for card in cards %}
+<article class="card" style="--main:{{ card.main }};--second:{{ card.second }}">
+  <header>{% if head.logo.is_empty() %}<svg class="mark"><use href="#school"/></svg>{% else %}<img class="mark" src="{{ head.logo }}" alt="">{% endif %}<div><b><bdi>{{ head.school }}</bdi></b><small>{{ label }}</small></div></header>
+  <div class="body">
+    {% if let Some(photo) = card.photo %}<img class="ph" src="{{ photo }}" alt="">{% else %}<div class="ph">{{ card.initial }}</div>{% endif %}
+    <div class="who"><b><bdi>{{ card.name }}</bdi></b>{{ birth_label }}<br><bdi>{{ card.birth_date }}</bdi><br>{{ number_label }} <bdi>{{ card.number }}</bdi></div>
+    <img class="qr" src="{{ card.image }}" alt="">
+  </div>
+</article>
+{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

@@ -69,6 +69,7 @@ async fn site() -> Option<Site> {
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
+        pdf: std::sync::Arc::new(app::pdf::FakePdf),
     };
     let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services));
     Some(Site { app, db })
@@ -401,7 +402,7 @@ async fn periods_the_note_the_roster_the_printout_and_the_deduction() {
 
     // One pupil on paper.
     let print = site.get(&format!("{staff}/print"), &teacher).await;
-    assert!(print.body.contains("data-directory-print") && print.body.contains("directory-paper"), "{}", print.body);
+    assert!(print.body.starts_with("%PDF") && print.body.contains("class=\"stats\""), "{}", print.body);
     assert_eq!(site.get(&format!("{staff}/print"), &outsider).await.status, StatusCode::FORBIDDEN);
 
     // The deduction: the office only.

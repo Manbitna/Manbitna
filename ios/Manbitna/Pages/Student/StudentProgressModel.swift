@@ -65,15 +65,15 @@ struct StudentProgressService: Sendable {
         }
     }
 
-    /// The A4 document the web prints; the iPhone hands it to the system print sheet.
-    func printDocument(_ studentId: String, period: ProgressPeriod, on: String?) async throws(StudentFailure) -> String {
+    /// The A4 PDF the web opens (045); the iPhone shows it in Quick Look.
+    func printDocument(_ studentId: String, period: ProgressPeriod, on: String?) async throws(StudentFailure) -> Data {
         let (client, id) = (client, membershipId)
         return try await call {
             let body = try await client.printProgressReport(
                 path: .init(membershipId: id, studentId: studentId),
                 query: .init(period: .init(rawValue: period.rawValue), on: on)
-            ).ok.body.html
-            return try await String(collecting: body, upTo: 4 << 20)
+            ).ok.body.pdf
+            return try await Data(collecting: body, upTo: 16 << 20)
         }
     }
 }
@@ -97,6 +97,7 @@ final class StudentProgressModel {
     private(set) var failure: StudentFailure?
     private(set) var loading = false
     private(set) var printing = false
+    var document: URL? { didSet { PrintedPDF.discard(oldValue) } }
     /// The link receives no attendance: the school refused the absences (403), so the tab goes.
     private(set) var attendanceRefused = false
     private var hizb: [ProgressTab: Int] = [:]
@@ -219,19 +220,20 @@ final class StudentProgressModel {
         }
     }
 
-    /// Fetches the printable report and opens the system print sheet; the answer is read once, never kept.
+    /// Fetches the report and opens it in Quick Look; the file is deleted when the preview closes.
     func printReport(jobName: String) async {
         guard !printing else { return }
         printing = true
         defer { printing = false }
         do {
-            let html = try await service.printDocument(studentId, period: period, on: on)
-            // The document links the school's stylesheets (print.css hides the menus): resolve them on its host.
-            PrintDocument.printHTML(html, baseURL: API.webURL(path: "/"), jobName: jobName)
-        } catch {
+            let pdf = try await service.printDocument(studentId, period: period, on: on)
+            document = try PrintedPDF.write(pdf, name: jobName)
+        } catch let error as StudentFailure {
             guard !error.cancelled else { return }
             failure = error
             onFailure(error)
+        } catch {
+            // The temporary file could not be written (a full phone): the button stays usable.
         }
     }
 }

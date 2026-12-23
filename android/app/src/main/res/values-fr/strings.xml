@@ -4317,6 +4317,16 @@
     <string name="spotlight_register_suggest_hint">Rien n\'est encore enregistré. Touchez « Absent » pour l\'enregistrer.</string>
     <string name="spotlight_register_already">L\'absence de %1$s est déjà notée.</string>
     <string name="spotlight_register_submitted">Cet appel est envoyé. Une correction demande un motif.</string>
+    <string name="ops_metric_browser_ms">Temps navigateur (ms)</string>
+    <string name="ops_metric_pdf_refused">Documents refusés, quota épuisé</string>
+    <string name="pdf_busy">Impossible de préparer le document pour le moment. Réessayez dans un instant.</string>
+    <string name="pdf_footer">Document interne · imprimé par : %1$s · %2$s</string>
+    <string name="pdf_page">Page</string>
+    <string name="pdf_receipt_school_copy">Copie pour l’école</string>
+    <string name="pdf_signature">Signature</string>
+    <string name="pdf_filtered">Sélection</string>
+    <string name="pdf_truncated">Liste longue : les %1$d premiers sont imprimés.</string>
+    <string name="pdf_cards_batch">Lot de cartes</string>
     <string name="presence_reason_session_cancelled">Séance annulée</string>
     <string name="session_cancel_reason_teacher">Annulée par l\'enseignant.</string>
     <string name="session_cancel_action">Annuler la séance</string>

@@ -25,6 +25,8 @@ use uuid::Uuid;
 pub struct AttendanceSite {
     pub app: Router,
     pub db: Arc<TestDb>,
+    #[allow(dead_code, reason = "used by the suites that upload media")]
+    pub photos: Arc<MemoryLogoStore>,
 }
 
 pub struct HttpReply {
@@ -73,6 +75,7 @@ impl AttendanceSite {
 
     pub async fn start_with_config(config: Config) -> Option<Self> {
         let db = Arc::new(start().await?);
+        let photos = Arc::new(MemoryLogoStore::default());
         let services = Services {
             settings: Settings {
                 app_origin: "http://localhost:8787".into(),
@@ -81,17 +84,18 @@ impl AttendanceSite {
             mailer: Arc::new(DevMailer::new(|_| {})),
             inbox: None,
             invitations: InvitationSender::new(Arc::new(SiteNoMail), Quota::default()),
-            profile_photos: Some(Arc::new(MemoryLogoStore::default())),
+            profile_photos: Some(photos.clone()),
             logos: Arc::new(MemoryLogoStore::default()),
             code_limiter: Arc::new(Unlimited),
             background: Arc::new(Inline),
+            pdf: std::sync::Arc::new(app::pdf::FakePdf),
         };
         let shared: TimetableQueue = Arc::new(MemoryTimetableQueue::default());
         let app = router(config)
             .layer(axum::Extension(Db::new(SiteSource(db.clone()))))
             .layer(axum::Extension(services))
             .layer(axum::Extension(shared));
-        Some(Self { app, db })
+        Some(Self { app, db, photos })
     }
 
     /// The database handle background jobs use (queue consumers, sweeps), on this site's test database.

@@ -7,7 +7,6 @@
 
 .doc[data-size="receipts"] {
   max-inline-size: 210mm;
-  page: receipts;
 }
 
 .doc-receipt {
@@ -264,61 +263,5 @@
   }
   .receipt-sign {
     gap: 12mm;
-  }
-}
-
-@media print {
-  .receipt-sheets {
-    display: block;
-  }
-  /* 2-up on A4 portrait (277 mm printable height): two 124 mm horizontal A5 receipts per page with a cut line between them. */
-  .doc.doc-receipt {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    block-size: 124mm;
-    padding: 0;
-    gap: 6pt;
-    border: 0;
-    break-after: auto;
-    break-inside: avoid;
-    print-color-adjust: exact;
-  }
-  .doc.doc-receipt:nth-child(odd):not(:last-child) {
-    padding-block-end: 5mm;
-    margin-block-end: 5mm;
-    border-block-end: 1pt dashed var(--mb-stone);
-  }
-  .doc.doc-receipt:nth-child(2n):not(:last-child) {
-    break-after: page;
-  }
-  .doc-receipt .doc-grand,
-  .receipt-pay,
-  .receipt-foot,
-  .receipt-head,
-  .receipt-rule {
-    break-inside: avoid;
-  }
-  .receipt-head { gap: 4pt 10pt; }
-  .receipt-school-name { font-size: 15pt; }
-  .receipt-num-val { font-size: 14pt; }
-  .receipt-people { gap: 6pt; }
-  .receipt-field dd,
-  .receipt-words-val,
-  .receipt-charge,
-  .receipt-amount-val { font-size: 11pt; }
-  .receipt-table th,
-  .receipt-table td { padding-block: 3pt; }
-  .receipt-foot { padding-block-start: 2pt; gap: 4pt 14pt; }
-  .receipt-sign { gap: 9mm; }
-  .receipt-cont { display: table-row; font-size: 9pt; }
-  .receipt-cont th { padding-block: 1pt 2pt; border-block-end: 0; font-weight: var(--mb-body-weight); }
-  .receipt-table tfoot { display: table-row-group; }
-  .receipt-page,
-  .receipt-page .stack {
-    display: block;
-    padding: 0;
-    max-inline-size: none;
   }
 }

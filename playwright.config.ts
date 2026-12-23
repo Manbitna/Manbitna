@@ -28,6 +28,8 @@ const productServer = {
   // default, like the Worker binding) is off here; crates/app/tests/us1.rs covers the limit.
   env: {
     ...rootEnv,
+    // 045: no browser in the loop, the "PDF" is the document's HTML, so the suites can read it.
+    PDF_FAKE: '1',
     ...(process.env.DATABASE_URL_OWNER ? { MANBITNA_FRESH_DATABASE: '1', MANBITNA_CODE_LIMIT: '0' } : { MANBITNA_CODE_LIMIT: '0' }),
   },
   timeout: 600_000,

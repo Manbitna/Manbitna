@@ -21,14 +21,14 @@ internal class MembershipHttp(
 ) {
     private val root = schoolApiRoot(baseUrl)
 
-    suspend fun request(method: String, path: String, body: JSONObject? = null, html: Boolean = false): String =
+    suspend fun request(method: String, path: String, body: JSONObject? = null, pdf: Boolean = false): String =
         withContext(Dispatchers.IO) {
             translatingTransport {
                 val conn = (URL("$root/api/v1/m/$membershipId$path").openConnection() as HttpURLConnection).apply {
                     requestMethod = method
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
-                    setRequestProperty("Accept", if (html) "text/html" else "application/json")
+                    setRequestProperty("Accept", if (pdf) "application/pdf" else "application/json")
                     setRequestProperty("Authorization", "Bearer $bearerToken")
                     language()?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Accept-Language", it) }
                     if (body != null) {
@@ -41,9 +41,11 @@ internal class MembershipHttp(
                     val code = conn.responseCode
                     com.manbitna.api.DataRevision.record(method, code)
                     val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    // A PDF is bytes: Latin-1 keeps every one through the String.
+                    val charset = if (pdf && code in 200..299) Charsets.ISO_8859_1 else Charsets.UTF_8
+                    val text = stream?.bufferedReader(charset)?.use { it.readText() }.orEmpty()
                     if (code !in 200..299) throw ProblemException(parseProblem(code, text))
-                    if (html) text else requireJsonBody(text)
+                    if (pdf) text else requireJsonBody(text)
                 } finally {
                     conn.disconnect()
                 }
@@ -53,9 +55,9 @@ internal class MembershipHttp(
     suspend fun get(path: String, vararg query: Pair<String, String?>): JSONObject =
         JSONObject(request("GET", path + queryString(query)))
 
-    /** A page the server answers as HTML (the printable directories, 018 FR-007). */
-    suspend fun getHtml(path: String, vararg query: Pair<String, String?>): String =
-        request("GET", path + queryString(query), html = true)
+    /** A printable document, answered as a PDF (045). */
+    suspend fun getPdf(path: String, vararg query: Pair<String, String?>): ByteArray =
+        request("GET", path + queryString(query), pdf = true).toByteArray(Charsets.ISO_8859_1)
 
     suspend fun getArray(path: String, vararg query: Pair<String, String?>): JSONArray =
         JSONArray(request("GET", path + queryString(query)))

@@ -222,6 +222,7 @@ pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services
         profile_photos: profile_photos(env),
         code_limiter: Arc::new(BindingLimiter::new(env.rate_limiter("CODE_LIMITER")?)),
         background: Arc::new(crate::adapters::WaitUntil::new(ctx)),
+        pdf: Arc::new(crate::pdf::BrowserRun::new(env.clone())),
     })
 }
 
@@ -240,6 +241,7 @@ pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services
         profile_photos: profile_photos(env),
         code_limiter: Arc::new(BindingLimiter::new(env.rate_limiter("CODE_LIMITER")?)),
         background: Arc::new(crate::adapters::WaitUntil::new(ctx)),
+        pdf: Arc::new(crate::pdf::BrowserRun::new(env.clone())),
     })
 }
 

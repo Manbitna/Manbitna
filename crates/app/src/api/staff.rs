@@ -511,12 +511,12 @@ async fn set_contact(
 // Printable directories (018 FR-004 to FR-006)
 
 /// `GET /staff/print?directory=teachers|employees&q&kind&on&cursor`: the same audited print document
-/// as the web `POST …/print`, as `text/html`. The staff directory's own access check applies.
-pub async fn print(auth: Auth, Extension(db): Extension<Db>, uri: axum::http::Uri) -> Result<Response, Problem> {
+/// as the web `POST …/print`, as a PDF (045). The staff directory's own access check applies.
+pub async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, uri: axum::http::Uri) -> Result<Response, Problem> {
     let query = uri.query().unwrap_or("");
     let directory = form_urlencoded::parse(query.as_bytes())
         .find(|(k, _)| k == "directory")
         .map_or(Some(db::staff::Directory::Teachers), |(_, v)| db::staff::Directory::parse(&v))
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-    crate::web::office::staff::print_directory(auth, &db, directory, query.as_bytes()).await
+    crate::web::office::staff::print_directory(auth, &db, &services, directory, query.as_bytes()).await
 }

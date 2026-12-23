@@ -53,6 +53,7 @@ pub mod imports;
 pub mod inbox;
 mod notification_center;
 pub mod jobs;
+pub mod pdf;
 pub mod layout;
 pub mod lifecycle;
 pub mod links;

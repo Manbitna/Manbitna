@@ -22,6 +22,10 @@ pub fn free_limit(metric: &str) -> Option<i64> {
         "worker_requests" | "hyperdrive_queries" => Some(100_000),
         "emails_sent" => Some(i64::from(crate::mail::DAILY_LIMIT)),
         "queue_ops" => Some(10_000),
+        // Browser Run Free: 10 minutes a day. A refusal means a person was turned away, so a
+        // handful in a day is already the signal to pay (045).
+        "browser_ms" => Some(600_000),
+        "pdf_refused" => Some(10),
         _ => None,
     }
 }
@@ -32,6 +36,8 @@ pub fn metric_key(metric: &str) -> &'static str {
         "worker_requests" => "ops-metric-worker-requests",
         "hyperdrive_queries" => "ops-metric-hyperdrive-queries",
         "emails_sent" => "ops-metric-emails-sent",
+        "browser_ms" => "ops-metric-browser-ms",
+        "pdf_refused" => "ops-metric-pdf-refused",
         _ => "ops-metric-queue-ops",
     }
 }

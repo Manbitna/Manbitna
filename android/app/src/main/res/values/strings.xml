@@ -4317,6 +4317,16 @@
     <string name="spotlight_register_suggest_hint">Nothing is recorded yet. Tap \"Absent\" to record it.</string>
     <string name="spotlight_register_already">%1$s is already marked absent.</string>
     <string name="spotlight_register_submitted">This register is submitted. A correction needs a reason.</string>
+    <string name="ops_metric_browser_ms">Browser time (ms)</string>
+    <string name="ops_metric_pdf_refused">Documents refused, allowance used up</string>
+    <string name="pdf_busy">The document could not be prepared just now. Try again shortly.</string>
+    <string name="pdf_footer">Internal document · printed by %1$s · %2$s</string>
+    <string name="pdf_page">Page</string>
+    <string name="pdf_receipt_school_copy">School copy</string>
+    <string name="pdf_signature">Signature</string>
+    <string name="pdf_filtered">Selection</string>
+    <string name="pdf_truncated">Long list: the first %1$d are printed.</string>
+    <string name="pdf_cards_batch">Card batch</string>
     <string name="presence_reason_session_cancelled">Session cancelled</string>
     <string name="session_cancel_reason_teacher">Cancelled by the teacher.</string>
     <string name="session_cancel_action">Cancel the session</string>
