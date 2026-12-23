@@ -563,3 +563,12 @@ optional.
   work without the island.
 - **Web**: `ui::file_picker(name, label, accept, help?)`. **Android**: `MbFilePicker(label, accept,
   onPicked)`, using the system document picker (or the Photo Picker for images).
+
+### 42. Data view · عرض البيانات
+
+- **Use**: Every list (feature 046).
+- **Anatomy**: views with counts, one bar (search, filters, print, select on phones), filter chips,
+  rows of one height (56 on the web, 72 on phones), footer; a selection bar while rows are selected.
+  Full behaviour in `specs/046-data-views/contracts/README.md`.
+- **States**: rows, filtered, selecting, empty, nothing matches, failed.
+- **Web**: `dv::data_view(v)`. **Android** and **iPhone**: `MbDataView`.

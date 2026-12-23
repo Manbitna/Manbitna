@@ -15,6 +15,7 @@ use axum::routing::get;
 
 use super::{SwitchesView, page, parse, switches_view};
 use crate::Config;
+use crate::data_view::{Action, Bulk, DataView, DvColumn, Empty, Filter, Row, RowActions, ViewTab};
 use crate::layout::Layout;
 use arabic::bidi::lrm_after_digit_groups;
 use arabic::digits::{DigitSystem, format_grouped, localise_digits};
@@ -34,6 +35,7 @@ pub fn routes() -> Router<Config> {
         .route("/design/components/messages", get(messages))
         .route("/design/components/feedback", get(feedback))
         .route("/design/components/document", get(document))
+        .route("/design/components/data-view", get(data_view))
         .route("/design/style", get(style))
 }
 
@@ -692,6 +694,111 @@ async fn style(State(c): State<Config>, Query(q): Q) -> Response {
                 Choice::new("g1", "الأول أ"),
                 Choice::new("g2", "الثاني ب"),
             ],
+        }),
+        |t| t.render(),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// The data view (046), in every state.
+
+#[derive(Template)]
+#[template(path = "design/components/data-view.html")]
+struct DataViewPage {
+    layout: Layout,
+    sw: SwitchesView,
+    lists: Vec<(&'static str, DataView)>,
+}
+
+fn sample_list(id: &str, label: &str) -> DataView {
+    let tr = i18n::Translator::new(i18n::Lang::Ar, DigitSystem::Latn);
+    let column = |key: &str, label: &str| DvColumn { key: s(key), column: Column { label: s(label), ..Column::default() }, ..DvColumn::default() };
+    let mut name = column("name", "الاسم");
+    name.column.href = s("#");
+    name.column.sort = s("ascending");
+    let rows = [("أمين بن علي", "الأولى أ", "الأب: كريم بن علي", "مسجّل"), ("ليلى سعدي", "الثانية ب", "الأم: نادية سعدي", "مسجّلة")]
+        .iter()
+        .enumerate()
+        .map(|(i, (name, group, guardian, status))| Row {
+            id: format!("{i}"),
+            name: s(name),
+            href: s("#"),
+            cells: vec![Cell::plain(*name), Cell::link(*group, "#"), Cell::plain(*guardian), Cell::chip("neutral", *status)],
+            second: format!("{group} · {guardian}"),
+            day: None,
+            actions: RowActions { button: None, items: vec![Action::link("phone", s("اتصال"), s("#")), Action { danger: true, ..Action::link("x", s("إلغاء"), s("#")) }] },
+            selected: false,
+        })
+        .collect();
+    let view = |label: &str, count: &str, selected: bool| ViewTab { label: s(label), count: s(count), href: s("#"), selected };
+    DataView {
+        tr,
+        id: s(id),
+        label: s(label),
+        action: s("#"),
+        href: s("#"),
+        state: Vec::new(),
+        views: vec![view("مسجّلون", "96", true), view("يحتاجون متابعة", "7", false), view("بانتظار التسجيل", "3", false)],
+        search: Some((s("ابحث بالاسم"), String::new())),
+        sort: String::new(),
+        view: String::new(),
+        filters: vec![Filter { name: s("group"), label: s("المجموعة"), choices: vec![(s("a"), s("الأولى أ"))], value: String::new(), remove_href: s("#") }],
+        clear_href: s("#"),
+        columns: vec![name, column("group", "المجموعة"), column("guardian", "وليّ الأمر"), DvColumn { trail: true, ..column("status", "الحالة") }],
+        rows,
+        totals: Vec::new(),
+        total: 96,
+        total_text: s("96"),
+        count_text: s("2 من 96"),
+        next_href: Some(s("#")),
+        print: s("#"),
+        bulk: vec![Bulk { icon: s("graduation-cap"), label: s("طباعة البطاقات"), action: s("#") }],
+        empty: Empty::default(),
+        failed: false,
+    }
+}
+
+fn sample_lists() -> Vec<(&'static str, DataView)> {
+    let mut filtered = sample_list("filtered", "قائمة مصفّاة");
+    filtered.filters[0].value = s("a");
+    let mut selected = sample_list("selected", "صفوف محدّدة");
+    selected.rows[0].selected = true;
+    let mut queue = sample_list("queue", "قائمة انتظار بأيام ومجموع");
+    queue.views.clear();
+    queue.filters.clear();
+    queue.rows[0].day = Some((s("اليوم"), s("23 ديسمبر")));
+    queue.rows[1].day = Some((s("غدًا"), String::new()));
+    for row in &mut queue.rows {
+        row.actions.button = Some(Action::link("send", s("تذكير"), s("#")));
+    }
+    queue.totals = vec![(s("المتأخر"), s("8 000.00"))];
+    let mut empty = sample_list("empty", "لا شيء بعد");
+    empty.rows.clear();
+    empty.empty = Empty { title: s("لا طلاب بعد."), action_label: s("تسجيل طالب"), action_href: s("#"), ..Empty::default() };
+    let mut none = sample_list("none", "لا نتائج بهذه التصفية");
+    none.rows.clear();
+    none.empty = Empty { title: s("لا نتائج بهذه التصفية"), detail: s("جرّب كلمة أخرى أو امسح التصفية."), action_label: s("مسح التصفية"), action_href: s("#") };
+    let mut failed = sample_list("failed", "تعذّر التحميل");
+    failed.rows.clear();
+    failed.empty = Empty { title: s("لا صفوف"), ..Empty::default() };
+    failed.failed = true;
+    vec![
+        ("قائمة", sample_list("plain", "قائمة التلاميذ")),
+        ("بتصفية", filtered),
+        ("تحديد", selected),
+        ("أيام وزر صف ومجموع", queue),
+        ("فارغة", empty),
+        ("لا نتائج", none),
+        ("تعذّر التحميل", failed),
+    ]
+}
+
+async fn data_view(State(c): State<Config>, Query(q): Q) -> Response {
+    page(
+        parse(&q).map(|sw| DataViewPage {
+            layout: sw.layout("عرض البيانات", (c.nonce)()),
+            sw: switches_view("/design/components/data-view", &sw),
+            lists: sample_lists(),
         }),
         |t| t.render(),
     )

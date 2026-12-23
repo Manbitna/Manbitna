@@ -1,0 +1,16 @@
+{% extends "layouts/base.html" %}
+{% import "components/data-view.html" as dv %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-components.css"><script src="/js/data-view.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page">
+  <h1 class="t-display">عرض البيانات</h1>
+  <p class="t-body">عرض واحد لكل القوائم (046): العروض ثم الشريط ثم رقائق التصفية ثم الصفوف ثم التذييل. السطر 56 على الويب و72 على الهاتف.</p>
+  {% for l in lists %}
+  <section>
+    <h2 class="t-title">{{ l.0 }}</h2>
+    {% let v = &l.1 %}{{ dv::data_view(v) }}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
