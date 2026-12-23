@@ -2825,6 +2825,26 @@ directory-print-next = الدفعة التالية للطباعة
 audit-action-directory-printed = تجهيز قائمة للطباعة
 directory-more = عرض المزيد
 
+## 046 phone data view (DataView.kt, DataView.swift)
+mobile-data-view-select = تحديد
+mobile-data-view-selected = حُدّد { $n }
+mobile-data-view-select-all = تحديد الكل ({ $n })
+mobile-data-view-unselect = إلغاء التحديد
+mobile-data-view-print-selected = طباعة المحدّد
+mobile-data-view-sheet = تصفية وترتيب
+mobile-data-view-results = عرض النتائج ({ $n })
+mobile-data-view-results-plain = عرض النتائج
+mobile-data-view-clear = مسح
+mobile-data-view-sort = الترتيب
+mobile-data-view-sort-default = الترتيب المعتاد
+mobile-data-view-none = لا نتائج بهذه التصفية
+mobile-data-view-none-hint = جرّب كلمة أخرى أو امسح التصفية.
+mobile-data-view-failed = تعذّر تحميل القائمة.
+mobile-data-view-more = إجراءات أخرى · { $name }
+mobile-data-view-count = { $shown } من { $total }
+mobile-data-view-remove = إزالة { $name }
+mobile-data-view-views = العرض
+
 # 006 family tuition
 finance-nav-label = أقسام المالية
 tuition-followup-title = متابعة الرسوم

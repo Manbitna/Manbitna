@@ -3,7 +3,9 @@ package com.manbitna.app.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -36,7 +38,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +57,7 @@ import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.MbTokens
 
 /** #22 List row · سطر قائمة. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MbListRow(
     primary: String,
@@ -66,6 +71,12 @@ fun MbListRow(
     @DrawableRes icon: Int? = null,
     chevron: Boolean = false,
     onClick: (() -> Unit)? = null,
+    /** 046 list row: one line each, 72 dp at the default text size, growing with larger text. */
+    dataRow: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
+    /** Third element under [secondary], for what does not fit beside the text at large sizes. */
+    below: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -80,15 +91,31 @@ fun MbListRow(
         inCard -> colors.raised
         else -> colors.bg
     }
-    val minHeight = if (secondary.isNullOrEmpty()) 56.dp else 72.dp
+    val minHeight = when {
+        dataRow -> 72.dp - if (showDivider) space.hair else 0.dp
+        secondary.isNullOrEmpty() -> 56.dp
+        else -> 72.dp
+    }
 
     Column(modifier = modifier.fillMaxWidth().background(bg)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = minHeight)
+                .semantics {
+                    if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
+                }
                 .then(
-                    if (onClick != null) {
+                    if (onClick != null && onLongClick != null) {
+                        Modifier.combinedClickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            enabled = enabled,
+                            role = Role.Button,
+                            onLongClick = onLongClick,
+                            onClick = onClick,
+                        )
+                    } else if (onClick != null) {
                         Modifier.clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -103,7 +130,7 @@ fun MbListRow(
                 .semantics {
                     if (selected) this.selected = true
                 }
-                .padding(horizontal = space.s4, vertical = space.s3),
+                .padding(horizontal = space.s4, vertical = if (dataRow) space.s2 else space.s3),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(space.s3),
         ) {
@@ -118,17 +145,18 @@ fun MbListRow(
                 BasicText(
                     text = primary,
                     style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
-                    maxLines = 2,
+                    maxLines = if (dataRow) 1 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!secondary.isNullOrEmpty()) {
                     BasicText(
                         text = secondary,
                         style = type.small.copy(color = if (enabled) colors.fg2 else colors.stone),
-                        maxLines = 4,
+                        maxLines = if (dataRow) 1 else 4,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                below?.invoke()
             }
             if (trailing != null) {
                 trailing()
@@ -151,7 +179,7 @@ fun MbListRow(
 }
 
 /** True inside [MbListCard]: rows sit on the card's raised ground with inset separators. */
-private val LocalMbInCard = staticCompositionLocalOf { false }
+internal val LocalMbInCard = staticCompositionLocalOf { false }
 
 /** A white card of list rows (028 M01). */
 @Composable
