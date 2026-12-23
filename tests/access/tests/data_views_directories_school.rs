@@ -119,3 +119,31 @@ async fn count(site: &AttendanceSite) -> i64 {
         .unwrap()
         .get(0)
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn old_addresses_open_the_same_view_and_search_and_order_apply() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let ids_at = async |path: String| {
+        let page = site.web(Who::Director, Method::GET, &path, None).await;
+        assert_eq!(page.status, StatusCode::OK, "{path}: {}", page.body);
+        selectable(&page.body).into_iter().map(str::to_string).collect::<Vec<_>>()
+    };
+    let at = |page: &str, query: &str| format!("/s/sidr/director/{page}?{query}");
+    for (page, old, new) in [
+        ("office/staff", "contractsEnding=1", "view=ending"),
+        ("office/groups", "archived=1", "view=archived"),
+        ("office/inventory", "state=repair", "view=repair"),
+        ("office/inventory", "state=retired", "view=retired"),
+    ] {
+        assert_eq!(ids_at(at(page, old)).await, ids_at(at(page, new)).await, "{page}?{old}");
+    }
+    for (page, _, _) in LISTS {
+        assert!(ids_at(at(page, "q=zzqx")).await.is_empty(), "{page}");
+    }
+    for page in ["guardians", "office/groups"] {
+        let mut down = ids_at(at(page, "sort=-name")).await;
+        let up = ids_at(at(page, "sort=name")).await;
+        down.reverse();
+        assert_eq!(up, down, "{page}");
+    }
+}
