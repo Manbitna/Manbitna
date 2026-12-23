@@ -85,26 +85,29 @@ struct SpotlightView: View {
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                MbSearchField(
-                    label: l10n.t("spotlight-placeholder"), query: $model.query, loading: model.loading,
-                    clearLabel: l10n.t("spotlight-clear"), showsLabel: false, autofocus: true
-                )
-                .padding(Tokens.Space.s4)
-                if model.canStepBack {
-                    MbListRow(primary: l10n.t("spotlight-back"), onTap: model.stepBack)
+        VStack(spacing: 0) {
+            // Outside the scroll view: a lazy row is rebuilt on scroll and would take the keyboard again (FR-003).
+            MbSearchField(
+                label: l10n.t("spotlight-placeholder"), query: $model.query, loading: model.loading,
+                clearLabel: l10n.t("spotlight-clear"), showsLabel: false, autofocus: true
+            )
+            .padding(Tokens.Space.s4)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if model.canStepBack {
+                        MbListRow(primary: l10n.t("spotlight-back"), onTap: model.stepBack)
+                    }
+                    if model.stale {
+                        MbBanner(kind: .info, text: l10n.t("spotlight-stale")).padding(.horizontal, Tokens.Space.s4)
+                    }
+                    if let parts = model.answer?.parts, !parts.isEmpty, model.failure == nil {
+                        SpotlightParts(parts: parts) { model.query = $0 }
+                    }
+                    content
                 }
-                if model.stale {
-                    MbBanner(kind: .info, text: l10n.t("spotlight-stale")).padding(.horizontal, Tokens.Space.s4)
-                }
-                if let parts = model.answer?.parts, !parts.isEmpty, model.failure == nil {
-                    SpotlightParts(parts: parts) { model.query = $0 }
-                }
-                content
             }
+            .scrollDismissesKeyboard(.immediately)
         }
-        .scrollDismissesKeyboard(.interactively)
         .background(theme.colors.bg)
         .onChange(of: model.query) {
             model.all = false
