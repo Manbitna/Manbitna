@@ -372,6 +372,8 @@ nav.tabs .tab {
 /* 046 FR-007: once static/js/ui.js has measured them, page tabs stay on one line. */
 nav.tabs[data-fit] {
   flex-wrap: nowrap;
+  inline-size: 100%;
+  contain: inline-size;
 }
 
 nav.tabs[data-fit] > .tab {
@@ -390,12 +392,12 @@ nav.tabs[data-fit] > .tab {
 }
 
 .tab-more > summary::after {
-  content: "▾";
+  content: "\25BE";
 }
 
 .tab-more > div {
   position: absolute;
-  z-index: var(--mb-z-header);
+  z-index: calc(var(--mb-z-header) + 1);
   inset-inline-end: 0;
   display: grid;
   min-inline-size: 12rem;

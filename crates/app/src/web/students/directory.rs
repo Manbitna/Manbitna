@@ -234,13 +234,14 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
     let mut name = column("name", "ui-col-name", 26);
     name.column.href = state.with_sort(&base, "name");
     name.column.sort = if state.desc { "descending" } else { "ascending" }.into();
-    let mut columns = vec![name, DvColumn { optional: true, ..column("number", "ui-col-id", 14) }];
+    let mut columns = vec![name];
     if grouped {
         columns.push(column("group", "students-col-group", 18));
     }
     if view.guardians {
         columns.push(column("guardian", "students-col-guardian", 26));
     }
+    columns.push(DvColumn { optional: true, ..column("number", "ui-col-id", 14) });
     columns.push(if missing { column("missing", "students-col-missing", 20) } else { DvColumn { trail: true, ..column("status", "ui-col-status", 16) } });
 
     let may_open_guardian = may(actor, domain::Action::SearchGuardians);
@@ -249,7 +250,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
         .iter()
         .map(|hit| {
             let row = row_of(hit, tr, actor, false);
-            let mut cells = vec![Cell::plain(row.name.clone()), Cell::ltr_text(row.number.clone())];
+            let mut cells = vec![Cell::plain(row.name.clone())];
             let mut second = Vec::new();
             if grouped {
                 let mine = groups.get(&hit.student_id).map(Vec::as_slice).unwrap_or_default();
@@ -274,12 +275,15 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
                 let href = id.filter(|_| may_open_guardian).map(|id| format!("{root}/guardians/{id}")).unwrap_or_default();
                 cells.push(Cell::link(text, href));
             }
+            cells.push(Cell::ltr_text(row.number.clone()));
             if missing {
                 let text = hit.attention.iter().map(|a| tr.t(a.message_key())).collect::<Vec<_>>().join(" · ");
                 second.insert(0, text.clone());
                 cells.push(Cell::plain(text));
             } else {
-                cells.push(Cell::chip(row.chip_kind, row.status.clone()));
+                // The mockup's green for a pupil who is enrolled; anything else stays neutral.
+                let kind = if hit.status == StudentStatus::Enrolled { "present" } else { row.chip_kind };
+                cells.push(Cell::chip(kind, row.status.clone()));
             }
             if second.is_empty() {
                 second.push(row.number.clone());

@@ -160,3 +160,20 @@ for (const width of [1280, 768, 390]) {
     expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes[0]?.target})`)).toEqual([]);
   });
 }
+
+test('section tabs stay on one line, with the rest under «المزيد»', async ({ page }) => {
+  await page.context().addCookies(director);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/s/sidr/director/registers/outstanding');
+  const nav = page.locator('nav.tabs');
+  await expect(nav.locator('.tab-more')).toBeVisible();
+  const box = (await nav.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  const tops = await nav.evaluate((n) => [...n.querySelectorAll(':scope > .tab, :scope > .tab-more')].map((t) => Math.round(t.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await expect(nav.locator(':scope > .tab[aria-current="page"]')).toBeVisible();
+  await nav.locator('.tab-more summary').click();
+  await expect(nav.locator('.tab-more .tab').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});

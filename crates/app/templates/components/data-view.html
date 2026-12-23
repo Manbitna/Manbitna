@@ -68,14 +68,14 @@
     <button type="button" class="dv-tool is-icon" data-unselect aria-label="{{ v.tr.t("dv-unselect") }}" title="{{ v.tr.t("dv-unselect") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
   </form>
   {% endif %}
-  {% if v.rows.is_empty() %}
+  {% if v.rows.is_empty() %}{% if !v.failed %}
   <div class="dv-empty">
     <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
     <b>{{ v.empty.title }}</b>
     {% if !v.empty.detail.is_empty() %}<span>{{ v.empty.detail }}</span>{% endif %}
     {% if !v.empty.action_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ v.empty.action_href }}">{{ v.empty.action_label }}</a>{% endif %}
   </div>
-  {% else %}
+  {% endif %}{% else %}
   <table role="table">
     <caption class="visually-hidden">{{ v.label }}</caption>
     <colgroup>

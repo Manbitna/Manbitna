@@ -4083,6 +4083,8 @@ white-space: normal;
 }
 nav.tabs[data-fit] {
 flex-wrap: nowrap;
+inline-size: 100%;
+contain: inline-size;
 }
 nav.tabs[data-fit] > .tab {
 flex: none;
@@ -4097,11 +4099,11 @@ cursor: pointer;
 list-style: none;
 }
 .tab-more > summary::after {
-content: "â¾";
+content: "\25BE";
 }
 .tab-more > div {
 position: absolute;
-z-index: var(--mb-z-header);
+z-index: calc(var(--mb-z-header) + 1);
 inset-inline-end: 0;
 display: grid;
 min-inline-size: 12rem;
