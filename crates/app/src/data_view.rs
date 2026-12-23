@@ -196,6 +196,8 @@ pub struct Filter {
     /// `(value, label)`; "all" is added by the macro.
     pub choices: Vec<(String, String)>,
     pub value: String,
+    /// What the empty choice says when it does not mean everything.
+    pub any: String,
     /// An ISO day picked in a date field instead of a choice.
     pub date: bool,
     /// The address without this filter (the chip).

@@ -167,6 +167,7 @@ async fn filters_of(req: &db::context::Request<'_>, tr: Translator, state: &List
         label,
         choices,
         value: state.filter(name).to_string(),
+        any: String::new(),
         date: false,
         remove_href: state.without(base, name),
     };
