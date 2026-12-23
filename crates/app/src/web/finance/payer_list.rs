@@ -102,7 +102,7 @@ async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Que
         return listing::fragment(list, &headers);
     }
     let (layout, shell, f) = super::frame(&req, &auth, "tuition-pick-payer", "", Some(base(&req.actor))).await?;
-    let page = listing::ListPage { layout, tr: f.tr, shell, title: f.title, actions: Vec::new(), back_href: f.back_href, list };
+    let page = listing::ListPage { layout, tr: f.tr, shell, title: f.title, actions: Vec::new(), back_href: f.back_href, notice: None, list };
     listing::page(&page, &headers)
 }
 

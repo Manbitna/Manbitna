@@ -25,7 +25,7 @@ use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::page::{may, translator_for_actor};
 use crate::services::Services;
-use crate::web::list::ApiPrint;
+use crate::web::listing::ApiPrint;
 use crate::web::office::inventory::{PAGE, VIEWS, limited, list_state, print_items, records};
 
 pub fn routes() -> Router<Config> {

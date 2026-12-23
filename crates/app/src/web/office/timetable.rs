@@ -1717,7 +1717,7 @@ async fn publications(auth: Auth, Extension(db): Extension<Db>, Query(query): Qu
     }
     let title = list.label.clone();
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    listing::page(&listing::ListPage { layout, tr, shell, title, actions: Vec::new(), back_href: list_path(&req.actor), list }, &headers)
+    listing::page(&listing::ListPage { layout, tr, shell, title, actions: Vec::new(), back_href: list_path(&req.actor), notice: None, list }, &headers)
 }
 
 async fn print_publications(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {

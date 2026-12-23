@@ -23,7 +23,7 @@ use crate::Config;
 use crate::auth::Auth;
 use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row, RowActions};
 use crate::services::Services;
-use crate::web::{list, listing};
+use crate::web::listing;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
@@ -231,7 +231,7 @@ pub(crate) async fn records(req: &Request<'_>, state: &ListState) -> Result<(Vec
     Ok((items, counts))
 }
 
-async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListState, rooms: &[RoomOption], types: &[String]) -> Result<list::Listing, Problem> {
+async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListState, rooms: &[RoomOption], types: &[String]) -> Result<listing::Listing, Problem> {
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let base = base(&req.actor);
     let (items, counts) = records(req, state).await.map_err(|e| auth.internal(e))?;
@@ -271,25 +271,25 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListSta
         rooms.iter().filter(|r| !r.archived || r.holds_items).map(|r| (r.id.to_string(), room_label(&r.name, r.campus.as_deref(), rooms))),
     );
     let filters = vec![
-        list::filter("room", tr.t("inventory-room"), room_choices),
-        list::filter("type", tr.t("inventory-type"), types.iter().map(|k| (k.clone(), k.clone())).collect()),
+        listing::filter("room", tr.t("inventory-room"), room_choices),
+        listing::filter("type", tr.t("inventory-type"), types.iter().map(|k| (k.clone(), k.clone())).collect()),
     ];
-    let mut kind = list::column(tr, "type", "inventory-type", 18);
+    let mut kind = listing::column(tr, "type", "inventory-type", 18);
     kind.optional = true;
-    let mut room = list::column(tr, "room", "inventory-room", 20);
+    let mut room = listing::column(tr, "room", "inventory-room", 20);
     room.optional = true;
-    let mut note = list::column(tr, "note", "inventory-note", 26);
+    let mut note = listing::column(tr, "note", "inventory-note", 26);
     note.optional = true;
-    let mut condition = list::column(tr, "condition", "inventory-condition", 14);
+    let mut condition = listing::column(tr, "condition", "inventory-condition", 14);
     condition.trail = true;
-    Ok(list::Listing {
+    Ok(listing::Listing {
         id: "inventory",
         title_key: "inventory-title",
         base,
         search: Some(tr.t("inventory-number")),
         views,
         filters,
-        columns: vec![list::column(tr, "number", "inventory-number", 12), kind, room, condition, note],
+        columns: vec![listing::column(tr, "number", "inventory-number", 12), kind, room, condition, note],
         rows,
         paged: None,
         empty: tr.t("inventory-empty"),
@@ -325,7 +325,7 @@ async fn respond(
         title,
         actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("inventory-add"), href: "#add-item".into() }],
         notice,
-        list: list::data_view(list, tr, &fmt, state, &[]),
+        list: listing::view_of(list, tr, &fmt, &state, &[]),
         form_rooms: room_choices(tr, &rooms, None),
         conditions: condition_choices(tr),
         types,
@@ -350,7 +350,7 @@ async fn list(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Quer
         let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
         let types = inventory::kinds(&req.tx).await.map_err(|e| auth.internal(e))?;
         let list = listing(&req, &auth, tr, &state, &rooms, &types).await?;
-        let view = list::data_view(list, tr, &fmt, state, &[]);
+        let view = listing::view_of(list, tr, &fmt, &state, &[]);
         return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: view }, &headers)?));
     }
     respond(&req, &auth, &query, Values::default(), Errors::new(), StatusCode::OK).await
@@ -366,11 +366,11 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Ex
 /// The web's and the API's print of the list; the caller has checked the action.
 pub(crate) async fn print_items(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
     let tr = crate::page::translator_for_actor(&req.actor);
-    let state = list_state(list::posted(form));
+    let state = list_state(listing::posted(form));
     let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
     let types = inventory::kinds(&req.tx).await.map_err(|e| auth.internal(e))?;
     let list = listing(&req, auth, tr, &state, &rooms, &types).await?;
-    list::print(list, req, auth, services, tr, &state, form).await
+    listing::print_listing(list, req, auth, services, tr, &state, form).await
 }
 
 async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {

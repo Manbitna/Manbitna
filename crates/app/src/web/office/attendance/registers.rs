@@ -16,7 +16,7 @@ use crate::ui::Cell;
 use crate::data_view::{Action, DataView, Fragment, ListDef, ListState, Row, RowActions};
 use crate::forms::Form;
 use crate::services::Services;
-use crate::web::list;
+use crate::web::listing;
 use db::context::Actor;
 use domain::attendance::{Mark, RegisterState, Scope};
 use i18n::Translator;
@@ -363,7 +363,7 @@ pub(crate) fn list_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>
     ListState::parse(ListDef { views: &["all", "absent", "late"], filters: &[], sorts: &[], aliases: &[] }, pairs)
 }
 
-fn register_listing(tr: Translator, actor: &Actor, view: &registers::RegisterView, roster: &[OfficePupilRow], state: &ListState) -> list::Listing {
+fn register_listing(tr: Translator, actor: &Actor, view: &registers::RegisterView, roster: &[OfficePupilRow], state: &ListState) -> listing::Listing {
     let session = view.session.id;
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let submitted = view.status == RegisterState::Submitted;
@@ -403,11 +403,11 @@ fn register_listing(tr: Translator, actor: &Actor, view: &registers::RegisterVie
         ("absent", tr.t("register-view-absent"), count("absent")),
         ("late", tr.t("register-view-late"), count("late")),
     ];
-    let mut origin = list::column(tr, "origin", "register-origin-title", 12);
+    let mut origin = listing::column(tr, "origin", "register-origin-title", 12);
     origin.optional = true;
-    let mut note = list::column(tr, "note", "records-correction-note", 18);
+    let mut note = listing::column(tr, "note", "records-correction-note", 18);
     note.optional = true;
-    list::Listing {
+    listing::Listing {
         id: "register",
         title_key: "session-roster-title",
         base: format!("{root}/sessions/{session}/register"),
@@ -415,9 +415,9 @@ fn register_listing(tr: Translator, actor: &Actor, view: &registers::RegisterVie
         views,
         filters: Vec::new(),
         columns: vec![
-            list::column(tr, "name", "records-pupil", 20),
-            list::column(tr, "status", "ui-col-status", 12),
-            list::column(tr, "recorded", "records-recorded-at", 12),
+            listing::column(tr, "name", "records-pupil", 20),
+            listing::column(tr, "status", "ui-col-status", 12),
+            listing::column(tr, "recorded", "records-recorded-at", 12),
             origin,
             note,
         ],
@@ -625,7 +625,7 @@ pub(crate) async fn render_register_page(
 
     let list = matches!(state, "submitted" | "readonly").then(|| {
         let listed = list_state(auth.filters.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-        list::data_view(register_listing(tr, &req.actor, view, &roster, &listed), tr, &fmt, listed, &[])
+        listing::view_of(register_listing(tr, &req.actor, view, &roster, &listed), tr, &fmt, &listed, &[])
     });
     let fragment = headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request");
     let list = match list {
@@ -732,11 +732,11 @@ pub(crate) async fn print_register(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let hist = registers::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
     let roster = office_rows(&req, auth, &view, &hist).await?;
-    let state = list_state(list::posted(form));
+    let state = list_state(listing::posted(form));
     let mut listing = register_listing(tr, &req.actor, &view, &roster, &state);
     let title = format!("{} · {}", view.session.group_label, fmt.date(view.session.session_date));
     listing.views.iter_mut().for_each(|v| v.1 = format!("{title} · {}", v.1));
-    list::print(listing, req, auth, services, tr, &state, form).await
+    listing::print_listing(listing, req, auth, services, tr, &state, form).await
 }
 
 async fn show_pupil(

@@ -29,7 +29,7 @@ use crate::people::{
     validate_person,
 };
 use crate::services::Services;
-use crate::web::list::ApiPrint;
+use crate::web::listing::ApiPrint;
 
 const PAGE_SIZE: i64 = 30;
 

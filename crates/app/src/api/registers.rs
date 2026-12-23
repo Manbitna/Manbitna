@@ -2,7 +2,7 @@
 //! `listMyRegisters`, `getRegister`, `syncRegister`, `correctRegister`, `getRegisterHistory`,
 //! `releaseRegister`, `remindRegisterTeacher`, `listOutstandingRegisters`, `listAwaitingRelease`.
 
-use crate::web::list::ApiPrint;
+use crate::web::listing::ApiPrint;
 use crate::web::office::attendance::registers as office_register;
 use crate::services::Services;
 use std::collections::HashMap;

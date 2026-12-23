@@ -39,7 +39,7 @@ use crate::page::{Shell, display_name};
 use crate::students::{GuardianPage, guardian_directory};
 use crate::data_view::{Action as DvAction, DvColumn, ListDef, ListState, Row as DvRow, RowActions};
 use crate::ui::{Cell, HeaderAction};
-use crate::web::{directory_print, list, no_store, render, see_other};
+use crate::web::{directory_print, listing, no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
     let one = "/s/{slug}/{role}/guardians/{guardian_id}";
@@ -80,7 +80,7 @@ pub(crate) fn unverified(hit: &GuardianHit) -> bool {
     hit.number.as_ref().is_some_and(|n| n.verified_at.is_none())
 }
 
-async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListState, hits: &[GuardianHit], contact: bool) -> list::Listing {
+async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListState, hits: &[GuardianHit], contact: bool) -> listing::Listing {
     let actor = &req.actor;
     let region = actor.school.phone_region.clone();
     let base = school_path(&actor.school.slug, format_args!("/{}/guardians", actor.role.as_str()));
@@ -128,16 +128,16 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
         })
         .collect();
     let mut columns = vec![
-        list::column(tr, "name", "ui-col-name", 26),
-        list::column(tr, "children", "guardians-col-children", 10),
-        list::column(tr, "identity", "guardians-col-identity", 20),
+        listing::column(tr, "name", "ui-col-name", 26),
+        listing::column(tr, "children", "guardians-col-children", 10),
+        listing::column(tr, "identity", "guardians-col-identity", 20),
     ];
     columns[1].column.numeric = true;
     if contact {
-        columns.push(list::column(tr, "number", "guardians-col-number", 20));
-        columns.push(DvColumn { trail: true, ..list::column(tr, "verified", "ui-col-status", 16) });
+        columns.push(listing::column(tr, "number", "guardians-col-number", 20));
+        columns.push(DvColumn { trail: true, ..listing::column(tr, "verified", "ui-col-status", 16) });
     }
-    list::Listing {
+    listing::Listing {
         id: "guardians",
         title_key: "guardians-directory-title",
         base,
@@ -153,7 +153,7 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
 }
 
 /// The state and the list of the caller, or the 403 page.
-async fn load(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, pairs: &[(&str, &str)]) -> Result<(ListState, list::Listing), Problem> {
+async fn load(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, pairs: &[(&str, &str)]) -> Result<(ListState, listing::Listing), Problem> {
     let q = ListState::parse(def(true), pairs.iter().copied()).q;
     let Some((hits, contact)) = every_guardian(req, &q).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::Forbidden));
@@ -175,8 +175,8 @@ async fn index(
     let (state, list) = load(&req, &auth, tr, &query.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect::<Vec<_>>()).await?;
     let (tr, layout, shell) = chrome(&req, &auth, &tr.t("guardians-directory-title")).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let data = list::data_view(list, tr, &fmt, state, &["name"]);
-    list::respond(&headers, tr, layout, shell, Vec::new(), String::new(), None, data)
+    let data = listing::view_of(list, tr, &fmt, &state, &["name"]);
+    listing::respond(&headers, tr, layout, shell, Vec::new(), String::new(), None, data)
 }
 
 async fn print(
@@ -192,8 +192,8 @@ pub(crate) async fn print_form(auth: Auth, db: &Db, services: &crate::services::
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let (state, list) = load(&req, &auth, tr, &list::posted(form).collect::<Vec<_>>()).await?;
-    list::print(list, req, &auth, services, tr, &state, form).await
+    let (state, list) = load(&req, &auth, tr, &listing::posted(form).collect::<Vec<_>>()).await?;
+    listing::print_listing(list, req, &auth, services, tr, &state, form).await
 }
 
 // ---------------------------------------------------------------------------------------------

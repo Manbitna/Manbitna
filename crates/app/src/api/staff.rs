@@ -263,7 +263,7 @@ async fn print_selection(
 ) -> Result<Response, Problem> {
     let directory = query.get("directory").map_or(Some(db::staff::Directory::Teachers), |v| db::staff::Directory::parse(v))
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-    let body: crate::web::list::ApiPrint = read_json(&headers, &body)?;
+    let body: crate::web::listing::ApiPrint = read_json(&headers, &body)?;
     crate::web::office::staff::print_directory(auth, &db, &services, directory, &body.form(&["kind", "on"]), false).await
 }
 

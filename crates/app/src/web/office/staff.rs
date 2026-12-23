@@ -47,7 +47,7 @@ use crate::ui::{Cell, Detail as Fact, HeaderAction};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::data_view::{Action as DvAction, DvColumn, Filter, ListDef, ListState, Row as DvRow, RowActions};
-use crate::web::{directory_print, list, no_store, render, see_other};
+use crate::web::{directory_print, listing, no_store, render, see_other};
 use domain::directories::{STAFF_VIEWS, staff_view};
 
 pub fn routes() -> Router<Config> {
@@ -355,7 +355,7 @@ pub(crate) fn view_of(row: &StaffRow, state: &ListState, today: NaiveDate) -> &'
 }
 
 /// The list of one directory. `every` keeps all views, as the 018 print of released apps does.
-async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Directory, state: &ListState, every: bool) -> db::Result<list::Listing> {
+async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Directory, state: &ListState, every: bool) -> db::Result<listing::Listing> {
     let actor = &req.actor;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let base = directory_path(actor, directory);
@@ -395,20 +395,20 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             DvRow { id: row.id.to_string(), name: view.name, href: view.href, cells, second, actions: RowActions { button: None, items }, day: None, selected: false, ..Default::default() }
         })
         .collect();
-    let mut name = list::column(tr, "name", "ui-col-name", 20);
+    let mut name = listing::column(tr, "name", "ui-col-name", 20);
     name.column.sort = "ascending".into();
     let second = if teachers { "ui-col-group" } else { "ui-col-roles" };
     let columns = vec![
         name,
-        list::column(tr, "kind", "staff-kind-label", 10),
-        list::column(tr, "with", second, 16),
-        DvColumn { optional: true, ..list::column(tr, "period", "ui-col-period", 20) },
-        DvColumn { trail: true, ..list::column(tr, "status", "ui-col-status", 10) },
-        DvColumn { optional: true, ..list::column(tr, "title", "staff-title-label", 10) },
+        listing::column(tr, "kind", "staff-kind-label", 10),
+        listing::column(tr, "with", second, 16),
+        DvColumn { optional: true, ..listing::column(tr, "period", "ui-col-period", 20) },
+        DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 10) },
+        DvColumn { optional: true, ..listing::column(tr, "title", "staff-title-label", 10) },
     ];
-    let kind = list::filter("kind", tr.t("staff-filter-kind"), StaffKind::ALL.iter().map(|k| (k.as_str().to_string(), tr.t(&format!("staff-kind-{}", k.as_str())))).collect());
-    let on = Filter { date: true, ..list::filter("on", tr.t("staff-filter-on"), Vec::new()) };
-    Ok(list::Listing {
+    let kind = listing::filter("kind", tr.t("staff-filter-kind"), StaffKind::ALL.iter().map(|k| (k.as_str().to_string(), tr.t(&format!("staff-kind-{}", k.as_str())))).collect());
+    let on = Filter { date: true, ..listing::filter("on", tr.t("staff-filter-on"), Vec::new()) };
+    Ok(listing::Listing {
         id: directory.as_str(),
         title_key: directory_title(directory),
         base,
@@ -439,14 +439,14 @@ async fn directory(
     let list = listing(&req, tr, directory, &state, false).await.map_err(|e| auth.internal(e))?;
     let base = list.base.clone();
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let data = list::data_view(list, tr, &fmt, state, def().sorts);
+    let data = listing::view_of(list, tr, &fmt, &state, def().sorts);
     let actions = if may(&req.actor, Action::ManageStaff) {
         vec![HeaderAction { icon: "user-plus".into(), label: tr.t(add_label(directory)), href: format!("{base}/new") }]
     } else {
         Vec::new()
     };
     let notice = query.iter().any(|(k, v)| k == "notice" && v == "added").then(|| tr.t("staff-notice-added"));
-    list::respond(&headers, tr, layout, shell, actions, String::new(), notice, data)
+    listing::respond(&headers, tr, layout, shell, actions, String::new(), notice, data)
 }
 
 async fn print(
@@ -465,9 +465,9 @@ pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::servi
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewStaffDirectory)?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let state = state_of(list::posted(form));
+    let state = state_of(listing::posted(form));
     let list = listing(&req, tr, directory, &state, every).await.map_err(|e| auth.internal(e))?;
-    list::print(list, req, &auth, services, tr, &state, form).await
+    listing::print_listing(list, req, &auth, services, tr, &state, form).await
 }
 
 // ---------------------------------------------------------------------------------------------

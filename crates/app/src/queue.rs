@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::web::attendance_ui::private_no_store;
 
 use crate::auth::Auth;
-use crate::data_view::{DataView, DvColumn, Empty, Filter, Fragment, ListState, Row, ViewTab};
+use crate::data_view::{DataView, DvColumn, Filter, Fragment, ListState, Row};
 use crate::forms::Form;
 use crate::http::Problem;
 use crate::layout::Layout;
@@ -19,7 +19,7 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{Column, HeaderAction, Tab};
 use crate::web::directory_print::{self, MAX_ROWS, Table};
-use crate::web::{render};
+use crate::web::{listing, render};
 
 /// The rows of one web page of a list.
 pub(crate) const PAGE: usize = 50;
@@ -107,12 +107,7 @@ pub fn counts(state: &ListState, items: &[Item], views: &[(&'static str, String)
     views.iter().map(|(key, _)| (*key, narrowed(state, items).filter(|item| item.views.contains(key)).count() as i64)).collect()
 }
 
-/// The posted selection: `None` for "everything of this state". An id that cannot be read still means
-/// "a selection", so a forged id selects nothing rather than everything.
-pub fn selection(form: &Form) -> Option<Vec<Uuid>> {
-    let posted = form.all("id");
-    (form.text("all") != "1" && !posted.is_empty()).then(|| posted.iter().take(MAX_ROWS).filter_map(|id| Uuid::parse_str(id).ok()).collect())
-}
+pub(crate) use crate::web::listing::selection;
 
 /// What a bulk action was asked to work on: `Some(None)` for `all=1`, the readable ids otherwise, and
 /// `None` when nothing was chosen. Unlike a print, an action never reads "nothing" as "everything".
@@ -237,45 +232,15 @@ pub fn view_of(
         .then(|| state.with_cursor(&spec.base, &format!("o:{}", offset + rows.len())));
     let mut state = state.clone();
     state.cursor = None;
-    let views = counts
-        .into_iter()
-        .zip(&spec.views)
-        .map(|((key, count), (_, label))| ViewTab { label: label.clone(), count: fmt.digits(&count.to_string()), href: state.with_view(&spec.base, key), selected: key == state.view })
-        .collect();
-    let empty = if state.narrowed() {
-        Empty { title: tr.t("dv-empty-filter"), detail: tr.t("dv-empty-filter-hint"), action_label: tr.t("dv-clear"), action_href: state.cleared(&spec.base) }
-    } else {
-        Empty { title: spec.empty.clone(), ..Empty::default() }
-    };
-    let pairs = state.pairs();
-    let value = |name: &str| pairs.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()).unwrap_or_default();
-    let mut data = DataView {
-        tr,
-        id: spec.id.into(),
-        label: tr.t(spec.title_key),
-        action: spec.base.clone(),
-        href: state.href(&spec.base),
-        sort: value("sort"),
-        view: value("view"),
-        clear_href: state.cleared(&spec.base),
-        search: spec.search_label.clone().map(|label| (label, state.q.clone())),
-        print: format!("{}/print", spec.base),
-        views,
-        filters: filters_of(&state, spec, choices),
-        columns: columns_of(&state, spec, sorts),
-        rows,
-        heading: String::new(),
-        more: Vec::new(),
-        totals: Vec::new(),
-        total: total as i64,
-        total_text: String::new(),
-        count_text: String::new(),
-        next_href,
-        bulk: Vec::new(),
-        empty,
-        failed: false,
-        state: pairs,
-    };
+    let views: Vec<_> = counts.into_iter().zip(&spec.views).map(|((key, count), (_, label))| (key, label.clone(), count as usize)).collect();
+    let mut data = listing::empty_list(tr, spec.id, tr.t(spec.title_key), spec.base.clone(), &state, spec.empty.clone());
+    data.search = spec.search_label.clone().map(|label| (label, state.q.clone()));
+    data.views = listing::views(&state, &spec.base, fmt, &views);
+    data.filters = filters_of(&state, spec, choices);
+    data.columns = columns_of(&state, spec, sorts);
+    data.rows = rows;
+    data.total = total as i64;
+    data.next_href = next_href;
     data.counted(fmt);
     data
 }
@@ -345,7 +310,7 @@ struct Page {
 
 /// The page of a queue, or the list alone for the htmx request of its search and filters.
 pub(crate) async fn respond(req: &db::context::Request<'_>, auth: &Auth, headers: &HeaderMap, list: DataView, title_key: &str, frame: Frame) -> Result<Response, Problem> {
-    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+    if listing::wants_list(headers) {
         return Ok(private_no_store(render(StatusCode::OK, &Fragment { v: list }, headers)?));
     }
     let title = crate::page::translator_for_actor(&req.actor).t(title_key);

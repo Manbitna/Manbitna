@@ -100,7 +100,7 @@ async fn print(
     headers: axum::http::HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
-    let body: crate::web::list::ApiPrint = read_json(&headers, &body)?;
+    let body: crate::web::listing::ApiPrint = read_json(&headers, &body)?;
     crate::web::students::guardians::print_form(auth, &db, &services, &body.form(&[])).await
 }
 

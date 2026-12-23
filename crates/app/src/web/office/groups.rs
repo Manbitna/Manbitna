@@ -38,7 +38,7 @@ use crate::Config;
 use crate::auth::{Auth, Target};
 use crate::data_view::{Fragment, Action as DvAction, DataView, ListDef, ListState, Row, RowActions};
 use crate::services::Services;
-use crate::web::list;
+use crate::web::listing;
 use crate::calendar::Refused;
 use crate::forms::Form;
 use crate::groups::{self, AssignForm, EndForm, EnrolForm, Failed, GroupForm, GroupUpdateForm, LoadError, TransferForm};
@@ -216,7 +216,7 @@ pub(crate) async fn records(req: &Request<'_>, state: &ListState, both: bool) ->
     Ok((rows, counts))
 }
 
-async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListState) -> Result<list::Listing, Problem> {
+async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListState) -> Result<listing::Listing, Problem> {
     let actor = &req.actor;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let (groups, counts) = records(req, state, false).await.map_err(db_problem(auth))?;
@@ -270,25 +270,25 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListSta
     let pairs = |choices: Vec<Choice>| choices.into_iter().map(|c| (c.value, c.label)).collect();
     let years = db::calendar::years::list(&req.tx).await.map_err(db_problem(auth))?;
     let filters = vec![
-        list::filter("programme", tr.t("groups-filter-programme"), pairs(programme_choices(req, auth, tr, false).await?)),
-        list::filter("year", tr.t("groups-field-year"), years.iter().map(|y| (y.id.to_string(), y.label.clone())).collect()),
+        listing::filter("programme", tr.t("groups-filter-programme"), pairs(programme_choices(req, auth, tr, false).await?)),
+        listing::filter("year", tr.t("groups-field-year"), years.iter().map(|y| (y.id.to_string(), y.label.clone())).collect()),
     ];
-    let mut programme = list::column(tr, "programme", "ui-col-programme", 18);
+    let mut programme = listing::column(tr, "programme", "ui-col-programme", 18);
     programme.optional = true;
-    let mut year = list::column(tr, "year", "groups-field-year", 14);
+    let mut year = listing::column(tr, "year", "groups-field-year", 14);
     year.optional = true;
-    let mut size = list::column(tr, "capacity", "ui-col-capacity", 10);
+    let mut size = listing::column(tr, "capacity", "ui-col-capacity", 10);
     size.column.numeric = true;
-    let mut status = list::column(tr, "status", "ui-col-status", 12);
+    let mut status = listing::column(tr, "status", "ui-col-status", 12);
     status.trail = true;
-    Ok(list::Listing {
+    Ok(listing::Listing {
         id: "groups",
         title_key: "groups-title",
         base: groups_path(actor),
         search: Some(tr.t("groups-search-label")),
         views,
         filters,
-        columns: vec![list::column(tr, "name", "ui-col-group", 22), programme, year, list::column(tr, "teacher", "ui-col-teacher", 20), size, status],
+        columns: vec![listing::column(tr, "name", "ui-col-group", 22), programme, year, listing::column(tr, "teacher", "ui-col-teacher", 20), size, status],
         rows,
         paged: None,
         empty: tr.t("sched-empty-groups"),
@@ -304,9 +304,9 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Ex
 /// The web's and the API's print of the list.
 pub(crate) async fn print_groups(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
     let tr = crate::page::translator_for_actor(&req.actor);
-    let state = list_state(list::posted(form));
+    let state = list_state(listing::posted(form));
     let list = listing(&req, auth, tr, &state).await?;
-    list::print(list, req, auth, services, tr, &state, form).await
+    listing::print_listing(list, req, auth, services, tr, &state, form).await
 }
 
 async fn programme_choices(req: &Request<'_>, auth: &Auth, tr: Translator, with_all: bool) -> Result<Vec<Choice>, Problem> {
@@ -380,7 +380,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
         no_actions: if manage { vec![HeaderAction { href: "#new-group".into(), icon: "plus".into(), label: tr.t("groups-add") }] } else { Vec::new() },
         notice: view.notice.clone(),
         problem: view.problem.clone(),
-        list: list::data_view(list, tr, &fmt, state, &["name"]),
+        list: listing::view_of(list, tr, &fmt, &state, &["name"]),
         search_action: groups_path(actor),
         manage,
         create,
@@ -499,7 +499,7 @@ pub(crate) fn roster_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str
 }
 
 /// The rows of the state's view. `d` is loaded for the state's date.
-fn roster_listing(tr: Translator, fmt: &SchoolFormat, actor: &Actor, d: &groups::Detail, state: &ListState) -> list::Listing {
+fn roster_listing(tr: Translator, fmt: &SchoolFormat, actor: &Actor, d: &groups::Detail, state: &ListState) -> listing::Listing {
     let group = d.group.id;
     let manage = may(actor, Action::ManageEnrolments);
     let needle = arabic::normalise(&state.q);
@@ -559,18 +559,18 @@ fn roster_listing(tr: Translator, fmt: &SchoolFormat, actor: &Actor, d: &groups:
     if groups::office(actor) {
         views.push(("ended", tr.t("groups-roster-view-ended"), ended.len() as i64));
     }
-    let mut on = list::filter("on", tr.t("groups-roster-on"), Vec::new());
+    let mut on = listing::filter("on", tr.t("groups-roster-on"), Vec::new());
     on.date = true;
-    let mut details = list::column(tr, "details", "ui-col-details", 30);
+    let mut details = listing::column(tr, "details", "ui-col-details", 30);
     details.optional = true;
-    list::Listing {
+    listing::Listing {
         id: "roster",
         title_key: "groups-roster-title",
         base: group_path(actor, group),
         search: Some(tr.t("groups-roster-search")),
         views,
         filters: vec![on],
-        columns: vec![list::column(tr, "name", "ui-col-name", 30), list::column(tr, "period", "ui-col-period", 30), details],
+        columns: vec![listing::column(tr, "name", "ui-col-name", 30), listing::column(tr, "period", "ui-col-period", 30), details],
         rows,
         paged: None,
         empty: tr.t("sched-empty-roster"),
@@ -581,15 +581,15 @@ fn roster_listing(tr: Translator, fmt: &SchoolFormat, actor: &Actor, d: &groups:
 /// The web's and the API's print of a roster: the group is named on the paper.
 pub(crate) async fn print_roster(req: Request<'_>, auth: &Auth, services: &Services, id: Uuid, form: &Form) -> Result<Response, Problem> {
     let tr = crate::page::translator_for_actor(&req.actor);
-    let asked = roster_state(list::posted(form));
+    let asked = roster_state(listing::posted(form));
     let on = domain::calendar::parse_date(asked.filter("on")).ok();
     let d = groups::load(&req, id, on).await.map_err(|e| load_problem(e, auth))?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let label = d.group.label.clone();
-    let state = roster_state(list::posted(form).filter(|(k, _)| *k != "group").chain([("group", label.as_str())]));
+    let state = roster_state(listing::posted(form).filter(|(k, _)| *k != "group").chain([("group", label.as_str())]));
     let mut list = roster_listing(tr, &fmt, &req.actor, &d, &state);
-    list.filters.push(list::filter("group", tr.t("ui-col-group"), vec![(label.clone(), label.clone())]));
-    list::print(list, req, auth, services, tr, &state, form).await
+    list.filters.push(listing::filter("group", tr.t("ui-col-group"), vec![(label.clone(), label.clone())]));
+    listing::print_listing(list, req, auth, services, tr, &state, form).await
 }
 
 async fn roster_print(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
@@ -656,7 +656,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
         .find(|e| Some(e.id) == end)
         .map(|e| history_view(tr, &fmt, actor, e, d.today, manage_enrolments, typed))
         .filter(|h| h.end.is_some());
-    let roster = list::data_view(roster_listing(tr, &fmt, actor, &d, &state), tr, &fmt, state, &[]);
+    let roster = listing::view_of(roster_listing(tr, &fmt, actor, &d, &state), tr, &fmt, &state, &[]);
 
     // The student picker: a plain GET search, results as the options of the select.
     let add = FormView::new(
@@ -795,7 +795,7 @@ async fn detail(
         let on = domain::calendar::parse_date(state.filter("on")).ok();
         let d = groups::load(&req, id, on).await.map_err(|e| load_problem(e, &auth))?;
         let fmt = SchoolFormat::new(&req.actor.school, tr);
-        let v = list::data_view(roster_listing(tr, &fmt, &req.actor, &d, &state), tr, &fmt, state, &[]);
+        let v = listing::view_of(roster_listing(tr, &fmt, &req.actor, &d, &state), tr, &fmt, &state, &[]);
         return Ok(no_store(render(StatusCode::OK, &Fragment { v }, &headers)?));
     }
     let view = View {

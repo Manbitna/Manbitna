@@ -32,7 +32,7 @@ use crate::api::reply;
 use crate::auth::Auth;
 use crate::data_view::ListState;
 use crate::services::Services;
-use crate::web::list::ApiPrint;
+use crate::web::listing::ApiPrint;
 use crate::web::office::groups as office_groups;
 use crate::web::teacher::groups as teacher_groups;
 use crate::groups::{self, AssignForm, EndForm, EnrolForm, Failed, GroupForm, GroupUpdateForm, LoadError, TransferForm};

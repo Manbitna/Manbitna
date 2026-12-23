@@ -1,6 +1,7 @@
-//! What the short lists of 046 `directories-rest` share: the list built whole from the page's own
-//! read, then cut to a page, or to a selection for its document. A forged or unreachable id matches
-//! no row, so it shows and prints nothing.
+//! The one list helper of the data view (046): columns, views, paging, page, fragment, selection and
+//! print. A list fills a [`DataView`] itself, or says what it holds in a [`Listing`]; `crate::queue`
+//! adds the views, filters and order of a list decided in memory. The rows of the page and of the
+//! document are the same ones, so a forged or unreachable id shows and prints nothing.
 
 use askama::Template;
 use axum::http::{HeaderMap, StatusCode};
@@ -10,7 +11,7 @@ use i18n::Translator;
 use uuid::Uuid;
 
 use crate::auth::Auth;
-use crate::data_view::{DataView, DvColumn, Empty, Fragment, ListState, ViewTab};
+use crate::data_view::{Bulk, DataView, DvColumn, Empty, Filter, Fragment, ListState, Row, ViewTab};
 use crate::forms::Form;
 use crate::http::Problem;
 use crate::layout::Layout;
@@ -117,6 +118,80 @@ pub(crate) fn paged(mut list: DataView, state: &ListState, fmt: &SchoolFormat) -
     list
 }
 
+/// A list that says what it holds, for [`view_of`] and [`print_listing`] to draw.
+pub(crate) struct Listing {
+    /// The list on the page, in the audit entry and in the file name.
+    pub id: &'static str,
+    /// The message of the page's and the document's title.
+    pub title_key: &'static str,
+    /// The list's address.
+    pub base: String,
+    /// The search field's label; `None` for a list without search.
+    pub search: Option<String>,
+    /// `(key, label, count)` of each view the caller has.
+    pub views: Vec<(&'static str, String, i64)>,
+    /// Built with [`filter`]; their values come from the state.
+    pub filters: Vec<Filter>,
+    pub columns: Vec<DvColumn>,
+    pub rows: Vec<Row>,
+    /// Set when `rows` is one page the query already cut, with the size of the whole result.
+    /// Otherwise `rows` is every row of the state.
+    pub paged: Option<i64>,
+    /// What an empty view says when nothing narrows it.
+    pub empty: String,
+    pub bulk: Vec<Bulk>,
+}
+
+/// A filter of choices `(value, label)`.
+pub(crate) fn filter(name: &str, label: String, choices: Vec<(String, String)>) -> Filter {
+    Filter { name: name.into(), label, choices, ..Filter::default() }
+}
+
+/// The state's filters on the list's own, with the address that removes each.
+fn settle(filters: &mut [Filter], state: &ListState, base: &str) {
+    for f in filters {
+        f.value = state.filter(&f.name).to_string();
+        f.remove_href = state.without(base, &f.name);
+    }
+}
+
+/// The data view of a [`Listing`]; `sorts` are the columns with a sort link.
+pub(crate) fn view_of(list: Listing, tr: Translator, fmt: &SchoolFormat, state: &ListState, sorts: &[&str]) -> DataView {
+    let Listing { id, title_key, base, search, views: tabs, mut filters, columns, rows, paged: known, empty, bulk } = list;
+    settle(&mut filters, state, &base);
+    let mut data = empty_list(tr, id, tr.t(title_key), base.clone(), state, empty);
+    if !state.q.is_empty() {
+        data.empty.title = tr.t_args("students-empty-query", &i18n::Args::new().str("q", state.q.clone()));
+        data.empty.detail = tr.t("students-empty-hint");
+    }
+    data.search = search.map(|label| (label, state.q.clone()));
+    let tabs: Vec<_> = tabs.into_iter().map(|(key, label, count)| (key, label, count as usize)).collect();
+    data.views = views(state, &base, fmt, &tabs);
+    data.columns = columns.into_iter().map(|c| if sorts.contains(&c.key.as_str()) { sortable(c, state, &base) } else { c }).collect();
+    data.filters = filters;
+    data.rows = rows;
+    data.bulk = bulk;
+    let Some(total) = known else { return paged(data, state, fmt) };
+    let end = state.offset() as usize + data.rows.len();
+    data.next_href = (end < total as usize && !data.rows.is_empty()).then(|| state.with_cursor(&base, &format!("o:{end}")));
+    data.total = total;
+    data.counted(fmt);
+    data
+}
+
+/// Prints the selected rows of a [`Listing`], or every row of its state.
+pub(crate) async fn print_listing(list: Listing, req: Request<'_>, auth: &Auth, services: &Services, tr: Translator, state: &ListState, form: &Form) -> Result<Response, Problem> {
+    let (id, title_key) = (list.id, list.title_key);
+    let Listing { base, views: tabs, mut filters, columns, rows, .. } = list;
+    settle(&mut filters, state, &base);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let tabs: Vec<_> = tabs.into_iter().map(|(key, label, count)| (key, label, count as usize)).collect();
+    let mut data = empty_list(tr, id, tr.t(title_key), base.clone(), state, String::new());
+    data.views = views(state, &base, &fmt, &tabs);
+    (data.filters, data.columns, data.rows) = (filters, columns, rows);
+    print_rows(req, auth, services, data, state, id, title_key, form).await
+}
+
 /// The document of a list holding the rows to print: the columns on screen, their cells as shown.
 pub(crate) fn printed(list: &DataView, state: &ListState, fmt: &SchoolFormat, kind: &'static str, title_key: &'static str, total: Vec<String>, selected: bool) -> directory_print::Table {
     let cells = |rows: &[crate::data_view::Row]| -> Vec<Vec<String>> {
@@ -152,6 +227,11 @@ pub(crate) fn printed(list: &DataView, state: &ListState, fmt: &SchoolFormat, ki
         selected,
         truncated: count > directory_print::MAX_ROWS,
     }
+}
+
+/// The state a print form posted.
+pub(crate) fn posted(form: &Form) -> impl Iterator<Item = (&str, &str)> {
+    form.pairs().filter(|(k, _)| *k != "cursor")
 }
 
 pub(crate) async fn print(req: Request<'_>, auth: &Auth, services: &Services, table: directory_print::Table) -> Result<Response, Problem> {
@@ -204,6 +284,8 @@ pub(crate) struct ListPage {
     pub title: String,
     pub actions: Vec<HeaderAction>,
     pub back_href: String,
+    /// What the last action did.
+    pub notice: Option<String>,
     pub list: DataView,
 }
 
@@ -248,6 +330,54 @@ pub(crate) fn fragment(list: DataView, headers: &HeaderMap) -> Result<Response, 
     Ok(no_store(render(StatusCode::OK, &Fragment { v: list }, headers)?))
 }
 
+/// The page around a data view, or the view alone for an htmx request of its search and filters.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn respond(headers: &HeaderMap, tr: Translator, layout: Layout, shell: Shell, actions: Vec<HeaderAction>, back_href: String, notice: Option<String>, list: DataView) -> Result<Response, Problem> {
+    if wants_list(headers) {
+        return fragment(list, headers);
+    }
+    let title = list.label.clone();
+    page(&ListPage { layout, tr, shell, title, actions, back_href, notice, list }, headers)
+}
+
 pub(crate) fn page(page: &ListPage, headers: &HeaderMap) -> Result<Response, Problem> {
     Ok(no_store(render(StatusCode::OK, page, headers)?))
+}
+
+/// The JSON body of an API print (openapi `ListPrint`): the state of the list and the selection.
+#[derive(Debug, Default, serde::Deserialize)]
+pub(crate) struct ApiPrint {
+    pub view: Option<String>,
+    pub q: Option<String>,
+    pub sort: Option<String>,
+    #[serde(default)]
+    pub filters: std::collections::HashMap<String, String>,
+    #[serde(default)]
+    pub ids: Vec<uuid::Uuid>,
+    #[serde(default)]
+    pub all: bool,
+}
+
+impl ApiPrint {
+    /// The same fields as the web's print form, with only the list's own filter names.
+    pub fn form(&self, filters: &[&str]) -> Form {
+        let mut out = form_urlencoded::Serializer::new(String::new());
+        for (name, value) in [("view", &self.view), ("q", &self.q), ("sort", &self.sort)] {
+            if let Some(value) = value {
+                out.append_pair(name, value);
+            }
+        }
+        for name in filters {
+            if let Some(value) = self.filters.get(*name) {
+                out.append_pair(name, value);
+            }
+        }
+        for id in &self.ids {
+            out.append_pair("id", &id.to_string());
+        }
+        if self.all {
+            out.append_pair("all", "1");
+        }
+        Form::parse(out.finish().as_bytes())
+    }
 }

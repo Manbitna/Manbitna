@@ -31,7 +31,7 @@ use crate::Config;
 use crate::auth::Auth;
 use crate::data_view::{DataView, ListDef, ListState, Row, RowActions, Action as DvAction};
 use crate::ui::Cell;
-use crate::web::list;
+use crate::web::listing;
 use crate::web::directory_print;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
@@ -814,14 +814,14 @@ fn list_state(state: &State_) -> ListState {
     )
 }
 
-fn view(list: list::Listing, tr: Translator, actor: &Actor, state: &State_) -> DataView {
+fn view(list: listing::Listing, tr: Translator, actor: &Actor, state: &State_) -> DataView {
     let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
-    list::data_view(list, tr, &fmt, list_state(state), &[])
+    listing::view_of(list, tr, &fmt, &list_state(state), &[])
 }
 
 /// The list's rows: one page from `page`, or (`None`, for the print) every result up to the print's
 /// limit. The same rows, so a selected id the list does not hold prints nothing.
-async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_, page: Option<i64>) -> Result<list::Listing, Problem> {
+async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_, page: Option<i64>) -> Result<listing::Listing, Problem> {
     let actor = &req.actor;
     // A role filter looks across audiences unless one was asked for.
     let audience = state.show.unwrap_or(if state.role.is_some() { Audience::All } else { Audience::Staff });
@@ -829,7 +829,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
         q: Some(state.q.clone()).filter(|q| !q.trim().is_empty()),
         audience,
         role: state.role,
-        limit: if page.is_some() { list::PAGE as i64 } else { directory_print::MAX_ROWS as i64 + 1 },
+        limit: if page.is_some() { listing::PAGE as i64 } else { directory_print::MAX_ROWS as i64 + 1 },
         offset: page.unwrap_or(0),
         filter: state.filter,
         ..PeopleQuery::default()
@@ -852,20 +852,20 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
         .map(|(key, filter)| (key, tr.t(&format!("people-view-{key}")), count(filter)))
         .collect();
     let choices = |list: Vec<(&str, String)>| list.into_iter().map(|(v, l)| (v.to_string(), l)).collect();
-    let mut show = list::filter(
+    let mut show = listing::filter(
         "show",
         tr.t("people-filter-label"),
         choices(Audience::ALL.iter().filter(|a| **a != Audience::Staff).map(|a| (a.as_str(), tr.t(&format!("people-filter-{}", a.as_str())))).collect()),
     );
     show.any = tr.t("people-filter-staff");
-    let role = list::filter("role", tr.t("invite-role-label"), choices(Role::ALL.iter().map(|r| (r.as_str(), tr.t(r.message_key()))).collect()));
-    let mut email = list::column(tr, "email", "ui-col-email", 22);
+    let role = listing::filter("role", tr.t("invite-role-label"), choices(Role::ALL.iter().map(|r| (r.as_str(), tr.t(r.message_key()))).collect()));
+    let mut email = listing::column(tr, "email", "ui-col-email", 22);
     email.optional = true;
-    let mut address = list::column(tr, "address", "field-form-of-address", 12);
+    let mut address = listing::column(tr, "address", "field-form-of-address", 12);
     address.optional = true;
-    let mut access = list::column(tr, "access", "erg-person-access", 18);
+    let mut access = listing::column(tr, "access", "erg-person-access", 18);
     access.trail = true;
-    Ok(list::Listing {
+    Ok(listing::Listing {
         id: "people",
         title_key: "people-title",
         base: people_path(actor),
@@ -873,8 +873,8 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
         views,
         filters: vec![show, role],
         columns: vec![
-            list::column(tr, "name", "people-col-name", 24),
-            list::column(tr, "relation", "erg-person-relation", 18),
+            listing::column(tr, "name", "people-col-name", 24),
+            listing::column(tr, "relation", "erg-person-relation", 18),
             email,
             address,
             access,
@@ -948,7 +948,7 @@ pub(crate) async fn print_people(req: Request<'_>, auth: &Auth, services: &Servi
     let tr = translator_for_actor(&req.actor);
     let state = listed(|name| form.get(name));
     let list = listing(&req, auth, tr, &state, None).await?;
-    list::print(list, req, auth, services, tr, &list_state(&state), form).await
+    listing::print_listing(list, req, auth, services, tr, &list_state(&state), form).await
 }
 
 // ---------------------------------------------------------------------------------------------

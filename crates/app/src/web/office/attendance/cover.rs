@@ -575,7 +575,7 @@ pub(crate) async fn history(
     }
     let title = list.label.clone();
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    listing::page(&listing::ListPage { layout, tr, shell, title, actions: Vec::new(), back_href: cover_root(&req.actor), list }, &headers)
+    listing::page(&listing::ListPage { layout, tr, shell, title, actions: Vec::new(), back_href: cover_root(&req.actor), notice: None, list }, &headers)
 }
 
 async fn history_print(
