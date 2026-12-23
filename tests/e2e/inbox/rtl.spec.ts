@@ -9,7 +9,7 @@ test('Arabic compose isolates mixed-direction text and preserves keyboard order'
   await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   const page = await context.newPage();
   await page.goto('/s/sidr/director/inbox/drafts');
-  await page.locator('form[action$="/drafts"] button').click();
+  await page.locator('form[action$="/drafts"] button[data-variant="primary"]').click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   const body = page.getByLabel('نص الإعلان');
   const audience = page.locator('#inbox-audience');
