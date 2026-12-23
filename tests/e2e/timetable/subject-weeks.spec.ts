@@ -132,7 +132,10 @@ test('the office switches a group week to a draft and back', async ({ browser, b
       await expect(page.locator('.page-sub', { hasText: 'مسودة' })).toHaveCount(0);
 
       // To the draft: the header names it, Sunday is empty and Wednesday holds the one class.
-      await page.getByTestId('version-switch').getByRole('link', { name: label }).click();
+      // A tab that does not fit a phone is under «المزيد» (046 FR-007).
+      const draft = page.getByTestId('version-switch').getByRole('link', { name: label });
+      if (!(await draft.isVisible())) await page.getByTestId('version-switch').locator('.tab-more summary').click();
+      await draft.click();
       await expect(page).toHaveURL(/version=/);
       await expectWeek(page);
       await expect(page.locator('.page-sub')).toContainText(label);
@@ -140,7 +143,9 @@ test('the office switches a group week to a draft and back', async ({ browser, b
       await expect(wednesday).toHaveCount(1);
 
       // And back to the timetable in force, on the same week.
-      await page.getByTestId('version-switch').getByRole('link', { name: 'الجدول المعتمد' }).click();
+      const inForce = page.getByTestId('version-switch').getByRole('link', { name: 'الجدول المعتمد' });
+      if (!(await inForce.isVisible())) await page.getByTestId('version-switch').locator('.tab-more summary').click();
+      await inForce.click();
       await expect(page).not.toHaveURL(/version=/);
       await expect(page.locator('.page-sub', { hasText: 'مسودة' })).toHaveCount(0);
       await expect(sunday).not.toHaveCount(0);
