@@ -72,7 +72,9 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator, state: &ListState, n
     let today = school_today(&req.actor, now);
     let (from, to) = window(state, today);
     // shortcut: the 200 oldest of one period; a school with more needs paging in SQL.
-    let overdue = registers::overdue(&req.tx, from, to, Uuid::parse_str(state.filter("group")).ok(), None, now, 200, 0).await?.items;
+    let page = registers::overdue(&req.tx, from, to, Uuid::parse_str(state.filter("group")).ok(), None, now, 200, 0).await?;
+    let cut = usize::try_from(page.overdue_total).is_ok_and(|total| total > page.items.len());
+    let overdue = page.items;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let here = state.href(&format!("{root}/registers/outstanding"));
@@ -106,6 +108,7 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator, state: &ListState, n
                 ..Action::default()
             });
             Item {
+                cut: false,
                 id,
                 views,
                 filters: vec![
@@ -139,6 +142,8 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator, state: &ListState, n
             }
         })
         .collect();
+    let mut items: Vec<Item> = items;
+    crate::queue::mark_cut(&mut items, cut);
     Ok((items, overdue))
 }
 

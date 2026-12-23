@@ -135,9 +135,9 @@ async fn page(
     }
     let base = format!("{}/duplicates", base_path(actor));
     // shortcut: counts up to the reader's 100 pairs; a school with more needs a count query.
-    let total = lifecycle::duplicates(req, None, Some(100)).await.map_err(|e| auth.internal(e))?.map_or(0, |(p, _)| p.items.len());
+    let (total, cut) = lifecycle::duplicates(req, None, Some(100)).await.map_err(|e| auth.internal(e))?.map_or((0, false), |(p, _)| (p.items.len(), p.next.is_some()));
     let digits = |n: usize| arabic::digits::localise_digits(&n.to_string(), tr.digits);
-    let count_text = tr.t_args("dv-count", &Args::new().str("loaded", digits(pairs.len())).str("total", digits(total)));
+    let count_text = tr.t_args("dv-count", &Args::new().str("loaded", digits(pairs.len())).str("total", digits(total) + if cut { "+" } else { "" }));
     Ok(DuplicatesPage {
         layout,
         tr,

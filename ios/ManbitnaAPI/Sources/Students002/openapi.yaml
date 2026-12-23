@@ -2086,6 +2086,7 @@ components:
         total:
           type: integer
           description: Pairs waiting for review, counted up to 100 (046)
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
         items:
           type: array
           items:

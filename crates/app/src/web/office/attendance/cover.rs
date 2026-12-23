@@ -210,6 +210,7 @@ pub(crate) fn session_item(s: &db::absences::AffectedSession, tr: Translator, fm
     };
     let options = format!("{root}/sessions/{}", s.session_id);
     Item {
+        cut: false,
         id: s.session_id,
         views: vec![if decided { "decided" } else { "todecide" }],
         filters: vec![("date", date.to_string(), fmt.date(date)), ("teacher", s.absent_staff_id.to_string(), s.absent_staff_name.clone())],

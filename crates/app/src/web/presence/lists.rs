@@ -53,6 +53,7 @@ fn item(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, s: &Summary, now:
     let date = s.request.sent_at.with_timezone(&super::tz(&req.actor)).date_naive();
     let (name, guardian, since) = (s.request.student_name.clone(), text("firstGuardian"), text("sinceLabel"));
     Item {
+        cut: false,
         id: s.request.id,
         views,
         filters: vec![("date", date.to_string(), fmt.date(date))],
@@ -76,7 +77,10 @@ fn item(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, s: &Summary, now:
 /// Every open and past request, with the class of a group request as a filter.
 pub(crate) async fn list_load(req: &Request<'_>, tr: Translator, now: DateTime<Utc>) -> Result<(Vec<Item>, Vec<Summary>), Refusal> {
     let mut rows = presence::list(req, true).await?;
+    // shortcut: the reader stops at 200 open and 200 past; exactly 200 also reads as "200+".
+    let open = rows.len();
     rows.extend(presence::list(req, false).await?);
+    let cut = open >= 200 || rows.len() - open >= 200;
     let groups: Vec<Uuid> = rows.iter().filter_map(|s| s.request.group_id).collect();
     let classes: HashMap<Uuid, (Uuid, String)> = presence::group_classes(req, &groups).await?.into_iter().map(|(g, class, label)| (g, (class, label))).collect();
     let fmt = SchoolFormat::new(&req.actor.school, tr);
@@ -95,6 +99,8 @@ pub(crate) async fn list_load(req: &Request<'_>, tr: Translator, now: DateTime<U
             item
         })
         .collect();
+    let mut items: Vec<Item> = items;
+    crate::queue::mark_cut(&mut items, cut);
     Ok((items, rows))
 }
 

@@ -338,7 +338,7 @@ pub(crate) fn spec(tr: Translator, base: String) -> Spec {
 pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, state: &ListState, now: chrono::DateTime<chrono::Utc>) -> db::Result<(Vec<Item>, Vec<AbsenceRow>)> {
     let day = |name: &str| NaiveDate::parse_from_str(state.filter(name), "%Y-%m-%d").ok();
     // shortcut: the newest 200 of the period; a school with more narrows the dates.
-    let (raw, _) = absences::list(&req.tx, &ListFilter { from: day("from"), to: day("to"), limit: 200, ..Default::default() }).await?;
+    let (raw, cut) = absences::list(&req.tx, &ListFilter { from: day("from"), to: day("to"), limit: 200, ..Default::default() }).await?;
     let base = base_for(&req.actor);
     let tz = &req.actor.school.timezone;
     let items = raw
@@ -360,6 +360,7 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, state: 
             let ends = format_school_datetime(a.ends_at, tz);
             let href = format!("{base}/{}", a.id);
             Item {
+                cut: false,
                 id: a.id,
                 views: vec![view],
                 filters: vec![("teacher", a.staff_id.to_string(), a.staff_name.clone())],
@@ -380,6 +381,8 @@ pub(crate) async fn load(req: &db::context::Request<'_>, tr: Translator, state: 
             }
         })
         .collect();
+    let mut items: Vec<Item> = items;
+    crate::queue::mark_cut(&mut items, cut);
     Ok((items, raw))
 }
 

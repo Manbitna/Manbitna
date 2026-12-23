@@ -33,7 +33,9 @@ fn excerpt(tr: Translator, d: &Draft) -> String {
 /// The caller's drafts, never anyone else's (the query is scoped to the membership).
 pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> Result<(Vec<Item>, Vec<Draft>), Refusal> {
     // shortcut: the first 200 drafts of one sender; more needs paging in SQL.
-    let drafts = inbox::list_drafts(req, None, 200).await?;
+    let mut drafts = inbox::list_drafts(req, None, 201).await?;
+    let cut = drafts.len() > 200;
+    drafts.truncate(200);
     let classes: Vec<(Uuid, String)> = match inbox::options(req, false, None, 200).await? {
         AudienceOptions::Groups(rows) => rows.into_iter().map(|r| (r.id, r.label)).collect(),
         _ => Vec::new(),
@@ -51,6 +53,7 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> Result<(Vec<Item>
             let text = excerpt(tr, d);
             let href = format!("{prefix}/drafts/{}", d.id);
             Item {
+                cut: false,
                 id: d.id,
                 views: Vec::new(),
                 filters: groups.iter().map(|(id, label)| ("group", id.to_string(), label.clone())).collect(),
@@ -68,6 +71,8 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> Result<(Vec<Item>
             }
         })
         .collect();
+    let mut items: Vec<Item> = items;
+    crate::queue::mark_cut(&mut items, cut);
     Ok((items, drafts))
 }
 

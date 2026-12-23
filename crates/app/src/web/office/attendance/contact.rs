@@ -122,8 +122,8 @@ pub(crate) fn absent_spec(tr: Translator, base: String) -> Spec {
 pub(crate) async fn absent_load(req: &Request<'_>, tr: Translator, state: &ListState, today: NaiveDate) -> db::Result<(Vec<Item>, Vec<contact::AbsentPupilItem>)> {
     let date = NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").unwrap_or(today);
     let stored = db::attendance_settings::get(&req.tx).await?;
-    // shortcut: the first 200 of a day; a school with more needs paging in SQL.
-    let (raw, _) = contact::absent_pupils(&req.tx, date, None, 200, 0).await?;
+    // shortcut: the first 200 of a day, shown as "200+"; a school with more needs paging in SQL.
+    let (raw, cut) = contact::absent_pupils(&req.tx, date, None, 200, 0).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let items = raw
@@ -139,6 +139,7 @@ pub(crate) async fn absent_load(req: &Request<'_>, tr: Translator, state: &ListS
             // The call opens where the call is, and remembers the day (015 FR-027).
             let call = format!("{root}/students/{}/contact?date={date}", i.student_id);
             Item {
+                cut: false,
                 id: i.mark_id,
                 views: vec![if i.attempts == 0 { "tocall" } else { "called" }, "all"],
                 filters: vec![("date", date.to_string(), fmt.date(date)), ("group", i.group_id.to_string(), i.group_label.clone())],
@@ -161,6 +162,8 @@ pub(crate) async fn absent_load(req: &Request<'_>, tr: Translator, state: &ListS
             }
         })
         .collect();
+    let mut items: Vec<Item> = items;
+    crate::queue::mark_cut(&mut items, cut);
     Ok((items, raw))
 }
 

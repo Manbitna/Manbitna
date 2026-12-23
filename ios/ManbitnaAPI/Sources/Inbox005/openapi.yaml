@@ -660,6 +660,7 @@ components:
         views: {"type":"array","items":{"type":"object"}}
         filters: {"type":"array","items":{"type":"object"}}
         total: {"type":"integer"}
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
         next_cursor: {"type":["string","null"]}
     DraftRow:
       type: "object"

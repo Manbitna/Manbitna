@@ -67,6 +67,7 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<I
                 .join(" · ");
             let register = format!("{root}/sessions/{id}/register");
             Item {
+                cut: false,
                 id,
                 views: Vec::new(),
                 filters: vec![("group", i.session.group_id.to_string(), i.session.group_label.clone()), ("date", i.session.session_date.to_string(), date.clone())],

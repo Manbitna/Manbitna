@@ -108,13 +108,24 @@ pub(crate) fn spec(tr: Translator, director: bool, base: String) -> Spec {
 pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<Item>, Vec<Suggestion>)> {
     let director = may(&req.actor, Action::ReviewSuggestions);
     // shortcut: the first 200 of each; more needs paging in SQL.
+    let mut cut = false;
     let list = match director {
         true => {
-            let mut all = suggestions::queue(&req.tx, false, 200, 0).await?;
-            all.extend(suggestions::queue(&req.tx, true, 200, 0).await?);
+            let mut all = suggestions::queue(&req.tx, false, 201, 0).await?;
+            cut = all.len() > 200;
+            all.truncate(200);
+            let mut answered = suggestions::queue(&req.tx, true, 201, 0).await?;
+            cut |= answered.len() > 200;
+            answered.truncate(200);
+            all.extend(answered);
             all
         }
-        false => suggestions::mine(req, 200, 0).await?,
+        false => {
+            let mut all = suggestions::mine(req, 201, 0).await?;
+            cut = all.len() > 200;
+            all.truncate(200);
+            all
+        }
     };
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let base = base(req);
@@ -132,6 +143,7 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<I
                 cells.insert(1, Cell::plain(sender.clone()));
             }
             Item {
+                cut: false,
                 id: s.id,
                 views: vec!["all", if answered { "answered" } else { "open" }],
                 filters: Vec::new(),
@@ -149,6 +161,8 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<I
             }
         })
         .collect();
+    let mut items: Vec<Item> = items;
+    crate::queue::mark_cut(&mut items, cut);
     Ok((items, list))
 }
 

@@ -149,3 +149,4 @@ components:
         nextCursor: { type: string }
         views: { type: array, items: { type: object, required: [key, count], properties: { key: { type: string }, count: { type: integer } } } }
         total: { type: integer }
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}

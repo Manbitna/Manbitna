@@ -459,6 +459,7 @@ paths:
                       type: object
                   total:
                     type: integer
+                  truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
                   next_cursor:
                     type: [string, 'null']
         '401':
@@ -725,6 +726,7 @@ paths:
                       type: object
                   total:
                     type: integer
+                  truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
                   next_cursor:
                     type: [string, 'null']
         '401':
@@ -2295,6 +2297,7 @@ components:
         total:
           type: integer
           description: Results of the view, search and filters (046).
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
         filters:
           type: array
           description: The choices of the filters (046).
@@ -2459,6 +2462,7 @@ components:
         total:
           type: integer
           description: Results of the view, search and filters (046).
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
         filters:
           type: array
           items:
@@ -2550,6 +2554,7 @@ components:
         total:
           type: integer
           description: Results of the view, search and filters (046).
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
         filters:
           type: array
           items:
@@ -2706,6 +2711,7 @@ components:
         total:
           type: integer
           description: Results of the view, search and filters (046).
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
         filters:
           type: array
           items:

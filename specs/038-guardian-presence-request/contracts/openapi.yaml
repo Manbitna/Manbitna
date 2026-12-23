@@ -490,6 +490,7 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/TrackingRow'}}
         views: {type: array, items: {$ref: '#/components/schemas/ListView'}}
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
         filters: {type: array, items: {type: object}}
         total: {type: integer}
         next_cursor: {type: [string, 'null']}

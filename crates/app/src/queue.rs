@@ -39,6 +39,17 @@ pub struct Item {
     /// An amount in minor units, for a list with a total.
     pub amount: i64,
     pub row: Row,
+    /// The query behind the list stopped at its row limit: no number counted from these rows is the whole.
+    pub cut: bool,
+}
+
+/// Marks the rows of a query that stopped at its limit.
+pub fn mark_cut(items: &mut [Item], cut: bool) {
+    items.iter_mut().for_each(|item| item.cut = cut);
+}
+
+fn is_cut(items: &[Item]) -> bool {
+    items.iter().any(|item| item.cut)
 }
 
 /// What a list looks like, whatever its rows.
@@ -165,7 +176,13 @@ pub fn data_view(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, sp
     let offset = usize::try_from(state.offset()).unwrap_or(0).min(all.len());
     let page = all.iter().skip(offset).take(PAGE).copied().collect();
     let paged = Paged { offset, total: all.len(), counts: counts(state, items, &spec.views) };
-    view_of(tr, fmt, state, spec, sorts, page, paged, items)
+    let mut data = view_of(tr, fmt, state, spec, sorts, page, paged, items);
+    if is_cut(items) {
+        data.total_text.push('+');
+        data.count_text = tr.t_args("dv-count", &i18n::Args::new().str("loaded", fmt.digits(&data.rows.len().to_string())).str("total", data.total_text.clone()));
+        data.views.iter_mut().for_each(|view| view.count.push('+'));
+    }
+    data
 }
 
 /// What a list paged in SQL knows about the rows it does not hand over.
@@ -231,7 +248,7 @@ pub(crate) fn table(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState,
     let mut rows = chosen(state, items, ids);
     let truncated = rows.len() > MAX_ROWS;
     rows.truncate(MAX_ROWS);
-    table_of(tr, fmt, state, spec, rows, truncated, ids.is_some(), items)
+    table_of(tr, fmt, state, spec, rows, truncated || is_cut(items), ids.is_some(), items)
 }
 
 /// The printed document of rows already chosen; `truncated` says the list is cut.
@@ -330,6 +347,7 @@ pub fn answer_of(spec: &Spec, page: Vec<serde_json::Value>, next: Option<String>
         "views": views_json(counts),
         "filters": filters_json(choices, &names),
         "total": total,
+        "truncated": is_cut(choices),
         "next_cursor": next,
     })
 }
