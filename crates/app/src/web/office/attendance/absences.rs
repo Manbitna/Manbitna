@@ -582,6 +582,11 @@ pub(crate) fn affected_items(req: &db::context::Request<'_>, tr: Translator, row
         .map(|s| {
             let mut item = crate::web::office::attendance::cover::session_item(s, tr, &fmt, &root, s.session_date, row.status == AbsenceStatus::Confirmed);
             item.filters.clear();
+            // Nothing is decided, and no cover page is offered, before the absence is confirmed.
+            if row.status != AbsenceStatus::Confirmed {
+                item.row.href.clear();
+                item.row.actions.items.clear();
+            }
             let when = format!("{} \u{2066}{}\u{2069}", fmt.date(s.session_date), fmt.digits(&format!("{}–{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M"))));
             let substitute = s.decision.as_ref().and_then(|d| d.substitute_name.clone());
             item.row.cells[2] = Cell::plain(substitute.clone().unwrap_or_else(|| tr.t("ui-empty-cell")));
@@ -628,7 +633,8 @@ async fn render_detail(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let state = ListState::parse(AFFECTED, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let list = queue::data_view(tr, &fmt, &state, &affected_spec(tr, format!("{}/{}", base_for(&req.actor), row.id)), &AFFECTED_SORTS, &affected_items(req, tr, row));
-    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+    // Only the list's own reload takes the list alone: a refused confirmation answers with the page.
+    if status == StatusCode::OK && headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return Ok(private_no_store(render(status, &crate::data_view::Fragment { v: list }, headers)?));
     }
     let title = tr.t("absence-detail-title");

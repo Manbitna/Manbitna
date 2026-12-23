@@ -146,6 +146,8 @@ pub(crate) async fn absent_load(req: &Request<'_>, tr: Translator, state: &ListS
                 sort: vec![("name", i.student_name.clone()), ("group", i.group_label.clone())],
                 amount: 0,
                 row: DvRow {
+                    // The call page's back arrow returns here.
+                    anchor: format!("pupil-{}", i.student_id),
                     name: i.student_name.clone(),
                     href: profile,
                     cells: vec![Cell::plain(i.student_name.clone()), Cell::plain(i.group_label.clone()), Cell::chip(i.mark.clone(), mark), Cell::plain(followup.clone())],

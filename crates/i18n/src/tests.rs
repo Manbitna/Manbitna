@@ -269,7 +269,7 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("first", "3")
         .str("second", "3")
         // 046 data view
-        .str("loaded", "3")
+        .str("sent", "3") .str("loaded", "3")
         .str("total", "3")
         // 040 behaviour notes
         .str("term", "3")
