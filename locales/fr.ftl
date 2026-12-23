@@ -4970,3 +4970,7 @@ guardians-col-children = Enfants
 guardians-col-identity = Identité
 guardians-col-number = Téléphone
 guardians-action-verify = Vérifier le numéro
+people-view-all = Tous
+people-view-without-email = Sans e-mail
+people-view-address-unset = Civilité non définie
+people-view-invited = Invités

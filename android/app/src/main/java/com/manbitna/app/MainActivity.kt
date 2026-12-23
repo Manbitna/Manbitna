@@ -937,6 +937,7 @@ private fun SignedInSchool(
                                     modifier,
                                     monthNames = context.settings.monthNames,
                                     weekendDays = context.settings.weekendDays,
+                                    print = clients.directories::list,
                                 )
                             }
                             SchoolPage.MembershipManage -> LoadForRoute(route, {

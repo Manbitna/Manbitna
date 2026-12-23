@@ -1,5 +1,7 @@
 package com.manbitna.app.admin.people
 
+import com.manbitna.app.home.DataList
+import com.manbitna.app.home.DataPage
 import com.manbitna.api.Invitation
 import com.manbitna.api.InvitationCreate
 import com.manbitna.api.ManbitnaApi
@@ -10,9 +12,6 @@ import com.manbitna.app.ui.FailureKind
 import com.manbitna.app.ui.classifyFailure
 import com.manbitna.app.ui.failureTitle
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,10 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class PeopleUiState(
-    val query: String = "",
-    val people: List<Person> = emptyList(),
     val recentInvitations: List<Invitation> = emptyList(),
-    val loading: Boolean = false,
     val noticeCode: String? = null,
     /** The school's own localized sentence for a refusal the person can fix; never exception text. */
     val errorTitle: String? = null,
@@ -31,6 +27,10 @@ data class PeopleUiState(
     val failure: FailureKind? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
 )
+
+/** The `show` of a list's query: staff, unless a role or another audience is asked for. */
+internal fun Map<String, String>.withAudience(): Map<String, String> =
+    if ("show" in this || "role" in this) this else this + ("show" to "staff")
 
 /**
  * View-model for people and invitation administration (feature 001 T050, T062; FR-006, FR-007, FR-025).
@@ -42,22 +42,21 @@ class PeopleViewModel(
 ) {
     private val _state = MutableStateFlow(PeopleUiState())
     val state: StateFlow<PeopleUiState> = _state.asStateFlow()
-    private var searchJob: Job? = null
 
-    fun load(q: String = _state.value.query) {
-        _state.update { it.copy(query = q, loading = true, errorTitle = null, failure = null, fieldErrors = emptyMap()) }
-        searchJob?.cancel()
-        searchJob = scope.launch {
-            if (q.isNotBlank()) delay(300)
-            runCatching { api.people(membershipId, q = q.takeIf { it.isNotBlank() }) }
-                .onSuccess { page -> _state.update { if (it.query == q) it.copy(loading = false, people = page.items) else it } }
-                .onFailure { error -> if (error is CancellationException) throw error else if (_state.value.query == q) handleError(error) }
-        }
+    /** The list on the data view (046). The staff is the unfiltered audience; a role looks across all. */
+    val data = DataList<Person> { query, cursor ->
+        val asked = query.withAudience().let { if (cursor == null) it else it + ("cursor" to cursor) }
+        val page = api.peopleList(membershipId, asked)
+        DataPage(page.items, page.nextCursor, page.views.map { it.key to it.count }, page.total ?: page.items.size)
+    }
+
+    fun load() {
+        scope.launch { data.load() }
     }
 
     fun createPerson(nameAr: String, nameLatin: String, email: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching {
                 api.createPerson(
                     membershipId,
@@ -78,7 +77,7 @@ class PeopleViewModel(
 
     fun updateEmail(personId: String, email: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching { api.updatePersonEmail(membershipId, personId, email.trim().takeIf { it.isNotEmpty() }) }
                 .onSuccess {
                     _state.update { it.copy(noticeCode = "saved") }
@@ -90,7 +89,7 @@ class PeopleViewModel(
 
     fun invite(personId: String, role: String, grants: List<String>, startsOn: String?, endsOn: String?, photo: String? = null) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching {
                 api.createInvitation(
                     membershipId,
@@ -120,12 +119,11 @@ class PeopleViewModel(
 
     fun revokeInvitation(invitationId: String, reason: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null) }
+            _state.update { it.copy(errorTitle = null, failure = null, noticeCode = null) }
             runCatching { api.revokeInvitation(membershipId, invitationId, reason.trim()) }
                 .onSuccess { updated ->
                     _state.update {
                         it.copy(
-                            loading = false,
                             noticeCode = "invite_revoked",
                             recentInvitations = it.recentInvitations.map { r ->
                                 if (r.invitationId == updated.invitationId) updated else r
@@ -140,12 +138,11 @@ class PeopleViewModel(
 
     fun resendInvitation(invitationId: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null) }
+            _state.update { it.copy(errorTitle = null, failure = null, noticeCode = null) }
             runCatching { api.resendInvitation(membershipId, invitationId) }
                 .onSuccess { replacement ->
                     _state.update {
                         it.copy(
-                            loading = false,
                             noticeCode = "invite_resent",
                             recentInvitations = listOf(replacement) +
                                 it.recentInvitations.filterNot { r -> r.invitationId == invitationId },
@@ -162,7 +159,6 @@ class PeopleViewModel(
         val sentence = failureTitle(err)
         _state.update {
             it.copy(
-                loading = false,
                 errorTitle = sentence,
                 failure = if (sentence == null) classifyFailure(err) else null,
                 fieldErrors = problem?.errors ?: emptyMap(),

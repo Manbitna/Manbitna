@@ -1430,8 +1430,8 @@ pub const TOOLS: &[ToolDef] = &[
         "admin_people_list",
         "/admin/people",
         [],
-        ["q", "role", "status"],
-        "List school people, active/invited/ended memberships, and pending invitations."
+        ["q", "view", "show", "role", "status", "cursor"],
+        "List school people, active/invited/ended memberships, and pending invitations. `view`: all, without-email, address-unset or invited, with a count of each; `show`: staff, guardians, students or all."
     ),
     write_tool!(
         "admin_person_create",

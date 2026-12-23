@@ -102,6 +102,9 @@ enum Admin {
 
 protocol AdminService: Sendable {
     func people(query: String?, cursor: String?) async throws(APIError) -> Admin.PeoplePage
+    /// The people of the data view (046): `view`, `q`, `show`, `role`.
+    func peopleList(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Admin.Person>
+    func printPeople(_ state: MbDataViewState) async throws(APIError) -> Data
     func createPerson(nameAr: String?, nameLatin: String?, email: String?) async throws(APIError) -> Admin.Person
     func setEmail(personId: String, email: String?) async throws(APIError) -> Admin.Person
     func invite(_ request: Admin.InvitationRequest) async throws(APIError) -> Admin.Invitation
@@ -149,6 +152,14 @@ private extension Admin.Invitation {
     }
 }
 
+extension AdminService {
+    func peopleList(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Admin.Person> {
+        let page = try await people(query: query["q"], cursor: cursor)
+        return MbDataPage(items: page.items, nextCursor: page.nextCursor, total: page.items.count)
+    }
+    func printPeople(_ state: MbDataViewState) async throws(APIError) -> Data { Data() }
+}
+
 struct LiveAdminService: AdminService {
     let client: Workspace001.Client
     let membershipId: String
@@ -159,6 +170,36 @@ struct LiveAdminService: AdminService {
         try await API.run {
             let page = try await client.listPeople(path: path, query: .init(q: query, cursor: cursor)).ok.body.json
             return Admin.PeoplePage(items: page.items.map(Admin.Person.init), nextCursor: page.nextCursor)
+        }
+    }
+
+    func peopleList(_ q: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Admin.Person> {
+        try await API.run {
+            let page = try await client.listPeople(
+                path: path,
+                query: .init(
+                    q: q["q"], role: q["role"].flatMap { .init(rawValue: $0) }, show: q["show"].flatMap { .init(rawValue: $0) },
+                    cursor: cursor, view: q["view"].flatMap { .init(rawValue: $0) }
+                )
+            ).ok.body.json
+            return MbDataPage(
+                items: page.items.map(Admin.Person.init), nextCursor: page.nextCursor,
+                views: (page.views ?? []).map { ($0.key, $0.count) }, total: page.total ?? page.items.count
+            )
+        }
+    }
+
+    func printPeople(_ state: MbDataViewState) async throws(APIError) -> Data {
+        // The school's list opens on the staff; the API's default is everyone.
+        var filters = state.filters
+        if filters["show"] == nil && filters["role"] == nil { filters["show"] = "staff" }
+        let body = Wire.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = try await client.printPeople(path: .init(membershipId: membershipId), body: .json(body)).ok.body.pdf
+            return try await Data(collecting: pdf, upTo: 16 << 20)
         }
     }
 

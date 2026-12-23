@@ -5094,3 +5094,7 @@ guardians-col-children = الأبناء
 guardians-col-identity = الهوية
 guardians-col-number = الهاتف
 guardians-action-verify = تأكيد الرقم
+people-view-all = الجميع
+people-view-without-email = بلا بريد
+people-view-address-unset = بلا صيغة مخاطبة
+people-view-invited = مدعوّون

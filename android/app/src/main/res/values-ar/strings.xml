@@ -4557,4 +4557,8 @@
     <string name="guardians_col_identity">الهوية</string>
     <string name="guardians_col_number">الهاتف</string>
     <string name="guardians_action_verify">تأكيد الرقم</string>
+    <string name="people_view_all">الجميع</string>
+    <string name="people_view_without_email">بلا بريد</string>
+    <string name="people_view_address_unset">بلا صيغة مخاطبة</string>
+    <string name="people_view_invited">مدعوّون</string>
 </resources>

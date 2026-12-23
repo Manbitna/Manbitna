@@ -4449,4 +4449,8 @@
     <string name="guardians_col_identity">Identity</string>
     <string name="guardians_col_number">Phone</string>
     <string name="guardians_action_verify">Verify the number</string>
+    <string name="people_view_all">Everyone</string>
+    <string name="people_view_without_email">No email</string>
+    <string name="people_view_address_unset">Form of address unset</string>
+    <string name="people_view_invited">Invited</string>
 </resources>
