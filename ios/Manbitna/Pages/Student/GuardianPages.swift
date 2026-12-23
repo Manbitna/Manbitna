@@ -44,7 +44,8 @@ struct GuardianListPage: View {
         let phone = hasContactVisibility ? guardian.phoneDisplay.flatMap { $0.isEmpty ? nil : $0 } : nil
         let numberUnverified = phone != nil && guardian.phoneVerified != true
         var parts = [digits.format(l10n.t("guardians-children-count", guardian.childrenCount ?? 0))]
-        if let phone { parts.append(studentIsolate(phone)) }
+        // The number first: a long line is cut at its end.
+        if let phone { parts.insert(studentIsolate(phone), at: 0) }
         var menu: [MbDataAction] = []
         if let phone {
             menu.append(MbDataAction(label: l10n.t("students-action-call"), icon: "phone") {

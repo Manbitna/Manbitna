@@ -58,9 +58,10 @@ fun GuardianListScreen(
         MbDataRow(
             id = g.guardianId,
             title = g.displayName,
+            // The number first: a long line is cut at its end.
             second = listOfNotNull(
-                pluralStringResource(R.plurals.guardians_children_count, g.childrenCount, g.childrenCount),
                 phone?.let { "\u2066$it\u2069" },
+                pluralStringResource(R.plurals.guardians_children_count, g.childrenCount, g.childrenCount),
             ).joinToString(" · "),
             chip = when {
                 numberUnverified -> MbDataChip(MbStatusKind.Late, unverifiedNumber)
