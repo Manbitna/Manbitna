@@ -137,6 +137,8 @@ private struct ShellContent: View {
     /// The office bar stays everywhere except a dated register, which has its own progress footer.
     private var hasBottomBar: Bool {
         let page = navigation.current.route.page
+        // Phone search is a surface of its own, without the app's bars (044 FR-002).
+        guard page != .Search else { return false }
         return isOffice ? page != .Register && page != .Correction : hasBottomBarRole && shellPages.contains(page)
     }
 
@@ -177,6 +179,7 @@ private struct ShellContent: View {
                             .toolbarBackground(isOffice ? theme.colors.raised : theme.colors.bg, for: .navigationBar)
                             .toolbarBackground(.visible, for: .navigationBar)
                             .toolbar { officeTitle(entry.route) }
+                            .toolbar(entry.route.page == .Search ? .hidden : .automatic, for: .navigationBar)
                     }
             }
             .accessibilityHidden(gateBlocksShell)
@@ -184,6 +187,7 @@ private struct ShellContent: View {
             if hasBottomBar { bottomBar.accessibilityHidden(gateBlocksShell) }
         }
         .background(theme.colors.bg)
+        .task { await resumeSpotlight() }
         // The app bar's green runs up under the status bar on the office Home, as a full-width bar would.
         .background(alignment: .top) {
             if isOffice || isFamily, navigation.path.isEmpty {
@@ -397,6 +401,22 @@ private struct ShellContent: View {
     private func open(_ route: SchoolRoute) {
         guard access.allows(route.page) else { return }
         navigation = navigation.push(route)
+    }
+
+    /// Opens the Spotlight row chosen under another role, now that this shell is that role's (044 FR-023).
+    private func resumeSpotlight() async {
+        guard let handoff = app.spotlightHandoff, handoff.membershipId == app.context?.membershipId else { return }
+        await CoverCoordinatorCheck.verify(app: app)
+        guard let now = app.access else { return }
+        // A note form opens over search, which takes the handoff itself.
+        if handoff.target.screen == "behaviour_compose" {
+            open(SchoolRoute(.Search))
+            return
+        }
+        app.spotlightHandoff = nil
+        if let route = spotlightRoute(handoff.target, role: now.role), now.allows(route.page) {
+            navigation = navigation.push(route)
+        }
     }
 
     /// Bottom bar destinations are the top of the stack above Home: Home is the root itself.

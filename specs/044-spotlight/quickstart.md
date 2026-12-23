@@ -31,3 +31,17 @@ In the demo school, on web, Android and iPhone:
    form records nothing.
 4. Director types «رسالة لأولياء الثالثة»: all third-year groups, then each. Leaving the composer
    without saving leaves no draft.
+
+## 2026-12-23: phone surface and combined roles
+
+Needs a fictional person who is both teacher and guardian in one demo school (add to the demo seed if
+none exists) and a second school where the same account has a role.
+
+1. Access suite: `cargo test -p access-tests --test access -- spotlight::`. With `roles=all`, every row
+   is one a single role already returns; nothing from the second school; `as` of another account or
+   school is `404`; without `roles=all` the answer is unchanged.
+2. Phone: open search, type the child's name in the teacher role. The parent row is labelled; choosing it
+   switches role, then opens.
+3. iPhone and Android: 20 cycles of open, type, drag, tap. The keyboard never reopens by itself and the
+   field never leaves the screen (SC-008).
+4. Close with ×, Back, pull-down and empty-space tap; the previous page and scroll return.

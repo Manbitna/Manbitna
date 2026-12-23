@@ -2,11 +2,45 @@ package com.manbitna.app.home
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbType
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -143,12 +177,28 @@ internal fun spotlightStale(validUntil: String?, now: Instant = Instant.now()): 
     validUntil?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }?.let { !now.isBefore(it) } ?: false
 
 /** What is being looked at: typed words, a task waiting for its target, or one record's tasks. */
-private data class Step(val q: String = "", val task: String? = null, val record: String? = null, val all: Boolean = false)
+private data class Step(val q: String = "", val task: String? = null, val record: String? = null, val all: Boolean = false, val acting: String? = null)
+
+/** A row of another role, opened once the app has switched to it (FR-023). */
+internal data class SpotlightHandoff(val membershipId: String, val target: Target)
+
+/** The screen a row's target opens for [role], if the role may open it. */
+internal fun spotlightOpen(target: Target, role: String, allows: (SchoolPage) -> Boolean): SchoolRoute? =
+    pageRoute(target, role)?.takeIf { allows(it.page) }
+
+/** Up to three of the best hit's own actions, drawn under it (FR-011). */
+internal fun quickActions(best: SpotlightRow?, rows: List<SpotlightRow>): List<SpotlightRow> {
+    val subject = best?.takeIf { it.task == null }?.subject ?: return emptyList()
+    return rows.filter { it.id != best.id && it.task != null && it.subject == subject && it.membershipId == best.membershipId }.take(3)
+}
+
+private val PULL_TO_CLOSE = 90.dp
 
 /**
  * Spotlight (044): one field over records, tasks and pages. The server matches, ranks and checks access;
  * a row only opens a page or a form, it never saves or sends (FR-014).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchScreen(
     office: OfficeApi,
@@ -158,6 +208,11 @@ internal fun SearchScreen(
     modifier: Modifier = Modifier,
     behaviour: BehaviourNotesApi? = null,
     timezone: String? = null,
+    onClose: () -> Unit = {},
+    onOpenAs: (SpotlightHandoff) -> Unit = {},
+    /** The note form a switch of role was made for. */
+    resume: Target? = null,
+    onResumed: () -> Unit = {},
 ) {
     val space = LocalMbSpacing.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -170,7 +225,10 @@ internal fun SearchScreen(
     var loading by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<ComposePupil?>(null) }
     var stale by remember { mutableStateOf(false) }
-    val step = Step(query.trim(), task, record, all)
+    var acting by rememberSaveable { mutableStateOf<String?>(null) }
+    // The task or record chosen, shown as a removable choice by the field (FR-011).
+    var choice by rememberSaveable { mutableStateOf<String?>(null) }
+    val step = Step(query.trim(), task, record, all, acting)
     // Opening search is explicit, so the field takes the keyboard (FR-002).
     val field = remember { FocusRequester() }
     LaunchedEffect(Unit) { field.requestFocus() }
@@ -179,7 +237,7 @@ internal fun SearchScreen(
         if (step.q.isNotEmpty()) delay(if (step.q.length >= MIN_CHARS) RECORD_DEBOUNCE_MS else TASK_DEBOUNCE_MS)
         loading = true
         try {
-            val answer = office.spotlight(step.q, step.task, step.record, step.all)
+            val answer = office.spotlight(step.q, step.task, step.record, step.all, step.acting)
             currentCoroutineContext().ensureActive()
             kept = step to answer
             failure = null
@@ -192,19 +250,44 @@ internal fun SearchScreen(
         loading = false
     }
 
-    // Back unwinds one step at a time: all results, the record or task chosen, then the words (FR-002).
-    BackHandler(all || task != null || record != null || query.isNotEmpty()) {
+    // Back and × unwind one step at a time: all results, the record or task chosen, then the words (FR-002).
+    fun unwind() {
         when {
             all -> all = false
-            task != null -> task = null
-            record != null -> record = null
-            else -> query = ""
+            task != null || record != null -> {
+                if (task != null) task = null else record = null
+                choice = null
+                acting = null
+            }
+            query.isNotEmpty() -> query = ""
+            else -> onClose()
         }
+    }
+    BackHandler(all || task != null || record != null || query.isNotEmpty()) { unwind() }
+
+    fun compose(target: Target, name: String): Boolean {
+        val id = target.id
+        if (target.screen != "behaviour_compose" || behaviour == null || id == null) return false
+        note = ComposePupil(id, name)
+        return true
+    }
+    LaunchedEffect(resume) {
+        if (resume != null && compose(resume, "")) onResumed()
+    }
+
+    fun browse(row: SpotlightRow) {
+        record = row.record
+        choice = row.title
+        acting = row.membershipId
+        task = null
+        query = ""
     }
 
     fun choose(row: SpotlightRow) {
         if (row.needs != null) {
             task = row.task
+            choice = row.title
+            acting = row.membershipId
             query = ""
             return
         }
@@ -214,74 +297,132 @@ internal fun SearchScreen(
             attempt++
             return
         }
-        val id = target.id
-        if (target.screen == "behaviour_compose" && behaviour != null && id != null) {
-            note = ComposePupil(id, row.subtitle.orEmpty().substringBefore(" · "))
-            return
-        }
-        pageRoute(target, role)?.takeIf { allows(it.page) }?.let(onOpen)
+        row.membershipId?.let { return onOpenAs(SpotlightHandoff(it, target)) }
+        if (compose(target, row.subtitle.orEmpty().substringBefore(" · "))) return
+        spotlightOpen(target, role, allows)?.let(onOpen)
     }
 
-    Column(modifier.fillMaxSize()) {
-        MbSearchField(
-            query = query,
-            onQueryChange = { query = it; all = false },
-            label = stringResource(R.string.spotlight_placeholder),
-            modifier = Modifier.focusRequester(field).padding(horizontal = space.s4, vertical = space.s2),
-            loading = loading,
-            clearLabel = stringResource(R.string.spotlight_clear),
-            showsLabel = false,
-        )
+    val focus = LocalFocusManager.current
+    var fieldFocused by remember { mutableStateOf(false) }
+    val currentFocused by rememberUpdatedState(fieldFocused)
+    val threshold = with(LocalDensity.current) { PULL_TO_CLOSE.toPx() }
+    // A drag puts the keyboard away once; with it already away, a pull down at the top closes (FR-002, FR-003).
+    val drag = remember(focus) {
+        object : NestedScrollConnection {
+            var mayClose = false
+            var pulled = 0f
+            var started = false
+
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && !started) {
+                    started = true
+                    mayClose = !currentFocused
+                    pulled = 0f
+                    focus.clearFocus()
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0) pulled += available.y
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (mayClose && pulled > threshold) onClose()
+                started = false
+                return Velocity.Zero
+            }
+        }
+    }
+
+    Column(modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         // While the next answer loads the last one stays; a settled screen never shows an older one (FR-004).
         val answer = kept?.takeIf { it.first == step || loading }?.second
-        if (stale) MbBanner(MbBannerKind.Info, stringResource(R.string.spotlight_stale), Modifier.padding(horizontal = space.s4))
-        // Recognised values stay visible above the rows, also when a problem withholds them (FR-009).
-        answer?.parts?.takeIf { it.isNotEmpty() && failure == null }?.let { parts ->
-            SpotlightParts(parts, onQuery = { query = it; all = false }, Modifier.padding(horizontal = space.s4, vertical = space.s2))
-        }
-        when {
-            failure != null -> MbBanner(
-                kind = MbBannerKind.Error,
-                text = failureText(failure!!),
-                modifier = Modifier.padding(space.s4),
-                actionLabel = stringResource(R.string.spotlight_retry),
-                onAction = { failure = null; attempt++ },
-            )
-            answer == null -> MbSkeleton(rows = 3, modifier = Modifier.padding(space.s4))
-            answer.rows.isEmpty() -> Column {
-                // A part's problem already says what is missing; "no results" would contradict it.
-                if (answer.parts.none { it.problem != null }) MbEmptyState(stringResource(R.string.spotlight_none), Modifier.padding(space.s4))
-                answer.suggestion?.let {
-                    MbListRow(primary = "${stringResource(R.string.spotlight_did_you_mean)} $it", onClick = { query = it })
-                }
+        // A tap on empty space closes; rows and buttons keep their own taps (FR-002).
+        Column(Modifier.weight(1f).fillMaxWidth().nestedScroll(drag).pointerInput(Unit) { detectTapGestures { onClose() } }) {
+            if (stale) MbBanner(MbBannerKind.Info, stringResource(R.string.spotlight_stale), Modifier.padding(horizontal = space.s4))
+            // Recognised values stay visible above the rows, also when a problem withholds them (FR-009).
+            answer?.parts?.takeIf { it.isNotEmpty() && failure == null }?.let { parts ->
+                SpotlightParts(parts, onQuery = { query = it; all = false }, Modifier.padding(horizontal = space.s4, vertical = space.s2))
             }
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                itemsIndexed(answer.rows, key = { _, row -> row.id }) { i, row ->
-                    if (i == 0 && task == null && record == null) {
-                        if (step.q.isEmpty()) MbSectionHeader(stringResource(R.string.spotlight_suggested))
-                        else if (row.best) MbSectionHeader(stringResource(R.string.spotlight_best))
+            when {
+                failure != null -> MbBanner(
+                    kind = MbBannerKind.Error,
+                    text = failureText(failure!!),
+                    modifier = Modifier.padding(space.s4),
+                    actionLabel = stringResource(R.string.spotlight_retry),
+                    onAction = { failure = null; attempt++ },
+                )
+                answer == null -> MbSkeleton(rows = 3, modifier = Modifier.padding(space.s4))
+                answer.rows.isEmpty() -> Column {
+                    // A part's problem already says what is missing; "no results" would contradict it.
+                    if (answer.parts.none { it.problem != null }) MbEmptyState(stringResource(R.string.spotlight_none), Modifier.padding(space.s4))
+                    answer.suggestion?.let {
+                        MbListRow(primary = "${stringResource(R.string.spotlight_did_you_mean)} $it", onClick = { query = it })
                     }
-                    if (i == 1 && answer.rows[0].best) MbSectionHeader(stringResource(R.string.spotlight_more))
-                    MbListRow(
-                        primary = row.title,
-                        secondary = row.subtitle,
-                        icon = rowIcon(row.icon),
-                        trailing = row.record?.let { key ->
-                            {
-                                IconButton(onClick = { record = key; query = ""; task = null }) {
-                                    Icon(
-                                        painterResource(R.drawable.ic_chevron_right),
-                                        contentDescription = "${stringResource(R.string.spotlight_browse)}: ${row.title}",
-                                    )
+                }
+                else -> {
+                    val first = task == null && record == null
+                    val idle = first && step.q.isEmpty()
+                    val best = answer.rows.first().takeIf { first && it.best }
+                    val quick = quickActions(best, answer.rows)
+                    val tiles = if (idle) answer.rows.take(4) else emptyList()
+                    val listed = answer.rows.drop(tiles.size).filter { row -> row.id != best?.id && quick.none { it.id == row.id } }
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        if (idle) {
+                            item { MbSectionHeader(stringResource(R.string.spotlight_suggested)) }
+                            items(tiles.chunked(2)) { pair ->
+                                Row(
+                                    Modifier.padding(horizontal = space.s4, vertical = space.s1).height(IntrinsicSize.Max),
+                                    horizontalArrangement = Arrangement.spacedBy(space.s2),
+                                ) {
+                                    pair.forEach { row -> Tile(row, Modifier.weight(1f).fillMaxHeight()) { choose(row) } }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
-                        },
-                        onClick = { choose(row) },
-                    )
+                        }
+                        if (best != null) {
+                            item { MbSectionHeader(stringResource(R.string.spotlight_best)) }
+                            item { Line(best, onClick = { choose(best) }, onBrowse = { browse(best) }.takeIf { quick.isEmpty() && best.record != null }) }
+                            if (quick.isNotEmpty()) item {
+                                FlowRow(Modifier.padding(horizontal = space.s4), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                                    quick.forEach { row ->
+                                        MbButton(row.title, onClick = { choose(row) }, variant = MbButtonVariant.Secondary, icon = rowIcon(row.icon))
+                                    }
+                                    if (best.record != null) {
+                                        MbButton(stringResource(R.string.nav_more), onClick = { browse(best) }, variant = MbButtonVariant.Quiet)
+                                    }
+                                }
+                            }
+                            if (listed.isNotEmpty()) item { MbSectionHeader(stringResource(R.string.spotlight_more)) }
+                        }
+                        items(listed, key = { it.id }) { row ->
+                            Line(row, onClick = { choose(row) }, onBrowse = { browse(row) }.takeIf { row.record != null })
+                        }
+                        if (!all && answer.total > answer.rows.size) {
+                            item { MbListRow(primary = stringResource(R.string.spotlight_all), chevron = true, onClick = { all = true }) }
+                        }
+                    }
                 }
-                if (!all && answer.total > answer.rows.size) {
-                    item { MbListRow(primary = stringResource(R.string.spotlight_all), chevron = true, onClick = { all = true }) }
-                }
+            }
+        }
+        // Under the results, so it sits above the keyboard; outside the list, so scrolling never takes it away.
+        choice?.takeIf { task != null || record != null }?.let {
+            MbButton("$it ×", onClick = { unwind() }, variant = MbButtonVariant.Secondary, modifier = Modifier.padding(horizontal = space.s4))
+        }
+        Row(Modifier.padding(horizontal = space.s4, vertical = space.s2), verticalAlignment = Alignment.CenterVertically) {
+            MbSearchField(
+                query = query,
+                onQueryChange = { query = it; all = false },
+                label = stringResource(R.string.spotlight_placeholder),
+                modifier = Modifier.weight(1f).focusRequester(field).onFocusChanged { fieldFocused = it.hasFocus },
+                loading = loading,
+                clearLabel = stringResource(R.string.spotlight_clear),
+                showsLabel = false,
+            )
+            IconButton(onClick = { unwind() }) {
+                Icon(painterResource(R.drawable.ic_x), contentDescription = stringResource(R.string.spotlight_close))
             }
         }
     }
@@ -297,5 +438,42 @@ internal fun SearchScreen(
                 timezone = timezone,
             )
         }
+    }
+}
+
+/** A row's detail, then the role it belongs to when it is not the active one (FR-023). */
+private fun detail(row: SpotlightRow): String? = listOfNotNull(row.subtitle, row.roleLabel).joinToString(" · ").ifEmpty { null }
+
+@Composable
+private fun Line(row: SpotlightRow, onClick: () -> Unit, onBrowse: (() -> Unit)?) {
+    MbListRow(
+        primary = row.title,
+        secondary = detail(row),
+        icon = rowIcon(row.icon),
+        trailing = onBrowse?.let { browse ->
+            {
+                IconButton(onClick = browse) {
+                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = "${stringResource(R.string.spotlight_browse)}: ${row.title}")
+                }
+            }
+        },
+        onClick = onClick,
+    )
+}
+
+/** One of the first four idle entries (FR-011). */
+@Composable
+private fun Tile(row: SpotlightRow, modifier: Modifier, onClick: () -> Unit) {
+    val space = LocalMbSpacing.current
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val shape = RoundedCornerShape(space.radiusControl)
+    Column(
+        modifier.clip(shape).background(colors.raised).border(space.hair, colors.stone, shape).clickable(onClick = onClick).padding(space.s3),
+        verticalArrangement = Arrangement.spacedBy(space.s2),
+    ) {
+        Icon(painterResource(rowIcon(row.icon)), contentDescription = null, tint = colors.mainText)
+        Text(row.title, style = type.body, color = colors.fg)
+        detail(row)?.let { Text(it, style = type.caption, color = colors.fg2, maxLines = 2) }
     }
 }

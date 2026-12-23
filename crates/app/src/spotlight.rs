@@ -16,6 +16,7 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Datelike, Duration, NaiveDate, TimeZone, Utc};
 use db::context::Request;
+use db::tokio_postgres::Client;
 use db::timetable::reads::SessionView;
 use domain::inbox::GroupRecipients;
 use domain::spotlight::{self as engine, Input, Kind, Record, Task, Tier};
@@ -48,6 +49,11 @@ pub struct Params {
     /// The pupil open in the client (context).
     pub student: Option<Uuid>,
     pub all: bool,
+    /// `roles=all`: every role of the person in this school (FR-023). Only clients that switch role
+    /// before opening a row send it.
+    pub all_roles: bool,
+    /// `as=`: a chooser or a record's tasks under that one role.
+    pub acting: Option<String>,
 }
 
 impl Params {
@@ -65,6 +71,8 @@ impl Params {
             record: text("record"),
             student: text("student").and_then(|v| Uuid::parse_str(&v).ok()),
             all: query.get("all").is_some_and(|v| v == "true" || v == "1"),
+            all_roles: query.get("roles").is_some_and(|v| v == "all"),
+            acting: text("as"),
         }
     }
 }
@@ -95,6 +103,15 @@ pub struct Row {
     /// chooser keeps (a date, an amount, recipients).
     pub task: Option<String>,
     pub target: Option<Target>,
+    /// How well it matched, which orders the rows of several roles.
+    pub tier: Tier,
+    /// `kind:uuid` of the record the row is or acts on (FR-011).
+    pub subject: Option<String>,
+    /// Set when the row belongs to another role than the request's: switch to it before opening.
+    pub membership_id: Option<Uuid>,
+    pub role_label: Option<String>,
+    /// The child a family row is about, for `role_label`.
+    pub child: Option<String>,
 }
 
 /// A replacement query offered for a part (stage 2, FR-009).
@@ -858,6 +875,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     let mut rows: Vec<Row> = Vec::new();
     let mut notices_done = false;
     for r in &ranked {
+        let added = rows.len();
         let record = r.record.map(|i| &found[i]);
         let detail = record.map(|f| {
             let groups = classes.get(&f.id).map(|c| c.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>().join("، ")).unwrap_or_default();
@@ -884,6 +902,11 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                     record: browsable.then_some(key),
                     needs: None,
                     task: None,
+                    tier: Tier::Idle,
+                    subject: None,
+                    membership_id: None,
+                    role_label: None,
+                    child: None,
                     target: Some(Target { screen: f.screen, id: Some(f.id), query: Vec::new(), web_path: format!("{root}/{}", f.path) }),
                 });
             }
@@ -900,6 +923,11 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                     record: None,
                     needs: None,
                     task: None,
+                    tier: Tier::Idle,
+                    subject: None,
+                    membership_id: None,
+                    role_label: None,
+                    child: None,
                     target: Some(Target { screen: "page", id: None, query: vec![("page", p.id.clone())], web_path: p.href.clone() }),
                 });
             }
@@ -917,6 +945,11 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                     needs: None,
                     task: Some(task.to_string()),
                     target: Some(target),
+                    tier: Tier::Idle,
+                    subject: None,
+                    membership_id: None,
+                    role_label: None,
+                    child: None,
                 };
                 match (d.key, record) {
                     // A pupil's attendance on a typed date: one row per eligible lesson of theirs that day
@@ -1123,10 +1156,21 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
                                 _ => d.key.to_string(),
                             }),
                             target,
+                            tier: Tier::Idle,
+                            subject: None,
+                            membership_id: None,
+                            role_label: None,
+                            child: None,
                         });
                     }
                 }
             }
+        }
+        let subject = record.map(|f| format!("{}:{}", kind_word(f.kind), f.id));
+        for row in &mut rows[added..] {
+            row.tier = r.tier;
+            row.subject = subject.clone();
+            row.child = record.filter(|f| actor.role == Role::Guardian && f.kind == Kind::Student).map(|f| f.name.clone());
         }
     }
     // An expansion may meet a row listed on its own (the guardians' tab, an absence): once.
@@ -1137,6 +1181,138 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     }
     let total = rows.len() + hidden;
     Ok(Answer { rows, total, suggestion, parts, valid_until })
+}
+
+/// The answer under one other membership, or `None` when it is not usable (ended, idle too long).
+async fn run_as(client: &mut Client, token_hash: &[u8], membership: Uuid, request_id: Uuid, params: &Params, now: DateTime<Utc>) -> db::Result<Option<(Answer, Role, Translator)>> {
+    let Some(req) = db::context::begin_request(client, token_hash, membership, request_id).await? else {
+        return Ok(None);
+    };
+    let answer = run(&req, params, now).await?;
+    let (role, tr) = (req.actor.role, crate::page::translator_for_actor(&req.actor));
+    req.commit().await?;
+    Ok(Some((answer, role, tr)))
+}
+
+/// Says which role a row of `answer` belongs to, and for a family row, which child.
+fn label(answer: &mut Answer, membership: Uuid, role: Role, tr: Translator) {
+    let name = tr.t(&format!("role-{}", role.as_str().replace('_', "-")));
+    for row in &mut answer.rows {
+        row.membership_id = Some(membership);
+        row.role_label = Some(match &row.child {
+            Some(child) => format!("{name} · {child}"),
+            None => name.clone(),
+        });
+    }
+}
+
+/// The memberships of the signed-in account in `school`, without `active` (FR-023). The school comes
+/// from the request's own context, never from the client.
+async fn other_roles(req: &Request<'_>, token_hash: &[u8]) -> db::Result<Vec<Uuid>> {
+    let memberships = db::context::my_memberships(&req.tx, token_hash).await?;
+    Ok(memberships.iter().filter(|m| m.school_id == Some(req.actor.school_id)).filter_map(|m| m.membership_id).filter(|id| *id != req.actor.membership_id).collect())
+}
+
+/// [`run`], under every role the client asked for (FR-023): each membership of this school in its own
+/// transaction and context, so that no role's grant widens another's, then one merged list. `None` when
+/// `as` names a membership that is not the person's own in this school. Commits `req`.
+pub async fn run_roles(client_req: Request<'_>, token_hash: &[u8], params: &Params, now: DateTime<Utc>) -> db::Result<Pending> {
+    let others = if params.all_roles || params.acting.is_some() { other_roles(&client_req, token_hash).await? } else { Vec::new() };
+    let acting = match params.acting.as_deref() {
+        None => None,
+        Some(id) => match Uuid::parse_str(id) {
+            Ok(id) if id == client_req.actor.membership_id => None,
+            Ok(id) if others.contains(&id) => Some(id),
+            _ => {
+                client_req.commit().await?;
+                return Ok(Pending::unknown());
+            }
+        },
+    };
+    let single = params.acting.is_some() || !params.all_roles || others.is_empty();
+    let own = if acting.is_none() { Some(run(&client_req, params, now).await?) } else { None };
+    let request_id = client_req.request_id;
+    client_req.commit().await?;
+    Ok(Pending { own, acting, others: if single { Vec::new() } else { others }, request_id, known: true })
+}
+
+/// What is left to read once the request's own transaction has ended.
+pub struct Pending {
+    own: Option<Answer>,
+    acting: Option<Uuid>,
+    others: Vec<Uuid>,
+    request_id: Uuid,
+    known: bool,
+}
+
+impl Pending {
+    fn unknown() -> Pending {
+        Pending { own: None, acting: None, others: Vec::new(), request_id: Uuid::nil(), known: false }
+    }
+
+    /// The other roles' answers on the same connection, merged into the active one's.
+    pub async fn finish(self, client: &mut Client, token_hash: &[u8], params: &Params, now: DateTime<Utc>) -> db::Result<Option<Answer>> {
+        if !self.known {
+            return Ok(None);
+        }
+        if let Some(id) = self.acting {
+            let Some((mut answer, role, tr)) = run_as(client, token_hash, id, self.request_id, params, now).await? else {
+                return Ok(None);
+            };
+            label(&mut answer, id, role, tr);
+            return Ok(Some(answer));
+        }
+        let mut answers: Vec<Answer> = self.own.into_iter().collect();
+        for id in self.others {
+            if let Some((mut answer, role, tr)) = run_as(client, token_hash, id, self.request_id, params, now).await? {
+                label(&mut answer, id, role, tr);
+                answers.push(answer);
+            }
+        }
+        Ok(Some(merge(answers, params)))
+    }
+}
+
+/// One answer from several, the active role's first (FR-023); FR-011's limits apply to the whole.
+fn merge(mut answers: Vec<Answer>, params: &Params) -> Answer {
+    if answers.len() == 1 {
+        return answers.pop().expect("one");
+    }
+    // The parts shown are those of the first role that found something, else of the first that read a value.
+    let primary = answers.iter().position(|a| !a.rows.is_empty()).or_else(|| answers.iter().position(|a| !a.parts.is_empty())).unwrap_or(0);
+    let order = {
+        let keys: Vec<Vec<(Tier, Option<&str>)>> = answers.iter().map(|a| a.rows.iter().map(|r| (r.tier, (r.kind_of_row == "page").then_some(r.id.as_str()))).collect()).collect();
+        engine::merge(&keys)
+    };
+    let collapsed: usize = answers.iter().map(|a| a.total - a.rows.len()).sum();
+    let mut total = order.len() + collapsed;
+    let valid_until = answers.iter().find_map(|a| a.valid_until);
+    let parts = std::mem::take(&mut answers[primary].parts);
+    let suggestion = if order.is_empty() { answers.iter_mut().find_map(|a| a.suggestion.take()) } else { None };
+    let mut pools: Vec<Vec<Option<Row>>> = answers.into_iter().map(|a| a.rows.into_iter().map(Some).collect()).collect();
+    let mut rows: Vec<Row> = order.into_iter().filter_map(|(role, row)| pools[role][row].take()).collect();
+    if params.q.is_empty() && !params.all {
+        // Before typing: each role already gave its own shortcuts, the active role's first.
+        rows.truncate(IDLE * 2);
+    } else if !params.all && params.task.is_none() && params.record.is_none() && parts.is_empty() {
+        let (mut records, mut actions, mut pages) = SHOWN;
+        rows.retain(|r| {
+            let left = match r.kind_of_row {
+                "record" => &mut records,
+                "page" => &mut pages,
+                _ => &mut actions,
+            };
+            let keep = *left > 0;
+            *left = left.saturating_sub(1);
+            keep
+        });
+    }
+    total = total.max(rows.len());
+    let best = !params.q.is_empty() && params.task.is_none() && params.record.is_none();
+    for (i, row) in rows.iter_mut().enumerate() {
+        row.best = best && i == 0;
+    }
+    Answer { rows, total, suggestion, parts, valid_until }
 }
 
 /// What a target needs beyond its task and record.

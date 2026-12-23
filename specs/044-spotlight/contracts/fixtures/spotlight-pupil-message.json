@@ -10,7 +10,7 @@
       "best": true,
       "record": null,
       "needs": null,
-      "task": "pupil-message",
+      "task": "pupil-message", "subject": null, "membershipId": null, "roleLabel": null,
       "target": {
         "screen": "compose",
         "id": null,
@@ -31,7 +31,7 @@
       "best": false,
       "record": null,
       "needs": null,
-      "task": "guardians",
+      "task": "guardians", "subject": null, "membershipId": null, "roleLabel": null,
       "target": {
         "screen": "student_guardians",
         "id": "5a1c0000-0000-4000-8000-000000000002",

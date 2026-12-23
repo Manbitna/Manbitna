@@ -344,8 +344,11 @@ async fn spotlight(auth: Auth, State(config): State<Config>, Extension(db): Exte
     let params = crate::spotlight::Params::read(&query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let answer = crate::spotlight::run(&req, &params, now_utc(&config)).await.map_err(|e| auth.internal(e))?;
-    req.commit().await.map_err(|e| auth.internal(e))?;
+    let hash = auth.token.hash();
+    let now = now_utc(&config);
+    let pending = crate::spotlight::run_roles(req, &hash, &params, now).await.map_err(|e| auth.internal(e))?;
+    let answer = pending.finish(&mut conn, &hash, &params, now).await.map_err(|e| auth.internal(e))?;
+    let answer = answer.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     Ok(reply(StatusCode::OK, &spotlight_json(&answer)))
 }
 
@@ -357,6 +360,7 @@ fn spotlight_json(answer: &crate::spotlight::Answer) -> Value {
             json!({
                 "id": r.id, "type": r.kind_of_row, "kind": r.record_kind, "title": r.title, "subtitle": r.subtitle,
                 "icon": r.icon, "best": r.best, "record": r.record, "needs": r.needs, "task": r.task,
+                "subject": r.subject, "membershipId": r.membership_id, "roleLabel": r.role_label,
                 "target": r.target.as_ref().map(|t| {
                     let query: Vec<(&str, String)> = t.query.clone();
                     target(t.screen, t.id, &query, t.web_path.clone())
@@ -540,6 +544,11 @@ mod tests {
                 needs: None,
                 task: Some("pay".into()),
                 target: Some(Target { screen: "payment_new", id: Some(Uuid::nil()), query: vec![("amount", "5000".into())], web_path: "/s/x".into() }),
+                tier: domain::spotlight::Tier::Exact,
+                subject: None,
+                membership_id: None,
+                role_label: None,
+                child: None,
             }],
             total: 1,
             suggestion: None,

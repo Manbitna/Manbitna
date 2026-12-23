@@ -20,6 +20,7 @@
       <svg class="icon icon-md" aria-hidden="true"><use href="#i-search"/></svg>
       <input type="text" role="combobox" aria-expanded="true" aria-controls="spotlight-list" aria-haspopup="grid" autocomplete="off" enterkeyhint="search" maxlength="80" aria-label="{{ shell.tr.t("spotlight-placeholder") }}" placeholder="{{ shell.tr.t("spotlight-placeholder") }}">
       <button type="button" class="btn" data-variant="quiet" data-clear aria-label="{{ shell.tr.t("spotlight-clear") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <button type="button" class="btn spotlight-dismiss" data-variant="secondary" data-unwind aria-label="{{ shell.tr.t("spotlight-close") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div id="spotlight-list" class="spotlight-list" data-results></div>
     <p class="visually-hidden" role="status"></p>

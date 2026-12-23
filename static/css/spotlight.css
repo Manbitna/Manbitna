@@ -1,0 +1,83 @@
+/* Phone Spotlight (044 FR-002, FR-011). spotlight.js links it with the palette, so no page pays for it. */
+.spotlight .spotlight-dismiss,
+.spotlight-more-label {
+  display: none;
+}
+
+/* Phones (044 FR-002): the results, then the field with its close button, above the keyboard. */
+@media (max-width: 599px) {
+  .spotlight[open] {
+    display: flex;
+    flex-direction: column;
+    block-size: calc(100dvh - var(--keyboard, 0px) - var(--mb-space-4));
+    max-block-size: none;
+    margin-block-end: var(--keyboard, 0px);
+    overflow: hidden;
+  }
+
+  .spotlight .sheet-head {
+    display: none;
+  }
+
+  .spotlight .spotlight-list {
+    flex: 1;
+    block-size: auto;
+    min-block-size: 0;
+    order: 1;
+  }
+
+  .spotlight .spotlight-field {
+    order: 2;
+    border-block: var(--mb-hair) solid var(--mb-line);
+    padding-block: var(--mb-space-2);
+  }
+
+  .spotlight .spotlight-dismiss,
+  .spotlight-more-label {
+    display: inline-flex;
+  }
+
+  .spotlight-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mb-space-1);
+  }
+
+  .spotlight-row {
+    order: 2;
+    flex: 1 0 100%;
+  }
+
+  [role="row"]:not(.spotlight-row) {
+    flex-basis: 100%;
+    order: 2;
+  }
+
+  .spotlight-grid > :first-child,
+  [data-best] {
+    order: 0;
+  }
+
+  [data-quick],
+  [data-idle] .spotlight-row:nth-child(-n + 5) {
+    border: var(--mb-hair) solid var(--mb-line);
+  }
+
+  [data-quick] {
+    order: 1;
+    flex: 0 0 auto;
+    max-inline-size: 100%;
+  }
+
+  [data-quick] .row-secondary {
+    display: none;
+  }
+
+  [data-idle] .spotlight-row:nth-child(-n + 5) {
+    flex-basis: 40%;
+  }
+
+  .spotlight-grid:not(:has(> .spotlight-row:not([data-best], [data-quick]))) > [data-best] ~ :not(.spotlight-row) {
+    display: none;
+  }
+}

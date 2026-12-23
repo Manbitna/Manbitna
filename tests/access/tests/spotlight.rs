@@ -555,3 +555,61 @@ async fn every_stage_2_link_opens_its_page_with_its_values() {
     }
     assert_eq!(count().await, before, "opening the links recorded nothing in {tables:?}");
 }
+
+// ---------------------------------------------------------------------------------------------
+// FR-023: every role of the person in this school, each row under one of them (SC-004). Amina teaches in
+// al-sidr and is a guardian there.
+
+fn keys(answer: &Value) -> BTreeSet<String> {
+    rows(answer).iter().map(|r| r["id"].as_str().expect("id").to_string()).collect()
+}
+
+#[tokio::test]
+async fn combined_roles_add_nothing_a_single_role_could_not_open() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let other = Who::AminaGuardian.membership().to_string();
+    let child: String = site
+        .db
+        .owner
+        .query_one(
+            "SELECT pe.name_ar FROM guardian_links g JOIN guardians gu ON gu.school_id = g.school_id AND gu.id = g.guardian_id JOIN memberships m ON m.school_id = gu.school_id AND m.person_id = gu.person_id \
+               JOIN students s ON s.school_id = g.school_id AND s.id = g.student_id \
+               JOIN persons pe ON pe.school_id = s.school_id AND pe.id = s.person_id WHERE m.id = $1 LIMIT 1",
+            &[&Who::AminaGuardian.membership()],
+        )
+        .await
+        .expect("Amina's child")
+        .get(0);
+    for q in [String::new(), child.clone()] {
+        let q = encode(&q);
+        let teacher = spotlight(&site, Who::Amina, &format!("all=true&q={q}")).await;
+        let guardian = spotlight(&site, Who::AminaGuardian, &format!("all=true&q={q}")).await;
+        let both = spotlight(&site, Who::Amina, &format!("all=true&roles=all&q={q}")).await;
+
+        assert!(rows(&teacher).iter().all(|r| r["membershipId"].is_null()), "without `roles` nothing changes: {teacher}");
+        for row in rows(&both) {
+            let id = row["id"].as_str().unwrap();
+            let own = if row["membershipId"].is_null() {
+                keys(&teacher)
+            } else {
+                assert_eq!(row["membershipId"], other, "only her own roles in this school: {row}");
+                assert!(row["roleLabel"].as_str().is_some_and(|l| !l.is_empty()), "{row}");
+                keys(&guardian)
+            };
+            assert!(own.contains(id), "{id} is not permitted by that role alone");
+        }
+        assert!(rows(&both).iter().any(|r| r["membershipId"] == other), "the family rows are there: {both}");
+    }
+}
+
+#[tokio::test]
+async fn acting_as_another_persons_role_is_not_found() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    for foreign in [Who::Director.membership(), Who::NourDirector.membership(), Uuid::nil()] {
+        let reply = site.api(Who::Amina, Method::GET, &format!("/spotlight?as={foreign}&task=child-progress"), None).await;
+        assert_eq!(reply.status, StatusCode::NOT_FOUND, "{}", reply.body);
+    }
+    let own = Who::AminaGuardian.membership();
+    let answer = spotlight(&site, Who::Amina, &format!("as={own}&task=child-progress")).await;
+    assert!(!rows(&answer).is_empty() && rows(&answer).iter().all(|r| r["membershipId"] == own.to_string()), "{answer}");
+}

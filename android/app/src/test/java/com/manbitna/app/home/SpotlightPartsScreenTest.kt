@@ -50,7 +50,7 @@ class SpotlightPartsScreenTest {
     private fun office(answers: Map<String, String>) = object : OfficeApi {
         override suspend fun homeSummary(): HomeSummary = error("not used")
         override suspend fun remind(sessionId: String) = Unit
-        override suspend fun spotlight(q: String, task: String?, record: String?, all: Boolean): SpotlightAnswer {
+        override suspend fun spotlight(q: String, task: String?, record: String?, all: Boolean, acting: String?): SpotlightAnswer {
             asked += q
             return parseSpotlight(JSONObject(answers[q] ?: """{"rows":[],"total":0,"minChars":2,"suggestion":null}"""))
         }

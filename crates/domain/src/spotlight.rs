@@ -60,6 +60,23 @@ pub enum Tier {
     Exact,
 }
 
+/// The order of rows gathered under several roles (044 FR-023). `roles[0]` is the active role; a row is
+/// its tier and, for a page, its id, so that a page two roles share is listed once. Higher tiers come
+/// first, then the active role, then each role's own order. Returns `(role, row)` pairs.
+pub fn merge(roles: &[Vec<(Tier, Option<&str>)>]) -> Vec<(usize, usize)> {
+    let mut pages = std::collections::HashSet::new();
+    let mut out: Vec<(Tier, usize, usize)> = Vec::new();
+    for (role, rows) in roles.iter().enumerate() {
+        for (row, (tier, page)) in rows.iter().enumerate() {
+            if page.is_none_or(|p| pages.insert(p)) {
+                out.push((*tier, role, row));
+            }
+        }
+    }
+    out.sort_by_key(|a| std::cmp::Reverse(a.0));
+    out.into_iter().map(|(_, role, row)| (role, row)).collect()
+}
+
 #[derive(Clone, Debug)]
 pub struct Ranked {
     pub record: Option<usize>,
@@ -283,6 +300,13 @@ mod tests {
     fn top(query: &str, input: &Input) -> (Option<usize>, Option<usize>, u16) {
         let r = &rank(query, input)[0];
         (r.record, r.task, r.score)
+    }
+
+    #[test]
+    fn several_roles_merge_by_tier_then_the_active_one_with_shared_pages_once() {
+        let teacher = vec![(Tier::Partial, None), (Tier::Partial, Some("page:calendar"))];
+        let parent = vec![(Tier::Exact, None), (Tier::Partial, Some("page:calendar")), (Tier::Partial, None)];
+        assert_eq!(merge(&[teacher, parent]), vec![(1, 0), (0, 0), (0, 1), (1, 2)]);
     }
 
     #[test]

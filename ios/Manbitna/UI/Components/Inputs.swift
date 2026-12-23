@@ -332,6 +332,7 @@ struct MbSearchField: View {
     var showsLabel = true
     /// Takes the keyboard when it appears (044 FR-002).
     var autofocus = false
+    var onFocus: ((Bool) -> Void)?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -374,6 +375,7 @@ struct MbSearchField: View {
             .onTapGesture { focused = true }
         }
         .onAppear { if autofocus { focused = true } }
+        .onChange(of: focused) { onFocus?(focused) }
     }
 }
 

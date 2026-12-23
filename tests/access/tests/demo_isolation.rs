@@ -118,7 +118,7 @@ async fn a_persona_session_of_one_copy_cannot_open_the_memberships_of_another() 
     let b_live: i64 = db
         .owner
         .query_one(
-            "SELECT count(*) FROM auth_sessions s JOIN memberships m ON m.account_id = s.account_id WHERE m.school_id = $1 AND s.revoked_at IS NULL",
+            "SELECT count(DISTINCT s.id) FROM auth_sessions s JOIN memberships m ON m.account_id = s.account_id WHERE m.school_id = $1 AND s.revoked_at IS NULL",
             &[&b],
         )
         .await
@@ -156,7 +156,7 @@ async fn no_account_has_memberships_in_two_copies() {
     // many for each of the three copies, each with its own address.
     let template_accounts: i64 = db
         .owner
-        .query_one("SELECT count(*) FROM memberships WHERE school_id IN (SELECT school_id FROM demo_template) AND account_id IS NOT NULL", &[])
+        .query_one("SELECT count(DISTINCT account_id) FROM memberships WHERE school_id IN (SELECT school_id FROM demo_template)", &[])
         .await
         .unwrap()
         .get(0);

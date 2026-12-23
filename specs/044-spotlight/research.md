@@ -49,3 +49,23 @@
 - **Decision**: the web opens the existing payment form with `?amount=`, which it already reads.
 - **Why**: a second POST route only to hide an amount is not worth it: no free text or name is in the
   URL, logs keep route templates, the page is `no-store`.
+
+## 2026-12-23: combining roles
+
+- **Decision**: run the existing single-role search once per membership of the school and merge.
+- **Rationale**: every permission check and policy stays as written; a role cannot widen another.
+- **Rejected**: one SQL context holding several roles (rewrites row policies); clients calling once per
+  membership and merging (three rankings to keep equal). The second stays the fallback if CPU does not fit.
+
+## 2026-12-23: iPhone keyboard reopening
+
+The field sits inside the scrolling lazy stack and focuses itself in `onAppear`, while the scroll view
+dismisses the keyboard. Scrolled off and back, it focuses again. Decision: field outside the scroll view.
+Read from code and the founder's recording; not yet reproduced in the simulator.
+
+### Measured cost of combined roles (2026-12-23, T048)
+
+Release build, native, fixture school, one person holding teacher, guardian and administrator, typed
+«غياب مريم»: 12 statements on the wire against 6 for one role (limit 50), and about 2.3 ms of process CPU
+per request against 1.3 ms. Workers run WebAssembly, which is slower, and a real school has more records
+than the fixtures: watch the CPU time of `GET /spotlight?roles=all` in staging before raising the role count.

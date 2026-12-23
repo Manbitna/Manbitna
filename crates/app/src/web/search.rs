@@ -35,6 +35,8 @@ pub struct Item {
     pub href: String,
     /// The record's tasks, empty when there are none to browse.
     pub browse: String,
+    /// An action on the best hit, drawn under it on phones (FR-011).
+    pub quick: bool,
 }
 
 pub struct Link {
@@ -74,6 +76,8 @@ pub struct Results {
     pub suggestion: Option<Link>,
     /// The full directories with the same query.
     pub directories: Vec<Link>,
+    /// Before typing: phones draw the first four entries as tiles.
+    pub idle: bool,
     /// Where «رجوع» goes, empty on the first step.
     pub back_href: String,
 }
@@ -103,18 +107,28 @@ async fn search(
     Query(query): Query<HashMap<String, String>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    let params = Params::read(&query);
+    let mut params = Params::read(&query);
+    // Every role of the person in this school (FR-023): a row's link names its role, which switches to it.
+    params.all_roles = true;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();
     let tr = translator_for_actor(&actor);
-    let answer = crate::spotlight::run(&req, &params, crate::web::attendance_ui::now_utc(&config)).await.map_err(|e| auth.internal(e))?;
+    let hash = auth.token.hash();
+    let now = crate::web::attendance_ui::now_utc(&config);
+    let fragment = headers.contains_key("x-fragment");
+    let memberships = if fragment { Vec::new() } else { db::context::my_memberships(&req.tx, &hash).await.map_err(|e| auth.internal(e))? };
+    let pending = crate::spotlight::run_roles(req, &hash, &params, now).await.map_err(|e| auth.internal(e))?;
+    let answer = pending.finish(&mut conn, &hash, &params, now).await.map_err(|e| auth.internal(e))?;
+    let answer = answer.ok_or_else(|| auth.problem(crate::http::ProblemCode::NotFound))?;
 
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let base = format!("{root}/search");
     let q = params.q.clone();
     let collapsed = !params.all && params.task.is_none() && params.record.is_none() && answer.total > answer.rows.len();
     let count = answer.rows.len();
+    let best = answer.rows.first().filter(|r| r.best && r.kind_of_row == "record").and_then(|r| r.subject.clone());
+    let mut quick_left = 3;
     let items = answer
         .rows
         .into_iter()
@@ -126,13 +140,17 @@ async fn search(
                 1 if !q.is_empty() && params.task.is_none() && params.record.is_none() => tr.t("spotlight-more"),
                 _ => String::new(),
             };
+            // A step of another role's row stays under that role.
+            let acting = row.membership_id.map(|m| format!("&as={m}")).unwrap_or_default();
             let href = match (&row.target, &row.task) {
                 (Some(t), _) => t.web_path.clone(),
-                (None, Some(task)) => format!("{base}?task={}", url_encode(task)),
+                (None, Some(task)) => format!("{base}?task={}{acting}", url_encode(task)),
                 (None, None) => base.clone(),
             };
-            let browse = row.record.as_ref().map(|r| format!("{base}?record={r}")).unwrap_or_default();
-            Item { row, heading, href, browse }
+            let browse = row.record.as_ref().map(|r| format!("{base}?record={r}{acting}")).unwrap_or_default();
+            let quick = n > 0 && quick_left > 0 && row.kind_of_row == "task" && best.is_some() && row.subject == best;
+            quick_left -= usize::from(quick);
+            Item { row, heading, href, browse, quick }
         })
         .collect();
     let directories = if q.is_empty() {
@@ -162,15 +180,13 @@ async fn search(
         parts,
         suggestion: answer.suggestion.map(|s| Link { href: format!("{base}?q={}", url_encode(&s)), label: s }),
         directories,
+        idle: q.is_empty() && params.task.is_none() && params.record.is_none(),
         back_href: if params.task.is_some() || params.record.is_some() { base.clone() } else { String::new() },
     };
 
-    let response = if headers.contains_key("x-fragment") {
-        req.commit().await.map_err(|e| auth.internal(e))?;
+    let response = if fragment {
         render(StatusCode::OK, &SearchResults { tr, r }, &HeaderMap::new())?
     } else {
-        let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
-        req.commit().await.map_err(|e| auth.internal(e))?;
         let shell = Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
         render(
             StatusCode::OK,
@@ -218,6 +234,7 @@ mod tests {
             blocked,
             suggestion: None,
             directories: Vec::new(),
+            idle: false,
             back_href: String::new(),
         };
         SearchResults { tr, r }.render().unwrap()
