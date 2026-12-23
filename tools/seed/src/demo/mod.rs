@@ -712,7 +712,7 @@ mod tests {
             .map(|s| s.person)
             .chain(r.guardians.iter().map(|g| g.person))
             .chain(r.students.iter().filter(|s| s.adult).map(|s| s.person))
-            .chain(r.persons.iter().filter(|p| p.name_latin == people::FORMER.1).map(|p| p.id))
+            .chain(r.persons.iter().filter(|p| people::OUTSIDE.iter().any(|x| x.latin == p.name_latin)).map(|p| p.id))
             .collect();
         for p in &r.persons {
             if !adults.contains(&p.id) {
