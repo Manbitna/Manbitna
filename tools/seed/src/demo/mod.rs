@@ -539,10 +539,10 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     }
     if let Some((id, membership, email, token)) = &r.invitation {
         tx.execute(
-            "INSERT INTO public.invitations (id, school_id, membership_id, email, token_hash, created_at, expires_at, created_by) \
-             VALUES ($1, $2, $3, $4::text::citext, $5, $6::text::timestamptz, $7::text::timestamptz, $8)",
+            "INSERT INTO public.invitations (id, school_id, membership_id, email, token_hash, created_at, expires_at, created_by, sent_at) \
+             VALUES ($1, $2, $3, $4::text::citext, $5, $6::text::timestamptz, $7::text::timestamptz, $8, $6::text::timestamptz)",
             &[id, &school, membership, email, &token_hash(token), &ts(ANCHOR - chrono::Duration::days(3), "09:00:00"),
-              &ts(ANCHOR + chrono::Duration::days(4), "09:00:00"), &r.director],
+              &ts(ANCHOR + chrono::Duration::days(8), "09:00:00"), &r.director],
         )
         .await?;
     }
