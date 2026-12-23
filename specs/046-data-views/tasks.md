@@ -37,7 +37,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 - [x] T017 [US1] Presence requests, Group presence request
 - [x] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
 - [x] T019 [US2] Fee follow-up with its total
-- [ ] T020 [US1] Suggestions, Import rows, Possible duplicates (views, bar and footer only)
+- [x] T020 [US1] Suggestions, Import rows, Possible duplicates (views, bar and footer only)
 
 ## Phase 4: Directories (sessions `directories-school` and `directories-rest`, wave 2)
 
@@ -134,3 +134,6 @@ Queues (Phase 3):
 - Drafts: a bulk publish takes the first 10 chosen; a draft with a pupil nobody can be reached for is left for its own page.
 - Fee follow-up: the three figure cards are gone (FR-003). "Collected this month" stays on the home page and the reconciliation only.
 - Fee follow-up: the programme filter and the by-pupil grouping have no control any more; old addresses that carry them still apply them on the web.
+- Import rows: views and footer only. No search (rows are paged by row number in SQL), so there is no bar. On the web the views need no script.
+- Possible duplicates: footer only (the list has no views or filters). Its total counts up to 100 pairs.
+- Suggestions: a director's and a sender's lists are both the data view; the sender's opens on all.

@@ -33,14 +33,6 @@ struct TuitionFollowUpList: View {
             searchLabel: l10n.t("tuition-filter-search"), emptyText: l10n.t("tuition-followup-empty"),
             printName: l10n.t("tuition-followup-title"),
             onOpen: { open(SchoolRoute(.TuitionCharge, id: $0.id)) },
-            header: { page in
-                guard let totals = page?.totals, !totals.isEmpty else { return nil }
-                return AnyView(
-                    AbsenceLine(text: totals.map { "\($0.label) \(mbLtr($0.text))" }.joined(separator: " · "), strong: true)
-                        .padding(.vertical, Tokens.Space.s2)
-                        .padding(.horizontal, -Tokens.Space.s3)
-                )
-            },
             row: { item, _ in
                 let payer = item.payerId
                 return (item.id, MbDataRow(

@@ -129,6 +129,9 @@ struct QueueView<Item: Decodable & Sendable>: View {
                 { row in if let index = rows.firstIndex(where: { $0.id == row.id }) { open(items[index]) } }
             },
             bulk: bulkActions(items, rows.map(\.id)),
+            totals: page?.totals.flatMap { totals in
+                totals.isEmpty ? nil : totals.map { "\($0.label) \(mbLtr($0.text))" }.joined(separator: " · ")
+            },
             onPrint: {
                 run {
                     let pdf = try await source.post(printPath ?? "\(path)/print", json: queueSelection(state, firstView: first))

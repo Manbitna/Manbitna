@@ -138,6 +138,7 @@ struct DuplicatesPage: View {
 
     @State private var pairs: [StudentSchemas.DuplicatePair] = []
     @State private var nextCursor: String?
+    @State private var total = 0
     @State private var loading = false
     @State private var loaded = false
     @State private var failure: StudentFailure?
@@ -160,11 +161,11 @@ struct DuplicatesPage: View {
                     MbEmptyState(text: l10n.t("duplicates-empty"), icon: "users").frame(maxWidth: .infinity, minHeight: 280)
                 }
                 ForEach(pairs, id: \.studentA.studentId) { pair in pairView(pair) }
-                if nextCursor != nil {
-                    MbButton(l10n.t("students-more"), variant: .secondary, size: .wide, enabled: !loading) {
-                        Task { await load(cursor: nextCursor) }
-                    }
-                    .padding(Tokens.Space.s4)
+                if !pairs.isEmpty {
+                    // The school counts up to 100, so the next page decides whether there is more.
+                    MbDataFooter(
+                        shown: pairs.count, total: max(total, pairs.count), more: nextCursor != nil, loadingMore: loading
+                    ) { Task { await load(cursor: nextCursor) } }
                 }
             }
         }
@@ -217,6 +218,7 @@ struct DuplicatesPage: View {
             let result = try await page.service.listDuplicates(cursor: cursor)
             pairs = cursor == nil ? result.items : pairs + result.items
             nextCursor = result.nextCursor
+            total = result.total ?? 0
             loaded = true
         } catch {
             if !error.cancelled { failure = error }
@@ -235,6 +237,7 @@ struct DuplicatesPage: View {
             pairs.removeAll {
                 $0.studentA.studentId == item.pair.studentA.studentId && $0.studentB.studentId == item.pair.studentB.studentId
             }
+            total -= 1
             pending = nil
         } catch {
             failure = error
