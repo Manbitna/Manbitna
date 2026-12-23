@@ -5086,3 +5086,6 @@ outstanding-search = المجموعة أو المعلّم
 outstanding-open-register = فتح السجل
 outstanding-open-teacher = صفحة المعلّم
 outstanding-bulk-reminded = أُرسل التذكير: { $count }
+contact-view-to-call = للاتصال
+contact-col-followup = المتابعة
+contact-absent-search = الطالب أو المجموعة

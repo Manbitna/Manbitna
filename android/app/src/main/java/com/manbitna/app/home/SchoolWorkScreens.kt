@@ -59,15 +59,13 @@ import com.manbitna.app.cover.CoverDeskViewModel
 import com.manbitna.app.cover.CoverHistoryScreen
 import com.manbitna.app.cover.CoverOptionsSheet
 import com.manbitna.app.cover.CoverOptionsViewModel
-import com.manbitna.app.followup.AbsentPupilsScreen
-import com.manbitna.app.followup.AbsentPupilsViewModel
+import com.manbitna.app.followup.AbsentPupilsList
 import com.manbitna.app.followup.CallSheet
 import com.manbitna.app.followup.CallSheetViewModel
 import com.manbitna.app.followup.LateRegistersScreen
 import com.manbitna.app.followup.PupilAttendanceScreen
 import com.manbitna.app.followup.PupilAttendanceViewModel
-import com.manbitna.app.followup.ReleaseQueueScreen
-import com.manbitna.app.followup.ReleaseQueueViewModel
+import com.manbitna.app.followup.ReleaseQueueList
 import com.manbitna.app.groups.GroupDetailScreen
 import com.manbitna.app.groups.GroupsListScreen
 import com.manbitna.app.groups.GroupsViewModel
@@ -479,17 +477,16 @@ internal fun AttendanceWorkDestination(
         SchoolPage.Outstanding -> LateRegistersScreen(
             api, { session, group, date -> open(SchoolRoute(SchoolPage.Register, session, group, date)) }, modifier,
         )
-        SchoolPage.ReleaseQueue -> {
-            val vm = rememberKept("release-queue", api) { ReleaseQueueViewModel(api) }
-            ReleaseQueueScreen(vm, modifier, onOpenRegister = { open(SchoolRoute(SchoolPage.Register, it)) })
-        }
-        SchoolPage.AbsentPupils -> {
-            val vm = rememberKept("absent-pupils", api) { AbsentPupilsViewModel(api) }
-            AbsentPupilsScreen(vm, { student, mark ->
+        SchoolPage.ReleaseQueue -> ReleaseQueueList(api, { open(SchoolRoute(SchoolPage.Register, it)) }, modifier)
+        SchoolPage.AbsentPupils -> AbsentPupilsList(
+            api,
+            { student, mark ->
                 open(if (access.allows(SchoolPage.CallGuardian)) SchoolRoute(SchoolPage.CallGuardian, student, mark)
                 else SchoolRoute(SchoolPage.PupilAttendance, student))
-            }, modifier)
-        }
+            },
+            { open(SchoolRoute(SchoolPage.PupilAttendance, it)) },
+            modifier,
+        )
         SchoolPage.CallGuardian -> {
             val androidContext = LocalContext.current
             val vm = rememberScreenDraft("call") { CallSheetViewModel(api) }

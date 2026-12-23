@@ -381,6 +381,88 @@ paths:
           $ref: '#/components/responses/Problem'
         '403':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/registers/awaiting-release/print:
+    post:
+      tags: [registers]
+      operationId: printRegistersAwaitingRelease
+      summary: The list as a PDF, the selected rows or every result of the state (046 FR-023)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListSelection'
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/registers/awaiting-release/view:
+    get:
+      tags: [registers]
+      operationId: viewRegistersAwaitingRelease
+      summary: The list as the data view (046)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - name: view
+          in: query
+          description: Sent empty
+          schema:
+            type: string
+        - name: group
+          in: query
+          description: A group id
+          schema:
+            type: string
+        - name: date
+          in: query
+          description: One day, ISO
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: name or date
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The rows of the state, the counts and the filter choices.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AwaitingReleaseItem'
+                  views:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ListView'
+                  filters:
+                    type: array
+                    items:
+                      type: object
+                  total:
+                    type: integer
+                  next_cursor:
+                    type: [string, 'null']
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
   /m/{membershipId}/registers/awaiting-release:
     get:
       tags: [registers]
@@ -773,6 +855,26 @@ paths:
             format: uuid
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
+        - name: view
+          in: query
+          description: tocall, called or all (046)
+          schema:
+            type: string
+        - name: q
+          in: query
+          description: Pupil or group
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: name or group
+          schema:
+            type: string
+        - name: group
+          in: query
+          description: A group id
+          schema:
+            type: string
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -785,6 +887,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/AbsentPupilPage'
         '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/attendance/absent-pupils/print:
+    post:
+      tags: [followup]
+      operationId: printAbsentPupils
+      summary: The list as a PDF, the selected rows or every result of the state (046 FR-023)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListSelection'
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '429':
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/students/{studentId}/attendance:
     get:
@@ -2375,6 +2504,18 @@ components:
       type: object
       required: [date, items]
       properties:
+        views:
+          type: array
+          description: The views of the list with their counts (046), when `view` is sent.
+          items:
+            $ref: '#/components/schemas/ListView'
+        total:
+          type: integer
+          description: Results of the view, search and filters (046).
+        filters:
+          type: array
+          items:
+            type: object
         date:
           type: string
           format: date

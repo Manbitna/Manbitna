@@ -1,55 +1,8 @@
 import SwiftUI
 
-// AbsentPupils and CallGuardian (P40; 004 US6; 015 FR-028; 017 FR-021). Port of Android `followup/FollowupScreens.kt`
-// `AbsentPupilsScreen` and `CallSheet`. A call is one contact attempt: logged at the school, then the phone's
+// CallGuardian (P40; 004 US6; 015 FR-028; 017 FR-021). Port of Android `followup/FollowupScreens.kt`
+// `CallSheet`. A call is one contact attempt: logged at the school, then the phone's
 // dialler opens on the `tel:` link, then, when the app is active again, the person says how it went.
-
-struct AbsentPupilsView: View {
-    /// Whether the role may call guardians (`contact_visibility`); without it a row opens the pupil's attendance.
-    let canCall: Bool
-    let open: (SchoolRoute) -> Void
-    @State private var model: AbsentPupilsModel
-
-    @Environment(\.l10n) private var l10n
-
-    init(service: any OfficeFollowupService, canCall: Bool, open: @escaping (SchoolRoute) -> Void) {
-        self.canCall = canCall
-        self.open = open
-        _model = State(initialValue: AbsentPupilsModel(service: service))
-    }
-
-    var body: some View {
-        AbsenceScroll {
-            if let problem = model.problem { AbsenceProblemBanner(error: problem) { Task { await model.load() } } }
-            if !model.loaded {
-                MbSkeleton().padding(.horizontal, Tokens.Space.s4)
-            } else if model.items.isEmpty && model.problem == nil {
-                MbEmptyState(text: l10n.t("contact-absent-empty"), icon: "users")
-            } else {
-                ForEach(model.items) { item in row(item) }
-            }
-        }
-        .mbLoad(owner: model) { await model.load(); return model.problem == nil }
-    }
-
-    private func row(_ item: AbsentPupil) -> some View {
-        MbListRow(
-            primary: "\(item.studentName) · \(item.groupLabel)", secondary: status(item), trailingIsAction: false,
-            onTap: {
-                open(canCall
-                    ? SchoolRoute(.CallGuardian, id: item.studentId, relatedId: item.markId)
-                    : SchoolRoute(.PupilAttendance, id: item.studentId))
-            },
-            leading: { EmptyView() },
-            trailing: { MbStatusChip(kind: OfficeWords.markKind(item.mark), label: OfficeWords.mark(item.mark, l10n)) }
-        )
-    }
-
-    private func status(_ item: AbsentPupil) -> String {
-        if let outcome = item.lastOutcome { return OfficeWords.outcome(outcome, l10n) }
-        return l10n.t(item.attempts == 0 ? "contact-not-called" : "contact-called")
-    }
-}
 
 enum OfficeWords {
     static func mark(_ mark: String, _ l10n: L10n) -> String {

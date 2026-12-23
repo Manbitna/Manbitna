@@ -92,6 +92,7 @@ internal fun QueueScreen(
     printName: String,
     row: (item: JSONObject, reload: () -> Unit, run: (suspend () -> Unit) -> Unit) -> MbDataRow,
     modifier: Modifier = Modifier,
+    printPath: String = "$path/print",
     bulk: List<Pair<String, MbDataAction>> = emptyList(),
     onOpen: ((JSONObject) -> Unit)? = null,
     /** A page to draw before the first answer: the snapshots. */
@@ -104,7 +105,7 @@ internal fun QueueScreen(
     var failed by remember(path) { mutableStateOf(false) }
     var more by remember(path) { mutableStateOf(false) }
     var attempt by remember(path) { mutableIntStateOf(0) }
-    val first = views.first().first
+    val first = views.firstOrNull()?.first.orEmpty()
     val query = queueQuery(state, first)
     val reload = { attempt++; Unit }
     val run: (suspend () -> Unit) -> Unit = { block ->
@@ -137,7 +138,7 @@ internal fun QueueScreen(
         rows = rows,
         total = loaded?.total ?: 0,
         emptyText = emptyText,
-        onPrint = { run { printPdf(context, printName, source.print("$path/print", queueSelection(state, first))) } },
+        onPrint = { run { printPdf(context, printName, source.print(printPath, queueSelection(state, first))) } },
         modifier = modifier,
         views = views.map { (key, label) -> MbViewTab(key, label, loaded?.counts?.get(key) ?: 0) },
         searchLabel = searchLabel,

@@ -139,72 +139,7 @@ final class OfficeSettingsModel {
     }
 }
 
-// MARK: - Registers (P36)
-
-@Observable @MainActor
-final class ReleaseQueueModel {
-    private(set) var loaded = false
-    private(set) var items: [AwaitingRelease] = []
-    private(set) var problem: APIError?
-    private(set) var released = false
-    private(set) var busyId: String?
-
-    private let service: any OfficeRegistersService
-
-    init(service: any OfficeRegistersService) {
-        self.service = service
-    }
-
-    func load() async {
-        problem = nil
-        defer { loaded = true }
-        do throws(APIError) {
-            items = try await service.awaitingRelease()
-        } catch {
-            problem = error
-        }
-    }
-
-    func release(_ sessionId: String) async {
-        guard busyId == nil else { return }
-        problem = nil
-        released = false
-        busyId = sessionId
-        defer { busyId = nil }
-        do throws(APIError) {
-            try await service.release(sessionId: sessionId)
-            items.removeAll { $0.sessionId == sessionId }
-            released = true
-        } catch {
-            problem = error
-        }
-    }
-}
-
 // MARK: - Follow-up (P40)
-
-@Observable @MainActor
-final class AbsentPupilsModel {
-    private(set) var loaded = false
-    private(set) var items: [AbsentPupil] = []
-    private(set) var problem: APIError?
-
-    private let service: any OfficeFollowupService
-
-    init(service: any OfficeFollowupService) {
-        self.service = service
-    }
-
-    func load() async {
-        problem = nil
-        defer { loaded = true }
-        do throws(APIError) {
-            items = try await service.absentPupils()
-        } catch {
-            problem = error
-        }
-    }
-}
 
 /// Calling a guardian from the absent-pupils follow-up, as ONE contact attempt (spec 017 FR-021, 015 FR-028).
 /// The attempt is logged at the school first, the dialler opens on its `tel:` link, and when the app is active

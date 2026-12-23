@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 
-use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -18,18 +17,15 @@ use uuid::Uuid;
 
 use crate::Config;
 use crate::auth::Auth;
-use crate::data_view::{Action, Bulk, DataView, Fragment, ListDef, ListState, Row as DvRow, RowActions};
+use crate::data_view::{Action, Bulk, ListDef, ListState, Row as DvRow, RowActions};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
-use crate::layout::Layout;
-use crate::page::Shell;
-use crate::queue::{self, Item, Spec};
+use crate::queue::{self, Frame, Item, Spec};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{Cell, HeaderAction, Tab};
+use crate::ui::{Cell, HeaderAction};
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
-use crate::web::students::common::chrome;
-use crate::web::{directory_print, render, see_other};
+use crate::web::see_other;
 
 pub fn routes() -> Router<Config> {
     Router::new()
@@ -146,8 +142,24 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator, state: &ListState, n
     Ok((items, overdue))
 }
 
-fn spec<'a>(tr: Translator, base: String, views: &'a [(&'static str, String)], filters: &'a [(&'static str, String)], columns: &'a [(&'static str, String, u8)]) -> Spec<'a> {
-    Spec { id: "outstanding", base, title_key: "outstanding-title", views, filters, columns, search_label: Some(tr.t("outstanding-search")), empty: tr.t("outstanding-empty-period") }
+pub(crate) fn spec(tr: Translator, fmt: &SchoolFormat, base: String) -> Spec {
+    Spec {
+        id: "outstanding",
+        base,
+        title_key: "outstanding-title",
+        views: view_labels(tr, fmt).to_vec(),
+        filters: vec![("teacher", tr.t("ui-col-teacher")), ("date", tr.t("ui-col-date")), ("progress", tr.t("outstanding-col-progress")), ("group", tr.t("ui-col-group"))],
+        columns: vec![
+            ("name", tr.t("ui-col-group"), 18),
+            ("teacher", tr.t("ui-col-teacher"), 20),
+            ("date", tr.t("ui-col-date"), 14),
+            ("time", tr.t("ui-col-time"), 14),
+            ("status", tr.t("outstanding-col-progress"), 14),
+            ("reminder", tr.t("outstanding-col-reminder"), 0),
+        ],
+        search_label: Some(tr.t("outstanding-search")),
+        empty: tr.t("outstanding-empty-period"),
+    }
 }
 
 pub(crate) fn view_labels(tr: Translator, fmt: &SchoolFormat) -> [(&'static str, String); 3] {
@@ -159,37 +171,8 @@ pub(crate) fn view_labels(tr: Translator, fmt: &SchoolFormat) -> [(&'static str,
     ]
 }
 
-fn labels(tr: Translator) -> ([(&'static str, String); 4], [(&'static str, String, u8); 6]) {
-    (
-        [("teacher", tr.t("ui-col-teacher")), ("date", tr.t("ui-col-date")), ("progress", tr.t("outstanding-col-progress")), ("group", tr.t("ui-col-group"))],
-        [
-            ("name", tr.t("ui-col-group"), 18),
-            ("teacher", tr.t("ui-col-teacher"), 20),
-            ("date", tr.t("ui-col-date"), 14),
-            ("time", tr.t("ui-col-time"), 14),
-            ("status", tr.t("outstanding-col-progress"), 14),
-            ("reminder", tr.t("outstanding-col-reminder"), 0),
-        ],
-    )
-}
-
 fn state_of<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
     ListState::parse(DEF, pairs)
-}
-
-#[derive(Template)]
-#[template(path = "attendance/office/outstanding.html")]
-struct OutstandingPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    actions: Vec<HeaderAction>,
-    sub: String,
-    tabs: Vec<Tab>,
-    notice: Option<String>,
-    problem: Option<String>,
-    list: DataView,
 }
 
 async fn show(
@@ -206,38 +189,28 @@ async fn show(
     }
     let now = now_utc(&config);
     let state = state_of(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let title = crate::page::translator_for_actor(&req.actor).t("outstanding-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let (items, _) = load(&req, tr, &state, now).await.map_err(|e| auth.internal(e))?;
-    let (filters, columns) = labels(tr);
-    let views = view_labels(tr, &fmt);
     let base = format!("{root}/registers/outstanding");
-    let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, base.clone(), &views, &filters, &columns), &SORTS, &items);
+    let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, &fmt, base.clone()), &SORTS, &items);
     list.bulk = vec![Bulk { icon: "bell".into(), label: tr.t("outstanding-remind"), action: format!("{base}/remind"), same_tab: true }];
-    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        return Ok(private_no_store(render(StatusCode::OK, &Fragment { v: list }, &headers)?));
-    }
     let asked = |name: &str| query.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str());
     let notice = asked("notice").filter(|k| k.starts_with("outstanding-")).map(|k| {
         let count = asked("n").and_then(|n| n.parse::<u32>().ok()).unwrap_or(0);
         tr.t_args(k, &Args::new().str("count", fmt.digits(&count.to_string())))
     });
-    let page = OutstandingPage {
-        layout,
-        tr,
-        shell,
-        title,
+    let frame = Frame {
         actions: vec![HeaderAction { icon: "sun".into(), label: tr.t("today-title"), href: format!("{root}/office/today") }],
         sub: tr.t("outstanding-sub"),
         // A view of today's sessions, not a tab of its own (046 FR-008).
         tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "today"),
         notice,
         problem: asked("problem").filter(|k| k.starts_with("problem-")).map(|k| tr.t(k)),
-        list,
+        ..Frame::default()
     };
-    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+    queue::respond(&req, &auth, &headers, list, "outstanding-title", frame).await
 }
 
 async fn print(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: Bytes) -> Result<Response, Problem> {
@@ -255,10 +228,7 @@ pub(crate) async fn print_list(auth: Auth, config: &Config, db: &Db, services: &
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let state = state_of(form.pairs().filter(|(k, _)| *k != "cursor"));
     let (items, _) = load(&req, tr, &state, now_utc(config)).await.map_err(|e| auth.internal(e))?;
-    let (filters, columns) = labels(tr);
-    let views = view_labels(tr, &fmt);
-    let table = queue::table(tr, &fmt, &state, &spec(tr, String::new(), &views, &filters, &columns), &items, queue::selection(form).as_deref());
-    directory_print::table(req, &auth, services, table).await
+    queue::print(req, &auth, services, form, &state, &spec(tr, &fmt, String::new()), &items).await
 }
 
 /// Reminds the teachers of the selected rows of a state. Each register is found again through the

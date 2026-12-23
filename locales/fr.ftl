@@ -4962,3 +4962,6 @@ outstanding-search = Groupe ou enseignant
 outstanding-open-register = Ouvrir la feuille
 outstanding-open-teacher = Fiche de l’enseignant
 outstanding-bulk-reminded = Rappels envoyés : { $count }
+contact-view-to-call = À appeler
+contact-col-followup = Suivi
+contact-absent-search = Élève ou groupe

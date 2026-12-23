@@ -16187,6 +16187,29 @@
         }
       }
     },
+    "contact-absent-search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الطالب أو المجموعة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pupil or group"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élève ou groupe"
+          }
+        }
+      }
+    },
     "contact-absent-title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16321,6 +16344,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Appelé"
+          }
+        }
+      }
+    },
+    "contact-col-followup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتابعة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow-up"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi"
           }
         }
       }
@@ -16735,6 +16781,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Numéro non vérifié"
+          }
+        }
+      }
+    },
+    "contact-view-to-call" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للاتصال"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To call"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À appeler"
           }
         }
       }

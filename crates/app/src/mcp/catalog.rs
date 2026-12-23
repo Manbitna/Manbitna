@@ -1007,8 +1007,8 @@ pub const TOOLS: &[ToolDef] = &[
         "attendance_absent_pupils_list",
         "/attendance/absent-pupils",
         [],
-        ["date", "group_id"],
-        "List absent pupils for follow-up (with guardian contact reachability if `contact_visibility` is granted)."
+        ["date", "group_id", "view", "q", "sort", "group"],
+        "List absent pupils for follow-up (with guardian contact reachability if `contact_visibility` is granted). With view (tocall, called, all), the count of every view too."
     ),
     read_tool!(
         "student_attendance_get",

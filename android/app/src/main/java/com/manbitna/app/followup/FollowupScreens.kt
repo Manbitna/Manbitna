@@ -106,68 +106,6 @@ fun PupilAttendanceScreen(
     }
 }
 
-/** US5 T132: office release queue screen. */
-@Composable
-fun ReleaseQueueScreen(
-    vm: ReleaseQueueViewModel,
-    modifier: Modifier = Modifier,
-    onOpenRegister: ((String) -> Unit)? = null,
-) {
-    val scope = rememberCoroutineScope()
-    var loaded by rememberKept("release-loaded", vm) { mutableStateOf(false) }
-    LoadEffect("release-queue", vm) { if (!vm.load()) markFailed(); loaded = true }
-
-    FollowupColumn(modifier) {
-        Text(stringResource(R.string.release_queue_title))
-        if (!loaded) CircularProgressIndicator()
-        FollowupProblem(vm.problem)
-        if (loaded && vm.items.isEmpty() && vm.problem == null) {
-            MbEmptyState(text = stringResource(R.string.release_queue_empty))
-        } else {
-            vm.items.forEach { item ->
-                MbListRow(
-                    primary = item.session.group.label,
-                    secondary = "\u2066${item.session.sessionDate}\u2069 · ${item.absent}/${item.late}/${item.present}",
-                    onClick = onOpenRegister?.let { open -> { open(item.session.id) } },
-                    trailing = {
-                        Button(onClick = { scope.launch { vm.release(item.session.id) } }) {
-                            Text(stringResource(R.string.release_action))
-                        }
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** US6 T143: office absent pupils list (tap row -> CallSheet). */
-@Composable
-fun AbsentPupilsScreen(
-    vm: AbsentPupilsViewModel,
-    onOpenCallSheet: (String, String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var loaded by rememberKept("absent-loaded", vm) { mutableStateOf(false) }
-    LoadEffect("absent-pupils", vm) { if (!vm.load()) markFailed(); loaded = true }
-    FollowupColumn(modifier) {
-        Text(stringResource(R.string.contact_absent_title))
-        if (!loaded) CircularProgressIndicator()
-        FollowupProblem(vm.problem)
-        if (loaded && vm.items.isEmpty() && vm.problem == null) {
-            MbEmptyState(text = stringResource(R.string.contact_absent_empty))
-        } else {
-            vm.items.forEach { item ->
-                MbListRow(
-                    primary = "${item.student.name} · ${item.group.label}",
-                    secondary = stringResource(outcomeResources[item.lastOutcome] ?: if (item.attempts == 0) R.string.contact_not_called else R.string.contact_called),
-                    trailing = { MbStatusChip(kind = MbStatusKind.Absent, label = stringResource(markResource(item.mark))) },
-                    onClick = { onOpenCallSheet(item.student.id, item.markId) },
-                )
-            }
-        }
-    }
-}
-
 /** US6 T143: CallSheet showing guardian name & relationship above call button; logs before dialling. */
 @Composable
 fun CallSheet(
@@ -269,14 +207,14 @@ private fun FollowupProblem(problem: ApiProblem?) {
     if (problem != null) Text(problem.title.ifBlank { stringResource(R.string.server_error_title) })
 }
 
-private val outcomeResources = mapOf(
+internal val outcomeResources = mapOf(
     "reached" to R.string.contact_outcome_reached,
     "no_answer" to R.string.contact_outcome_no_answer,
     "wrong_number" to R.string.contact_outcome_wrong_number,
     "left_message" to R.string.contact_outcome_left_message,
 )
 
-private fun markResource(mark: String): Int = when (mark) {
+internal fun markResource(mark: String): Int = when (mark) {
     "present" -> R.string.mark_present
     "absent" -> R.string.mark_absent
     "late" -> R.string.mark_late

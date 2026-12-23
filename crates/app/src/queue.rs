@@ -4,13 +4,22 @@
 
 use std::collections::BTreeMap;
 
+use askama::Template;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
 use uuid::Uuid;
+use crate::web::attendance_ui::private_no_store;
 
-use crate::data_view::{DataView, DvColumn, Empty, Filter, ListState, Row, ViewTab};
+use crate::auth::Auth;
+use crate::data_view::{DataView, DvColumn, Empty, Filter, Fragment, ListState, Row, ViewTab};
 use crate::forms::Form;
+use crate::http::Problem;
+use crate::layout::Layout;
+use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::ui::Column;
-use crate::web::directory_print::{MAX_ROWS, Table};
+use crate::ui::{Column, HeaderAction, Tab};
+use crate::web::directory_print::{self, MAX_ROWS, Table};
+use crate::web::{render};
 
 /// The rows of one web page of a list.
 const PAGE: usize = 50;
@@ -33,18 +42,18 @@ pub struct Item {
 }
 
 /// What a list looks like, whatever its rows.
-pub struct Spec<'a> {
+pub struct Spec {
     pub id: &'static str,
     /// The list's address.
     pub base: String,
     /// The title's message key: the caption and the printed title.
     pub title_key: &'static str,
-    /// `(view key, label)`, in the order of the list's definition.
-    pub views: &'a [(&'static str, String)],
+    /// `(view key, label)`, in the order of the list's definition; empty for a list without views.
+    pub views: Vec<(&'static str, String)>,
     /// `(filter name, label)`, in the order of the bar.
-    pub filters: &'a [(&'static str, String)],
+    pub filters: Vec<(&'static str, String)>,
     /// `(key, label, width)`.
-    pub columns: &'a [(&'static str, String, u8)],
+    pub columns: Vec<(&'static str, String, u8)>,
     pub search_label: Option<String>,
     pub empty: String,
 }
@@ -103,7 +112,7 @@ pub fn chosen<'a>(state: &'a ListState, items: &'a [Item], ids: Option<&[Uuid]>)
     out
 }
 
-fn filters_of(state: &ListState, spec: &Spec<'_>, items: &[Item]) -> Vec<Filter> {
+fn filters_of(state: &ListState, spec: &Spec, items: &[Item]) -> Vec<Filter> {
     spec.filters
         .iter()
         .map(|(name, label)| {
@@ -122,7 +131,7 @@ fn filters_of(state: &ListState, spec: &Spec<'_>, items: &[Item]) -> Vec<Filter>
         .collect()
 }
 
-fn columns_of(state: &ListState, spec: &Spec<'_>, sorts: &[&str]) -> Vec<DvColumn> {
+fn columns_of(state: &ListState, spec: &Spec, sorts: &[&str]) -> Vec<DvColumn> {
     spec.columns
         .iter()
         .map(|(key, label, width)| {
@@ -142,16 +151,16 @@ fn columns_of(state: &ListState, spec: &Spec<'_>, sorts: &[&str]) -> Vec<DvColum
 }
 
 /// The data view of one page of a queue. The caller sets `bulk` and `totals`.
-pub fn data_view(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec<'_>, sorts: &[&str], items: &[Item]) -> DataView {
+pub fn data_view(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, sorts: &[&str], items: &[Item]) -> DataView {
     let all = kept(state, items);
     let offset = usize::try_from(state.offset()).unwrap_or(0).min(all.len());
     let rows: Vec<Row> = all.iter().skip(offset).take(PAGE).map(|i| Row { id: i.id.to_string(), ..i.row.clone() }).collect();
     let next_href = (offset + rows.len() < all.len()).then(|| state.with_cursor(&spec.base, &format!("o:{}", offset + rows.len())));
     let mut state = state.clone();
     state.cursor = None;
-    let views = counts(&state, items, spec.views)
+    let views = counts(&state, items, &spec.views)
         .into_iter()
-        .zip(spec.views)
+        .zip(&spec.views)
         .map(|((key, count), (_, label))| ViewTab { label: label.clone(), count: fmt.digits(&count.to_string()), href: state.with_view(&spec.base, key), selected: key == state.view })
         .collect();
     let empty = if state.narrowed() {
@@ -191,7 +200,7 @@ pub fn data_view(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, sp
 }
 
 /// The printed document of a queue: the columns on screen, without actions.
-pub(crate) fn table(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec<'_>, items: &[Item], ids: Option<&[Uuid]>) -> Table {
+pub(crate) fn table(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, items: &[Item], ids: Option<&[Uuid]>) -> Table {
     let mut rows = chosen(state, items, ids);
     let truncated = rows.len() > MAX_ROWS;
     rows.truncate(MAX_ROWS);
@@ -215,6 +224,77 @@ pub(crate) fn table(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState,
         truncated,
         ..Table::default()
     }
+}
+
+/// What surrounds the list on its web page.
+#[derive(Default)]
+pub(crate) struct Frame {
+    pub back_href: String,
+    pub actions: Vec<HeaderAction>,
+    pub sub: String,
+    pub tabs: Vec<Tab>,
+    pub notice: Option<String>,
+    pub problem: Option<String>,
+}
+
+#[derive(Template)]
+#[template(path = "components/queue_page.html")]
+struct Page {
+    layout: Layout,
+    tr: i18n::Translator,
+    shell: Shell,
+    title: String,
+    frame: Frame,
+    list: DataView,
+}
+
+/// The page of a queue, or the list alone for the htmx request of its search and filters.
+pub(crate) async fn respond(req: &db::context::Request<'_>, auth: &Auth, headers: &HeaderMap, list: DataView, title_key: &str, frame: Frame) -> Result<Response, Problem> {
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        return Ok(private_no_store(render(StatusCode::OK, &Fragment { v: list }, headers)?));
+    }
+    let title = crate::page::translator_for_actor(&req.actor).t(title_key);
+    let (tr, layout, shell) = crate::web::students::common::chrome(req, auth, &title).await?;
+    Ok(private_no_store(render(StatusCode::OK, &Page { layout, tr, shell, title, frame, list }, headers)?))
+}
+
+/// Prints the list of a posted state and selection.
+pub(crate) async fn print(
+    req: db::context::Request<'_>,
+    auth: &Auth,
+    services: &crate::services::Services,
+    form: &Form,
+    state: &ListState,
+    spec: &Spec,
+    items: &[Item],
+) -> Result<Response, Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let table = table(tr, &fmt, state, spec, items, selection(form).as_deref());
+    directory_print::table(req, auth, services, table).await
+}
+
+/// The data view as the API answers it: `raw` gives the list's own item for a row's id.
+pub fn answer(
+    state: &ListState,
+    spec: &Spec,
+    items: &[Item],
+    query: &std::collections::HashMap<String, String>,
+    raw: impl Fn(Uuid) -> Option<serde_json::Value>,
+) -> serde_json::Value {
+    let kept = kept(state, items);
+    let limit = query.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(100).clamp(1, 200);
+    let offset = query.get("cursor").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+    let page: Vec<_> = kept.iter().skip(offset).take(limit).filter_map(|i| raw(i.id)).collect();
+    let next = (offset.saturating_add(page.len()) < kept.len()).then(|| (offset + page.len()).to_string());
+    let names: Vec<&str> = spec.filters.iter().map(|f| f.0).collect();
+    serde_json::json!({
+        "items": page,
+        "views": views_json(&counts(state, items, &spec.views)),
+        "filters": filters_json(items, &names),
+        "total": kept.len(),
+        "next_cursor": next,
+    })
 }
 
 /// The `views` of an API answer.

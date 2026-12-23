@@ -49,47 +49,6 @@ class PupilAttendanceViewModel(private val api: AttendanceApi, private val loadC
     }
 }
 
-/** US5 T132: office release queue for `office_review` schools. */
-class ReleaseQueueViewModel(private val api: AttendanceApi) {
-    var items by mutableStateOf<List<AwaitingReleaseItemDto>>(emptyList())
-        private set
-    var problem by mutableStateOf<ApiProblem?>(null)
-        private set
-
-    suspend fun load(): Boolean = runCatchingProblem {
-        items = api.listAwaitingRelease()
-    }
-
-    suspend fun release(sessionId: String): Boolean = runCatchingProblem {
-        api.releaseRegister(sessionId)
-        items = items.filterNot { it.session.id == sessionId }
-    }
-
-    private suspend fun runCatchingProblem(block: suspend () -> Unit): Boolean {
-        problem = null
-        return try { block(); true } catch (e: ProblemException) { problem = e.problem; false }
-    }
-}
-
-/** US6 T143: office absent pupils follow-up list. */
-class AbsentPupilsViewModel(private val api: AttendanceApi) {
-    var items by mutableStateOf<List<AbsentPupilItemDto>>(emptyList())
-        private set
-    var problem by mutableStateOf<ApiProblem?>(null)
-        private set
-
-    suspend fun load(date: String? = null, groupId: String? = null): Boolean {
-        problem = null
-        return try {
-            items = api.listAbsentPupils(date, groupId)
-            true
-        } catch (e: ProblemException) {
-            problem = e.problem
-            false
-        }
-    }
-}
-
 /** US6 T143: call sheet — logs attempt BEFORE opening dialer; handles contact_visibility 403. */
 class CallSheetViewModel(
     private val api: AttendanceApi,

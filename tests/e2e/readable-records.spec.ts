@@ -25,8 +25,8 @@ test.describe('013 readable records', () => {
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         expect(await page.locator('.att-list,.att-chip').count(), path).toBe(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(2);
-        if (path.endsWith('/registers/outstanding')) {
-          // 046 T014: every row names the group and, on a phone, keeps its state chip at the end.
+        if (path.endsWith('/registers/outstanding') || path.endsWith('/attendance/absent')) {
+          // 046 T014, T016: every row names the group and, on a phone, keeps its state chip at the end.
           for (const row of await page.locator('tbody .dv-r').all()) {
             await expect(row.locator('a.dv-id')).toBeVisible();
           }

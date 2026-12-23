@@ -4962,3 +4962,6 @@ outstanding-search = Group or teacher
 outstanding-open-register = Open the register
 outstanding-open-teacher = Teacher's page
 outstanding-bulk-reminded = Reminders sent: { $count }
+contact-view-to-call = To call
+contact-col-followup = Follow-up
+contact-absent-search = Pupil or group

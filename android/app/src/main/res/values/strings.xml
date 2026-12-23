@@ -4443,4 +4443,7 @@
     <string name="outstanding_open_register">Open the register</string>
     <string name="outstanding_open_teacher">Teacher\'s page</string>
     <string name="outstanding_bulk_reminded">Reminders sent: %1$d</string>
+    <string name="contact_view_to_call">To call</string>
+    <string name="contact_col_followup">Follow-up</string>
+    <string name="contact_absent_search">Pupil or group</string>
 </resources>

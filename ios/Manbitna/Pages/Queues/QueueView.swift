@@ -62,6 +62,8 @@ struct QueuePage<Item: Decodable & Sendable>: Decodable, Sendable {
 struct QueueView<Item: Decodable & Sendable>: View {
     let source: any QueueSource
     let path: String
+    /// Where the print is posted, when not under `path`.
+    var printPath: String?
     /// `(key, label)`; the first is the default.
     let views: [(String, String)]
     let filters: [(String, String)]
@@ -119,7 +121,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
             },
             onPrint: {
                 run {
-                    let pdf = try await source.post("\(path)/print", json: queueSelection(state, firstView: first))
+                    let pdf = try await source.post(printPath ?? "\(path)/print", json: queueSelection(state, firstView: first))
                     document = try PrintedPDF.write(pdf, name: printName)
                 }
             }

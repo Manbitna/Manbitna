@@ -30,9 +30,13 @@ fn printed(reply: &HttpReply) -> &str {
 }
 
 async fn audit_of_print(site: &AttendanceSite) -> String {
+    audit_of_print_of(site, ids::SIDR).await
+}
+
+async fn audit_of_print_of(site: &AttendanceSite, school: Uuid) -> String {
     site.db
         .owner
-        .query_one("SELECT row_to_json(a)::text FROM audit_events a WHERE school_id = $1 AND action = 'directory.printed' ORDER BY occurred_at DESC LIMIT 1", &[&ids::SIDR])
+        .query_one("SELECT row_to_json(a)::text FROM audit_events a WHERE school_id = $1 AND action = 'directory.printed' ORDER BY occurred_at DESC LIMIT 1", &[&school])
         .await
         .unwrap()
         .get(0)
@@ -130,4 +134,71 @@ async fn late_registers_count_filter_print_and_remind_only_what_the_office_may_s
     assert_eq!(again.json()["reminded"], 0, "{}", again.body);
     let left = site.web(Who::Director, Method::GET, &format!("{base}?view=unreminded"), None).await;
     assert!(table(&left.body).contains(&row(earlier)) && !table(&left.body).contains(&row(now)));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn absent_pupils_and_register_release_stay_inside_the_school_and_the_office() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let day: NaiveDate = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Europe/Paris')::date", &[]).await.unwrap().get(0);
+    let session = new_id();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+             VALUES ($1, $2, $3, $4, TIME '09:00', TIME '10:00', $5, 'scheduled', 'one_off')",
+            &[&session, &ids::NOUR, &gid::NOUR_FIRST, &day, &staff::STAFF_NOUR_YUSUF],
+        )
+        .await
+        .unwrap();
+    let register = site.api(Who::NourYusuf, Method::GET, &format!("/sessions/{session}/register"), None).await.json();
+    let roster: Vec<String> = register["roster"].as_array().unwrap().iter().map(|r| r["student_id"].as_str().unwrap().to_string()).collect();
+    let now = chrono::Utc::now().to_rfc3339();
+    let ops: Vec<_> = roster.iter().map(|s| json!({ "op_id": new_id(), "student_id": s, "mark": "absent", "marked_at": now })).collect();
+    let sent = site
+        .api(
+            Who::NourYusuf,
+            Method::POST,
+            &format!("/sessions/{session}/register/sync"),
+            Some(json!({ "batch_id": new_id(), "ops": ops, "submit": { "submitted_at": now, "student_ids": roster } })),
+        )
+        .await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+    let all = roster.len() as i64;
+
+    // Absent pupils: the views count, the print is the selection, nothing leaves the school.
+    let base = "/s/nour/director/attendance/absent";
+    let api = site.api(Who::NourDirector, Method::GET, "/attendance/absent-pupils?view=tocall", None).await.json();
+    assert_eq!(api["total"].as_i64(), Some(all), "{api}");
+    let mark = api["items"][0]["mark_id"].as_str().unwrap().to_string();
+    let page = site.web(Who::NourDirector, Method::GET, base, None).await;
+    assert_eq!(table(&page.body).matches("<tr").count() as i64, all, "{}", page.body);
+    let called = site.web(Who::NourDirector, Method::GET, &format!("{base}?view=called"), None).await;
+    assert!(!table(&called.body).contains(&mark));
+    let one = post(&site, Who::NourDirector, &format!("{base}/print"), &format!("view=all&id={mark}")).await;
+    assert_eq!(printed(&one).matches("<tr").count(), 1, "{}", one.body);
+    let other = site.api(Who::Director, Method::GET, "/attendance/absent-pupils?view=all", None).await;
+    assert!(!other.body.contains(&mark), "{}", other.body);
+    let forged = post(&site, Who::Director, "/s/sidr/director/attendance/absent/print", &format!("view=all&id={mark}")).await;
+    assert_eq!(printed(&forged).matches("<td").count(), 0, "{}", forged.body);
+
+    // Register release: the same, then the row's release.
+    let base = "/s/nour/director/registers/release";
+    let queue = site.web(Who::NourDirector, Method::GET, base, None).await;
+    assert!(table(&queue.body).contains(&session.to_string()), "{}", queue.body);
+    let view = site.api(Who::NourDirector, Method::GET, "/registers/awaiting-release/view", None).await.json();
+    assert_eq!(view["total"], 1, "{view}");
+    let one = site.api(Who::NourDirector, Method::POST, "/registers/awaiting-release/print", Some(json!({ "ids": [session] }))).await;
+    assert_eq!(printed(&one).matches("<tr").count(), 1, "{}", one.body);
+    let entry = audit_of_print_of(&site, ids::NOUR).await;
+    assert!(entry.contains("release") && !entry.contains(&session.to_string()), "{entry}");
+    let forged = post(&site, Who::Director, "/s/sidr/director/registers/release/print", &format!("id={session}")).await;
+    assert_eq!(printed(&forged).matches("<td").count(), 0, "{}", forged.body);
+    let theirs = site.api(Who::Director, Method::POST, &format!("/sessions/{session}/register/release"), None).await;
+    assert_ne!(theirs.status, StatusCode::OK, "{}", theirs.body);
+    assert_eq!(site.web(Who::NourYusuf, Method::GET, "/s/nour/teacher/registers/release", None).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.api(Who::NourYusuf, Method::GET, "/registers/awaiting-release/view", None).await.status, StatusCode::FORBIDDEN);
+    let done = post(&site, Who::NourDirector, &format!("/s/nour/director/sessions/{session}/register/release"), "").await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER, "{}", done.body);
+    let left = site.api(Who::NourDirector, Method::GET, "/registers/awaiting-release/view", None).await.json();
+    assert_eq!(left["total"], 0, "{left}");
 }

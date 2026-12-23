@@ -33,7 +33,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 - [x] T014 [US1] Late registers with remind and bulk remind; it stops being a section tab and becomes a view (FR-008, FR-025)
 - [ ] T015 [US1] Cover desk, Teacher absences, Sessions hit by an absence
-- [ ] T016 [US1] Absent pupils, Register release
+- [x] T016 [US1] Absent pupils, Register release
 - [ ] T017 [US1] Presence requests, Group presence request
 - [ ] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
 - [ ] T019 [US2] Fee follow-up with its total
@@ -124,4 +124,5 @@ Queues (Phase 3):
 - Late registers' view in today's sessions («سجلها متأخر») is Phase 5's (day-lists).
 - Queues decide views, filters and order in Rust over the list's own rows (`crates/app/src/queue.rs`),
   so their counts add no statement.
-
+- Absent pupils shows one day (today unless the date filter says otherwise) and at most 200 rows of it.
+  Register release has no views; release stays one register at a time.

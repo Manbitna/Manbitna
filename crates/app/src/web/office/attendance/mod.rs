@@ -7,11 +7,11 @@ use axum::Router;
 use crate::Config;
 
 pub mod absences;
-pub mod contact;
+pub(crate) mod contact;
 pub mod cover;
 pub mod outstanding;
 pub mod registers;
-pub mod release;
+pub(crate) mod release;
 pub mod settings;
 
 /// The routes of the office's attendance pages, mounted by [`super::routes`].

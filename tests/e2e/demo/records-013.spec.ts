@@ -181,7 +181,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await expect(page.getByTestId('cover-options')).toBeVisible();
   expect(await page.locator('.att-chip,.att-list').count()).toBe(0);
   await page.goto(`${base}/director/attendance/absent?date=${sentDate}`);
-  await expect(page.getByTestId('absent-pupil-row').first()).toBeVisible();
+  await expect(page.locator('tbody .dv-r').first()).toBeVisible();
   await paired(page);
   await page.goto(`${base}/director/inbox?view=sent`);
   await expect(page.getByTestId('inbox-notices')).toBeVisible();
