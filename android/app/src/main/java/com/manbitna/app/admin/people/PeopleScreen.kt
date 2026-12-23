@@ -1,5 +1,7 @@
 package com.manbitna.app.admin.people
 
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.ui.components.MbProfilePhotoPicker
 import com.manbitna.app.ui.components.ProfilePhotoDraft
@@ -23,7 +25,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -198,9 +199,7 @@ fun PeopleAdminScreen(
                         }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                        OutlinedButton(onClick = { emailTarget = person }) {
-                            Text(stringResource(R.string.field_email))
-                        }
+                        MbButton(stringResource(R.string.field_email), onClick = { emailTarget = person }, variant = MbButtonVariant.Secondary)
                         Button(
                             onClick = { inviteTarget = person },
                             enabled = !person.email.isNullOrBlank(),

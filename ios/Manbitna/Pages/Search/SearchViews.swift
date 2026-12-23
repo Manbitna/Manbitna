@@ -148,7 +148,7 @@ struct SpotlightView: View {
                         onFocus: { keyboardGone = $0 ? nil : Date() }
                     )
                     MbIconButton(icon: "x", label: l10n.t("spotlight-close")) {
-                        if model.canStepBack { model.stepBack() } else { dismiss() }
+                        if !model.unwind() { dismiss() }
                     }
                 }
             }
@@ -270,7 +270,7 @@ struct SpotlightView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(Tokens.Space.s3)
             .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
-            .overlay(RoundedRectangle(cornerRadius: theme.radius.control).stroke(theme.colors.stone, lineWidth: Tokens.Size.hair))
+            .overlay(RoundedRectangle(cornerRadius: theme.radius.control).stroke(theme.colors.line, lineWidth: Tokens.Size.hair))
         }
         .buttonStyle(.plain)
     }

@@ -3,6 +3,11 @@ package com.manbitna.app.home
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -53,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
@@ -303,8 +309,9 @@ internal fun SearchScreen(
     }
 
     val focus = LocalFocusManager.current
+    // Away when the field lost focus, or when Back hid it and left the field focused.
     var fieldFocused by remember { mutableStateOf(false) }
-    val currentFocused by rememberUpdatedState(fieldFocused)
+    val keyboardUp by rememberUpdatedState(fieldFocused && WindowInsets.isImeVisible)
     val threshold = with(LocalDensity.current) { PULL_TO_CLOSE.toPx() }
     // A drag puts the keyboard away once; with it already away, a pull down at the top closes (FR-002, FR-003).
     val drag = remember(focus) {
@@ -316,7 +323,7 @@ internal fun SearchScreen(
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (source == NestedScrollSource.UserInput && !started) {
                     started = true
-                    mayClose = !currentFocused
+                    mayClose = !keyboardUp
                     pulled = 0f
                     focus.clearFocus()
                 }
@@ -336,11 +343,14 @@ internal fun SearchScreen(
         }
     }
 
-    Column(modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+    Column(modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         // While the next answer loads the last one stays; a settled screen never shows an older one (FR-004).
         val answer = kept?.takeIf { it.first == step || loading }?.second
         // A tap on empty space closes; rows and buttons keep their own taps (FR-002).
-        Column(Modifier.weight(1f).fillMaxWidth().nestedScroll(drag).pointerInput(Unit) { detectTapGestures { onClose() } }) {
+        Column(Modifier.weight(1f).fillMaxWidth().nestedScroll(drag)
+            // Consumes nothing; it lets a pull be felt when there is no list (loading, empty, failed).
+            .scrollable(rememberScrollableState { 0f }, Orientation.Vertical)
+            .pointerInput(Unit) { detectTapGestures { onClose() } }) {
             if (stale) MbBanner(MbBannerKind.Info, stringResource(R.string.spotlight_stale), Modifier.padding(horizontal = space.s4))
             // Recognised values stay visible above the rows, also when a problem withholds them (FR-009).
             answer?.parts?.takeIf { it.isNotEmpty() && failure == null }?.let { parts ->
@@ -469,7 +479,7 @@ private fun Tile(row: SpotlightRow, modifier: Modifier, onClick: () -> Unit) {
     val type = LocalMbType.current
     val shape = RoundedCornerShape(space.radiusControl)
     Column(
-        modifier.clip(shape).background(colors.raised).border(space.hair, colors.stone, shape).clickable(onClick = onClick).padding(space.s3),
+        modifier.clip(shape).background(colors.raised).border(space.hair, colors.line, shape).clickable(onClick = onClick).padding(space.s3),
         verticalArrangement = Arrangement.spacedBy(space.s2),
     ) {
         Icon(painterResource(rowIcon(row.icon)), contentDescription = null, tint = colors.mainText)

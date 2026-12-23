@@ -185,4 +185,16 @@ import Testing
         model.stepBack()
         #expect(model.step.acting == nil && model.choice == nil && !model.canStepBack)
     }
+
+    @Test func closingClearsTheTypedWordsFirst() {
+        struct Empty: SpotlightService {
+            func answer(_ step: SpotlightStep) async throws -> SpotlightAnswer { SpotlightAnswer() }
+        }
+        let model = SpotlightModel(service: Empty())
+        model.choose(task: "attendance")
+        model.query = "مريم"
+        #expect(model.unwind() && model.step.task == nil && model.query == "مريم")
+        #expect(model.unwind() && model.query.isEmpty)
+        #expect(!model.unwind())
+    }
 }

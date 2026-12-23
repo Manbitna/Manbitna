@@ -1,5 +1,7 @@
 package com.manbitna.app.cover
 
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,13 +69,9 @@ fun CoverDeskScreen(
                         trailing = {
                             Column {
                                 if (item.absenceStatus == "confirmed") {
-                                    OutlinedButton(onClick = { onOpenOptions(item) }) {
-                                        Text(stringResource(R.string.cover_options_title))
-                                    }
+                                    MbButton(stringResource(R.string.cover_options_title), onClick = { onOpenOptions(item) }, variant = MbButtonVariant.Secondary)
                                 }
-                                OutlinedButton(onClick = { onOpenHistory(item.session.id) }) {
-                                    Text(stringResource(R.string.cover_action_history))
-                                }
+                                MbButton(stringResource(R.string.cover_action_history), onClick = { onOpenHistory(item.session.id) }, variant = MbButtonVariant.Secondary)
                             }
                         },
                         onClick = { if (item.absenceStatus == "confirmed") onOpenOptions(item) else onOpenHistory(item.session.id) },

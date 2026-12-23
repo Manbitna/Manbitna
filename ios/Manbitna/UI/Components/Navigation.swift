@@ -520,7 +520,7 @@ struct MbNavigationRail: View {
             .padding(.horizontal, Tokens.Space.s3).padding(.vertical, Tokens.Space.s2)
             .frame(minHeight: Tokens.Size.touchTarget)
             .background(colors.bg, in: RoundedRectangle(cornerRadius: theme.radius.control))
-            .overlay { RoundedRectangle(cornerRadius: theme.radius.control).strokeBorder(colors.stone, lineWidth: Tokens.Size.hair) }
+            .overlay { RoundedRectangle(cornerRadius: theme.radius.control).strokeBorder(colors.neutrals.lineStrong, lineWidth: Tokens.Size.hair) }
             .padding(.horizontal, Tokens.Space.s3).padding(.bottom, Tokens.Space.s2)
         }
         .buttonStyle(.plain)

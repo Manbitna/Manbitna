@@ -82,6 +82,10 @@
       steps.pop();
       load();
       input.focus();
+    } else if (input.value) {
+      input.value = "";
+      load();
+      input.focus();
     } else box.close();
   };
 
