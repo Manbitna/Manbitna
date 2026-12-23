@@ -28,24 +28,36 @@ struct StudentProgressPage: View {
     var body: some View {
         VStack(spacing: 0) {
             if let name = model.studentName { band(name) }
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-                        if model.report != nil || model.hasContent { controls }
-                        if let failure = model.failure {
-                            MbBanner(
-                                kind: .error, text: failure.message(l10n), actionLabel: l10n.t("sync-retry"),
-                                onAction: { Task { await model.load() } }
-                            )
+            if let (path, title, empty) = rows {
+                RowsView(
+                    source: LiveQueueSource(api: page.app.api, membershipId: page.membershipId), path: "students/\(studentId)/\(path)",
+                    printPath: "/students/\(studentId)/progress/\(path)/print", title: l10n.t(title), emptyText: l10n.t(empty),
+                    fixed: ["period": model.period.rawValue].merging(model.on.map { ["on": $0] } ?? [:]) { $1 },
+                    header: AnyView(
+                        VStack(alignment: .leading, spacing: Tokens.Space.s4) {
+                            top
+                            content { _ in }
+                            MbSectionHeader(text: l10n.t(title))
                         }
-                        if model.hasContent {
-                            content(proxy).opacity(model.loading ? 0.5 : 1)
-                        } else if model.failure == nil {
-                            MbSkeleton(rows: 4)
+                        .padding(.top, Tokens.Space.s4)
+                    ),
+                    onRefresh: { await model.load() }
+                )
+                .id(path)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Tokens.Space.s4) {
+                            top
+                            if model.hasContent {
+                                content { proxy.scrollTo($0, anchor: .top) }
+                            } else if model.failure == nil {
+                                MbSkeleton(rows: 4)
+                            }
                         }
+                        .padding(.horizontal, Tokens.Space.s4)
+                        .padding(.vertical, Tokens.Space.s4)
                     }
-                    .padding(.horizontal, Tokens.Space.s4)
-                    .padding(.vertical, Tokens.Space.s4)
                 }
             }
         }
@@ -55,6 +67,26 @@ struct StudentProgressPage: View {
             art.prewarm()
             await model.load()
             return model.failure == nil
+        }
+    }
+
+    /// The list of the tab on screen, once its period is known: the lessons of the report, or the missed days (046).
+    private var rows: (path: String, title: String, empty: String)? {
+        guard model.shownPeriod?.label != nil else { return nil }
+        return switch model.tab {
+        case .report: ("lessons", "progress-lessons", "progress-empty")
+        case .absence: ("absences", "progress-absent-days", "progress-no-absence")
+        case .memorization, .repetition: nil
+        }
+    }
+
+    @ViewBuilder private var top: some View {
+        if model.report != nil || model.hasContent { controls }
+        if let failure = model.failure {
+            MbBanner(
+                kind: .error, text: failure.message(l10n), actionLabel: l10n.t("sync-retry"),
+                onAction: { Task { await model.load() } }
+            )
         }
     }
 
@@ -98,14 +130,18 @@ struct StudentProgressPage: View {
         .accessibilityLabel(l10n.t("progress-destinations"))
     }
 
-    @ViewBuilder private func content(_ proxy: ScrollViewProxy) -> some View {
+    private func content(_ scrollTo: @escaping (String) -> Void) -> some View {
+        tabContent(scrollTo).opacity(model.loading ? 0.5 : 1)
+    }
+
+    @ViewBuilder private func tabContent(_ scrollTo: @escaping (String) -> Void) -> some View {
         switch model.tab {
         case .report:
             if let report = model.report { ProgressReportView(model: model, report: report) }
         case .absence:
             if let absences = model.absences { ProgressAbsencesView(model: model, absences: absences) }
         case .memorization, .repetition:
-            if let map = model.map { ProgressMapView(model: model, map: map, art: art) { proxy.scrollTo($0, anchor: .top) } }
+            if let map = model.map { ProgressMapView(model: model, map: map, art: art) { scrollTo($0) } }
         }
     }
 }
@@ -370,7 +406,6 @@ private struct ProgressReportView: View {
             comparison
             awards
             homework
-            lessons
         }
     }
 
@@ -493,29 +528,6 @@ private struct ProgressReportView: View {
         }
     }
 
-    private var lessons: some View {
-        ProgressCard(title: l10n.t("progress-lessons")) {
-            if report.lessons.isEmpty {
-                ProgressEmpty(text: l10n.t("progress-empty"))
-            }
-            VStack(spacing: 0) {
-                ForEach(Array(report.lessons.enumerated()), id: \.offset) { _, lesson in
-                    VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                        HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.s2) {
-                            ProgressLine(text: lesson.passage, strong: true)
-                            if lesson.corrected { MbStatusChip(kind: .excused, label: l10n.t("progress-corrected"), showsIcon: false) }
-                        }
-                        Text(verbatim: [lesson.date, lesson.kind, lesson.mark, lesson.slips, lesson.repetition].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.vertical, Tokens.Space.s2)
-                    .overlay(alignment: .top) { MbHairline() }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-    }
 }
 
 /// The dark green hero of the web's report (`.progress-hero`): the pupil and the unit, then the three results side
@@ -641,19 +653,6 @@ private struct ProgressAbsencesView: View {
                         }
                     }
                     Text(verbatim: l10n.t("progress-deducted-help")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                }
-                ProgressCard(title: l10n.t("progress-absent-days")) {
-                    if absences.days.isEmpty {
-                        ProgressEmpty(text: l10n.t("progress-no-absence"))
-                    }
-                    ForEach(Array(absences.days.enumerated()), id: \.offset) { _, day in
-                        HStack {
-                            Text(verbatim: day.date).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            MbStatusChip(kind: day.excused ? .excused : .absent, label: day.label)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
                 }
             }
         }

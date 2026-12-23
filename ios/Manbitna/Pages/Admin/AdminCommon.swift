@@ -13,6 +13,7 @@ struct AdminKit {
         setting = AbsencePageSetting(context.app)
     }
 
+    var queue: LiveQueueSource { .init(api: context.app.api, membershipId: membershipId) }
     var service: LiveAdminService { .init(client: context.app.api.workspace, membershipId: membershipId) }
 }
 

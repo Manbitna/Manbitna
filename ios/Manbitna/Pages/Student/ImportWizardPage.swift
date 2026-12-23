@@ -266,48 +266,13 @@ struct ImportWizardPage: View {
 /// Previous and resumable imports (Android `ImportHistoryScreen`; 002 T086; FR-015).
 struct ImportHistoryPage: View {
     let page: StudentPageContext
-
-    @State private var batches: [StudentSchemas.ImportBatch] = []
-    @State private var loaded = false
-    @State private var failure: StudentFailure?
     @Environment(\.l10n) private var l10n
-    @Environment(\.mbTheme) private var theme
-    @Environment(\.schoolDigits) private var digits
 
     var body: some View {
-        let format = StudentFormat(app: page.app, l10n: l10n, digits: digits)
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                StudentPageTitle(text: l10n.t("import-history-title"))
-                    .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s3)
-                if let failure { MbBanner(kind: .error, text: failure.message(l10n)).padding(Tokens.Space.s4) }
-                if batches.isEmpty && loaded && failure == nil {
-                    MbEmptyState(text: l10n.t("import-history-empty"), icon: "upload").frame(maxWidth: .infinity, minHeight: 320)
-                }
-                ForEach(batches, id: \.batchId) { batch in
-                    let counts = l10n.t(
-                        "import-history-counts", format.number(batch.studentsCreated ?? 0), format.number(batch.guardiansCreated ?? 0)
-                    )
-                    MbListRow(
-                        primary: batch.fileName,
-                        secondary: [batch.createdByName, counts].compactMap { $0 }.joined(separator: " · "),
-                        onTap: { page.open(.Import, id: batch.batchId) },
-                        trailing: { MbStatusChip(kind: .neutral, label: l10n.t("import-status-\(batch.status.rawValue)")) }
-                    )
-                }
-            }
-        }
-        .background(theme.colors.bg)
-        .mbLoad { await load() }
-    }
-
-    private func load() async {
-        do {
-            batches = try await page.service.listImports()
-            loaded = true
-        } catch {
-            if !error.cancelled { failure = error }
-            page.report(error)
-        }
+        RowsView(
+            source: LiveQueueSource(api: page.app.api, membershipId: page.membershipId), path: "imports",
+            printPath: "/student-imports/print", title: l10n.t("import-history-title"), emptyText: l10n.t("import-history-empty"),
+            onOpen: { page.open(.Import, id: $0) }
+        )
     }
 }

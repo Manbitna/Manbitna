@@ -13,14 +13,17 @@ private func statusKey(_ status: String) -> String {
 /// P29 Timetables. Port of Android `TimetableVersionsScreen`: every version with its status, and the form
 /// that creates a draft (regular or a special period), empty or copied from another version.
 struct TimetablesView: View {
+    let source: any QueueSource
     @State private var model: TimetableEditorModel
+    @State private var list = MbDataViewState()
     let monthNames: String?
     let onOpen: (String) -> Void
 
     @State private var showCreate = false
     @Environment(\.l10n) private var l10n
 
-    init(model: TimetableEditorModel, monthNames: String?, onOpen: @escaping (String) -> Void) {
+    init(model: TimetableEditorModel, source: any QueueSource, monthNames: String?, onOpen: @escaping (String) -> Void) {
+        self.source = source
         _model = State(initialValue: model)
         self.monthNames = monthNames
         self.onOpen = onOpen
@@ -28,44 +31,38 @@ struct TimetablesView: View {
 
     var body: some View {
         PageFormatReader(monthNames: monthNames) { format in
-            SchedPage(padded: false) {
+            LocalRowsView(
+                source: source, printPath: "/timetables/print", title: l10n.t("timetable-title"), emptyText: l10n.t("timetable-no-draft"),
+                rows: model.versions.map { version in
+                    MbDataRow(
+                        id: version.id, title: version.label,
+                        second: format.period(
+                            from: version.effectiveFrom, to: version.effectiveTo,
+                            openKey: "timetable-dates-open", rangeKey: "timetable-dates-range"
+                        ),
+                        chip: MbDataChip(
+                            kind: version.status == "published" ? .present : version.status == "draft" ? .late : .neutral,
+                            label: l10n.t(statusKey(version.status))
+                        )
+                    )
+                },
+                phase: model.versionsAnswered || !model.versions.isEmpty ? .ready : model.failure == nil ? .loading : .failed,
+                onRetry: { Task { await model.loadVersions() } },
+                state: $list, onOpen: onOpen,
+                header: {
+                    MbButton(l10n.t("timetable-new"), variant: .secondary, icon: "plus") { showCreate = true }
+                    FailureBanner(failure: model.failure) { model.clearFailure() }
+                }
+            )
+            .mbBottomSheet(isPresented: $showCreate, title: l10n.t("timetable-new")) {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                    MbButton(l10n.t("timetable-new"), variant: .secondary, icon: "plus") { showCreate.toggle() }
-                    FailureBanner(failure: model.failure, onRetry: { Task { await model.loadVersions() } }) { model.clearFailure() }
-                    if showCreate {
-                        CreateTimetableForm(model: model, format: format) { id in
-                            showCreate = false
-                            onOpen(id)
-                        }
+                    FailureBanner(failure: model.failure) { model.clearFailure() }
+                    CreateTimetableForm(model: model, format: format) { id in
+                        showCreate = false
+                        onOpen(id)
                     }
                 }
-                .padding(.horizontal, Tokens.Space.s4)
-                if model.versions.isEmpty {
-                    if model.versionsAnswered && !model.loading {
-                        MbEmptyState(text: l10n.t("timetable-no-draft"), icon: "calendar-days")
-                    } else if model.failure == nil {
-                        MbSkeleton(rows: 3).padding(.horizontal, Tokens.Space.s4)
-                    }
-                } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(model.versions) { version in
-                            MbListRow(
-                                primary: version.label,
-                                secondary: format.period(
-                                    from: version.effectiveFrom, to: version.effectiveTo,
-                                    openKey: "timetable-dates-open", rangeKey: "timetable-dates-range"
-                                ),
-                                onTap: { onOpen(version.id) },
-                                trailing: {
-                                    MbStatusChip(
-                                        kind: version.status == "published" ? .present : version.status == "draft" ? .late : .neutral,
-                                        label: l10n.t(statusKey(version.status))
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
+                .padding(Tokens.Space.s4)
             }
             .mbLoad(owner: model, name: "versions") { await model.loadVersions(); return model.failure == nil }
         }

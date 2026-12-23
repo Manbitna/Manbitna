@@ -119,7 +119,8 @@ struct MbDataRow: Identifiable {
 struct MbViewTab: Identifiable {
     let key: String
     let label: String
-    let count: Int
+    /// Nil hides the number.
+    let count: Int?
     var id: String { key }
 }
 
@@ -233,7 +234,8 @@ struct MbDataView<Header: View>: View {
 
     private var top: some View {
         VStack(spacing: 0) {
-            if let first = views.first {
+            // The usual view is the one with an empty key, else the first.
+            if let first = views.first(where: \.key.isEmpty) ?? views.first {
                 MbViewTabs(views: views, selected: state.view ?? first.key) { key in
                     state = state.withView(key == first.key ? nil : key)
                 }
@@ -592,7 +594,7 @@ struct MbViewTabs: View {
         return Button { onSelect(view.key) } label: {
             HStack(spacing: Tokens.Space.s2) {
                 Text(verbatim: view.label).mbText(theme.type.bodyStrong)
-                Text(verbatim: digits.format(view.count)).mbText(theme.type.small).monospacedDigit()
+                if let count = view.count { Text(verbatim: digits.format(count)).mbText(theme.type.small).monospacedDigit() }
             }
             .foregroundStyle(ink)
             .fixedSize()

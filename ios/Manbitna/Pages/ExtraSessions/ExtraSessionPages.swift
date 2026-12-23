@@ -25,7 +25,7 @@ enum ExtraSessionPages: PageArea {
         case .ExtraSessions:
             return AnyView(ExtraListView(model: ExtraListModel(service: service, openId: route.id), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames, open: context.open))
         default:
-            return AnyView(ExtraTypesView(model: ExtraTypesModel(service: service)))
+            return AnyView(ExtraTypesView(model: ExtraTypesModel(service: service), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId)))
         }
     }
 }

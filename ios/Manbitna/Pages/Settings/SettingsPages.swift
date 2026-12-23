@@ -17,7 +17,7 @@ enum SettingsPages: PageArea {
         case .Settings:
             return AnyView(SettingsView(model: model, personName: app.personName ?? ""))
         default:
-            return AnyView(CampusesView(model: model))
+            return AnyView(CampusesView(model: model, source: LiveQueueSource(api: app.api, membershipId: school.membershipId)))
         }
     }
 }

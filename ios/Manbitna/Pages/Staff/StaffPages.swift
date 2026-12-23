@@ -69,14 +69,14 @@ enum StaffPages: PageArea {
             )
             return AnyView(WeekAgendaView(service: service, registers: attendance, setting: AbsencePageSetting(context.app), open: open))
         case .Timetables:
-            return AnyView(TimetablesView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), monthNames: monthNames) {
+            return AnyView(TimetablesView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames) {
                 open(SchoolRoute(.Timetable, id: $0))
             })
         case .Timetable:
             guard let id = route.id else { return nil }
             return AnyView(TimetableEditorView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), timetableId: id, monthNames: monthNames))
         case .Calendar:
-            return AnyView(CalendarView(model: CalendarModel(service: service), monthNames: monthNames) {
+            return AnyView(CalendarView(model: CalendarModel(service: service), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames) {
                 open(SubjectWeekRoute.route(.room, id: $0))
             })
         case .Changes:

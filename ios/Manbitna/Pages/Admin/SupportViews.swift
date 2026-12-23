@@ -8,6 +8,7 @@ import SwiftUI
 struct SupportView: View {
     let kit: AdminKit
     @State private var model: SupportModel
+    @State private var list = MbDataViewState()
     @State private var creating = false
     @State private var revokeTarget: Admin.SupportGrant?
     @State private var revoking = false
@@ -30,31 +31,28 @@ struct SupportView: View {
                 creating = false
             }
         } else {
-            list
+            grants
         }
     }
 
-    private var list: some View {
-        SchedPage {
-            HStack(spacing: Tokens.Space.s2) {
-                SchedHeading(text: l10n.t("support-title")).frame(maxWidth: .infinity, alignment: .leading)
-                MbButton(l10n.t("support-submit")) {
+    private var grants: some View {
+        LocalRowsView(
+            source: kit.queue, printPath: "/admin/support-grants/print", title: l10n.t("support-title"), emptyText: l10n.t("support-empty"),
+            rows: model.grants.map(row),
+            phase: model.answered || !model.grants.isEmpty ? .ready : model.failure == nil ? .loading : .failed,
+            onRetry: { Task { await model.load() } },
+            state: $list,
+            header: {
+                SchedBody(text: l10n.t("support-intro"))
+                MbButton(l10n.t("support-submit"), variant: .secondary, icon: "plus") {
                     model.clearNotice()
                     model.clearCreateFailure()
                     creating = true
                 }
+                NoticeBanner(text: AdminWords.grantsNotice(model.notice, l10n), onClose: model.clearNotice)
+                AdminFailure(failure: model.failure, onClose: { model.failure = nil })
             }
-            SchedBody(text: l10n.t("support-intro"))
-            NoticeBanner(text: AdminWords.grantsNotice(model.notice, l10n), onClose: model.clearNotice)
-            AdminFailure(failure: model.failure, onRetry: { Task { await model.load() } }, onClose: { model.failure = nil })
-            if !model.answered && model.failure == nil {
-                MbSkeleton()
-            } else if model.grants.isEmpty && model.failure == nil && !model.loading {
-                MbEmptyState(text: l10n.t("support-empty"), icon: "shield-check")
-                    .frame(maxWidth: .infinity, minHeight: 240)
-            }
-            ForEach(model.grants) { grant in card(grant) }
-        }
+        )
         .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .mbDialog(
             isPresented: $revoking, title: l10n.t("support-revoke"), message: revokeTarget?.operatorName ?? "",
@@ -64,24 +62,20 @@ struct SupportView: View {
         }
     }
 
-    private func card(_ grant: Admin.SupportGrant) -> some View {
+    private func row(_ grant: Admin.SupportGrant) -> MbDataRow {
         // The window as moments in the school's language, zone and digits, not as ISO text.
         let language = l10n.language.rawValue
         let start = AbsenceFormat.moment(grant.startsAt, kit.setting, language: language, digits: digits)
         let end = AbsenceFormat.moment(grant.endsAt, kit.setting, language: language, digits: digits)
-        return AdminCard {
-            AdminText(text: grant.operatorName, style: .title)
-            AdminText(text: grant.purpose)
-            AdminText(text: "\(start) → \(end)", style: .small, muted: true)
-            AdminText(text: AdminWords.supportStatus(grant.status, l10n), style: .small, muted: true)
-            if grant.status == "active" {
-                MbButton(l10n.t("support-revoke"), variant: .quiet) {
-                    reason = ""
-                    revokeTarget = grant
-                    revoking = true
-                }
-            }
-        }
+        return MbDataRow(
+            id: grant.id, title: grant.operatorName, second: "\(grant.purpose) · \(start) – \(end)",
+            chip: MbDataChip(kind: grant.status == "active" ? .present : .neutral, label: AdminWords.supportStatus(grant.status, l10n)),
+            menu: grant.status == "active" ? [MbDataAction(label: l10n.t("support-revoke"), icon: "x", danger: true) {
+                reason = ""
+                revokeTarget = grant
+                revoking = true
+            }] : []
+        )
     }
 }
 

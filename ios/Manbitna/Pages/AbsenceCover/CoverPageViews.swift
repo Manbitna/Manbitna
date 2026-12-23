@@ -224,43 +224,12 @@ private extension String {
 struct CoverHistoryView: View {
     let kit: AbsenceKit
     let sessionId: String
-    @State private var model: CoverOptionsModel
-
     @Environment(\.l10n) private var l10n
-    @Environment(\.schoolDigits) private var digits
-
-    init(kit: AbsenceKit, sessionId: String) {
-        self.kit = kit
-        self.sessionId = sessionId
-        _model = State(initialValue: CoverOptionsModel(service: kit.cover))
-    }
 
     var body: some View {
-        AbsenceScroll {
-            AbsenceHeading(text: l10n.t("cover-history-title"))
-            if let problem = model.problem {
-                AbsenceProblemBanner(error: problem) { Task { await model.loadHistory(sessionId: sessionId) } }
-            }
-            if !model.loaded {
-                MbSkeleton().padding(.horizontal, Tokens.Space.s4)
-            } else if model.history.isEmpty && model.problem == nil {
-                MbEmptyState(text: l10n.t("cover-history-empty"), icon: "clock")
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(model.history) { decision in
-                        MbListRow(
-                            primary: AbsenceWords.decision(decision, l10n),
-                            secondary: [decision.decidedBy, decision.changeReason, decision.note, when(decision)]
-                                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-                        )
-                    }
-                }
-            }
-        }
-        .mbLoad(id: sessionId, owner: model, name: "history") { await model.loadHistory(sessionId: sessionId); return model.problem == nil }
-    }
-
-    private func when(_ decision: CoverDecisionRecord) -> String? {
-        decision.decidedAt.map { AbsenceFormat.moment($0, kit.setting, language: l10n.language.rawValue, digits: digits) }
+        RowsView(
+            source: kit.queue, path: "sessions/\(sessionId)/cover", printPath: "/sessions/\(sessionId)/cover/print",
+            title: l10n.t("cover-history-title"), emptyText: l10n.t("cover-history-empty")
+        )
     }
 }

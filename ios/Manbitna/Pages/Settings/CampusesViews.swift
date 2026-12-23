@@ -3,42 +3,41 @@ import SwiftUI
 /// P17 Campuses. Port of Android `CampusesScreen`: add a campus by name, and archive one with a written
 /// reason (an archived campus stays listed, marked, and its records are kept).
 struct CampusesView: View {
+    let source: any QueueSource
     @State private var model: SettingsModel
+    @State private var list = MbDataViewState()
     @State private var newName = ""
     @State private var archiving: SettingsData.Campus?
     @State private var reason = ""
 
     @Environment(\.l10n) private var l10n
-    @Environment(\.mbTheme) private var theme
 
-    init(model: SettingsModel) {
+    init(model: SettingsModel, source: any QueueSource) {
+        self.source = source
         _model = State(initialValue: model)
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+        LocalRowsView(
+            source: source, printPath: "/admin/campuses/print", title: l10n.t("campuses-title"), emptyText: l10n.t("campuses-empty"),
+            rows: model.campuses.map { campus in
+                MbDataRow(
+                    id: campus.id, title: campus.name,
+                    chip: campus.archivedAt == nil ? nil : MbDataChip(kind: .neutral, label: l10n.t("campus-archived-badge")),
+                    menu: campus.archivedAt == nil ? [MbDataAction(label: l10n.t("action-archive"), icon: "inbox", danger: true) {
+                        reason = ""
+                        archiving = campus
+                    }] : []
+                )
+            },
+            phase: model.campuses.isEmpty && !model.loaded ? (model.failure == nil ? .loading : .failed) : .ready,
+            onRetry: { Task { await model.load() } },
+            state: $list,
+            header: {
                 addRow
-                if model.failure != nil {
-                    SettingsOutcome(model: model, ignoring: [], retry: model.loaded ? nil : { Task { await model.load() } })
-                } else if model.notice != nil {
-                    SettingsOutcome(model: model, ignoring: [])
-                }
-                if model.campuses.isEmpty {
-                    if model.loaded && !model.loading {
-                        MbEmptyState(text: l10n.t("campuses-empty"), icon: "school")
-                    } else if model.failure == nil {
-                        MbSkeleton(rows: 3)
-                    }
-                }
-                ForEach(model.campuses) { campus in row(campus) }
+                if model.failure != nil || model.notice != nil { SettingsOutcome(model: model, ignoring: []) }
             }
-            .padding(.horizontal, Tokens.Space.s4)
-            .padding(.vertical, Tokens.Space.s3)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .background(theme.colors.bg)
-        .scrollDismissesKeyboard(.interactively)
+        )
         .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .overlay {
             if let campus = archiving {
@@ -65,27 +64,5 @@ struct CampusesView: View {
                 Task { if await model.addCampus(name: newName) { newName = "" } }
             }
         }
-    }
-
-    private func row(_ campus: SettingsData.Campus) -> some View {
-        let shape = RoundedRectangle(cornerRadius: theme.radius.panel)
-        return HStack(spacing: Tokens.Space.s3) {
-            VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                Text(verbatim: campus.name).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                if campus.archivedAt != nil {
-                    MbStatusChip(kind: .neutral, label: l10n.t("campus-archived-badge"))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if campus.archivedAt == nil {
-                MbButton(l10n.t("action-archive"), variant: .quiet, enabled: !model.loading) {
-                    reason = ""
-                    archiving = campus
-                }
-            }
-        }
-        .padding(Tokens.Space.s4)
-        .background(theme.colors.surface, in: shape)
-        .overlay(shape.strokeBorder(theme.colors.line, lineWidth: Tokens.Size.hair))
     }
 }

@@ -17,6 +17,7 @@ struct CalendarView: View {
     }
 
     @State private var model: CalendarModel
+    let source: any QueueSource
     let monthNames: String?
 
     var onOpenRoomWeek: ((String) -> Void)?
@@ -24,8 +25,9 @@ struct CalendarView: View {
     @State private var tab = Tab.years
     @Environment(\.l10n) private var l10n
 
-    init(model: CalendarModel, monthNames: String?, onOpenRoomWeek: ((String) -> Void)? = nil) {
+    init(model: CalendarModel, source: any QueueSource, monthNames: String?, onOpenRoomWeek: ((String) -> Void)? = nil) {
         _model = State(initialValue: model)
+        self.source = source
         self.monthNames = monthNames
         self.onOpenRoomWeek = onOpenRoomWeek
     }
@@ -36,19 +38,48 @@ struct CalendarView: View {
                 MbTabs(tabs: Tab.allCases.map { MbTabItem(id: $0.rawValue, label: l10n.t($0.titleKey)) }, selectedId: tab.rawValue) {
                     tab = Tab(rawValue: $0) ?? .years
                 }
-                SchedPage {
-                    FailureBanner(failure: model.failure, onRetry: { Task { await model.loadAll() } }) { model.clearFailure() }
-                    NoticeBanner(text: noticeText, onClose: model.clearNotice)
+                Group {
                     switch tab {
-                    case .years: YearsTab(model: model, format: format)
-                    case .exceptions: ExceptionsTab(model: model, format: format)
-                    case .programmes: ProgrammesTab(model: model, format: format)
-                    case .rooms: RoomsTab(model: model, onOpenWeek: onOpenRoomWeek)
+                    case .years: YearsTab(model: model, source: source, format: format)
+                    case .exceptions: ExceptionsTab(model: model, source: source, format: format)
+                    case .programmes: ProgrammesTab(model: model, source: source, format: format)
+                    case .rooms: RoomsTab(model: model, source: source, onOpenWeek: onOpenRoomWeek)
                     }
                 }
             }
             .mbLoad(owner: model) { await model.loadAll(); return model.failure == nil }
         }
+    }
+}
+
+/// One of the calendar's lists: the button above it opens the form that adds a row.
+private struct CalendarList: View {
+    let model: CalendarModel
+    let source: any QueueSource
+    let path: String
+    let title: String
+    let emptyText: String
+    let addLabel: String
+    let rows: [MbDataRow]
+    let onAdd: () -> Void
+    var onOpen: ((String) -> Void)?
+
+    @State private var list = MbDataViewState()
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        LocalRowsView(
+            source: source, printPath: path, title: title, emptyText: emptyText, rows: rows,
+            phase: rows.isEmpty && model.loading ? .loading : .ready, state: $list, onOpen: onOpen,
+            header: {
+                FailureBanner(failure: model.failure, onRetry: { Task { await model.loadAll() } }) { model.clearFailure() }
+                NoticeBanner(text: noticeText, onClose: model.clearNotice)
+                MbButton(addLabel, variant: .secondary, icon: "plus") {
+                    model.clearFailure()
+                    onAdd()
+                }
+            }
+        )
     }
 
     private var noticeText: String? {
@@ -64,59 +95,14 @@ struct CalendarView: View {
     }
 }
 
-private func statusChip(_ status: String, _ l10n: L10n) -> some View {
-    MbStatusChip(
-        kind: status == "published" ? .present : status == "draft" ? .late : .neutral,
-        label: l10n.t(status == "published" ? "calendar-status-published" : status == "withdrawn" ? "calendar-status-withdrawn" : "calendar-status-draft")
-    )
-}
-
-private struct YearsTab: View {
+/// A name with its first and last day: a year, a term or a holiday.
+private struct SpanForm<Extra: View>: View {
     let model: CalendarModel
     let format: PageFormat
-
-    @State private var label = ""
-    @State private var starts: LocalDate?
-    @State private var ends: LocalDate?
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        let errors = model.fieldErrors
-        ForEach(model.years) { year in
-            MbSectionHeader(text: year.label, count: format.t("calendar-range", format.date(year.startsOn), format.date(year.endsOn)))
-                .padding(.horizontal, -Tokens.Space.s4)
-            VStack(spacing: 0) {
-                ForEach(year.terms) { term in
-                    MbListRow(
-                        primary: term.label,
-                        secondary: format.t("calendar-range", format.date(term.startsOn), format.date(term.endsOn))
-                    )
-                }
-            }
-            .padding(.horizontal, -Tokens.Space.s4)
-            AddTermForm(model: model, year: year, format: format)
-        }
-        MbSectionHeader(text: l10n.t("calendar-year-add")).padding(.horizontal, -Tokens.Space.s4)
-        MbTextField(label: l10n.t("calendar-label"), text: $label, error: errors["label"])
-        SchedDateField(label: l10n.t("calendar-first-day"), value: $starts, format: format, error: errors["starts_on"])
-        SchedDateField(label: l10n.t("calendar-last-day"), value: $ends, format: format, error: errors["ends_on"])
-        MbButton(l10n.t("calendar-year-add"), loading: model.loading, enabled: starts != nil && ends != nil) {
-            guard let starts, let ends else { return }
-            Task {
-                if await model.createYear(label: label.schedTrimmed, startsOn: SchedDates.iso(starts), endsOn: SchedDates.iso(ends)) {
-                    label = ""
-                    self.starts = nil
-                    self.ends = nil
-                }
-            }
-        }
-    }
-}
-
-private struct AddTermForm: View {
-    let model: CalendarModel
-    let year: Sched.Year
-    let format: PageFormat
+    let saveLabel: String
+    let save: (_ label: String, _ startsOn: String, _ endsOn: String) async -> Bool
+    let onDone: () -> Void
+    @ViewBuilder var extra: () -> Extra
 
     @State private var label = ""
     @State private var starts: LocalDate?
@@ -126,20 +112,60 @@ private struct AddTermForm: View {
     var body: some View {
         let errors = model.fieldErrors
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            MbTextField(label: l10n.t("calendar-term-add"), text: $label, error: errors["label"])
+            FailureBanner(failure: model.failure) { model.clearFailure() }
+            extra()
+            MbTextField(label: l10n.t("calendar-label"), text: $label, error: errors["label"])
             SchedDateField(label: l10n.t("calendar-first-day"), value: $starts, format: format, error: errors["starts_on"])
             SchedDateField(label: l10n.t("calendar-last-day"), value: $ends, format: format, error: errors["ends_on"])
-            MbButton(l10n.t("calendar-term-add"), loading: model.loading, enabled: starts != nil && ends != nil) {
+            MbButton(saveLabel, size: .wide, loading: model.loading, enabled: starts != nil && ends != nil) {
                 guard let starts, let ends else { return }
-                Task {
-                    if await model.createTerm(
-                        yearId: year.id, label: label.schedTrimmed, startsOn: SchedDates.iso(starts), endsOn: SchedDates.iso(ends)
-                    ) {
-                        label = ""
-                        self.starts = nil
-                        self.ends = nil
-                    }
+                Task { if await save(label.schedTrimmed, SchedDates.iso(starts), SchedDates.iso(ends)) { onDone() } }
+            }
+        }
+        .padding(Tokens.Space.s4)
+    }
+}
+
+private struct YearsTab: View {
+    let model: CalendarModel
+    let source: any QueueSource
+    let format: PageFormat
+
+    /// The year a term is added to, or an empty id for a new year; nil is closed.
+    @State private var adding: String?
+    @Environment(\.l10n) private var l10n
+
+    private func range(_ from: String, _ to: String) -> String { format.t("calendar-range", format.date(from), format.date(to)) }
+
+    var body: some View {
+        let addTerm = l10n.t("calendar-term-add")
+        let addYear = l10n.t("calendar-year-add")
+        CalendarList(
+            model: model, source: source, path: "/academic-years/print", title: l10n.t("calendar-tab-years"),
+            emptyText: l10n.t("sched-empty-years"), addLabel: addYear,
+            rows: model.years.flatMap { year in
+                [MbDataRow(
+                    id: year.id, title: year.label, second: range(year.startsOn, year.endsOn),
+                    button: MbDataAction(label: addTerm, icon: "plus") { adding = year.id }, day: year.label
+                )] + year.terms.map {
+                    MbDataRow(id: $0.id, title: $0.label, second: range($0.startsOn, $0.endsOn), day: year.label)
                 }
+            },
+            onAdd: { adding = "" }
+        )
+        .mbBottomSheet(
+            isPresented: Binding(get: { adding != nil }, set: { if !$0 { adding = nil } }), title: adding == "" ? addYear : addTerm
+        ) {
+            if let year = adding {
+                SpanForm(
+                    model: model, format: format, saveLabel: year.isEmpty ? addYear : addTerm,
+                    save: { label, from, to in
+                        year.isEmpty
+                            ? await model.createYear(label: label, startsOn: from, endsOn: to)
+                            : await model.createTerm(yearId: year, label: label, startsOn: from, endsOn: to)
+                    },
+                    onDone: { adding = nil }, extra: { EmptyView() }
+                )
             }
         }
     }
@@ -147,80 +173,73 @@ private struct AddTermForm: View {
 
 private struct ExceptionsTab: View {
     let model: CalendarModel
+    let source: any QueueSource
     let format: PageFormat
 
+    @State private var adding = false
     @State private var kind = "holiday"
-    @State private var label = ""
-    @State private var starts: LocalDate?
-    @State private var ends: LocalDate?
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        let errors = model.fieldErrors
-        MbFieldMessage(text: l10n.t("calendar-exceptions-help"))
-        VStack(spacing: 0) {
-            ForEach(model.exceptions) { exception in
-                MbListRow(
-                    primary: exception.label,
-                    secondary: format.t("calendar-range", format.date(exception.startsOn), format.date(exception.endsOn)),
-                    trailing: { statusChip(exception.status, l10n) }
-                )
-            }
-        }
-        .padding(.horizontal, -Tokens.Space.s4)
-        MbSectionHeader(text: l10n.t("calendar-exception-add")).padding(.horizontal, -Tokens.Space.s4)
-        MbSegmented(
-            options: [
-                MbOption(id: "holiday", label: l10n.t("calendar-kind-holiday")),
-                MbOption(id: "closure", label: l10n.t("calendar-kind-closure")),
-            ],
-            selectedId: kind
-        ) { kind = $0 }
-        MbTextField(label: l10n.t("calendar-label"), text: $label, error: errors["label"])
-        SchedDateField(label: l10n.t("calendar-first-day"), value: $starts, format: format, error: errors["starts_on"])
-        SchedDateField(label: l10n.t("calendar-last-day"), value: $ends, format: format, error: errors["ends_on"])
-        MbButton(l10n.t("calendar-exception-draft"), loading: model.loading, enabled: starts != nil && ends != nil) {
-            guard let starts, let ends else { return }
-            Task {
-                if await model.draftException(
-                    kind: kind, label: label.schedTrimmed, startsOn: SchedDates.iso(starts), endsOn: SchedDates.iso(ends)
-                ) {
-                    label = ""
-                    self.starts = nil
-                    self.ends = nil
+        CalendarList(
+            model: model, source: source, path: "/calendar-exceptions/print", title: l10n.t("calendar-tab-exceptions"),
+            emptyText: l10n.t("sched-empty-exceptions"), addLabel: l10n.t("calendar-exception-add"),
+            rows: model.exceptions.map { exception in
+                let chip = switch exception.status {
+                case "published": MbDataChip(kind: .present, label: l10n.t("calendar-status-published"))
+                case "withdrawn": MbDataChip(kind: .neutral, label: l10n.t("calendar-status-withdrawn"))
+                default: MbDataChip(kind: .late, label: l10n.t("calendar-status-draft"))
                 }
-            }
+                return MbDataRow(
+                    id: exception.id, title: exception.label,
+                    second: format.t("calendar-range", format.date(exception.startsOn), format.date(exception.endsOn)), chip: chip
+                )
+            },
+            onAdd: { adding = true }
+        )
+        .mbBottomSheet(isPresented: $adding, title: l10n.t("calendar-exception-add")) {
+            SpanForm(
+                model: model, format: format, saveLabel: l10n.t("calendar-exception-draft"),
+                save: { await model.draftException(kind: kind, label: $0, startsOn: $1, endsOn: $2) },
+                onDone: { adding = false },
+                extra: {
+                    MbFieldMessage(text: l10n.t("calendar-exceptions-help"))
+                    MbSegmented(
+                        options: [
+                            MbOption(id: "holiday", label: l10n.t("calendar-kind-holiday")),
+                            MbOption(id: "closure", label: l10n.t("calendar-kind-closure")),
+                        ],
+                        selectedId: kind
+                    ) { kind = $0 }
+                }
+            )
         }
     }
 }
 
 private struct ProgrammesTab: View {
     let model: CalendarModel
+    let source: any QueueSource
     let format: PageFormat
 
     @State private var adding = false
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        MbSectionHeader(
-            text: l10n.t("calendar-programmes-title"), actionLabel: l10n.t("calendar-programme-add"), onAction: { adding = true }
-        )
-        .padding(.horizontal, -Tokens.Space.s4)
-        MbListCard {
-            ForEach(model.programmes) { programme in
-                MbListRow(
-                    primary: programme.name,
-                    secondary: programme.teachingDays == nil
+        CalendarList(
+            model: model, source: source, path: "/programmes/print", title: l10n.t("calendar-programmes-title"),
+            emptyText: l10n.t("sched-empty-programmes"), addLabel: l10n.t("calendar-programme-add"),
+            rows: model.programmes.map { programme in
+                MbDataRow(
+                    id: programme.id, title: programme.name,
+                    second: programme.teachingDays == nil
                         ? l10n.t("calendar-programme-default")
                         : programme.effectiveTeachingDays.map(format.weekday).joined(separator: "، "),
-                    showDivider: programme.id != model.programmes.last?.id,
-                    leading: { MbIconTile(icon: "book-open") },
-                    trailing: {
-                        if !programme.enabled { MbStatusChip(kind: .neutral, label: l10n.t("calendar-programme-disabled")) }
-                    }
+                    chip: programme.enabled ? nil : MbDataChip(kind: .neutral, label: l10n.t("calendar-programme-disabled"))
                 )
-            }
-        }
+            },
+            onAdd: { adding = true }
+        )
         .sheet(isPresented: $adding) { ProgrammeForm(model: model, format: format) { adding = false } }
     }
 }
@@ -288,37 +307,37 @@ private struct ProgrammeForm: View {
 
 private struct RoomsTab: View {
     let model: CalendarModel
+    let source: any QueueSource
     var onOpenWeek: ((String) -> Void)?
 
+    @State private var adding = false
     @State private var name = ""
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        let errors = model.fieldErrors
-        VStack(spacing: 0) {
-            ForEach(model.rooms) { room in
-                MbListRow(
-                    primary: room.name, trailingIsAction: !room.archived,
-                    trailing: {
-                        if room.archived {
-                            MbStatusChip(kind: .neutral, label: l10n.t("calendar-room-archived"))
-                        } else {
-                            HStack(spacing: Tokens.Space.s2) {
-                                if let onOpenWeek {
-                                    MbButton(l10n.t("subject-timetable-action"), variant: .quiet) { onOpenWeek(room.id) }
-                                }
-                                MbButton(l10n.t("action-archive"), variant: .quiet) { Task { await model.archiveRoom(id: room.id) } }
-                            }
-                        }
-                    }
+        CalendarList(
+            model: model, source: source, path: "/rooms/print", title: l10n.t("calendar-tab-rooms"),
+            emptyText: l10n.t("sched-empty-rooms"), addLabel: l10n.t("calendar-room-add"),
+            rows: model.rooms.map { room in
+                MbDataRow(
+                    id: room.id, title: room.name,
+                    chip: room.archived ? MbDataChip(kind: .neutral, label: l10n.t("calendar-room-archived")) : nil,
+                    menu: room.archived ? [] : [MbDataAction(label: l10n.t("action-archive"), icon: "inbox") {
+                        Task { await model.archiveRoom(id: room.id) }
+                    }]
                 )
+            },
+            onAdd: { name = ""; adding = true }, onOpen: onOpenWeek
+        )
+        .mbBottomSheet(isPresented: $adding, title: l10n.t("calendar-room-add")) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                FailureBanner(failure: model.failure) { model.clearFailure() }
+                MbTextField(label: l10n.t("calendar-room-name"), text: $name, error: model.fieldErrors["name"])
+                MbButton(l10n.t("calendar-room-add"), size: .wide, loading: model.loading, enabled: !name.schedTrimmed.isEmpty) {
+                    Task { if await model.createRoom(name: name.schedTrimmed) { adding = false } }
+                }
             }
-        }
-        .padding(.horizontal, -Tokens.Space.s4)
-        MbSectionHeader(text: l10n.t("calendar-room-add")).padding(.horizontal, -Tokens.Space.s4)
-        MbTextField(label: l10n.t("calendar-room-name"), text: $name, error: errors["name"])
-        MbButton(l10n.t("calendar-room-add"), loading: model.loading, enabled: !name.schedTrimmed.isEmpty) {
-            Task { if await model.createRoom(name: name.schedTrimmed) { name = "" } }
+            .padding(Tokens.Space.s4)
         }
     }
 }
