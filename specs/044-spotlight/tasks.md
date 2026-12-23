@@ -116,12 +116,18 @@ then the three clients (parallel, different folders). No migration.
 - [X] T054 [US6] The same switching as T052, with unit tests (017 FR-003)
 
 ### Parity (FR-002, 017 FR-003)
-- [X] T056 [US6] × clears the typed words before it closes (web, iPhone, Android); Android pull-to-close
+- [X] T056 [US6] The close button always closes, the field's own button clears the words (web, iPhone, Android); Android pull-to-close
   works on empty and loading states and after the keyboard is hidden with Back; Android screen tests in
   `android/app/src/test/java/com/manbitna/app/home/SpotlightRolesTest.kt`
 
 - [X] T057 Borders follow DESIGN.md on Android and iPhone: cards and tiles use line, secondary buttons and
   search entries line-strong, stone stays for inputs
+
+- [X] T058 Phone suggestion tiles put the icon beside the words, so more of the list shows (founder, 2026-12-23)
+- [X] T059 Phone best hit: the divider comes after its actions, not between the name and them
+
+- [X] T060 [US6] «عرض الكل» expands in place; phones show no back row, the chosen chip steps back (founder, 2026-12-23)
+- [X] T061 [US6] With no query, up to eight entries, so a list follows the four tiles (FR-011)
 
 ### Close
 - [ ] T055 `cargo run -p tokens -- parity`, quickstart 2026-12-23 walk (SC-008), Arabic copy review

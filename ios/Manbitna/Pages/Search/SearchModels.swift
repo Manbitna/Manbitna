@@ -135,12 +135,6 @@ final class SpotlightModel {
     }
     func retry() { failure = nil; attempt += 1 }
 
-    /// What × does before it closes: one step back, else the typed words (FR-002). False when there is neither.
-    func unwind() -> Bool {
-        if canStepBack { stepBack() } else if !query.isEmpty { query = "" } else { return false }
-        return true
-    }
-
     /// One step at a time: all results, then the task or record chosen (FR-002).
     func stepBack() {
         if all { all = false } else if task != nil { task = nil } else { record = nil }

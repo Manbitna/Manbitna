@@ -82,10 +82,6 @@
       steps.pop();
       load();
       input.focus();
-    } else if (input.value) {
-      input.value = "";
-      load();
-      input.focus();
     } else box.close();
   };
 
@@ -157,7 +153,11 @@
     input.focus();
     load();
   });
-  field.addEventListener("click", (e) => e.target.closest("[data-unwind]") && back());
+  // The chosen chip steps back; the close button always closes (FR-002).
+  field.addEventListener("click", (e) => {
+    if (e.target.closest(".spotlight-choice")) back();
+    else if (e.target.closest("[data-unwind]")) box.close();
+  });
   // Phones (FR-002, FR-003): a drag puts the keyboard away once, and only a tap brings it back; with it
   // away, a pull down at the top closes, as does a tap on empty space.
   let from = null;

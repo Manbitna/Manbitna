@@ -37,6 +37,11 @@
     display: inline-flex;
   }
 
+  /* The chosen chip in the field is the way back. */
+  .spotlight .spotlight-back {
+    display: none;
+  }
+
   .spotlight-grid {
     display: flex;
     flex-wrap: wrap;

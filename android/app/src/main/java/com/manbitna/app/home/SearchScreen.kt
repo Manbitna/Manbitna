@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -256,7 +257,7 @@ internal fun SearchScreen(
         loading = false
     }
 
-    // Back and × unwind one step at a time: all results, the record or task chosen, then the words (FR-002).
+    // Back and the chosen chip unwind one step at a time: all results, the record or task chosen, then the words (FR-002).
     fun unwind() {
         when {
             all -> all = false
@@ -394,7 +395,9 @@ internal fun SearchScreen(
                         }
                         if (best != null) {
                             item { MbSectionHeader(stringResource(R.string.spotlight_best)) }
-                            item { Line(best, onClick = { choose(best) }, onBrowse = { browse(best) }.takeIf { quick.isEmpty() && best.record != null }) }
+                            item {
+                                Line(best, onClick = { choose(best) }, onBrowse = { browse(best) }.takeIf { quick.isEmpty() && best.record != null }, divider = quick.isEmpty())
+                            }
                             if (quick.isNotEmpty()) item {
                                 FlowRow(Modifier.padding(horizontal = space.s4), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
                                     quick.forEach { row ->
@@ -404,6 +407,10 @@ internal fun SearchScreen(
                                         MbButton(stringResource(R.string.nav_more), onClick = { browse(best) }, variant = MbButtonVariant.Quiet)
                                     }
                                 }
+                            }
+                            // The divider closes the best hit and its actions together, not the name alone.
+                            if (quick.isNotEmpty()) item {
+                                HorizontalDivider(Modifier.padding(start = space.s4, end = space.s4, top = space.s3), space.hair, LocalMbColors.current.line)
                             }
                             if (listed.isNotEmpty()) item { MbSectionHeader(stringResource(R.string.spotlight_more)) }
                         }
@@ -431,7 +438,7 @@ internal fun SearchScreen(
                 clearLabel = stringResource(R.string.spotlight_clear),
                 showsLabel = false,
             )
-            IconButton(onClick = { unwind() }) {
+            IconButton(onClick = onClose) {
                 Icon(painterResource(R.drawable.ic_x), contentDescription = stringResource(R.string.spotlight_close))
             }
         }
@@ -455,7 +462,7 @@ internal fun SearchScreen(
 private fun detail(row: SpotlightRow): String? = listOfNotNull(row.subtitle, row.roleLabel).joinToString(" · ").ifEmpty { null }
 
 @Composable
-private fun Line(row: SpotlightRow, onClick: () -> Unit, onBrowse: (() -> Unit)?) {
+private fun Line(row: SpotlightRow, onClick: () -> Unit, onBrowse: (() -> Unit)?, divider: Boolean = true) {
     MbListRow(
         primary = row.title,
         secondary = detail(row),
@@ -467,6 +474,7 @@ private fun Line(row: SpotlightRow, onClick: () -> Unit, onBrowse: (() -> Unit)?
                 }
             }
         },
+        showDivider = divider,
         onClick = onClick,
     )
 }
@@ -478,12 +486,15 @@ private fun Tile(row: SpotlightRow, modifier: Modifier, onClick: () -> Unit) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val shape = RoundedCornerShape(space.radiusControl)
-    Column(
+    Row(
         modifier.clip(shape).background(colors.raised).border(space.hair, colors.line, shape).clickable(onClick = onClick).padding(space.s3),
-        verticalArrangement = Arrangement.spacedBy(space.s2),
+        horizontalArrangement = Arrangement.spacedBy(space.s3),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(rowIcon(row.icon)), contentDescription = null, tint = colors.mainText)
-        Text(row.title, style = type.body, color = colors.fg)
-        detail(row)?.let { Text(it, style = type.caption, color = colors.fg2, maxLines = 2) }
+        Column {
+            Text(row.title, style = type.body, color = colors.fg, maxLines = 2)
+            detail(row)?.let { Text(it, style = type.caption, color = colors.fg2, maxLines = 2) }
+        }
     }
 }

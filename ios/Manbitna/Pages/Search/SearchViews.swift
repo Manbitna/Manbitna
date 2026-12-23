@@ -100,9 +100,6 @@ struct SpotlightView: View {
             GeometryReader { area in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if model.canStepBack {
-                        MbListRow(primary: l10n.t("spotlight-back"), onTap: model.stepBack)
-                    }
                     if model.stale {
                         MbBanner(kind: .info, text: l10n.t("spotlight-stale")).padding(.horizontal, Tokens.Space.s4)
                     }
@@ -148,7 +145,7 @@ struct SpotlightView: View {
                         onFocus: { keyboardGone = $0 ? nil : Date() }
                     )
                     MbIconButton(icon: "x", label: l10n.t("spotlight-close")) {
-                        if !model.unwind() { dismiss() }
+                        dismiss()
                     }
                 }
             }
@@ -216,7 +213,7 @@ struct SpotlightView: View {
         }
         if let best {
             MbSectionHeader(text: l10n.t("spotlight-best"))
-            line(best, browse: quick.isEmpty)
+            line(best, browse: quick.isEmpty, divider: quick.isEmpty)
             if !quick.isEmpty {
                 MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
                     ForEach(quick) { row in
@@ -227,6 +224,8 @@ struct SpotlightView: View {
                     }
                 }
                 .padding(.horizontal, Tokens.Space.s4)
+                // The divider closes the best hit and its actions together, not the name alone.
+                MbHairline(inset: Tokens.Space.s4).padding(.top, Tokens.Space.s3)
             }
             if !listed.isEmpty { MbSectionHeader(text: l10n.t("spotlight-more")) }
         }
@@ -242,10 +241,10 @@ struct SpotlightView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    @ViewBuilder private func line(_ row: SpotlightRow, browse showsBrowse: Bool = true) -> some View {
+    @ViewBuilder private func line(_ row: SpotlightRow, browse showsBrowse: Bool = true, divider: Bool = true) -> some View {
         if let record = row.record, showsBrowse {
             MbListRow(
-                primary: row.title, secondary: detail(row), trailingIsAction: true, onTap: { choose(row) },
+                primary: row.title, secondary: detail(row), showDivider: divider, trailingIsAction: true, onTap: { choose(row) },
                 leading: { MbIconTile(icon: row.icon) },
                 trailing: {
                     MbIconButton(icon: "chevron-right", label: "\(l10n.t("spotlight-browse")): \(row.title)") {
@@ -254,20 +253,22 @@ struct SpotlightView: View {
                 }
             )
         } else {
-            MbListRow(primary: row.title, secondary: detail(row), onTap: { choose(row) }, leading: { MbIconTile(icon: row.icon) })
+            MbListRow(primary: row.title, secondary: detail(row), showDivider: divider, onTap: { choose(row) }, leading: { MbIconTile(icon: row.icon) })
         }
     }
 
     private func tile(_ row: SpotlightRow) -> some View {
         Button { choose(row) } label: {
-            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            HStack(spacing: Tokens.Space.s3) {
                 MbIconTile(icon: row.icon)
-                Text(verbatim: row.title).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
-                if let detail = detail(row) {
-                    Text(verbatim: detail).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2).lineLimit(2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: row.title).mbText(theme.type.body).foregroundStyle(theme.colors.fg).lineLimit(2)
+                    if let detail = detail(row) {
+                        Text(verbatim: detail).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2).lineLimit(2)
+                    }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .padding(Tokens.Space.s3)
             .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
             .overlay(RoundedRectangle(cornerRadius: theme.radius.control).stroke(theme.colors.line, lineWidth: Tokens.Size.hair))

@@ -81,13 +81,10 @@ class SpotlightRolesTest {
         assertEquals(emptyList<SpotlightRow>(), quickActions(null, own))
     }
 
-    @Test fun closingClearsTheTypedWordsFirst() {
+    @Test fun theCloseButtonClosesWithWordsStillTyped() {
         show()
         rule.onNode(hasSetTextAction()).performTextInput("مريم")
         rule.waitUntil(5_000) { asked.any { it[0] == "مريم" } }
-        close()
-        rule.waitForIdle()
-        assertEquals(0, closed)
         close()
         rule.waitForIdle()
         assertEquals(1, closed)

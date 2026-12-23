@@ -180,7 +180,9 @@ struct RoleHomeView: View {
                         MbBandTitle(text: greeting)
                     }
                 }
-                if let failure = home.failure {
+                // The office home shows its own failure under the band; one above it would be painted over by the
+                // band's stretch and read as an empty gap (028 FR-035).
+                if officeHome == nil, let failure = home.failure {
                     MbBanner(
                         kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
                         onAction: { Task { await home.load() } }
@@ -220,8 +222,11 @@ struct RoleHomeView: View {
         // demo build's bar sits above it, so there the strip has no height and the status bar keeps its look.
         .overlay(alignment: .top) { if officeHome != nil { MbStatusBarBand() } }
         .refreshable {
-            await home.load()
-            await officeHome?.load()
+            // Its own task: SwiftUI cancels the pull's task when the page redraws, which failed the load as offline.
+            await Task {
+                await home.load()
+                await officeHome?.load()
+            }.value
         }
         .task(id: app.context?.membershipId) {
             // The summary asks again every five minutes while this page is on screen (012 FR-047).

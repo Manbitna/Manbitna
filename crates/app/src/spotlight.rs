@@ -34,7 +34,8 @@ pub const MIN_CHARS: usize = 2;
 /// Records, tasks and pages shown before «عرض الكل» (FR-011).
 const SHOWN: (usize, usize, usize) = (3, 3, 2);
 /// shortcut: candidates read per kind; move the all-words filter into SQL when a school outgrows it.
-const IDLE: usize = 4;
+/// Before typing: four tiles on phones and four rows under them (FR-011).
+const IDLE: usize = 8;
 const CANDIDATES: i64 = 100;
 
 #[derive(Debug, Default, Clone)]
@@ -799,7 +800,10 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     };
 
     let before = ranked.len();
-    if !params.all && chosen.is_none() && picker.is_none() && parts.is_empty() {
+    if !params.all && q.is_empty() && chosen.is_none() && picker.is_none() && parts.is_empty() {
+        // Before typing: the role's shortcuts only.
+        ranked.truncate(IDLE);
+    } else if !params.all && chosen.is_none() && picker.is_none() && parts.is_empty() {
         let (mut records, mut actions, mut page_rows) = SHOWN;
         ranked.retain(|r| {
             let left = match r.task {
@@ -811,10 +815,6 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
             *left = left.saturating_sub(1);
             keep
         });
-        // Before typing: the role's shortcuts only, four at most.
-        if q.is_empty() {
-            ranked.truncate(IDLE);
-        }
     } else if picker.is_some() && !params.all {
         ranked.truncate(8);
     }
@@ -1292,8 +1292,8 @@ fn merge(mut answers: Vec<Answer>, params: &Params) -> Answer {
     let mut pools: Vec<Vec<Option<Row>>> = answers.into_iter().map(|a| a.rows.into_iter().map(Some).collect()).collect();
     let mut rows: Vec<Row> = order.into_iter().filter_map(|(role, row)| pools[role][row].take()).collect();
     if params.q.is_empty() && !params.all {
-        // Before typing: each role already gave its own shortcuts, the active role's first.
-        rows.truncate(IDLE * 2);
+        // Before typing: each role already gave its own shortcuts, merged to one list of the same length.
+        rows.truncate(IDLE);
     } else if !params.all && params.task.is_none() && params.record.is_none() && parts.is_empty() {
         let (mut records, mut actions, mut pages) = SHOWN;
         rows.retain(|r| {
