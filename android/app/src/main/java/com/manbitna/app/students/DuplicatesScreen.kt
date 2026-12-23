@@ -122,7 +122,9 @@ fun DuplicatesScreen(
                 if (state.pairs.isNotEmpty()) item(key = "footer") {
                     MbDataFooter(
                         shown = state.pairs.size,
-                        total = state.total,
+                        total = maxOf(state.total, state.pairs.size),
+                        cut = state.truncated,
+                        more = state.nextCursor != null,
                         loadingMore = state.loading,
                         onLoadMore = { scope.launch { studentRequest { viewModel.load(state.nextCursor) } } },
                         modifier = Modifier,

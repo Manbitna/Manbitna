@@ -57,6 +57,8 @@ private data class Loaded(
     val rows: List<JSONObject> = emptyList(),
     val counts: Map<String, Int> = emptyMap(),
     val total: Int = 0,
+    /** The list stopped at its row limit: the total reads «200+». */
+    val cut: Boolean = false,
     val next: String? = null,
     val choices: Map<String, List<MbOption>> = emptyMap(),
     val totals: String? = null,
@@ -73,6 +75,7 @@ private fun parse(page: JSONObject): Loaded {
             .joinToString(" · ") { "${it.getString("label")} ${isolate(it.getString("text"))}" }.ifEmpty { null },
         counts = List(views?.length() ?: 0) { views!!.getJSONObject(it) }.associate { it.getString("key") to it.getInt("count") },
         total = page.optInt("total", items.length()),
+        cut = page.optBoolean("truncated"),
         next = page.optString("next_cursor").takeIf { it.isNotEmpty() && !page.isNull("next_cursor") },
         choices = List(filters?.length() ?: 0) { filters!!.getJSONObject(it) }.associate { filter ->
             val choices = filter.getJSONArray("choices")
@@ -152,6 +155,7 @@ internal fun QueueScreen(
         onStateChange = { state = it },
         rows = rows,
         total = loaded?.total ?: 0,
+        cut = loaded?.cut == true,
         emptyText = emptyText,
         onPrint = { run { printPdf(context, printName, source.print(printPath, queueSelection(state, first))) } },
         modifier = modifier,
