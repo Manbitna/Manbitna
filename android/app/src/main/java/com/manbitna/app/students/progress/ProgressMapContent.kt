@@ -250,7 +250,7 @@ private fun UnitPill(text: String) {
     val shape = RoundedCornerShape(space.radiusControl)
     Row(
         Modifier.fillMaxWidth().defaultMinSize(minHeight = space.control).clip(shape).background(colors.mainTint)
-            .border(space.hair, colors.stone.copy(alpha = 0.4f), shape).padding(horizontal = space.s4),
+            .border(space.hair, colors.neutrals.lineStrong, shape).padding(horizontal = space.s4),
         horizontalArrangement = Arrangement.spacedBy(space.s2, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

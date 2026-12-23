@@ -11,7 +11,10 @@ struct LiveSpotlightService: SpotlightService {
         let wire = try await API.run {
             try await client.spotlight(
                 path: .init(membershipId: id),
-                query: .init(q: step.q, task: step.task, record: step.record, all: step.all ? true : nil)
+                query: .init(
+                    q: step.q, task: step.task, record: step.record, all: step.all ? true : nil,
+                    roles: .all, _as: step.acting
+                )
             ).ok.body.json
         }
         return SpotlightAnswer(wire)
@@ -26,7 +29,8 @@ extension SpotlightAnswer {
                 record: row.record, needs: row.needs, task: row.task,
                 target: row.target.map {
                     SpotlightTarget(screen: $0.screen, id: $0.id, query: $0.query?.additionalProperties ?? [:])
-                }
+                },
+                subject: row.subject, membershipId: row.membershipId, roleLabel: row.roleLabel
             )
         }
         let parts = (wire.parts ?? []).map { part in

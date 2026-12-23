@@ -247,10 +247,11 @@ async fn a_teacher_adds_an_extra_session_and_the_direction_reviews_it() {
     let list = site.get("/s/sidr/director/office/extra-sessions?period=all", &director).await;
     assert_eq!(list.status, StatusCode::OK, "{}", list.body);
     assert!(list.body.contains(RTL));
-    assert!(list.body.contains(&format!(r#"data-session="{id}""#)));
-    assert!(list.body.contains(r#"data-state="new""#));
+    let row = format!("/director/office/extra-sessions/{id}");
+    let unseen = "/s/sidr/director/office/extra-sessions?view=unseen";
+    assert!(list.body.contains(&row));
+    assert!(site.get(unseen, &director).await.body.contains(&row), "new for this member");
     assert!(list.body.contains("ops-tab") || list.body.contains("الحصص الإضافية"));
-    assert!(list.body.contains(r#"<dialog class="sheet" id="xs-sheet""#), "the sheet: bottom sheet below 600 px, modal above");
     let sheet = site.htmx(&format!("/s/sidr/director/office/extra-sessions/{id}"), &director).await;
     assert_eq!(sheet.status, StatusCode::OK, "{}", sheet.body);
     assert!(!sheet.body.contains("<html"), "a fragment for htmx");
@@ -260,8 +261,7 @@ async fn a_teacher_adds_an_extra_session_and_the_direction_reviews_it() {
     assert!(page.body.contains(RTL) && page.body.contains(r#"data-testid="extra-detail""#));
     let seen = site.post(&format!("/s/sidr/director/office/extra-sessions/{id}/seen"), &director, &[("back", "/s/sidr/director/office/extra-sessions?period=all")]).await;
     assert_eq!(seen.status, StatusCode::SEE_OTHER, "{}", seen.body);
-    let list = site.get(&seen.location, &director).await;
-    assert!(!list.body.contains(r#"data-state="new""#), "seen for this member");
+    assert!(!site.get(unseen, &director).await.body.contains(&row), "seen for this member");
     // A teacher never opens the direction's tab.
     assert_eq!(site.get("/s/sidr/teacher/office/extra-sessions", &teacher).await.status, StatusCode::FORBIDDEN);
 

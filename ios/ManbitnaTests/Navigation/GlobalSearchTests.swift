@@ -163,3 +163,26 @@ import Testing
         #expect(of(prefill: [:]) == nil)
     }
 }
+
+/// 044 FR-011, FR-023: the best hit's own actions, and a chosen task keeping its role.
+@MainActor @Suite struct SpotlightRoleTests {
+    private struct Fake: SpotlightService {
+        func answer(_ step: SpotlightStep) async throws -> SpotlightAnswer { SpotlightAnswer() }
+    }
+
+    @Test func bestHitCarriesItsOwnRolesActionsOnly() {
+        let best = SpotlightRow(id: "student:1", title: "مريم", subject: "student:1")
+        let own = (1...4).map { SpotlightRow(id: "t\($0)", title: "فعل", task: "attendance", subject: "student:1") }
+        let other = SpotlightRow(id: "o", title: "فعل", task: "child-progress", subject: "student:1", membershipId: "m2")
+        #expect(SpotlightRules.quick(best, in: [best, other] + own).map(\.id) == ["t1", "t2", "t3"])
+        #expect(SpotlightRules.quick(nil, in: own).isEmpty)
+    }
+
+    @Test func aChosenTaskStaysUnderItsRoleUntilItIsRemoved() {
+        let model = SpotlightModel(service: Fake())
+        model.choose(task: "child-progress", label: "التقدّم", acting: "m2")
+        #expect(model.step.acting == "m2" && model.choice == "التقدّم")
+        model.stepBack()
+        #expect(model.step.acting == nil && model.choice == nil && !model.canStepBack)
+    }
+}

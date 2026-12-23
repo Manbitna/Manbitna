@@ -13,6 +13,17 @@ struct SpotlightRow: Identifiable, Equatable, Sendable {
     var needs: String?
     var task: String?
     var target: SpotlightTarget?
+    /// `kind:uuid` of the record the row is or acts on (FR-011).
+    var subject: String?
+    /// Set when the row belongs to another of the person's roles (FR-023).
+    var membershipId: String?
+    var roleLabel: String?
+}
+
+/// A row of another role, opened once the app has switched to it.
+struct SpotlightHandoff: Equatable, Sendable {
+    var membershipId: String
+    var target: SpotlightTarget
 }
 
 struct SpotlightTarget: Equatable, Sendable {
@@ -57,6 +68,8 @@ struct SpotlightStep: Hashable, Sendable {
     var task: String?
     var record: String?
     var all = false
+    /// The role the task or record belongs to, when it is not the active one.
+    var acting: String?
 }
 
 protocol SpotlightService: Sendable {
@@ -66,6 +79,12 @@ protocol SpotlightService: Sendable {
 /// Records are asked for from two characters; tasks and pages answer from the first one (FR-004).
 enum SpotlightRules {
     static let minimumLength = 2
+
+    /// Up to three of the best hit's own actions, drawn under it (FR-011).
+    static func quick(_ best: SpotlightRow?, in rows: [SpotlightRow]) -> [SpotlightRow] {
+        guard let best, best.task == nil, let subject = best.subject else { return [] }
+        return Array(rows.filter { $0.id != best.id && $0.task != nil && $0.subject == subject && $0.membershipId == best.membershipId }.prefix(3))
+    }
 
     static func pause(_ q: String) -> Duration? {
         q.isEmpty ? nil : .milliseconds(q.count >= minimumLength ? 300 : 80)
@@ -80,6 +99,9 @@ final class SpotlightModel {
     var query = ""
     private(set) var task: String?
     private(set) var record: String?
+    private(set) var acting: String?
+    /// What was chosen, shown as a removable choice in the field (FR-011).
+    private(set) var choice: String?
     var all = false
     private(set) var answer: SpotlightAnswer?
     private(set) var loading = false
@@ -99,18 +121,24 @@ final class SpotlightModel {
     }
 
     var step: SpotlightStep {
-        SpotlightStep(q: query.trimmingCharacters(in: .whitespacesAndNewlines), task: task, record: record, all: all)
+        SpotlightStep(q: query.trimmingCharacters(in: .whitespacesAndNewlines), task: task, record: record, all: all, acting: acting)
     }
 
     var canStepBack: Bool { all || task != nil || record != nil }
 
-    func browse(_ record: String) { self.record = record; task = nil; query = "" }
-    func choose(task: String) { self.task = task; query = "" }
+    func browse(_ record: String, label: String? = nil, acting: String? = nil) {
+        (self.record, self.choice, self.acting, task, query) = (record, label, acting, nil, "")
+    }
+
+    func choose(task: String, label: String? = nil, acting: String? = nil) {
+        (self.task, self.choice, self.acting, query) = (task, label, acting, "")
+    }
     func retry() { failure = nil; attempt += 1 }
 
     /// One step at a time: all results, then the task or record chosen (FR-002).
     func stepBack() {
         if all { all = false } else if task != nil { task = nil } else { record = nil }
+        if task == nil, record == nil { (choice, acting) = (nil, nil) }
     }
 
     /// Asks for the current step; an older answer arrives unseen (FR-004).

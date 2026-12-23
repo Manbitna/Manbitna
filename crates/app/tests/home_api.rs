@@ -317,14 +317,14 @@ async fn spotlight_answers_in_the_contract_shape() {
     assert_eq!(idle["parts"], serde_json::json!([]), "no typed value, no part: {idle}");
     assert!(idle["validUntil"].is_null(), "{idle}");
     let shortcuts = idle["rows"].as_array().unwrap();
-    assert!((1..=4).contains(&shortcuts.len()) && shortcuts.iter().all(|r| r["type"] != "record"), "no names before typing: {idle}");
+    assert!((5..=8).contains(&shortcuts.len()) && shortcuts.iter().all(|r| r["type"] != "record"), "no names before typing: {idle}");
 
     let found = site.api(Method::GET, &get(format!("all=true&q={}", enc("أمين"))), &t, None).await.json();
     let rows = found["rows"].as_array().unwrap();
     assert!(rows.iter().any(|r| r["type"] == "record") && rows.iter().any(|r| r["type"] == "task"), "{found}");
     assert_eq!(found["total"].as_u64(), Some(rows.len() as u64), "all=true collapses nothing");
     let row: std::collections::BTreeSet<String> =
-        ["id", "type", "kind", "title", "subtitle", "icon", "best", "record", "needs", "task", "target"].map(String::from).into_iter().collect();
+        ["id", "type", "kind", "title", "subtitle", "icon", "best", "record", "needs", "task", "target", "subject", "membershipId", "roleLabel"].map(String::from).into_iter().collect();
     for r in rows {
         assert_eq!(keys(r), row, "{r}");
         assert!(["record", "task", "page"].contains(&r["type"].as_str().unwrap()), "{r}");

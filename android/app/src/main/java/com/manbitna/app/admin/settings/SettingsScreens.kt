@@ -1,5 +1,7 @@
 package com.manbitna.app.admin.settings
 
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.home.LoadEffect
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,7 +28,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -122,7 +123,7 @@ fun SchoolSettingsScreen(
                 if (!state.loading && why != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
                         Text(why, color = MaterialTheme.colorScheme.error)
-                        OutlinedButton(onClick = { viewModel.load() }) { Text(stringResource(R.string.sync_retry)) }
+                        MbButton(stringResource(R.string.sync_retry), onClick = { viewModel.load() }, variant = MbButtonVariant.Secondary)
                     }
                 } else {
                     CircularProgressIndicator()
@@ -184,13 +185,13 @@ fun SchoolSettingsScreen(
                     Text(stringResource(R.string.setting_logo), style = MaterialTheme.typography.labelLarge)
                     Text(stringResource(R.string.setting_logo_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                        OutlinedButton(
+                        MbButton(
+                            stringResource(R.string.logo_choose),
                             onClick = {
                                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             },
-                        ) {
-                            Text(stringResource(R.string.logo_choose))
-                        }
+                            variant = MbButtonVariant.Secondary,
+                        )
                         if (settings?.logoUrl != null) {
                             TextButton(onClick = {
                                 lastAction = "logo"

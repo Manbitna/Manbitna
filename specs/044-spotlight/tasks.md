@@ -82,3 +82,52 @@ Files: `ios/`.
 ## Fixes
 - [x] T044 [I] Scrolling the results reopened the keyboard and lost the field: field outside the scroll view,
   a drag closes the keyboard; regression test `SpotlightKeyboardTests` (FR-003)
+
+## Amendment 2026-12-23: combined roles and phone surface
+Plan: "Amendment 2026-12-23". US6 is the phone surface; FR-023 the combined roles. Order: server, measure,
+then the three clients (parallel, different folders). No migration.
+
+### Server (blocks the clients)
+- [X] T045 [US6] `merge` of several role answers (tier, active role first, FR-011 limits after merging, idle
+  order, duplicate pages) with unit tests in `crates/domain/src/spotlight.rs`
+- [X] T046 [US6] `roles=all` and `as`, rows with `membershipId`, `roleLabel`, `subject`, in
+  `crates/app/src/spotlight.rs` and `crates/app/src/api/home.rs`; contract in
+  `specs/044-spotlight/contracts/openapi.yaml`
+- [X] T047 [US6] Access tests in `tests/access/tests/spotlight.rs`: every combined row is permitted by one
+  role alone, nothing from a second school, foreign `as` is 404, no `roles` answers as before (SC-004)
+- [X] T048 Measure CPU and subrequests for a three-role member; over budget means one request per role
+  from the client, and the plan changes first
+- [X] T049 [US6] Fictional teacher-who-is-a-guardian in `tools/seed/src/demo/`, if none exists
+
+### Web
+- [X] T050 [P] [US6] `roles=all`, role labels, best-hit actions, narrow sheet with tiles, task chip, the field below and a
+  close button, pull-down and outside tap close, in `crates/app/src/web/search.rs`,
+  `crates/app/templates/search/`, `static/js/spotlight.js`, `static/css/components/navigation.css`
+
+### iPhone
+- [X] T051 [P] [US6] No navigation or tab bar, field above the keyboard with a close button, tiles,
+  best-hit actions and «المزيد», task chip, pull-down and outside tap, in `ios/Manbitna/Pages/Search/`
+  and `ios/Manbitna/Navigation/`
+- [X] T052 [US6] `roles=all`, labels, switch context before opening another role's row, unit tests in
+  `ios/ManbitnaTests/Navigation/GlobalSearchTests.swift`
+
+### Android
+- [X] T053 [P] [US6] The same surface as T051 (a drag closes the keyboard) in `android/app/src/main/java/com/manbitna/app/home/`
+- [X] T054 [US6] The same switching as T052, with unit tests (017 FR-003)
+
+### Parity (FR-002, 017 FR-003)
+- [X] T056 [US6] The close button always closes, the field's own button clears the words (web, iPhone, Android); Android pull-to-close
+  works on empty and loading states and after the keyboard is hidden with Back; Android screen tests in
+  `android/app/src/test/java/com/manbitna/app/home/SpotlightRolesTest.kt`
+
+- [X] T057 Borders follow DESIGN.md on Android and iPhone: cards and tiles use line, secondary buttons and
+  search entries line-strong, stone stays for inputs
+
+- [X] T058 Phone suggestion tiles put the icon beside the words, so more of the list shows (founder, 2026-12-23)
+- [X] T059 Phone best hit: the divider comes after its actions, not between the name and them
+
+- [X] T060 [US6] «عرض الكل» expands in place; phones show no back row, the chosen chip steps back (founder, 2026-12-23)
+- [X] T061 [US6] With no query, up to eight entries, so a list follows the four tiles (FR-011)
+
+### Close
+- [ ] T055 `cargo run -p tokens -- parity`, quickstart 2026-12-23 walk (SC-008), Arabic copy review

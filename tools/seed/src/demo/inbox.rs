@@ -93,6 +93,9 @@ pub fn build(r: &mut Rows, ids: &mut Ids) -> Data {
             Some((data.opened, persona_membership, 25))
         } else if i % 5 == 4 {
             None
+        } else if let Some(existing) = r.memberships.iter().find(|m| m.person == person && m.role == "guardian") {
+            // The teacher who is also a guardian already has the role, on their own account.
+            Some((ids.id(), existing.id, 25))
         } else {
             guardians_with_app += 1;
             let account = Account { id: ids.id(), email: format!("template.guardian.{guardians_with_app}@demo.manbitna.invalid") };

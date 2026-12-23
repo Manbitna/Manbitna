@@ -15,3 +15,8 @@ No table, column or migration. In memory, for one request:
 - **Part**: kind, label, problem, the query without it, replacement queries.
 - **Candidate** gains the values its target carries (`date`, `student`, `mark`, `amount`, `groups`,
   `recipients`).
+
+## 2026-12-23
+
+No stored data. A result row also carries `membershipId`, `roleLabel` and `subject` for the length of
+one answer.

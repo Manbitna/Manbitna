@@ -1,5 +1,7 @@
 package com.manbitna.app.admin.audit
 
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +15,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -188,13 +189,13 @@ fun AuditTrailScreen(
         }
         nextCursor?.let { cursor ->
             item(key = "more") {
-                OutlinedButton(
+                MbButton(
+                    stringResource(R.string.nav_more),
                     onClick = { load(cursor = cursor, append = true) },
                     enabled = !loading,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.nav_more))
-                }
+                    variant = MbButtonVariant.Secondary,
+                )
             }
         }
     }

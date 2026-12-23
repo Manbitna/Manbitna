@@ -1,7 +1,7 @@
 {# The rows of the palette and of the search page (044). Every row is a link; spotlight.js keeps the
    links back to the search path inside the palette. A grid, so a record's row can hold its own link and
    the link to its tasks. #}
-<div id="search-results" class="spotlight-results" data-count="{{ r.count_label }}"{% if !r.valid_until.is_empty() %} data-valid-until="{{ r.valid_until }}" data-stale="{{ tr.t("spotlight-stale") }}"{% endif %}>
+<div id="search-results" class="spotlight-results" data-count="{{ r.count_label }}"{% if r.idle %} data-idle{% endif %}{% if !r.valid_until.is_empty() %} data-valid-until="{{ r.valid_until }}" data-stale="{{ tr.t("spotlight-stale") }}"{% endif %}>
   {% if !r.back_href.is_empty() %}<a class="btn spotlight-back" data-variant="quiet" data-back href="{{ r.back_href }}">{{ tr.t("spotlight-back") }}</a>{% endif %}
   {# The values the server read from the query (FR-009): each one removable, a choice when it is unclear. #}
   {% if !r.parts.is_empty() %}
@@ -26,12 +26,12 @@
   <div role="grid" id="spotlight-grid" class="spotlight-grid" aria-label="{{ tr.t("spotlight-title") }}">
     {% for i in r.items.iter() %}
     {% if !i.heading.is_empty() %}<div role="row"><span role="gridcell" class="spotlight-heading">{{ i.heading }}</span></div>{% endif %}
-    <div role="row" class="spotlight-row" id="spotlight-row-{{ loop.index0 }}">
+    <div role="row" class="spotlight-row" id="spotlight-row-{{ loop.index0 }}"{% if i.row.best %} data-best{% endif %}{% if i.quick %} data-quick{% endif %}>
       <span role="gridcell" class="spotlight-main"><a class="spotlight-hit" href="{{ i.href }}" data-kind="{{ i.row.kind_of_row }}">
         <svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.row.icon }}"/></svg>
-        <span class="row-text"><bdi class="row-primary">{{ i.row.title }}</bdi>{% if let Some(s) = i.row.subtitle %}<span class="row-secondary">{{ s }}</span>{% endif %}</span>
+        <span class="row-text"><bdi class="row-primary">{{ i.row.title }}</bdi>{% if let Some(s) = i.row.subtitle %}<span class="row-secondary">{{ s }}</span>{% endif %}{% if let Some(l) = i.row.role_label %}<span class="row-secondary">{{ l }}</span>{% endif %}</span>
       </a></span>
-      {% if !i.browse.is_empty() %}<span role="gridcell"><a class="btn spotlight-browse" data-variant="quiet" href="{{ i.browse }}" aria-label="{{ tr.t("spotlight-browse") }}: {{ i.row.title }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></a></span>{% endif %}
+      {% if !i.browse.is_empty() %}<span role="gridcell"><a class="btn spotlight-browse" data-variant="quiet" href="{{ i.browse }}" aria-label="{{ tr.t("spotlight-browse") }}: {{ i.row.title }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg>{% if i.row.best %}<span class="spotlight-more-label">{{ tr.t("nav-more") }}</span>{% endif %}</a></span>{% endif %}
     </div>
     {% endfor %}
   </div>

@@ -1,5 +1,7 @@
 package com.manbitna.app.admin.memberships
 
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,7 +20,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -145,13 +146,13 @@ fun ManageMembershipScreen(
 
         notice?.let { res -> Text(stringResource(res), color = MaterialTheme.colorScheme.primary) }
         sessionsFailure?.let { Text(failureText(it), color = MaterialTheme.colorScheme.error) }
-        OutlinedButton(
+        MbButton(
+            stringResource(R.string.end_sessions_action),
             onClick = { showEndSessions = true },
             enabled = !loading,
             modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.end_sessions_action))
-        }
+            variant = MbButtonVariant.Secondary,
+        )
     }
 
     if (showEndSessions) {

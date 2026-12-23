@@ -7,6 +7,9 @@
   const list = box.querySelector("[data-results]");
   const status = box.querySelector("[role=status]");
   const base = box.dataset.href;
+  const field = input.parentElement;
+  document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/css/spotlight.css" }));
+  const phone = matchMedia("(max-width: 599px)");
   let timer, running, at = 0, steps = [];
 
   const rows = () => [...list.querySelectorAll(".spotlight-row")];
@@ -23,8 +26,20 @@
     list.replaceChildren(box.querySelector(`template[data-${name}]`).content.cloneNode(true));
     status.textContent = list.textContent.trim();
   };
+  // The task or record being browsed, as a removable choice in the field (FR-011).
+  const choice = () => {
+    field.querySelector(".spotlight-choice")?.remove();
+    const label = steps.at(-1)?.label;
+    if (!label || !phone.matches) return;
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "xs-chip spotlight-choice";
+    chip.dataset.unwind = "";
+    chip.textContent = `${label} ×`;
+    input.before(chip);
+  };
   const url = () => {
-    const u = new URL(steps.at(-1) || base, location.href);
+    const u = new URL(steps.at(-1)?.path || base, location.href);
     const q = input.value.trim();
     if (q) u.searchParams.set("q", q);
     const pupil = location.pathname.match(/\/(?:students|child)\/([0-9a-f-]{36})/);
@@ -32,6 +47,7 @@
     return u;
   };
   const load = async () => {
+    choice();
     running?.abort();
     const mine = (running = new AbortController());
     try {
@@ -119,7 +135,9 @@
       // «عرض الكل» keeps the query; choosing a task or browsing a record starts its own.
       if (!to.searchParams.has("all")) input.value = "";
       to.searchParams.delete("q");
-      steps.push(to.pathname + to.search);
+      // «عرض الكل» is the same step, not a choice.
+      const label = to.searchParams.has("all") ? "" : (link.closest(".spotlight-row") || link).querySelector(".row-primary")?.textContent;
+      steps.push({ path: to.pathname + to.search, label });
     }
     input.focus();
     load();
@@ -135,6 +153,29 @@
     input.focus();
     load();
   });
+  // The chosen chip steps back; the close button always closes (FR-002).
+  field.addEventListener("click", (e) => {
+    if (e.target.closest(".spotlight-choice")) back();
+    else if (e.target.closest("[data-unwind]")) box.close();
+  });
+  // Phones (FR-002, FR-003): a drag puts the keyboard away once, and only a tap brings it back; with it
+  // away, a pull down at the top closes, as does a tap on empty space.
+  let from = null;
+  list.addEventListener("touchstart", (e) => {
+    from = document.activeElement !== input && list.scrollTop <= 0 ? e.touches[0].clientY : null;
+  }, { passive: true });
+  list.addEventListener("touchmove", (e) => {
+    if (document.activeElement === input) input.blur();
+    else if (from !== null && e.touches[0].clientY - from > 90) {
+      from = null;
+      box.close();
+    }
+  }, { passive: true });
+  list.addEventListener("click", (e) => {
+    if (phone.matches && !e.target.closest("a,button,[role=row],ul")) box.close();
+  });
+  // The keyboard covers a fixed sheet on iOS: lift it by what is hidden.
+  visualViewport?.addEventListener("resize", () => box.style.setProperty("--keyboard", `${Math.max(0, innerHeight - visualViewport.height)}px`));
   addEventListener("online", () => box.open && load());
   open();
 })();

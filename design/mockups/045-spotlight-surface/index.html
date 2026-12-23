@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>045 · Spotlight surface</title>
+<style>
+@font-face{font-family:"IBM Plex Sans Arabic";src:url(../../../static/fonts/plex-arabic-400.woff2)}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;src:url(../../../static/fonts/plex-arabic-600.woff2)}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.5 "IBM Plex Sans Arabic",system-ui;background:#e9e7e2;color:#121417;padding:24px}
+.en{direction:ltr;text-align:left;font-family:system-ui;color:#5C6168}
+h1{font-size:20px}h2{font-size:16px;margin:28px 0 12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;direction:ltr;margin-top:12px}
+.bar button{font:inherit;padding:6px 14px;border:1px solid #868C94;border-radius:6px;background:#fff;cursor:pointer}
+.bar button[aria-pressed=true]{background:#dbe5e0;border-color:#114E43;color:#114E43}
+.row{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+figure{width:320px}figcaption{margin-bottom:8px;min-height:44px}
+.phone{height:660px;border:1px solid #868C94;border-radius:36px;overflow:hidden;background:#F5EFE7;display:flex;flex-direction:column;position:relative}
+.status{display:flex;justify-content:space-between;direction:ltr;padding:10px 22px 4px;font:600 12px system-ui}
+.dock{display:flex;gap:8px;align-items:center;padding:8px 12px;flex:none}
+.close{width:44px;height:44px;flex:none;border-radius:999px;border:1px solid #E3E5E8;background:#fff;font-size:18px;cursor:pointer}
+.field{display:flex;gap:8px;align-items:center;padding:0 12px;height:44px;flex:1;min-width:0;background:#fff;border:2px solid #114E43;border-radius:6px}
+.android .field{border-radius:999px;height:48px}
+.field input{border:0;outline:0;font:inherit;flex:1;min-width:0;background:none}
+.field button{border:0;background:none;font-size:16px;cursor:pointer}
+.list{flex:1;overflow-y:auto;min-height:0;scrollbar-width:none}
+h3{font-size:14px;padding:10px 16px 4px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:4px 12px;text-align:center;font-size:11px;line-height:1.35}
+.tiles i,.item i{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:#dbe5e0;color:#114E43;font:18px system-ui;flex:none}
+.tiles i{margin:0 auto 4px;width:52px;height:52px}
+.item{display:flex;gap:10px;align-items:center;padding:8px 16px;border-bottom:1px solid #E3E5E8}
+.item small{display:block;color:#5C6168}
+.item b{font-weight:600}.item .go{margin-inline-start:auto;color:#5C6168}
+.best .item{margin:0 12px;background:#fff;border:1px solid #114E43;border-radius:12px}
+.kb{flex:none;background:#d6d9df;padding:6px 3px 18px;display:flex;flex-direction:column;gap:6px}
+.kb div{display:flex;gap:3px;justify-content:center}
+.kb span{flex:1;max-width:28px;height:34px;display:grid;place-items:center;background:#fff;border-radius:5px;cursor:pointer}
+.kb .wide{max-width:150px;flex:5}
+.sheet{width:390px;height:660px;border:1px solid #868C94;border-radius:8px;overflow:hidden;background:#12141766;display:flex;flex-direction:column;justify-content:flex-end}
+.grab{width:36px;height:4px;border-radius:99px;background:#868C94;margin:8px auto 0;flex:none}
+.sheet .inner{background:#F5EFE7;border-radius:12px 12px 0 0;height:88%;display:flex;flex-direction:column}
+.dialog{width:640px;background:#F5EFE7;border:1px solid #E3E5E8;border-radius:12px;height:520px;display:flex;flex-direction:column;overflow:hidden}
+.dialog .tiles{grid-template-columns:repeat(4,110px)}
+.chip{display:flex;gap:4px;align-items:center;white-space:nowrap;background:#dbe5e0;color:#114E43;border:0;border-radius:999px;padding:2px 10px;font:inherit;font-size:12px;cursor:pointer}
+.card{margin:0 12px;background:#fff;border:1px solid #114E43;border-radius:12px;overflow:hidden}
+.card .item{border:0;margin:0}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px 8px 10px}
+.acts button{border:0;background:none;font:inherit;font-size:11px;line-height:1.3;cursor:pointer}
+.acts i{display:grid;place-items:center;margin:0 auto 4px;width:44px;height:44px;border-radius:999px;background:#dbe5e0;color:#114E43;font:18px system-ui}
+.item,.tiles div{cursor:pointer}
+.dest{margin:12px;padding:12px;border-radius:12px;background:#121417;color:#fff}
+</style>
+<div class="en">
+<h1>045 · Spotlight surface</h1>
+<p>Fictional data. Type, tap the keys, scroll the results. Keyboard rule: dragging the list hides it once; it stays hidden until you tap the field.</p>
+<div class="bar" id="bar">
+<button data-k="pos" data-v="bottom">A · field above keyboard (iOS)</button>
+<button data-k="pos" data-v="top">B · field pinned on top</button>
+<button data-k="role" data-v="director">Director</button>
+<button data-k="role" data-v="teacher">Teacher</button>
+</div></div>
+<h2 class="en">Try it</h2><div class="row" id="live"></div>
+<h2 class="en">Steps</h2><div class="row" id="steps"></div>
+<h2 class="en">Web: narrow sheet and desktop dialog</h2><div class="row" id="web"></div>
+<script>
+const S={pos:'bottom',role:'director'};
+const shortcuts={
+director:[['✓','سجل الثالثة ب','لم يُرسل بعد'],['＋','تسجيل تلميذ','إجراء'],['✎','كتابة إعلان','إجراء'],['☀','حصص اليوم','صفحة'],['⌧','تسجيل غياب','اختر تلميذًا'],['◎','الغائبون اليوم','صفحة'],['₵','تسجيل دفعة','اختر تلميذًا'],['▦','المجموعات','صفحة']],
+teacher:[['✓','سجل الثالثة ب','لم يُرسل بعد'],['✎','ملاحظة سلوك','اختر تلميذًا'],['⌧','تسجيل غياب','اختر تلميذًا'],['☀','حصصي اليوم','صفحة'],['▦','مجموعاتي','صفحة'],['✉','الرسائل','صفحة'],['◔','تقدم الحفظ','اختر تلميذًا'],['▤','أسبوعي','صفحة']]};
+const people=[['🎓','علالي أسماء','تلميذة · تاج الوقار · 243'],['👥','علالي أسماء','وليّة'],['👥','إسماعيل بن يحيى','وليّ']];
+const acts=[['⌧','تسجيل غياب'],['✎','ملاحظة سلوك'],['₵','تسجيل دفعة','director'],['✆','اتصال بالولي'],['◎','طلب حضور الولي','director'],['◔','تقدم الحفظ'],['▦','الجدول'],['▤','الملف']];
+const mine=()=>acts.filter(a=>!a[2]||a[2]===S.role);
+const norm=s=>s.replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+const pupil=people[0];
+// Words that start a task: typed with a name, the task becomes the best hit (044 FR-007).
+const verbs={'غياب':'تسجيل غياب','دفع':'تسجيل دفعة','ملاحظه':'ملاحظة سلوك','اتصال':'اتصال بالولي','حفظ':'تقدم الحفظ'};
+const item=([i,t,s],go,d='')=>`<div class="item" ${d}><i>${i}</i><div><b>${t}</b><small>${s}</small></div>${go?'<span class="go">‹</span>':''}</div>`;
+const actRow=a=>item([a[0],a[1],pupil[1]],0,`data-open="${a[1]} · ${pupil[1]}"`);
+const person=(p,i)=>item(p,1,i===0?'data-record="1"':`data-open="ملف ${p[1]}"`);
+function results(q,st={}){
+ const all=shortcuts[S.role];
+ if(st.dest)return `<div class="dest">يفتح: ${st.dest}<br>لا يُحفظ شيء قبل التأكيد.</div>`;
+ if(st.record)return `<h3>إجراءات ${pupil[1]}</h3>${mine().map(actRow).join('')}`;
+ if(st.task)return `<h3>${st.task}: اختر تلميذًا</h3>${[pupil,['🎓','أسماء بن عمر','تلميذة · نور البيان · 117']].map(p=>item(p,0,`data-open="${st.task} · ${p[1]}"`)).join('')}`;
+ const task=t=>t[2].startsWith('اختر')?`data-task="${t[1]}"`:`data-open="${t[1]}"`;
+ if(!q)return `<h3>اقتراحات لك</h3><div class="tiles">${all.slice(0,4).map(t=>`<div ${task(t)}><i>${t[0]}</i>${t[1]}</div>`).join('')}</div><h3>إجراءات أخرى</h3>${all.slice(4).map(t=>item(t,0,task(t))).join('')}`;
+ const words=norm(q).split(' ').filter(Boolean);
+ const verb=words.map(w=>verbs[w]).find(Boolean), rest=words.filter(w=>!verbs[w]).join(' ');
+ const who=rest?people.filter(p=>norm(p[1]).split(' ').some(w=>w.startsWith(rest))||norm(p[1]).startsWith(rest)):[];
+ const act=verb&&mine().find(a=>a[1]===verb);
+ if(act&&who.length)return `<h3>أفضل نتيجة</h3><div class="card">${actRow(act)}</div><h3>نتائج أخرى</h3>${who.map(person).join('')}`;
+ if(who.length)return `<h3>أفضل نتيجة</h3><div class="card">${person(who[0],0)}<div class="acts">${mine().slice(0,3).map(a=>`<button data-open="${a[1]} · ${pupil[1]}"><i>${a[0]}</i>${a[1]}</button>`).join('')}<button data-record="1"><i>…</i>المزيد</button></div></div>${who.length>1?'<h3>نتائج أخرى</h3>'+who.slice(1).map((p,i)=>person(p,i+1)).join(''):''}`;
+ const tasks=all.filter(t=>norm(t[1]).includes(norm(q)));
+ return tasks.length?`<h3>إجراءات وصفحات</h3>${tasks.map(t=>item(t,0,task(t))).join('')}`:'<h3>لا توجد نتائج</h3>';
+}
+const keys=['ضصثقفغعهخحج','شسيبلاتنمكة','ءظطذدزروى'];
+const kb=()=>`<div class="kb">${keys.map(r=>`<div>${[...r].map(c=>`<span>${c}</span>`).join('')}</div>`).join('')}<div><span>⌫</span><span class="wide" data-c=" ">مسافة</span></div></div>`;
+const field=(q,st)=>`<div class="dock"><label class="field">⌕${st.task||st.record?`<button class="chip" data-pop="1">${st.task||pupil[1]} ×</button>`:''}<input value="${q}" placeholder="${st.task||st.record?'':'ابحث أو اكتب إجراءً'}" aria-label="بحث"></label><button class="close" aria-label="إغلاق البحث">×</button></div>`;
+function surface(el,q,keyboard,pos,st={}){
+ st={...st};
+ const render=(q,keyboard)=>{
+  const f=field(q,st), list=`<div class="list">${results(q,st)}</div>`;
+  el.innerHTML=(pos==='top'?f+list:list+f)+(keyboard?kb():'');
+  wire(el,st,render);
+ };
+ render(q,keyboard);
+}
+function wire(el,st,render){
+ const input=el.querySelector('input'),list=el.querySelector('.list');
+ const redraw=()=>{list.innerHTML=results(input.value.trim(),st);list.scrollTop=0};
+ const show=on=>{let k=el.querySelector('.kb');if(on&&!k){el.insertAdjacentHTML('beforeend',kb());bind()}if(!on&&k){k.remove();input.blur()}};
+ const bind=()=>el.querySelectorAll('.kb span').forEach(s=>s.onmousedown=e=>{e.preventDefault();input.value=s.textContent==='⌫'?input.value.slice(0,-1):input.value+(s.dataset.c||s.textContent);redraw()});
+ input.oninput=redraw;input.onfocus=()=>show(true);
+ // One step back at a time (044 FR-002): chosen task or record, then the words.
+ el.querySelector('.close').onclick=()=>{if(st.task||st.record||st.dest){st.task=st.record=st.dest=null;render(input.value,true)}else render('',true)};
+ const pop=el.querySelector('[data-pop]');if(pop)pop.onclick=e=>{e.preventDefault();st.task=st.record=st.dest=null;render('',true)};
+ list.onclick=e=>{const t=e.target.closest('[data-open],[data-task],[data-record]');if(!t)return;
+  if(t.dataset.open){st.dest=t.dataset.open;render(input.value,false)}
+  else{st.task=t.dataset.task||null;st.record=t.dataset.record||null;render('',!!st.task)}};
+ const hide=()=>{if(list.scrollHeight>list.clientHeight)show(false)};
+ list.onwheel=hide;list.ontouchmove=hide;bind();
+}
+function phone(into,caption,platform,q,keyboard,st={},pos=S.pos){
+ into.insertAdjacentHTML('beforeend',`<figure><figcaption class="en">${caption}</figcaption><div class="phone ${platform}"><div class="status"><span>10:05</span><span>▮▮▮ 26</span></div><div class="s" style="display:flex;flex-direction:column;flex:1;min-height:0"></div></div></figure>`);
+ surface(into.lastChild.querySelector('.s'),q,keyboard,pos,st);
+}
+function draw(){
+ document.querySelectorAll('#bar button').forEach(b=>b.setAttribute('aria-pressed',S[b.dataset.k]===b.dataset.v));
+ live.innerHTML=steps.innerHTML=web.innerHTML='';
+ phone(live,'iPhone · live','iphone','',true);phone(live,'Android · live','android','',true);
+ phone(steps,'1. Tap search: keyboard and suggestions at once. No app bar, no tab bar.','iphone','',true);
+ phone(steps,'2. A name: best hit carries its actions, then other people.','iphone','اسماء',true);
+ phone(steps,'3. Drag the list: keyboard goes once, field stays, more room.','iphone','اسماء',false);
+ phone(steps,'4. «المزيد» or the chevron: every permitted action for this pupil.','iphone','',false,{record:1});
+ phone(steps,'5. Action first: it becomes a chip, then pick the pupil.','iphone','',true,{task:'تسجيل غياب'});
+ phone(steps,'6. Action and name typed together: the action is the best hit.','android','غياب اسماء',true);
+ phone(steps,'7. Choosing opens the existing form, prefilled. Nothing is saved.','iphone','اسماء',false,{dest:'تسجيل غياب · '+pupil[1]});
+ web.insertAdjacentHTML('beforeend','<figure style="width:390px"><figcaption class="en">Narrow web: bottom sheet, same order</figcaption><div class="sheet"><div class="inner"><div class="grab"></div><div class="s" style="display:flex;flex-direction:column;flex:1;min-height:0"></div></div></div></figure>');
+ surface(web.lastChild.querySelector('.s'),'',false,S.pos);
+ web.insertAdjacentHTML('beforeend','<figure style="width:640px"><figcaption class="en">Desktop: centred dialog, field stays on top in both options</figcaption><div class="dialog"></div></figure>');
+ surface(web.lastChild.querySelector('.dialog'),'اسماء',false,'top');
+}
+bar.onclick=e=>{const b=e.target.closest('button');if(b){S[b.dataset.k]=b.dataset.v;draw()}};
+draw();
+</script>
+</html>

@@ -87,6 +87,7 @@ mod session_changes;
 mod settings;
 mod sign_in_codes;
 mod spotlight;
+mod spotlight_budget;
 mod staff;
 mod students_budget;
 mod students_constraints;

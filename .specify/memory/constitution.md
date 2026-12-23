@@ -55,6 +55,10 @@ One leak between schools ends that trust and the project with it.
   Access is re-checked when data is read, not only when it was sent.
 - A person with several roles or school memberships switches context explicitly; the current
   school and role are always visible.
+- One exception, the signed-in Spotlight search: it MAY combine the results and actions of all the
+  roles one person holds in the current school, and need not show the school or role. Each entry is
+  checked under the role that grants it, an entry from a role other than the active one is labelled,
+  and choosing it switches to that role before anything opens. It never reaches another school.
 - Every feature spec MUST state its access boundaries, and every plan MUST include negative
   tests (unrelated child, sibling under another payer, expired substitute, other school).
 

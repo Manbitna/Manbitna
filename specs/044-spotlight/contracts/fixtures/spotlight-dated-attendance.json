@@ -10,7 +10,7 @@
       "best": true,
       "record": null,
       "needs": null,
-      "task": "register",
+      "task": "register", "subject": null, "membershipId": null, "roleLabel": null,
       "target": {
         "screen": "register",
         "id": "5e550000-0000-4000-8000-000000000001",
@@ -32,7 +32,7 @@
       "best": false,
       "record": null,
       "needs": null,
-      "task": "register",
+      "task": "register", "subject": null, "membershipId": null, "roleLabel": null,
       "target": {
         "screen": "register",
         "id": "5e550000-0000-4000-8000-000000000002",

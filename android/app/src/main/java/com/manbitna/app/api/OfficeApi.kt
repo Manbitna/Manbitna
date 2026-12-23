@@ -129,6 +129,11 @@ data class SpotlightRow(
     val needs: String?,
     val task: String?,
     val target: Target?,
+    /** `kind:uuid` of the record the row is or acts on (FR-011). */
+    val subject: String? = null,
+    /** Set when the row belongs to another of the person's roles (FR-023). */
+    val membershipId: String? = null,
+    val roleLabel: String? = null,
 )
 
 /** A replacement query for a [SpotlightPart] that needs a choice. */
@@ -152,7 +157,8 @@ data class SpotlightAnswer(
 /** The office home and global search endpoints (012 contract). */
 interface OfficeApi {
     suspend fun homeSummary(): HomeSummary
-    suspend fun spotlight(q: String, task: String? = null, record: String? = null, all: Boolean = false): SpotlightAnswer
+    /** Every role of the person in this school; [acting] is the one a task or record belongs to (FR-023). */
+    suspend fun spotlight(q: String, task: String? = null, record: String? = null, all: Boolean = false, acting: String? = null): SpotlightAnswer
     suspend fun remind(sessionId: String)
 }
 
@@ -166,8 +172,8 @@ class HttpOfficeApi(
 
     override suspend fun homeSummary(): HomeSummary = parseHomeSummary(http.get("/home/summary"))
 
-    override suspend fun spotlight(q: String, task: String?, record: String?, all: Boolean): SpotlightAnswer = parseSpotlight(
-        http.get("/spotlight", "q" to q, "task" to task, "record" to record, "all" to "true".takeIf { all }),
+    override suspend fun spotlight(q: String, task: String?, record: String?, all: Boolean, acting: String?): SpotlightAnswer = parseSpotlight(
+        http.get("/spotlight", "q" to q, "task" to task, "record" to record, "all" to "true".takeIf { all }, "roles" to "all", "as" to acting),
     )
 
     override suspend fun remind(sessionId: String) {
@@ -292,6 +298,7 @@ internal fun parseSpotlight(o: JSONObject) = SpotlightAnswer(
         SpotlightRow(
             it.getString("id"), it.getString("type"), it.getString("title"), it.str("subtitle"), it.optString("icon"),
             it.optBoolean("best"), it.str("record"), it.str("needs"), it.str("task"), it.obj("target")?.let(::parseTarget),
+            it.str("subject"), it.str("membershipId"), it.str("roleLabel"),
         )
     },
     total = o.optInt("total"),

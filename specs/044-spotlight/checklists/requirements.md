@@ -29,3 +29,5 @@
 ## Notes
 
 Reviewed the five stories against FR-001–022 and SC-001–007. This checklist covers specification quality only. Usability, access, device and performance tests remain future acceptance work.
+
+2026-12-23 amendments (story 6, FR-002/003/011/023, SC-004/008, constitution 1.12.0): markers resolved.
