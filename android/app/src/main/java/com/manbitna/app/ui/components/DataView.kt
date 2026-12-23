@@ -1,0 +1,755 @@
+package com.manbitna.app.ui.components
+
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.R
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.theme.MbTokens
+import java.io.Serializable
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+
+// 046: the one data view of every list. It draws; the screen loads, filters and prints.
+
+/**
+ * What one list is showing. Serializable so `rememberSaveable` keeps it across rotation and a visit
+ * to a record; nothing is stored between launches. [all] means every result, loaded or not.
+ */
+data class MbDataViewState(
+    val view: String? = null,
+    val q: String = "",
+    val filters: Map<String, String> = emptyMap(),
+    val sort: String? = null,
+    val ids: Set<String> = emptySet(),
+    val all: Boolean = false,
+    val selecting: Boolean = false,
+) : Serializable {
+    /** A new view, search or filter clears the selection (FR-022); the same value changes nothing. */
+    fun withView(key: String?) = if (key == view) this else leaveSelection().copy(view = key)
+
+    fun withQuery(text: String) = if (text == q) this else leaveSelection().copy(q = text)
+
+    fun withFilters(next: Map<String, String>, order: String? = sort): MbDataViewState {
+        val used = next.filterValues { it.isNotEmpty() }
+        return (if (used == filters) this else leaveSelection()).copy(filters = used, sort = order)
+    }
+
+    fun without(name: String) = withFilters(filters - name)
+
+    /** Search and filters off; the view and the order stay. */
+    fun cleared() = withQuery("").withFilters(emptyMap())
+
+    val narrowed get() = q.isNotEmpty() || filters.isNotEmpty()
+
+    fun startSelecting(id: String? = null) = copy(selecting = true, ids = if (id == null) ids else ids + id)
+
+    /** Unticking a row of "every result" keeps the other [loaded] rows: the API cannot exclude ids. */
+    fun toggle(id: String, loaded: List<String>) = when {
+        all -> copy(all = false, ids = loaded.toSet() - id, selecting = true)
+        id in ids -> copy(ids = ids - id)
+        else -> copy(ids = ids + id, selecting = true)
+    }
+
+    fun selectAll() = copy(all = true, ids = emptySet(), selecting = true)
+
+    fun leaveSelection() = copy(ids = emptySet(), all = false, selecting = false)
+
+    fun isSelected(id: String) = all || id in ids
+
+    fun selectedCount(total: Int) = if (all) total else ids.size
+}
+
+/** A row button or ⋯ item. [done] shows that the row button did its job. */
+data class MbDataAction(
+    val label: String,
+    @DrawableRes val icon: Int,
+    val danger: Boolean = false,
+    val done: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+data class MbDataChip(val kind: MbStatusKind, val label: String)
+
+data class MbDataRow(
+    val id: String,
+    val title: String,
+    /** The second line; wrap phone numbers, ids and times in [mbLtr]. */
+    val second: String = "",
+    /** As `moneyText` gives it: already isolated, so it is not wrapped again. */
+    val amount: String? = null,
+    val amountDanger: Boolean = false,
+    val chip: MbDataChip? = null,
+    val button: MbDataAction? = null,
+    val menu: List<MbDataAction> = emptyList(),
+    /** Day heading of day lists; a heading is drawn where it changes. */
+    val day: String? = null,
+)
+
+data class MbViewTab(val key: String, val label: String, val count: Int)
+
+/** A filter of the sheet: a choice, or an ISO date when [date]. */
+data class MbDataFilter(
+    val name: String,
+    val label: String,
+    val choices: List<MbOption> = emptyList(),
+    val date: Boolean = false,
+)
+
+enum class MbDataPhase { Ready, Loading, Failed }
+
+/** Keeps a phone number, id or time left to right inside Arabic text. */
+fun mbLtr(text: String) = "\u2066$text\u2069"
+
+/**
+ * Views, bar, chips, rows, footer, selection bar and the empty, loading and failed states of a list.
+ * It scrolls by itself. [total] counts every result of [state]; [rows] are those loaded.
+ * [onPrint] reads [state] (ids, or all, or neither). [views] start with the default.
+ */
+@Composable
+fun MbDataView(
+    state: MbDataViewState,
+    onStateChange: (MbDataViewState) -> Unit,
+    rows: List<MbDataRow>,
+    total: Int,
+    emptyText: String,
+    onPrint: () -> Unit,
+    modifier: Modifier = Modifier,
+    views: List<MbViewTab> = emptyList(),
+    /** Null on lists without search. */
+    searchLabel: String? = null,
+    filters: List<MbDataFilter> = emptyList(),
+    /** Orders offered in the filter sheet besides the usual one; the id is the `sort` value. */
+    sorts: List<MbOption> = emptyList(),
+    phase: MbDataPhase = MbDataPhase.Ready,
+    onRetry: () -> Unit = {},
+    loadingMore: Boolean = false,
+    onLoadMore: () -> Unit = {},
+    /** Null when rows do not open. */
+    onOpen: ((MbDataRow) -> Unit)? = null,
+    bulk: List<MbDataAction> = emptyList(),
+    /** Results the sheet's pending choice would give; null hides the number. */
+    draftCount: Int? = null,
+    onDraftChange: (MbDataViewState) -> Unit = {},
+    /** Scrolls above the card: a money total line. */
+    header: (@Composable () -> Unit)? = null,
+) {
+    val space = LocalMbSpacing.current
+    var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = state.selecting) { onStateChange(state.leaveSelection()) }
+    val loaded = rows.map { it.id }
+
+    // Rows sit on the card's ground with inset separators, as in MbListCard.
+    CompositionLocalProvider(LocalMbInCard provides true) { LazyColumn(modifier.fillMaxWidth().padding(horizontal = space.s3)) {
+        if (header != null) item("header") { header() }
+        item("top") {
+            Column(Modifier.cardSlice(top = true, bottom = false)) {
+                if (views.isNotEmpty()) MbViewTabs(views, state.view ?: views.first().key) { key ->
+                    onStateChange(state.withView(key.takeIf { it != views.first().key }))
+                }
+                if (state.selecting) {
+                    SelectionBar(state, total, bulk, onStateChange, onPrint)
+                } else {
+                    DataBar(state, onStateChange, searchLabel, filters.isNotEmpty() || sorts.isNotEmpty(), onPrint) { sheetOpen = true }
+                    FilterChips(state, filters, onStateChange)
+                }
+            }
+        }
+        when {
+            phase == MbDataPhase.Loading -> item("loading") {
+                Box(Modifier.cardSlice(top = false, bottom = true).padding(space.s4)) { MbSkeleton(rows = 5) }
+            }
+            phase == MbDataPhase.Failed -> item("failed") {
+                StateBlock(stringResource(R.string.mobile_data_view_failed), R.drawable.ic_circle_alert, null) {
+                    MbButton(stringResource(R.string.sync_retry), onRetry, variant = MbButtonVariant.Secondary, icon = R.drawable.ic_refresh_cw)
+                }
+            }
+            rows.isEmpty() && state.narrowed -> item("none") {
+                StateBlock(
+                    stringResource(R.string.mobile_data_view_none), R.drawable.ic_search,
+                    stringResource(R.string.mobile_data_view_none_hint),
+                ) {
+                    MbButton(
+                        stringResource(R.string.audit_filter_clear), { onStateChange(state.cleared()) },
+                        variant = MbButtonVariant.Secondary, icon = R.drawable.ic_x,
+                    )
+                }
+            }
+            rows.isEmpty() -> item("empty") { StateBlock(emptyText, null, null) {} }
+            else -> {
+                var day: String? = null
+                val entries = rows.map { row -> row to row.day.takeIf { it != day }.also { day = row.day } }
+                items(entries, key = { it.first.id }) { (row, heading) ->
+                    Column(Modifier.cardSlice(top = false, bottom = false)) {
+                        if (heading != null) DayHeading(heading)
+                        DataRow(
+                            row = row,
+                            selecting = state.selecting,
+                            selected = state.isSelected(row.id),
+                            onOpen = onOpen?.let { open -> { open(row) } },
+                            onToggle = { onStateChange(state.toggle(row.id, loaded)) },
+                            onSelect = { onStateChange(state.startSelecting(row.id)) },
+                            onMenu = { menuFor = row.id },
+                        )
+                    }
+                }
+                item("footer") { Footer(rows.size, total, loadingMore, onLoadMore) }
+            }
+        }
+    } }
+
+    rows.firstOrNull { it.id == menuFor }?.let { row ->
+        MbBottomSheet(onDismiss = { menuFor = null }, title = row.title) { MbRowMenu(row) { menuFor = null } }
+    }
+    if (sheetOpen) {
+        MbFilterSheet(
+            state = state,
+            filters = filters,
+            sorts = sorts,
+            resultCount = draftCount,
+            onDraftChange = onDraftChange,
+            onApply = { sheetOpen = false; onStateChange(it) },
+            onDismiss = { sheetOpen = false },
+        )
+    }
+}
+
+/** The card of 046, drawn slice by slice so that rows stay lazy. */
+@Composable
+private fun Modifier.cardSlice(top: Boolean, bottom: Boolean): Modifier {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val radius = space.radiusCard
+    val shape = RoundedCornerShape(
+        topStart = if (top) radius else 0.dp, topEnd = if (top) radius else 0.dp,
+        bottomStart = if (bottom) radius else 0.dp, bottomEnd = if (bottom) radius else 0.dp,
+    )
+    return fillMaxWidth().clip(shape).background(colors.raised).drawWithContent {
+        drawContent()
+        val line = space.hair.toPx()
+        val r = radius.toPx()
+        val over = r + line
+        clipRect {
+            drawRoundRect(
+                color = colors.line,
+                topLeft = Offset(line / 2, if (top) line / 2 else -over),
+                size = Size(size.width - line, size.height + (if (top) -line / 2 else over) + (if (bottom) -line / 2 else over)),
+                cornerRadius = CornerRadius(r),
+                style = Stroke(line),
+            )
+        }
+    }
+}
+
+/** The views, with a fade and a chevron on each side that has more (FR-004). */
+@Composable
+fun MbViewTabs(views: List<MbViewTab>, selected: String, onSelect: (String) -> Unit) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val label = stringResource(R.string.mobile_data_view_views)
+    var width by remember { mutableStateOf(0) }
+    Box(Modifier.fillMaxWidth().padding(top = space.s2).semantics { contentDescription = label }) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .onSizeChanged { width = it.width }
+                .horizontalScroll(scroll)
+                .padding(horizontal = space.s3),
+            horizontalArrangement = Arrangement.spacedBy(space.s1),
+        ) {
+            views.forEach { view ->
+                val on = view.key == selected
+                val ink = if (on) colors.mainText else colors.fg2
+                Row(
+                    Modifier
+                        .defaultMinSize(minHeight = space.touchTarget)
+                        .clip(RoundedCornerShape(space.radiusControl))
+                        .background(if (on) colors.mainTint else Color.Transparent)
+                        .clickable(role = Role.Tab) { onSelect(view.key) }
+                        .semantics { this.selected = on }
+                        .padding(horizontal = space.s3),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(space.s2),
+                ) {
+                    BasicText(view.label, style = type.bodyStrong.copy(color = ink))
+                    BasicText(digits.format(view.count), style = type.small.copy(color = ink, fontFeatureSettings = "tnum"))
+                }
+            }
+        }
+        // ic_chevron_left and ic_chevron_right mirror themselves right to left.
+        if (scroll.canScrollBackward) MoreViews(true, R.drawable.ic_chevron_left) { scope.launch { scroll.animateScrollBy(-width * 0.6f) } }
+        if (scroll.canScrollForward) MoreViews(false, R.drawable.ic_chevron_right) { scope.launch { scroll.animateScrollBy(width * 0.6f) } }
+    }
+}
+
+/** Hidden from TalkBack, which scrolls the row by itself. */
+@Composable
+private fun BoxScope.MoreViews(atStart: Boolean, @DrawableRes icon: Int, onClick: () -> Unit) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val fromLeft = atStart == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+    val fade = listOf(colors.raised, colors.raised, Color.Transparent)
+    Box(
+        Modifier
+            .matchParentSize()
+            .wrapContentWidth(if (atStart) Alignment.Start else Alignment.End)
+            .width(64.dp)
+            .fillMaxHeight()
+            .background(Brush.horizontalGradient(if (fromLeft) fade else fade.reversed()))
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics {}
+            .padding(horizontal = space.s1),
+        contentAlignment = if (atStart) Alignment.CenterStart else Alignment.CenterEnd,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(MbTokens.Size.iconMd))
+    }
+}
+
+@Composable
+private fun DataBar(
+    state: MbDataViewState,
+    onStateChange: (MbDataViewState) -> Unit,
+    searchLabel: String?,
+    hasSheet: Boolean,
+    onPrint: () -> Unit,
+    onFilter: () -> Unit,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val search: @Composable (Modifier) -> Unit = { modifier ->
+        Box(modifier) {
+            if (searchLabel != null) {
+                MbSearchField(
+                    query = state.q,
+                    onQueryChange = { onStateChange(state.withQuery(it)) },
+                    label = searchLabel,
+                    clearLabel = stringResource(R.string.mobile_data_view_clear),
+                    showsLabel = false,
+                )
+            }
+        }
+    }
+    val icons: @Composable RowScope.() -> Unit = {
+        if (hasSheet) {
+            val on = state.filters.size
+            MbIconButton(
+                icon = R.drawable.ic_funnel,
+                contentDescription = stringResource(R.string.inbox_filter),
+                onClick = onFilter,
+                modifier = if (on > 0) Modifier.clip(RoundedCornerShape(space.radiusControl)).background(colors.mainTint) else Modifier,
+                badgeCount = on,
+            )
+        }
+        MbIconButton(R.drawable.ic_printer, stringResource(R.string.progress_print_action), onPrint)
+        MbIconButton(
+            R.drawable.ic_circle_check, stringResource(R.string.mobile_data_view_select),
+            { onStateChange(state.startSelecting()) },
+        )
+    }
+    val padding = Modifier.fillMaxWidth().padding(horizontal = space.s3, vertical = space.s2)
+    // At large text sizes the search field takes its own line.
+    if (LocalDensity.current.fontScale > 1.3f && searchLabel != null) {
+        Column(padding) {
+            search(Modifier.fillMaxWidth())
+            Row(Modifier.align(Alignment.End), content = icons)
+        }
+    } else {
+        Row(padding, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s1)) {
+            search(Modifier.weight(1f))
+            icons()
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SelectionBar(
+    state: MbDataViewState,
+    total: Int,
+    bulk: List<MbDataAction>,
+    onStateChange: (MbDataViewState) -> Unit,
+    onPrint: () -> Unit,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    val count = state.selectedCount(total)
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = space.s2).background(colors.mainTint).padding(space.s2),
+        horizontalArrangement = Arrangement.spacedBy(space.s1),
+        verticalArrangement = Arrangement.spacedBy(space.s1),
+    ) {
+        BasicText(
+            stringResource(R.string.mobile_data_view_selected, digits.format(count)),
+            style = type.bodyStrong.copy(color = colors.mainText),
+            modifier = Modifier.align(Alignment.CenterVertically).padding(horizontal = space.s2),
+        )
+        if (!state.all && state.ids.size < total) {
+            MbButton(
+                stringResource(R.string.mobile_data_view_select_all, digits.format(total)),
+                { onStateChange(state.selectAll()) },
+                variant = MbButtonVariant.Secondary,
+            )
+        }
+        bulk.forEach { action ->
+            val variant = if (action.danger) MbButtonVariant.Danger else MbButtonVariant.Secondary
+            MbButton(action.label, action.onClick, variant = variant, icon = action.icon, enabled = count > 0)
+        }
+        MbIconButton(R.drawable.ic_printer, stringResource(R.string.mobile_data_view_print_selected), onPrint, enabled = count > 0)
+        MbIconButton(R.drawable.ic_x, stringResource(R.string.mobile_data_view_unselect), { onStateChange(state.leaveSelection()) })
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterChips(state: MbDataViewState, filters: List<MbDataFilter>, onStateChange: (MbDataViewState) -> Unit) {
+    val on = filters.filter { it.name in state.filters }
+    if (on.isEmpty()) return
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    FlowRow(
+        Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s2),
+        horizontalArrangement = Arrangement.spacedBy(space.s2),
+    ) {
+        on.forEach { filter ->
+            val value = state.filters.getValue(filter.name)
+            val shown = if (filter.date) mbLtr(digits.format(value)) else filter.choices.firstOrNull { it.id == value }?.label ?: value
+            val text = "${filter.label}: $shown"
+            val remove = stringResource(R.string.mobile_data_view_remove, text)
+            Row(
+                Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(MbTokens.Radius.pill))
+                    .background(colors.mainTint)
+                    .clickable(role = Role.Button) { onStateChange(state.without(filter.name)) }
+                    .clearAndSetSemantics {
+                        contentDescription = remove
+                        onClick { onStateChange(state.without(filter.name)); true }
+                    }
+                    .defaultMinSize(minHeight = 36.dp)
+                    .padding(horizontal = space.s3),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(space.s1),
+            ) {
+                BasicText(text, style = type.small.copy(color = colors.mainText, fontWeight = FontWeight.SemiBold))
+                Icon(painterResource(R.drawable.ic_x), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(MbTokens.Size.iconSm))
+            }
+        }
+        if (on.size > 1) {
+            MbIconButton(R.drawable.ic_x, stringResource(R.string.audit_filter_clear), { onStateChange(state.withFilters(emptyMap())) })
+        }
+    }
+}
+
+@Composable
+private fun DayHeading(text: String) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Box(
+        Modifier.fillMaxWidth().background(colors.bg).defaultMinSize(minHeight = 40.dp).padding(horizontal = space.s4),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        BasicText(text, style = type.small.copy(color = colors.fg, fontWeight = FontWeight.SemiBold), modifier = Modifier.semantics { heading() })
+    }
+}
+
+@Composable
+private fun DataRow(
+    row: MbDataRow,
+    selecting: Boolean,
+    selected: Boolean,
+    onOpen: (() -> Unit)?,
+    onToggle: () -> Unit,
+    onSelect: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    // Beside the text there is no room at large sizes: the trailing part moves under it.
+    val stacked = LocalDensity.current.fontScale > 1.3f
+    val select = stringResource(R.string.mobile_data_view_select)
+    val more = stringResource(R.string.mobile_data_view_more, row.title)
+    val actions = if (selecting) emptyList() else buildList {
+        add(CustomAccessibilityAction(select) { onSelect(); true })
+        row.menu.forEach { item -> add(CustomAccessibilityAction(item.label) { item.onClick(); true }) }
+    }
+    val button = row.button.takeUnless { selecting }
+    val hasExtra = row.amount != null || row.chip != null || button != null
+    val extra: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+            if (row.amount != null) {
+                BasicText(
+                    row.amount,
+                    style = type.bodyStrong.copy(
+                        color = if (row.amountDanger) colors.absent else colors.fg,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+            }
+            row.chip?.let { MbStatusChip(it.kind, it.label) }
+            if (button != null) RowButton(button)
+        }
+    }
+    MbListRow(
+        primary = row.title,
+        secondary = row.second,
+        dataRow = true,
+        selected = selecting && selected,
+        onClick = if (selecting) onToggle else onOpen ?: {},
+        onLongClick = if (selecting) null else onSelect,
+        accessibilityActions = actions,
+        leading = if (selecting) {
+            { CheckMark(selected) }
+        } else {
+            null
+        },
+        below = if (stacked && hasExtra) extra else null,
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!stacked && hasExtra) extra()
+                if (!selecting && row.menu.isNotEmpty()) MbIconButton(R.drawable.ic_ellipsis_vertical, more, onMenu)
+            }
+        },
+    )
+}
+
+/** The school-tinted row button; once done it is a word with a tick. */
+@Composable
+private fun RowButton(action: MbDataAction) {
+    if (!action.done) {
+        MbButton(action.label, action.onClick, variant = MbButtonVariant.Tinted, icon = action.icon)
+        return
+    }
+    val colors = LocalMbColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colors.fg2, modifier = Modifier.size(MbTokens.Size.iconSm))
+        BasicText(action.label, style = LocalMbType.current.small.copy(color = colors.fg2))
+    }
+}
+
+/** The box of #10 without its label: the whole row is the target. */
+@Composable
+private fun CheckMark(checked: Boolean) {
+    val colors = LocalMbColors.current
+    val shape = RoundedCornerShape(4.dp)
+    Box(
+        Modifier
+            .size(20.dp)
+            .clip(shape)
+            .background(if (checked) colors.main else colors.bg)
+            .border(LocalMbSpacing.current.hair, if (checked) colors.main else colors.stone, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(14.dp))
+    }
+}
+
+@Composable
+private fun Footer(shown: Int, total: Int, loadingMore: Boolean, onLoadMore: () -> Unit) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    Row(
+        Modifier.cardSlice(top = false, bottom = true).defaultMinSize(minHeight = 56.dp).padding(horizontal = space.s4, vertical = space.s1),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BasicText(
+            stringResource(R.string.mobile_data_view_count, digits.format(shown), digits.format(total)),
+            style = type.small.copy(color = colors.fg2, fontFeatureSettings = "tnum"),
+        )
+        if (shown < total) {
+            MbButton(
+                stringResource(R.string.directory_more), onLoadMore,
+                variant = MbButtonVariant.Secondary, icon = R.drawable.ic_chevron_down, loading = loadingMore,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StateBlock(text: String, @DrawableRes icon: Int?, detail: String?, action: @Composable () -> Unit) {
+    val space = LocalMbSpacing.current
+    Column(
+        Modifier.cardSlice(top = false, bottom = true).padding(bottom = space.s4),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        MbEmptyState(text = text, detail = detail, icon = icon)
+        action()
+    }
+}
+
+/** The ⋯ items of one row, inside the bottom sheet. A danger item is tinted and set apart. */
+@Composable
+internal fun MbRowMenu(row: MbDataRow, onDone: () -> Unit) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Column(Modifier.fillMaxWidth().padding(bottom = space.s4)) {
+        row.menu.forEachIndexed { index, item ->
+            if (item.danger && index > 0 && !row.menu[index - 1].danger) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = space.s4).height(space.hair).background(colors.line))
+            }
+            val ink = if (item.danger) colors.absent else colors.fg
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 56.dp)
+                    .clickable(role = Role.Button) { onDone(); item.onClick() }
+                    .padding(horizontal = space.s4),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(space.s3),
+            ) {
+                Icon(painterResource(item.icon), contentDescription = null, tint = ink, modifier = Modifier.size(MbTokens.Size.iconMd))
+                BasicText(item.label, style = type.body.copy(color = ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** The filters and the order; nothing applies until «عرض النتائج». */
+@Composable
+fun MbFilterSheet(
+    state: MbDataViewState,
+    filters: List<MbDataFilter>,
+    sorts: List<MbOption>,
+    resultCount: Int?,
+    onDraftChange: (MbDataViewState) -> Unit,
+    onApply: (MbDataViewState) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by rememberSaveable { mutableStateOf(state) }
+    val change = { next: MbDataViewState -> draft = next; onDraftChange(next) }
+    MbBottomSheet(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.mobile_data_view_sheet),
+        footer = { FilterFooter(resultCount, { onApply(draft) }) { change(draft.withFilters(emptyMap(), null)) } },
+    ) {
+        FilterFields(draft, filters, sorts, change)
+    }
+}
+
+@Composable
+internal fun FilterFields(
+    draft: MbDataViewState,
+    filters: List<MbDataFilter>,
+    sorts: List<MbOption>,
+    onChange: (MbDataViewState) -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    val all = stringResource(R.string.behaviour_filter_all)
+    Column(Modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s2), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        filters.forEach { filter ->
+            val value = draft.filters[filter.name].orEmpty()
+            val set = { next: String -> onChange(draft.withFilters(draft.filters + (filter.name to next))) }
+            if (filter.date) {
+                MbDatePicker(filter.label, value.takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }, { set(it.toString()) })
+            } else {
+                MbSelect(listOf(MbOption("", all)) + filter.choices, value, set, filter.label)
+            }
+        }
+        if (sorts.isNotEmpty()) {
+            MbSelect(
+                listOf(MbOption("", stringResource(R.string.mobile_data_view_sort_default))) + sorts,
+                draft.sort.orEmpty(),
+                { onChange(draft.copy(sort = it.ifEmpty { null })) },
+                stringResource(R.string.mobile_data_view_sort),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FilterFooter(resultCount: Int?, onApply: () -> Unit, onClear: () -> Unit) {
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+        MbButton(
+            if (resultCount == null) {
+                stringResource(R.string.mobile_data_view_results_plain)
+            } else {
+                stringResource(R.string.mobile_data_view_results, digits.format(resultCount))
+            },
+            onApply,
+            modifier = Modifier.weight(1f),
+        )
+        MbButton(stringResource(R.string.mobile_data_view_clear), onClear, variant = MbButtonVariant.Secondary)
+    }
+}

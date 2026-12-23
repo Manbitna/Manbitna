@@ -217,7 +217,8 @@ struct MbIconButton: View {
 
     @ViewBuilder private var badge: some View {
         if let badgeCount, badgeCount > 0 {
-            MbBadge(count: badgeCount).padding(.top, 4).padding(.trailing, 4)
+            // The icon does not grow with the text, so neither does the badge: grown, it covers the icon.
+            MbBadge(count: badgeCount).dynamicTypeSize(...DynamicTypeSize.large).padding(.top, 4).padding(.trailing, 4)
         } else if showBadgeDot {
             MbBadge(count: nil).padding(.top, 8).padding(.trailing, 8)
         }

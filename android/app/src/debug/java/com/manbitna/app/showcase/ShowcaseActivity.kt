@@ -61,6 +61,7 @@ enum class ShowcaseSection(val labelAr: String) {
     Branding("اختيار الهوية"),
     Navigation("التنقل"),
     Content("المحتوى"),
+    DataView("عرض البيانات"),
     Messages("الإشعارات"),
     Feedback("التنبيهات"),
 }
@@ -138,7 +139,8 @@ fun ShowcaseApp() {
                     .height(space.hair)
                     .background(colors.line),
             )
-            Column(
+            // The data view scrolls by itself, so it cannot sit inside the scrolling column.
+            if (section == ShowcaseSection.DataView) DataViewShowcase() else Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
@@ -160,6 +162,7 @@ fun ShowcaseApp() {
                     ShowcaseSection.Branding -> BrandingShowcase()
                     ShowcaseSection.Navigation -> NavigationShowcase()
                     ShowcaseSection.Content -> ContentShowcase()
+                    ShowcaseSection.DataView -> Unit
                     ShowcaseSection.Messages -> MessagesShowcase()
                     ShowcaseSection.Feedback -> FeedbackShowcase()
                 }

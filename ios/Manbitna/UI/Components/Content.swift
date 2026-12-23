@@ -164,6 +164,13 @@ private struct MbRowPressStyle: ButtonStyle {
     }
 }
 
+/// A named VoiceOver action on a row.
+struct MbRowAction: Identifiable {
+    let name: String
+    let run: () -> Void
+    var id: String { name }
+}
+
 /// #22 List row · سطر قائمة. 56 points for one line, 72 for two; a divider inset from the start. A row
 /// with `onTap` is one target; a `trailingIsAction` trailing view (a switch, a quiet action) is a
 /// separate target of its own.
@@ -175,6 +182,12 @@ struct MbListRow<Leading: View, Trailing: View>: View {
     var showDivider = true
     var trailingIsAction = false
     var onTap: (() -> Void)?
+    /// 046 list row: one line each, 72 points at the default text size, growing with larger text.
+    var dataRow = false
+    var onLongPress: (() -> Void)?
+    var actions: [MbRowAction] = []
+    /// Third element under `secondary`, for what does not fit beside the text at large sizes.
+    var below: AnyView?
     let leading: Leading
     let trailing: Trailing
 
@@ -188,8 +201,13 @@ struct MbListRow<Leading: View, Trailing: View>: View {
     init(
         primary: String, secondary: String? = nil, selected: Bool = false, enabled: Bool = true,
         showDivider: Bool = true, trailingIsAction: Bool = false, onTap: (() -> Void)? = nil,
+        dataRow: Bool = false, onLongPress: (() -> Void)? = nil, actions: [MbRowAction] = [], below: AnyView? = nil,
         @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing
     ) {
+        self.dataRow = dataRow
+        self.onLongPress = onLongPress
+        self.actions = actions
+        self.below = below
         self.primary = primary
         self.secondary = secondary
         self.selected = selected
@@ -227,7 +245,25 @@ struct MbListRow<Leading: View, Trailing: View>: View {
         }
     }
 
-    private func tappable<Label: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
+    @ViewBuilder private func tappable<Label: View>(
+        _ action: @escaping () -> Void, @ViewBuilder label: () -> Label
+    ) -> some View {
+        if dataRow {
+            // Not a Button: a Button also fires on the release that ends a press and hold.
+            label()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: action)
+                .onLongPressGesture { onLongPress?() }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction(.default, action)
+                .accessibilityActions { ForEach(actions) { item in Button(item.name) { item.run() } } }
+        } else {
+            plainTappable(action, label: label)
+        }
+    }
+
+    private func plainTappable<Label: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
         Button(action: action) {
             label().accessibilityElement(children: .combine)
         }
@@ -236,28 +272,36 @@ struct MbListRow<Leading: View, Trailing: View>: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    private var title: some View {
+        Text(verbatim: primary)
+            .mbText(theme.type.bodyStrong)
+            .foregroundStyle(enabled ? colors.fg : colors.stone)
+    }
+
     private func content(includeTrailing: Bool) -> some View {
         HStack(spacing: Tokens.Space.s3) {
             leading
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: primary)
-                    .mbText(theme.type.bodyStrong)
-                    .foregroundStyle(enabled ? colors.fg : colors.stone)
-                    .mbLineLimit(2)
+                if dataRow {
+                    title.lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                } else {
+                    title.mbLineLimit(2)
+                }
                 if let secondary, hasSecondary {
                     Text(verbatim: secondary)
                         .mbText(theme.type.small)
                         .foregroundStyle(enabled ? colors.fg2 : colors.stone)
-                        .lineLimit(wraps || typeSize.isAccessibilitySize ? nil : 2)
+                        .lineLimit(dataRow ? (typeSize.isAccessibilitySize ? 2 : 1) : (wraps || typeSize.isAccessibilitySize ? nil : 2))
                 }
+                below
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             if includeTrailing { trailing }
         }
         .padding(.horizontal, Tokens.Space.s4)
-        .padding(.vertical, Tokens.Space.s3)
-        .frame(minHeight: hasSecondary ? twoLines : oneLine)
+        .padding(.vertical, dataRow ? Tokens.Space.s2 : Tokens.Space.s3)
+        .frame(minHeight: dataRow ? twoLines - (showDivider ? Tokens.Size.hair : 0) : (hasSecondary ? twoLines : oneLine))
     }
 }
 

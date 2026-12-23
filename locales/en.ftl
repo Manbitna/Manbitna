@@ -2765,6 +2765,26 @@ directory-print-next = Next print batch
 audit-action-directory-printed = Prepared a directory for printing
 directory-more = Show more
 
+## 046 phone data view (DataView.kt, DataView.swift)
+mobile-data-view-select = Select
+mobile-data-view-selected = { $n } selected
+mobile-data-view-select-all = Select all ({ $n })
+mobile-data-view-unselect = Clear selection
+mobile-data-view-print-selected = Print selection
+mobile-data-view-sheet = Filter and sort
+mobile-data-view-results = Show results ({ $n })
+mobile-data-view-results-plain = Show results
+mobile-data-view-clear = Clear
+mobile-data-view-sort = Order
+mobile-data-view-sort-default = Usual order
+mobile-data-view-none = No results with this filter
+mobile-data-view-none-hint = Try another word or clear the filter.
+mobile-data-view-failed = The list could not be loaded.
+mobile-data-view-more = More actions · { $name }
+mobile-data-view-count = { $shown } of { $total }
+mobile-data-view-remove = Remove { $name }
+mobile-data-view-views = View
+
 # 006 family tuition
 finance-nav-label = Finance sections
 tuition-followup-title = Tuition follow-up

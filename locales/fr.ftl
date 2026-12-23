@@ -2765,6 +2765,26 @@ directory-print-next = Lot suivant à imprimer
 audit-action-directory-printed = Préparation d’une liste pour impression
 directory-more = Voir la suite
 
+## 046 phone data view (DataView.kt, DataView.swift)
+mobile-data-view-select = Sélectionner
+mobile-data-view-selected = Sélection : { $n }
+mobile-data-view-select-all = Tout sélectionner ({ $n })
+mobile-data-view-unselect = Annuler la sélection
+mobile-data-view-print-selected = Imprimer la sélection
+mobile-data-view-sheet = Filtrer et trier
+mobile-data-view-results = Voir les résultats ({ $n })
+mobile-data-view-results-plain = Voir les résultats
+mobile-data-view-clear = Effacer
+mobile-data-view-sort = Tri
+mobile-data-view-sort-default = Ordre habituel
+mobile-data-view-none = Aucun résultat avec ce filtre
+mobile-data-view-none-hint = Essayez un autre mot ou effacez le filtre.
+mobile-data-view-failed = La liste n’a pas pu être chargée.
+mobile-data-view-more = Autres actions · { $name }
+mobile-data-view-count = { $shown } sur { $total }
+mobile-data-view-remove = Retirer { $name }
+mobile-data-view-views = Affichage
+
 # 006 family tuition
 finance-nav-label = Rubriques des finances
 tuition-followup-title = Suivi des frais de scolarité

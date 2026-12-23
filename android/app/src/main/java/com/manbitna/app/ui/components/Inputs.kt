@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -453,7 +454,7 @@ fun MbSearchField(
                     .semantics { contentDescription = label },
                 decorationBox = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (!showsLabel && query.isEmpty()) BasicText(label, style = type.body.copy(color = colors.fg2))
+                        if (!showsLabel && query.isEmpty()) BasicText(label, style = type.body.copy(color = colors.fg2), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         field()
                     }
                 },
