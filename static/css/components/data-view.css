@@ -55,6 +55,8 @@
 .dv[data-selecting] > .dv-bar, .dv[data-selecting] > .dv-chips { display: none; }
 
 /* table */
+.dv-h { margin: 0; padding: 16px 20px 8px; border-block-start: var(--mb-hair) solid var(--mb-line); font-size: 16px; font-weight: 600; }
+.dv-none { margin: 0; padding: 8px 20px 16px; color: var(--mb-fg2); }
 .dv table { inline-size: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .dv thead th { block-size: 44px; padding: 0 12px; background: var(--mb-sunken); color: var(--mb-fg2); font-size: 14px; font-weight: 600; text-align: start; white-space: nowrap; }
 .dv td { block-size: 56px; padding: 0 12px; border-block-start: var(--mb-hair) solid var(--mb-line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; text-align: start; }

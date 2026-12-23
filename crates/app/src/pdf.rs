@@ -42,7 +42,7 @@ impl PdfRenderer for FakePdf {
 }
 
 /// The product's fonts as CSS, built once per isolate.
-fn fonts() -> &'static str {
+pub(crate) fn fonts() -> &'static str {
     static FONTS: OnceLock<String> = OnceLock::new();
     FONTS.get_or_init(|| {
         let face = |family: &str, weight: &str, bytes: &[u8]| {

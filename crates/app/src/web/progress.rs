@@ -11,6 +11,7 @@ mod maps;
 mod office;
 mod periods;
 
+pub(crate) use office::{Standing, class_standings};
 pub(crate) use json::{absences_json, map_json, print_document, report_json};
 
 use std::collections::{BTreeMap, HashMap};

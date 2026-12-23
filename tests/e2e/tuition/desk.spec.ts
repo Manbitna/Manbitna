@@ -76,9 +76,9 @@ test('finance pickers refresh and clear as the query changes', async ({ browser,
   await expect(page.locator('[data-testid="charge-student-results"]')).toHaveCount(0);
 
   await page.goto(`${BASE}/payers`);
-  await page.fill('#q', 'كريم');
-  await expect(page.locator('[data-testid="payers"]')).toContainText('كريم');
-  await page.fill('#q', 'لايوجدمطابق');
-  await expect(page.locator('[data-testid="payers"]')).not.toContainText('كريم');
+  await page.fill('#dv-q-payers', 'كريم');
+  await expect(page.locator('#dv-payers')).toContainText('كريم');
+  await page.fill('#dv-q-payers', 'لايوجدمطابق');
+  await expect(page.locator('#dv-payers')).not.toContainText('كريم');
   await context.close();
 });

@@ -97,6 +97,19 @@ enum Sched {
         var entries: [Ref]
     }
 
+    /// A teacher's class roster as a list (046).
+    struct ClassRoster: Equatable, Sendable {
+        struct Pupil: Identifiable, Equatable, Sendable {
+            var id: String
+            var name: String
+            var absence: String
+            var memorization: String
+        }
+
+        var pupils: [Pupil]
+        var views: [String: Int]
+    }
+
     // MARK: Timetables
 
     struct Timetable: Identifiable, Equatable, Sendable {
@@ -281,6 +294,9 @@ protocol GroupsService: Sendable {
     func teachers(groupId: String) async throws -> [Sched.Assignment]
     func enrolments(groupId: String) async throws -> [Sched.Enrolment]
     func roster(groupId: String, on: String?) async throws -> Sched.Roster
+    func classRoster(groupId: String, view: String, query: String) async throws -> Sched.ClassRoster
+    /// The PDF of the teacher's classes, or of one class's roster.
+    func printClasses(groupId: String?, state: MbDataViewState) async throws(APIError) -> Data
     func addStudent(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String?) async throws
     func transferStudent(
         studentId: String, from: String, to: String, effectiveOn: String, reason: String, capacityOverrideReason: String?

@@ -7,7 +7,7 @@ needsDatabase(test.skip);
 
 async function newDraft(page: Page) {
   await page.goto('/s/sidr/director/inbox/drafts');
-  await page.locator('form[action$="/drafts"] button').click();
+  await page.locator('form[action$="/drafts"] button[data-variant="primary"]').click();
   await expect(page).toHaveURL(/\/inbox\/drafts\/[0-9a-f-]{36}$/);
   return new URL(page.url()).pathname;
 }
@@ -90,7 +90,7 @@ test('sign-in resumes a scoped email link and opening stays separate from acknow
   const acknowledge = reader.locator('form[action$="/acknowledgements"] button');
   await expect(acknowledge).toBeVisible();
   await expect(reader.locator('form[action$="/opened"]')).toHaveCount(0);
-  await page.goto(`${notice}/recipients`);
+  await page.goto(`${notice}/recipients?view=all`);
   const recipientRow = page.getByRole('row').filter({ hasText: recipient.name });
   await expect(recipientRow).toContainText('تم فتحه');
   await page.locator('form[action$="/reminders"] button').click();
@@ -98,7 +98,7 @@ test('sign-in resumes a scoped email link and opening stays separate from acknow
   await expect(reader.getByTestId('inbox-notice')).toContainText('أُرسل تذكير');
   await acknowledge.click();
   await expect(reader.getByTestId('inbox-notice').getByRole('status')).toContainText('تم تأكيد الاطّلاع');
-  await page.goto(`${notice}/recipients`);
+  await page.goto(`${notice}/recipients?view=all`);
   await expect(recipientRow).toContainText('تم تأكيد الاطّلاع');
   await page.goto(`${notice}/history`);
   const corrected = `${text}، تغيّر الموعد`;

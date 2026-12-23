@@ -352,6 +352,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
                 second: second.join(" · "),
                 day: None,
                 selected: false,
+                ..DvRow::default()
             }
         })
         .collect::<Vec<_>>();
@@ -399,8 +400,10 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
         state: pairs,
         views,
         filters,
+        heading: String::new(),
         columns,
         rows,
+        more: Vec::new(),
         totals: Vec::new(),
         total: counts.total,
         total_text: String::new(),

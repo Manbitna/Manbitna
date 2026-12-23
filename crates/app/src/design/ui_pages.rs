@@ -720,6 +720,8 @@ fn sample_list(id: &str, label: &str) -> DataView {
         .iter()
         .enumerate()
         .map(|(i, (name, group, guardian, status))| Row {
+            testid: String::new(),
+            data_state: String::new(),
             id: format!("{i}"),
             name: s(name),
             href: s("#"),
@@ -744,6 +746,8 @@ fn sample_list(id: &str, label: &str) -> DataView {
         view: String::new(),
         filters: vec![Filter { name: s("group"), label: s("المجموعة"), choices: vec![(s("a"), s("الأولى أ"))], value: String::new(), remove_href: s("#") }],
         clear_href: s("#"),
+        heading: String::new(),
+        more: Vec::new(),
         columns: vec![name, column("group", "المجموعة"), column("guardian", "وليّ الأمر"), DvColumn { trail: true, ..column("status", "الحالة") }],
         rows,
         totals: Vec::new(),

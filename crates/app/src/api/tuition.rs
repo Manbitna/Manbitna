@@ -38,6 +38,8 @@ pub fn routes() -> Router<Config> {
         .route(&at("/generations/preview"), get(preview))
         .route(&at("/generations"), post(generate))
         .route(&at("/payers/{payerId}"), get(payer))
+        .route(&at("/payers/{payerId}/print"), post(print_payer))
+        .route(&at("/charges/{chargeId}/print"), post(print_charge))
         .route(&at("/payments"), post(pay))
         .route(&at("/payments/{paymentId}/allocations"), post(allocate))
         .route(&at("/payments/{paymentId}/reversal"), post(reverse))
@@ -46,6 +48,7 @@ pub fn routes() -> Router<Config> {
         .route(&at("/reconciliation"), get(reconciliation))
         .route(&at("/settings"), get(settings).merge(put(set_settings)))
         .route("/api/v1/m/{membershipId}/statement", get(statement))
+        .route("/api/v1/m/{membershipId}/statement/print", post(print_statement))
         .route("/api/v1/m/{membershipId}/children/{studentId}/charges", get(child_charges))
 }
 
@@ -425,13 +428,47 @@ async fn account_json(req: &Request<'_>, auth: &Auth, guardian: Uuid, charges: &
     }))
 }
 
-async fn payer(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn print_payer(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(p): Path<HashMap<String, String>>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let payer = id(&auth, &p, "payerId")?;
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::finance::payers::print_payer(auth, &db, &services, payer, &form).await
+}
+
+async fn print_charge(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(p): Path<HashMap<String, String>>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let charge = id(&auth, &p, "chargeId")?;
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::finance::charges::print_charge(auth, &db, &services, charge, &form).await
+}
+
+/// `month` (`YYYY-MM`) and `sort` (`date`, `-amount`…) of a payer account, both optional (046).
+fn narrow_account(q: &HashMap<String, String>, charges: &mut Vec<reads::Balance>, payments: &mut Vec<reads::Payment>) {
+    let state = crate::web::finance::payers::account_state(q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    if let Some(month) = crate::web::finance::payers::month(state.filter("month")) {
+        let first = |d: NaiveDate| d.with_day(1).unwrap_or(d);
+        charges.retain(|c| c.period_month.map(first) == Some(month));
+        payments.retain(|p| first(p.received_on) == month);
+    }
+    match state.sort.as_str() {
+        "amount" => charges.sort_by_key(|c| c.adjusted_amount),
+        "outstanding" => charges.sort_by_key(|c| c.outstanding),
+        "date" => payments.sort_by_key(|p| p.received_on),
+        "paid" => payments.sort_by_key(|p| p.amount),
+        _ => {}
+    }
+    if state.desc {
+        if matches!(state.sort.as_str(), "date" | "paid") { payments.reverse() } else { charges.reverse() }
+    }
+}
+
+async fn payer(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewTuition);
     let guardian = id(&auth, &p, "payerId")?;
     let filter = reads::BalanceFilter { payer: Some(guardian), ..Default::default() };
-    let charges = reads::balances(&req.tx, req.actor.school.today, filter).await.map_err(|e| refused(&auth, e))?;
-    let payments = reads::payments_of(&req.tx, guardian).await.map_err(|e| refused(&auth, e))?;
-    let body = account_json(&req, &auth, guardian, &charges, &payments, None).await?;
+    let mut charges = reads::balances(&req.tx, req.actor.school.today, filter).await.map_err(|e| refused(&auth, e))?;
+    let mut payments = reads::payments_of(&req.tx, guardian).await.map_err(|e| refused(&auth, e))?;
+    narrow_account(&q, &mut charges, &mut payments);
+    let mut body = account_json(&req, &auth, guardian, &charges, &payments, None).await?;
+    body["total"] = json!(charges.len() + payments.len());
     done(&auth, req, StatusCode::OK, body).await
 }
 
@@ -574,16 +611,37 @@ async fn set_settings(auth: Auth, Extension(db): Extension<Db>, headers: axum::h
     done(&auth, req, StatusCode::OK, json!({"approvalLimit": b.approval_limit})).await
 }
 
-async fn statement(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+/// The guardian's statement. `view`, `child`, `month` and `sort` narrow it (046); without them it
+/// is whole. `views` counts the charges under the child and month filters.
+async fn statement(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if req.actor.role != Role::Guardian {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let found = crate::tuition::statement(&req).await.map_err(|e| refused(&auth, e))?;
-    let s = found.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let body = account_json(&req, &auth, s.guardian, &s.charges, &s.payments, Some(s.guardian)).await?;
+    let mut s = found.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    if let Some(child) = q.get("child").and_then(|c| c.parse::<Uuid>().ok()) {
+        s.charges.retain(|c| c.student_id == child);
+        s.payments.clear();
+    }
+    narrow_account(&q, &mut s.charges, &mut s.payments);
+    let owing = s.charges.iter().filter(|c| domain::directory_views::owes(c.outstanding)).count();
+    let views = json!({"outstanding": owing, "paid": s.charges.len() - owing, "all": s.charges.len()});
+    match q.get("view").map(String::as_str) {
+        Some("outstanding") => s.charges.retain(|c| domain::directory_views::owes(c.outstanding)),
+        Some("paid") => s.charges.retain(|c| !domain::directory_views::owes(c.outstanding)),
+        _ => {}
+    }
+    let mut body = account_json(&req, &auth, s.guardian, &s.charges, &s.payments, Some(s.guardian)).await?;
+    body["views"] = views;
+    body["total"] = json!(s.charges.len() + s.payments.len());
     done(&auth, req, StatusCode::OK, body).await
+}
+
+async fn print_statement(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::family::statement::print_statement(auth, &db, &services, &form).await
 }
 
 async fn child_charges(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>) -> Result<Response, Problem> {

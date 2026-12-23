@@ -50,11 +50,11 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 `directories-rest`:
 
-- [ ] T025 [US2] Choose payer, Payer account, Charge details
-- [ ] T026 [US2] Notice drafts, Notice recipients
-- [ ] T027 [US4] My groups, Class roster with the behaviour note for selected pupils, Class progress (FR-025)
-- [ ] T028 [US4] Statement
-- [ ] T029 [US2] Schools, School people, Usage (web only)
+- [x] T025 [US2] Choose payer, Payer account, Charge details
+- [x] T026 [US2] Notice drafts, Notice recipients
+- [x] T027 [US4] My groups, Class roster with the behaviour note for selected pupils, Class progress (FR-025)
+- [x] T028 [US4] Statement
+- [x] T029 [US2] Schools, School people, Usage (web only)
 
 ## Phase 5: Day lists (session `day-lists`, wave 2)
 
@@ -112,3 +112,28 @@ Android and iPhone core (Phase 2):
   fetches the PDF and gives it to `printPdf` on Android or `PrintedPDF` on iPhone, both from 045.
 - (contracts "Android and iPhone"): `bulk` is a list of actions, not one, because the
   drafts list needs publish and discard (FR-025). A danger action uses the danger button.
+
+Directories rest (Phase 4, `directories-rest`):
+
+- Choose payer is web only: the phones have no such screen. The phones' money lists offer no column
+  sorting.
+- Statement: a payment belongs to the payer, not to one child, so a list filtered to one child shows
+  its charges alone. The views count and narrow charges; payments show in all three. The adjustments
+  that sat under a charge's description are a column of their own, to keep rows one height. The API
+  answers the whole statement when no `view` is given, so installed apps keep what they had. No MCP
+  tool reads a guardian's statement.
+- The charge tables of the guardian's child page are not a list of this phase and keep the old table.
+- Notice drafts: the inventory's «Delete» is left out. The product has no way to delete a draft, and
+  none was added.
+- Notice recipients: the API sends `views` and `total` only when a `view` is asked for, because the
+  installed apps refuse keys they do not know. The phones offer no sorting.
+- Class progress: web only. The API has no group progress and the phones have no such screen; none was
+  added. The older «incomplete», «homework» and «absent» choices stay as a filter beside the views.
+- My groups and Class roster: the phones offer no sorting, and their ⋯ has no «Progress» entry (they
+  have no class progress screen). The API adds results and views only when `view` is asked for.
+- Operator lists (Schools, School people, Usage): a support access is a read-only transaction and the
+  console has no school, so their documents add no browser time to the usage count, and no
+  `directory.printed` entry is written. A School people print shows in the school's trail as one more
+  `support.access`. Both need a new SQL function. Usage rows have no «Status» view and Schools no
+  status view: `contracts/lists.md` gives them none.
+

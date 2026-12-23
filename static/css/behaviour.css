@@ -69,4 +69,3 @@
 .bn-sheet .stack { min-inline-size: 0; }
 
 /* The group page's selection bar. */
-.bn-select-bar { position: sticky; inset-block-end: 0; display: flex; justify-content: flex-end; padding-block: var(--mb-space-2); background: var(--mb-bg); }

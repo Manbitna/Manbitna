@@ -47,6 +47,12 @@ interface SchedulingApi {
     suspend fun endAssignment(assignmentId: String, effectiveOn: String, reason: String): TeachingAssignment
     suspend fun listGroupEnrolments(groupId: String, includeEnded: Boolean = true): List<GroupEnrolment>
     suspend fun getGroupRoster(groupId: String, on: String? = null): GroupRoster
+
+    /** The teacher's class roster as a list (046): a view, a search and results. */
+    suspend fun classRoster(groupId: String, view: String, q: String): GroupRoster = throw UnsupportedOperationException()
+
+    /** The PDF of a list (046): `path` is the list's print address. */
+    suspend fun printList(path: String, body: JSONObject): ByteArray = throw UnsupportedOperationException()
     suspend fun addStudentToGroup(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String? = null): GroupEnrolment
     suspend fun endEnrolment(enrolmentId: String, effectiveOn: String, reason: String): GroupEnrolment
     suspend fun transferStudent(
@@ -148,14 +154,14 @@ class HttpSchedulingApi(
      * One HTTP exchange; returns the 2xx body (JSON text) or throws the server's problem. Offline,
      * timeouts and non-JSON answers fail as a [TransportFailure] problem (015 FR-030, FR-039).
      */
-    private suspend fun request(method: String, path: String, body: JSONObject? = null): String =
+    private suspend fun request(method: String, path: String, body: JSONObject? = null, pdf: Boolean = false): String =
         withContext(Dispatchers.IO) {
             translatingTransport {
                 val conn = (URL("${prefix()}$path").openConnection() as HttpURLConnection).apply {
                     requestMethod = method
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
-                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Accept", if (pdf) "application/pdf" else "application/json")
                     setRequestProperty("Authorization", "Bearer $bearerToken")
                     language()?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Accept-Language", it) }
                     if (body != null) {
@@ -170,11 +176,13 @@ class HttpSchedulingApi(
                     val code = conn.responseCode
                     com.manbitna.api.DataRevision.record(method, code)
                     val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    // A PDF is bytes: Latin-1 keeps every one of them through a String.
+                    val charset = if (pdf && code in 200..299) Charsets.ISO_8859_1 else Charsets.UTF_8
+                    val text = stream?.bufferedReader(charset)?.use { it.readText() }.orEmpty()
                     if (code !in 200..299) {
                         throw ProblemException(parseProblem(code, text))
                     }
-                    requireJsonBody(text)
+                    if (pdf) text else requireJsonBody(text)
                 } finally {
                     conn.disconnect()
                 }
@@ -412,6 +420,23 @@ class HttpSchedulingApi(
             entries = obj.getJSONArray("entries").mapObjects { RosterEntry(it.getString("student_id"), it.getString("name")) },
         )
     }
+
+    override suspend fun classRoster(groupId: String, view: String, q: String): GroupRoster {
+        val search = if (q.isBlank()) "" else "&q=${enc(q)}"
+        val obj = JSONObject(request("GET", "/groups/$groupId/roster?view=${enc(view)}$search"))
+        val views = obj.getJSONArray("views")
+        return GroupRoster(
+            groupId = obj.getString("group_id"),
+            on = obj.getString("on"),
+            entries = obj.getJSONArray("entries").mapObjects {
+                RosterEntry(it.getString("student_id"), it.getString("name"), it.optString("absence"), it.optString("memorization"))
+            },
+            views = (0 until views.length()).associate { views.getJSONObject(it).run { getString("key") to getInt("count") } },
+        )
+    }
+
+    override suspend fun printList(path: String, body: JSONObject): ByteArray =
+        request("POST", path, body, pdf = true).toByteArray(Charsets.ISO_8859_1)
 
     override suspend fun addStudentToGroup(
         groupId: String,

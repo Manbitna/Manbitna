@@ -73,8 +73,10 @@ class InboxApi internal constructor(
             write(HttpMethod.Post, "$path/notices/$id/acknowledgements", key, Open(sequence))
         suspend fun history(id: String, cursor: String? = null): History =
             read("$path/notices/$id/history", "cursor" to cursor)
-        suspend fun recipients(id: String, cursor: String? = null): StatusPage =
-            read("$path/notices/$id/recipients", "cursor" to cursor)
+        suspend fun recipients(id: String, cursor: String? = null, view: String? = null): StatusPage =
+            read("$path/notices/$id/recipients", "cursor" to cursor, "view" to view)
+        /** 046: the PDF of a list, `drafts` or `notices/{id}/recipients`; [state] is the openapi `ListPrint` body. */
+        suspend fun printList(list: String, state: String): ByteArray = request(HttpMethod.Post, "$path/$list/print", json = state)
         suspend fun remind(id: String, sequence: Int, key: String): ReminderResult =
             write(HttpMethod.Post, "$path/notices/$id/reminders", key, Reminder(sequence))
         suspend fun call(id: String, recipient: String, input: Call, key: String): CallResult =

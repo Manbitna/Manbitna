@@ -42,6 +42,19 @@ struct InboxChild: Equatable, Identifiable, Sendable {
     var name: String
 }
 
+enum InboxList: Equatable, Sendable {
+    case drafts
+    case recipients(String)
+}
+
+struct InboxPrint: DirectoryPrinting {
+    let service: any InboxService
+    let list: InboxList
+    let state: MbDataViewState
+
+    func document() async throws(APIError) -> Data { try await service.pdf(list, state: state) }
+}
+
 /// The 005 operations the inbox screens use, scoped to one membership, in the generated types (they
 /// are plain `Sendable` structs). `LiveInboxService` talks to the school; tests use a stub. Writes
 /// take the client's idempotency key so a retry after a lost answer repeats the same command.
@@ -53,7 +66,9 @@ protocol InboxService: Sendable {
     /// The notice was displayed to its recipient.
     func opened(_ id: String, sequence: Int, key: String) async throws(APIError) -> InboxSchemas.Receipt
     func acknowledge(_ id: String, sequence: Int, key: String) async throws(APIError) -> InboxSchemas.Receipt
-    func recipients(_ id: String, cursor: String?) async throws(APIError) -> InboxSchemas.StatusPage
+    func recipients(_ id: String, cursor: String?, view: String?) async throws(APIError) -> InboxSchemas.StatusPage
+    /// The PDF of a list (046 FR-023).
+    func pdf(_ list: InboxList, state: MbDataViewState) async throws(APIError) -> Data
     func remind(_ id: String, sequence: Int, key: String) async throws(APIError) -> InboxSchemas.ReminderResult
     func correct(_ id: String, _ correction: InboxSchemas.Correction, key: String) async throws(APIError) -> InboxSchemas.NoticeRef
     func archive(_ id: String, _ archive: InboxSchemas.Archive, key: String) async throws(APIError) -> InboxSchemas.NoticeRef
@@ -143,11 +158,28 @@ struct LiveInboxService: InboxService {
         }
     }
 
-    func recipients(_ id: String, cursor: String?) async throws(APIError) -> InboxSchemas.StatusPage {
+    func recipients(_ id: String, cursor: String?, view: String?) async throws(APIError) -> InboxSchemas.StatusPage {
         try await API.run {
             try await api.inbox.listInboxRecipientStatus(
-                path: .init(membershipId: membershipId, noticeId: id), query: .init(cursor: cursor)
+                path: .init(membershipId: membershipId, noticeId: id),
+                query: .init(cursor: cursor, view: view.flatMap { .init(rawValue: $0) })
             ).ok.body.json
+        }
+    }
+
+    func pdf(_ list: InboxList, state: MbDataViewState) async throws(APIError) -> Data {
+        let body = InboxSchemas.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = switch list {
+            case .drafts:
+                try await api.inbox.printInboxDrafts(path: .init(membershipId: membershipId), body: .json(body)).ok.body.pdf
+            case .recipients(let id):
+                try await api.inbox.printInboxRecipientStatus(path: .init(membershipId: membershipId, noticeId: id), body: .json(body)).ok.body.pdf
+            }
+            return try await Data(collecting: pdf, upTo: 16 << 20)
         }
     }
 

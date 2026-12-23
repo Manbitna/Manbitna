@@ -718,6 +718,38 @@ pub async fn payers(tx: &impl GenericClient, on: NaiveDate, name: Option<&str>, 
     Ok(rows.iter().map(|r| (r.get(0), r.get(1))).collect())
 }
 
+/// One line of the payer picker: the payer, the children they currently pay for and what they owe.
+#[derive(Clone, Debug)]
+pub struct PayerRow {
+    pub id: Uuid,
+    pub name: String,
+    pub children: String,
+    pub outstanding: i64,
+}
+
+/// The same payers as [`payers`], with their children and balance, in name order.
+pub async fn payer_rows(tx: &impl GenericClient, on: NaiveDate, name: Option<&str>, limit: i64) -> TuitionResult<Vec<PayerRow>> {
+    let pattern = name.map(|n| format!("%{}%", n.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
+    let rows = tx
+        .query_typed(
+            "SELECT g.id, coalesce(pp.name_ar, pp.name_latin, ''), \
+                    coalesce((SELECT string_agg(coalesce(sp.name_ar, sp.name_latin, ''), '، ' ORDER BY sp.name_search) \
+                                FROM guardian_links l JOIN students s ON s.id = l.student_id JOIN persons sp ON sp.id = s.person_id \
+                               WHERE l.guardian_id = g.id AND l.is_payer AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on)), ''), \
+                    coalesce(a.outstanding, 0)::bigint \
+               FROM guardians g JOIN persons pp ON pp.id = g.person_id \
+               LEFT JOIN app.tuition_payer_accounts($1) a ON a.payer_guardian_id = g.id \
+              WHERE ($2::text IS NULL OR pp.name_search LIKE $2) AND ( \
+                    EXISTS (SELECT FROM guardian_links l WHERE l.guardian_id = g.id AND l.is_payer \
+                             AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on)) \
+                    OR EXISTS (SELECT FROM charges c WHERE c.payer_guardian_id = g.id)) \
+              ORDER BY pp.name_search, g.id LIMIT $3",
+            &[(&on, Type::DATE), (&pattern, Type::TEXT), (&limit, Type::INT8)],
+        )
+        .await?;
+    Ok(rows.iter().map(|r| PayerRow { id: r.get(0), name: r.get(1), children: r.get(2), outstanding: r.get(3) }).collect())
+}
+
 /// The guardian record of the person acting, if they have one in this school.
 pub async fn own_guardian(tx: &impl GenericClient, person: Uuid) -> TuitionResult<Option<Uuid>> {
     let rows = tx.query_typed("SELECT id FROM guardians WHERE person_id = $1 LIMIT 1", &[(&person, Type::UUID)]).await?;

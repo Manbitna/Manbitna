@@ -32,10 +32,14 @@ use crate::{
     layout::Layout,
     page::Shell,
     render::SchoolFormat,
-    ui::{HeaderAction, Tab},
+    services::Services,
+    ui::{Cell, HeaderAction, Tab},
 };
+use crate::data_view::{DataView, DvColumn, ListDef, ListState, Row};
+use crate::web::listing;
 
 mod followup;
+pub(crate) use followup::print_recipients;
 mod history;
 mod preferences;
 
@@ -57,6 +61,7 @@ pub fn routes() -> Router<Config> {
         .route("/inbox/open/{locator}", get(link))
         .route(BASE, get(list))
         .route(&format!("{BASE}/drafts"), get(drafts).post(create))
+        .route(&format!("{BASE}/drafts/print"), post(print_drafts_web))
         .route(&format!("{BASE}/compose"), get(compose_unsaved).post(create_from))
         .route(&format!("{BASE}/drafts/{{id}}"), get(compose).post(save))
         .route(&format!("{BASE}/drafts/{{id}}/preview"), post(preview))
@@ -290,25 +295,75 @@ struct DraftList {
     base: String,
     tabs: Vec<Tab>,
     command: Uuid,
-    rows: Vec<NoticeRow>,
-    next: Option<String>,
+    list: DataView,
     settings: Vec<Tab>,
+}
+
+/// The most rows a list built whole reads: one more than a document prints.
+pub(crate) const ALL: i64 = crate::web::directory_print::MAX_ROWS as i64 + 1;
+
+const DRAFTS: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
+
+/// The author's own drafts, as one data view, with every row or the selection.
+async fn draft_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[Uuid]>) -> Result<DataView, Problem> {
+    if !composer(&req.actor) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let prefix = base(&req.actor);
+    let drafts = inbox::list_drafts(req, None, ALL).await.map_err(|e| problem(auth, e))?;
+    let mut list = listing::empty_list(tr, "drafts", tr.t("inbox-drafts"), format!("{prefix}/drafts"), state, tr.t("inbox-no-drafts"));
+    list.columns = vec![
+        listing::column(tr, "message", "inbox-body", 40),
+        DvColumn { trail: true, ..listing::column(tr, "audience", "inbox-audience", 30) },
+        DvColumn { optional: true, ..listing::column(tr, "important", "inbox-important", 12) },
+    ];
+    list.rows = drafts
+        .iter()
+        .filter(|d| listing::chosen(ids, d.id))
+        .map(|d| {
+            let label = if d.content.body.trim().is_empty() {
+                tr.t("inbox-empty-draft")
+            } else {
+                d.content.body.chars().take(120).collect()
+            };
+            let audience = tr.t(match d.content.selection.mode() {
+                "all_staff" => "inbox-all-staff",
+                "teachers_only" => "inbox-teachers-only",
+                "selected_staff" => "inbox-selected-staff",
+                "all_guardians" => "inbox-all-guardians",
+                "pupils" => "inbox-pupils",
+                _ => "inbox-groups",
+            });
+            let important = if d.content.flags.important { tr.t("inbox-important") } else { String::new() };
+            Row {
+                id: d.id.to_string(),
+                name: label.clone(),
+                href: format!("{prefix}/drafts/{}", d.id),
+                second: audience.clone(),
+                cells: vec![Cell::plain(label), Cell::plain(audience), Cell::plain(important)],
+                testid: format!("draft-{}", d.id),
+                ..Row::default()
+            }
+        })
+        .collect();
+    Ok(list)
 }
 
 async fn drafts(
     auth: Auth,
+    headers: HeaderMap,
     Extension(db): Extension<Db>,
     State(cfg): State<Config>,
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    let after = q
-        .get("cursor")
-        .map(|v| Uuid::parse_str(v).map_err(|_| auth.problem(ProblemCode::ValidationFailed)))
-        .transpose()?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if !composer(&req.actor) {
-        return Err(auth.problem(ProblemCode::Forbidden));
+    let state = ListState::parse(DRAFTS, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = draft_list(&req, &auth, &state, None).await?;
+    let list = listing::paged(list, &state, &SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor)));
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
     }
     let (tr, layout, shell) = chrome(
         &req,
@@ -316,44 +371,36 @@ async fn drafts(
         &crate::page::translator_for_actor(&req.actor).t("inbox-drafts"),
     )
     .await?;
-    let prefix = base(&req.actor);
-    let all = inbox::list_drafts(&req, after, PAGE_SIZE + 1)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    let rows = all
-        .iter()
-        .take(PAGE_SIZE as usize)
-        .map(|d| NoticeRow {
-            href: format!("{prefix}/drafts/{}", d.id),
-            label: if d.content.body.trim().is_empty() {
-                tr.t("inbox-empty-draft")
-            } else {
-                d.content.body.chars().take(120).collect()
-            },
-            by: String::new(),
-            when: String::new(),
-            important: false,
-            pinned: false,
-            reminded: false,
-            state_label: String::new(),
-        })
-        .collect();
     let page = DraftList {
         layout,
         tr,
         shell,
         no_actions: vec![],
         title: tr.t("inbox-drafts"),
-        base: prefix.clone(),
+        base: base(&req.actor),
         tabs: tabs(&req.actor, tr, "drafts"),
         command: uuid_v7((cfg.now_ms)()),
         settings: settings_links(&req.actor, tr),
-        rows,
-        next: (all.len() > PAGE_SIZE as usize)
-            .then(|| format!("{prefix}/drafts?cursor={}", all[PAGE_SIZE as usize - 1].id)),
+        list,
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn print_drafts_web(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    print_drafts(auth, &db, &services, &Form::parse(&body)).await
+}
+
+/// The document of the drafts list, for the web form and the API.
+pub(crate) async fn print_drafts(auth: Auth, db: &Db, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let state = ListState::parse(DRAFTS, []);
+    let ids = listing::selection(form);
+    let list = draft_list(&req, &auth, &state, ids.as_deref()).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
+    let table = listing::printed(&list, &state, &fmt, "notice_drafts", "inbox-drafts", Vec::new(), ids.is_some());
+    listing::print(req, &auth, services, table).await
 }
 
 async fn create(

@@ -956,3 +956,39 @@ async fn api_publish_of_a_pupil_without_recipients_needs_the_confirmation() {
     let (status, _) = api(&router, "POST", &format!("{path}/publish"), &director, publish(true)).await;
     assert_eq!(status, StatusCode::CREATED);
 }
+
+/// 046: the recipients of a notice by view, and the API's counts only for a client that asks.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn recipients_take_a_view_and_count_it_when_asked() {
+    use access_tests::inbox as fixtures;
+    use domain::inbox::{Flags, Selection};
+
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    let db = Arc::new(db);
+    fixtures::verify_sidr_guardians(&db).await;
+    let mut conn = db.app().await;
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let notice = fixtures::publish(&req, Selection::AllGuardians, Flags::default()).await;
+    req.commit().await.unwrap();
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let base = format!("/api/v1/m/{}/inbox/notices/{}/recipients", ids::MEMBERSHIP_SIDR_DIRECTOR, notice.id);
+
+    let (status, old) = api(&router, "GET", &base, &director, Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{old}");
+    assert!(old.get("views").is_none() && old.get("total").is_none(), "{old}");
+    let (_, opened) = api(&router, "GET", &format!("{base}?view=opened"), &director, Value::Null).await;
+    assert_eq!((opened["total"].as_u64(), opened["items"].as_array().unwrap().len()), (Some(0), 0), "{opened}");
+    assert_eq!(opened["views"][0]["count"].as_u64(), old["items"].as_array().map(|i| i.len() as u64));
+
+    // The web opens on those who have not opened it, and an unknown view falls back to that.
+    let web = format!("/s/sidr/director/inbox/notices/{}/recipients", notice.id);
+    for address in [web.clone(), format!("{web}?view=nope")] {
+        let (status, html) = page(&router, "GET", &address, &director, &NAVIGATION).await;
+        assert!(status == StatusCode::OK && html.contains("data-testid=\"recipient-"), "{html}");
+    }
+    let (_, html) = page(&router, "GET", &format!("{web}?view=opened"), &director, &NAVIGATION).await;
+    assert!(!html.contains("data-testid=\"recipient-"));
+}

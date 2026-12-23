@@ -509,8 +509,8 @@ pub const TOOLS: &[ToolDef] = &[
         "group_roster_get",
         "/groups/{groupId}/roster",
         ["groupId"],
-        ["date"],
-        "Get the active student roster of a group on a given date (defaults to today)."
+        ["date", "view"],
+        "Get the active student roster of a group on a given date (defaults to today). A teacher may ask for a view (all, repetition, absent) of their class today."
     ),
     read_tool!(
         "student_enrolments_list",
@@ -1084,7 +1084,7 @@ pub const TOOLS: &[ToolDef] = &[
         "inbox_notice_recipients_get",
         "/inbox/notices/{noticeId}/recipients",
         ["noticeId"],
-        ["status", "cursor", "limit"],
+        ["view", "cursor", "limit"],
         "Get per-recipient delivery, read, and acknowledgement follow-up status for a sent notice."
     ),
     read_tool!(
@@ -1308,7 +1308,7 @@ pub const TOOLS: &[ToolDef] = &[
         "tuition_payer_get",
         "/tuition/payers/{payerId}",
         ["payerId"],
-        [],
+        ["month", "sort"],
         "Get a payer's full statement: charges, payments, unapplied credit, and balance in integer minor units."
     ),
     write_tool!(

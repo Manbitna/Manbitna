@@ -8,12 +8,13 @@ use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::context::Request;
 use db::progress::{self, Entry};
 use domain::progress::MAX_DEDUCTION;
 use domain::{Action, Resource, Role};
+use domain::directory_views::absent_twice;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
@@ -27,7 +28,10 @@ use crate::layout::Layout;
 use crate::page::{Shell, home_path};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{HeaderAction, Tab};
+use crate::data_view::{Action as RowAction, DataView, DvColumn, Filter, ListDef, ListState, Row, RowActions};
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction};
+use crate::web::listing;
 use crate::web::attendance_ui::allow_action;
 use crate::web::students::common::chrome;
 use crate::web::{no_store, render, see_other};
@@ -35,15 +39,85 @@ use crate::web::{no_store, render, see_other};
 pub(super) fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/groups/{id}/progress", get(roster))
+        .route("/s/{slug}/{role}/groups/{id}/progress/print", post(print_roster))
         .route("/s/{slug}/{role}/students/{student_id}/progress/print", get(staff_print))
         .route("/s/{slug}/{role}/family/progress/{student_id}/print", get(family_print))
         .route("/s/{slug}/{role}/office/progress-settings", get(settings).post(save_settings))
 }
 
-/// The roster filters.
-const FILTERS: [&str; 4] = ["all", "incomplete", "homework", "absent"];
-/// Unexcused and excused days from which a pupil counts as repeatedly absent.
-const REPEATED_ABSENCE: u32 = 2;
+/// The narrowing a class progress list keeps from its older filters.
+const FILTERS: [&str; 3] = ["incomplete", "homework", "absent"];
+
+const ROSTER: ListDef<'static> = ListDef { views: &["all", "attention"], filters: &["filter", "period", "on"], sorts: &["default", "name"], aliases: &[] };
+
+/// Where one pupil of a group stands in a period: what the class lists are built from.
+pub(crate) struct Standing {
+    pub student: Uuid,
+    pub name: String,
+    pub report: String,
+    /// Absences, memorization and repetition, as words.
+    pub results: [String; 3],
+    pub incomplete: bool,
+    pub homework: bool,
+    pub absences: u32,
+}
+
+impl Standing {
+    pub(crate) fn needs_attention(&self) -> bool {
+        self.incomplete || self.homework || absent_twice(self.absences)
+    }
+}
+
+/// The group's pupils with their standing in the current month, for the teacher's class roster.
+/// The caller has decided the teacher reaches the group.
+pub(crate) async fn class_standings(req: &Request<'_>, tr: Translator, group: Uuid) -> db::Result<Vec<Standing>> {
+    let periods = Periods::load(req, tr, &SchoolFormat::new(&req.actor.school, tr), &HashMap::new()).await?;
+    Ok(standings(req, tr, group, &periods).await?.map(|(_, pupils)| pupils).unwrap_or_default())
+}
+
+/// The group's label and pupils, by name; `None` for a group of another school or none.
+async fn standings(req: &Request<'_>, tr: Translator, group: Uuid, periods: &Periods) -> db::Result<Option<(String, Vec<Standing>)>> {
+    let actor = &req.actor;
+    let today = actor.school.today;
+    let Some((row, pupils)) = progress::group_roster(&req.tx, group, today).await? else { return Ok(None) };
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let range = periods.range();
+    let ids: Vec<Uuid> = pupils.iter().map(|p| p.student_id).collect();
+    let records = progress::results_of(&req.tx, &ids, range.from, range.to).await?;
+    let mut lessons: HashMap<Uuid, Vec<&Entry>> = HashMap::new();
+    for (student, entry) in &records.lessons {
+        lessons.entry(*student).or_default().push(entry);
+    }
+    let mut days: HashMap<Uuid, Vec<_>> = HashMap::new();
+    for (student, day, excused) in &records.days {
+        days.entry(*student).or_default().push((*day, *excused));
+    }
+    let owing: std::collections::HashSet<Uuid> =
+        records.homework.iter().filter(|h| domain::progress::outstanding(h.due_on, today, h.received)).map(|h| h.student).collect();
+    let kept = periods.query();
+    let pupils = pupils
+        .into_iter()
+        .map(|p| {
+            let results = Results::of(
+                lessons.get(&p.student_id).into_iter().flatten().copied(),
+                days.get(&p.student_id).into_iter().flatten().copied(),
+                records.deduction,
+                range,
+            );
+            let report = href(&actor.school.slug, actor.role, p.student_id);
+            Standing {
+                report: if kept.is_empty() { report } else { format!("{report}?{kept}") },
+                results: [results.absence(tr, &fmt), results.mark(tr, &fmt), results.repetition(tr, &fmt)],
+                incomplete: results.totals.credited < results.totals.assigned,
+                homework: owing.contains(&p.student_id),
+                absences: results.unexcused + results.excused,
+                student: p.student_id,
+                name: p.name,
+            }
+        })
+        .collect();
+    Ok(Some((row.label, pupils)))
+}
 
 #[derive(Template)]
 #[template(path = "progress/roster.html")]
@@ -57,92 +131,113 @@ struct RosterPage {
     back_href: String,
     exercises_href: String,
     period: Nav,
-    filters: Vec<Tab>,
-    pupils: Vec<PupilRow>,
+    list: DataView,
 }
 
-struct PupilRow {
-    name: String,
-    href: String,
-    initial: String,
-    results: [(String, String); 3],
+fn roster_state<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
+    let mut state = ListState::parse(ROSTER, pairs);
+    if !FILTERS.contains(&state.filter("filter")) {
+        state.drop_filter("filter");
+    }
+    state
+}
+
+/// The policy decides who reads a class's progress.
+async fn may_roster(req: &Request<'_>, auth: &Auth, group: Uuid) -> Result<(), Problem> {
+    let resource = Resource::Group { school_id: req.actor.school_id, group_id: group };
+    if allow_action(req, Action::ViewProgress, &resource, req.actor.school.today).await { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+}
+
+/// The class progress as one data view, with every row of the state or of the selection.
+async fn roster_list(req: &Request<'_>, auth: &Auth, group: Uuid, state: &ListState, ids: Option<&[Uuid]>) -> Result<(String, Periods, DataView), Problem> {
+    let actor = &req.actor;
+    let tr = crate::page::translator_for_actor(actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let query: HashMap<String, String> = state.pairs().into_iter().collect();
+    let periods = Periods::load(req, tr, &fmt, &query).await.map_err(|e| auth.internal(e))?;
+    let (title, mut pupils) = standings(req, tr, group, &periods)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    match state.filter("filter") {
+        "incomplete" => pupils.retain(|p| p.incomplete),
+        "homework" => pupils.retain(|p| p.homework),
+        "absent" => pupils.retain(|p| absent_twice(p.absences)),
+        _ => {}
+    }
+    let attention = pupils.iter().filter(|p| p.needs_attention()).count();
+    let counts = [("all", tr.t("dv-all"), pupils.len()), ("attention", tr.t("progress-view-attention"), attention)];
+    let path = school_path(&actor.school.slug, format_args!("/{}/groups/{group}/progress", actor.role.as_str()));
+    let mut list = listing::empty_list(tr, "progress", title.clone(), path.clone(), state, tr.t("progress-roster-empty"));
+    list.views = listing::views(state, &path, &fmt, &counts);
+    list.filters = vec![Filter {
+        name: "filter".into(),
+        label: tr.t("progress-filter-label"),
+        choices: FILTERS.iter().map(|f| (f.to_string(), tr.t(&format!("progress-filter-{f}")))).collect(),
+        value: state.filter("filter").to_string(),
+        remove_href: state.without(&path, "filter"),
+    }];
+    pupils.retain(|p| (state.view != "attention" || p.needs_attention()) && listing::chosen(ids, p.student));
+    if state.sort == "name" {
+        pupils.sort_by(|a, b| a.name.cmp(&b.name));
+        if state.desc {
+            pupils.reverse();
+        }
+    }
+    list.columns = vec![
+        listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &path),
+        DvColumn { optional: true, ..listing::column(tr, "absence", "progress-absence", 34) },
+        DvColumn { optional: true, ..listing::column(tr, "memorization", "progress-memorization", 18) },
+        DvColumn { optional: true, ..listing::column(tr, "repetition", "progress-repetition", 18) },
+    ];
+    list.rows = pupils
+        .into_iter()
+        .map(|p| {
+            let [absence, mark, repetition] = p.results;
+            Row {
+                id: p.student.to_string(),
+                name: p.name.clone(),
+                second: format!("{absence} · {mark} · {repetition}"),
+                cells: vec![Cell::plain(p.name), Cell::plain(absence), Cell::plain(mark), Cell::plain(repetition)],
+                actions: RowActions { button: None, items: vec![RowAction::link("file-text", tr.t("progress-open-report"), p.report.clone())] },
+                href: p.report,
+                testid: format!("pupil-{}", p.student),
+                ..Row::default()
+            }
+        })
+        .collect();
+    Ok((title, periods, list))
+}
+
+fn group_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
+    params.get("id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
 async fn roster(
     auth: Auth,
+    headers: HeaderMap,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    let group = params.get("id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let group = group_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    may_roster(&req, &auth, group).await?;
+    let state = roster_state(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let (title, periods, list) = roster_list(&req, &auth, group, &state, None).await?;
     let actor = &req.actor;
-    let today = actor.school.today;
-    if !allow_action(&req, Action::ViewProgress, &Resource::Group { school_id: actor.school_id, group_id: group }, today).await {
-        return Err(auth.problem(ProblemCode::Forbidden));
+    let list = listing::paged(list, &state, &SchoolFormat::new(&actor.school, list_translator(actor)));
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
     }
-    let (row, pupils) = progress::group_roster(&req.tx, group, today)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let title = row.label.clone();
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let fmt = SchoolFormat::new(&actor.school, tr);
-    let periods = Periods::load(&req, tr, &fmt, &query).await.map_err(|e| auth.internal(e))?;
-    let range = periods.range();
-    let ids: Vec<Uuid> = pupils.iter().map(|p| p.student_id).collect();
-    let records = progress::results_of(&req.tx, &ids, range.from, range.to).await.map_err(|e| auth.internal(e))?;
-    let mut lessons: HashMap<Uuid, Vec<&Entry>> = HashMap::new();
-    for (student, entry) in &records.lessons {
-        lessons.entry(*student).or_default().push(entry);
-    }
-    let mut days: HashMap<Uuid, Vec<_>> = HashMap::new();
-    for (student, day, excused) in &records.days {
-        days.entry(*student).or_default().push((*day, *excused));
-    }
-
-    let owing: std::collections::HashSet<Uuid> =
-        records.homework.iter().filter(|h| domain::progress::outstanding(h.due_on, today, h.received)).map(|h| h.student).collect();
-
-    let asked = query.get("filter").and_then(|f| FILTERS.into_iter().find(|k| k == f)).unwrap_or(FILTERS[0]);
-    let path = school_path(&actor.school.slug, format_args!("/{}/groups/{group}/progress", actor.role.as_str()));
-    let kept = periods.query();
-    let rows: Vec<PupilRow> = pupils
-        .iter()
-        .filter_map(|p| {
-            let results = Results::of(
-                lessons.get(&p.student_id).into_iter().flatten().copied(),
-                days.get(&p.student_id).into_iter().flatten().copied(),
-                records.deduction,
-                range,
-            );
-            let shown = match asked {
-                "incomplete" => results.totals.credited < results.totals.assigned,
-                "homework" => owing.contains(&p.student_id),
-                "absent" => results.unexcused + results.excused >= REPEATED_ABSENCE,
-                _ => true,
-            };
-            let report = href(&actor.school.slug, actor.role, p.student_id);
-            let report = if kept.is_empty() { report } else { format!("{report}?{kept}") };
-            shown.then(|| PupilRow {
-                initial: p.name.chars().next().map(String::from).unwrap_or_default(),
-                name: p.name.clone(),
-                href: report,
-                results: [
-                    ("progress-absence", results.absence(tr, &fmt)),
-                    ("progress-memorization", results.mark(tr, &fmt)),
-                    ("progress-repetition", results.repetition(tr, &fmt)),
-                ]
-                .map(|(key, value)| (tr.t(key), value)),
-            })
-        })
-        .collect();
-    let mut nav = Nav::new(&periods, tr, &path);
-    // The switcher keeps the filter, and the filters keep the period.
+    let mut nav = Nav::new(&periods, tr, &list.action);
+    // The period switcher keeps the view and the filter.
+    let kept: String = state.pairs().iter().filter(|(k, _)| matches!(k.as_str(), "view" | "filter")).map(|(k, v)| format!("&{k}={v}")).collect();
     for link in nav.tabs.iter_mut().map(|t| &mut t.href).chain([&mut nav.earlier, &mut nav.later]) {
         if !link.is_empty() {
-            link.push_str(&format!("&filter={asked}"));
+            link.push_str(&kept);
         }
     }
     let page = RosterPage {
@@ -157,17 +252,34 @@ async fn roster(
             _ => school_path(&actor.school.slug, format_args!("/{}/office/groups/{group}", actor.role.as_str())),
         },
         period: nav,
-        filters: FILTERS
-            .map(|f| Tab {
-                label: tr.t(&format!("progress-filter-{f}")),
-                href: if kept.is_empty() { format!("{path}?filter={f}") } else { format!("{path}?filter={f}&{kept}") },
-                selected: f == asked,
-                badge: String::new(),
-            })
-            .to_vec(),
-        pupils: rows,
+        list,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+fn list_translator(actor: &db::context::Actor) -> Translator {
+    crate::page::translator_for_actor(actor)
+}
+
+async fn print_roster(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    Path(params): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let group = group_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    may_roster(&req, &auth, group).await?;
+    let form = Form::parse(&body);
+    let state = roster_state(form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(&form);
+    let (_, periods, list) = roster_list(&req, &auth, group, &state, ids.as_deref()).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, list_translator(&req.actor));
+    let mut table = listing::printed(&list, &state, &fmt, "class_progress", "progress-roster", Vec::new(), ids.is_some());
+    table.chips.splice(0..0, [list.label.clone()].into_iter().chain(periods.current.as_ref().map(|p| p.label.clone())));
+    listing::print(req, &auth, &services, table).await
 }
 
 /// One line of a result on paper.

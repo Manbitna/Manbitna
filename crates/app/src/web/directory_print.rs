@@ -31,6 +31,8 @@ struct TableDoc {
     days: Vec<(usize, String)>,
     rows: Vec<Vec<String>>,
     total: Vec<String>,
+    heading: String,
+    more: Vec<Part>,
     empty: String,
     note: String,
 }
@@ -95,6 +97,16 @@ impl Card {
     }
 }
 
+/// A further table of the same document, under its own heading.
+#[derive(Default)]
+pub(crate) struct Part {
+    pub heading: String,
+    pub columns: Vec<String>,
+    pub numeric: Vec<usize>,
+    pub rows: Vec<Vec<String>>,
+    pub total: Vec<String>,
+}
+
 /// A list as a document (018, 046 FR-023, FR-024).
 #[derive(Default)]
 pub(crate) struct Table {
@@ -110,6 +122,9 @@ pub(crate) struct Table {
     pub rows: Vec<Vec<String>>,
     /// The total line of a money list, one cell per column; empty for none.
     pub total: Vec<String>,
+    /// The heading of the first table, when `more` has others.
+    pub heading: String,
+    pub more: Vec<Part>,
     /// The names of the filters in use, for the audit entry. Never their values or the search.
     pub filters: Vec<String>,
     /// Whether these are the selected rows only.
@@ -141,7 +156,6 @@ async fn finish(req: Request<'_>, auth: &Auth, services: &Services, html: String
 }
 
 /// The product's own mark in place of a school's letterhead, for the operator console (046 FR-028).
-#[allow(dead_code)] // the operator lists of 046 wave 2 print with it
 pub(crate) fn operator_head(mut head: Head) -> Head {
     head.school = "منبتنا · Manbitna".to_string();
     head.running_school = head.school.clone();
@@ -166,6 +180,8 @@ pub(crate) fn document(head: Head, tr: i18n::Translator, digits: impl Fn(&str) -
         days: table.days,
         rows: table.rows,
         total: table.total,
+        heading: table.heading,
+        more: table.more,
         empty: tr.t("directory-print-empty"),
         note,
     }
@@ -175,7 +191,7 @@ pub(crate) fn document(head: Head, tr: i18n::Translator, digits: impl Fn(&str) -
 pub(crate) async fn table(req: Request<'_>, auth: &Auth, services: &Services, mut table: Table) -> Result<Response, Problem> {
     let tr = translator_for_actor(&req.actor);
     let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
-    let printed = Printed { kind: table.kind, filters: std::mem::take(&mut table.filters), selected: table.selected, rows: table.rows.len() };
+    let printed = Printed { kind: table.kind, filters: std::mem::take(&mut table.filters), selected: table.selected, rows: table.rows.len() + table.more.iter().map(|p| p.rows.len()).sum::<usize>() };
     let html = document(pdf::head(&req, services).await, tr, |n| fmt.digits(n), table).map_err(|e| auth.internal(e))?;
     let file = printed.kind;
     finish(req, auth, services, html, printed, file).await

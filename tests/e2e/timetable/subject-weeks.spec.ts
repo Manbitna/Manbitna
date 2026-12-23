@@ -169,7 +169,7 @@ test('a teacher opens her group from a session and a pupil from the roster, and 
   // Teacher and room names are never links for a teacher.
   await expect(page.locator('a.wg-subject[href*="/office/"]')).toHaveCount(0);
 
-  await page.getByTestId('roster-week').first().click();
+  await page.getByTestId('roster-row').first().locator('a[href*="/students/"]:visible').first().click();
   await expect(page).toHaveURL(/\/teacher\/students\/[^/]+\/timetable/);
   await expectWeek(page);
 

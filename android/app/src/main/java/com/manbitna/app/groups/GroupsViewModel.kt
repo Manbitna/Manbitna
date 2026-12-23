@@ -14,7 +14,7 @@ import com.manbitna.app.api.TeachingAssignment
 /**
  * Thin state holder for US3 groups, teachers, rosters by date, enrolments, capacity override and transfers.
  */
-class GroupsViewModel(private val api: SchedulingApi) {
+class GroupsViewModel(internal val api: SchedulingApi) {
     var loading by mutableStateOf(false)
         private set
     var groups by mutableStateOf<List<GroupSummary>>(emptyList())

@@ -18,6 +18,7 @@ data class TuitionCharge(
     val overdueAmount: Long,
     val nextDueOn: String?,
     val status: String,
+    val studentId: String = "",
 )
 
 data class TuitionSummary(val outstanding: Long, val overdue: Long, val collectedThisMonth: Long, val overdueCharges: Int, val overduePayers: Int)
@@ -81,6 +82,8 @@ interface TuitionApi {
     suspend fun statement(): PayerAccount
     suspend fun charge(chargeId: String): ChargeDetail
     suspend fun reversePayment(paymentId: String, reason: String): TuitionPayment
+    /** The PDF of a payer account, a charge or the statement (046): `path` is the list's print address. */
+    suspend fun printList(path: String, body: JSONObject): ByteArray = throw UnsupportedOperationException()
 }
 
 class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : TuitionApi {
@@ -110,6 +113,9 @@ class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, langu
 
     override suspend fun statement(): PayerAccount = parseAccount(http.get("/statement"))
 
+    override suspend fun printList(path: String, body: JSONObject): ByteArray =
+        http.request("POST", path, body, pdf = true).toByteArray(Charsets.ISO_8859_1)
+
     override suspend fun charge(chargeId: String): ChargeDetail = http.get("/tuition/charges/$chargeId").let { o ->
         ChargeDetail(
             charge = parseCharge(o),
@@ -127,6 +133,7 @@ class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, langu
 internal fun parseCharge(o: JSONObject) = TuitionCharge(
     id = o.getString("id"),
     studentName = o.optString("studentName"),
+    studentId = o.optString("studentId"),
     groupName = o.str("groupName"),
     payerId = o.str("payerId"),
     payerName = o.str("payerName"),

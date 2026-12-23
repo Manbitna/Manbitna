@@ -33,7 +33,8 @@ struct ComposeModelTests {
         func history(_ id: String, cursor: String?) async throws(APIError) -> InboxSchemas.History { throw .unauthenticated }
         func opened(_ id: String, sequence: Int, key: String) async throws(APIError) -> InboxSchemas.Receipt { throw .unauthenticated }
         func acknowledge(_ id: String, sequence: Int, key: String) async throws(APIError) -> InboxSchemas.Receipt { throw .unauthenticated }
-        func recipients(_ id: String, cursor: String?) async throws(APIError) -> InboxSchemas.StatusPage { throw .unauthenticated }
+        func recipients(_ id: String, cursor: String?, view: String?) async throws(APIError) -> InboxSchemas.StatusPage { throw .unauthenticated }
+        func pdf(_ list: InboxList, state: MbDataViewState) async throws(APIError) -> Data { throw .unauthenticated }
         func remind(_ id: String, sequence: Int, key: String) async throws(APIError) -> InboxSchemas.ReminderResult { throw .unauthenticated }
         func correct(_ id: String, _ correction: InboxSchemas.Correction, key: String) async throws(APIError) -> InboxSchemas.NoticeRef { throw .unauthenticated }
         func archive(_ id: String, _ archive: InboxSchemas.Archive, key: String) async throws(APIError) -> InboxSchemas.NoticeRef { throw .unauthenticated }

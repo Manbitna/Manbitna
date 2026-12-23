@@ -187,8 +187,8 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await expect(page.getByTestId('inbox-notices')).toBeVisible();
   await paired(page);
   const noticeHref = await page.getByTestId('inbox-notices').locator('a[href*="/notices/"]').first().getAttribute('href');
-  await page.goto(`${noticeHref}/recipients`);
-  await expect(page.locator('table[data-record-layout="state"] tbody tr').first()).toBeVisible();
+  await page.goto(`${noticeHref}/recipients?view=all`);
+  await expect(page.locator('.dv tbody tr').first()).toBeVisible();
   await paired(page);
 
   await switchRole(page, 'teacher', 'ar');

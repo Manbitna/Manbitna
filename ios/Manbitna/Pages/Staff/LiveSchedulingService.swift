@@ -124,6 +124,33 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         return .init(on: roster.on, entries: roster.entries.map { .init(id: $0.studentId, name: $0.name) })
     }
 
+    func classRoster(groupId: String, view: String, query: String) async throws -> Sched.ClassRoster {
+        let roster = try await scheduling.getGroupRoster(
+            path: .init(membershipId: membershipId, groupId: groupId), query: .init(view: view, q: query.isEmpty ? nil : query)
+        ).ok.body.json
+        return .init(
+            pupils: roster.entries.map {
+                .init(id: $0.studentId, name: $0.name, absence: $0.absence ?? "", memorization: $0.memorization ?? "")
+            },
+            views: Dictionary(uniqueKeysWithValues: (roster.views ?? []).map { ($0.key, $0.count) })
+        )
+    }
+
+    func printClasses(groupId: String?, state: MbDataViewState) async throws(APIError) -> Data {
+        let body = SC.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = if let groupId {
+                try await scheduling.printGroupRoster(path: .init(membershipId: membershipId, groupId: groupId), body: .json(body)).ok.body.pdf
+            } else {
+                try await scheduling.printMyGroups(path: .init(membershipId: membershipId), body: .json(body)).ok.body.pdf
+            }
+            return try await Data(collecting: pdf, upTo: 16 << 20)
+        }
+    }
+
     func addStudent(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String?) async throws {
         _ = try await scheduling.addStudentToGroup(
             path: .init(membershipId: membershipId, groupId: groupId),

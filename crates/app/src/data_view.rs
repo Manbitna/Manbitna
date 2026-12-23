@@ -260,6 +260,9 @@ pub struct Row {
     pub actions: RowActions,
     /// Ticked when the page opens (the component gallery only).
     pub selected: bool,
+    /// The row's test id instead of `row`, and its `data-state`, on lists whose tests name rows.
+    pub testid: String,
+    pub data_state: String,
 }
 
 /// An action on the selected rows; it posts the print form to `action`.
@@ -279,6 +282,16 @@ pub struct Empty {
     pub detail: String,
     pub action_label: String,
     pub action_href: String,
+}
+
+/// A further table under the same bar, for a page of short tables that share their filters.
+#[derive(Clone, Debug, Default)]
+pub struct Part {
+    pub heading: String,
+    pub columns: Vec<DvColumn>,
+    pub rows: Vec<Row>,
+    /// Said instead of the table when it has no row and another table of the page does.
+    pub empty: String,
 }
 
 #[derive(Clone, Debug)]
@@ -304,8 +317,12 @@ pub struct DataView {
     pub filters: Vec<Filter>,
     /// The address without search and filters.
     pub clear_href: String,
+    /// The first table's heading; empty when the page has one table.
+    pub heading: String,
     pub columns: Vec<DvColumn>,
     pub rows: Vec<Row>,
+    /// The other tables of the page.
+    pub more: Vec<Part>,
     /// Totals above the footer of a money list: `(label, amount)`.
     pub totals: Vec<(String, String)>,
     /// Results of this state, loaded or not.
@@ -328,17 +345,21 @@ impl DataView {
         self.filters.iter().filter(|f| !f.value.is_empty()).count()
     }
 
-    pub fn has_actions(&self) -> bool {
-        self.rows.iter().any(|r| r.actions.button.is_some() || !r.actions.items.is_empty())
+    pub fn has_actions(&self, rows: &[Row]) -> bool {
+        rows.iter().any(|r| r.actions.button.is_some() || !r.actions.items.is_empty())
     }
 
-    pub fn span(&self) -> usize {
-        self.columns.len() + usize::from(!self.print.is_empty()) + usize::from(self.has_actions())
+    pub fn span(&self, columns: &[DvColumn], rows: &[Row]) -> usize {
+        columns.len() + usize::from(!self.print.is_empty()) + usize::from(self.has_actions(rows))
+    }
+
+    pub fn no_rows(&self) -> bool {
+        self.rows.is_empty() && self.more.iter().all(|p| p.rows.is_empty())
     }
 
     /// The count line: how many rows are on the page of how many results, in the school's digits.
     pub fn counted(&mut self, fmt: &crate::render::SchoolFormat) {
-        let loaded = fmt.digits(&self.rows.len().to_string());
+        let loaded = fmt.digits(&(self.rows.len() + self.more.iter().map(|p| p.rows.len()).sum::<usize>()).to_string());
         self.total_text = fmt.digits(&self.total.to_string());
         self.count_text = self.tr.t_args("dv-count", &Args::new().str("loaded", loaded).str("total", self.total_text.clone()));
     }

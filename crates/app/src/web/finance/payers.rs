@@ -24,7 +24,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use db::context::Request;
 use db::tuition::writes::{Allocation, NewPayment};
 use db::tuition::{TuitionError, reads, receipts, writes};
@@ -36,13 +36,16 @@ use super::charges::status_chip;
 use super::{Frame, Money, base, frame, guard};
 use crate::Config;
 use crate::auth::Auth;
+use crate::data_view::{Action as RowAction, DataView, DvColumn, Filter, ListDef, ListState, Part, Row, RowActions};
+use crate::services::Services;
+use crate::web::listing;
 use crate::forms::{Form, url_encode};
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, may, translator_for_actor};
 use crate::render::SchoolFormat;
 use crate::tuition::{self, FieldErrors};
-use crate::ui::{Cell, Column, Detail, TableRow};
+use crate::ui::{Cell, Detail};
 use crate::ui_forms::Choice;
 use crate::web::{no_store, render, see_other};
 
@@ -50,6 +53,7 @@ pub fn routes() -> Router<Config> {
     let p = "/s/{slug}/{role}/finance/tuition";
     Router::new()
         .route(&format!("{p}/payers/{{id}}"), get(account))
+        .route(&format!("{p}/payers/{{id}}/print"), post(print_account))
         .route(&format!("{p}/payers/{{id}}/payments/new"), get(payment_form).post(record))
         .route(&format!("{p}/payers/{{id}}/allocations"), post(allocate_credit))
         .route(&format!("{p}/payers/{{id}}/refunds/new"), get(refund_form).post(refund))
@@ -71,21 +75,6 @@ fn methods(tr: Translator) -> Vec<Choice> {
 
 fn date(s: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok()
-}
-
-fn text(t: String) -> Cell {
-    Cell { text: t, ..Cell::default() }
-}
-
-fn amount_cell(t: String) -> Cell {
-    Cell { text: t, ltr: true, ..Cell::default() }
-}
-
-fn columns(tr: Translator, keys: &[&str], numeric: &[usize]) -> Vec<Column> {
-    keys.iter()
-        .enumerate()
-        .map(|(i, k)| Column { label: if k.is_empty() { String::new() } else { tr.t(k) }, numeric: numeric.contains(&i), ..Column::default() })
-        .collect()
 }
 
 fn minor(req: &Request<'_>) -> u8 {
@@ -166,10 +155,7 @@ struct AccountPage {
     f: Frame,
     totals: Vec<Detail>,
     children: Vec<String>,
-    charge_columns: Vec<Column>,
-    charges: Vec<TableRow>,
-    payment_columns: Vec<Column>,
-    payments: Vec<TableRow>,
+    list: DataView,
     can_record: bool,
     pay_href: String,
     refund_href: String,
@@ -182,7 +168,216 @@ struct AccountPage {
     new_receipt_href: String,
 }
 
-async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Option<&str>, new_receipt: Option<Uuid>, typed: &Form, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
+const ACCOUNT: ListDef<'static> = ListDef { views: &[], filters: &["month"], sorts: &["default", "student", "amount", "outstanding", "date", "paid"], aliases: &[] };
+
+/// The state of a payer account: a month that cannot be read is dropped.
+pub(crate) fn account_state<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
+    let mut state = ListState::parse(ACCOUNT, pairs);
+    if month(state.filter("month")).is_none() {
+        state.drop_filter("month");
+    }
+    state
+}
+
+pub(crate) fn month(value: &str) -> Option<NaiveDate> {
+    date(&format!("{value}-01"))
+}
+
+/// The charges billed to a payer and their payments under one bar (046), with every row of `state`
+/// or of the selection, and the total lines of the document.
+pub(crate) async fn account_list(req: &Request<'_>, auth: &Auth, payer: Uuid, state: &ListState, ids: Option<&[Uuid]>) -> Result<(DataView, [Vec<String>; 2]), Problem> {
+    let tr = translator_for_actor(&req.actor);
+    let b = base(&req.actor);
+    let billed = reads::balances(&req.tx, req.actor.school.today, reads::BalanceFilter { payer: Some(payer), ..Default::default() }).await.map_err(|e| auth.internal(e))?;
+    let payments = reads::payments_of(&req.tx, payer).await.map_err(|e| auth.internal(e))?;
+    let students: Vec<Uuid> = billed.iter().map(|c| c.student_id).collect();
+    let names = reads::names(&req.tx, &students, &[]).await.map_err(|e| auth.internal(e))?;
+    let links = Links { charges: Some(format!("{b}/charges/")), receipts: format!("{b}/receipts/"), reverse: may(&req.actor, Action::RecordTuition).then(|| format!("{b}/payments/")) };
+    let list = listing::empty_list(tr, "account", tr.t("tuition-charges"), format!("{b}/payers/{payer}"), state, tr.t("tuition-charges-empty"));
+    Ok(ledger(req, list, state, Ledger { billed, payments, names, links }, ids, |_| true))
+}
+
+/// Where the rows of a ledger lead; a guardian has no charge page and reverses nothing.
+pub(crate) struct Links {
+    pub charges: Option<String>,
+    pub receipts: String,
+    pub reverse: Option<String>,
+}
+
+pub(crate) struct Ledger {
+    pub billed: Vec<reads::Balance>,
+    pub payments: Vec<reads::Payment>,
+    pub names: HashMap<Uuid, String>,
+    pub links: Links,
+}
+
+/// Fills `list` with the charges and the payments, by month; `keep` narrows the charges further.
+pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, rows: Ledger, ids: Option<&[Uuid]>, keep: impl Fn(&reads::Balance) -> bool) -> (DataView, [Vec<String>; 2]) {
+    let tr = list.tr;
+    let money = Money::of(&req.actor, tr);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let path = list.action.clone();
+    let Ledger { mut billed, mut payments, names, links } = rows;
+    let name = |id: &Uuid| names.get(id).cloned().unwrap_or_default();
+    let first_of = |d: NaiveDate| d.with_day(1).unwrap_or(d);
+    let mut months: Vec<NaiveDate> = billed.iter().filter_map(|c| c.period_month).map(first_of).chain(payments.iter().map(|p| first_of(p.received_on))).collect();
+    months.sort_by(|a, b| b.cmp(a));
+    months.dedup();
+    let chosen_month = month(state.filter("month"));
+    let replaced: HashMap<Uuid, i64> = payments.iter().filter_map(|p| p.replaces_id.map(|r| (r, p.amount))).collect();
+    let kinds: HashMap<Uuid, String> = payments.iter().map(|p| (p.id, p.kind.clone())).collect();
+
+    billed.retain(|c| keep(c) && chosen_month.is_none_or(|m| c.period_month.map(first_of) == Some(m)) && listing::chosen(ids, c.charge_id));
+    payments.retain(|p| chosen_month.is_none_or(|m| first_of(p.received_on) == m) && listing::chosen(ids, p.id));
+    match state.sort.as_str() {
+        "student" => billed.sort_by_key(|c| name(&c.student_id)),
+        "amount" => billed.sort_by_key(|c| c.adjusted_amount),
+        "outstanding" => billed.sort_by_key(|c| c.outstanding),
+        "date" => payments.sort_by_key(|p| p.received_on),
+        "paid" => payments.sort_by_key(|p| p.amount),
+        _ => {}
+    }
+    if state.desc {
+        if matches!(state.sort.as_str(), "date" | "paid") { payments.reverse() } else { billed.reverse() }
+    }
+    let outstanding: i64 = billed.iter().map(|c| c.outstanding).sum();
+    // Money received, net of refunds and reversals (the rule of `app.tuition_payer_accounts`).
+    let received: i64 = payments
+        .iter()
+        .map(|p| match (p.kind.as_str(), p.reverses_id.and_then(|o| kinds.get(&o)).map(String::as_str)) {
+            ("payment", _) | ("reversal", Some("refund")) => p.amount,
+            _ => -p.amount,
+        })
+        .sum();
+
+    list.heading = tr.t("tuition-charges");
+    if !months.is_empty() {
+        list.filters.push(Filter {
+            name: "month".into(),
+            label: tr.t("tuition-filter-month"),
+            choices: months.iter().map(|m| (super::month_value(*m), format!("{} {}", fmt.month_name(chrono::Datelike::month(m)), fmt.digits(&chrono::Datelike::year(m).to_string())))).collect(),
+            value: state.filter("month").to_string(),
+            remove_href: state.without(&path, "month"),
+        });
+    }
+    list.columns = vec![
+        listing::column(tr, "description", "tuition-description", 30),
+        listing::sortable(listing::column(tr, "student", "tuition-student", 26), state, &path),
+        DvColumn { optional: true, ..listing::numeric(listing::sortable(listing::column(tr, "amount", "tuition-adjusted-amount", 16), state, &path)) },
+        DvColumn { trail: true, ..listing::numeric(listing::sortable(listing::column(tr, "outstanding", "tuition-outstanding", 16), state, &path)) },
+        listing::column(tr, "status", "tuition-filter-status", 12),
+    ];
+    list.rows = billed
+        .iter()
+        .map(|c| {
+            let href = links.charges.as_ref().map(|to| format!("{to}{}", c.charge_id)).unwrap_or_default();
+            let status = tr.t(&format!("tuition-status-{}", c.status));
+            Row {
+                id: c.charge_id.to_string(),
+                name: c.description.clone(),
+                cells: vec![
+                    Cell::plain(c.description.clone()),
+                    Cell::plain(name(&c.student_id)),
+                    Cell::ltr_text(money.show(c.adjusted_amount)),
+                    Cell::ltr_text(money.show(c.outstanding)),
+                    Cell::chip(status_chip(&c.status), status.clone()),
+                ],
+                second: format!("{} · {status}", name(&c.student_id)),
+                actions: RowActions { button: None, items: links.charges.iter().map(|_| RowAction::link("file-text", tr.t("tuition-open-charge"), href.clone())).collect() },
+                href,
+                testid: format!("charge-{}", c.charge_id),
+                data_state: c.status.clone(),
+                ..Row::default()
+            }
+        })
+        .collect();
+
+    let columns = vec![
+        listing::sortable(listing::column(tr, "date", "tuition-date", 18), state, &path),
+        listing::column(tr, "kind", "tuition-kind", 18),
+        DvColumn { optional: true, ..listing::column(tr, "method", "tuition-method", 16) },
+        DvColumn { trail: true, ..listing::numeric(listing::sortable(listing::column(tr, "paid", "tuition-amount", 18), state, &path)) },
+        DvColumn { optional: true, ..listing::numeric(listing::column(tr, "allocated", "tuition-allocated", 18)) },
+        listing::column(tr, "receipt", "tuition-receipt-number", 12),
+    ];
+    let rows = payments
+        .iter()
+        .map(|p| {
+            let mut kind = vec![tr.t(&format!("tuition-payment-kind-{}", p.kind))];
+            if p.reversed_by_id.is_some() {
+                kind.push(tr.t("tuition-reversed"));
+            }
+            if let Some(amount) = replaced.get(&p.id) {
+                kind.push(format!("{} {}", tr.t("tuition-replaced-by"), money.show(*amount)));
+            }
+            kind.extend(p.reason.clone().filter(|r| !r.is_empty()));
+            let mut method = vec![tr.t(&format!("tuition-method-{}", p.method))];
+            method.extend(p.reference.clone().filter(|r| !r.is_empty()));
+            let receipt_href = p.receipt.map(|(id, _)| format!("{}{id}", links.receipts)).unwrap_or_default();
+            let number = p.receipt.map(|(_, n)| arabic::digits::format_padded(n as u64, 4, tr.digits)).unwrap_or_default();
+            let mut items = Vec::new();
+            if !receipt_href.is_empty() {
+                items.push(RowAction::link("receipt", tr.t("tuition-receipt-number"), receipt_href.clone()));
+            }
+            if p.reversed_by_id.is_none()
+                && p.kind != "reversal"
+                && let Some(to) = &links.reverse
+            {
+                items.push(RowAction { danger: true, ..RowAction::link("undo-2", tr.t("tuition-reverse"), format!("{to}{}/reverse", p.id)) });
+            }
+            let day = fmt.date(p.received_on);
+            Row {
+                id: p.id.to_string(),
+                name: day.clone(),
+                second: kind.join(" · "),
+                cells: vec![
+                    Cell::plain(day),
+                    Cell::plain(kind.join(" · ")),
+                    Cell::plain(method.join(" · ")),
+                    Cell::ltr_text(money.show(p.amount)),
+                    Cell::ltr_text(money.show(p.allocated)),
+                    Cell::link(number, receipt_href.clone()),
+                ],
+                href: receipt_href,
+                actions: RowActions { button: None, items },
+                testid: format!("payment-{}", p.id),
+                data_state: if p.reversed_by_id.is_some() { "reversed".into() } else { p.kind.clone() },
+                ..Row::default()
+            }
+        })
+        .collect();
+    list.more = vec![Part { heading: tr.t("tuition-payments"), columns, rows, empty: tr.t("tuition-payments-empty") }];
+    list.totals = vec![(tr.t("tuition-outstanding"), money.show(outstanding)), (tr.t("tuition-paid-amount"), money.show(received))];
+    let totals = [
+        vec![tr.t("dv-total"), String::new(), String::new(), money.show(outstanding), String::new()],
+        vec![tr.t("dv-total"), String::new(), String::new(), money.show(received), String::new(), String::new()],
+    ];
+    (list, totals)
+}
+
+async fn print_account(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path((_, _, payer)): Ids, body: Bytes) -> Result<Response, Problem> {
+    print_payer(auth, &db, &services, payer, &Form::parse(&body)).await
+}
+
+/// The document of a payer account, for the web form and the API.
+pub(crate) async fn print_payer(auth: Auth, db: &Db, services: &Services, payer: Uuid, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    guard(&auth, &req.actor, Action::ViewTuition)?;
+    known_payer(&req, &auth, payer).await?;
+    let state = account_state(form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(form);
+    let (list, [charges, payments]) = account_list(&req, &auth, payer, &state, ids.as_deref()).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
+    let mut table = listing::printed(&list, &state, &fmt, "payer_account", "tuition-payer-title", charges, ids.is_some());
+    if let Some(part) = table.more.first_mut() {
+        part.total = payments;
+    }
+    listing::print(req, &auth, &services, table).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, state: &ListState, notice: Option<&str>, new_receipt: Option<Uuid>, typed: &Form, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
     let b = base(&req.actor);
     let (layout, shell, mut f) = frame(req, auth, "tuition-payer-title", "", Some(b.clone())).await?;
     let tr = f.tr;
@@ -202,12 +397,11 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
     let names = reads::names(&req.tx, &students, &[payer]).await.map_err(|e| auth.internal(e))?;
     let name = |id: &Uuid| names.get(id).cloned().unwrap_or_default();
     f.title = name(&payer);
-    let payments = reads::payments_of(&req.tx, payer).await.map_err(|e| auth.internal(e))?;
-    let replaced_by: HashMap<Uuid, &reads::Payment> = payments.iter().filter_map(|p| p.replaces_id.map(|r| (r, p))).collect();
     let can_record = may(&req.actor, Action::RecordTuition);
     let open_lines = if can_record && acc.credit > 0 { lines(req, auth, payer, 0, typed).await? } else { Vec::new() };
     let mut children: Vec<String> = students.iter().map(name).filter(|n| !n.is_empty()).collect();
     children.sort();
+    let (list, _) = account_list(req, auth, payer, state, None).await?;
     let page = AccountPage {
         layout,
         tr,
@@ -223,60 +417,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
         .map(|(k, v)| Detail { label: tr.t(k), value: money.show(*v), ltr: true })
         .collect(),
         children,
-        charge_columns: columns(tr, &["tuition-student", "tuition-description", "tuition-adjusted-amount", "tuition-outstanding", "tuition-filter-status"], &[2, 3]),
-        charges: billed
-            .iter()
-            .map(|c| TableRow {
-                cells: vec![
-                    text(name(&c.student_id)),
-                    Cell { text: c.description.clone(), href: format!("{b}/charges/{}", c.charge_id), ..Cell::default() },
-                    amount_cell(money.show(c.adjusted_amount)),
-                    amount_cell(money.show(c.outstanding)),
-                    Cell { chip_kind: status_chip(&c.status).into(), chip_label: tr.t(&format!("tuition-status-{}", c.status)), ..Cell::default() },
-                ],
-                testid: format!("charge-{}", c.charge_id),
-                state: c.status.clone(),
-                ..TableRow::default()
-            })
-            .collect(),
-        payment_columns: columns(tr, &["tuition-date", "tuition-kind", "tuition-method", "tuition-amount", "tuition-allocated", "tuition-receipt-number", ""], &[3, 4]),
-        payments: payments
-            .iter()
-            .map(|p| {
-                let mut kind = text(tr.t(&format!("tuition-payment-kind-{}", p.kind)));
-                kind.sub = p.reason.clone().unwrap_or_default();
-                let last = if p.reversed_by_id.is_some() {
-                    let mut c = Cell { chip_kind: "neutral".into(), chip_label: tr.t("tuition-reversed"), ..Cell::default() };
-                    if let Some(r) = replaced_by.get(&p.id) {
-                        c.sub = format!("{} {}", tr.t("tuition-replaced-by"), money.show(r.amount));
-                    }
-                    c
-                } else if p.kind != "reversal" && can_record {
-                    Cell { text: tr.t("tuition-reverse"), href: format!("{b}/payments/{}/reverse", p.id), ..Cell::default() }
-                } else {
-                    Cell::default()
-                };
-                let receipt_href = p.receipt.map(|(id, _)| format!("{b}/receipts/{id}")).unwrap_or_default();
-                let receipt = match p.receipt {
-                    Some((_, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: receipt_href.clone(), ltr: true, ..Cell::default() },
-                    None => Cell::default(),
-                };
-                TableRow {
-                    cells: vec![
-                        Cell { text: fmt.date(p.received_on), href: receipt_href, ..Cell::default() },
-                        kind,
-                        Cell { text: tr.t(&format!("tuition-method-{}", p.method)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
-                        amount_cell(money.show(p.amount)),
-                        amount_cell(money.show(p.allocated)),
-                        receipt,
-                        last,
-                    ],
-                    testid: format!("payment-{}", p.id),
-                    state: if p.reversed_by_id.is_some() { "reversed".into() } else { p.kind.clone() },
-                    ..TableRow::default()
-                }
-            })
-            .collect(),
+        list: listing::paged(list, state, &fmt),
         can_record,
         pay_href: format!("{b}/payers/{payer}/payments/new"),
         refund_href: format!("{b}/payers/{payer}/refunds/new"),
@@ -291,7 +432,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, notice: Op
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
-async fn account(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): Ids, Query(q): Q) -> Result<Response, Problem> {
+async fn account(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path((_, _, payer)): Ids, Query(q): Q) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::ViewTuition)?;
@@ -304,7 +445,12 @@ async fn account(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): 
         _ => None,
     };
     let new_receipt = q.get("receipt").and_then(|r| r.parse().ok());
-    respond_account(&req, &auth, payer, notice, new_receipt, &Form::default(), FieldErrors::default(), StatusCode::OK).await
+    let state = account_state(q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    if listing::wants_list(&headers) {
+        let (list, _) = account_list(&req, &auth, payer, &state, None).await?;
+        return listing::fragment(listing::paged(list, &state, &SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor))), &headers);
+    }
+    respond_account(&req, &auth, payer, &state, notice, new_receipt, &Form::default(), FieldErrors::default(), StatusCode::OK).await
 }
 
 /// Spreads `wanted` over the payer's payments that still have credit, oldest first. The payer's
@@ -350,7 +496,7 @@ async fn allocate_credit(auth: Auth, Extension(db): Extension<Db>, Path((_, _, p
         errors.put("allocations", "tuition-error-allocation-empty");
     }
     if !errors.is_empty() {
-        return respond_account(&req, &auth, payer, None, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
+        return respond_account(&req, &auth, payer, &account_state([]), None, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
     }
     let credit = reads::account(&req.tx, req.actor.school.today, payer).await.map_err(|e| auth.internal(e))?.unwrap_or_default().credit;
     match allocate_from_credit(&req, payer, credit, &wanted).await {
@@ -364,7 +510,7 @@ async fn allocate_credit(auth: Auth, Extension(db): Extension<Db>, Path((_, _, p
             drop(req);
             let req = auth.begin(&mut conn).await?;
             errors.put(if field == "form" { "allocations" } else { field }, key);
-            respond_account(&req, &auth, payer, None, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await
+            respond_account(&req, &auth, payer, &account_state([]), None, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await
         }
     }
 }
