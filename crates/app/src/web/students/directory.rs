@@ -214,6 +214,66 @@ fn row_actions(tr: Translator, actor: &db::context::Actor, record: &str, root: &
     RowActions { button: None, items }
 }
 
+/// Whether this role's list has a group column.
+fn grouped(role: Role) -> bool {
+    def(role).filters.contains(&"group")
+}
+
+/// The guardian cell of a row: the one the search matched, else the primary one, and whose record it
+/// opens. A dash when there is none.
+fn guardian_cell(tr: Translator, hit: &StudentHit) -> (String, Option<Uuid>) {
+    let via = match (hit.matched_via, &hit.via) {
+        (Some(MatchedVia::GuardianName), Some(g)) => Some((guardian_text(tr, "students-via-name", g, hit.sex), g.guardian_id)),
+        (Some(MatchedVia::GuardianPhone), Some(g)) => Some((guardian_text(tr, "students-via-phone", g, hit.sex), g.guardian_id)),
+        _ => hit.primary.as_ref().map(|g| (guardian_text(tr, "students-row-guardian", g, hit.sex), g.guardian_id)),
+    };
+    via.map_or_else(|| ("–".to_string(), None), |(text, id)| (text, Some(id)))
+}
+
+/// The column keys and the rows of the printed list. The office keeps the columns of 045; a teacher and
+/// a finance officer get what their screen shows, so no birth date and no guardian they do not see.
+async fn printed_rows(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, hits: &[StudentHit]) -> Result<(Vec<&'static str>, Vec<Vec<String>>), Problem> {
+    let role = req.actor.role;
+    let ids: Vec<Uuid> = hits.iter().map(|hit| hit.student_id).collect();
+    let on = req.actor.school.today;
+    if role.is_office() {
+        let guardians = db::relationships::family::guardian_names(&req.tx, &ids, on).await.map_err(|e| auth.internal(e))?;
+        let rows = hits.iter().map(|hit| {
+            let row = row_of(hit, tr, &req.actor, false);
+            let names = guardians.get(&hit.student_id).map(|n| n.join("، ")).unwrap_or_default();
+            vec![row.name, super::common::day(hit.date_of_birth, tr), names, row.number, row.status]
+        }).collect();
+        return Ok((vec!["ui-col-name", "students-detail-dob", "inbox-guardians", "ui-col-id", "ui-col-status"], rows));
+    }
+    let guardians = role != Role::FinanceOfficer;
+    let groups = if grouped(role) { db::search::student_groups(&req.tx, &ids, on).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
+    let mut keys = vec!["ui-col-name"];
+    if grouped(role) {
+        keys.push("students-col-group");
+    }
+    if guardians {
+        keys.push("students-col-guardian");
+    }
+    keys.extend(["ui-col-id", "ui-col-status"]);
+    let rows = hits.iter().map(|hit| {
+        let row = row_of(hit, tr, &req.actor, false);
+        let mut cells = vec![row.name];
+        if grouped(role) {
+            cells.push(group_label(&groups, hit.student_id));
+        }
+        if guardians {
+            cells.push(guardian_cell(tr, hit).0);
+        }
+        cells.extend([row.number, row.status]);
+        cells
+    }).collect();
+    Ok((keys, rows))
+}
+
+fn group_label(groups: &HashMap<Uuid, Vec<(Uuid, String)>>, student: Uuid) -> String {
+    groups.get(&student).map(Vec::as_slice).unwrap_or_default().iter().map(|(_, label)| label.as_str()).collect::<Vec<_>>().join("، ")
+}
+
 /// The data view of one page of the list.
 async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mut state: ListState) -> Result<DataView, Problem> {
     let actor = &req.actor;
@@ -224,7 +284,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
     let counts = crate::students::directory_counts(req, &query, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
     let DirectoryPage { hits, next, view } = crate::students::directory_narrowed(req, &query, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
     let ids: Vec<Uuid> = hits.iter().map(|h| h.student_id).collect();
-    let grouped = def(actor.role).filters.contains(&"group");
+    let grouped = grouped(actor.role);
     let groups = if grouped { db::search::student_groups(&req.tx, &ids, actor.school.today).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
     let filters = filters_of(req, tr, &state, &base).await.map_err(|e| auth.internal(e))?;
     let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
@@ -254,7 +314,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
             let mut second = Vec::new();
             if grouped {
                 let mine = groups.get(&hit.student_id).map(Vec::as_slice).unwrap_or_default();
-                let label = mine.iter().map(|(_, label)| label.as_str()).collect::<Vec<_>>().join("، ");
+                let label = group_label(&groups, hit.student_id);
                 // A linked cell opens one record: the first group when there are several.
                 let href = mine.first().filter(|_| may_open_group).map(|(id, _)| format!("{root}/office/groups/{id}")).unwrap_or_default();
                 if !label.is_empty() {
@@ -263,12 +323,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
                 cells.push(Cell::link(if label.is_empty() { "–".into() } else { label }, href));
             }
             if view.guardians {
-                let via = match (hit.matched_via, &hit.via) {
-                    (Some(MatchedVia::GuardianName), Some(g)) => Some((guardian_text(tr, "students-via-name", g, hit.sex), g.guardian_id)),
-                    (Some(MatchedVia::GuardianPhone), Some(g)) => Some((guardian_text(tr, "students-via-phone", g, hit.sex), g.guardian_id)),
-                    _ => hit.primary.as_ref().map(|g| (guardian_text(tr, "students-row-guardian", g, hit.sex), g.guardian_id)),
-                };
-                let (text, id) = via.map_or_else(|| ("–".to_string(), None), |(text, id)| (text, Some(id)));
+                let (text, id) = guardian_cell(tr, hit);
                 if id.is_some() {
                     second.push(text.clone());
                 }
@@ -331,7 +386,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
     };
     let pairs = state.pairs();
     let value = |name: &str| pairs.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()).unwrap_or_default();
-    let print = if view.office { format!("{base}/print") } else { String::new() };
+    let print = format!("{base}/print");
     let mut data = DataView {
         tr,
         id: "students".into(),
@@ -351,7 +406,8 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
         total_text: String::new(),
         count_text: String::new(),
         next_href,
-        bulk: if print.is_empty() { Vec::new() } else { vec![Bulk { icon: "graduation-cap".into(), label: tr.t("attendance-cards-print"), action: format!("{base}/print-cards") }] },
+        // Cards are the office's alone.
+        bulk: if view.office { vec![Bulk { icon: "graduation-cap".into(), label: tr.t("attendance-cards-print"), action: format!("{base}/print-cards"), same_tab: false }] } else { Vec::new() },
         print,
         empty,
         failed: false,
@@ -408,7 +464,7 @@ async fn print(
     Extension(services): Extension<crate::services::Services>,
     body: Bytes,
 ) -> Result<Response, Problem> {
-    print_batch(auth, &db, &services, &Form::parse(&body), None).await
+    print_batch(auth, &db, &services, &Form::parse(&body), None, false).await
 }
 
 async fn print_cards(
@@ -417,24 +473,26 @@ async fn print_cards(
     Extension(services): Extension<crate::services::Services>,
     body: Bytes,
 ) -> Result<Response, Problem> {
-    print_batch(auth, &db, &services, &Form::parse(&body), Some(&services.settings.check_in_secret)).await
+    print_batch(auth, &db, &services, &Form::parse(&body), Some(&services.settings.check_in_secret), true).await
 }
 
 /// The students print of the API: the web's form fields. The `GET` of 018 keeps its own reading of
-/// `status` (`all` is every status, which no view of the web list is).
-pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::services::Services, fields: &[u8]) -> Result<Response, Problem> {
-    print_batch(auth, db, services, &Form::parse(fields), None).await
+/// `status` (`all` is every status, which no view of the web list is) and stays the office's alone.
+pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::services::Services, fields: &[u8], office_only: bool) -> Result<Response, Problem> {
+    print_batch(auth, db, services, &Form::parse(fields), None, office_only).await
 }
 
 /// The most ids of one selection.
 const MAX_IDS: usize = directory_print::MAX_ROWS;
 
 /// Prints the students of a state, the selected ones only when `id`s are posted without `all`. With
-/// `secret`, their cards instead.
-async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, form: &Form, secret: Option<&str>) -> Result<Response, Problem> {
+/// `secret`, their cards instead. Every role with the list prints it (046 FR-021, FR-023), with the
+/// columns its own screen shows; `office_only` (cards, the 018 address) refuses the others.
+async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, form: &Form, secret: Option<&str>, office_only: bool) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if !req.actor.role.is_office() {
+    let office = req.actor.role.is_office();
+    if office_only && !office {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     if secret == Some("") {
@@ -471,14 +529,8 @@ async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, 
     let base = base_path(&req.actor);
 
     let Some(secret) = secret else {
-        let ids: Vec<Uuid> = hits.iter().map(|hit| hit.student_id).collect();
-        let guardians = db::relationships::family::guardian_names(&req.tx, &ids, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
+        let (keys, rows) = printed_rows(&req, &auth, tr, &hits).await?;
         let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
-        let rows: Vec<Vec<String>> = hits.iter().map(|hit| {
-            let row = row_of(hit, tr, &req.actor, false);
-            let names = guardians.get(&hit.student_id).map(|n| n.join("، ")).unwrap_or_default();
-            vec![row.name, super::common::day(hit.date_of_birth, tr), names, row.number, row.status]
-        }).collect();
         let filters = filters_of(&req, tr, &state, &base).await.map_err(|e| auth.internal(e))?;
         let columns = [DvColumn { key: "name".into(), column: Column { label: tr.t("ui-col-name"), ..Column::default() }, ..DvColumn::default() }];
         let mut chips = state.chips(tr, &view_label(tr, &state.view), &filters, &columns, &fmt.digits(&rows.len().to_string()));
@@ -489,7 +541,7 @@ async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, 
             kind: "students",
             title_key: "students-directory-title",
             chips,
-            columns: ["ui-col-name", "students-detail-dob", "inbox-guardians", "ui-col-id", "ui-col-status"].map(|key| tr.t(key)).to_vec(),
+            columns: keys.iter().map(|key| tr.t(key)).collect(),
             rows,
             filters: state.filters_in_use().iter().map(|f| f.to_string()).collect(),
             selected,

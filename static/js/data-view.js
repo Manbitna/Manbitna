@@ -58,6 +58,7 @@
       if (answer.ok && total) apply.textContent = apply.dataset.apply + " (" + total + ")";
       return;
     }
+    if (!one(dv, ".dv-bulk")) return; // nothing to post to, so nothing to select
     if (t.matches("[data-page]")) tick(dv, t.checked);
     else if (t.matches("tbody .dv-ck input")) one(dv, ".dv-bulk").elements.all.value = "";
     else if (t.matches(".dv-pick") && !t.checked) tick(dv, false);

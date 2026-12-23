@@ -268,6 +268,9 @@ pub struct Bulk {
     pub icon: String,
     pub label: String,
     pub action: String,
+    /// Stays in this tab. The selection form opens a document in a new one; an action that changes
+    /// something (remind, publish, discard) sets this.
+    pub same_tab: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -330,7 +333,7 @@ impl DataView {
     }
 
     pub fn span(&self) -> usize {
-        self.columns.len() + 1 + usize::from(self.has_actions())
+        self.columns.len() + usize::from(!self.print.is_empty()) + usize::from(self.has_actions())
     }
 
     /// The count line: how many rows are on the page of how many results, in the school's digits.
@@ -402,7 +405,7 @@ mod tests {
 
     #[test]
     fn a_document_never_carries_a_searched_number() {
-        let tr = Translator::new(i18n::Lang::Ar, i18n::DigitSystem::Latn);
+        let tr = Translator::new(i18n::Lang::Ar, arabic::digits::DigitSystem::Latn);
         let chips = |q: &str| ListState { q: q.into(), ..ListState::default() }.chips(tr, "", &[], &[], "0").join(" ");
         assert!(!chips("0555 11 22 33").contains("0555") && !chips("٠٥٥٥١١٢٢٣٣").contains("٠٥٥٥"));
         assert!(chips("ليلى 4").contains("ليلى 4"));

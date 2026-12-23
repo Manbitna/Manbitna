@@ -752,7 +752,7 @@ fn sample_list(id: &str, label: &str) -> DataView {
         count_text: s("2 من 96"),
         next_href: Some(s("#")),
         print: s("#"),
-        bulk: vec![Bulk { icon: s("graduation-cap"), label: s("طباعة البطاقات"), action: s("#") }],
+        bulk: vec![Bulk { icon: s("graduation-cap"), label: s("طباعة البطاقات"), action: s("#"), same_tab: false }],
         empty: Empty::default(),
         failed: false,
     }

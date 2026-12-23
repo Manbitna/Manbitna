@@ -24,7 +24,9 @@ Students is the reference. Read `crates/app/src/web/students/directory.rs` next 
 Post the same state plus `id`s. Read the ids through the list's own query, so a forged or unreachable
 id prints nothing; an `id` that cannot be parsed still means "a selection". Build
 `directory_print::Table` with `state.chips(…)`, `filters: state.filters_in_use()` (names only, for the
-audit entry) and `selected`. Money lists fill `total`, queues `days`, number columns `numeric`.
+audit entry) and `selected`.
+Every role that sees the list prints it, with the columns its screen shows. A `Bulk` action that is
+not a document sets `same_tab`, or the form opens it in a new tab. An empty `print` draws no checkboxes. Money lists fill `total`, queues `days`, number columns `numeric`.
 
 ## API, MCP and apps
 

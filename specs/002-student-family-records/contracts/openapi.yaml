@@ -138,6 +138,7 @@ paths:
       tags:
       - students
       summary: Print the selected students, or every result of the list's state (046 FR-023)
+      description: Every role with the list. The office gets name, birth date, guardians, number and status; a teacher and a finance officer get the columns of their own screen.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       requestBody:

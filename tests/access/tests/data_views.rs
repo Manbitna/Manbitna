@@ -95,7 +95,7 @@ async fn a_printed_selection_holds_the_selected_rows_and_no_forged_or_unreachabl
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_teacher_lists_and_counts_only_their_reach_and_prints_nothing() {
+async fn a_teacher_lists_counts_and_prints_only_their_reach() {
     let Some(site) = AttendanceSite::start().await else { return };
     clear_fixture_reach(&site.db.owner, ids::SIDR).await;
     give_reach(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, Who::Busy.membership(), &[sids::STUDENT_AMINE]).await;
@@ -112,8 +112,27 @@ async fn a_teacher_lists_and_counts_only_their_reach_and_prints_nothing() {
     let narrowed = site.api(Who::Busy, Method::GET, "/students?view=enrolled&guardian=none", None).await.json();
     assert_eq!(narrowed["total"].as_i64(), Some(1), "{narrowed}");
 
-    let print = post(&site, Who::Busy, "/s/sidr/teacher/students/print", &format!("id={}", sids::STUDENT_LEILA)).await;
-    assert_eq!(print.status, StatusCode::FORBIDDEN, "{}", print.body);
+    let print = "/s/sidr/teacher/students/print";
+    let born: chrono::NaiveDate = site.db.owner.query_one("SELECT date_of_birth FROM students WHERE id = $1", &[&sids::STUDENT_AMINE]).await.unwrap().get(0);
+    for form in ["", "all=1", &format!("id={}", sids::STUDENT_AMINE)] {
+        let own = post(&site, Who::Busy, print, form).await;
+        assert_eq!(own.status, StatusCode::OK, "{}", own.body);
+        assert!(printed(&own.body).contains(&amine) && !printed(&own.body).contains(&leila), "{form}");
+        // The screen has no birth date, so neither has the paper.
+        assert!(!own.body.contains(&born.to_string()), "{form}");
+    }
+    for id in [sids::STUDENT_LEILA.to_string(), sids::STUDENT_NOUR_FIRST.to_string(), new_id().to_string(), "x".to_string()] {
+        let forged = post(&site, Who::Busy, print, &format!("id={id}")).await;
+        assert_eq!(forged.status, StatusCode::OK, "{}", forged.body);
+        assert!(!printed(&forged.body).contains(&amine) && !printed(&forged.body).contains(&leila), "{id}");
+    }
+    let office = post(&site, Who::Director, &format!("{SIDR}/print"), &format!("id={}", sids::STUDENT_AMINE)).await;
+    assert!(printed(&office.body).contains(&born.to_string()), "the office keeps the 045 columns");
+    // Cards, and the print address of 018, stay the office's.
+    let cards = post(&site, Who::Busy, "/s/sidr/teacher/students/print-cards", "all=1").await;
+    assert_eq!(cards.status, StatusCode::FORBIDDEN, "{}", cards.body);
+    let old = site.api(Who::Busy, Method::GET, "/students/print", None).await;
+    assert_eq!(old.status, StatusCode::FORBIDDEN, "{}", old.body);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

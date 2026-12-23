@@ -63,7 +63,7 @@
     <b data-selected="{{ v.tr.t("dv-selected") }}" role="status"></b>
     <button type="button" class="btn" data-variant="secondary" data-all hidden>{{ v.tr.t("dv-select-all") }} (<bdi>{{ v.total_text }}</bdi>)</button>
     <span class="dv-gap"></span>
-    {% for b in v.bulk %}<button type="submit" class="btn" data-variant="secondary" formaction="{{ b.action }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ b.icon }}"/></svg><span>{{ b.label }}</span></button>{% endfor %}
+    {% for b in v.bulk %}<button type="submit" class="btn" data-variant="secondary" formaction="{{ b.action }}"{% if b.same_tab %} formtarget="_self"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ b.icon }}"/></svg><span>{{ b.label }}</span></button>{% endfor %}
     <button type="submit" class="dv-tool is-icon" aria-label="{{ v.tr.t("dv-print-selected") }}" title="{{ v.tr.t("dv-print-selected") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>
     <button type="button" class="dv-tool is-icon" data-unselect aria-label="{{ v.tr.t("dv-unselect") }}" title="{{ v.tr.t("dv-unselect") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
   </form>
@@ -79,13 +79,13 @@
   <table role="table">
     <caption class="visually-hidden">{{ v.label }}</caption>
     <colgroup>
-      <col class="dv-cck">
+      {% if !v.print.is_empty() %}<col class="dv-cck">{% endif %}
       {% for c in v.columns %}<col{% if c.optional %} class="c-opt"{% endif %}{% if c.width > 0 %} data-w="{{ c.width }}"{% endif %}>{% endfor %}
       {% if v.has_actions() %}<col class="dv-cact">{% endif %}
     </colgroup>
     <thead role="rowgroup">
       <tr role="row">
-        <th role="columnheader" class="dv-ckc"><label class="dv-ck"><input type="checkbox" data-page aria-label="{{ v.tr.t("dv-select-loaded") }}"></label></th>
+        {% if !v.print.is_empty() %}<th role="columnheader" class="dv-ckc"><label class="dv-ck"><input type="checkbox" data-page aria-label="{{ v.tr.t("dv-select-loaded") }}"></label></th>{% endif %}
         {% for c in v.columns %}<th role="columnheader" scope="col" class="{% if c.column.numeric %}is-num {% endif %}{% if c.optional %}c-opt{% endif %}"{% if !c.column.sort.is_empty() %} aria-sort="{{ c.column.sort }}"{% endif %}>
           {% if !c.column.href.is_empty() %}<a class="dv-sort" href="{{ c.column.href }}"><span>{{ c.column.label }}</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if c.column.sort == "ascending" %}arrow-up{% else if c.column.sort == "descending" %}arrow-down{% else %}arrow-up-down{% endif %}"/></svg></a>{% else %}{{ c.column.label }}{% endif %}
         </th>{% endfor %}
@@ -97,7 +97,7 @@
       {% let ri = loop.index0 %}
       {% if let Some(day) = r.day %}<tr role="row" class="dv-day"><th role="columnheader" scope="colgroup" colspan="{{ v.span() }}">{{ day.0 }}{% if !day.1.is_empty() %} <small>{{ day.1 }}</small>{% endif %}</th></tr>{% endif %}
       <tr role="row" class="dv-r{% if r.href.is_empty() %} is-flat{% endif %}" data-testid="row">
-        <td role="cell" class="dv-ckc"><label class="dv-ck"><input type="checkbox" name="id" value="{{ r.id }}" form="dv-print-{{ v.id }}" aria-label="{{ v.tr.t("dv-select") }} {{ r.name }}"{% if r.selected %} checked{% endif %}></label></td>
+        {% if !v.print.is_empty() %}<td role="cell" class="dv-ckc"><label class="dv-ck"><input type="checkbox" name="id" value="{{ r.id }}" form="dv-print-{{ v.id }}" aria-label="{{ v.tr.t("dv-select") }} {{ r.name }}"{% if r.selected %} checked{% endif %}></label></td>{% endif %}
         {% for cell in r.cells %}
         {% let col = v.columns[loop.index0] %}
         {% if loop.first %}
