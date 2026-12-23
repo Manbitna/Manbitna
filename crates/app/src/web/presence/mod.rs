@@ -752,6 +752,9 @@ struct PrintPage {
     title: String,
     chips: Vec<String>,
     columns: Vec<String>,
+    numeric: Vec<usize>,
+    days: Vec<(usize, String)>,
+    total: Vec<String>,
     rows: Vec<Vec<String>>,
     empty: String,
     note: String,
@@ -788,6 +791,9 @@ async fn print(
     }
     let label = crate::api::presence::group_json(tr, &fmt, &g, now_utc(&config))["sessionLabel"].as_str().unwrap_or_default().to_string();
     let page = PrintPage {
+        numeric: Vec::new(),
+        days: Vec::new(),
+        total: Vec::new(),
         head: crate::pdf::head(&req, &services).await,
         title: tr.t("presence-web-print-title"),
         chips: vec![label],

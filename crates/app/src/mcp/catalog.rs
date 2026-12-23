@@ -130,8 +130,8 @@ pub const TOOLS: &[ToolDef] = &[
         "students_list",
         "/students",
         [],
-        ["q", "status", "group_id", "cursor", "limit"],
-        "List or search students in the school directory with optional Arabic-tolerant query `q`, `status`, `group_id`, and pagination."
+        ["q", "view", "status", "group", "guardian", "sort", "cursor", "limit"],
+        "List or search students in the school directory with optional Arabic-tolerant query `q`. `view` is enrolled, attention, applicant or archived; `group` is a group id; `guardian` is none or unverified; `sort` is name or -name. Answers the count of each view and the total."
     ),
     read_tool!(
         "students_get",

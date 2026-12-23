@@ -10,15 +10,15 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 ## Phase 1: Web core (session `web-core`, wave 1)
 
-- [ ] T001 [US2] `crates/app/src/data_view.rs`: `ListState`, `DataView`, `RowActions`, with unit tests for parsing, aliases, link building and unknown values (FR-018, FR-020)
-- [ ] T002 [US1] `components/data-view.html` and `static/css/components/data-view.css`: views with chevrons, bar, chips, table, phone rows, ⋯, selection bar, footer, empty and failed states (FR-001 to FR-006, FR-009 to FR-013, FR-021)
-- [ ] T003 [US2] `static/js/data-view.js`, at most 3 KB compressed, with its line in `tests/e2e/budget.spec.ts` (FR-004, FR-013, FR-016, FR-017, FR-021, FR-022)
-- [ ] T004 [US3] `directory_print::Table` and `print/table.html`: chips, right-aligned numbers, day headings, total, ids and `all`; new audit fields; the operator's mark in place of the letterhead (FR-023, FR-024, FR-027, FR-028)
-- [ ] T005 [US1] Section tabs on one line with «المزيد» in `components/navigation.html` (FR-007)
-- [ ] T006 Students on the web and in the API as the reference list, with counts, order, linked cells, print of a selection and cards up to 30 (FR-001 to FR-027)
-- [ ] T007 Data view in the component gallery (`/design`) in every state, and in the web component list used by `tokens parity`
-- [ ] T008 `tests/access/tests/data_views.rs` for Students, and `tests/e2e/data-views.spec.ts`: click areas, keyboard, no JavaScript, 1280, 768 and 390 px, axe (FR-010, FR-011, FR-029)
-- [ ] T009 "How to convert a list" in `specs/046-data-views/quickstart.md`, at most one page, written from the Students change
+- [x] T001 [US2] `crates/app/src/data_view.rs`: `ListState`, `DataView`, `RowActions`, with unit tests for parsing, aliases, link building and unknown values (FR-018, FR-020)
+- [x] T002 [US1] `components/data-view.html` and `static/css/components/data-view.css`: views with chevrons, bar, chips, table, phone rows, ⋯, selection bar, footer, empty and failed states (FR-001 to FR-006, FR-009 to FR-013, FR-021)
+- [x] T003 [US2] `static/js/data-view.js`, at most 3 KB compressed, with its line in `tests/e2e/budget.spec.ts` (FR-004, FR-013, FR-016, FR-017, FR-021, FR-022)
+- [x] T004 [US3] `directory_print::Table` and `print/table.html`: chips, right-aligned numbers, day headings, total, ids and `all`; new audit fields; the operator's mark in place of the letterhead (FR-023, FR-024, FR-027, FR-028)
+- [x] T005 [US1] Section tabs on one line with «المزيد» in `components/navigation.html` (FR-007)
+- [x] T006 Students on the web and in the API as the reference list, with counts, order, linked cells, print of a selection and cards up to 30 (FR-001 to FR-027)
+- [x] T007 Data view in the component gallery (`/design`) in every state, and in the web component list used by `tokens parity`
+- [x] T008 `tests/access/tests/data_views.rs` for Students, and `tests/e2e/data-views.spec.ts`: click areas, keyboard, no JavaScript, 1280, 768 and 390 px, axe (FR-010, FR-011, FR-029)
+- [x] T009 "How to convert a list" in `specs/046-data-views/quickstart.md`, at most one page, written from the Students change
 
 ## Phase 2: Android and iPhone core (session `apps-core`, wave 1)
 
@@ -81,4 +81,22 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 ## Deviations
 
-Add a line here when a list cannot follow `contracts/lists.md`, with the reason.
+Web core (Phase 1):
+
+- ⋯ and the narrow filter panel are native `popover`s, not the `<details>` of plan.md: they sit above
+  the list's container and close on Escape or an outside press. Without JavaScript the desktop menu
+  opens centred.
+- Without JavaScript the filter button says «عرض النتائج» with no count, the selection bar shows when
+  a box is ticked but has no count or «تحديد الكل», and section tabs wrap as before.
+- The web has no loading skeleton.
+- Students: the list opens on enrolled pupils, so applicants moved to their own view. «يحتاجون متابعة»
+  and the old `attention=` address cover enrolled pupils only, as the old figure did. The old web
+  address `status=all` opens the default view; the API and `GET …/students/print` keep its meaning.
+- A teacher and a finance officer are not shown a view with no one in it.
+- A printed document says when it holds the selected rows only, and replaces a searched number with
+  «•••».
+- The product CSS budget went from 27 to 30 KB (`tools/tokens/src/budget.rs`): the data view adds
+  about 2.3 KB while the old list styles are still used. Lower it when the last list is converted.
+- The directory's statement budget went from 4 to 5 for the view counts.
+- `cargo run -p tokens -- parity` reports `MbDataView` missing on Android and iPhone until
+  `apps-core` is merged; its repository test fails for the same reason.

@@ -39,6 +39,7 @@ pub mod changes;
 pub mod check_in;
 pub mod code;
 pub mod conversations;
+pub mod data_view;
 #[cfg(feature = "demo")]
 pub mod demo;
 pub mod design;

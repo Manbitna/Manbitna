@@ -37,7 +37,7 @@ cargo run -p devserver           # then open http://localhost:8787/design
 | D10 | Greyscale | Screenshot the register and the status chips in greyscale | Every status identifiable by shape and word | FR-013, US3-2 |
 | D11 | Dark mode | Device dark, account `system`; then account `light` | Dark tokens and dark palette values in the first case; light in the second | FR-019, US4 |
 | D12 | RTL details | Back/send icons; an email inside an Arabic sentence; a code typed with Arabic-Indic digits | Icons mirrored; email reads LTR; code accepted | FR-016, FR-021 |
-| D13 | Budgets | Build report | CSS ≤ 27 KB gzip; each font ≤ 100 KB; sprite ≤ 15 KB; page JS ≤ 30 KB | Plan |
+| D13 | Budgets | Build report | CSS ≤ 30 KB gzip; each font ≤ 100 KB; sprite ≤ 15 KB; page JS ≤ 30 KB | Plan |
 | D14 | Print | Print a Sidr receipt (Arabic-Indic digits off) and a Nour receipt (on) in black and white | Legible, correct digits, light theme, "نسخة" on reprint | FR-029, SC-008 |
 | D15 | Brand assets | `brand export`, then check the inventory | All 16 entries present; lockups marked `draft` until FR-011 is decided | FR-002–FR-004, SC-007 |
 | D16 | Arabic review | Staff review `/design` in both typefaces | No direction, vowel-mark or truncation defects | SC-006 |

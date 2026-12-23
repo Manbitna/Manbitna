@@ -488,10 +488,11 @@ pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::servi
     let table = directory_print::Table {
         kind: directory.as_str(),
         title_key: directory_title(directory),
-        filter: q,
+        chips: (!q.trim().is_empty()).then(|| format!("{}: {}", tr.t("pdf-filtered"), q.trim())).into_iter().collect(),
         columns: ["ui-col-name", "staff-kind-label", "staff-title-label", "ui-col-period"].map(|key| tr.t(key)).to_vec(),
         rows,
         truncated,
+        ..directory_print::Table::default()
     };
     directory_print::table(req, &auth, services, table).await
 }

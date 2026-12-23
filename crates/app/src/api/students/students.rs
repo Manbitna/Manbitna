@@ -31,14 +31,14 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{may, translator_for_actor};
 use crate::students::{
     Code, CorrectOutcome, CorrectionInput, DirectoryPage, DirectoryQuery, DirectoryView, EnrolInput, EnrolOutcome, GuardianInput, LoadError, Loaded,
-    Perms,
+    Perms, directory_views, view_count, view_statuses,
 };
 
 pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/students";
     Router::new()
         .route(base, get(list).post(create))
-        .route(&format!("{base}/print"), get(print))
+        .route(&format!("{base}/print"), get(print).post(print_selection))
         .route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
         .route(&format!("{base}/{{studentId}}/status"), axum::routing::post(status))
         .route(&format!("{base}/{{studentId}}/history"), get(history))
@@ -443,8 +443,10 @@ fn bad(auth: &Auth, tr: Translator, field: &str) -> Problem {
     p
 }
 
-/// `GET /students?q=&status=&attention=&cursor=&limit=`. Teachers get only students in their reach;
-/// archived students are excluded unless `status` asks for them; a guardian or a student answers 403.
+/// `GET /students?q=&status=&attention=&view=&group=&guardian=&sort=&cursor=&limit=`. Teachers get
+/// only students in their reach; a guardian or a student answers 403. `view` (046) chooses the
+/// statuses; without it `status` does, as before, and archived students are excluded unless it asks
+/// for them. An unknown `view`, filter or `sort` value never fails the request.
 async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -457,20 +459,89 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         Some(a) => Some(db::search::Attention::parse(a).ok_or_else(|| bad(&auth, tr, "attention"))?),
         None => None,
     };
-    let cursor = match query.get("cursor").filter(|c| !c.is_empty()) {
-        Some(c) => Some(db::search::Cursor::decode(c).ok_or_else(|| bad(&auth, tr, "cursor"))?),
-        None => None,
+    let views = directory_views(req.actor.role);
+    let view = query.get("view").map(|v| views.iter().copied().find(|k| k == v).unwrap_or(views[0]));
+    if let Some(view) = view {
+        statuses = view_statuses(view);
+    }
+    let descending = query.get("sort").is_some_and(|s| s == "-name");
+    let text = query.get("cursor").map(String::as_str).unwrap_or_default();
+    let offset = text.strip_prefix("o:").filter(|_| descending).and_then(|n| n.parse::<i64>().ok()).filter(|n| *n >= 0);
+    let cursor = match text {
+        "" => None,
+        _ if offset.is_some() => None,
+        c => Some(db::search::Cursor::decode(c).ok_or_else(|| bad(&auth, tr, "cursor"))?),
     };
     let limit = limit_of(&query).ok_or_else(|| bad(&auth, tr, "limit"))?;
-    let dq = DirectoryQuery { q: query.get("q").map(|q| q.trim().to_string()).unwrap_or_default(), statuses, attention, cursor, limit };
-    let Some(DirectoryPage { hits, next, view }) = crate::students::directory(&req, &dq).await.map_err(|e| auth.internal(e))? else {
-        return Err(auth.problem(ProblemCode::Forbidden));
+    let narrow = db::search::Narrow {
+        // `group_id` is the name the MCP tool has always listed.
+        group: query.get("group").or_else(|| query.get("group_id")).and_then(|g| Uuid::parse_str(g).ok()),
+        guardian: query.get("guardian").and_then(|g| db::search::GuardianFilter::parse(g)),
+        flagged: view == Some("attention") && attention.is_none(),
+        ids: None,
+        descending,
+        offset: offset.unwrap_or(0),
     };
+    let dq = DirectoryQuery { q: query.get("q").map(|q| q.trim().to_string()).unwrap_or_default(), statuses, attention, cursor, limit };
+    let forbidden = || auth.problem(ProblemCode::Forbidden);
+    let counts = crate::students::directory_counts(&req, &dq, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
+    let DirectoryPage { hits, next, view } = crate::students::directory_narrowed(&req, &dq, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
+    let next_cursor = next.map(|n| if descending { format!("o:{}", narrow.offset + hits.len() as i64) } else { n.encode() });
     let body = json!({
         "items": hits.iter().map(|h| hit_json(h, &view)).collect::<Vec<_>>(),
-        "next_cursor": next.map(|n| n.encode()),
+        "next_cursor": next_cursor,
+        "views": views.iter().map(|key| json!({ "key": key, "count": view_count(&counts, key) })).collect::<Vec<_>>(),
+        "total": counts.total,
     });
     Ok(reply(StatusCode::OK, &body))
+}
+
+/// openapi `StudentPrint` (046): the state of the list and the selection.
+#[derive(Debug, Default, Deserialize)]
+pub struct ApiPrint {
+    pub view: Option<String>,
+    pub q: Option<String>,
+    pub sort: Option<String>,
+    #[serde(default)]
+    pub filters: HashMap<String, String>,
+    #[serde(default)]
+    pub ids: Vec<Uuid>,
+    #[serde(default)]
+    pub all: bool,
+}
+
+/// The same fields as the web's print form.
+fn print_fields(body: ApiPrint) -> String {
+    let mut out = form_urlencoded::Serializer::new(String::new());
+    for (name, value) in [("view", body.view), ("q", body.q), ("sort", body.sort)] {
+        if let Some(value) = value {
+            out.append_pair(name, &value);
+        }
+    }
+    for name in ["group", "guardian", "attention"] {
+        if let Some(value) = body.filters.get(name) {
+            out.append_pair(name, value);
+        }
+    }
+    for id in &body.ids {
+        out.append_pair("id", &id.to_string());
+    }
+    if body.all {
+        out.append_pair("all", "1");
+    }
+    out.finish()
+}
+
+/// `POST /students/print` (046 FR-023): the selected students, or every result of the state.
+async fn print_selection(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let fields = print_fields(read_json(&headers, &body)?);
+    crate::web::students::directory::print_directory(auth, &db, &services, fields.as_bytes(), false).await
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -690,5 +761,5 @@ async fn history(
 /// `GET /students/print?q&status&attention&cursor` (018 FR-004): the same audited print document as
 /// the web `POST …/students/print`, as a PDF (045).
 pub async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, uri: axum::http::Uri) -> Result<Response, Problem> {
-    crate::web::students::directory::print_directory(auth, &db, &services, uri.query().unwrap_or("").as_bytes()).await
+    crate::web::students::directory::print_directory(auth, &db, &services, uri.query().unwrap_or("").as_bytes(), true).await
 }

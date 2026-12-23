@@ -102,7 +102,7 @@ test('the phone bar never covers the last row of a long list, and the page still
   test.skip(!phone(info), 'the bar is the phone navigation');
   const { context, page } = await signedIn(browser, baseURL!, info, DIRECTOR);
   await page.goto('/s/sidr/director/students');
-  const rows = page.locator('.app-page li.row');
+  const rows = page.locator('.app-page .dv tbody tr');
   expect(await rows.count(), 'a long list').toBeGreaterThan(10);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const bar = (await page.locator('.bottom-bar').boundingBox())!;

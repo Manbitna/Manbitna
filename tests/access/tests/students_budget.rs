@@ -7,7 +7,7 @@
 //! subrequest other than PostgreSQL (email, queue, R2, rate limiter, background job) fails at once.
 //!
 //! Budgets from `plan.md` "Performance Goals":
-//! - Directory search: <= 4
+//! - Directory search: <= 5 (4 before 046, plus the one statement that counts the views)
 //! - Student record: <= 5
 //! - Enrol student with guardians: <= 6
 //! - Change / end / verify a link: <= 5 (end and verify <= 5; change <= 6 because the
@@ -350,13 +350,13 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
     let fatima_auth = h.bearer_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
     let teacher_auth = h.bearer_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
 
-    // 1. Directory search (budget <= 4)
+    // 1. Directory search (budget <= 5: 046 plan.md, one extra statement for all view counts)
     let (status, body, stmts) = h
         .call(Method::GET, &format!("/api/v1/m/{}/students?q=محمد", ids::MEMBERSHIP_SIDR_DIRECTOR), &director_auth, None)
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert!(!body["items"].as_array().unwrap().is_empty());
-    assert!(stmts <= 4, "directory search used {stmts} statements (budget <= 4)");
+    assert!(stmts <= 5, "directory search used {stmts} statements (budget <= 5)");
 
     // 2. Student record (budget <= 5) — director and teacher in reach
     let (status, body, stmts) = h

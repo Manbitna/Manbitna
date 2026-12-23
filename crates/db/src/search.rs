@@ -348,28 +348,62 @@ fn status_texts(statuses: &[StudentStatus]) -> Vec<&'static str> {
     }
 }
 
-/// Searches the students of the caller's school (see the module text). One statement.
-pub async fn students(tx: &impl GenericClient, search: &StudentSearch<'_>) -> Result<Page<StudentHit>> {
-    let t = terms(search.q);
-    let statuses = status_texts(search.statuses);
-    let membership = match search.scope {
-        Scope::School => None,
-        Scope::Reach { membership_id } => Some(membership_id),
-    };
-    let attention = search.attention.map(Attention::as_str);
-    let (c_rank, c_name, c_id): (Option<i16>, Option<&str>, Option<Uuid>) = match search.cursor {
-        Some(c) => (Some(c.rank), Some(c.name.as_str()), Some(c.id)),
-        None => (None, None, None),
-    };
-    let limit = search.limit.clamp(1, MAX_PAGE_SIZE) + 1;
-    let sql = format!(
-        "SELECT {COLUMNS}, \
-                CASE WHEN cardinality($2::text[]) = 0 THEN NULL \
-                     WHEN m.by_student THEN 'student' WHEN m.by_any THEN 'guardian_name' ELSE 'guardian_phone' END, \
-                v.id, v.name_ar, v.name_latin, v.relationship, \
-                CASE WHEN p.name_search LIKE $5 OR lower(coalesce(p.name_latin, '')) LIKE $5 THEN 0 ELSE 1 END::int2 AS rank, \
-                p.name_search \
-           FROM public.students s \
+/// The data view's narrowing of the student directory (046), on top of a [`StudentSearch`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Narrow<'a> {
+    /// Students with an enrolment in this group today.
+    pub group: Option<Uuid>,
+    pub guardian: Option<GuardianFilter>,
+    /// The view «يحتاج متابعة»: students with something missing about their guardians.
+    pub flagged: bool,
+    /// The selected rows of a print. An id out of the caller's reach matches nothing.
+    pub ids: Option<&'a [Uuid]>,
+    /// By name, last first; paged with `offset` instead of the cursor.
+    pub descending: bool,
+    pub offset: i64,
+}
+
+/// The `guardian` filter of the students list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuardianFilter {
+    None,
+    Unverified,
+}
+
+impl GuardianFilter {
+    pub const ALL: [GuardianFilter; 2] = [GuardianFilter::None, GuardianFilter::Unverified];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            GuardianFilter::None => "none",
+            GuardianFilter::Unverified => "unverified",
+        }
+    }
+
+    pub fn parse(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.as_str() == word)
+    }
+}
+
+/// The view counts of the students list, over everything the caller may list, and the size of the
+/// current result.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StudentCounts {
+    pub enrolled: i64,
+    pub attention: i64,
+    pub applicant: i64,
+    pub archived: i64,
+    pub total: i64,
+}
+
+/// Something is missing about the guardians (the attention view and its count).
+const FLAGGED: &str = "(a.no_guardian OR a.no_phone OR a.unverified_phone OR a.unverified_link)";
+
+/// The students the caller may list, with the search matched (`m`), shared by the rows and the
+/// counts so that they cannot differ.
+fn students_from() -> String {
+    format!(
+        "FROM public.students s \
            JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
           CROSS JOIN LATERAL (SELECT \
                 (SELECT app.current_actor_kind()) = 'user' \
@@ -396,39 +430,50 @@ pub async fn students(tx: &impl GenericClient, search: &StudentSearch<'_>) -> Re
                      WHERE l.school_id = s.school_id AND l.student_id = s.id \
                        AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on) \
                        AND n.starts_on <= $1 AND (n.ends_on IS NULL OR $1 < n.ends_on) \
-                       AND n.number_e164 LIKE '%' || $4::text)) AS by_phone) m \
-           LEFT JOIN LATERAL (SELECT g.id AS id, gp.name_ar AS name_ar, gp.name_latin AS name_latin, l.relationship::text AS relationship \
-                                FROM public.guardian_links l \
-                                JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
-                                JOIN public.persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id \
-                               WHERE l.school_id = s.school_id AND l.student_id = s.id \
-                                 AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on) \
-                                 AND NOT m.by_student AND cardinality($2::text[]) > 0 \
-                                 AND (EXISTS (SELECT 1 FROM unnest($2::text[]) t(pat) WHERE gp.name_search LIKE t.pat) \
-                                      OR ($4::text IS NOT NULL AND c.may_contact AND EXISTS ( \
-                                            SELECT 1 FROM public.contact_numbers n \
-                                             WHERE n.school_id = g.school_id AND n.person_id = g.person_id \
-                                               AND n.starts_on <= $1 AND (n.ends_on IS NULL OR $1 < n.ends_on) \
-                                               AND n.number_e164 LIKE '%' || $4::text))) \
-                               ORDER BY l.priority, l.starts_on, l.id LIMIT 1) v ON true \
-          WHERE s.school_id = (SELECT app.current_school_id()) \
+                       AND n.number_e164 LIKE '%' || $4::text)) AS by_phone) m"
+    )
+}
+
+/// The caller's school, role and reach.
+const IN_SCOPE: &str = "s.school_id = (SELECT app.current_school_id()) \
             AND (SELECT app.current_actor_role()) NOT IN ('student', 'guardian') \
-            AND s.status::text = ANY ($6::text[]) \
-            AND ($7::uuid IS NULL OR s.id IN (SELECT app.student_ids_in_reach($7::uuid, $1))) \
+            AND ($7::uuid IS NULL OR s.id IN (SELECT app.student_ids_in_reach($7::uuid, $1)))";
+
+/// The view, the search and the filters of the current result.
+fn current_result() -> String {
+    format!(
+        "s.status::text = ANY ($6::text[]) \
             AND (cardinality($2::text[]) = 0 OR m.by_any OR m.by_phone) \
             AND ($8::text IS NULL OR CASE $8::text \
                     WHEN 'no_guardian' THEN a.no_guardian WHEN 'no_phone' THEN a.no_phone \
                     WHEN 'unverified_phone' THEN a.unverified_phone WHEN 'unverified_link' THEN a.unverified_link \
                     WHEN 'no_payer' THEN a.no_payer ELSE false END) \
-            AND ($9::int2 IS NULL OR ( \
-                    CASE WHEN p.name_search LIKE $5 OR lower(coalesce(p.name_latin, '')) LIKE $5 THEN 0 ELSE 1 END::int2, \
-                    p.name_search COLLATE \"C\", s.id) > ($9::int2, $10::text COLLATE \"C\", $11::uuid)) \
-          ORDER BY rank, p.name_search COLLATE \"C\", s.id \
-          LIMIT $12"
-    );
-    let rows = tx
+            AND ($14::uuid IS NULL OR EXISTS (SELECT 1 FROM public.group_enrolments e \
+                    WHERE e.school_id = s.school_id AND e.student_id = s.id AND e.group_id = $14 \
+                      AND e.starts_on <= $1 AND (e.ends_on IS NULL OR $1 < e.ends_on))) \
+            AND ($15::text IS NULL OR CASE $15::text WHEN 'none' THEN a.no_guardian ELSE a.unverified_link OR a.unverified_phone END) \
+            AND ($16::uuid[] IS NULL OR s.id = ANY ($16::uuid[])) \
+            AND (NOT $17::bool OR {FLAGGED})"
+    )
+}
+
+/// Runs one of the two student statements with their shared parameters.
+async fn student_rows(tx: &impl GenericClient, sql: &str, search: &StudentSearch<'_>, narrow: &Narrow<'_>, limit: i64) -> Result<Vec<tokio_postgres::Row>> {
+    let t = terms(search.q);
+    let statuses = status_texts(search.statuses);
+    let membership = match search.scope {
+        Scope::School => None,
+        Scope::Reach { membership_id } => Some(membership_id),
+    };
+    let attention = search.attention.map(Attention::as_str);
+    let (c_rank, c_name, c_id): (Option<i16>, Option<&str>, Option<Uuid>) = match search.cursor {
+        Some(c) if !narrow.descending => (Some(c.rank), Some(c.name.as_str()), Some(c.id)),
+        _ => (None, None, None),
+    };
+    let guardian = narrow.guardian.map(GuardianFilter::as_str);
+    Ok(tx
         .query_typed(
-            &sql,
+            sql,
             &[
                 (&search.today, Type::DATE),
                 (&t.any, Type::TEXT_ARRAY),
@@ -443,9 +488,58 @@ pub async fn students(tx: &impl GenericClient, search: &StudentSearch<'_>) -> Re
                 (&c_id, Type::UUID),
                 (&limit, Type::INT8),
                 (&search.through_guardians, Type::BOOL),
+                (&narrow.group, Type::UUID),
+                (&guardian, Type::TEXT),
+                (&narrow.ids, Type::UUID_ARRAY),
+                (&narrow.flagged, Type::BOOL),
+                (&narrow.offset, Type::INT8),
             ],
         )
-        .await?;
+        .await?)
+}
+
+/// Searches the students of the caller's school (see the module text). One statement.
+pub async fn students(tx: &impl GenericClient, search: &StudentSearch<'_>) -> Result<Page<StudentHit>> {
+    students_narrowed(tx, search, &Narrow::default()).await
+}
+
+/// [`students`] with the data view's filters, selection and order.
+pub async fn students_narrowed(tx: &impl GenericClient, search: &StudentSearch<'_>, narrow: &Narrow<'_>) -> Result<Page<StudentHit>> {
+    let limit = search.limit.clamp(1, MAX_PAGE_SIZE) + 1;
+    let order = if narrow.descending { "p.name_search COLLATE \"C\" DESC, s.id DESC" } else { "rank, p.name_search COLLATE \"C\", s.id" };
+    let from = students_from();
+    let result = current_result();
+    let sql = format!(
+        "SELECT {COLUMNS}, \
+                CASE WHEN cardinality($2::text[]) = 0 THEN NULL \
+                     WHEN m.by_student THEN 'student' WHEN m.by_any THEN 'guardian_name' ELSE 'guardian_phone' END, \
+                v.id, v.name_ar, v.name_latin, v.relationship, \
+                CASE WHEN p.name_search LIKE $5 OR lower(coalesce(p.name_latin, '')) LIKE $5 THEN 0 ELSE 1 END::int2 AS rank, \
+                p.name_search \
+           {from} \
+           LEFT JOIN LATERAL (SELECT g.id AS id, gp.name_ar AS name_ar, gp.name_latin AS name_latin, l.relationship::text AS relationship \
+                                FROM public.guardian_links l \
+                                JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+                                JOIN public.persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id \
+                               WHERE l.school_id = s.school_id AND l.student_id = s.id \
+                                 AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on) \
+                                 AND NOT m.by_student AND cardinality($2::text[]) > 0 \
+                                 AND (EXISTS (SELECT 1 FROM unnest($2::text[]) t(pat) WHERE gp.name_search LIKE t.pat) \
+                                      OR ($4::text IS NOT NULL AND c.may_contact AND EXISTS ( \
+                                            SELECT 1 FROM public.contact_numbers n \
+                                             WHERE n.school_id = g.school_id AND n.person_id = g.person_id \
+                                               AND n.starts_on <= $1 AND (n.ends_on IS NULL OR $1 < n.ends_on) \
+                                               AND n.number_e164 LIKE '%' || $4::text))) \
+                               ORDER BY l.priority, l.starts_on, l.id LIMIT 1) v ON true \
+          WHERE {IN_SCOPE} \
+            AND {result} \
+            AND ($9::int2 IS NULL OR ( \
+                    CASE WHEN p.name_search LIKE $5 OR lower(coalesce(p.name_latin, '')) LIKE $5 THEN 0 ELSE 1 END::int2, \
+                    p.name_search COLLATE \"C\", s.id) > ($9::int2, $10::text COLLATE \"C\", $11::uuid)) \
+          ORDER BY {order} \
+          LIMIT $12 OFFSET $18"
+    );
+    let rows = student_rows(tx, &sql, search, narrow, limit).await?;
     // The rank and the name come after the 18 + 1 + 4 columns above.
     let keys = 18 + 1 + 4;
     let mut items = Vec::with_capacity(rows.len());
@@ -463,6 +557,65 @@ pub async fn students(tx: &impl GenericClient, search: &StudentSearch<'_>) -> Re
     let next = if more { last.get(size.saturating_sub(1)).cloned() } else { None };
     items.truncate(size);
     Ok(Page { items, next })
+}
+
+/// The counts of every view and the size of the current result, in one statement.
+pub async fn student_counts(tx: &impl GenericClient, search: &StudentSearch<'_>, narrow: &Narrow<'_>) -> Result<StudentCounts> {
+    let from = students_from();
+    let result = current_result();
+    let sql = format!(
+        "SELECT count(*) FILTER (WHERE s.status = 'enrolled'), \
+                count(*) FILTER (WHERE s.status = 'enrolled' AND {FLAGGED}), \
+                count(*) FILTER (WHERE s.status = 'applicant'), \
+                count(*) FILTER (WHERE s.status IN ('withdrawn', 'graduated')), \
+                count(*) FILTER (WHERE {result}) \
+           {from} \
+          WHERE {IN_SCOPE}"
+    );
+    let rows = student_rows(tx, &sql, search, narrow, 1).await?;
+    let r = rows.first().ok_or_else(|| Error::Data("counts returned no row".into()))?;
+    Ok(StudentCounts { enrolled: r.try_get(0)?, attention: r.try_get(1)?, applicant: r.try_get(2)?, archived: r.try_get(3)?, total: r.try_get(4)? })
+}
+
+/// The groups each of `students` is in on `on`, by label.
+pub async fn student_groups(tx: &impl GenericClient, students: &[Uuid], on: NaiveDate) -> Result<std::collections::HashMap<Uuid, Vec<(Uuid, String)>>> {
+    let rows = tx
+        .query_typed(
+            "SELECT e.student_id, g.id, g.label \
+               FROM public.group_enrolments e \
+               JOIN public.groups g ON g.school_id = e.school_id AND g.id = e.group_id \
+              WHERE e.school_id = (SELECT app.current_school_id()) AND e.student_id = ANY ($1) \
+                AND e.starts_on <= $2 AND (e.ends_on IS NULL OR $2 < e.ends_on) \
+              ORDER BY g.label, g.id",
+            &[(&students, Type::UUID_ARRAY), (&on, Type::DATE)],
+        )
+        .await?;
+    let mut out: std::collections::HashMap<Uuid, Vec<(Uuid, String)>> = Default::default();
+    for r in &rows {
+        out.entry(r.try_get(0)?).or_default().push((r.try_get(1)?, r.try_get(2)?));
+    }
+    Ok(out)
+}
+
+/// The choices of the `group` filter: the open groups, for a teacher those with a student in reach.
+pub async fn student_group_choices(tx: &impl GenericClient, scope: Scope, on: NaiveDate) -> Result<Vec<(Uuid, String)>> {
+    let membership = match scope {
+        Scope::School => None,
+        Scope::Reach { membership_id } => Some(membership_id),
+    };
+    let rows = tx
+        .query_typed(
+            "SELECT g.id, g.label FROM public.groups g \
+              WHERE g.school_id = (SELECT app.current_school_id()) AND g.archived_at IS NULL \
+                AND ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM public.group_enrolments e \
+                      WHERE e.school_id = g.school_id AND e.group_id = g.id \
+                        AND e.starts_on <= $2 AND (e.ends_on IS NULL OR $2 < e.ends_on) \
+                        AND e.student_id IN (SELECT app.student_ids_in_reach($1::uuid, $2)))) \
+              ORDER BY g.label, g.id",
+            &[(&membership, Type::UUID), (&on, Type::DATE)],
+        )
+        .await?;
+    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).collect()
 }
 
 /// The enrolment queue of the office homes: applicants first, then enrolled students with no
