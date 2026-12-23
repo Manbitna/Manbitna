@@ -30,6 +30,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{m}/absences"), get(list).post(report))
         .route(&format!("{m}/absences/print"), post(print_absences))
+        .route(&format!("{m}/absences/mine/print"), post(print_mine))
         .route(&format!("{m}/absences/{{absenceId}}"), get(get_one).patch(update))
         .route(&format!("{m}/absences/{{absenceId}}/confirm"), post(confirm))
         .route(&format!("{m}/absences/{{absenceId}}/withdraw"), post(withdraw))
@@ -479,4 +480,9 @@ async fn amend(
     .map_err(|r| map_refusal(r, &auth))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &absence_json(&row, true)))
+}
+
+async fn print_mine(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::teacher::attendance::absences::print_mine(auth, &config, &db, &services, &form).await
 }

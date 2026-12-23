@@ -159,18 +159,35 @@ pub(crate) async fn print(req: Request<'_>, auth: &Auth, services: &Services, ta
 }
 
 /// Prints a list holding every result, or the posted selection of its rows.
-pub(crate) async fn print_rows(req: Request<'_>, auth: &Auth, services: &Services, mut list: DataView, state: &ListState, kind: &'static str, title_key: &'static str, form: &Form) -> Result<Response, Problem> {
+pub(crate) async fn print_rows(req: Request<'_>, auth: &Auth, services: &Services, list: DataView, state: &ListState, kind: &'static str, title_key: &'static str, form: &Form) -> Result<Response, Problem> {
+    print_about(req, auth, services, "", list, state, (kind, title_key), form).await
+}
+
+/// [`print_rows`] of a list about one person, named under the title.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn print_about(req: Request<'_>, auth: &Auth, services: &Services, who: &str, mut list: DataView, state: &ListState, (kind, title_key): (&'static str, &'static str), form: &Form) -> Result<Response, Problem> {
     let ids = selection(form);
     if let Some(ids) = &ids {
         list.rows.retain(|r| Uuid::parse_str(&r.id).is_ok_and(|id| ids.contains(&id)));
     }
     let fmt = SchoolFormat::new(&req.actor.school, list.tr);
-    let table = printed(&list, state, &fmt, kind, title_key, Vec::new(), ids.is_some());
+    let mut table = printed(&list, state, &fmt, kind, title_key, Vec::new(), ids.is_some());
+    if !who.is_empty() {
+        table.chips.insert(0, who.to_string());
+    }
     print(req, auth, services, table).await
 }
 
 /// The state of a list with nothing to choose but its page.
 pub(crate) const PLAIN: crate::data_view::ListDef<'static> = crate::data_view::ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
+
+/// The id of a row its table does not name: its day, its start and its place among the rows sharing
+/// both, so a selection posted later finds the same row.
+pub(crate) fn dated_id(day: chrono::NaiveDate, start: Option<chrono::NaiveTime>, nth: usize) -> Uuid {
+    use chrono::{Datelike, Timelike};
+    let start = start.map_or(0, |t| t.num_seconds_from_midnight() + 1);
+    Uuid::from_u128((day.num_days_from_ce() as u128) << 64 | u128::from(start) << 16 | nth as u128)
+}
 
 /// `text`, or a dash for an empty cell.
 pub(crate) fn dash(text: String) -> String {

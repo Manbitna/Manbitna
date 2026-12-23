@@ -7,6 +7,7 @@
 // followed by their address rather than by a click in a hidden column.
 //
 // By the lead's rule (009 research R8) no `toHaveScreenshot` on app pages: they show live dates. Fictional data only.
+import { rowAction } from '../rows';
 import { test, expect, type Page } from '@playwright/test';
 import { AMINA, DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
@@ -62,7 +63,7 @@ test('the office opens a group, a teacher, a room and a pupil week from their pa
 
   // The calendar's rooms tab links each room to its week.
   await page.goto(`${CALENDAR}?tab=rooms`);
-  await page.getByTestId('room-week').first().click();
+  await rowAction(page.getByTestId('room').first(), 'الجدول');
   await expect(page).toHaveURL(/\/office\/rooms\//);
   await expectWeek(page);
 

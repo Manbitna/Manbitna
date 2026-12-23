@@ -11,6 +11,7 @@
 // By the lead's rule (009 research R8) no pixel baselines here: the pages show live dates. RTL is
 // asserted by structure (direction, language, no horizontal scroll), the rest by text and attributes.
 // Fictional data only. Without DATABASE_URL_OWNER the suite skips, unless MANBITNA_REQUIRE_DB=1.
+import { confirmRow, rowAction } from '../rows';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { AMINA, DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
@@ -75,8 +76,10 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     await fillForm(yearForm, { label, starts_on: `${Y}-09-01`, ends_on: `${Y + 1}-06-30` });
     await yearForm.getByRole('button', { name: 'إضافة' }).click();
     await expect(page.locator('.banner')).toContainText('أُضيفت السنة الدراسية');
-    const card = page.locator('[data-testid=year]', { hasText: label });
-    await expect(card).toHaveCount(1);
+    const year = page.locator('[data-testid=year]', { hasText: label });
+    // The year's row comes first and its terms follow, so the terms are found by their dates' year.
+    const own = page.locator('[data-testid=term]').filter({ hasText: new RegExp(`${Y}|${Y + 1}`) });
+    await expect(year).toHaveCount(1);
 
     const terms: [string, string, string][] = [
       ['الأول', `${Y}-09-01`, `${Y + 1}-01-14`],
@@ -84,21 +87,23 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
       ['الثالث', `${Y + 1}-04-01`, `${Y + 1}-06-30`],
     ];
     for (const [name, from, to] of terms) {
-      const termForm = card.locator('form[action$="/terms"]');
+      await rowAction(year, 'إضافة فصل');
+      const termForm = page.locator('dialog[open] form[action$="/terms"]');
       await fillForm(termForm, { label: name, starts_on: from, ends_on: to });
       await termForm.getByRole('button', { name: 'إضافة' }).click();
       await expect(page.locator('.banner')).toContainText('أُضيف الفصل');
     }
-    await expect(card.locator('[data-testid=term]')).toHaveCount(3);
+    await expect(own).toHaveCount(3);
 
     // A term that starts on the last covered day of another overlaps it: the range is half-open, so the
     // stored end is the day after the last day typed.
-    const overlap = card.locator('form[action$="/terms"]');
+    await rowAction(year, 'إضافة فصل');
+    const overlap = page.locator('dialog[open] form[action$="/terms"]');
     await fillForm(overlap, { label: 'متداخل', starts_on: `${Y + 1}-01-14`, ends_on: `${Y + 1}-01-20` });
     await overlap.getByRole('button', { name: 'إضافة' }).click();
     await expect(page.locator('.banner[data-kind=error]')).toBeVisible();
     await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('يتداخل هذا الفصل');
-    await expect(page.locator('[data-testid=year]', { hasText: label }).locator('[data-testid=term]')).toHaveCount(3);
+    await expect(own).toHaveCount(3);
 
     // --- a holiday draft: five days, the form asks for the last one
     await page.goto(`${SIDR}?tab=exceptions`);
@@ -114,20 +119,16 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     await page.locator('form[action$="/calendar/exceptions"]').getByRole('button', { name: 'حفظ كمسودة' }).click();
     await expect(page.locator('.banner')).toContainText('حُفظت مسودة');
     const row = page.locator('[data-testid=exception]', { hasText: holiday });
-    await expect(row).toHaveAttribute('data-status', 'draft');
+    await expect(row).toHaveAttribute('data-state', 'draft');
     await expect(row).toContainText('مسودة');
     // No publish button on this page: publishing is the drafts-to-publish page's.
     await expect(page.getByRole('button', { name: /نشر/ })).toHaveCount(0);
     // Discarding asks for a reason, then the draft is gone (put back).
-    await row.locator('summary').click();
-    await row.getByRole('button', { name: 'حذف المسودة' }).first().click();
-    const dialog = page.locator('dialog[open]');
-    await dialog.locator('textarea[name=reason]').fill('نفس الخطة قُدّمت مرتين');
-    await dialog.locator('[data-confirm]').click();
+    await confirmRow(row, 'حذف المسودة', 'نفس الخطة قُدّمت مرتين');
     await expect(page.locator('.banner')).toContainText('حُذفت المسودة');
     await expect(page.locator('[data-testid=exception]', { hasText: holiday })).toHaveCount(0);
     // The seeded draft holiday is untouched.
-    await expect(page.locator('[data-testid=exception][data-status=draft]').first()).toBeVisible();
+    await expect(page.locator('[data-testid=exception][data-state=draft]').first()).toBeVisible();
 
     // --- two programmes: days from the school's first teaching day (Sunday at Sidr)
     await page.goto(`${SIDR}?tab=programmes`);
@@ -143,16 +144,16 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     await progForm.getByRole('button', { name: 'إضافة' }).click();
     await expect(page.locator('.banner')).toContainText('أُضيف البرنامج');
     const arabicRow = page.locator('[data-testid=programme]', { hasText: arabic });
-    await expect(arabicRow.locator('[data-testid=programme-days]')).toContainText('السبت');
-    await expect(arabicRow.locator('[data-testid=programme-days]')).toContainText('الاثنين');
-    await expect(arabicRow.locator('[data-testid=programme-days]')).not.toContainText('الجمعة');
+    await expect(arabicRow).toContainText('السبت');
+    await expect(arabicRow).toContainText('الاثنين');
+    await expect(arabicRow).not.toContainText('الجمعة');
 
     const fullTime = `كاملة ${stamp}`;
     await page.locator('.band-actions a[href="#new-programme"]').click();
     await page.locator('form[action$="/office/programmes"]').locator('[id$="_name"]').fill(fullTime);
     await page.locator('form[action$="/office/programmes"]').getByRole('button', { name: 'إضافة' }).click();
     const fullRow = page.locator('[data-testid=programme]', { hasText: fullTime });
-    const fullDays = fullRow.locator('[data-testid=programme-days]');
+    const fullDays = fullRow;
     // The default: every day except the weekend, so no Friday and no Saturday, and the school's usual days.
     await expect(fullDays).toContainText('الأحد');
     await expect(fullDays).not.toContainText('الجمعة');
@@ -187,19 +188,19 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     await page.goto(`${SIDR}?tab=rooms`);
     for (const name of names) {
       const r = page.locator('[data-testid=room][data-state=active]', { hasText: name });
-      await r.locator('summary').click();
-      await r.locator('form[action$="/archive"]').getByRole('button', { name: 'أرشفة' }).click();
+      await confirmRow(r, 'أرشفة');
       await expect(page.locator('.banner')).toContainText('أُرشفت القاعة');
     }
     await expect(page.locator('[data-testid=room][data-state=archived]', { hasText: names[0] })).toContainText('مؤرشفة');
     await page.goto(`${SIDR}?tab=programmes`);
     for (const name of [arabic, fullTime]) {
-      const p = page.locator('[data-testid=programme][data-enabled=true]', { hasText: name });
-      await p.locator('summary').click();
-      await p.locator('input[name$="_enabled"]').uncheck();
-      await p.getByRole('button', { name: 'حفظ' }).click();
+      const p = page.locator('[data-testid=programme][data-state=enabled]', { hasText: name });
+      await rowAction(p, 'تعديل');
+      const sheet = page.locator('dialog[open]');
+      await sheet.locator('input[name$="_enabled"]').uncheck();
+      await sheet.getByRole('button', { name: 'حفظ' }).click();
       await expect(page.locator('.banner')).toContainText('حُفظ البرنامج');
-      await expect(page.locator('[data-testid=programme]', { hasText: name })).toHaveAttribute('data-enabled', 'false');
+      await expect(page.locator('[data-testid=programme]', { hasText: name })).toHaveAttribute('data-state', 'disabled');
     }
   });
 });
@@ -210,7 +211,7 @@ test('V23 the two schools: Sidr starts its week on Sunday, Nour on Monday, in it
   await expect(page.locator('form[action$="/office/programmes"] .check-label').first()).toHaveText('الأحد');
   // Sidr writes Western digits.
   await page.goto(SIDR);
-  await expect(page.locator('[data-testid=year]').first().locator('.sched-range').first()).toContainText(/[0-9]/);
+  await expect(page.locator('[data-testid=year]').first()).toContainText(/[0-9]/);
 
   const nour = await browser.newContext({ baseURL });
   await nour.addCookies(await sessionCookies(browser, baseURL!, NOUR_DIRECTOR));
@@ -219,7 +220,7 @@ test('V23 the two schools: Sidr starts its week on Sunday, Nour on Monday, in it
   await expect(other.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(other.locator('form[action$="/office/programmes"] .check-label').first()).toHaveText('الاثنين');
   await other.goto('/s/nour/director/office/calendar');
-  await expect(other.locator('[data-testid=year]').first().locator('.sched-range').first()).toContainText(/[٠-٩]/);
+  await expect(other.locator('[data-testid=year]').first()).toContainText(/[٠-٩]/);
   // Nour sees none of Sidr's programmes, rooms or holidays.
   await other.goto('/s/nour/director/office/calendar?tab=rooms');
   await expect(other.locator('[data-testid=room]', { hasText: 'غرفة ١' })).toHaveCount(0);

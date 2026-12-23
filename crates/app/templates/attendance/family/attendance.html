@@ -1,24 +1,10 @@
 {% extends "layouts/app.html" %}
 {# Guardian child attendance tab & student own attendance (feature 004 US5 T128; FR-022). #}
 {% import "components/navigation.html" as nav %}
-{% import "components/feedback.html" as fb %}
-{% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name, true) }}
 
-{% if entries.is_empty() %}
-{{ fb::empty(tr.t("family-attendance-empty"), "", "", "", "clipboard-check") }}
-{% else %}
-<div class="table-responsive-wrap" data-testid="family-attendance-list">
-<table class="table table-responsive" data-record-layout="state" role="table">
-  <caption class="visually-hidden">{{ title }}</caption>
-  <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-session") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th></tr></thead><tbody role="rowgroup">
-  {% for e in entries %}
-  <tr role="row" data-testid="family-attendance-row">
-    <td role="cell"><strong><bdi>{{ e.group_label }}</bdi></strong><span class="cell-sub"><bdi>{{ e.date_label }}</bdi>{% if !e.time_label.is_empty() %} · <bdi dir="ltr">{{ e.time_label }}</bdi>{% endif %}</span>{% if e.corrected %}<span class="cell-sub" data-testid="corrected-flag">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
-    <td role="cell"><span data-testid="family-mark-chip">{{ content::status(e.mark, e.mark_label) }}</span></td>
-  </tr>
-  {% endfor %}
-</tbody></table></div>
-{% endif %}
+<div data-testid="family-attendance-list">{{ dv::data_view(list) }}</div>
 {% endblock %}

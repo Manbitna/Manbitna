@@ -364,6 +364,11 @@ impl DataView {
         columns.len() + usize::from(!self.print.is_empty()) + usize::from(self.has_actions(rows))
     }
 
+    /// The state the bar has no field for (the period of a page): it goes along with a new filter.
+    pub fn kept(&self) -> Vec<&(String, String)> {
+        self.state.iter().filter(|(k, _)| !matches!(k.as_str(), "view" | "sort" | "q") && !self.filters.iter().any(|f| f.name == *k)).collect()
+    }
+
     pub fn no_rows(&self) -> bool {
         self.rows.is_empty() && self.more.iter().all(|p| p.rows.is_empty())
     }

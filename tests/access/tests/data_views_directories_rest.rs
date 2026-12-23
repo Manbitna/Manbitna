@@ -209,7 +209,7 @@ async fn a_teacher_lists_prints_and_writes_about_their_own_classes_only() {
         .query_one(
             "SELECT a.group_id FROM teaching_assignments a JOIN staff s ON s.school_id = a.school_id AND s.id = a.staff_id
                JOIN memberships m ON m.school_id = s.school_id AND m.person_id = s.person_id
-              WHERE m.id = $1 AND a.starts_on <= current_date AND (a.ends_on IS NULL OR a.ends_on >= current_date) ORDER BY a.group_id LIMIT 1",
+              WHERE m.id = $1 AND a.starts_on <= (now() AT TIME ZONE 'Africa/Algiers')::date AND (a.ends_on IS NULL OR a.ends_on >= current_date) ORDER BY a.group_id LIMIT 1",
             &[&Who::Amina.membership()],
         )
         .await

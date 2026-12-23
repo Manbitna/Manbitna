@@ -42,6 +42,8 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/contact-attempts/{{attemptId}}/outcome"), post(record_contact_outcome))
         .route(&format!("{m}/children/{{studentId}}/attendance"), get(get_child_attendance))
         .route(&format!("{m}/me/attendance"), get(get_my_attendance))
+        .route(&format!("{m}/me/attendance/print"), post(print_my_attendance))
+        .route(&format!("{m}/children/{{studentId}}/attendance/print"), post(print_child_attendance))
 }
 
 fn coordinator_json(c: &Coordinator) -> Value {
@@ -623,4 +625,15 @@ async fn record_contact_outcome(
         .map_err(|r| map_contact_refusal(r, &auth))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &attempt_json(&updated)))
+}
+
+async fn print_my_attendance(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::family::attendance::print_attendance(auth, &config, &db, &services, None, &form).await
+}
+
+async fn print_child_attendance(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let child = parse_uuid(&params, "studentId", &auth)?;
+    crate::web::family::attendance::print_attendance(auth, &config, &db, &services, Some(child), &form).await
 }

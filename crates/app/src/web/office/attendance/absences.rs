@@ -39,7 +39,7 @@ use crate::web::{render, see_other};
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/absences", get(list_dispatch))
-        .route("/s/{slug}/{role}/absences/print", post(absences_print))
+        .route("/s/{slug}/{role}/absences/print", post(print_dispatch))
         .route("/s/{slug}/{role}/cover/absences/print", post(absences_print))
         .route("/s/{slug}/{role}/absences/new", get(new_form_dispatch).post(create_dispatch))
         .route("/s/{slug}/{role}/absences/{absenceId}", get(detail_dispatch).post(edit_dispatch))
@@ -893,5 +893,15 @@ async fn amend(
             };
             render_detail(&req, &auth, &row, today, None, Some(msg), StatusCode::UNPROCESSABLE_ENTITY, &headers, &[]).await
         }
+    }
+}
+
+/// A teacher prints their own absences, the office the school's.
+async fn print_dispatch(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(params): Path<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
+    let form = Form::parse(&body);
+    if params.get("role").is_some_and(|r| r == "teacher") {
+        crate::web::teacher::attendance::absences::print_mine(auth, &config, &db, &services, &form).await
+    } else {
+        print_list(auth, &config, &db, &services, &form).await
     }
 }

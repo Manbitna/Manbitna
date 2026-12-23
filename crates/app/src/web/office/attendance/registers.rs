@@ -140,6 +140,8 @@ struct OfficeRegisterPage {
     /// `cancelled`, `writable`, `review`, `submitted` or `readonly` (screens.md view 10).
     state: &'static str,
     cancel_text: String,
+    /// What a published change replaced: the usual room, hour or teacher.
+    changed: String,
     is_submitted: bool,
     session_id: Uuid,
     revision: i32,
@@ -212,6 +214,8 @@ struct SessionStatePage {
     cancelled: bool,
     notice: Option<(&'static str, String)>,
     cancel_text: String,
+    /// What a published change replaced: the usual room, hour or teacher.
+    changed: String,
     teacher_name: String,
     room_name: String,
     scan_note: String,
@@ -238,6 +242,7 @@ pub(crate) async fn render_unavailable(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let slug = &req.actor.school.slug;
     let root = school_path(slug, format_args!("/{}", req.actor.role.as_str()));
+    let changed = if cancelled { String::new() } else { crate::schedule::row(&v, tr, &fmt, "").notes.join(" · ") };
     let title = tr.t_args("session-title", &i18n::Args::new().str("group", v.group_label.clone()));
     let time_range = fmt.digits(&format!("{}\u{2013}{}", v.start.format("%H:%M"), v.end.format("%H:%M")));
     let sub = format!("{}\u{3000}\u{2022}\u{3000}\u{2066}{time_range}\u{2069}", fmt.date(v.date));
@@ -283,6 +288,7 @@ pub(crate) async fn render_unavailable(
         cancelled,
         notice,
         cancel_text,
+        changed,
         teacher_name: v.teacher_name.unwrap_or_else(|| tr.t("session-no-teacher")),
         room_name: v.room_name.unwrap_or_else(|| tr.t("session-no-room")),
         scan_note,
@@ -506,6 +512,8 @@ pub(crate) async fn render_register_page(
     let slug = &req.actor.school.slug;
     let root = school_path(slug, format_args!("/{}", req.actor.role.as_str()));
     let scope_lbl = tr.t(if view.scope == Scope::Day { "register-scope-day" } else { "register-scope-session" });
+    let dated = db::timetable::reads::office_session(&req.tx, session_id).await.map_err(|e| auth.internal(e))?.filter(|v| v.status != "cancelled");
+    let changed = dated.map(|v| crate::schedule::row(&v, tr, &fmt, "").notes.join(" · ")).unwrap_or_default();
     let title = tr.t_args("session-title", &i18n::Args::new().str("group", view.session.group_label.clone()));
     let time_range = fmt.digits(&format!("{}\u{2013}{}", view.session.start_time.format("%H:%M"), view.session.end_time.format("%H:%M")));
     let date_label = fmt.date(view.session.session_date);
@@ -654,6 +662,7 @@ pub(crate) async fn render_register_page(
         counts,
         state,
         cancel_text,
+        changed,
         is_submitted,
         session_id,
         revision: view.revision,

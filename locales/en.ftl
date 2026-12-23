@@ -2043,6 +2043,9 @@ attendance-settings-error-check-in-lead = The lead time is 0 to 60 minutes.
 attendance-settings-error-excuse-roles = Only the administrator and the teacher can be allowed to convert an absence to excused.
 
 ## Feature 004 US1: absences and attendance settings
+absence-view-upcoming = Upcoming
+register-view-todo = To do
+register-view-sent = Sent
 absence-my-title = My absences
 absence-office-title = Teacher absences
 absence-new-title = Report an absence

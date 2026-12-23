@@ -2104,6 +2104,9 @@ attendance-settings-error-check-in-lead = المهلة بين 0 و60 دقيقة.
 attendance-settings-error-excuse-roles = يمكن أن يكون الإداري والمعلّم فقط ممن يحوّلون الغياب إلى غياب بعذر.
 
 ## Feature 004 US1: absences and attendance settings
+absence-view-upcoming = القادمة
+register-view-todo = للإنجاز
+register-view-sent = المرسلة
 absence-my-title = غياباتي
 absence-office-title = غيابات المعلّمين
 absence-new-title = الإبلاغ عن غياب

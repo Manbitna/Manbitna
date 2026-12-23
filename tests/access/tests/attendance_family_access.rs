@@ -78,7 +78,7 @@ async fn attendance_family_access_enforces_links_released_only_and_student_self(
     assert!(fj["entries"][0].get("reason").is_none());
     assert!(fj["entries"][0].get("teacher").is_none());
     let family = site.web(Who::Fatima, Method::GET, &format!("/s/sidr/guardian/child/{}/attendance", st::STUDENT_AMINE), None).await;
-    assert!(family.body.contains("data-record-layout=\"state\""));
+    assert!(family.body.contains("data-testid=\"data-view\""));
     assert!(family.body.contains("data-kind=\"absent\""));
     assert!(!family.body.contains("register-submitter"));
 

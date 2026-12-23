@@ -233,8 +233,8 @@ test('a teacher reads only their own record and number; a colleague, the directo
   await expect(page.locator('[data-testid=staff-facts]')).toContainText('معلّمة العربية');
   // Her own number is hers to see; her weekly availability is listed; no form is on the page.
   await expect(page.locator('[data-testid=staff-phone-number]')).toHaveText('0555 01 00 01');
-  await expect(page.locator('[data-testid=staff-availability]')).toContainText('الأحد');
-  await expect(page.locator('[data-testid=staff-facts] form, [data-testid=staff-availability] form, [data-testid=staff-phone] form')).toHaveCount(0);
+  await expect(page.getByTestId('window').first()).toContainText('الأحد');
+  await expect(page.locator('[data-testid=staff-facts] form, [data-testid=staff-phone] form')).toHaveCount(0);
   await noHorizontalScroll(page);
 
   // The directory and a colleague's record are the 403 page, for the teacher's own context.

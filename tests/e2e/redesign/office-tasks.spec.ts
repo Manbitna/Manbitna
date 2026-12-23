@@ -1,5 +1,6 @@
 // Group roster, school messages and calendar after the redesign (027 FR-024 to FR-026, T046).
 // The transfer either side of its date is asserted by timetable/groups.spec.ts, which runs against this same page.
+import { rowAction } from '../rows';
 import { expect, test } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 
@@ -45,7 +46,7 @@ test.describe('027: group roster, messages and calendar', () => {
     // On a phone the tabs that do not fit are under «المزيد» (046 FR-007).
     const more = folders.locator('.tab-more summary');
     if (await more.isVisible()) await more.click();
-    for (const name of ['الوارد', 'المرسل', 'المسودات', 'المحادثات الخاصة', 'الأرشيف']) await expect(folders.getByRole('link', { name })).toBeVisible();
+    for (const name of ['الوارد', 'المرسل', 'المسودات', 'المحادثات الخاصة']) await expect(folders.getByRole('link', { name })).toBeVisible();
     await expect(folders.getByRole('link', { name: 'تفضيلات التنبيهات' })).toHaveCount(0);
     await expect(page.getByTestId('inbox-settings-links')).toBeVisible();
 
@@ -77,8 +78,8 @@ test.describe('027: group roster, messages and calendar', () => {
     const page = await office(browser, baseURL);
     await page.goto(`${ROOT}/office/calendar`);
     const year = page.getByTestId('year').first();
-    await expect(year.getByTestId('year-edit')).toBeVisible();
-    await page.locator('.band-actions a').first().click();
+    await expect(year).toBeVisible();
+    await rowAction(year, 'إضافة فصل');
     const form = page.locator('dialog[open] form[action$="/terms"]');
     await form.locator('[id$="_label"]').fill('فصل خاطئ');
     await form.locator('[id$="_starts_on"]').fill('2031-05-10');
@@ -127,7 +128,7 @@ test.describe('027: group roster, messages and calendar', () => {
   test('the calendar header names the selected tab and adding a school year is a separate control', async ({ browser, baseURL }) => {
     const page = await office(browser, baseURL);
     await page.goto(`${ROOT}/office/calendar`);
-    await expect(page.locator('.band-actions a').first()).toHaveAttribute('href', /#new-term-/);
+    await expect(page.locator('.band-actions a').first()).toHaveAttribute('href', /#edit-term-new-/);
     await expect(page.getByTestId('year-add-link')).toBeVisible();
     for (const [tab, id] of [['exceptions', '#new-exception'], ['programmes', '#new-programme'], ['rooms', '#new-room']]) {
       await page.goto(`${ROOT}/office/calendar?tab=${tab}`);

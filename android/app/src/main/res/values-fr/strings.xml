@@ -1798,6 +1798,9 @@
     <string name="attendance_settings_check_in_lead">Minutes avant le début où le scan est accepté</string>
     <string name="attendance_settings_error_check_in_lead">Le délai va de 0 à 60 minutes.</string>
     <string name="attendance_settings_error_excuse_roles">Seuls l\'administrateur et l\'enseignant peuvent être autorisés à convertir une absence en absence excusée.</string>
+    <string name="absence_view_upcoming">À venir</string>
+    <string name="register_view_todo">À faire</string>
+    <string name="register_view_sent">Envoyés</string>
     <string name="absence_my_title">Mes absences</string>
     <string name="absence_office_title">Absences des enseignants</string>
     <string name="absence_new_title">Signaler une absence</string>

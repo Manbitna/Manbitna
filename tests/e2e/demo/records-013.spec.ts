@@ -200,7 +200,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await switchRole(page, 'teacher', 'ar');
   await page.goto(`${base}/teacher/absences`);
   await paired(page);
-  await page.getByTestId('my-absence-row').first().locator('a').click();
+  await page.getByTestId('my-absence-row').first().locator('a.dv-id').click();
   await paired(page);
   // The demo teacher opens only their own sessions, and which submitted register comes first changes with
   // the day the demo is built: take the first one that is this teacher's.

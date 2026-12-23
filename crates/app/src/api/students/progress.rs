@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use axum::extract::{Path, Query};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 
 use crate::Config;
@@ -22,6 +22,8 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(base, get(report))
         .route(&format!("{base}/absences"), get(absences))
+        .route(&format!("{base}/absences/print"), post(print_absences))
+        .route(&format!("{base}/lessons/print"), post(print_lessons))
         .route(&format!("{base}/memorization"), get(memorization))
         .route(&format!("{base}/repetition"), get(repetition))
         .route(&format!("{base}/print"), get(print))
@@ -53,4 +55,16 @@ async fn repetition(auth: Auth, Extension(db): Extension<Db>, Path(params): Para
 async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(params): Params, Query(query): Asked) -> Result<Response, Problem> {
     let student = student_id_of(&auth, &params)?;
     progress::print_document(auth, db, services, student, query).await
+}
+
+async fn print_absences(auth: Auth, Path(params): Params, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let student = student_id_of(&auth, &params)?;
+    progress::print_absences(auth, &db, &services, student, &form).await
+}
+
+async fn print_lessons(auth: Auth, Path(params): Params, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let student = student_id_of(&auth, &params)?;
+    progress::print_lessons(auth, &db, &services, student, &form).await
 }

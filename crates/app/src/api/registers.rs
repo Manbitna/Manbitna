@@ -41,6 +41,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/registers/mine"), get(list_mine))
         .route(&format!("{m}/registers/outstanding"), get(list_outstanding))
         .route(&format!("{m}/registers/outstanding/print"), post(print_outstanding))
+        .route(&format!("{m}/registers/mine/print"), post(print_mine))
         .route(&format!("{m}/registers/outstanding/remind"), post(remind_outstanding))
         .route(&format!("{m}/registers/awaiting-release"), get(list_awaiting_release))
         .route(&format!("{m}/registers/awaiting-release/view"), get(view_awaiting_release))
@@ -707,4 +708,9 @@ async fn list_awaiting_release(
     let mut body = Value::Array(items.iter().map(awaiting_item_json).collect());
     fill_extra_sessions(&req.tx, translator_for_actor(&req.actor), &mut body).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
+}
+
+async fn print_mine(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::teacher::attendance::registers::print_registers(auth, &config, &db, &services, &form).await
 }

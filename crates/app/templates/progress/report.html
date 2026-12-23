@@ -5,9 +5,9 @@
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
 {% import "components/date.html" as dates %}
-{% block page_head %}<link rel="stylesheet" href="/css/progress.css"><link rel="stylesheet" href="/css/progress-art.css">{% if can_record %}<script src="/js/date-picker.js" defer></script>{% endif %}{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css"><link rel="stylesheet" href="/css/progress-art.css"><script src="/js/data-view.js" defer></script>{% if can_record %}<script src="/js/date-picker.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 <div class="progress-page stack">
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
@@ -114,11 +114,7 @@
 <section class="progress-card stack" aria-labelledby="lessons-h">
   <h2 class="t-heading" id="lessons-h">{{ tr.t("progress-lessons") }}</h2>
   {% if can_record %}<div>{{ fb::dialog_open("add-lesson", tr.t("progress-add"), "primary") }}</div>{% endif %}
-  {% if rows.is_empty() %}
-    {{ fb::empty(tr.t("progress-empty")) }}
-  {% else %}
-    {{ content::table(tr.t("progress-lessons"), columns, rows, "", true) }}
-  {% endif %}
+  {{ dv::data_view(list) }}
 </section>
 {% if can_record %}
 {% call fb::sheet("add-lesson", tr.t("progress-add"), tr.t("action-close"), "action", open, page_href) %}

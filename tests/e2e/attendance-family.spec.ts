@@ -22,7 +22,7 @@ test.describe('004 US5: family visibility and release queue', () => {
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
       if (await page.getByTestId('family-attendance-list').count()) {
-        await expect(page.getByTestId('family-attendance-list').locator('table')).toHaveAttribute('data-record-layout', 'state');
+        await expect(page.getByTestId('family-attendance-list').getByTestId('data-view')).toBeVisible();
       }
       await ctx.close();
     }

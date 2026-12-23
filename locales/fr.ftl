@@ -2041,6 +2041,9 @@ attendance-settings-error-check-in-lead = Le délai va de 0 à 60 minutes.
 attendance-settings-error-excuse-roles = Seuls l'administrateur et l'enseignant peuvent être autorisés à convertir une absence en absence excusée.
 
 ## Feature 004 US1: absences and attendance settings
+absence-view-upcoming = À venir
+register-view-todo = À faire
+register-view-sent = Envoyés
 absence-my-title = Mes absences
 absence-office-title = Absences des enseignants
 absence-new-title = Signaler une absence

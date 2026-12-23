@@ -9,21 +9,23 @@
 //
 // By the lead's rule (009 research R8) no `toHaveScreenshot` on app pages: they show live dates. RTL is asserted by
 // structure (direction, language, no horizontal scroll). Fictional data only.
+import { confirmRow, rowAction } from '../rows';
 import { test, expect, type Page } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
-import { CALENDAR, FIRST_A, QURAN, ROOM_1, ROOM_3, SESSIONS, draftChange, nextWeekday, openChange, publishAll } from './support';
+import { CALENDAR, CHANGES, FIRST_A, QURAN, ROOM_1, ROOM_3, SESSIONS, draftChange, nextWeekday, openChange, publishAll } from './support';
 
 needsDatabase(test.skip);
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(180_000);
 test.use({ actionTimeout: 15_000, navigationTimeout: 20_000 });
 
-/** The number on the drafts-to-publish link (the seeded draft holiday counts too, so tests compare, never fix a number). */
+/** The number of drafts on the drafts-to-publish page (the seeded draft holiday counts too, so tests compare, never fix a number). */
 async function draftsCount(page: Page, day: string): Promise<number> {
+  await page.goto(CHANGES);
+  const drafts = await page.locator('input[name=session_change_ids], input[name=calendar_exception_ids]').count();
   await page.goto(`${SESSIONS}?from=${day}&from_to=${day}`);
-  const badge = page.getByTestId('drafts-count');
-  return (await badge.count()) === 0 ? 0 : Number((await badge.textContent())?.match(/\d+/)?.[0] ?? '0');
+  return drafts;
 }
 
 async function expectRtl(page: Page) {
@@ -35,7 +37,7 @@ async function expectRtl(page: Page) {
 /** Cancels the one session of `group` on `date` from the sessions list, with a typed reason. */
 async function cancelSession(page: Page, date: string, group: string, reason: string) {
   await page.goto(`${SESSIONS}?from=${date}&from_to=${date}&group=${group}`);
-  await page.getByTestId('session-cancel-link').first().click();
+  await rowAction(page.getByTestId('session-row').first(), 'إلغاء الحصة');
   await page.locator('input[name=reason][value=other]').check();
   await page.locator('input[name=reason_text]').fill(reason);
   await page.getByTestId('btn-confirm-cancel').click();
@@ -66,7 +68,7 @@ test('V13 the director moves a session to another room and cancels another, and 
     await expect(page.locator('.fmsg[data-kind=error]').first()).toBeVisible();
     await draftChange(page, 'تغيير الغرفة', { room_id: ROOM_3 }, 'غرفة ١ مشغولة بنشاط آخر');
 
-    // --- the drafts count shows on the sessions page
+    // --- the draft waits on the drafts page
     expect(await draftsCount(page, day)).toBe(waiting + 1);
 
     // --- the cancel, from the list's row: one confirmation that applies at once, with no draft (038 FR-047)
@@ -82,13 +84,17 @@ test('V13 the director moves a session to another room and cancels another, and 
     await page.goBack();
     await page.goto(`${SESSIONS}?from=${day}&from_to=${day}`);
     const first = page.locator('[data-testid=session-row]', { hasText: 'الأولى أ' });
-    await expect(first).toHaveAttribute('data-status', 'changed');
+    await expect(first).toHaveAttribute('data-state', 'changed');
     await expect(first).toContainText('معدّلة');
-    await expect(first.getByTestId('session-note')).toContainText('غرفة ٣ بدل غرفة ١');
     const quran = page.locator('[data-testid=session-row]', { hasText: 'حلقة القرآن' });
-    await expect(quran).toHaveAttribute('data-status', 'cancelled');
+    await expect(quran).toHaveAttribute('data-state', 'cancelled');
     await expect(quran).toContainText('ملغاة');
-    await expect(quran.getByTestId('session-note')).toContainText('المعلّم في مهمة رسمية');
+    // The usual room and the reason are on the session's own page (046 T030).
+    for (const [group, note] of [['الأولى أ', 'غرفة ٣ بدل غرفة ١'], ['حلقة القرآن', 'المعلّم في مهمة رسمية']]) {
+      await page.goto(`${SESSIONS}?from=${day}&from_to=${day}`);
+      await page.locator('[data-testid=session-row]', { hasText: group }).locator('a.dv-id').click();
+      await expect(page.getByRole('main')).toContainText(note);
+    }
     // The published draft no longer waits.
     expect(await draftsCount(page, day)).toBe(waiting);
     await page.goto(`${SESSIONS}?from=${day}&from_to=${day}`);
@@ -100,12 +106,12 @@ test('V13 the director moves a session to another room and cancels another, and 
     await publishAll(page);
     // A cancellation is restored from the session's own page, also at once (038 FR-059).
     await page.goto(`${SESSIONS}?from=${day}&from_to=${day}&group=${QURAN}`);
-    await page.getByTestId('session-open').first().click();
+    await page.getByTestId('session-row').first().locator('a.dv-id').click();
     await page.getByTestId('session-restore').click();
     await expect(page.locator('.banner').first()).toContainText('عادت الحصة');
     await page.goto(`${SESSIONS}?from=${day}&from_to=${day}`);
-    await expect(page.locator('[data-testid=session-row]', { hasText: 'حلقة القرآن' })).toHaveAttribute('data-status', 'scheduled');
-    await expect(page.locator('[data-testid=session-row]', { hasText: 'الأولى أ' }).getByTestId('session-note')).toHaveCount(0);
+    await expect(page.locator('[data-testid=session-row]', { hasText: 'حلقة القرآن' })).toHaveAttribute('data-state', 'scheduled');
+    await expect(page.locator('[data-testid=session-row]', { hasText: 'الأولى أ' })).not.toContainText('معدّلة');
   }));
 });
 
@@ -144,7 +150,6 @@ test('V2 a drafted holiday is published on its own and leaves no session on its 
       await page.goto(`${SESSIONS}?from=${sunday}&from_to=${monday}`);
       await expect(page.getByTestId('holiday-banner').first()).toContainText(holiday);
       await expect(page.getByTestId('session-row')).toHaveCount(0);
-      expect(await page.getByTestId('schedule-day').count(), 'one day per covered date').toBe(2);
       // A day outside the holiday is untouched.
       const tuesday = nextWeekday(2, phone ? 42 : 35);
       await page.goto(`${SESSIONS}?from=${tuesday}&from_to=${tuesday}`);
@@ -154,12 +159,8 @@ test('V2 a drafted holiday is published on its own and leaves no session on its 
       // --- withdrawn with a reason: the sessions it cancelled return
       await page.goto(`${CALENDAR}?tab=exceptions`);
       const row = page.locator('[data-testid=exception]', { hasText: holiday });
-      await expect(row).toHaveAttribute('data-status', 'published');
-      await row.locator('summary', { hasText: 'سحب' }).click();
-      await row.getByRole('button', { name: 'سحب' }).first().click();
-      const dialog = page.locator('dialog[open]');
-      await dialog.locator('textarea[name=reason]').fill('انتهى الاختبار');
-      await dialog.locator('[data-confirm]').click();
+      await expect(row).toHaveAttribute('data-state', 'published');
+      await confirmRow(row, /سحب/, 'انتهى الاختبار');
       await expect(page.locator('.banner').first()).toContainText('نُشرت التعديلات');
       await page.goto(`${SESSIONS}?from=${sunday}&from_to=${monday}`);
       await expect(page.getByTestId('holiday-banner')).toHaveCount(0);

@@ -34,9 +34,9 @@ test.describe('027: session links from the office pages', () => {
     await collect('group week', '[data-testid=session-row] a[href*="/register"]');
 
     await page.goto(`${ROOT}/office/today`);
-    await collect('today', '[data-testid=session-open]');
+    await collect('today', '[data-testid=session-row] a.dv-id');
     await page.goto(`${ROOT}/office/sessions`);
-    await collect('search', '[data-testid=session-open]');
+    await collect('search', '[data-testid=session-row] a.dv-id');
     await page.goto(`${ROOT}/office/sessions/week`);
     await collect('sessions week', '.wg-wrap a[href*="/sessions/"]');
     await page.goto(`${ROOT}/registers/outstanding?view=week`);

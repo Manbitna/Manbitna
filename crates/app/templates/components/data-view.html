@@ -18,6 +18,7 @@
   <form class="dv-bar" method="get" action="{{ v.action }}" role="search" hx-get="{{ v.action }}" hx-target="#dv-{{ v.id }}" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="submit, input delay:250ms from:#dv-q-{{ v.id }}">
     {% if !v.view.is_empty() %}<input type="hidden" name="view" value="{{ v.view }}">{% endif %}
     {% if !v.sort.is_empty() %}<input type="hidden" name="sort" value="{{ v.sort }}">{% endif %}
+    {% for p in v.kept() %}<input type="hidden" name="{{ p.0 }}" value="{{ p.1 }}">{% endfor %}
     {% if let Some(s) = v.search %}
     <div class="dv-search">
       <svg class="icon icon-md" aria-hidden="true"><use href="#i-search"/></svg>
@@ -106,7 +107,7 @@
     </colgroup>
     <thead role="rowgroup">
       <tr role="row">
-        {% if !v.print.is_empty() %}<th role="columnheader" class="dv-ckc"><label class="dv-ck">{% if first %}<input type="checkbox" data-page aria-label="{{ v.tr.t("dv-select-loaded") }}">{% endif %}</label></th>{% endif %}
+        {% if !v.print.is_empty() %}<th role="columnheader" class="dv-ckc"><label class="dv-ck">{% if first %}<input type="checkbox" data-page aria-label="{{ v.tr.t("dv-select-loaded") }}">{% else %}<span class="visually-hidden">{{ v.tr.t("dv-select") }}</span>{% endif %}</label></th>{% endif %}
         {% for c in columns.iter() %}<th role="columnheader" scope="col" class="{% if c.column.numeric %}is-num {% endif %}{% if c.optional %}c-opt{% endif %}"{% if !c.column.sort.is_empty() %} aria-sort="{{ c.column.sort }}"{% endif %}>
           {% if !c.column.href.is_empty() %}<a class="dv-sort" href="{{ c.column.href }}"><span>{{ c.column.label }}</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if c.column.sort == "ascending" %}arrow-up{% else if c.column.sort == "descending" %}arrow-down{% else %}arrow-up-down{% endif %}"/></svg></a>{% else %}{{ c.column.label }}{% endif %}
         </th>{% endfor %}

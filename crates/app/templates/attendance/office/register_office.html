@@ -28,6 +28,7 @@
     <div><dt>{{ tr.t("ui-col-time") }}</dt><dd><bdi dir="ltr" data-testid="register-session-time">{{ time_label }}</bdi></dd></div>
     <div data-testid="register-teacher"><dt>{{ tr.t("records-teacher") }}</dt><dd>{% if let Some(href) = teacher_href %}<a class="link" href="{{ href }}"><bdi>{{ teacher_name }}</bdi></a>{% else %}<bdi>{{ teacher_name }}</bdi>{% endif %}</dd></div>
     <div><dt>{{ tr.t("records-room") }}</dt><dd><bdi>{{ room_name }}</bdi></dd></div>
+    {% if !changed.is_empty() %}<div data-testid="session-changed"><dt>{{ tr.t("schedule-chip-changed") }}</dt><dd><bdi>{{ changed }}</bdi></dd></div>{% endif %}
     <div><dt>{{ tr.t("records-pupils") }}</dt><dd><bdi>{{ pupil_count }}</bdi></dd></div>
     <div data-testid="register-scope-chip"><dt>{{ tr.t("records-scope") }}</dt><dd>{{ scope_label }}</dd></div>
     {% if is_submitted %}<div data-testid="register-submitter"><dt>{{ tr.t("records-sent-by") }}</dt><dd><bdi>{{ submitted_by }}</bdi> · <bdi>{{ submitted_at }}</bdi></dd></div>{% endif %}

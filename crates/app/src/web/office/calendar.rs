@@ -65,7 +65,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{office}/rooms"), post(create_room))
         .route(&format!("{office}/rooms/{{id}}"), get(crate::web::subject_week::room_week).post(update_room))
         .route(&format!("{office}/rooms/{{id}}/archive"), post(archive_room))
-        .route(&format!("{cal}/{{tab}}/print"), post(print))
+        .route(&format!("{cal}/print/{{tab}}"), post(print))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -327,7 +327,7 @@ async fn tabbed(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState, 
         _ => "sched-empty-years",
     });
     let mut list = listing::empty_list(tr, "calendar", tr.t(kind_of(view.tab).1), base.clone(), state, empty);
-    list.print = format!("{cal}/{}/print", view.tab);
+    list.print = format!("{cal}/print/{}", view.tab);
     let tx = &req.tx;
     let today = db::calendar::today(req).await.map_err(internal)?;
     let state_of = |from: chrono::NaiveDate, to: chrono::NaiveDate| if today < from { "upcoming" } else if today >= to { "past" } else { "current" };

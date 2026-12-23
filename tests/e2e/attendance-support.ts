@@ -134,7 +134,7 @@ export async function withTeacherRegister(
           if (!view.can.write || !unmarkedIds.length) continue;
           const href = `/s/${school}/teacher/sessions/${item.session.id}/register`;
           await page.goto(`/s/${school}/teacher/registers`);
-          await expect(page.getByTestId('my-registers-list')).toHaveAttribute('data-record-layout', 'state');
+          await expect(page.getByTestId('my-registers-list').getByTestId('data-view')).toBeVisible();
           await page.locator(`[data-testid="my-register-row"] a[href="${href}"]`).click();
           await run({ href, unmarkedIds, dir: school === 'nour' ? 'ltr' : 'rtl', teacherEmail: email });
           return;

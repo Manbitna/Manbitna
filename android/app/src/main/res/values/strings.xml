@@ -1800,6 +1800,9 @@
     <string name="attendance_settings_check_in_lead">Minutes before the start when a scan is accepted</string>
     <string name="attendance_settings_error_check_in_lead">The lead time is 0 to 60 minutes.</string>
     <string name="attendance_settings_error_excuse_roles">Only the administrator and the teacher can be allowed to convert an absence to excused.</string>
+    <string name="absence_view_upcoming">Upcoming</string>
+    <string name="register_view_todo">To do</string>
+    <string name="register_view_sent">Sent</string>
     <string name="absence_my_title">My absences</string>
     <string name="absence_office_title">Teacher absences</string>
     <string name="absence_new_title">Report an absence</string>
