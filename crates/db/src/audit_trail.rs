@@ -131,6 +131,8 @@ pub struct AuditQuery {
     pub from: Option<NaiveDate>,
     /// Inclusive, in the school's time zone.
     pub to: Option<NaiveDate>,
+    /// Only these events: a selection to print (046).
+    pub ids: Option<Vec<Uuid>>,
     pub limit: i64,
     pub offset: i64,
 }
@@ -157,15 +159,8 @@ pub struct AuditRow {
     pub subject_name_latin: Option<String>,
 }
 
-/// The events matching `query`, newest first. Request context only.
-pub async fn list(tx: &impl GenericClient, timezone: &str, query: &AuditQuery) -> Result<Vec<AuditRow>> {
-    let action = query.action.as_deref().filter(|a| !a.is_empty());
-    let rows = tx
-        .query_typed(
-            "SELECT a.id, a.occurred_at, a.actor_kind::text, ap.name_ar, ap.name_latin, \
-                    a.action, a.entity_type, a.entity_id, a.reason, a.changes, sp.name_ar, sp.name_latin, \
-                    (a.occurred_at AT TIME ZONE $3) \
-               FROM audit_events a \
+/// The events of a query and the names it reads: `$1` action, `$2` from, `$3` time zone, `$4` to, `$5` person, `$6` ids.
+const MATCHING: &str = "FROM audit_events a \
                LEFT JOIN memberships am ON am.school_id = a.school_id AND am.id = a.actor_membership_id \
                LEFT JOIN persons ap ON ap.school_id = am.school_id AND ap.id = am.person_id \
                LEFT JOIN LATERAL ( \
@@ -186,13 +181,36 @@ pub async fn list(tx: &impl GenericClient, timezone: &str, query: &AuditQuery) -
                 AND ($2::date IS NULL OR (a.occurred_at AT TIME ZONE $3)::date >= $2) \
                 AND ($4::date IS NULL OR (a.occurred_at AT TIME ZONE $3)::date <= $4) \
                 AND ($5::uuid IS NULL OR am.person_id = $5 OR sp.person_id = $5) \
-              ORDER BY a.occurred_at DESC, a.id DESC LIMIT $6 OFFSET $7",
+                AND ($6::uuid[] IS NULL OR a.id = ANY($6))";
+
+/// How many events match `query`, whatever its page.
+pub async fn count(tx: &impl GenericClient, timezone: &str, query: &AuditQuery) -> Result<i64> {
+    let action = query.action.as_deref().filter(|a| !a.is_empty());
+    let row = tx
+        .query_typed(
+            &format!("SELECT count(*) {MATCHING}"),
+            &[(&action, Type::TEXT), (&query.from, Type::DATE), (&timezone, Type::TEXT), (&query.to, Type::DATE), (&query.person_id, Type::UUID), (&query.ids, Type::UUID_ARRAY)],
+        )
+        .await?;
+    Ok(row[0].try_get(0)?)
+}
+
+/// The events matching `query`, newest first. Request context only.
+pub async fn list(tx: &impl GenericClient, timezone: &str, query: &AuditQuery) -> Result<Vec<AuditRow>> {
+    let action = query.action.as_deref().filter(|a| !a.is_empty());
+    let rows = tx
+        .query_typed(
+            &format!("SELECT a.id, a.occurred_at, a.actor_kind::text, ap.name_ar, ap.name_latin, \
+                    a.action, a.entity_type, a.entity_id, a.reason, a.changes, sp.name_ar, sp.name_latin, \
+                    (a.occurred_at AT TIME ZONE $3) \
+{MATCHING}               ORDER BY a.occurred_at DESC, a.id DESC LIMIT $7 OFFSET $8"),
             &[
                 (&action, Type::TEXT),
                 (&query.from, Type::DATE),
                 (&timezone, Type::TEXT),
                 (&query.to, Type::DATE),
                 (&query.person_id, Type::UUID),
+                (&query.ids, Type::UUID_ARRAY),
                 (&query.limit, Type::INT8),
                 (&query.offset, Type::INT8),
             ],

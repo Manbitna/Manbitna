@@ -874,6 +874,7 @@ import-filter-label = Show rows
 import-filter-all = All
 import-filter-review = To review
 import-filter-error = Errors
+import-col-file = File
 import-col-row = Row
 import-col-student = Student
 import-col-status = Status

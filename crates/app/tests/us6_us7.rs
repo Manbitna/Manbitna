@@ -251,7 +251,7 @@ async fn the_grants_page_is_for_those_who_manage_roles_and_grants_open_only_thei
     // The page: the director opens it; the administrator (no manage_roles) and the teacher do not.
     let page = site.get("/s/sidr/director/admin/grants", &director).await;
     assert_eq!(page.status, StatusCode::OK);
-    assert!(page.body.contains("الصلاحيات الحسّاسة") && page.body.contains("role default"), "{}", page.body);
+    assert!(page.body.contains("الصلاحيات الحسّاسة") && page.body.contains("من صلاحيات الدور"), "{}", page.body);
     assert_eq!(site.get("/s/sidr/administrator/admin/grants", &yusuf).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.get("/s/sidr/teacher/admin/grants", &amina).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.get("/s/sidr/director/admin/grants", "").await.status, StatusCode::SEE_OTHER, "to sign-in");

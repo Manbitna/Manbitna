@@ -114,6 +114,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{o}/timetables/{{id}}/publish"), get(preview).post(publish))
         .route(&format!("{o}/timetables/{{id}}/withdraw"), post(withdraw))
         .route(&format!("{o}/publications"), get(publications))
+        .route(&format!("{o}/publications/print"), post(print_publications))
         .route(&format!("{o}/publications/{{id}}"), get(publication))
 }
 
@@ -1661,9 +1662,7 @@ struct PublicationsPage {
     no_actions: Vec<HeaderAction>,
     back_href: String,
     notice: Option<String>,
-    rows: Vec<PublicationView>,
-    /// One publication in detail (`…/publications/{id}`).
-    detail: Option<PublicationView>,
+    detail: PublicationView,
 }
 
 /// The progress banner alone: polled every 5 seconds until generation is done, then it stops polling.
@@ -1675,15 +1674,62 @@ struct ProgressFragment {
     p: PublicationView,
 }
 
-async fn publications(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
-    begin!(auth, db, conn, req, Action::ViewSchedule);
+/// Every publication the document can hold, newest first.
+async fn publication_list(req: &Request<'_>, state: &ListState) -> db::Result<DataView> {
     let actor = &req.actor;
-    let title = crate::page::translator_for_actor(actor).t("publication-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let tr = crate::page::translator_for_actor(actor);
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let rows = db::timetable::publish::list_publications(&req.tx, 50, 0).await.map_err(db_problem(&auth))?;
-    let page = PublicationsPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: list_path(actor), notice: None, rows: rows.iter().map(|p| publication_view(tr, &fmt, actor, p)).collect(), detail: None };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    let rows = db::timetable::publish::list_publications(&req.tx, crate::web::directory_print::MAX_ROWS as i64 + 1, 0).await?;
+    let mut list = listing::empty_list(tr, "publications", tr.t("publication-title"), format!("{}/publications", office_root(actor)), state, tr.t("publication-empty"));
+    list.columns = vec![
+        listing::column(tr, "name", "ui-col-name", 0),
+        listing::column(tr, "when", "records-when", 18),
+        listing::column(tr, "by", "audit-col-who", 18),
+        listing::column(tr, "period", "ui-col-period", 24),
+        listing::column(tr, "status", "ui-col-status", 18),
+    ];
+    list.rows = rows
+        .iter()
+        .map(|p| {
+            let view = publication_view(tr, &fmt, actor, p);
+            let when = fmt.datetime(p.published_at);
+            Row {
+                id: view.id,
+                name: view.title.clone(),
+                href: view.href.clone(),
+                second: format!("{when} · {}", p.published_by_name),
+                cells: vec![Cell::plain(view.title), Cell::plain(when), Cell::plain(p.published_by_name.clone()), Cell::plain(view.dates), Cell::plain(view.progress)],
+                testid: "publication-row".into(),
+                ..Row::default()
+            }
+        })
+        .collect();
+    Ok(list)
+}
+
+async fn publications(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Vec<(String, String)>>, headers: HeaderMap) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    let state = ListState::parse(listing::PLAIN, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = publication_list(&req, &state).await.map_err(db_problem(&auth))?;
+    let list = listing::paged(list, &state, &SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor)));
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
+    }
+    let title = list.label.clone();
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    listing::page(&listing::ListPage { layout, tr, shell, title, actions: Vec::new(), back_href: list_path(&req.actor), list }, &headers)
+}
+
+async fn print_publications(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    publications_document(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The document of the publications, for the web and the API; the caller has checked the action.
+pub(crate) async fn publications_document(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let state = ListState::parse(listing::PLAIN, form.pairs());
+    let list = publication_list(&req, &state).await.map_err(db_problem(auth))?;
+    listing::print_rows(req, auth, services, list, &state, "publications", "publication-title", form).await
 }
 
 async fn publication(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, headers: HeaderMap, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
@@ -1699,6 +1745,6 @@ async fn publication(auth: Auth, Path(params): Path<HashMap<String, String>>, Ex
     }
     let title = tr.t("publication-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let page = PublicationsPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{}/publications", office_root(actor)), notice: notice_text(tr, &query), rows: Vec::new(), detail: Some(view) };
+    let page = PublicationsPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{}/publications", office_root(actor)), notice: notice_text(tr, &query), detail: view };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

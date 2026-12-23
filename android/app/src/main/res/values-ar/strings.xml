@@ -766,6 +766,7 @@
     <string name="import_filter_all">الكل</string>
     <string name="import_filter_review">للمراجعة</string>
     <string name="import_filter_error">الأخطاء</string>
+    <string name="import_col_file">الملف</string>
     <string name="import_col_row">الصف</string>
     <string name="import_col_student">الطالب</string>
     <string name="import_col_status">الحالة</string>

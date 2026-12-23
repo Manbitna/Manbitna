@@ -1044,6 +1044,18 @@ paths:
           $ref: '#/components/responses/Problem'
         '404':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}/cover/print:
+    post:
+      operationId: printCoverHistory
+      tags: [cover]
+      summary: PDF of the cover decisions of a session (046)
+      parameters: [{name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}, {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListPrint'}}}}
+      responses:
+        '200': {description: PDF document., content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/attendance/today:
     get:
       tags: [followup]

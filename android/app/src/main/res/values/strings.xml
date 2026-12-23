@@ -734,6 +734,7 @@
     <string name="import_filter_all">All</string>
     <string name="import_filter_review">To review</string>
     <string name="import_filter_error">Errors</string>
+    <string name="import_col_file">File</string>
     <string name="import_col_row">Row</string>
     <string name="import_col_student">Student</string>
     <string name="import_col_status">Status</string>

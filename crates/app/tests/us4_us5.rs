@@ -767,7 +767,7 @@ async fn the_audit_trail_lists_who_when_and_why_and_filters_on_web_and_api() {
 
     // Filters: by action, by person, by date; an impossible one finds nothing and says so.
     let by_action = site.get("/s/sidr/director/admin/audit?action=membership.ended", &director).await;
-    let (_, rows) = by_action.body.split_once("data-testid=\"audit-rows\"").expect("filtered results");
+    let (_, rows) = by_action.body.split_once("<tbody").expect("filtered results");
     assert!(rows.contains("انتهاء العقد") && !rows.contains("تهيئة فضاء المدرسة"));
     let by_person = site
         .get(&format!("/s/sidr/director/admin/audit?person_id={}", ids::PERSON_SIDR_AMINA), &director)
@@ -778,10 +778,10 @@ async fn the_audit_trail_lists_who_when_and_why_and_filters_on_web_and_api() {
         .await;
     assert!(!other.body.contains("انتهاء العقد"));
     let future = site.get("/s/sidr/director/admin/audit?from=2999-01-01", &director).await;
-    assert!(future.body.contains("لا توجد أحداث مطابقة"));
+    assert!(future.body.contains("لا نتائج بهذه التصفية"));
     let bad_date = site.get("/s/sidr/director/admin/audit?from=yesterday", &director).await;
     assert_eq!(bad_date.status, StatusCode::OK);
-    assert!(bad_date.body.contains("أدخل تاريخًا صحيحًا"));
+    assert!(bad_date.body.contains("انتهاء العقد"), "a date that cannot be read filters nothing");
 
     // Who may read it: the people who manage roles, nobody else, and never another school's rows.
     let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
@@ -816,4 +816,12 @@ async fn the_audit_trail_lists_who_when_and_why_and_filters_on_web_and_api() {
     let guardian_token = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
     let guardian_path = format!("/api/v1/m/{}/admin/audit", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN);
     assert_eq!(site.api(Method::GET, &guardian_path, &guardian_token, None).await.status, StatusCode::FORBIDDEN);
+
+    // The printed list (046): the filters, a selection, and nothing for a forged id.
+    let printing = "/s/sidr/director/admin/audit/print";
+    let filtered = site.form(printing, &director, "action=membership.ended").await;
+    assert_eq!(filtered.status, StatusCode::OK, "{}", filtered.body);
+    assert!(filtered.body.contains("انتهاء العقد"));
+    let forged = site.form(printing, &director, "id=01930000-0000-7000-8000-00000000dead").await;
+    assert!(!forged.body.contains("انتهاء العقد"));
 }

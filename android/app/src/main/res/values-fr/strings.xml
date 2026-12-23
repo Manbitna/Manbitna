@@ -732,6 +732,7 @@
     <string name="import_filter_all">Toutes</string>
     <string name="import_filter_review">À vérifier</string>
     <string name="import_filter_error">Erreurs</string>
+    <string name="import_col_file">Fichier</string>
     <string name="import_col_row">Ligne</string>
     <string name="import_col_student">Élève</string>
     <string name="import_col_status">Statut</string>

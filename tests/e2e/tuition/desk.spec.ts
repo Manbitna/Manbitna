@@ -58,7 +58,7 @@ test('a charge, the follow-up, a desk payment and the new balance', async ({ bro
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, url).toBeLessThanOrEqual(0);
   }
-  await expect(page.locator('[data-testid="total-cash"]')).toBeVisible();
+  await expect(page.locator('[data-testid^="recon-"]').first()).toBeVisible();
   await context.close();
 });
 

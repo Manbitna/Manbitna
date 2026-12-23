@@ -29,14 +29,17 @@ use crate::Config;
 use crate::api::read_json;
 use crate::api::students::imports::refusal;
 use crate::auth::Auth;
+use crate::data_view::{DataView, ListState, Row};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::imports::{self, BatchIn, ChunkIn, DecisionIn, DecisionsIn, Failure, RowItem};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, may};
-use crate::ui::HeaderAction;
+use crate::render::SchoolFormat;
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction};
 use crate::ui_forms::Choice;
-use crate::web::{no_store, render, see_other};
+use crate::web::{listing, no_store, render, see_other};
 
 use domain::Action;
 
@@ -48,6 +51,7 @@ pub fn routes() -> Router<Config> {
     let one = format!("{base}/{{batch_id}}");
     Router::new()
         .route(base, get(index))
+        .route(&format!("{base}/print"), post(print))
         // The island's JSON endpoints (same bodies as the API).
         .route(&format!("{base}/batches"), post(island_create))
         .route(&format!("{one}/chunks/{{chunk}}"), put(island_chunk))
@@ -303,7 +307,7 @@ struct IndexPage {
     back_href: String,
     base: String,
     open: Option<HistoryRow>,
-    history: Vec<HistoryRow>,
+    history: DataView,
     groups: Vec<MapGroup>,
     date_formats: Vec<Choice>,
     with_phone: bool,
@@ -388,7 +392,60 @@ fn failure_page(auth: &Auth, tr: Translator, f: Failure) -> Result<Response, Pro
     refusal(auth, tr, f)
 }
 
-async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+/// The finished batches, newest first; the one still open has its own banner.
+fn history_list(req: &Request<'_>, tr: Translator, batches: &[Batch], state: &ListState) -> DataView {
+    let mut list = listing::empty_list(tr, "imports", tr.t("import-history-title"), import_path(req), state, tr.t("import-history-empty"));
+    list.columns = vec![
+        listing::column(tr, "file", "import-col-file", 0),
+        listing::column(tr, "when", "records-when", 16),
+        listing::column(tr, "by", "audit-col-who", 18),
+        listing::column(tr, "result", "ui-col-details", 26),
+        listing::column(tr, "status", "ui-col-status", 14),
+    ];
+    list.rows = batches
+        .iter()
+        .filter(|b| !is_open(b))
+        .map(|b| {
+            let row = history_row(req, tr, b);
+            let by = display_name(b.created_by_name_ar.as_deref(), b.created_by_name_latin.as_deref());
+            let date = day(b.created_at.date_naive(), tr);
+            Row {
+                id: b.batch_id.to_string(),
+                name: row.file.clone(),
+                href: row.href,
+                second: format!("{date} · {by}"),
+                cells: vec![Cell::plain(row.file), Cell::plain(date), Cell::plain(by), Cell::plain(listing::dash(row.counts)), Cell::plain(row.status_word)],
+                ..Row::default()
+            }
+        })
+        .collect();
+    list
+}
+
+fn is_open(b: &Batch) -> bool {
+    matches!(b.status.as_str(), "uploading" | "analysed" | "applying")
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ImportStudents)?;
+    print_imports(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The document of the import history, for the web and the API; the caller has checked the action.
+pub(crate) async fn print_imports(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let batches = match imports::history(&req).await {
+        Ok(b) => b,
+        Err(f) => return failure_page(auth, tr, f),
+    };
+    let state = ListState::parse(listing::PLAIN, form.pairs());
+    let list = history_list(&req, tr, &batches, &state);
+    listing::print_rows(req, auth, services, list, &state, "imports", "import-history-title", form).await
+}
+
+async fn index(auth: Auth, headers: HeaderMap, Query(query): Query<Vec<(String, String)>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ImportStudents)?;
@@ -399,8 +456,9 @@ async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>) -> 
     };
     let (title, ..) = (tr.t("import-title"),);
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let open = batches.iter().find(|b| matches!(b.status.as_str(), "uploading" | "analysed" | "applying")).map(|b| history_row(&req, tr, b));
-    let history = batches.iter().filter(|b| !matches!(b.status.as_str(), "uploading" | "analysed" | "applying")).map(|b| history_row(&req, tr, b)).collect();
+    let open = batches.iter().find(|b| is_open(b)).map(|b| history_row(&req, tr, b));
+    let state = ListState::parse(listing::PLAIN, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let history = listing::paged(history_list(&req, tr, &batches, &state), &state, &SchoolFormat::new(&req.actor.school, tr));
     let with_phone = may(&req.actor, Action::ChangeContactNumber);
     let page = IndexPage {
         layout,

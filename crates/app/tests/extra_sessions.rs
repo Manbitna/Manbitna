@@ -282,7 +282,7 @@ async fn a_teacher_adds_an_extra_session_and_the_direction_reviews_it() {
     let cancelled = site.post(&confirm, &director, &[("cancellation_id", &hidden("cancellation_id")), ("revision", &hidden("revision"))]).await;
     assert_eq!(cancelled.status, StatusCode::SEE_OTHER, "{}", cancelled.body);
     let list = site.get("/s/sidr/director/office/extra-sessions?period=all&filter=cancelled", &director).await;
-    assert!(list.body.contains(&format!(r#"data-session="{id}""#)) && list.body.contains(r#"data-state="cancelled""#));
+    assert!(list.body.contains(&row) && list.body.contains("ملغاة"));
 }
 
 #[tokio::test]

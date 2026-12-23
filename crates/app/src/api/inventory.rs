@@ -35,6 +35,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{I}/print"), post(print))
         .route(&format!("{I}/options"), get(options))
         .route(&format!("{I}/{{itemId}}"), get(show).put(update))
+        .route(&format!("{I}/{{itemId}}/history/print"), post(print_history))
         .route(&format!("{I}/{{itemId}}/retire"), post(retire))
         .route(&format!("{I}/{{itemId}}/restore"), post(restore))
 }
@@ -310,4 +311,10 @@ async fn retire(auth: Auth, Extension(db): Extension<Db>, Path((_, id)): Path<(U
 
 async fn restore(auth: Auth, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
     set_retired(auth, db, id, false, headers, body).await
+}
+
+async fn print_history(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path((_, item_id)): Path<(String, Uuid)>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    begin!(auth, db, conn, req);
+    crate::web::office::inventory::history_document(req, &auth, &services, item_id, &form).await
 }

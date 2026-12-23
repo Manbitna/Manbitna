@@ -914,6 +914,7 @@ import-filter-label = عرض الصفوف
 import-filter-all = الكل
 import-filter-review = للمراجعة
 import-filter-error = الأخطاء
+import-col-file = الملف
 import-col-row = الصف
 import-col-student = الطالب
 import-col-status = الحالة

@@ -55,6 +55,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/timetables/{{timetableId}}/publish"), post(publish))
         .route(&format!("{m}/staff/free"), get(free))
         .route(&format!("{m}/publications"), get(publications))
+        .route(&format!("{m}/publications/print"), post(print_publications))
         .route(&format!("{m}/publications/{{publicationId}}"), get(publication))
 }
 
@@ -604,4 +605,10 @@ async fn print_versions(auth: Auth, Extension(db): Extension<Db>, Extension(serv
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     crate::web::office::timetable::document(req, &auth, &services, None, &form).await
+}
+
+async fn print_publications(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    crate::web::office::timetable::publications_document(req, &auth, &services, &form).await
 }

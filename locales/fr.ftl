@@ -872,6 +872,7 @@ import-filter-label = Afficher les lignes
 import-filter-all = Toutes
 import-filter-review = À vérifier
 import-filter-error = Erreurs
+import-col-file = Fichier
 import-col-row = Ligne
 import-col-student = Élève
 import-col-status = Statut

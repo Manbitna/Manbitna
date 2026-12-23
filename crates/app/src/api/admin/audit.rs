@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::audit_trail::{AuditQuery, AuditRow, list};
 use domain::Action;
@@ -27,7 +27,7 @@ use crate::page::{display_name, may, translator_for_actor};
 const PAGE_SIZE: i64 = 30;
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/api/v1/m/{membershipId}/admin/audit", get(audit))
+    Router::new().route("/api/v1/m/{membershipId}/admin/audit", get(audit)).route("/api/v1/m/{membershipId}/admin/audit/print", post(print))
 }
 
 /// openapi `AuditEvent`. `actor_name` is null for the platform and the system.
@@ -87,6 +87,7 @@ async fn audit(
             action: query.get("action").cloned(),
             from,
             to,
+            ids: None,
             limit: PAGE_SIZE + 1,
             offset,
         },
@@ -103,4 +104,11 @@ async fn audit(
             "next_cursor": has_more.then(|| (offset + PAGE_SIZE).to_string()),
         }),
     ))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::admin::audit::print_events(req, &auth, &services, &form).await
 }

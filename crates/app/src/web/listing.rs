@@ -158,6 +158,25 @@ pub(crate) async fn print(req: Request<'_>, auth: &Auth, services: &Services, ta
     directory_print::table(req, auth, services, table).await
 }
 
+/// Prints a list holding every result, or the posted selection of its rows.
+pub(crate) async fn print_rows(req: Request<'_>, auth: &Auth, services: &Services, mut list: DataView, state: &ListState, kind: &'static str, title_key: &'static str, form: &Form) -> Result<Response, Problem> {
+    let ids = selection(form);
+    if let Some(ids) = &ids {
+        list.rows.retain(|r| Uuid::parse_str(&r.id).is_ok_and(|id| ids.contains(&id)));
+    }
+    let fmt = SchoolFormat::new(&req.actor.school, list.tr);
+    let table = printed(&list, state, &fmt, kind, title_key, Vec::new(), ids.is_some());
+    print(req, auth, services, table).await
+}
+
+/// The state of a list with nothing to choose but its page.
+pub(crate) const PLAIN: crate::data_view::ListDef<'static> = crate::data_view::ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
+
+/// `text`, or a dash for an empty cell.
+pub(crate) fn dash(text: String) -> String {
+    if text.trim().is_empty() { "–".into() } else { text }
+}
+
 /// A page that is its header and its list.
 #[derive(Template)]
 #[template(path = "components/list-page.html")]

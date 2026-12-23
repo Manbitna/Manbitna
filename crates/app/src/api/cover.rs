@@ -31,6 +31,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/cover/desk/print"), post(print_desk))
         .route(&format!("{m}/sessions/{{sessionId}}/cover-options"), get(get_options))
         .route(&format!("{m}/sessions/{{sessionId}}/cover"), get(get_history).put(decide))
+        .route(&format!("{m}/sessions/{{sessionId}}/cover/print"), post(print_history))
 }
 
 fn parse_uuid(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
@@ -265,4 +266,9 @@ async fn get_history(
     let items = cover::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
     let arr: Vec<Value> = items.iter().map(decision_json).collect();
     Ok(reply(StatusCode::OK, &Value::Array(arr)))
+}
+
+async fn print_history(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(params): Path<HashMap<String, String>>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::office::attendance::cover::print_history(auth, &config, &db, &services, &params, &form).await
 }

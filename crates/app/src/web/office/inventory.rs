@@ -23,7 +23,7 @@ use crate::Config;
 use crate::auth::Auth;
 use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row, RowActions};
 use crate::services::Services;
-use crate::web::list;
+use crate::web::{list, listing};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
@@ -44,6 +44,7 @@ pub fn routes() -> Router<Config> {
         .route(base, get(list).post(add))
         .route(&format!("{base}/print"), post(print))
         .route(&format!("{base}/{{id}}"), get(detail).post(update))
+        .route(&format!("{base}/{{id}}/history/print"), post(print_history))
         .route(&format!("{base}/{{id}}/retire"), post(retire))
         .route(&format!("{base}/{{id}}/restore"), post(restore))
 }
@@ -409,12 +410,6 @@ async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<
 // ---------------------------------------------------------------------------------------------
 // One item
 
-struct Event {
-    heading: String,
-    changes: Vec<String>,
-    reason: Option<String>,
-}
-
 #[derive(Template)]
 #[template(path = "office/inventory_item.html")]
 #[allow(dead_code)]
@@ -434,7 +429,57 @@ struct ItemPage {
     conditions: Vec<Choice>,
     types: Vec<String>,
     errors: HashMap<&'static str, String>,
-    history: Vec<Event>,
+    history: DataView,
+}
+
+/// What happened to an item, newest first.
+async fn history_list(req: &Request<'_>, tr: Translator, id: Uuid, state: &ListState) -> db::Result<DataView> {
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let mut list = listing::empty_list(tr, "item-history", tr.t("inventory-history"), format!("{}/{id}", base(&req.actor)), state, tr.t("audit-empty"));
+    list.columns = vec![
+        listing::column(tr, "action", "audit-col-action", 24),
+        listing::column(tr, "when", "audit-col-when", 18),
+        listing::column(tr, "who", "audit-col-who", 18),
+        listing::column(tr, "details", "audit-col-details", 0),
+        listing::column(tr, "reason", "audit-col-reason", 18),
+    ];
+    list.rows = inventory::history(&req.tx, id)
+        .await?
+        .into_iter()
+        .map(|row| {
+            let who = row.actor_name_ar.or(row.actor_name_latin).unwrap_or_else(|| tr.t("audit-actor-unknown"));
+            let (action, when) = (action_text(tr, &row.action), fmt.datetime(row.at));
+            Row {
+                id: row.id.to_string(),
+                name: action.clone(),
+                second: format!("{when} · {who}"),
+                cells: vec![
+                    Cell::plain(action),
+                    Cell::plain(when),
+                    Cell::plain(who),
+                    Cell::plain(listing::dash(change_lines(tr, &row.changes).join(" · "))),
+                    Cell::plain(listing::dash(row.reason.unwrap_or_default())),
+                ],
+                ..Row::default()
+            }
+        })
+        .collect();
+    Ok(list)
+}
+
+async fn print_history(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManageInventory)?;
+    history_document(req, &auth, &services, id, &Form::parse(&body)).await
+}
+
+/// The document of an item's history, for the web and the API; the caller has checked the action.
+pub(crate) async fn history_document(req: Request<'_>, auth: &Auth, services: &Services, id: Uuid, form: &Form) -> Result<Response, Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = ListState::parse(listing::PLAIN, form.pairs());
+    let list = history_list(&req, tr, id, &state).await.map_err(|e| auth.internal(e))?;
+    listing::print_rows(req, auth, services, list, &state, "item-history", "inventory-history", form).await
 }
 
 async fn show(
@@ -456,19 +501,9 @@ async fn show(
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
     let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
     let types = inventory::kinds(&req.tx).await.map_err(|e| auth.internal(e))?;
-    let history = inventory::history(&req.tx, id)
-        .await
-        .map_err(|e| auth.internal(e))?
-        .into_iter()
-        .map(|row| {
-            let name = row.actor_name_ar.or(row.actor_name_latin).unwrap_or_else(|| tr.t("audit-actor-unknown"));
-            Event {
-                heading: format!("{} · {} · {name}", action_text(tr, &row.action), fmt.datetime(row.at)),
-                changes: change_lines(tr, &row.changes),
-                reason: row.reason,
-            }
-        })
-        .collect();
+    let state = ListState::parse(listing::PLAIN, []);
+    let mut history = listing::paged(history_list(req, tr, id, &state).await.map_err(|e| auth.internal(e))?, &state, &fmt);
+    history.print = format!("{}/{id}/history/print", base(actor));
     let room = item.room.as_deref().map_or_else(|| tr.t("inventory-no-room"), |n| room_label(n, item.campus.as_deref(), &rooms));
     let fact = |key: &str, value: String| crate::ui::Detail { label: tr.t(key), value, ltr: false };
     let facts = vec![

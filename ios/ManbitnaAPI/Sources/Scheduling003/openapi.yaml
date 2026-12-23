@@ -2652,6 +2652,18 @@ paths:
                 $ref: '#/components/schemas/PublicationPage'
         '403':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/publications/print:
+    post:
+      operationId: printPublications
+      tags: [timetable]
+      summary: PDF of the selected publications, or of all of them (046)
+      parameters: [{name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListPrint'}}}}
+      responses:
+        '200': {description: PDF document., content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/publications/{publicationId}:
     get:
       operationId: getPublication

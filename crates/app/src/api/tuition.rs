@@ -47,6 +47,7 @@ pub fn routes() -> Router<Config> {
         .route(&at("/receipts/{receiptId}"), get(receipt))
         .route(&at("/refunds"), post(refund))
         .route(&at("/reconciliation"), get(reconciliation))
+        .route(&at("/reconciliation/print"), post(print_reconciliation))
         .route(&at("/settings"), get(settings).merge(put(set_settings)))
         .route("/api/v1/m/{membershipId}/statement", get(statement))
         .route("/api/v1/m/{membershipId}/statement/print", post(print_statement))
@@ -728,4 +729,11 @@ async fn receipt(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap
         },
     });
     done(&auth, req, StatusCode::OK, body).await
+}
+
+async fn print_reconciliation(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::finance::reconciliation::print_range(req, &auth, &services, &form).await
 }
