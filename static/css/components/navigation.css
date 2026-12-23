@@ -369,6 +369,41 @@ nav.tabs .tab {
   white-space: normal;
 }
 
+/* 046 FR-007: once static/js/ui.js has measured them, page tabs stay on one line. */
+nav.tabs[data-fit] {
+  flex-wrap: nowrap;
+}
+
+nav.tabs[data-fit] > .tab {
+  flex: none;
+  white-space: nowrap;
+}
+
+.tab-more {
+  position: relative;
+  flex: none;
+}
+
+.tab-more > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.tab-more > summary::after {
+  content: "▾";
+}
+
+.tab-more > div {
+  position: absolute;
+  z-index: var(--mb-z-header);
+  inset-inline-end: 0;
+  display: grid;
+  min-inline-size: 12rem;
+  background-color: var(--mb-bg);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+}
+
 .tab[aria-selected="true"],
 .tab[aria-current="page"] {
   border-block-end-color: var(--mb-main);
