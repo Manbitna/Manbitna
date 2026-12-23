@@ -3424,21 +3424,18 @@ components:
               enrolment_id:
                 type: string
                 format: uuid
-                description: The office only, like the fields below.
+                description: With `view`, and for the office only, like the fields below.
               starts_on:
                 $ref: '#/components/schemas/Date'
               ends_on:
-                type: string
+                type: [string, 'null']
                 format: date
-                nullable: true
               transferred:
                 type: boolean
               ended_reason:
-                type: string
-                nullable: true
+                type: [string, 'null']
               override_reason:
-                type: string
-                nullable: true
+                type: [string, 'null']
         views:
           type: array
           items:

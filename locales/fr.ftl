@@ -4980,3 +4980,6 @@ inventory-action-edit = Modifier
 groups-roster-view-current = En cours
 groups-roster-view-upcoming = À venir
 groups-roster-view-ended = Partis
+register-view-all = Tous
+register-view-absent = Absents
+register-view-late = En retard

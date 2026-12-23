@@ -4459,4 +4459,7 @@
     <string name="groups_roster_view_current">Current</string>
     <string name="groups_roster_view_upcoming">Joining later</string>
     <string name="groups_roster_view_ended">Left</string>
+    <string name="register_view_all">All</string>
+    <string name="register_view_absent">Absent</string>
+    <string name="register_view_late">Late</string>
 </resources>

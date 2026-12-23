@@ -14,7 +14,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/data-view.html" as dv %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page_head %}<script src="/js/data-view.js" defer></script><script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, no_actions, "", tr.t("action-back"), subtitle, false, true) }}

@@ -6,7 +6,8 @@
 {% import "components/content.html" as content %}
 {% import "components/attendance.html" as att %}
 {% import "components/register_correction.html" as correct %}
-{% block page_head %}{% if state == "writable" || state == "submitted" || state == "readonly" %}<script nonce="{{ layout.nonce }}" src="/js/register.js" defer></script>{% endif %}<link rel="stylesheet" href="/css/behaviour.css">{% endblock %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% if state == "writable" || state == "submitted" || state == "readonly" %}<script nonce="{{ layout.nonce }}" src="/js/register.js" defer></script>{% endif %}<link rel="stylesheet" href="/css/behaviour.css">{% endblock %}
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, no_actions, "", "", sub, false, true) }}
@@ -128,35 +129,13 @@
     {% for c in counts %}<span data-count="{{ c.kind }}" data-value="{{ c.value }}">{{ content::status(c.kind, c.label, "", c.formatted) }}</span> {% endfor %}
   </div>
   {% endif %}
-  <div class="of-scroll" data-testid="office-register-roster">
-  <table class="of-table" role="table">
-    <caption class="visually-hidden">{{ tr.t("records-pupils") }}</caption>
-    <thead><tr>
-      <th scope="col">{{ tr.t("records-pupil") }}</th>
-      <th scope="col">{{ tr.t("ui-col-status") }}</th>
-      <th scope="col">{{ tr.t("records-recorded-at") }}</th>
-      <th scope="col">{{ tr.t("register-origin-title") }}</th>
-      <th scope="col">{{ tr.t("records-correction-note") }}</th>
-      <th scope="col">{{ tr.t("ui-col-actions") }}</th>
-    </tr></thead>
-    <tbody>
-    {% for p in roster %}
-    <tr id="pupil-{{ p.student_id }}" data-testid="office-pupil-row" data-student-id="{{ p.student_id }}" data-student-row data-effective-mark="{{ p.mark }}"{% if p.student_id == suggested.student_id %} data-suggested="{{ suggested.mark }}" tabindex="-1" autofocus{% endif %}>
-      <td data-label="{{ tr.t("records-pupil") }}"><a class="link" href="{{ p.profile_href }}"><bdi>{{ p.name }}</bdi></a>{% if p.corrected %}<span class="cell-sub">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
-      <td data-label="{{ tr.t("ui-col-status") }}">{{ content::status(p.mark, p.mark_label) }}</td>
-      <td data-label="{{ tr.t("records-recorded-at") }}"><bdi>{{ p.recorded_at }}</bdi></td>
-      <td data-label="{{ tr.t("register-origin-title") }}" data-testid="mark-origin">{% if p.origin.is_empty() %}{{ tr.t("ui-empty-cell") }}{% else %}{{ p.origin }}{% endif %}</td>
-      <td data-label="{{ tr.t("records-correction-note") }}">{% if p.correction_reason.is_empty() %}{{ tr.t("records-no-note") }}{% else %}{{ p.correction_reason }}{% endif %}</td>
-      <td class="of-open"><a class="of-link" href="{{ p.pupil_href }}">{{ tr.t("pupil-attendance-title") }}</a>{% if is_submitted %} <a class="btn" data-variant="secondary" href="#correct-{{ p.student_id }}" data-sheet-open="correct-{{ p.student_id }}">{{ tr.t("register-correct-action") }}</a>{% endif %}
-        {% if p.student_id == corrected_id && p.corrected %}<span class="cell-sub" role="status">{{ tr.t("register-correct-success") }}</span>{% endif %}
-        {% if correction.student_id == p.student_id %}<p role="status">{{ correction.message }}</p>{% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    {% if roster.is_empty() %}<tr><td colspan="6" data-testid="register-roster-empty">{{ tr.t("records-no-pupils") }}</td></tr>{% endif %}
-    </tbody>
-  </table>
-  </div>
+  {% for p in roster %}
+  {% if p.student_id == suggested.student_id %}<p class="banner" data-kind="info" data-suggested="{{ suggested.mark }}"><bdi>{{ p.name }}</bdi></p>{% endif %}
+  {% if p.student_id == corrected_id && p.corrected %}<p class="banner" data-kind="success" role="status"><bdi>{{ p.name }}</bdi> · {{ tr.t("register-correct-success") }}</p>{% endif %}
+  {% if correction.student_id == p.student_id %}<p class="banner" data-kind="error" role="status"><bdi>{{ p.name }}</bdi> · {{ correction.message }}</p>{% endif %}
+  {% endfor %}
+  {% if let Some(v) = list %}{{ dv::data_view(v) }}{% endif %}
+  <ul hidden>{% for p in roster %}<li id="pupil-{{ p.student_id }}" data-student-row data-student-id="{{ p.student_id }}" data-effective-mark="{{ p.mark }}"></li>{% endfor %}</ul>
 </section>
 {% if is_submitted %}
 {% for p in roster %}

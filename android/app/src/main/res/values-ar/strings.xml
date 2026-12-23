@@ -4567,4 +4567,7 @@
     <string name="groups_roster_view_current">الحاليون</string>
     <string name="groups_roster_view_upcoming">المنتظرون</string>
     <string name="groups_roster_view_ended">المغادرون</string>
+    <string name="register_view_all">الكل</string>
+    <string name="register_view_absent">الغائبون</string>
+    <string name="register_view_late">المتأخرون</string>
 </resources>

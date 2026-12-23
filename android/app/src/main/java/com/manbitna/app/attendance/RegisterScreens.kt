@@ -237,6 +237,9 @@ fun RegisterScreen(
     behaviour: BehaviourNotesApi? = null,
     /** 044: the pupil Spotlight opened this register for, shown with "absent" suggested; nothing is recorded on open (FR-014). */
     highlight: String? = null,
+    /** 046: the office's print of the register; set for the office, which reads a sent register as a list. */
+    officePrint: (suspend (org.json.JSONObject) -> ByteArray)? = null,
+    onHistory: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val digits = LocalMbDigits.current
@@ -307,6 +310,24 @@ fun RegisterScreen(
                 room = reg.session.room?.name,
                 late = if (late.late) lateContext(reg.session.endTime, late.noAlert) else null,
             ),
+        )
+        return
+    }
+
+    if (officePrint != null && !reg.can.write) {
+        val banners = registerBanners(vm, reg, names, onRetry = { scope.launch { vm.retrySend() } }, onDiscard = { scope.launch { vm.discardUnsent() } })
+        RegisterOfficeList(
+            reg = reg,
+            title = listOfNotNull(reg.session.group.label, date?.let { formatDayDate(it, language, monthNames, digits) }).joinToString(" · "),
+            onBack = onBack,
+            print = officePrint,
+            modifier = modifier,
+            onCorrect = onCorrectPupil.takeIf { reg.can.correct },
+            onOpenStudent = onOpenStudent,
+            onHistory = onHistory,
+            banner = if (banners.isEmpty()) null else ({
+                banners.forEach { MbBanner(kind = it.kind, text = it.text, actionLabel = it.actionLabel, onAction = it.onAction) }
+            }),
         )
         return
     }

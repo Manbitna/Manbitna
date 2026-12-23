@@ -2,6 +2,8 @@
 //! `listMyRegisters`, `getRegister`, `syncRegister`, `correctRegister`, `getRegisterHistory`,
 //! `releaseRegister`, `remindRegisterTeacher`, `listOutstandingRegisters`, `listAwaitingRelease`.
 
+use crate::web::list::ApiPrint;
+use crate::web::office::attendance::registers as office_register;
 use crate::services::Services;
 use std::collections::HashMap;
 
@@ -40,6 +42,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/registers/outstanding"), get(list_outstanding))
         .route(&format!("{m}/registers/awaiting-release"), get(list_awaiting_release))
         .route(&format!("{m}/sessions/{{sessionId}}/register"), get(get_one))
+        .route(&format!("{m}/sessions/{{sessionId}}/register/print"), post(print_one))
         .route(&format!("{m}/sessions/{{sessionId}}/register/sync"), post(sync_one))
         .route(&format!("{m}/sessions/{{sessionId}}/register/corrections"), post(correct_one))
         .route(&format!("{m}/sessions/{{sessionId}}/register/history"), get(get_history))
@@ -413,6 +416,7 @@ async fn get_one(
     auth: Auth,
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     services: Option<Extension<Services>>,
 ) -> Result<Response, Problem> {
@@ -428,7 +432,39 @@ async fn get_one(
     body["can_scan_cards"] = json!(view.can_scan_cards
         && services.as_ref().is_some_and(|s| !s.settings.check_in_secret.is_empty()));
     fill_extra_sessions(&req.tx, tr, &mut body).await.map_err(|e| auth.internal(e))?;
+    narrow(&view.roster, &query, &mut body);
     Ok(reply(StatusCode::OK, &body))
+}
+
+/// The office's list of a sent register (046): `view` and `q` narrow the roster and each view is
+/// counted. Without `view` the answer is unchanged.
+fn narrow(roster: &[RosterEntry], query: &HashMap<String, String>, body: &mut Value) {
+    let Some(view) = query.get("view") else { return };
+    let needle = query.get("q").map_or_else(String::new, |q| q.trim().to_lowercase());
+    let marked = |e: &RosterEntry, view: &str| view == "all" || e.mark.as_deref() == Some(view);
+    let kept: Vec<Value> =
+        roster.iter().filter(|e| marked(e, view) && (needle.is_empty() || e.name.to_lowercase().contains(&needle))).map(roster_entry_json).collect();
+    body["total"] = json!(kept.len());
+    body["roster"] = json!(kept);
+    body["views"] = ["all", "absent", "late"].iter().map(|v| json!({ "key": v, "count": roster.iter().filter(|e| marked(e, v)).count() })).collect();
+}
+
+async fn print_one(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = parse_uuid(&params, "sessionId", &auth)?;
+    let asked: ApiPrint = serde_json::from_slice(&body).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !req.actor.role.is_office() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    office_register::print_register(req, &auth, &services, session_id, now_utc(&config), &asked.form(&[])).await
 }
 
 async fn sync_one(

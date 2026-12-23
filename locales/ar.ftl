@@ -5104,3 +5104,6 @@ inventory-action-edit = تعديل
 groups-roster-view-current = الحاليون
 groups-roster-view-upcoming = المنتظرون
 groups-roster-view-ended = المغادرون
+register-view-all = الكل
+register-view-absent = الغائبون
+register-view-late = المتأخرون

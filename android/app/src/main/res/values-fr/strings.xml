@@ -4459,4 +4459,7 @@
     <string name="groups_roster_view_current">En cours</string>
     <string name="groups_roster_view_upcoming">À venir</string>
     <string name="groups_roster_view_ended">Partis</string>
+    <string name="register_view_all">Tous</string>
+    <string name="register_view_absent">Absents</string>
+    <string name="register_view_late">En retard</string>
 </resources>

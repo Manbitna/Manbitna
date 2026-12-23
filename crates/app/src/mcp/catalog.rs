@@ -954,7 +954,7 @@ pub const TOOLS: &[ToolDef] = &[
         "register_get",
         "/sessions/{sessionId}/register",
         ["sessionId"],
-        [],
+        ["view", "q"],
         "Inspect a session's attendance register (status, entries, counts, submitter, corrections)."
     ),
     write_tool!(

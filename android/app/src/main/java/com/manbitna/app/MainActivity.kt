@@ -762,6 +762,8 @@ private fun SignedInSchool(
                         onOpenStudent = if (access.allows(SchoolPage.StudentRecord)) ({ open(SchoolRoute(SchoolPage.StudentRecord, it)) }) else null,
                         behaviour = clients.behaviour.takeIf { context.role == "teacher" || context.role == "director" }, // 040 behaviour notes
                         highlight = route.prefill["student"].takeIf { route.prefill["mark"] == "absent" }, // 044 FR-014
+                        officePrint = if (access.office) ({ clients.directories.list("sessions/${route.requiredId}/register", it) }) else null,
+                        onHistory = if (access.allows(SchoolPage.PupilAttendance)) ({ open(SchoolRoute(SchoolPage.PupilAttendance, it)) }) else null,
                     )
                     // 040 behaviour notes: the director's feed or the teacher's notes; with an id, one note.
                     route.page == SchoolPage.BehaviourNotes || route.page == SchoolPage.MyBehaviourNotes ->

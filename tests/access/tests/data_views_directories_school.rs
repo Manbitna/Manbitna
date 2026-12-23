@@ -182,3 +182,41 @@ async fn a_group_roster_counts_prints_and_stays_in_its_school() {
         .get(0);
     assert!(entry.contains("roster"), "{entry}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_register_view_counts_prints_and_stays_in_its_school() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today: chrono::NaiveDate = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let (session, _) = site.seed_amina_sessions(today).await;
+    let api = format!("/sessions/{session}/register");
+    let listed = site.api(Who::Director, Method::GET, &format!("{api}?view=all"), None).await;
+    let total = listed.json()["total"].as_i64().unwrap();
+    assert!(total > 0, "{}", listed.body);
+    assert_eq!(listed.json()["views"][1]["count"], 0, "{}", listed.body);
+    assert!(site.api(Who::Director, Method::GET, &api, None).await.json()["views"].is_null());
+    let first = listed.json()["roster"][0]["student_id"].as_str().unwrap().to_string();
+
+    let path = format!("/s/sidr/director/sessions/{session}/register");
+    assert_eq!(rows(&print(&site, Who::Director, &path, "view=all&all=1").await.body) as i64, total);
+    assert_eq!(rows(&print(&site, Who::Director, &path, &format!("id={first}")).await.body), 1);
+    assert_eq!(rows(&print(&site, Who::Director, &path, &format!("id={}", new_id())).await.body), 0);
+    assert_eq!(rows(&print(&site, Who::Director, &path, "view=late&all=1").await.body), 0);
+
+    // Another school's director finds no such session; a guardian and a teacher print nothing here.
+    let theirs = format!("/s/nour/director/sessions/{session}/register");
+    assert!(!print(&site, Who::NourDirector, &theirs, "all=1").await.body.starts_with("%PDF"));
+    assert_ne!(site.api(Who::NourDirector, Method::GET, &format!("{api}?view=all"), None).await.status, StatusCode::OK);
+    for (who, seg) in [(Who::Fatima, "guardian"), (Who::Amina, "teacher")] {
+        let path = format!("/s/sidr/{seg}/sessions/{session}/register");
+        assert!(!print(&site, who, &path, "all=1").await.body.starts_with("%PDF"), "{seg}");
+    }
+
+    let entry: String = site
+        .db
+        .owner
+        .query_one("SELECT row_to_json(a)::text FROM audit_events a WHERE school_id = $1 AND action = 'directory.printed' LIMIT 1", &[&ids::SIDR])
+        .await
+        .unwrap()
+        .get(0);
+    assert!(entry.contains("register"), "{entry}");
+}
