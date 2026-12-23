@@ -753,6 +753,7 @@ async fn people_list<'c>(
         choices: readable.iter().filter(|s| s.support_grant_ends_at.is_some()).map(|s| (s.school_id.to_string(), school_name(s))).collect(),
         value: id.to_string(),
         remove_href: base.clone(),
+        ..Filter::default()
     }];
     list.columns = vec![
         listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &base),

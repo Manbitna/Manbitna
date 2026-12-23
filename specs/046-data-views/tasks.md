@@ -31,13 +31,13 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 ## Phase 3: Queues (session `queues`, wave 2)
 
-- [ ] T014 [US1] Late registers with remind and bulk remind; it stops being a section tab and becomes a view (FR-008, FR-025)
-- [ ] T015 [US1] Cover desk, Teacher absences, Sessions hit by an absence
-- [ ] T016 [US1] Absent pupils, Register release
-- [ ] T017 [US1] Presence requests, Group presence request
-- [ ] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
-- [ ] T019 [US2] Fee follow-up with its total
-- [ ] T020 [US1] Suggestions, Import rows, Possible duplicates (views, bar and footer only)
+- [x] T014 [US1] Late registers with remind and bulk remind; it stops being a section tab and becomes a view (FR-008, FR-025)
+- [x] T015 [US1] Cover desk, Teacher absences, Sessions hit by an absence
+- [x] T016 [US1] Absent pupils, Register release
+- [x] T017 [US1] Presence requests, Group presence request
+- [x] T018 [US1] Drafts to publish, with bulk publish and discard (FR-025)
+- [x] T019 [US2] Fee follow-up with its total
+- [x] T020 [US1] Suggestions, Import rows, Possible duplicates (views, bar and footer only)
 
 ## Phase 4: Directories (sessions `directories-school` and `directories-rest`, wave 2)
 
@@ -137,3 +137,32 @@ Directories rest (Phase 4, `directories-rest`):
   `support.access`. Both need a new SQL function. Usage rows have no «Status» view and Schools no
   status view: `contracts/lists.md` gives them none.
 
+Queues (Phase 3):
+
+- Late registers opens on today, as the list contract says; the old page opened on the last seven days.
+  Addresses with `from`/`to` still open that period. The page has no control for a period of several
+  days any more: the date filter picks one day.
+- Late registers: the reminder is sent from the row without the review dialog of 027 (046 US1,
+  scenario 2). Without a teacher or once reminded the row has no button. A bulk reminder sends at most
+  30 at a time (Worker subrequests).
+- Late registers' view in today's sessions («سجلها متأخر») is Phase 5's (day-lists).
+- Queues decide views, filters and order in Rust over the list's own rows (`crates/app/src/queue.rs`),
+  so their counts add no statement.
+- Absent pupils shows one day (today unless the date filter says otherwise) and at most 200 rows of it.
+  Register release has no views; release stays one register at a time.
+- Cover desk on the web and phones shows one day. A desk that opens on a date keeps it as a filter.
+- Phones: a row refused by the server (confirm) shows the list's failed state, not the reason.
+- Presence: the phones have no office presence-requests list page, so only the group request is a data view there.
+- Presence: the class filter reads group requests; a single-pupil request has no class.
+- Drafts: there is no discard. The product has no way to delete a draft (no DELETE grant), and 046 adds no migration.
+- Drafts: a bulk publish takes the first 10 chosen; a draft with a pupil nobody can be reached for is left for its own page.
+- Fee follow-up: the three figure cards are gone (FR-003). "Collected this month" stays on the home page and the reconciliation only.
+- Fee follow-up: the programme filter and the by-pupil grouping have no control any more; old addresses that carry them still apply them on the web.
+- Import rows: views and footer only. No search (rows are paged by row number in SQL), so there is no bar. On the web the views need no script.
+- Possible duplicates: footer only (the list has no views or filters). Its total counts up to 100 pairs.
+- Suggestions: a director's and a sender's lists are both the data view; the sender's opens on all.
+- Lists read with a row limit (late registers, absent pupils, teacher absences, drafts, suggestions,
+  presence requests, possible duplicates) say «200+» (duplicates «100+») in the footer and the view
+  counts when the limit cut them. On phones only the footer total carries the «+», not the view counts.
+- At 390 px a row with both a status chip and a row button leaves little of the second line: the time
+  or date leads it, and the rest is cut, most of all while selecting.

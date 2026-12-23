@@ -255,7 +255,7 @@ internal fun RoleShell(
                 }
                 SchoolPage.Inbox -> Column(plain) {
                     if (route.id == null) MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
-                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill)) }
+                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, queue = clients.attendance, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill)) }
                 }
                 SchoolPage.Conversations -> Column(plain) {
                     MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
@@ -270,7 +270,7 @@ internal fun RoleShell(
                 SchoolPage.Suggestions -> Column(plain) {
                     MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
                     SuggestionsScreen(
-                        clients.suggestions,
+                        clients.suggestions, clients.attendance,
                         SuggestionIdentity(
                             context.school.nameAr, context.role, context.personName, context.person?.formOfAddress,
                             context.settings.timezone, context.settings.monthNames,

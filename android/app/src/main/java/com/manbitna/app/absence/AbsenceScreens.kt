@@ -72,40 +72,6 @@ fun MyAbsencesScreen(
     }
 }
 
-/** Office & cover coordinator absences list (feature 004 US1 T060). */
-@Composable
-fun AbsencesScreen(
-    vm: AbsencesViewModel,
-    onOpenAbsence: (String) -> Unit,
-    onEnterOnBehalf: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    zone: String = "UTC",
-    monthNames: String? = null,
-) {
-    LoadEffect("absences", vm) { if (!vm.loadList()) markFailed() }
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(R.string.absence_office_title))
-        onEnterOnBehalf?.let { Button(onClick = it) { Text(stringResource(R.string.absence_on_behalf_title)) } }
-        if (vm.loading) CircularProgressIndicator()
-        vm.problem?.let { Text(it.title.ifBlank { stringResource(R.string.android_school_work_unavailable) }) }
-        if (vm.items.isEmpty() && !vm.loading && vm.problem == null) {
-            MbEmptyState(text = stringResource(R.string.absence_empty))
-        } else {
-            vm.items.forEach { a ->
-                MbListRow(
-                    primary = a.staff.name,
-                    secondary = absenceRangeLabel(a, zone, monthNames),
-                    trailing = { MbStatusChip(kind = statusKind(a.status), label = stringResource(statusLabel(a.status))) },
-                    onClick = { onOpenAbsence(a.id) },
-                )
-            }
-        }
-    }
-}
-
 /** Office/coordinator absence detail with confirm, amend, withdraw and affected sessions (T060). */
 @Composable
 fun AbsenceDetailScreen(
@@ -117,29 +83,57 @@ fun AbsenceDetailScreen(
     onReviewCover: ((DeskItemDto) -> Unit)? = null,
     zone: String = "UTC",
     monthNames: String? = null,
+    /** The desk's view of the affected sessions (046): it scrolls [header], the absence and its actions, above them. */
+    sessions: (@Composable (status: String, header: @Composable () -> Unit) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var withdrawReason by rememberScreenDraft("absence-withdraw-reason") { mutableStateOf("") }
     LoadEffect("absence", vm, absenceId) { if (!vm.loadDetail(absenceId)) markFailed() }
 
+    val absence = vm.detail
+    val problem: @Composable () -> Unit = {
+        vm.problem?.let { Text(it.title.ifBlank { stringResource(R.string.android_school_work_unavailable) }) }
+    }
+    val summary: @Composable (AbsenceDto) -> Unit = { a ->
+        problem()
+        Text(a.staff.name)
+        Text(absenceRangeLabel(a, zone, monthNames))
+        MbStatusChip(kind = statusKind(a.status), label = stringResource(statusLabel(a.status)))
+        if (canConfirm && a.status == "reported") {
+            Button(enabled = !vm.loading, onClick = { scope.launch { vm.confirm(a.id) } }) {
+                Text(stringResource(R.string.absence_action_confirm))
+            }
+        }
+    }
+    val withdraw: @Composable (AbsenceDto) -> Unit = { a ->
+        if (a.status != "withdrawn" && (canConfirm || a.status == "reported")) {
+            OutlinedTextField(value = withdrawReason, onValueChange = { withdrawReason = it }, label = { Text(stringResource(R.string.absence_field_withdraw_reason)) }, modifier = Modifier.fillMaxWidth())
+            Button(enabled = !vm.loading && withdrawReason.trim().length >= 3, onClick = { scope.launch { vm.withdraw(a.id, withdrawReason) } }) {
+                Text(stringResource(R.string.absence_action_withdraw))
+            }
+        }
+    }
+    if (sessions != null && absence != null) {
+        sessions(absence.status) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                summary(absence)
+                withdraw(absence)
+                Text(stringResource(R.string.absence_affected_title))
+            }
+        }
+        return
+    }
+
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        vm.problem?.let { Text(it.title.ifBlank { stringResource(R.string.android_school_work_unavailable) }) }
-        val absence = vm.detail
         if (absence == null) {
+            problem()
             if (vm.problem == null) CircularProgressIndicator()
             return@Column
         }
-        Text(absence.staff.name)
-        Text(absenceRangeLabel(absence, zone, monthNames))
-        MbStatusChip(kind = statusKind(absence.status), label = stringResource(statusLabel(absence.status)))
-        if (canConfirm && absence.status == "reported") {
-            Button(enabled = !vm.loading, onClick = { scope.launch { vm.confirm(absence.id) } }) {
-                Text(stringResource(R.string.absence_action_confirm))
-            }
-        }
+        summary(absence)
         Text(stringResource(R.string.absence_affected_title))
         absence.affectedSessions.forEach { s ->
             MbListRow(
@@ -156,12 +150,7 @@ fun AbsenceDetailScreen(
                 } else onOpenCoverDesk?.let { open -> { open(s.session.sessionDate) } },
             )
         }
-        if (absence.status != "withdrawn" && (canConfirm || absence.status == "reported")) {
-            OutlinedTextField(value = withdrawReason, onValueChange = { withdrawReason = it }, label = { Text(stringResource(R.string.absence_field_withdraw_reason)) }, modifier = Modifier.fillMaxWidth())
-            Button(enabled = !vm.loading && withdrawReason.trim().length >= 3, onClick = { scope.launch { vm.withdraw(absence.id, withdrawReason) } }) {
-                Text(stringResource(R.string.absence_action_withdraw))
-            }
-        }
+        withdraw(absence)
     }
 }
 

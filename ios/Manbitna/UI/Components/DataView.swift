@@ -188,6 +188,9 @@ struct MbDataView<Header: View>: View {
     /// Results the sheet's pending choice would give; nil hides the number.
     var draftCount: Int?
     var onDraftChange: (MbDataViewState) -> Void = { _ in }
+    /// The one line of totals of a money list, above the footer (046 FR-003).
+    var totals: String?
+    var cut = false
     let onPrint: () -> Void
     /// Scrolls above the card: a money total line.
     @ViewBuilder var header: () -> Header
@@ -263,6 +266,16 @@ struct MbDataView<Header: View>: View {
                     dataRow(row, loaded: loaded)
                 }
                 .modifier(MbCardSlice())
+            }
+            if let totals {
+                Text(verbatim: totals)
+                    .mbText(theme.type.bodyStrong)
+                    .monospacedDigit()
+                    .foregroundStyle(theme.colors.fg)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.vertical, Tokens.Space.s2)
+                    .modifier(MbCardSlice())
             }
             footer.modifier(MbCardSlice(bottom: true))
         }
@@ -459,22 +472,9 @@ struct MbDataView<Header: View>: View {
     // MARK: Footer and states
 
     private var footer: some View {
-        HStack {
-            Text(verbatim: l10n.t("mobile-data-view-count", digits.format(rows.count), digits.format(total)))
-                .mbText(theme.type.small)
-                .monospacedDigit()
-                .foregroundStyle(theme.colors.fg2)
-            Spacer(minLength: Tokens.Space.s2)
-            if rows.count < total {
-                MbButton(
-                    l10n.t("directory-more"), variant: .secondary, icon: "chevron-down",
-                    loading: loadingMore, action: onLoadMore
-                )
-            }
-        }
-        .padding(.horizontal, Tokens.Space.s4)
-        .padding(.vertical, Tokens.Space.s1)
-        .frame(minHeight: 56)
+        MbDataFooter(
+            shown: rows.count, total: total, more: rows.count < total, loadingMore: loadingMore, cut: cut, onLoadMore: onLoadMore
+        )
     }
 
     private func stateBlock<Action: View>(
@@ -504,6 +504,40 @@ extension MbDataView where Header == EmptyView {
             onLoadMore: onLoadMore, onOpen: onOpen, bulk: bulk, draftCount: draftCount,
             onDraftChange: onDraftChange, onPrint: onPrint, header: { EmptyView() }
         )
+    }
+}
+
+/// «shown of total» and the next page; the foot of a data view, also used alone.
+struct MbDataFooter: View {
+    let shown: Int
+    let total: Int
+    let more: Bool
+    var loadingMore = false
+    /// `total` is a lower bound: the list stopped at its row limit.
+    var cut = false
+    let onLoadMore: () -> Void
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+
+    var body: some View {
+        HStack {
+            Text(verbatim: l10n.t("mobile-data-view-count", digits.format(shown), digits.format(total) + (cut ? "+" : "")))
+                .mbText(theme.type.small)
+                .monospacedDigit()
+                .foregroundStyle(theme.colors.fg2)
+            Spacer(minLength: Tokens.Space.s2)
+            if more {
+                MbButton(
+                    l10n.t("directory-more"), variant: .secondary, icon: "chevron-down",
+                    loading: loadingMore, action: onLoadMore
+                )
+            }
+        }
+        .padding(.horizontal, Tokens.Space.s4)
+        .padding(.vertical, Tokens.Space.s1)
+        .frame(minHeight: 56)
     }
 }
 

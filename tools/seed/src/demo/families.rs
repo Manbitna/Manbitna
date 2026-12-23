@@ -174,6 +174,14 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
             let (a, b) = (family_students[0], family_students[1]);
             r.pairs.push(if a < b { (a, b) } else { (b, a) });
         }
+        if f == APPLICANT_FAMILIES[0] {
+            // The office entered the second child twice: the open application is a possible duplicate (046).
+            let (p, s) = (r.persons.len() - 2, r.students.len() - 2);
+            r.persons[p].name_ar = r.persons[p + 1].name_ar.clone();
+            r.persons[p].name_latin = r.persons[p + 1].name_latin.clone();
+            r.students[s].dob = r.students[s + 1].dob;
+            r.students[s].sex = r.students[s + 1].sex;
+        }
         if f == 0 {
             // The guardian persona: the mother of the first family, who has two enrolled children.
             r.guardian_persona = Some((mother_person, family_students.clone()));

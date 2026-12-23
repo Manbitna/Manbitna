@@ -287,6 +287,8 @@ class HttpStudentsApi(
                     )
                 },
                 nextCursor = o.optNullableString("next_cursor"),
+                total = o.optInt("total"),
+                truncated = o.optBoolean("truncated"),
             )
         }
     }

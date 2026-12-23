@@ -36,6 +36,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/admin/attendance-settings"), get(get_settings).put(update_settings))
         .route(&format!("{m}/attendance/today"), get(today))
         .route(&format!("{m}/attendance/absent-pupils"), get(list_absent_pupils))
+        .route(&format!("{m}/attendance/absent-pupils/print"), axum::routing::post(print_absent_pupils))
         .route(&format!("{m}/students/{{studentId}}/attendance"), get(get_student_attendance))
         .route(&format!("{m}/students/{{studentId}}/contact-attempts"), get(list_contact_attempts).post(start_contact_attempt))
         .route(&format!("{m}/contact-attempts/{{attemptId}}/outcome"), post(record_contact_outcome))
@@ -437,6 +438,39 @@ async fn get_my_attendance(
     Ok(reply(StatusCode::OK, &family_attendance_json(&view, &tr)))
 }
 
+fn absent_item_json(i: &contact::AbsentPupilItem) -> Value {
+    json!({
+        "student": { "id": i.student_id, "name": i.student_name },
+        "group": { "id": i.group_id, "label": i.group_label },
+        "session": session_ref_json(&i.session),
+        "mark": i.mark,
+        "mark_id": i.mark_id,
+        "contact": {
+            "attempts": i.attempts,
+            "last_attempt_at": i.last_attempt_at.map(|t| t.to_rfc3339()),
+            "last_outcome": i.last_outcome,
+        },
+    })
+}
+
+/// The absent pupils of a view, as on the web, with the counts of every view and `total`.
+async fn absent_view(auth: &Auth, req: &db::context::Request<'_>, query: &HashMap<String, String>, today: NaiveDate) -> Result<Response, Problem> {
+    use crate::web::office::attendance::contact as list;
+    let tr = translator_for_actor(&req.actor);
+    let pairs = query.iter().map(|(k, v)| (if k == "group_id" { "group" } else { k.as_str() }, v.as_str()));
+    let state = crate::data_view::ListState::parse(list::ABSENT, pairs);
+    let (items, raw) = list::absent_load(req, tr, &state, today).await.map_err(|e| auth.internal(e))?;
+    let spec = list::absent_spec(tr, String::new());
+    let mut body = crate::queue::answer(&state, &spec, &items, query, |id| raw.iter().find(|i| i.mark_id == id).map(absent_item_json));
+    body["date"] = json!(state.filter("date"));
+    crate::api::registers::fill_extra_sessions(&req.tx, tr, &mut body).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn print_absent_pupils(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: axum::body::Bytes) -> Result<Response, Problem> {
+    crate::web::office::attendance::contact::print_absent(auth, &config, &db, &services, &crate::queue::print_form(&body)).await
+}
+
 async fn list_absent_pupils(
     auth: Auth,
     State(config): State<Config>,
@@ -453,6 +487,10 @@ async fn list_absent_pupils(
         Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today,
     };
+    // 046: with a `view`, the answer is the web's data view of the list; without one, as before.
+    if query.contains_key("view") {
+        return absent_view(&auth, &req, &query, today).await;
+    }
     let group_id = match query.get("group_id").filter(|s| !s.is_empty()) {
         Some(s) => Some(Uuid::parse_str(s).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
         None => None,
@@ -463,23 +501,7 @@ async fn list_absent_pupils(
         .await
         .map_err(|e| auth.internal(e))?;
     let next = more.then(|| (offset + limit.clamp(1, 200)).to_string());
-    let json_items: Vec<Value> = items
-        .iter()
-        .map(|i| {
-            json!({
-                "student": { "id": i.student_id, "name": i.student_name },
-                "group": { "id": i.group_id, "label": i.group_label },
-                "session": session_ref_json(&i.session),
-                "mark": i.mark,
-                "mark_id": i.mark_id,
-                "contact": {
-                    "attempts": i.attempts,
-                    "last_attempt_at": i.last_attempt_at.map(|t| t.to_rfc3339()),
-                    "last_outcome": i.last_outcome,
-                },
-            })
-        })
-        .collect();
+    let json_items: Vec<Value> = items.iter().map(absent_item_json).collect();
     let mut body = json!({ "date": date.to_string(), "items": json_items, "next_cursor": next });
     // 039 exceptional session
     crate::api::registers::fill_extra_sessions(&req.tx, translator_for_actor(&req.actor), &mut body).await.map_err(|e| auth.internal(e))?;

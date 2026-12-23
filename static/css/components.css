@@ -1503,7 +1503,7 @@ margin: 0;
 .dv-filter[data-on] { border-color: var(--mb-main); background: var(--mb-main-tint); color: var(--mb-main-text); }
 .dv-filter > span { padding-inline-start: 12px; color: var(--mb-fg2); white-space: nowrap; }
 .dv-filter[data-on] > span { color: inherit; }
-.dv-filter select { max-inline-size: 180px; block-size: 42px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 0 8px; cursor: pointer; }
+.dv-filter select, .dv-filter input { max-inline-size: 180px; block-size: 42px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 0 8px; cursor: pointer; }
 .dv-fok { display: flex; gap: 8px; }
 .dv[data-js] .dv-apply, .dv[data-js] .dv-fok > a { display: none; }
 .dv[data-js] .dv-fok:has(> a) > a { display: inline-flex; inline-size: auto; }

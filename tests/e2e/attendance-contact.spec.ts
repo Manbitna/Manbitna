@@ -22,18 +22,18 @@ test.describe('004 US6: absent pupils and call sheet', () => {
     // The island belongs to the page that dials; nothing is loaded into the list.
     await expect(page.locator('script[src="/js/contact.js"]')).toHaveCount(0);
     await expect(page.getByTestId('call-sheet-host')).toHaveCount(0);
-    for (const link of await page.getByTestId('btn-open-call-sheet').all()) {
+    for (const link of await page.locator('tbody .dv-r a[href*="/contact?date="]').all()) {
       await expect(link).toHaveAttribute('href', /\/students\/[0-9a-f-]{36}\/contact\?date=\d{4}-\d{2}-\d{2}$/);
       await expect(link).not.toHaveAttribute('hx-get', /.*/);
     }
     // When the day has absent pupils, the first link is a navigation: the sheet is a page with the script.
-    const first = page.getByTestId('btn-open-call-sheet').first();
+    const first = page.locator('tbody .dv-r a[href*="/contact?date="]:visible').first();
     if (await first.count()) {
       await first.click();
       await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}\/contact\?date=/);
       await expect(page.locator('script[src="/js/contact.js"]')).toHaveCount(1);
       await page.goBack();
-      await expect(page.getByTestId('absent-pupil-row').first()).toBeVisible();
+      await expect(page.locator('tbody .dv-r').first()).toBeVisible();
     }
     await ctx.close();
   });

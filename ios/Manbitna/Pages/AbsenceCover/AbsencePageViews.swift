@@ -19,6 +19,7 @@ struct AbsenceKit {
     var absences: LiveAbsenceService { .init(client: context.app.api.attendance, membershipId: membershipId) }
     var cover: LiveCoverService { .init(client: context.app.api.attendance, membershipId: membershipId, api: context.app.api) }
     var staff: LiveAbsenceStaffService { .init(client: context.app.api.scheduling, membershipId: membershipId) }
+    var queue: LiveQueueSource { .init(api: context.app.api, membershipId: membershipId) }
     var canOpenCover: Bool { context.app.access?.coverDesk == true }
     var isOffice: Bool { context.app.access?.office == true }
 }
@@ -118,21 +119,47 @@ struct AbsenceDetailView: View {
     }
 
     var body: some View {
-        AbsenceScroll {
-            AbsenceHeading(text: l10n.t("absence-detail-title"))
-            if let absence = model.detail {
-                summary(absence)
-                if canConfirm && absence.status == "reported" { confirmAction(absence) }
-                if let problem = model.problem { AbsenceProblemBanner(error: problem) }
-                affected(absence)
-                if absence.status != "withdrawn" && (canConfirm || absence.status == "reported") { withdraw(absence) }
-            } else if let problem = model.problem {
-                AbsenceProblemBanner(error: problem) { Task { await model.loadDetail(absenceId) } }
+        Group {
+            // The office's sessions are a data view (046), with the absence above it in the same scroll.
+            if canConfirm, let absence = model.detail {
+                AffectedSessionsList(
+                    source: kit.queue, absenceId: absenceId, setting: kit.setting, open: kit.context.open,
+                    header: AnyView(officeHeader(absence)), onRefresh: { await model.loadDetail(absenceId) }
+                )
+                // Confirming or withdrawing changes what the rows offer: read them again.
+                .id(absence.status)
             } else {
-                MbSkeleton().padding(.horizontal, Tokens.Space.s4)
+                AbsenceScroll {
+                    AbsenceHeading(text: l10n.t("absence-detail-title"))
+                    if let absence = model.detail {
+                        summary(absence)
+                        if let problem = model.problem { AbsenceProblemBanner(error: problem) }
+                        affected(absence)
+                        if absence.status == "reported" { withdraw(absence) }
+                    } else if let problem = model.problem {
+                        AbsenceProblemBanner(error: problem) { Task { await model.loadDetail(absenceId) } }
+                    } else {
+                        MbSkeleton().padding(.horizontal, Tokens.Space.s4)
+                    }
+                }
             }
         }
         .mbLoad(id: absenceId, owner: model) { await model.loadDetail(absenceId); return model.problem == nil }
+    }
+
+    private func officeHeader(_ absence: AbsenceRecord) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            AbsenceHeading(text: l10n.t("absence-detail-title"))
+            summary(absence)
+            if absence.status == "reported" { confirmAction(absence) }
+            if let problem = model.problem { AbsenceProblemBanner(error: problem) }
+            if absence.status != "withdrawn" { withdraw(absence) }
+            MbSectionHeader(text: l10n.t("absence-affected-title"), count: digits.format(absence.affectedSessions.count))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, Tokens.Space.s4)
+        // The data view insets its header; these blocks bring their own inset.
+        .padding(.horizontal, -Tokens.Space.s3)
     }
 
     private func summary(_ absence: AbsenceRecord) -> some View {

@@ -7,7 +7,8 @@ import com.manbitna.app.schedule.WeekAgendaContent
 import com.manbitna.app.schedule.PlanningWarning
 import com.manbitna.app.schedule.OfficeTodayContent
 import com.manbitna.app.home.lateRegisters
-import com.manbitna.app.followup.OutstandingContent
+import com.manbitna.app.followup.CoverDeskList
+import com.manbitna.app.followup.LateRegistersScreen
 import com.manbitna.app.attendance.UpcomingLessonContent
 import com.manbitna.app.attendance.UpcomingLesson
 import com.manbitna.app.api.RosterEntry
@@ -136,8 +137,117 @@ class OfficeHomeScreensTest {
     @Test fun outstandingLight() = snap("office_outstanding_390_light", SchoolPage.School, MbAppearance.Light) {
         Column(Modifier.fillMaxSize()) {
             MbTopBar(title = stringResource(R.string.outstanding_title))
-            OutstandingContent(OfficeFixtures.outstanding, emptySet(), null, {}, {}, {}, monthNames = "maghreb")
+            LateRegistersScreen(
+                com.manbitna.app.api.FakeAttendanceApi(), { _, _, _ -> },
+                preview = org.json.JSONObject(
+                    """{"items":[{"session":{"id":"s1","group":{"id":"g1","label":"الأولى أ"},"session_date":"2026-12-18","start_time":"08:00","end_time":"09:00"},"teacher":{"name":"أمينة بوزيد"},"last_reminded_at":null},
+                    {"session":{"id":"s2","group":{"id":"g2","label":"حلقة القرآن"},"session_date":"2026-12-18","start_time":"13:30","end_time":"14:30"},"teacher":{"name":"رشيد زيتوني"},"last_reminded_at":"2026-12-18T15:00:00Z"}],
+                    "views":[{"key":"today","count":2},{"key":"week","count":6},{"key":"unreminded","count":5}],"total":2,"next_cursor":null}""",
+                ),
+            )
         }
+    }
+
+    @Test fun coverDeskLight() = snap("office_cover_desk_390_light", SchoolPage.School, MbAppearance.Light) {
+        Column(Modifier.fillMaxSize()) {
+            MbTopBar(title = stringResource(R.string.cover_desk_title))
+            CoverDeskList(
+                com.manbitna.app.api.FakeAttendanceApi(), null, {}, {},
+                preview = org.json.JSONObject(
+                    """{"items":[{"session":{"id":"s1","group":{"id":"g1","label":"الأولى أ"},"session_date":"2026-12-18","start_time":"08:00","end_time":"09:00"},"absence_id":"a1","absence_status":"confirmed","absent_teacher":{"id":"t1","name":"أمينة بوزيد"},"state":"pending","decision":null},
+                    {"session":{"id":"s2","group":{"id":"g2","label":"حلقة القرآن"},"session_date":"2026-12-18","start_time":"13:30","end_time":"14:30"},"absence_id":"a2","absence_status":"reported","absent_teacher":{"id":"t2","name":"رشيد زيتوني"},"state":"pending_confirmation"}],
+                    "views":[{"key":"todecide","count":2},{"key":"decided","count":1}],"total":2,"next_cursor":null}""",
+                ),
+            )
+        }
+    }
+
+    @Test fun draftsLight() = snap("office_drafts_390_light", SchoolPage.School, MbAppearance.Light) {
+        com.manbitna.app.inbox.DraftsList(
+            com.manbitna.api.KtorManbitnaApi("https://example.test/api/v1", io.ktor.client.engine.mock.MockEngine { throw IllegalStateException("unused") }, { null })
+                .inbox.forMembership("m"),
+            com.manbitna.app.api.FakeAttendanceApi(), {},
+            preview = org.json.JSONObject(
+                """{"items":[{"id":"d1","label":"اجتماع الأولياء يوم السبت على الساعة العاشرة","audience":"الأولى أ"},
+                {"id":"d2","label":"رحلة المكتبة","audience":"كل الأولياء"}],"views":[],"total":2,"next_cursor":null}""",
+            ),
+        )
+    }
+
+    @Test fun followUpLight() = snap("office_fee_follow_up_390_light", SchoolPage.School, MbAppearance.Light) {
+        com.manbitna.app.followup.FeeFollowUpList(
+            com.manbitna.app.api.FakeAttendanceApi(), "DZD", {}, {}, {},
+            preview = org.json.JSONObject(
+                """{"items":[{"id":"c1","studentName":"آدم منصور","payerId":"p1","payerName":"لينا منصور","outstanding":250000,"nextDueOn":"2026-12-01","status":"overdue"},
+                {"id":"c2","studentName":"مريم أمين","payerId":"p2","payerName":"زكرياء أمين","outstanding":0,"nextDueOn":null,"status":"paid"}],
+                "views":[{"key":"overdue","count":1},{"key":"month","count":0},{"key":"paid","count":1},{"key":"all","count":2}],"total":2,"next_cursor":null,
+                "totals":[{"label":"المتبقي","amount":250000,"text":"2 500,00 دج"},{"label":"المتأخر","amount":250000,"text":"2 500,00 دج"}]}""",
+            ),
+        )
+    }
+
+    @Test fun suggestionsLight() = snap("office_suggestions_390_light", SchoolPage.School, MbAppearance.Light) {
+        com.manbitna.app.suggestions.SuggestionBox(
+            com.manbitna.app.api.FakeAttendanceApi(),
+            com.manbitna.app.suggestions.SuggestionIdentity("مدرسة", "director", "نادية", null, "Africa/Algiers", null),
+            com.manbitna.app.api.SuggestionAccess(visible = true, canSend = false, canReview = true, staffEnabled = true, guardiansEnabled = false),
+            com.manbitna.app.suggestions.SuggestionDraft(object : com.manbitna.app.api.SuggestionsApi {
+                override suspend fun access() = error("unused")
+                override suspend fun send(id: String, text: String) = error("unused")
+                override suspend fun detail(id: String) = error("unused")
+                override suspend fun act(id: String, version: Int, state: String, explanation: String?, correctionReason: String?) = error("unused")
+                override suspend fun participation(staff: Boolean, guardians: Boolean, reason: String) = error("unused")
+            }) { "send-1" },
+            onSend = {}, onSettings = {},
+            preview = org.json.JSONObject(
+                """{"items":[{"id":"s1","text":"نقترح فتح المكتبة يوم السبت","sentAt":"2026-12-16T10:00:00Z","state":"received","authorName":"لينا منصور"},
+                {"id":"s2","text":"مظلة عند مدخل المدرسة","sentAt":"2026-12-10T09:00:00Z","state":"review","authorName":"زكرياء أمين"}],
+                "views":[{"key":"open","count":2},{"key":"answered","count":1},{"key":"all","count":3}],"total":2,"next_cursor":null}""",
+            ),
+        ) {}
+    }
+
+    @Test fun importPreviewLight() = snap("office_import_preview_390_light", SchoolPage.School, MbAppearance.Light) {
+        val api = object : com.manbitna.app.students.FakeStudentsApi() {
+            override fun getImport(membershipId: String, batchId: String) = com.manbitna.api.students.ApiResult.Ok(
+                com.manbitna.api.students.ImportBatch(batchId, "roster.csv", "csv", "auto", "analysed", 60, 60, rowsReady = 57, rowsNeedsReview = 2, rowsError = 1),
+            )
+            override fun listImportRows(membershipId: String, batchId: String, filter: String?, cursor: String?, limit: Int?) =
+                com.manbitna.api.students.ApiResult.Ok(
+                    com.manbitna.api.students.ImportRowPage(
+                        listOf(
+                            com.manbitna.api.students.ImportRow(2, "needs_review", "لينا منصور"),
+                            com.manbitna.api.students.ImportRow(3, "ready", "زكرياء أمين"),
+                        ),
+                        "next",
+                    ),
+                )
+        }
+        val vm = com.manbitna.app.imports.ImportWizardViewModel(api, "m-1").apply { resumeBatch("b-1") }
+        // The file picker asks for a registry; a preview never opens it.
+        val registry = object : androidx.activity.result.ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I, options: androidx.core.app.ActivityOptionsCompat?) = Unit
+            }
+        }
+        CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides registry) {
+            com.manbitna.app.imports.ImportWizardScreen(vm, {}, {})
+        }
+    }
+
+    @Test fun duplicatesLight() = snap("office_duplicates_390_light", SchoolPage.School, MbAppearance.Light) {
+        fun pupil(id: String, number: String) = com.manbitna.api.students.StudentSummary(
+            id, "p-$id", number, nameAr = "نور الدين", status = com.manbitna.api.students.StudentStatus.Enrolled,
+        )
+        val api = object : com.manbitna.app.students.FakeStudentsApi() {
+            override fun listDuplicates(membershipId: String, cursor: String?, limit: Int?) = com.manbitna.api.students.ApiResult.Ok(
+                com.manbitna.api.students.DuplicatePage(
+                    listOf(com.manbitna.api.students.DuplicatePair(pupil("a", "S26-01"), pupil("b", "S26-02"), "name_dob")), "next", 4,
+                ),
+            )
+        }
+        val vm = com.manbitna.app.students.DuplicatesViewModel(api, "m-1").apply { load() }
+        com.manbitna.app.students.DuplicatesScreen(vm, {}, {})
     }
 
     @Test fun upcomingLight() = snap("office_upcoming_390_light", SchoolPage.Week, MbAppearance.Light) {

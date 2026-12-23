@@ -21,10 +21,6 @@ data class TuitionCharge(
     val studentId: String = "",
 )
 
-data class TuitionSummary(val outstanding: Long, val overdue: Long, val collectedThisMonth: Long, val overdueCharges: Int, val overduePayers: Int)
-
-data class ChargePage(val items: List<TuitionCharge>, val nextCursor: String?)
-
 data class PaymentAllocation(val chargeId: String, val amount: Long)
 
 data class TuitionPayment(
@@ -73,10 +69,8 @@ data class NewPayment(
     val allocations: List<PaymentAllocation>,
 )
 
-/** The tuition endpoints the phone uses (006): follow-up, payer account, desk payment, guardian statement. */
+/** The tuition endpoints the phone uses (006): payer account, desk payment, guardian statement. */
 interface TuitionApi {
-    suspend fun summary(): TuitionSummary
-    suspend fun charges(status: String?, q: String?, cursor: String?): ChargePage
     suspend fun payer(payerId: String): PayerAccount
     suspend fun recordPayment(payment: NewPayment): TuitionPayment
     suspend fun statement(): PayerAccount
@@ -88,15 +82,6 @@ interface TuitionApi {
 
 class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : TuitionApi {
     private val http = MembershipHttp(baseUrl, membershipId, token, language)
-
-    override suspend fun summary(): TuitionSummary = http.get("/tuition/summary").let {
-        TuitionSummary(it.optLong("outstanding"), it.optLong("overdue"), it.optLong("collectedThisMonth"), it.optInt("overdueCharges"), it.optInt("overduePayers"))
-    }
-
-    override suspend fun charges(status: String?, q: String?, cursor: String?): ChargePage =
-        http.get("/tuition/charges", "status" to status, "q" to q, "cursor" to cursor).let {
-            ChargePage(it.list("items").mapJson(::parseCharge), it.str("nextCursor"))
-        }
 
     override suspend fun payer(payerId: String): PayerAccount = parseAccount(http.get("/tuition/payers/$payerId"))
 

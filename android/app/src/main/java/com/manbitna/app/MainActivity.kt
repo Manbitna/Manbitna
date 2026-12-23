@@ -127,7 +127,6 @@ import com.manbitna.app.home.StatementScreen
 import com.manbitna.app.home.TuitionChargeScreen
 import com.manbitna.app.home.ReversePaymentScreen
 import com.manbitna.app.home.TuitionPayerScreen
-import com.manbitna.app.home.TuitionScreen
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.platform.LocalDensity
@@ -832,7 +831,7 @@ private fun SignedInSchool(
                     route.page == SchoolPage.Inbox -> Column(detailInsets.fillMaxSize()) {
                         if (route.id == null && route.relatedId == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
                         Box(Modifier.weight(1f)) {
-                            InboxScreen(api, context, session, route.id, back, initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill))
+                            InboxScreen(api, context, session, route.id, back, queue = clients.attendance, initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill))
                         }
                     }
                     route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(
@@ -862,9 +861,12 @@ private fun SignedInSchool(
                                 open,
                                 modifier,
                             )
-                            SchoolPage.Tuition -> TuitionScreen(
-                                clients.tuition, context.settings.currency, tuitionVersion,
-                                { open(SchoolRoute(SchoolPage.TuitionCharge, it)) }, modifier,
+                            SchoolPage.Tuition -> com.manbitna.app.followup.FeeFollowUpList(
+                                clients.attendance, context.settings.currency,
+                                onOpenCharge = { open(SchoolRoute(SchoolPage.TuitionCharge, it)) },
+                                onPay = { open(SchoolRoute(SchoolPage.RecordPayment, it)) },
+                                onAccount = { open(SchoolRoute(SchoolPage.TuitionPayer, it)) },
+                                modifier = modifier, version = tuitionVersion,
                             )
                             SchoolPage.TuitionPayer -> TuitionPayerScreen(
                                 clients.tuition, route.requiredId, context.settings.currency, tuitionVersion,
@@ -885,7 +887,7 @@ private fun SignedInSchool(
                             )
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
                             SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose ->
-                                com.manbitna.app.presence.PresenceDestination(route, clients.presence, access.office, zone, open, replace, modifier)
+                                com.manbitna.app.presence.PresenceDestination(route, clients.presence, clients.attendance, access.office, zone, open, replace, modifier)
                             SchoolPage.SessionCancellation -> {
                                 val vm = com.manbitna.app.home.rememberScreenDraft("session-cancellation") {
                                     com.manbitna.app.sessioncancel.SessionCancelViewModel(clients.sessionCancel, route.requiredId, access.office)
@@ -895,7 +897,7 @@ private fun SignedInSchool(
                             SchoolPage.Suggestions -> Column(modifier) {
                                 MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) })
                                 SuggestionsScreen(
-                                    clients.suggestions,
+                                    clients.suggestions, clients.attendance,
                                     SuggestionIdentity(
                                         context.school.nameAr, context.role, context.personName, context.person?.formOfAddress,
                                         context.settings.timezone, context.settings.monthNames,

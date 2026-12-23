@@ -103,17 +103,6 @@ struct OutstandingRegister: Equatable, Sendable, Identifiable {
     var id: String { sessionId }
 }
 
-struct AwaitingRelease: Equatable, Sendable, Identifiable {
-    var sessionId: String
-    var groupLabel: String
-    var sessionDate: String
-    var absent: Int
-    var late: Int
-    var present: Int
-
-    var id: String { sessionId }
-}
-
 // MARK: - Follow-up (P40)
 
 /// A pupil with an absent, late or excused mark and where the follow-up stands.
@@ -175,8 +164,6 @@ protocol OfficeSettingsService: Sendable {
 protocol OfficeRegistersService: Sendable {
     func outstanding() async throws(APIError) -> [OutstandingRegister]
     func remind(sessionId: String) async throws(APIError)
-    func awaitingRelease() async throws(APIError) -> [AwaitingRelease]
-    func release(sessionId: String) async throws(APIError)
 }
 
 protocol OfficeFollowupService: Sendable {
@@ -249,19 +236,6 @@ struct LiveOfficeService: OfficeTodayService, OfficeSettingsService, OfficeRegis
     func remind(sessionId: String) async throws(APIError) {
         _ = try await API.run {
             try await attendance.remindRegisterTeacher(path: .init(membershipId: membershipId, sessionId: sessionId)).accepted
-        }
-    }
-
-    func awaitingRelease() async throws(APIError) -> [AwaitingRelease] {
-        try await API.run {
-            try await attendance.listAwaitingRelease(path: .init(membershipId: membershipId), query: .init())
-                .ok.body.json.map(AwaitingRelease.init)
-        }
-    }
-
-    func release(sessionId: String) async throws(APIError) {
-        _ = try await API.run {
-            try await attendance.releaseRegister(path: .init(membershipId: membershipId, sessionId: sessionId)).ok
         }
     }
 
@@ -388,15 +362,6 @@ private extension OutstandingRegister {
             startTime: item.session.startTime, endTime: item.session.endTime,
             teacherName: item.teacher.id == nil ? nil : item.teacher.name, hasTeacher: item.teacher.id != nil,
             groupId: item.session.group.id, overdue: item.overdue, reminded: item.lastRemindedAt != nil
-        )
-    }
-}
-
-private extension AwaitingRelease {
-    init(_ item: Wire.AwaitingReleaseItem) {
-        self.init(
-            sessionId: item.session.id, groupLabel: item.session.group.label, sessionDate: item.session.sessionDate,
-            absent: item.counts.absent, late: item.counts.late, present: item.counts.present
         )
     }
 }

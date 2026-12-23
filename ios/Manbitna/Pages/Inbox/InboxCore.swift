@@ -14,6 +14,8 @@ final class InboxEnv {
     /// The optional alert categories (037); the screen only ever switches optional ones.
     let categories: any NotificationCategoryService
     let membershipId: String
+    /// The data views of the inbox (046).
+    let queue: any QueueSource
     let role: String
     let permissions: Set<String>
     let timezone: String
@@ -24,12 +26,13 @@ final class InboxEnv {
     let onFailure: @MainActor (APIError) -> Void
 
     init(
-        service: any InboxService, categories: any NotificationCategoryService, membershipId: String, role: String, permissions: Set<String>, timezone: String,
+        service: any InboxService, categories: any NotificationCategoryService, membershipId: String, queue: any QueueSource, role: String, permissions: Set<String>, timezone: String,
         recovery: DraftRecovery, push: PushRegistrations?, onFailure: @escaping @MainActor (APIError) -> Void
     ) {
         self.service = service
         self.categories = categories
         self.membershipId = membershipId
+        self.queue = queue
         self.role = role
         self.permissions = permissions
         self.timezone = timezone
@@ -48,7 +51,8 @@ final class InboxEnv {
         return InboxEnv(
             service: LiveInboxService(api: app.api, membershipId: context.membershipId),
             categories: LiveNotificationCategories(api: app.api, membershipId: context.membershipId),
-            membershipId: context.membershipId, role: context.role, permissions: Set(context.permissions),
+            membershipId: context.membershipId,
+            queue: LiveQueueSource(api: app.api, membershipId: context.membershipId), role: context.role, permissions: Set(context.permissions),
             timezone: context.school.timezone,
             recovery: DraftRecovery(scope: DraftScope(session: session.token, schoolId: context.schoolId, membershipId: context.membershipId)),
             push: push, onFailure: { [weak app] in app?.noteFailure($0) }

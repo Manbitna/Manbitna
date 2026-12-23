@@ -32,15 +32,19 @@ enum AbsenceFormat {
 
     /// A whole-day absence reads as its days; any other as its two moments.
     static func range(_ absence: AbsenceRecord, _ setting: AbsencePageSetting, language: String, digits: SchoolDigits) -> String {
+        range(absence.startsAt, absence.endsAt, setting, language: language, digits: digits)
+    }
+
+    static func range(_ startsAt: Date, _ endsAt: Date, _ setting: AbsencePageSetting, language: String, digits: SchoolDigits) -> String {
         let calendar = absenceCalendar(setting.zone)
-        let wholeDays = calendar.startOfDay(for: absence.startsAt) == absence.startsAt
-            && calendar.startOfDay(for: absence.endsAt) == absence.endsAt
-        guard wholeDays, let first = localDay(absence.startsAt, setting.zone),
-              let beforeEnd = calendar.date(byAdding: .day, value: -1, to: absence.endsAt),
+        let wholeDays = calendar.startOfDay(for: startsAt) == startsAt
+            && calendar.startOfDay(for: endsAt) == endsAt
+        guard wholeDays, let first = localDay(startsAt, setting.zone),
+              let beforeEnd = calendar.date(byAdding: .day, value: -1, to: endsAt),
               let last = localDay(beforeEnd, setting.zone), last >= first
         else {
-            let start = moment(absence.startsAt, setting, language: language, digits: digits)
-            let end = moment(absence.endsAt, setting, language: language, digits: digits)
+            let start = moment(startsAt, setting, language: language, digits: digits)
+            let end = moment(endsAt, setting, language: language, digits: digits)
             return "\(start) · \(end)"
         }
         let start = formatFullDate(first, language: language, monthNames: setting.monthNames, digits: digits)
@@ -101,6 +105,7 @@ enum AbsenceWords {
         switch state {
         case "assigned": .present
         case "cancelled": .neutral
+        case "uncovered": .absent
         default: .late
         }
     }

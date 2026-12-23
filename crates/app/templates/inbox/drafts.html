@@ -1,5 +1,6 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
 {% import "components/data-view.html" as dv %}
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
@@ -10,6 +11,8 @@
   <input type="hidden" name="command" value="{{ command }}">
   <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-draft") }}</button>
 </form>
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+{% if let Some(msg) = problem %}{{ fb::banner("warning", msg) }}{% endif %}
 {{ dv::data_view(list) }}
 {% include "inbox/_settings.html" %}
 </div>

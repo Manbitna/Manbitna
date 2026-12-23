@@ -17,7 +17,10 @@ enum PresencePages: PageArea {
         case .PresenceRequest:
             return AnyView(GuardianRequestView(model: PresenceRequestModel(service: service, requestId: id), open: context.open, zone: zone))
         case .PresenceGroup:
-            return AnyView(GroupTrackingView(model: PresenceGroupModel(service: service, groupId: id), open: context.open))
+            return AnyView(GroupTrackingView(
+                model: PresenceGroupModel(service: service, groupId: id),
+                source: LiveQueueSource(api: context.app.api, membershipId: membershipId), open: context.open
+            ))
         default:
             // relatedId: the guardian whose row asked (FR-022), selected alone.
             let model = PresenceComposeModel(service: service, studentId: id, urgency: .urgent, guardianId: route.relatedId)

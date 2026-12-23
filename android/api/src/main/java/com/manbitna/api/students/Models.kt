@@ -430,6 +430,9 @@ data class DuplicatePair(
 data class DuplicatePage(
     val items: List<DuplicatePair>,
     val nextCursor: String? = null,
+    /** Every pair waiting, loaded or not (046 T020). */
+    val total: Int = 0,
+    val truncated: Boolean = false,
 )
 
 data class DuplicateResolve(

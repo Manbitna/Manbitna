@@ -407,6 +407,23 @@ struct API: Sendable {
         }
     }
 
+    /// 046: a queue list's page, print and bulk action: one path and body for every list, so no generated
+    /// operation per list. Same middleware and transport as every other call.
+    func queueData(_ method: HTTPRequest.Method, path: String, json: Data?) async throws(APIError) -> Data {
+        try await Self.run {
+            var request = HTTPRequest(method: method, scheme: nil, authority: nil, path: path)
+            if json != nil { request.headerFields[.contentType] = "application/json" }
+            let (response, body) = try await middleware.intercept(
+                request, body: json.map { HTTPBody($0) }, baseURL: baseURL, operationID: "queueList"
+            ) { request, body, url in
+                try await transport.send(request, body: body, baseURL: url, operationID: "queueList")
+            }
+            guard (200..<300).contains(response.status.code) else { throw APIError.transport(.unrecognized) }
+            guard let body else { return Data() }
+            return try await Data(collecting: body, upTo: 16 << 20)
+        }
+    }
+
     /// Authenticated WebSocket request for 031 school conversations live refresh signals (`manbitna.live.v1`).
     func conversationsLiveRequest(membershipId: String) async -> URLRequest? {
         guard let token = await middleware.credentials.bearerToken(),

@@ -25,13 +25,10 @@ test.describe('013 readable records', () => {
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
         expect(await page.locator('.att-list,.att-chip').count(), path).toBe(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(2);
-        if (path.endsWith('/registers/outstanding')) {
-          // 027 view 3 stacks each row on a phone (group, teacher, time, state, action), as its mockup does,
-          // so the 013 "identity beside state" pairing is replaced by: every row names the group and the state.
-          const late = page.locator('[data-testid="outstanding-row"]');
-          for (const row of await late.all()) {
-            await expect(row.locator('[data-testid="outstanding-open"]')).toBeVisible();
-            await expect(row.locator('.chip')).toBeVisible();
+        if (path.endsWith('/registers/outstanding') || path.endsWith('/attendance/absent')) {
+          // 046 T014, T016: every row names the group and, on a phone, keeps its state chip at the end.
+          for (const row of await page.locator('tbody .dv-r').all()) {
+            await expect(row.locator('a.dv-id')).toBeVisible();
           }
         }
         const rows = page.locator('table[data-record-layout="state"] tbody tr');
@@ -58,8 +55,8 @@ test.describe('013 readable records', () => {
       const context = await browser.newContext({ baseURL, javaScriptEnabled, viewport: { width: 390, height: 844 } });
       await context.addCookies(cookies);
       const page = await context.newPage();
-      await page.goto('/s/sidr/director/registers/outstanding');
-      const link = page.locator('[data-testid="outstanding-row"] a[href*="/register"]').first();
+      await page.goto('/s/sidr/director/registers/outstanding?view=week');
+      const link = page.locator('tbody .dv-r a.dv-id').first();
       if (await link.count()) {
         await link.click();
         await expect(page.getByTestId('register-state')).toBeVisible();

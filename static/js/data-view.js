@@ -50,7 +50,7 @@
     const dv = e.target.closest("[data-dv]");
     if (!dv) return;
     const t = e.target;
-    if (t.matches("select")) {
+    if (t.matches("select, [type=date]")) {
       if (inBar(dv)) return t.form.requestSubmit();
       // In the panel the choice waits for «عرض النتائج», which says how many it would show.
       const apply = one(dv, ".dv-apply");

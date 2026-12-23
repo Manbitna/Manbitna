@@ -102,7 +102,9 @@ async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinat
             }
             let current: Vec<&str> = bar.iter().filter(|(_, selected)| *selected).map(|(href, _)| href.as_str()).collect();
             assert_eq!(current.len(), 1, "{role}: {url} marks one tab: {current:?}");
-            assert!(current[0].ends_with(page), "{role}: {url} marks {current:?}");
+            // 046 FR-008: late registers is a view of the queue, reached from Today, not a tab.
+            let tab = if page == "registers/outstanding" { "office/today" } else { page };
+            assert!(current[0].ends_with(tab), "{role}: {url} marks {current:?}");
             for href in hrefs {
                 let tab = site.web(who, Method::GET, href, None).await;
                 assert_eq!(tab.status, StatusCode::OK, "{role}: {url} offers {href}");
@@ -489,11 +491,11 @@ async fn the_absent_list_links_to_the_call_sheet_page_which_alone_loads_the_call
     let list = site.web(Who::Director, Method::GET, &list_url, None).await;
     assert_eq!(list.status, StatusCode::OK);
     assert!(!list.body.contains("/js/contact.js") && !list.body.contains("call-sheet-host"), "nothing of the call is on the list");
-    let rows: Vec<&str> = list.body.split(r#"<tr id="pupil-"#).skip(1).collect();
+    let rows: Vec<&str> = list.body.split(r#"<tr role="row" id="pupil-"#).skip(1).collect();
     assert_eq!(rows.len(), 2, "the absent and the late pupil");
     let row = rows[0];
     let student = &row[..36];
-    let anchor = between(row, "<a class=\"btn\" data-variant=\"primary\" data-size=\"small\" ", ">").unwrap();
+    let anchor = between(row, "<a class=\"dv-act\" ", ">").unwrap();
     assert!(anchor.contains(&format!(r#"href="/s/sidr/director/students/{student}/contact?date={today}""#)), "{anchor}");
     assert!(!anchor.contains("hx-"), "a plain link, nothing swapped into the list: {anchor}");
     assert!(row.contains("لم يُتَّصل"), "not called yet");
@@ -514,7 +516,8 @@ async fn the_absent_list_links_to_the_call_sheet_page_which_alone_loads_the_call
     assert_eq!(saved.status, StatusCode::SEE_OTHER);
     let attempts = count(&site, "SELECT count(*) FROM family_contact_attempts WHERE school_id = $1 AND student_id = $2", &[&ids::SIDR, &student.parse::<Uuid>().unwrap()]).await;
     assert_eq!(attempts, 1, "a dial and its outcome count once");
-    let list = site.web(Who::Director, Method::GET, &list_url, None).await;
-    let row = list.body.split(r#"<tr id="pupil-"#).find(|r| r.starts_with(student)).unwrap();
+    // A called pupil leaves the "to call" view (046); the row is under "all".
+    let list = site.web(Who::Director, Method::GET, &format!("{list_url}&view=all"), None).await;
+    let row = list.body.split(r#"<tr role="row" id="pupil-"#).find(|r| r.starts_with(student)).unwrap();
     assert!(row.contains("اتُّصل: لا رد"), "the list shows the outcome that was chosen: {row}");
 }

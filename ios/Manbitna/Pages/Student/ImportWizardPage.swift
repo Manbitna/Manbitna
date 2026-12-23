@@ -188,27 +188,31 @@ struct ImportWizardPage: View {
                     format.number(batch.rowsError ?? 0)
                 )
             )
-            MbSegmented(
-                options: [
-                    MbOption(id: "all", label: l10n.t("import-filter-all")),
-                    MbOption(id: "needs_review", label: l10n.t("import-filter-review")),
-                    MbOption(id: "error", label: l10n.t("import-filter-error")),
-                ],
-                selectedId: model.rowFilter
-            ) { filter in Task { await model.loadRows(filter: filter) } }
+            MbViewTabs(views: rowViews(batch), selected: model.rowFilter) { filter in
+                Task { await model.loadRows(filter: filter) }
+            }
             VStack(spacing: 0) {
                 ForEach(model.rows, id: \.rowNo) { row in rowView(row) }
             }
-            if model.nextRowsCursor != nil {
-                MbButton(l10n.t("import-rows-more"), variant: .secondary, size: .wide, enabled: !model.busy) {
-                    Task { await model.loadMoreRows() }
-                }
-            }
+            MbDataFooter(
+                shown: model.rows.count, total: rowViews(batch).first { $0.key == model.rowFilter }?.count ?? 0,
+                more: model.nextRowsCursor != nil, loadingMore: model.busy
+            ) { Task { await model.loadMoreRows() } }
             MbChipFlowLayout {
                 MbButton(l10n.t("import-confirm-open")) { confirming = true }
                 MbButton(l10n.t("import-cancel-open"), variant: .danger) { cancelling = true }
             }
         }
+    }
+
+    /// The preview's views with their counts, as on the web (046 T020).
+    private func rowViews(_ batch: StudentSchemas.ImportBatch) -> [MbViewTab] {
+        [
+            MbViewTab(key: "needs_review", label: l10n.t("import-filter-review"), count: batch.rowsNeedsReview ?? 0),
+            MbViewTab(key: "error", label: l10n.t("import-filter-error"), count: batch.rowsError ?? 0),
+            MbViewTab(key: "ready", label: l10n.t("import-filter-ready"), count: batch.rowsReady ?? 0),
+            MbViewTab(key: "all", label: l10n.t("import-filter-all"), count: batch.rowsReceived),
+        ]
     }
 
     private func rowView(_ row: StudentSchemas.ImportRow) -> some View {

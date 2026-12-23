@@ -258,6 +258,7 @@ pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, r
             choices: months.iter().map(|m| (super::month_value(*m), format!("{} {}", fmt.month_name(chrono::Datelike::month(m)), fmt.digits(&chrono::Datelike::year(m).to_string())))).collect(),
             value: state.filter("month").to_string(),
             remove_href: state.without(&path, "month"),
+            ..Filter::default()
         });
     }
     list.columns = vec![

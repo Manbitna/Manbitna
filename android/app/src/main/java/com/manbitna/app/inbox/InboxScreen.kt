@@ -58,6 +58,7 @@ import com.manbitna.api.inbox.InboxApi
 import com.manbitna.api.inbox.generated.models.NoticeItem
 import com.manbitna.api.inbox.generated.models.Selection
 import com.manbitna.app.R
+import com.manbitna.app.followup.QueueSource
 import com.manbitna.app.ui.components.MbListRow
 
 private sealed interface InboxRoute {
@@ -143,6 +144,8 @@ fun InboxScreen(
     initialNotice: String?,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The data view calls of the drafts list (046). */
+    queue: QueueSource,
     suggestions: Boolean = false,
     onSuggestions: () -> Unit = {},
     initialDestination: String? = null,
@@ -208,6 +211,8 @@ fun InboxScreen(
                     // As a bottom-bar root the list hands the header the navigator's own back, which it hides (028 M01).
                     back = if (onExit === LocalMbShell.current.rootBack) onExit else back,
                     modifier = modifier,
+                    queue = queue,
+                    composing = route is InboxRoute.Compose,
                 )
                 key(route) {
                     when (val sheet = route) {
@@ -266,6 +271,8 @@ private fun InboxList(
     onSettings: (() -> Unit)?,
     back: () -> Unit,
     modifier: Modifier,
+    queue: QueueSource,
+    composing: Boolean,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -284,10 +291,9 @@ private fun InboxList(
             createLabel = stringResource(R.string.inbox_new_notice),
             onCreate = onCompose.takeIf { canCompose },
         )
-        // 046: the drafts are a data view, which scrolls itself.
-        if (view == NoticeView.Drafts) {
-            DraftList(membership, onOpenDraft, Modifier.weight(1f))
-        } else Column(
+        // The drafts' data view scrolls by itself.
+        if (view == NoticeView.Drafts) DraftsList(membership, queue, onOpenDraft, Modifier.weight(1f), refreshKey = composing)
+        else Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = space.s3),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
@@ -315,38 +321,6 @@ private fun GuardianFilter(api: KtorManbitnaApi, id: String, child: String?, onS
             children.forEach { option ->
                 InboxChoice(option.name, child == option.studentId) { onSelect(option.studentId) }
             }
-        }
-    }
-}
-
-@Composable
-private fun DraftList(membership: InboxApi.Membership, onOpen: (String) -> Unit, modifier: Modifier) {
-    val actions = rememberInboxActions()
-    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
-    var printing by remember { mutableStateOf(MbDataViewState()) }
-    val printer = rememberListPrint(stringResource(R.string.inbox_drafts)) { membership.printList("drafts", printing.printBody().toString()) }
-    val empty = stringResource(R.string.inbox_empty_draft)
-    Column(modifier) {
-        printer.failure?.let { MbBanner(MbBannerKind.Error, it) }
-        InboxLoad("drafts", actions, {
-            // A person's own drafts are few: read them all, so the count and "select all" are true.
-            var page = membership.drafts()
-            val all = page.items.toMutableList()
-            while (page.nextCursor != null) {
-                page = membership.drafts(page.nextCursor)
-                all += page.items
-            }
-            all.toList()
-        }) { drafts, _ ->
-            MbDataView(
-                state = state,
-                onStateChange = { state = it },
-                rows = drafts.map { MbDataRow(it.id, it.content.body.ifBlank { empty }) },
-                total = drafts.size,
-                emptyText = stringResource(R.string.inbox_no_drafts),
-                onPrint = { printing = state; printer.print() },
-                onOpen = { onOpen(it.id) },
-            )
         }
     }
 }

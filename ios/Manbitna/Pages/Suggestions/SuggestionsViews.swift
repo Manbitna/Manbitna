@@ -3,12 +3,14 @@ import SwiftUI
 /// The box (030 FR-002 to FR-005): the sender's form and entries, or the director's queue and switches.
 struct SuggestionsView: View {
     let app: AppModel
+    let source: any QueueSource
     /// Kept with the Messages segment (028 FR-036).
     @MbKept private var model: SuggestionsListModel
     let open: (SchoolRoute) -> Void
 
-    init(app: AppModel, model: SuggestionsListModel, open: @escaping (SchoolRoute) -> Void) {
+    init(app: AppModel, source: any QueueSource, model: SuggestionsListModel, open: @escaping (SchoolRoute) -> Void) {
         self.app = app
+        self.source = source
         _model = MbKept(wrappedValue: model, "suggestions")
         self.open = open
     }
@@ -21,13 +23,9 @@ struct SuggestionsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // The Messages segment names the box, so a reviewer's list starts with the folder chips and the settings (028 FR-033).
-            if let access = model.access, access.canReview {
-                MessagesFilterBar(
-                    chips: [MbOption(id: "open", label: l10n.t("suggestions-open")), MbOption(id: "answered", label: l10n.t("suggestions-answered"))],
-                    selectedId: model.answered ? "answered" : "open",
-                    onSelect: { id in Task { await model.show(answered: id == "answered") } }
-                ) {
+            // The Messages segment names the box, so a reviewer's list starts with the settings (028 FR-033).
+            if model.access?.canReview == true {
+                MessagesFilterBar(chips: [], selectedId: nil, onSelect: { _ in }) {
                     Button { settingsOpen = true } label: { MessagesSettingsIcon() }
                         .buttonStyle(.plain)
                         .accessibilityLabel(l10n.t("suggestions-who"))
@@ -35,56 +33,73 @@ struct SuggestionsView: View {
                 }
                 MbHairline()
             }
-            list
-        }
-        .mbBottomSheet(isPresented: $settingsOpen, title: l10n.t("suggestions-who"), detents: [.medium]) {
-            if let access = model.access { participation(access) }
-        }
-    }
-
-    private var list: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if let access = model.access {
-                    if access.canSend {
-                        compose
-                    }
-                    if !access.canReview {
-                        MbSectionHeader(text: l10n.t("suggestions-mine"))
-                    }
-                }
-                if let failure = model.failure {
-                    MbBanner(
-                        kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
-                        onAction: { Task { await model.reload() } }
-                    )
-                    .padding(Tokens.Space.s4)
-                }
-                if model.items.isEmpty, model.loading {
-                    MbSkeleton(rows: 3).padding(Tokens.Space.s4)
-                } else if model.items.isEmpty, model.failure == nil, model.access != nil {
-                    MbEmptyState(text: l10n.t("suggestions-empty")).frame(maxWidth: .infinity, minHeight: 200)
-                }
-                if !model.items.isEmpty {
-                    MbListCard {
-                        ForEach(model.items, id: \.id) { item in row(item, last: item.id == model.items.last?.id) }
-                    }
-                    .environment(\.mbRowWraps, true)
-                    .padding(.horizontal, Tokens.Space.s4)
-                }
-                if model.next != nil {
-                    MbButton(l10n.t("suggestions-more"), variant: .secondary, size: .wide, enabled: !model.loading) { Task { await model.more() } }
+            // Which view the list opens on depends on who asks, so it waits for the school's answer.
+            if let access = model.access {
+                list(access)
+            } else {
+                ScrollView {
+                    if let failure = model.failure {
+                        MbBanner(
+                            kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
+                            onAction: { Task { await model.reload() } }
+                        )
                         .padding(Tokens.Space.s4)
+                    } else {
+                        MbSkeleton(rows: 3).padding(Tokens.Space.s4)
+                    }
                 }
             }
         }
         .background(theme.colors.bg)
-        .mbLoad(owner: model) {
+        .mbBottomSheet(isPresented: $settingsOpen, title: l10n.t("suggestions-who"), detents: [.medium]) {
+            if let access = model.access { participation(access) }
+        }
+        .mbLoad(owner: model, refreshable: false) {
             model.draft.keepsContext()
             await model.reload()
             return model.failure == nil
         }
         .onChange(of: app.navigationScopeID) { model.draft.keepsContext() }
+    }
+
+    private func list(_ access: SugWire.Access) -> some View {
+        var views = [
+            ("open", l10n.t("suggestions-open")), ("answered", l10n.t("suggestions-answered")),
+            ("all", l10n.t("behaviour-filter-all")),
+        ]
+        // A sender's own entries open on all.
+        if !access.canReview { views.insert(views.removeLast(), at: 0) }
+        return QueueView<SugWire.Suggestion>(
+            source: source, path: "/suggestions", views: views, filters: [],
+            searchLabel: l10n.t("suggestions-search"), emptyText: l10n.t("suggestions-empty"),
+            printName: l10n.t("suggestions-title"),
+            onOpen: { open(SchoolRoute(.Suggestions, id: $0.id)) },
+            header: { _ in
+                guard access.canSend || !access.canReview else { return nil }
+                return AnyView(VStack(alignment: .leading, spacing: 0) {
+                    if access.canSend { compose }
+                    if !access.canReview { MbSectionHeader(text: l10n.t("suggestions-mine")) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // The data view insets its header; these blocks bring their own inset.
+                .padding(.horizontal, -Tokens.Space.s3))
+            },
+            onRefresh: { await model.reload() },
+            refresh: model.sends,
+            row: { item, _ in
+                let moment = suggestionMoment(item.sentAt, app: app, l10n: l10n, digits: digits)
+                return (item.id, MbDataRow(
+                    id: item.id, title: isolate(item.text),
+                    second: [moment, item.authorName.map(isolate)].compactMap { $0 }.joined(separator: " · "),
+                    chip: item.unseen
+                        ? MbDataChip(kind: .late, label: l10n.t("suggestions-unseen"))
+                        : MbDataChip(kind: .neutral, label: l10n.t("suggestions-state-\(item.state.rawValue)")),
+                    menu: [MbDataAction(label: l10n.t("suggestions-open-one"), icon: "eye") {
+                        open(SchoolRoute(.Suggestions, id: item.id))
+                    }]
+                ))
+            }
+        )
     }
 
     private var compose: some View {
@@ -114,27 +129,6 @@ struct SuggestionsView: View {
                 .accessibilityIdentifier("suggestions.send")
         }
         .padding(Tokens.Space.s4)
-    }
-
-    private func row(_ item: SugWire.Suggestion, last: Bool) -> some View {
-        let author = item.authorName.map { name in
-            roleAndPerson(role: item.authorRole ?? "", person: name, formOfAddress: nil, l10n)
-        }
-        let moment = suggestionMoment(item.sentAt, app: app, l10n: l10n, digits: digits)
-        // The director's row names the author first; an author's own row leads with the text.
-        let named = item.authorName != nil
-        return MbListRow(
-            primary: named ? isolate(item.authorName ?? "") : isolate(item.text),
-            secondary: named ? "\([item.authorRole.map { roleAndPerson(role: $0, person: "", formOfAddress: nil, l10n) }, moment].compactMap { $0 }.joined(separator: " · "))\n\(isolate(item.text))" : moment,
-            showDivider: !last,
-            onTap: { open(SchoolRoute(.Suggestions, id: item.id)) },
-            trailing: {
-                VStack(alignment: .trailing, spacing: Tokens.Space.s1) {
-                    if item.unseen { MbStatusChip(kind: .late, label: l10n.t("suggestions-unseen")) }
-                    MbStatusChip(kind: .neutral, label: l10n.t("suggestions-state-\(item.state.rawValue)"))
-                }
-            }
-        )
     }
 
     private func participation(_ access: SugWire.Access) -> some View {
@@ -326,6 +320,8 @@ enum SuggestionsPages: PageArea {
             return AnyView(SuggestionDetailView(app: app, model: SuggestionDetailModel(service: service, id: suggestionId)))
         }
         let model = SuggestionsListModel(service: service) { [weak app] in app?.navigationScopeID }
-        return AnyView(SuggestionsView(app: app, model: model, open: context.open))
+        return AnyView(SuggestionsView(
+            app: app, source: LiveQueueSource(api: app.api, membershipId: id), model: model, open: context.open
+        ))
     }
 }

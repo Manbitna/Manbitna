@@ -5,7 +5,10 @@
    alone); the proposal says what would be linked or created. No number or email is ever shown. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
-<div id="import-rows" class="stack" aria-live="polite">
+<div id="import-rows" class="stack dv" aria-live="polite">
+<nav class="dv-views" aria-label="{{ tr.t("dv-views") }}">
+  {% for w in rows.views %}<a class="dv-view" href="?filter={{ w.0 }}"{% if w.0 == rows.filter %} aria-current="page"{% endif %}>{{ w.1 }} <bdi>{{ w.2 }}</bdi></a>{% endfor %}
+</nav>
 {% if rows.rows.is_empty() %}
 {{ fb::empty(rows.empty_text) }}
 {% else %}
@@ -49,5 +52,5 @@
   {% endfor %}
 </ul>
 {% endif %}
-{% if let Some(h) = rows.next_href %}<p><a class="btn" data-variant="secondary" href="{{ h }}">{{ tr.t("import-rows-more") }}</a></p>{% endif %}
+<div class="dv-foot"><span data-count>{{ rows.count_text }}</span>{% if let Some(h) = rows.next_href %}<a class="dv-tool" href="{{ h }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>{{ tr.t("import-rows-more") }}</span></a>{% endif %}</div>
 </div>

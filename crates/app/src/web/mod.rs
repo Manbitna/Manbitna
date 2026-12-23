@@ -26,7 +26,7 @@ pub mod attendance_ui;
 pub mod auth;
 pub mod context;
 pub mod conversations;
-mod directory_print;
+pub(crate) mod directory_print;
 pub(crate) mod listing;
 pub mod family;
 pub mod finance;

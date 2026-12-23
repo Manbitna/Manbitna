@@ -31,6 +31,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&at("/summary"), get(summary))
         .route(&at("/charges"), get(charges).post(add_charge))
+        .route(&at("/charges/print"), post(print_charges))
         .route(&at("/charges/{chargeId}"), get(charge))
         .route(&at("/charges/{chargeId}/adjustments"), post(adjust))
         .route(&at("/fee-schedules"), get(schedules).post(add_schedule))
@@ -202,8 +203,43 @@ async fn summary(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, P
     done(&auth, req, StatusCode::OK, body).await
 }
 
+fn follow_json(r: &reads::FollowRow) -> Value {
+    json!({
+        "id": r.key, "studentId": r.student_id, "studentName": r.student,
+        "groupName": Some(&r.group).filter(|g| !g.is_empty()),
+        "payerId": r.payer_guardian_id, "payerName": r.payer, "description": r.description,
+        "periodMonth": opt_day(r.period_month), "adjustedAmount": r.adjusted_amount, "paidAmount": r.paid_amount,
+        "outstanding": r.outstanding, "overdueAmount": r.overdue_amount, "nextDueOn": opt_day(r.next_due_on), "status": r.status,
+    })
+}
+
+/// The follow-up as the data view (046 T019): the same items, the counts of every view and the totals.
+async fn view_answer(req: &db::context::Request<'_>, q: &HashMap<String, String>) -> Result<Value, db::tuition::TuitionError> {
+    use crate::web::finance::follow_up as list;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = crate::data_view::ListState::parse(list::DEF, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let limit = q.get("limit").and_then(|s| s.parse::<usize>().ok()).unwrap_or(100).clamp(1, 200);
+    let offset = q.get("cursor").and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+    let found = list::load(req, tr, &state, (false, None), None, i64::try_from(offset).unwrap_or(i64::MAX), limit).await?;
+    let page: Vec<Value> = found.page.rows.iter().map(follow_json).collect();
+    let next = (offset.saturating_add(page.len()) < found.paged.total).then(|| (offset + page.len()).to_string());
+    let mut answer = crate::queue::answer_of(&list::spec(tr, String::new()), page, next, found.paged.total, &found.paged.counts, &found.choices);
+    let money = crate::web::finance::Money::of(&req.actor, tr);
+    answer["totals"] = list::totals(tr, &money, &state, &found.page).into_iter().map(|(label, amount, text)| json!({"label": label, "amount": amount, "text": text})).collect();
+    answer["nextCursor"] = answer["next_cursor"].clone();
+    Ok(answer)
+}
+
+async fn print_charges(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: Bytes) -> Result<Response, Problem> {
+    crate::web::finance::follow_up::print_list(auth, &db, &services, &crate::queue::print_form(&body)).await
+}
+
 async fn charges(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ViewTuition);
+    if q.contains_key("view") {
+        let answer = view_answer(&req, &q).await.map_err(|e| auth.internal(e))?;
+        return done(&auth, req, StatusCode::OK, answer).await;
+    }
     let uuid = |key: &str| q.get(key).map(|v| v.parse::<Uuid>().map_err(|_| invalid(&auth, key))).transpose();
     let status = q.get("status").cloned();
     if status.as_deref().is_some_and(|s| !crate::tuition::STATUSES.contains(&s)) {
@@ -224,15 +260,7 @@ async fn charges(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashM
     let items: Vec<Value> = page
         .rows
         .iter()
-        .map(|r| {
-            json!({
-                "id": r.key, "studentId": r.student_id, "studentName": r.student,
-                "groupName": Some(&r.group).filter(|g| !g.is_empty()),
-                "payerId": r.payer_guardian_id, "payerName": r.payer, "description": r.description,
-                "periodMonth": opt_day(r.period_month), "adjustedAmount": r.adjusted_amount, "paidAmount": r.paid_amount,
-                "outstanding": r.outstanding, "overdueAmount": r.overdue_amount, "nextDueOn": opt_day(r.next_due_on), "status": r.status,
-            })
-        })
+        .map(follow_json)
         .collect();
     let body = json!({"items": items, "nextCursor": page.next.map(crate::tuition::encode_after)});
     done(&auth, req, StatusCode::OK, body).await

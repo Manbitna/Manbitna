@@ -6,7 +6,6 @@ typealias SugWire = Suggestions030.Components.Schemas
 /// The suggestion box (030). The school checks access again on every call.
 protocol SuggestionsService: Sendable {
     func access() async throws(APIError) -> SugWire.Access
-    func list(answered: Bool, cursor: String?) async throws(APIError) -> SugWire.SuggestionPage
     /// Marks an author's answer as seen.
     func get(_ id: String) async throws(APIError) -> SugWire.Suggestion
     func send(id: String, text: String) async throws(APIError) -> SugWire.Suggestion
@@ -23,13 +22,6 @@ struct LiveSuggestionsService: SuggestionsService {
     func access() async throws(APIError) -> SugWire.Access {
         let (client, id) = (client, membershipId)
         return try await API.run { try await client.getSuggestionAccess(path: .init(membershipId: id)).ok.body.json }
-    }
-
-    func list(answered: Bool, cursor: String?) async throws(APIError) -> SugWire.SuggestionPage {
-        let (client, id) = (client, membershipId)
-        return try await API.run {
-            try await client.listSuggestions(path: .init(membershipId: id), query: .init(state: answered ? .answered : .open, cursor: cursor)).ok.body.json
-        }
     }
 
     func get(_ suggestionId: String) async throws(APIError) -> SugWire.Suggestion {
@@ -161,15 +153,13 @@ final class SuggestionDraft {
     }
 }
 
-/// The box: the director's queue, or the person's own entries under the form.
+/// The box above its list (046 T020): who may see and send, the draft and the director's switches.
 @MainActor @Observable
 final class SuggestionsListModel {
     private(set) var access: SugWire.Access?
-    private(set) var items: [SugWire.Suggestion] = []
-    private(set) var next: String?
-    private(set) var loading = false
     private(set) var failure: APIError?
-    var answered = false
+    /// Bumped by a send, so the list is read again.
+    private(set) var sends = 0
 
     /// The director's unsaved switches; nil shows what the school has.
     var choice: (staff: Bool, guardians: Bool)?
@@ -186,35 +176,15 @@ final class SuggestionsListModel {
         draft = SuggestionDraft(service: service, currentScope: currentScope)
     }
 
-    func reload() async { await fetch(cursor: nil) }
-    func more() async { if let next { await fetch(cursor: next) } }
-
-    func show(answered: Bool) async {
-        guard answered != self.answered else { return }
-        self.answered = answered
-        items = []
-        next = nil
-        await reload()
-    }
-
-    private func fetch(cursor: String?) async {
-        let wanted = answered
-        loading = true
-        defer { loading = false }
+    func reload() async {
         do throws(APIError) {
-            if cursor == nil { access = try await service.access() }
-            let page = try await service.list(answered: wanted, cursor: cursor)
-            guard wanted == answered else { return }
-            items = cursor == nil ? page.items : items + page.items
-            next = page.nextCursor
+            access = try await service.access()
             failure = nil
-        } catch {
-            if wanted == answered { failure = error }
-        }
+        } catch { failure = error }
     }
 
     func send() async {
-        if await draft.send() { await reload() }
+        if await draft.send() { sends += 1 }
     }
 
     func saveParticipation() async {

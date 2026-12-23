@@ -148,6 +148,9 @@ pub struct Data {
     pub story_registers: usize,
     pub corrections: Vec<Correction>,
     pub contact: Option<Contact>,
+    pub called: Vec<Contact>,
+    /// Index of the register still waiting to be released.
+    pub held: Option<usize>,
     pub events: Vec<Event>,
     /// Feature 020: the scans of two cards by the operator of a story register.
     pub check_ins: Vec<CheckIn>,
@@ -259,6 +262,20 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     };
     let (confirmed_id, pending_id) = (confirmed.id, pending.id);
     d.absences = vec![confirmed, pending];
+    // 046: two of the following week, so the «reported» and «confirmed» views hold a row on any day.
+    let next = ANCHOR + Duration::days(8);
+    for (k, confirmed) in [(1, None), (2, Some((administrator, ts(ANCHOR + Duration::days(2), "09:00:00"))))] {
+        d.absences.push(Absence {
+            id: ids.id(),
+            staff: r.staff[TEACHER_1 + k].id,
+            starts_at: ts(next, "06:30:00"),
+            ends_at: ts(next, "11:00:00"),
+            reason: "موعد إداري",
+            reported_by: administrator,
+            reported_at: ts(ANCHOR + Duration::days(1), "10:00:00"),
+            confirmed,
+        });
+    }
 
     // The cover desk on the confirmed absence: «الأولى أ» uncovered, then assigned (with a reason), and
     // «الثانية أ» cancelled.
@@ -362,6 +379,18 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
             submitted_at: utc(date, start, SUBMITTED_AFTER_MINUTES),
             marks,
         });
+    }
+
+    // 046: one register of last week waits for the office to release it, and one absent pupil of each
+    // day of the anchor week has been called.
+    d.held = d.registers.iter().rposition(|reg| reg.date < ANCHOR && !own_groups.iter().any(|g| *g == reg.group));
+    for (i, reg) in d.registers.iter().enumerate().filter(|(_, reg)| reg.date >= ANCHOR) {
+        if d.called.iter().any(|c| d.registers[c.register].date == reg.date) {
+            continue;
+        }
+        if let Some(mark) = reg.marks.iter().position(|m| m.mark == "absent") {
+            d.called.push(Contact { id: ids.id(), register: i, mark });
+        }
     }
 
     // Feature 020: an operator scanned the persona's card and another pupil's card, then rescanned the first.
@@ -548,9 +577,10 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         let roster = i16::try_from(reg.marks.len()).map_err(|_| "a roster over 32,000 pupils")?;
         tx.execute(
             "UPDATE public.registers SET status = 'submitted', revision = 2, roster_size = $3, submitted_at = $4::text::timestamptz, \
-                    submitted_by = $5, submitted_batch_id = $6, released_at = $4::text::timestamptz, release_kind = 'automatic' \
+                    submitted_by = $5, submitted_batch_id = $6, released_at = CASE WHEN $7 THEN $4::text::timestamptz END, \
+                    release_kind = CASE WHEN $7 THEN 'automatic'::public.release_kind END \
               WHERE school_id = $1 AND id = $2",
-            &[&SCHOOL, &reg.id, &roster, &reg.submitted_at, &by, &reg.batch],
+            &[&SCHOOL, &reg.id, &roster, &reg.submitted_at, &by, &reg.batch, &(d.held != Some(registers.len()))],
         )
         .await?;
         registers.push((session, reg.id));
@@ -583,7 +613,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     }
 
     // The office phoned the guardian of the first absent pupil: a reference to the number, no answer.
-    if let Some(c) = &d.contact {
+    for c in d.contact.iter().chain(&d.called) {
         let reg = &d.registers[c.register];
         let student = reg.marks[c.mark].student;
         let guardian = r

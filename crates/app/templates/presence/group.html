@@ -2,7 +2,8 @@
 {# 038 group tracking (FR-021, FR-022): counts by answer at the top, then one line per pupil in the order of
    what needs action; the excluded pupils with their cause; the print link. Never the reason. #}
 {% import "components/navigation.html" as nav %}
-{% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), session_label) }}
 <section class="card stack" data-testid="presence-group-summary">
@@ -11,7 +12,7 @@
   <ul class="cluster" aria-label="{{ replies }}">{% for c in counts %}<li class="chip" data-kind="neutral"><span>{{ c }}</span></li>{% endfor %}</ul>
   <a class="btn" data-variant="secondary" href="{{ print_href }}" target="_blank" data-testid="presence-print">{{ tr.t("presence-web-print") }}</a>
 </section>
-{{ content::table(title, columns, rows, tr.t("presence-web-empty")) }}
+{{ dv::data_view(list) }}
 {% if !excluded.is_empty() %}
 <section class="stack" aria-labelledby="presence-excluded-h">
   <h2 class="t-heading" id="presence-excluded-h">{{ tr.t("presence-app-group-excluded") }}</h2>

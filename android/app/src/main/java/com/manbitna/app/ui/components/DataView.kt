@@ -195,10 +195,14 @@ fun MbDataView(
     onOpen: ((MbDataRow) -> Unit)? = null,
     bulk: List<MbDataAction> = emptyList(),
     /** Results the sheet's pending choice would give; null hides the number. */
+    /** [total] is a lower bound: the footer marks it with «+». */
+    cut: Boolean = false,
     draftCount: Int? = null,
     onDraftChange: (MbDataViewState) -> Unit = {},
     /** Scrolls above the card: a money total line. */
     header: (@Composable () -> Unit)? = null,
+    /** The one line of totals of a money list, above the footer (046 FR-003). */
+    totals: String? = null,
 ) {
     val space = LocalMbSpacing.current
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
@@ -260,7 +264,13 @@ fun MbDataView(
                         )
                     }
                 }
-                item("footer") { Footer(rows.size, total, loadingMore, onLoadMore) }
+                if (totals != null) item("totals") {
+                    val spacing = LocalMbSpacing.current
+                    Box(Modifier.cardSlice(top = false, bottom = false).padding(horizontal = spacing.s4, vertical = spacing.s2)) {
+                        BasicText(totals, style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg, fontFeatureSettings = "tnum"))
+                    }
+                }
+                item("footer") { MbDataFooter(rows.size, total, loadingMore, onLoadMore, cut = cut) }
             }
         }
     } }
@@ -621,21 +631,30 @@ private fun CheckMark(checked: Boolean) {
 }
 
 @Composable
-private fun Footer(shown: Int, total: Int, loadingMore: Boolean, onLoadMore: () -> Unit) {
+internal fun MbDataFooter(
+    shown: Int,
+    total: Int,
+    loadingMore: Boolean,
+    onLoadMore: () -> Unit,
+    /** The data view's card closes here; a screen with its own rows passes a plain one. */
+    modifier: Modifier = Modifier.cardSlice(top = false, bottom = true),
+    cut: Boolean = false,
+    more: Boolean = shown < total,
+) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
     Row(
-        Modifier.cardSlice(top = false, bottom = true).defaultMinSize(minHeight = 56.dp).padding(horizontal = space.s4, vertical = space.s1),
+        modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).padding(horizontal = space.s4, vertical = space.s1),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         BasicText(
-            stringResource(R.string.mobile_data_view_count, digits.format(shown), digits.format(total)),
+            stringResource(R.string.mobile_data_view_count, digits.format(shown), digits.format(total) + if (cut) "+" else ""),
             style = type.small.copy(color = colors.fg2, fontFeatureSettings = "tnum"),
         )
-        if (shown < total) {
+        if (more) {
             MbButton(
                 stringResource(R.string.directory_more), onLoadMore,
                 variant = MbButtonVariant.Secondary, icon = R.drawable.ic_chevron_down, loading = loadingMore,

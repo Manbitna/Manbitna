@@ -24,14 +24,14 @@ enum AbsenceCoverPages: PageArea {
         case .MyAbsences:
             return AnyView(MyAbsencesPage(kit: kit))
         case .OfficeAbsences:
-            return AnyView(AbsenceListView(kit: kit, staffId: nil))
+            return AnyView(OfficeAbsenceList(source: kit.queue, setting: kit.setting, canEnter: kit.isOffice, open: context.open))
         case .PickAbsentTeacher:
             return AnyView(PickAbsentTeacherView(kit: kit))
         case .MyAbsence, .OfficeAbsence:
             guard let id = route.id else { return nil }
             return AnyView(AbsenceDetailView(kit: kit, absenceId: id, canConfirm: route.page == .OfficeAbsence))
         case .CoverDesk:
-            return AnyView(CoverDeskView(kit: kit, date: route.date))
+            return AnyView(CoverDeskList(source: kit.queue, date: route.date, setting: kit.setting, open: context.open))
         case .CoverOptions:
             return AnyView(CoverOptionsPage(kit: kit, route: route))
         case .CoverHistory:

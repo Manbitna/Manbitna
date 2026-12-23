@@ -304,77 +304,16 @@ extension NoticeDraftSelection {
 struct DraftsView: View {
     let env: InboxEnv
     let onOpen: (String?) -> Void
-    let onBack: () -> Void
 
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
 
     var body: some View {
-        VStack(spacing: Tokens.Space.s2) {
-            InboxButton(l10n.t("inbox-new-draft")) { onOpen(nil) }.padding(.horizontal, Tokens.Space.s4)
-            DraftsList(env: env, onOpen: onOpen)
-        }
-        .navigationTitle(l10n.t("inbox-drafts"))
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-/// The school's drafts, a folder of the list and the page of its own.
-struct DraftsList: View {
-    let env: InboxEnv
-    /// Bumped by the list after a change of the app's own; loads again in place.
-    var refresh = 0
-    let onOpen: (String?) -> Void
-
-    @State private var pager: InboxPager<InboxSchemas.Draft>
-    @State private var listState = MbDataViewState()
-    @State private var printing = DirectoryPrintModel()
-    @Environment(\.l10n) private var l10n
-
-    init(env: InboxEnv, refresh: Int = 0, onOpen: @escaping (String?) -> Void) {
-        self.env = env
-        self.refresh = refresh
-        self.onOpen = onOpen
-        // A person's own drafts are few: read them all, so the count and "select all" are true.
-        _pager = State(initialValue: InboxPager(actions: InboxActions(onFailure: env.onFailure), identity: { $0.id }) { _ in
-            var page = try await env.service.drafts(cursor: nil)
-            var all = page.items
-            while let next = page.nextCursor {
-                page = try await env.service.drafts(cursor: next)
-                all += page.items
-            }
-            return (all, nil)
-        })
-    }
-
-    var body: some View {
-        Group {
-            if pager.loaded {
-                list
-            } else {
-                InboxFeedback(actions: pager.actions, fallback: { Task { await pager.reload() } })
-                Spacer()
-            }
-        }
-        .mbLoad(id: refresh, owner: pager) { await pager.reload(); return pager.actions.error == nil }
-    }
-
-    private var list: some View {
-        MbDataView(
-            state: $listState,
-            rows: pager.items.map {
-                MbDataRow(id: $0.id, title: $0.content.body.isEmpty ? l10n.t("inbox-empty-draft") : $0.content.body)
-            },
-            total: pager.items.count, emptyText: l10n.t("inbox-no-drafts"),
-            onOpen: { onOpen($0.id) }, bulk: [],
-            onPrint: {
-                Task { await printing.run(InboxPrint(service: env.service, list: .drafts, state: listState), title: l10n.t("inbox-drafts")) }
-            },
-            header: {
-                InboxFeedback(actions: pager.actions, fallback: nil)
-                if let failure = printing.failure { AbsenceProblemBanner(error: failure) }
-            }
-        )
-        .quickLookPreview($printing.document)
+        DraftsList(env: env, newDraft: true, onOpen: onOpen)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(theme.colors.bg)
+            .navigationTitle(l10n.t("inbox-drafts"))
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 

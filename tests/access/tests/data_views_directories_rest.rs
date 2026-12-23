@@ -170,7 +170,7 @@ async fn drafts_stay_with_their_author_and_recipients_with_the_sender() {
     let print = format!("{drafts}/print");
     let own = post(&site, Who::Director, &print, &format!("id={draft}")).await;
     assert!(printed(&own.body).contains("مسودة المدير"), "{}", own.body);
-    audit_of(&site, "notice_drafts").await;
+    audit_of(&site, "drafts").await;
     let forged = post(&site, Who::Director, &print, &format!("id={}", new_id())).await;
     assert!(!printed(&forged.body).contains("مسودة المدير"));
     // Another author, a guardian and another school read none of it.

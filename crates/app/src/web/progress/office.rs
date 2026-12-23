@@ -176,6 +176,7 @@ async fn roster_list(req: &Request<'_>, auth: &Auth, group: Uuid, state: &ListSt
         choices: FILTERS.iter().map(|f| (f.to_string(), tr.t(&format!("progress-filter-{f}")))).collect(),
         value: state.filter("filter").to_string(),
         remove_href: state.without(&path, "filter"),
+        ..Filter::default()
     }];
     pupils.retain(|p| (state.view != "attention" || p.needs_attention()) && listing::chosen(ids, p.student));
     if state.sort == "name" {

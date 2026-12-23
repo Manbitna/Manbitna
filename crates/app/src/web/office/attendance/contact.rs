@@ -32,48 +32,25 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name};
 use crate::render::SchoolFormat;
-use crate::ui::{HeaderAction, Tab};
+use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{
     allow_action, mark_label, now_utc, private_no_store, school_today,
 };
 use crate::web::students::call::{CallSheet, call_sheet as guardian_sheet};
 use crate::web::students::common::{chrome, home_path};
+use crate::data_view::{Action as DvAction, ListDef, ListState, Row as DvRow, RowActions};
+use crate::queue::{self, Frame, Item, Spec};
+use crate::ui::Cell;
+use db::context::Request;
 use crate::web::{render, see_other};
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/attendance/absent", get(absent_list))
+        .route("/s/{slug}/{role}/attendance/absent/print", post(absent_print))
         .route("/s/{slug}/{role}/students/{studentId}/contact", get(call_sheet))
         .route("/s/{slug}/{role}/students/{studentId}/contact-attempts", post(log_attempt))
         .route("/s/{slug}/{role}/contact-attempts/{attemptId}/outcome", post(record_outcome))
-}
-
-struct AbsentRow {
-    student_id: String,
-    student_name: String,
-    group_label: String,
-    mark_label: String,
-    mark: String,
-    followup_label: String,
-    call_href: String,
-    pupil_href: String,
-    profile_href: String,
-}
-
-#[derive(Template)]
-#[template(path = "attendance/office/absent.html")]
-struct AbsentPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    date_label: String,
-    date_input: String,
-    action: String,
-    no_actions: Vec<HeaderAction>,
-    tabs: Vec<Tab>,
-    back_href: String,
-    items: Vec<AbsentRow>,
 }
 
 /// One guardian of the pupil on the call sheet.
@@ -124,11 +101,77 @@ struct CallSheetPage {
     attempts: Vec<CallAttemptRow>,
 }
 
+const ABSENT_VIEWS: [&str; 3] = ["tocall", "called", "all"];
+const ABSENT_SORTS: [&str; 3] = ["order", "name", "group"];
+pub(crate) const ABSENT: ListDef<'static> = ListDef { views: &ABSENT_VIEWS, filters: &["date", "group"], sorts: &ABSENT_SORTS, aliases: &[] };
+
+pub(crate) fn absent_spec(tr: Translator, base: String) -> Spec {
+    Spec {
+        id: "absent",
+        base,
+        title_key: "contact-absent-title",
+        views: vec![("tocall", tr.t("contact-view-to-call")), ("called", tr.t("contact-called")), ("all", tr.t("dv-all"))],
+        filters: vec![("date", tr.t("ui-col-date")), ("group", tr.t("ui-col-group"))],
+        columns: vec![("name", tr.t("ui-col-name"), 26), ("group", tr.t("ui-col-group"), 18), ("status", tr.t("ui-col-status"), 16), ("followup", tr.t("contact-col-followup"), 0)],
+        search_label: Some(tr.t("contact-absent-search")),
+        empty: tr.t("contact-absent-empty"),
+    }
+}
+
+/// The pupils absent, late or excused on the chosen day (today without one), one row per mark.
+pub(crate) async fn absent_load(req: &Request<'_>, tr: Translator, state: &ListState, today: NaiveDate) -> db::Result<(Vec<Item>, Vec<contact::AbsentPupilItem>)> {
+    let date = NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").unwrap_or(today);
+    let stored = db::attendance_settings::get(&req.tx).await?;
+    // shortcut: the first 200 of a day, shown as "200+"; a school with more needs paging in SQL.
+    let (raw, cut) = contact::absent_pupils(&req.tx, date, None, 200, 0).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+    let items = raw
+        .iter()
+        .map(|i| {
+            let followup = match (i.attempts, &i.last_outcome) {
+                (0, _) => tr.t("contact-not-called"),
+                (_, Some(o)) => format!("{}: {}", tr.t("contact-called"), tr.t(&format!("contact-outcome-{o}"))),
+                _ => tr.t("contact-called"),
+            };
+            let mark = Mark::parse(&i.mark).map(|mk| mark_label(&tr, &stored.settings.mark_labels, mk)).unwrap_or_else(|| i.mark.clone());
+            let profile = crate::web::students::common::record_path(&req.actor, i.student_id);
+            // The call opens where the call is, and remembers the day (015 FR-027).
+            let call = format!("{root}/students/{}/contact?date={date}", i.student_id);
+            Item {
+                cut: false,
+                id: i.mark_id,
+                views: vec![if i.attempts == 0 { "tocall" } else { "called" }, "all"],
+                filters: vec![("date", date.to_string(), fmt.date(date)), ("group", i.group_id.to_string(), i.group_label.clone())],
+                search: format!("{} {}", i.student_name, i.group_label),
+                sort: vec![("name", i.student_name.clone()), ("group", i.group_label.clone())],
+                amount: 0,
+                row: DvRow {
+                    // The call page's back arrow returns here.
+                    anchor: format!("pupil-{}", i.student_id),
+                    name: i.student_name.clone(),
+                    href: profile,
+                    cells: vec![Cell::plain(i.student_name.clone()), Cell::plain(i.group_label.clone()), Cell::chip(i.mark.clone(), mark), Cell::plain(followup.clone())],
+                    second: format!("{} · {followup}", i.group_label),
+                    actions: RowActions {
+                        button: Some(DvAction::link("phone", tr.t("contact-call-action"), call)),
+                        items: vec![DvAction::link("clipboard-check", tr.t("pupil-attendance-title"), format!("{root}/students/{}/attendance", i.student_id))],
+                    },
+                    ..DvRow::default()
+                },
+            }
+        })
+        .collect();
+    let mut items: Vec<Item> = items;
+    crate::queue::mark_cut(&mut items, cut);
+    Ok((items, raw))
+}
+
 async fn absent_list(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
+    Query(query): Query<Vec<(String, String)>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -136,63 +179,30 @@ async fn absent_list(
     if !req.actor.role.is_office() {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let today = school_today(&req.actor, now_utc(&config));
-    let date = query
-        .get("date")
-        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
-        .unwrap_or(today);
-    let group_id = query.get("group").and_then(|s| Uuid::parse_str(s).ok());
-    let stored = db::attendance_settings::get(&req.tx).await.map_err(|e| auth.internal(e))?;
-    let (raw, _) = contact::absent_pupils(&req.tx, date, group_id, 100, 0)
-        .await
-        .map_err(|e| auth.internal(e))?;
-
+    let state = ListState::parse(ABSENT, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let tr = crate::page::translator_for_actor(&req.actor);
-    let title = tr.t("contact-absent-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let (items, _) = absent_load(&req, tr, &state, school_today(&req.actor, now_utc(&config))).await.map_err(|e| auth.internal(e))?;
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
-    let items = raw
-        .iter()
-        .map(|i| {
-            let followup = if i.attempts == 0 {
-                tr.t("contact-not-called")
-            } else if let Some(ref o) = i.last_outcome {
-                format!("{}: {}", tr.t("contact-called"), tr.t(&format!("contact-outcome-{o}")))
-            } else {
-                tr.t("contact-called")
-            };
-            AbsentRow {
-                student_id: i.student_id.to_string(),
-                student_name: i.student_name.clone(),
-                group_label: i.group_label.clone(),
-                mark: i.mark.clone(),
-                mark_label: Mark::parse(&i.mark)
-                    .map(|mk| mark_label(&tr, &stored.settings.mark_labels, mk))
-                    .unwrap_or_else(|| i.mark.clone()),
-                followup_label: followup,
-                // A normal link to the call sheet page (015 FR-027): it opens where the call is, and
-                // remembers the day so that going back returns to this pupil's row.
-                call_href: format!("{root}/students/{}/contact?date={date}", i.student_id),
-                pupil_href: format!("{root}/students/{}/attendance", i.student_id),
-                profile_href: crate::web::students::common::record_path(&req.actor, i.student_id),
-            }
-        })
-        .collect();
-    let page = AbsentPage {
-        layout,
-        tr,
-        shell,
-        title,
-        date_label: fmt.date(date),
-        date_input: date.to_string(),
-        action: format!("{root}/attendance/absent"),
-        no_actions: Vec::new(),
-        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "absent"),
-        back_href: home_path(&req.actor),
-        items,
-    };
-    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+    let list = queue::data_view(tr, &fmt, &state, &absent_spec(tr, format!("{root}/attendance/absent")), &ABSENT_SORTS, &items);
+    let frame = Frame { back_href: home_path(&req.actor), tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "absent"), ..Frame::default() };
+    queue::respond(&req, &auth, &headers, list, "contact-absent-title", frame).await
+}
+
+async fn absent_print(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: Bytes) -> Result<Response, Problem> {
+    print_absent(auth, &config, &db, &services, &Form::parse(&body)).await
+}
+
+pub(crate) async fn print_absent(auth: Auth, config: &Config, db: &Db, services: &crate::services::Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !req.actor.role.is_office() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let state = ListState::parse(ABSENT, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let (items, _) = absent_load(&req, tr, &state, school_today(&req.actor, now_utc(config))).await.map_err(|e| auth.internal(e))?;
+    queue::print(req, &auth, services, form, &state, &absent_spec(tr, String::new()), &items).await
 }
 
 async fn call_sheet(

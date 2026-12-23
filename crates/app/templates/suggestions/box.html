@@ -4,6 +4,8 @@
    dialog needs it); htmx keeps the typed text on the page when a send is interrupted. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, actions, "", "", "", false, true) }}
@@ -27,31 +29,7 @@
   </form>
 </section>
 {% endif %}
-{% if tabs.is_empty() %}<h2 class="t-heading">{{ list_title }}</h2>{% else %}
-<nav class="filter-bar" aria-label="{{ list_title }}">
-  {% for t in tabs %}<a class="btn" data-variant="{% if t.selected %}secondary{% else %}quiet{% endif %}" href="{{ t.href }}"{% if t.selected %} aria-current="true"{% endif %}>{{ t.label }}</a>{% endfor %}
-</nav>
-{% endif %}
-{% if rows.is_empty() %}<div class="of-panel">{{ fb::empty(empty) }}</div>{% else %}
-<div class="table-responsive-wrap" data-testid="suggestions"><table class="table table-responsive" data-record-layout="state" role="table">
-  <caption class="visually-hidden">{{ list_title }}</caption>
-  <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("suggestions-one") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th>{% if !tabs.is_empty() %}<th scope="col">{{ tr.t("suggestions-col-sender") }}</th>{% endif %}<th scope="col">{{ tr.t("ui-col-date") }}</th></tr></thead>
-  <tbody role="rowgroup">
-  {% for r in rows %}
-  <tr role="row">
-    <td role="cell"><a class="cell-link link" href="{{ r.href }}"><bdi>{{ r.text }}</bdi></a></td>
-    <td role="cell"><div class="cluster">
-      <span class="chip" data-kind="neutral"><span>{{ r.state }}</span></span>
-      {% if r.unseen %}<span class="chip" data-kind="late"><span>{{ tr.t("suggestions-unseen") }}</span></span>{% endif %}
-    </div></td>
-    {% if !tabs.is_empty() %}<td role="cell" data-label="{{ tr.t("suggestions-col-sender") }}"><bdi>{{ r.author }}</bdi></td>{% endif %}
-    <td role="cell" data-label="{{ tr.t("ui-col-date") }}"><bdi>{{ r.date }}</bdi></td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table></div>
-{% endif %}
-{% if let Some(href) = next_href %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("suggestions-more") }}</a>{% endif %}
+<div data-testid="suggestions">{{ dv::data_view(list) }}</div>
 {% if let Some(p) = participation %}
 <dialog class="dialog" id="who" aria-labelledby="who-title"{% if !p.error.is_empty() %} open{% endif %}>
 <form class="dialog-form" method="post" action="{{ base }}/participation" novalidate>

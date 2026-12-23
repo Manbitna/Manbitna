@@ -143,7 +143,7 @@ async fn statement_list(req: &Request<'_>, auth: &Auth, found: crate::tuition::S
     let mut children: Vec<(String, String)> = names.iter().filter(|(id, _)| students.contains(id)).map(|(id, name)| (id.to_string(), name.clone())).collect();
     children.sort_by(|a, b| a.1.cmp(&b.1));
     if children.len() > 1 {
-        list.filters.push(Filter { name: "child".into(), label: tr.t("tuition-student"), choices: children, value: state.filter("child").to_string(), remove_href: state.without(&path, "child") });
+        list.filters.push(Filter { name: "child".into(), label: tr.t("tuition-student"), choices: children, value: state.filter("child").to_string(), remove_href: state.without(&path, "child"), ..Filter::default() });
     }
     // A payment is the payer's, not one child's: a list of one child shows its charges alone.
     if child.is_some() {

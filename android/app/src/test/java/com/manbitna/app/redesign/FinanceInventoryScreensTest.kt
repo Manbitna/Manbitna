@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams
-import com.manbitna.app.api.ChargePage
 import com.manbitna.app.api.ChargeDetail
 import com.manbitna.app.api.InventoryItem
 import com.manbitna.app.api.InventoryOptions
@@ -17,7 +16,6 @@ import com.manbitna.app.api.PayerAccount
 import com.manbitna.app.api.TuitionApi
 import com.manbitna.app.api.TuitionCharge
 import com.manbitna.app.api.TuitionPayment
-import com.manbitna.app.api.TuitionSummary
 import com.manbitna.app.home.AccountView
 import com.manbitna.app.api.ChargeAdjustment
 import com.manbitna.app.api.ChargeAllocation
@@ -51,8 +49,6 @@ class FinanceInventoryScreensTest {
     )
 
     private val noApi = object : TuitionApi {
-        override suspend fun summary(): TuitionSummary = error("not used")
-        override suspend fun charges(status: String?, q: String?, cursor: String?): ChargePage = error("not used")
         override suspend fun payer(payerId: String): PayerAccount = error("not used")
         override suspend fun recordPayment(payment: NewPayment): TuitionPayment = error("not used")
         override suspend fun statement(): PayerAccount = error("not used")

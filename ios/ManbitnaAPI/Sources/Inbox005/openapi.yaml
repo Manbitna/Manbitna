@@ -80,6 +80,29 @@ paths:
         '401': {"$ref":"#/components/responses/Unauthenticated"}
         '403': {"$ref":"#/components/responses/Forbidden"}
         '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/drafts/rows:
+    get:
+      operationId: viewInboxDrafts
+      description: "The author's drafts as the data view (046)."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"q","in":"query","description":"Search.","schema":{"type":"string"}}
+        - {"name":"sort","in":"query","description":"text.","schema":{"type":"string"}}
+        - {"name":"group","in":"query","description":"Class id.","schema":{"type":"string"}}
+        - {"name":"cursor","in":"query","description":"Next page.","schema":{"type":"string"}}
+      responses:
+        '200': {"description":"The rows.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/DraftRows"}}}}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+  /m/{membershipId}/inbox/drafts/rows/print:
+    post:
+      operationId: printInboxDrafts
+      description: "The drafts list as a PDF, the selected rows or every result (046 FR-023)."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DraftSelection"}}}}
+      responses:
+        '200': {"description":"The document.","content":{"application/pdf":{"schema":{"type":"string","format":"binary"}}}}
+        '403': {"$ref":"#/components/responses/Forbidden"}
   /m/{membershipId}/inbox/drafts:
     get:
       operationId: listInboxDrafts
@@ -108,17 +131,6 @@ paths:
         '404': {"$ref":"#/components/responses/NotFound"}
         '409': {"$ref":"#/components/responses/Conflict"}
         '422': {"$ref":"#/components/responses/Validation"}
-  /m/{membershipId}/inbox/drafts/print:
-    post:
-      operationId: printInboxDrafts
-      description: "PDF of the selected rows, or of every row of the state (046)."
-      parameters:
-        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
-      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ListPrint"}}}}
-      responses:
-        '200': {"description":"PDF document.","content":{"application/pdf":{"schema":{"type":"string","format":"binary"}}}}
-        '401': {"$ref":"#/components/responses/Unauthenticated"}
-        '403': {"$ref":"#/components/responses/Forbidden"}
   /m/{membershipId}/inbox/drafts/{draftId}:
     get:
       operationId: getInboxDraft
@@ -654,6 +666,33 @@ components:
         revision: {"type":"integer","minimum":1}
         content: {"$ref":"#/components/schemas/DraftContent"}
       additionalProperties: false
+    DraftRows:
+      type: "object"
+      required: ["items","total"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/DraftRow"}}
+        views: {"type":"array","items":{"type":"object"}}
+        filters: {"type":"array","items":{"type":"object"}}
+        total: {"type":"integer"}
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
+        next_cursor: {"type":["string","null"]}
+    DraftRow:
+      type: "object"
+      required: ["id","revision","content","label","audience"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        revision: {"type":"integer"}
+        content: {"$ref":"#/components/schemas/DraftContent"}
+        label: {"type":"string"}
+        audience: {"type":"string"}
+    DraftSelection:
+      type: "object"
+      properties:
+        q: {"type":"string"}
+        sort: {"type":"string"}
+        filters: {"type":"object","additionalProperties":{"type":"string"}}
+        ids: {"type":"array","maxItems":1000,"items":{"type":"string","format":"uuid"}}
+        all: {"type":"boolean"}
     Drafts:
       type: "object"
       required: ["items","nextCursor"]

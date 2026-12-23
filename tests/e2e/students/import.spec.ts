@@ -144,14 +144,14 @@ test('V10: the preview flags the duplicate and the dates, links the shared guard
     // The filter shows only what needs a look: the three rows to review, then the single error.
     const visibleRows = () => page.locator(info.project.name === 'phone' ? '.table-list li.row' : 'table.table tbody tr');
     await expect(visibleRows()).toHaveCount(12);
-    await page.locator('label.seg-item', { hasText: 'للمراجعة' }).click();
+    await page.locator('#import-rows .dv-view', { hasText: 'للمراجعة' }).click();
     await expect(visibleRows()).toHaveCount(3);
     await expect(page.locator('#import-rows')).toContainText('الطالب نفسه في الصف');
     await expect(page.locator('#import-rows')).toContainText('يحتمل تاريخ الميلاد تاريخين');
-    await page.locator('label.seg-item', { hasText: 'الأخطاء' }).click();
+    await page.locator('#import-rows .dv-view', { hasText: 'الأخطاء' }).click();
     await expect(visibleRows()).toHaveCount(1);
     await expect(page.locator('#import-rows')).toContainText('تاريخ الميلاد ليس تاريخًا صحيحًا');
-    await page.locator('label.seg-item', { hasText: 'الكل' }).click();
+    await page.locator('#import-rows .dv-view', { hasText: 'الكل' }).click();
     await expect(visibleRows()).toHaveCount(12);
     await settled(page);
     // The shared guardian is proposed once: the sister's row links to the brother's.

@@ -19,7 +19,10 @@ enum TuitionPages: PageArea {
         let setting = AbsencePageSetting(context.app)
         switch route.page {
         case .Tuition:
-            return AnyView(TuitionFollowUpView(service: service, context: tuition, open: open))
+            return AnyView(TuitionFollowUpList(
+                source: LiveQueueSource(api: context.app.api, membershipId: membershipId), format: tuition,
+                canRecord: canRecord, open: open
+            ))
         case .TuitionCharge:
             guard let id = route.id else { return nil }
             return AnyView(TuitionChargeView(service: service, context: tuition, chargeId: id, canRecord: canRecord, open: open))

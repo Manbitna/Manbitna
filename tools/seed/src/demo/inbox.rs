@@ -189,6 +189,12 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
          VALUES ($1, $2, $3, 'تذكير بموعد الاجتماع القادم', 'all_guardians', '{}', '{}', false, false)",
         &[&ids.draft, &SCHOOL, &r.administrator],
     ).await?;
+    // The director's own unsent notice, for the drafts list (046).
+    tx.execute(
+        "INSERT INTO inbox_drafts (id, school_id, owner_id, body, mode, group_ids, staff_ids, important, request_acknowledgement)
+         VALUES (app.uuid_v7(), $1, $2, 'تغيير مواعيد الدخول خلال أيام الامتحانات', 'all_guardians', '{}', '{}', false, false)",
+        &[&SCHOOL, &r.director],
+    ).await?;
     let recipient_ids: Vec<Uuid> = ids.recipients.iter().map(|x| x.id).collect();
     let recipient_people: Vec<Uuid> = ids.recipients.iter().map(|x| x.person).collect();
     tx.execute(

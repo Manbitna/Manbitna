@@ -1,0 +1,13 @@
+{% extends "layouts/app.html" %}
+{# The page of a queue list (046): the header, the section tabs, what an action answered, the list. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, frame.actions, frame.back_href, tr.t("action-back"), frame.sub, false, true) }}
+{% if !frame.tabs.is_empty() %}{{ nav::tabs(tr.t("daily-ops-nav-label"), frame.tabs) }}{% endif %}
+{% if let Some(msg) = frame.notice %}{{ fb::banner("success", msg) }}{% endif %}
+{% if let Some(err) = frame.problem %}{{ fb::banner("error", err) }}{% endif %}
+{{ dv::data_view(list) }}
+{% endblock %}
