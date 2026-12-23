@@ -368,3 +368,27 @@ async fn fee_follow_up_totals_only_what_the_caller_may_see() {
     let forged = post(&site, Who::NourDirector, "/s/nour/director/finance/tuition/print", &format!("view=all&id={charge}")).await;
     assert!(!printed(&forged).contains("1\u{202F}234"), "{}", forged.body);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn suggestions_show_each_person_only_what_they_already_see() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let id = "0190f000-0000-7000-8000-0000000000bb";
+    let sent = site.api(Who::Amina, Method::POST, "/suggestions", Some(json!({ "id": id, "text": "fictional: water fountain" }))).await;
+    assert!(sent.status.is_success(), "{} {}", sent.status, sent.body);
+    let queue = site.api(Who::Director, Method::GET, "/suggestions?view=open", None).await.json();
+    assert_eq!(queue["items"][0]["id"], id, "{queue}");
+    let base = "/s/sidr/director/suggestions";
+    assert!(table(&site.web(Who::Director, Method::GET, base, None).await.body).contains(id));
+    assert!(!table(&site.web(Who::Director, Method::GET, &format!("{base}?state=answered"), None).await.body).contains(id));
+    let own = site.web(Who::Amina, Method::GET, "/s/sidr/teacher/suggestions", None).await;
+    assert!(table(&own.body).contains(id), "{}", own.body);
+    let one = post(&site, Who::Director, &format!("{base}/print"), &format!("view=open&id={id}")).await;
+    assert_eq!(printed(&one).matches("<tr").count(), 1, "{}", one.body);
+    let entry = audit_of_print(&site).await;
+    assert!(entry.contains("suggestions") && !entry.contains(id), "{entry}");
+
+    let theirs = site.api(Who::NourDirector, Method::GET, "/suggestions?view=all", None).await;
+    assert!(!theirs.body.contains(id), "{}", theirs.body);
+    let forged = post(&site, Who::NourDirector, "/s/nour/director/suggestions/print", &format!("view=all&id={id}")).await;
+    assert!(!forged.body.contains("water fountain"), "{}", forged.body);
+}

@@ -4992,3 +4992,5 @@ inbox-drafts-audience-groups = No class chosen
 inbox-drafts-audience-pupils = Selected pupils
 tuition-view-month = Due this month
 tuition-col-due = Due date
+suggestions-search = Search suggestions
+suggestions-open-one = Open the suggestion

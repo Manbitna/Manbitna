@@ -4581,4 +4581,6 @@
     <string name="inbox_drafts_audience_pupils">تلاميذ محددون</string>
     <string name="tuition_view_month">مستحقة هذا الشهر</string>
     <string name="tuition_col_due">تاريخ الاستحقاق</string>
+    <string name="suggestions_search">ابحث في الاقتراحات</string>
+    <string name="suggestions_open_one">افتح الاقتراح</string>
 </resources>

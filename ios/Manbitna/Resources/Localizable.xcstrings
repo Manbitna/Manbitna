@@ -91100,6 +91100,29 @@
         }
       }
     },
+    "suggestions-open-one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح الاقتراح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the suggestion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la suggestion"
+          }
+        }
+      }
+    },
     "suggestions-privacy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -91257,6 +91280,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envoyer la décision"
+          }
+        }
+      }
+    },
+    "suggestions-search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ابحث في الاقتراحات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search suggestions"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chercher une suggestion"
           }
         }
       }

@@ -4992,3 +4992,5 @@ inbox-drafts-audience-groups = Aucune classe choisie
 inbox-drafts-audience-pupils = Élèves choisis
 tuition-view-month = À payer ce mois
 tuition-col-due = Échéance
+suggestions-search = Chercher une suggestion
+suggestions-open-one = Ouvrir la suggestion

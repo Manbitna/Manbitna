@@ -4473,4 +4473,6 @@
     <string name="inbox_drafts_audience_pupils">Selected pupils</string>
     <string name="tuition_view_month">Due this month</string>
     <string name="tuition_col_due">Due date</string>
+    <string name="suggestions_search">Search suggestions</string>
+    <string name="suggestions_open_one">Open the suggestion</string>
 </resources>

@@ -6,6 +6,25 @@ servers:
 security:
 - bearer: []
 paths:
+  /m/{membershipId}/suggestions/print:
+    parameters: [ { $ref: "#/components/parameters/membershipId" } ]
+    post:
+      operationId: printSuggestions
+      description: The list as a PDF, the selected entries or every result (046 FR-023).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                view: { type: string }
+                q: { type: string }
+                ids: { type: array, maxItems: 1000, items: { type: string, format: uuid } }
+                all: { type: boolean }
+      responses:
+        "200": { description: The document, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/Problem" }
   /m/{membershipId}/suggestions:
     parameters: [ { $ref: "#/components/parameters/membershipId" } ]
     get:
@@ -13,6 +32,8 @@ paths:
       description: The director gets the queue; anyone else gets their own entries.
       parameters:
         - { name: state, in: query, schema: { type: string, enum: [open, answered] } }
+        - { name: view, in: query, schema: { type: string, enum: [open, answered, all] }, description: "046. The answer then carries the count of every view." }
+        - { name: q, in: query, schema: { type: string } }
         - { name: cursor, in: query, schema: { type: string } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/SuggestionPage" } } } }
@@ -126,3 +147,5 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Suggestion" } }
         nextCursor: { type: string }
+        views: { type: array, items: { type: object, required: [key, count], properties: { key: { type: string }, count: { type: integer } } } }
+        total: { type: integer }

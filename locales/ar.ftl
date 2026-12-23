@@ -5116,3 +5116,5 @@ inbox-drafts-audience-groups = لم يُختر قسم
 inbox-drafts-audience-pupils = تلاميذ محددون
 tuition-view-month = مستحقة هذا الشهر
 tuition-col-due = تاريخ الاستحقاق
+suggestions-search = ابحث في الاقتراحات
+suggestions-open-one = افتح الاقتراح

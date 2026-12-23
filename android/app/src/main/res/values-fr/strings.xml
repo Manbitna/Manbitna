@@ -4473,4 +4473,6 @@
     <string name="inbox_drafts_audience_pupils">Élèves choisis</string>
     <string name="tuition_view_month">À payer ce mois</string>
     <string name="tuition_col_due">Échéance</string>
+    <string name="suggestions_search">Chercher une suggestion</string>
+    <string name="suggestions_open_one">Ouvrir la suggestion</string>
 </resources>
