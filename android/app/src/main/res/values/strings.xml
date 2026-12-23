@@ -2010,6 +2010,8 @@
     <string name="inbox_received">Received</string>
     <string name="inbox_sent">Sent</string>
     <string name="inbox_drafts">Drafts</string>
+    <string name="inbox_view_unread">Unread</string>
+    <string name="inbox_thread_open">Open</string>
     <string name="inbox_archive">Archive</string>
     <string name="inbox_unread">Unread: %1$d</string>
     <string name="inbox_no_notices">No notices here</string>

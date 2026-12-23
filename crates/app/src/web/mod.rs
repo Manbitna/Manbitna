@@ -36,7 +36,7 @@ pub mod search;
 mod school_hub;
 mod messages_badge;
 pub mod inbox;
-mod notification_center;
+pub(crate) mod notification_center;
 mod install;
 pub mod invitations;
 pub mod office;

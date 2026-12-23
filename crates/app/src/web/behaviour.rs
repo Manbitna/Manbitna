@@ -29,6 +29,7 @@ use uuid::Uuid;
 use crate::Config;
 use crate::auth::Auth;
 use crate::behaviour::{family_motives, kind_word, motive_choices, motive_word};
+use crate::data_view::{DataView, Filter as ListFilter, ListDef, ListState, Row, ViewTab};
 use crate::forms::{Form, url_encode};
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::jobs::EventsQueue;
@@ -36,17 +37,19 @@ use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{HeaderAction, Stat};
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction, Stat};
 use crate::web::attendance_ui::now_utc;
 use crate::web::students::call::{CallSheet, call_sheet};
 use crate::web::students::common::chrome;
-use crate::web::{no_store, render, see_other};
+use crate::web::{listing, no_store, render, see_other};
 
 const BASE: &str = "/s/{slug}/{role}/behaviour-notes";
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route(BASE, get(feed).post(send_notes))
+        .route(&format!("{BASE}/print"), post(print))
         .route(&format!("{BASE}/new"), get(compose))
         .route(&format!("{BASE}/preview"), post(preview))
         .route(&format!("{BASE}/export.csv"), post(export))
@@ -592,18 +595,6 @@ async fn send_notes(
 // ---------------------------------------------------------------------------------------------
 // Feed and «ملاحظاتي» (T045, T064; FR-019, FR-024)
 
-pub struct FilterLink {
-    pub label: String,
-    pub href: String,
-    pub selected: bool,
-}
-
-pub struct SelectOption {
-    pub value: String,
-    pub label: String,
-    pub selected: bool,
-}
-
 #[derive(Template)]
 #[template(path = "behaviour/feed.html")]
 #[allow(dead_code)]
@@ -617,15 +608,7 @@ struct FeedPage {
     notice: Option<String>,
     director: bool,
     stats: Vec<Stat>,
-    quick: Vec<FilterLink>,
-    groups: Vec<SelectOption>,
-    authors: Vec<SelectOption>,
-    kind: String,
-    unread: bool,
-    follow_up: bool,
-    action: String,
-    rows: Vec<RowView>,
-    next: Option<String>,
+    list: DataView,
     export_action: String,
     export_fields: Vec<(String, String)>,
 }
@@ -643,6 +626,7 @@ fn filter_of(q: &Form) -> read::Filter {
         author: uuid_field(q, "author"),
         student: uuid_field(q, "student"),
         before,
+        limit: None,
     }
 }
 
@@ -666,14 +650,108 @@ fn filter_pairs(f: &read::Filter) -> Vec<(String, String)> {
     out
 }
 
-fn query_of(pairs: &[(String, String)]) -> String {
-    pairs.iter().map(|(k, v)| format!("{k}={}", url_encode(v))).collect::<Vec<_>>().join("&")
+/// The old quick buttons are views; a teacher has no follow-ups. `student` comes from a pupil's page.
+fn state_of<'p>(director: bool, pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
+    let views: &[&str] = if director { &["all", "unread", "follow_up"] } else { &["all", "unread"] };
+    let filters: &[&str] = if director { &["group", "kind", "author", "student"] } else { &["group", "kind", "student"] };
+    ListState::parse(ListDef { views, filters, sorts: &[], aliases: &[("unread", "1", "view", "unread"), ("follow_up", "1", "view", "follow_up")] }, pairs)
+}
+
+/// The notes of a state, a page or `limit` of them, and the figures above the list.
+async fn note_list(req: &Request<'_>, tr: Translator, state: &ListState, limit: Option<i64>) -> Result<(DataView, read::Filter, read::Summary), Refusal> {
+    let a = &req.actor;
+    let director = a.role == domain::Role::Director;
+    let id = |name| Uuid::parse_str(state.filter(name)).ok();
+    let filter = read::Filter {
+        unread: state.view == "unread",
+        kind: Kind::parse(state.filter("kind")),
+        follow_up: state.view == "follow_up",
+        group: id("group"),
+        author: id("author"),
+        student: id("student"),
+        before: state.cursor.as_deref().and_then(|c| {
+            let (t, id) = c.split_once('_')?;
+            Some((DateTime::<Utc>::from_timestamp_micros(t.parse().ok()?)?, Uuid::parse_str(id).ok()?))
+        }),
+        limit,
+    };
+    let page = read::list(req, &filter).await?;
+    let fmt = SchoolFormat::new(&a.school, tr);
+    let here = base(a);
+    let title = tr.t(if director { "behaviour-feed-title" } else { "behaviour-mine-title" });
+    let mut list = listing::empty_list(tr, "behaviour", title, here.clone(), state, tr.t("behaviour-feed-empty"));
+    let views = [("all", "behaviour-filter-all"), ("unread", "behaviour-filter-unread"), ("follow_up", "behaviour-filter-follow-up")];
+    list.views = views[..if director { 3 } else { 2 }]
+        .iter()
+        .map(|(key, label)| ViewTab { label: tr.t(label), count: String::new(), href: state.with_view(&here, key), selected: *key == state.view })
+        .collect();
+    // shortcut: group and teacher choices come from the rows of this page (no extra query); a filtered
+    // page keeps its own choice. Upgrade to a list query if schools ask for every group up front.
+    let mut groups: Vec<(String, String)> = Vec::new();
+    let mut authors: Vec<(String, String)> = Vec::new();
+    for r in &page.rows {
+        for (choices, id, label) in [(&mut groups, r.group_id, r.group_label.clone()), (&mut authors, Some(r.author_membership_id), Some(r.author_name.clone()))] {
+            if let (Some(id), Some(label)) = (id, label)
+                && !choices.iter().any(|c| c.0 == id.to_string())
+            {
+                choices.push((id.to_string(), label));
+            }
+        }
+    }
+    let kinds = ["praise", "concern", "incident"].map(|k| (k.to_string(), tr.t(&format!("behaviour-kind-{k}")))).into();
+    let mut filters = vec![("group", "behaviour-filter-group", groups), ("kind", "behaviour-filter-kind", kinds)];
+    if director {
+        filters.push(("author", "behaviour-filter-teacher", authors));
+    }
+    list.filters = filters
+        .into_iter()
+        .filter(|(name, _, choices)| !choices.is_empty() || !state.filter(name).is_empty())
+        .map(|(name, label, choices)| ListFilter { name: name.into(), label: tr.t(label), choices, value: state.filter(name).to_string(), remove_href: state.without(&here, name), ..ListFilter::default() })
+        .collect();
+    list.columns = vec![
+        listing::column(tr, "pupil", "behaviour-col-pupil", 0),
+        listing::column(tr, "kind", "behaviour-col-kind", 12),
+        listing::column(tr, "motives", "behaviour-col-motives", 26),
+        listing::column(tr, "author", "behaviour-col-author", 16),
+        listing::column(tr, "date", "behaviour-col-date", 14),
+        listing::column(tr, "state", "behaviour-col-state", 14),
+    ];
+    if !director {
+        list.columns.remove(3);
+    }
+    list.rows = page
+        .rows
+        .iter()
+        .map(|r| {
+            let row = row_view(tr, &fmt, a, r);
+            let kind = tr.t(&format!("behaviour-kind-{}", r.kind.code()));
+            let motives = r.motives.iter().map(|m| motive_word(tr, m, &r.pupil.sex)).collect::<Vec<_>>().join(" · ");
+            let state = if row.unread { format!("{} · {}", tr.t("behaviour-unread"), row.state) } else { row.state };
+            let mut cells = vec![Cell::plain(row.pupil.clone()), Cell::plain(kind.clone()), Cell::plain(listing::dash(motives)), Cell::plain(row.author), Cell::plain(row.when.clone()), Cell::plain(state)];
+            if !director {
+                cells.remove(3);
+            }
+            Row {
+                id: r.id.to_string(),
+                name: row.pupil,
+                href: row.href,
+                second: format!("{kind} · {}", row.when),
+                cells,
+                testid: "bn-row".into(),
+                data_state: if r.withdrawn { "withdrawn".into() } else if r.unread { "unread".into() } else { String::new() },
+                ..Row::default()
+            }
+        })
+        .collect();
+    list.total = if filter.unread { page.summary.unread } else { page.summary.total };
+    list.next_href = page.next.map(|(at, id)| state.with_cursor(&here, &format!("{}_{id}", at.timestamp_micros())));
+    list.counted(&fmt);
+    Ok((list, filter, page.summary))
 }
 
 /// `GET …/behaviour-notes`: the director's feed, a teacher's own notes.
-async fn feed(auth: Auth, Extension(db): Extension<Db>, RawQuery(q): RawQuery) -> Result<Response, Problem> {
+async fn feed(auth: Auth, Extension(db): Extension<Db>, RawQuery(q): RawQuery, headers: HeaderMap) -> Result<Response, Problem> {
     let q = Form::parse(q.unwrap_or_default().as_bytes());
-    let filter = filter_of(&q);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let a = &req.actor;
@@ -681,53 +759,21 @@ async fn feed(auth: Auth, Extension(db): Extension<Db>, RawQuery(q): RawQuery) -
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let director = a.role == domain::Role::Director;
-    let page = read::list(&req, &filter).await.map_err(|r| refused(&auth, r))?;
-    let tr0 = crate::page::translator_for_actor(a);
-    let title = tr0.t(if director { "behaviour-feed-title" } else { "behaviour-mine-title" });
+    let tr = crate::page::translator_for_actor(a);
+    let state = state_of(director, q.pairs());
+    let (list, filter, s) = note_list(&req, tr, &state, None).await.map_err(|r| refused(&auth, r))?;
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
+    }
+    let title = list.label.clone();
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&a.school, tr);
-    let here = base(a);
-    let pairs = filter_pairs(&filter);
-    let link = |set: &dyn Fn(&mut read::Filter)| {
-        let mut f = read::Filter { before: None, ..filter.clone() };
-        set(&mut f);
-        let q = query_of(&filter_pairs(&f));
-        if q.is_empty() { here.clone() } else { format!("{here}?{q}") }
-    };
-    let mut quick = vec![
-        FilterLink { label: tr.t("behaviour-filter-all"), href: here.clone(), selected: pairs.is_empty() },
-        FilterLink { label: tr.t("behaviour-filter-unread"), href: link(&|f| f.unread = !f.unread), selected: filter.unread },
-    ];
-    if director {
-        quick.push(FilterLink { label: tr.t("behaviour-filter-follow-up"), href: link(&|f| f.follow_up = !f.follow_up), selected: filter.follow_up });
-    }
-    // shortcut: group and teacher choices come from the rows of this page (no extra query); a filtered
-    // page keeps its own choice. Upgrade to a list query if schools ask for every group up front.
-    let mut groups: Vec<SelectOption> = Vec::new();
-    let mut authors: Vec<SelectOption> = Vec::new();
-    for r in &page.rows {
-        if let (Some(id), Some(label)) = (r.group_id, &r.group_label)
-            && !groups.iter().any(|g| g.value == id.to_string())
-        {
-            groups.push(SelectOption { value: id.to_string(), label: label.clone(), selected: filter.group == Some(id) });
-        }
-        if !authors.iter().any(|x| x.value == r.author_membership_id.to_string()) {
-            authors.push(SelectOption { value: r.author_membership_id.to_string(), label: r.author_name.clone(), selected: filter.author == Some(r.author_membership_id) });
-        }
-    }
-    let s = &page.summary;
     let stat = |label: &str, value: i64| Stat { value: fmt.digits(&value.to_string()), label: tr.t(label), kind: String::new() };
     let mut stats = vec![stat("behaviour-feed-summary-total", s.total), stat("behaviour-feed-summary-unread", s.unread)];
     if director {
         stats.push(stat("behaviour-feed-summary-incidents", s.incidents_open));
         stats.push(stat("behaviour-feed-summary-follow-ups", s.follow_ups_due));
     }
-    let rows = page.rows.iter().map(|r| row_view(tr, &fmt, a, r)).collect();
-    let next = page.next.map(|(at, id)| {
-        let mut p = pairs.clone();
-        p.push(("before".into(), format!("{}_{id}", at.timestamp_micros())));
-        format!("{here}?{}", query_of(&p))
-    });
     let page = FeedPage {
         layout,
         tr,
@@ -738,20 +784,32 @@ async fn feed(auth: Auth, Extension(db): Extension<Db>, RawQuery(q): RawQuery) -
         notice: notice_text(tr, &q),
         director,
         stats,
-        quick,
-        groups,
-        authors,
-        kind: filter.kind.map(|k| k.code().to_owned()).unwrap_or_default(),
-        unread: filter.unread,
-        follow_up: filter.follow_up,
-        action: here.clone(),
-        rows,
-        next,
-        export_action: format!("{here}/export.csv"),
-        export_fields: pairs,
+        list,
+        export_action: format!("{}/export.csv", base(a)),
+        export_fields: filter_pairs(&filter),
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    print_notes(auth, &db, &services, &Form::parse(&body)).await
+}
+
+/// The document of a posted state and selection, for the web and the API: the columns of the list,
+/// never the text of a note (that is the audited export, FR-031a of 040).
+pub(crate) async fn print_notes(auth: Auth, db: &Db, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !writer(&req.actor) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let director = req.actor.role == domain::Role::Director;
+    let mut state = state_of(director, form.pairs());
+    state.cursor = None;
+    let limit = Some(crate::web::directory_print::MAX_ROWS as i64 + 1);
+    let (list, ..) = note_list(&req, crate::page::translator_for_actor(&req.actor), &state, limit).await.map_err(|r| refused(&auth, r))?;
+    listing::print_rows(req, &auth, services, list, &state, "behaviour", if director { "behaviour-feed-title" } else { "behaviour-mine-title" }, form).await
 }
 
 /// `POST …/behaviour-notes/export.csv`: the director's audited CSV (FR-031a), the feed's filters or a

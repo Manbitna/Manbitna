@@ -56,6 +56,8 @@ pub struct Notice {
 pub enum NoticeView {
     #[default]
     Received,
+    /// The received notices not opened yet.
+    Unread,
     Sent,
     Archived,
 }
@@ -64,6 +66,7 @@ impl NoticeView {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Received => "received",
+            Self::Unread => "unread",
             Self::Sent => "sent",
             Self::Archived => "archived",
         }
@@ -72,6 +75,8 @@ impl NoticeView {
 
 pub struct NoticeList {
     pub items: Vec<Notice>,
+    /// Every notice of the view, whatever the page.
+    pub total: i64,
     pub unread_count: i64,
     pub next_cursor: Option<Uuid>,
 }
@@ -378,6 +383,7 @@ pub async fn list_notices(
                               WHERE ci.school_id = app.current_school_id() AND ci.notice_id = r.id)
             AND CASE $1
                 WHEN 'received' THEN r.is_recipient AND NOT r.archived
+                WHEN 'unread' THEN r.is_recipient AND NOT r.archived AND r.state = 'not_opened'
                 WHEN 'sent' THEN r.is_sender AND NOT r.archived
                 WHEN 'archived' THEN (r.is_recipient OR r.is_sender) AND r.archived
             END
@@ -390,14 +396,15 @@ pub async fn list_notices(
                   AND (r.is_school_wide OR $2 = ANY (r.children))
             )))
         ), counts AS (
-            SELECT count(*) FILTER (WHERE is_recipient AND NOT archived AND state = 'not_opened') AS unread_count FROM selected
+            SELECT count(*) FILTER (WHERE is_recipient AND NOT archived AND state = 'not_opened') AS unread_count,
+                   count(*) AS total FROM selected
         ), page AS (
             SELECT r.* FROM selected r
             WHERE $3::uuid IS NULL OR (r.pinned, r.published_at, r.id)
                 < (SELECT p.pinned, p.published_at, p.id FROM selected p WHERE p.id = $3)
             ORDER BY r.pinned DESC, r.published_at DESC, r.id DESC
             LIMIT $4
-        ) SELECT page.*, counts.unread_count FROM counts LEFT JOIN page ON true
+        ) SELECT page.*, counts.unread_count, counts.total FROM counts LEFT JOIN page ON true
             ORDER BY page.pinned DESC, page.published_at DESC, page.id DESC");
     let rows = req
         .tx
@@ -412,6 +419,7 @@ pub async fn list_notices(
         )
         .await?;
     let unread_count = rows.first().map_or(0, |row| row.get("unread_count"));
+    let total = rows.first().map_or(0, |row| row.get("total"));
     let mut items: Vec<_> = rows
         .iter()
         .filter(|row| row.get::<_, Option<Uuid>>("id").is_some())
@@ -424,6 +432,7 @@ pub async fn list_notices(
         None
     };
     Ok(NoticeList {
+        total,
         items,
         unread_count,
         next_cursor,

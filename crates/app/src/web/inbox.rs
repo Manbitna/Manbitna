@@ -19,7 +19,11 @@ use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use crate::school_host::school_path;
+use crate::data_view::{DataView, Empty, Filter, ListDef, ListState, Row, ViewTab};
 use crate::inbox::{attribution, problem};
+use crate::services::Services;
+use crate::ui::Cell;
+use crate::web::listing;
 use crate::web::{
     no_store, render, see_other,
     students::common::chrome,
@@ -44,7 +48,7 @@ mod preferences;
 use crate::inbox::delivery;
 use crate::jobs::EventsQueue;
 mod settings;
-mod threads;
+pub(crate) mod threads;
 
 const BASE: &str = "/s/{slug}/{role}/inbox";
 const PAGE_SIZE: i64 = 25;
@@ -59,6 +63,7 @@ pub fn routes() -> Router<Config> {
         .merge(preferences::routes())
         .route("/inbox/open/{locator}", get(link))
         .route(BASE, get(list))
+        .route(&format!("{BASE}/print"), post(print))
         .route(&format!("{BASE}/drafts"), get(drafts).post(create))
         .route(&format!("{BASE}/compose"), get(compose_unsaved).post(create_from))
         .route(&format!("{BASE}/drafts/{{id}}"), get(compose).post(save))
@@ -90,7 +95,6 @@ fn tabs(a: &Actor, tr: Translator, active: &str) -> Vec<Tab> {
     }
     destinations.extend([
         ("threads", "inbox-threads", format!("{prefix}/threads")),
-        ("archived", "inbox-archive", format!("{prefix}?view=archived")),
     ]);
     destinations
         .into_iter()
@@ -132,29 +136,10 @@ struct ListPage {
     title: String,
     base: String,
     tabs: Vec<Tab>,
-    current_view: String,
     new_draft_command: Uuid,
     can_compose: bool,
-    rows: Vec<NoticeRow>,
-    next: Option<String>,
-    unread: String,
-    children: Vec<Choice>,
+    list: DataView,
     settings: Vec<Tab>,
-    empty_title: String,
-    empty_detail: String,
-    empty_label: String,
-    empty_href: String,
-}
-
-struct NoticeRow {
-    href: String,
-    label: String,
-    by: String,
-    when: String,
-    important: bool,
-    pinned: bool,
-    reminded: bool,
-    state_label: String,
 }
 
 /// Notification and mailbox settings: kept below the folders, not among them (FR-025).
@@ -170,116 +155,131 @@ pub(super) fn settings_links(a: &Actor, tr: Translator) -> Vec<Tab> {
         .collect()
 }
 
+/// What was received (all, unread, archived), and the sender's own folder.
+const LIST: ListDef<'static> = ListDef { views: &["received", "unread", "archived", "sent"], filters: &["childId"], sorts: &[], aliases: &[] };
+
+/// The notices of a state, `limit` from its cursor. A guardian narrows them to one child.
+async fn notice_list(req: &Request<'_>, tr: Translator, state: &ListState, limit: i64) -> Result<DataView, Refusal> {
+    let view = match state.view.as_str() {
+        "sent" => NoticeView::Sent,
+        "unread" => NoticeView::Unread,
+        "archived" => NoticeView::Archived,
+        _ => NoticeView::Received,
+    };
+    let prefix = base(&req.actor);
+    let children = inbox::children(req).await?;
+    let child = Uuid::parse_str(state.filter("childId")).ok();
+    let after = state.cursor.as_deref().and_then(|c| Uuid::parse_str(c).ok());
+    let page = inbox::list_notices(req, view, child, after, limit).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let empty = view.as_str().replace("unread", "received");
+    let mut list = listing::empty_list(tr, "notices", tr.t("inbox-title"), prefix.clone(), state, String::new());
+    if !state.narrowed() {
+        list.empty = Empty { title: tr.t(&format!("inbox-empty-{empty}")), detail: tr.t(&format!("inbox-empty-{empty}-hint")), ..Empty::default() };
+    }
+    if view != NoticeView::Sent {
+        let unread = fmt.digits(&page.unread_count.to_string());
+        list.views = [("unread", "inbox-view-unread", unread), ("received", "dv-all", String::new()), ("archived", "inbox-archive", String::new())]
+            .map(|(key, label, count)| ViewTab { label: tr.t(label), count: if view == NoticeView::Archived { String::new() } else { count }, href: state.with_view(&prefix, key), selected: key == state.view })
+            .into();
+    }
+    if !children.is_empty() {
+        list.filters = vec![Filter {
+            name: "childId".into(),
+            label: tr.t("inbox-filter-child"),
+            any: tr.t("inbox-all-children"),
+            choices: children.into_iter().map(|c| (c.id.to_string(), c.label)).collect(),
+            value: child.map(|c| c.to_string()).unwrap_or_default(),
+            remove_href: state.without(&prefix, "childId"),
+            ..Filter::default()
+        }];
+    }
+    list.columns = vec![
+        listing::column(tr, "notice", "records-notice", 0),
+        listing::column(tr, "status", "ui-col-status", 22),
+        listing::column(tr, "by", "records-person", 18),
+        listing::column(tr, "when", "records-when", 18),
+    ];
+    list.rows = page
+        .items
+        .iter()
+        .map(|n| {
+            let state_key = match n.state.as_str() {
+                _ if n.archived => "inbox-archived",
+                _ if !n.is_recipient => "inbox-published",
+                "acknowledged" => "inbox-acknowledged",
+                "opened" => "inbox-opened",
+                _ => "inbox-not-opened",
+            };
+            let status = [(true, state_key), (n.flags.important, "inbox-important"), (n.pinned, "inbox-pinned"), (n.last_reminded_at.is_some(), "inbox-reminded")]
+                .into_iter()
+                .filter(|(on, _)| *on)
+                .map(|(_, key)| tr.t(key))
+                .collect::<Vec<_>>()
+                .join(" · ");
+            let text: String = n.body.chars().take(120).collect();
+            let (by, when) = (attribution(n, tr), fmt.datetime(n.published_at));
+            Row {
+                id: n.reference.id.to_string(),
+                name: text.clone(),
+                href: format!("{prefix}/notices/{}", n.reference.id),
+                second: format!("{by} · {when} · {status}"),
+                cells: vec![Cell::plain(text), Cell::plain(status), Cell::plain(by), Cell::plain(when)],
+                ..Row::default()
+            }
+        })
+        .collect();
+    list.total = page.total;
+    list.next_href = page.next_cursor.map(|c| state.with_cursor(&prefix, &c.to_string()));
+    list.counted(&fmt);
+    Ok(list)
+}
+
 async fn list(
     auth: Auth,
     Extension(db): Extension<Db>,
     State(cfg): State<Config>,
-    Query(q): Query<HashMap<String, String>>,
+    Query(query): Query<Vec<(String, String)>>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    let parse = |name| {
-        q.get(name)
-            .filter(|v| !v.is_empty())
-            .map(|v| Uuid::parse_str(v).map_err(|_| auth.problem(ProblemCode::ValidationFailed)))
-            .transpose()
-    };
-    let view = match q.get("view").map(String::as_str) {
-        None | Some("received") => NoticeView::Received,
-        Some("sent") => NoticeView::Sent,
-        Some("archived") => NoticeView::Archived,
-        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
-    };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let (tr, layout, shell) = chrome(
-        &req,
-        &auth,
-        &crate::page::translator_for_actor(&req.actor).t("inbox-title"),
-    )
-    .await?;
-    let prefix = base(&req.actor);
-    let child_filter = parse("childId")?;
-    let children = inbox::children(&req)
-        .await
-        .map_err(|e| problem(&auth, e))?
-        .into_iter()
-        .map(|child| Choice {
-            value: child.id.to_string(),
-            label: child.label,
-            checked: child_filter == Some(child.id),
-        })
-        .collect();
-    let list = inbox::list_notices(&req, view, child_filter, parse("cursor")?, PAGE_SIZE)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let rows = list
-        .items
-        .iter()
-        .map(|n| NoticeRow {
-            href: format!("{prefix}/notices/{}", n.reference.id),
-            label: n.body.chars().take(120).collect(),
-            by: attribution(n, tr),
-            when: fmt.datetime(n.published_at),
-            important: n.flags.important,
-            pinned: n.pinned,
-            reminded: n.last_reminded_at.is_some(),
-            state_label: tr.t(if n.archived {
-                "inbox-archived"
-            } else if !n.is_recipient {
-                "inbox-published"
-            } else {
-                match n.state.as_str() {
-                    "acknowledged" => "inbox-acknowledged",
-                    "opened" => "inbox-opened",
-                    _ => "inbox-not-opened",
-                }
-            }),
-        })
-        .collect();
-    let filter = q
-        .get("childId")
-        .map_or_else(String::new, |v| format!("&childId={v}"));
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = ListState::parse(LIST, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = notice_list(&req, tr, &state, PAGE_SIZE).await.map_err(|e| problem(&auth, e))?;
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
+    }
+    let (tr, layout, shell) = chrome(&req, &auth, &tr.t("inbox-title")).await?;
     let page = ListPage {
         layout,
         tr,
         shell,
         no_actions: vec![],
         title: tr.t("inbox-title"),
-        base: prefix.clone(),
-        tabs: tabs(&req.actor, tr, view.as_str()),
-        current_view: view.as_str().to_string(),
+        base: base(&req.actor),
+        tabs: tabs(&req.actor, tr, if state.view == "sent" { "sent" } else { "received" }),
         new_draft_command: uuid_v7((cfg.now_ms)()),
         can_compose: composer(&req.actor),
-        rows,
-        next: list
-            .next_cursor
-            .map(|c| format!("{prefix}?view={}&cursor={c}{filter}", view.as_str())),
-        unread: tr.t_args("inbox-unread", &Args::new().num("count", list.unread_count)),
-        children,
+        list,
         settings: settings_links(&req.actor, tr),
-        empty_title: tr.t(match view {
-            NoticeView::Received => "inbox-empty-received",
-            NoticeView::Sent => "inbox-empty-sent",
-            NoticeView::Archived => "inbox-empty-archived",
-        }),
-        empty_detail: tr.t(match view {
-            NoticeView::Received => "inbox-empty-received-hint",
-            NoticeView::Sent => "inbox-empty-sent-hint",
-            NoticeView::Archived => "inbox-empty-archived-hint",
-        }),
-        empty_label: tr.t(match view {
-            NoticeView::Received if composer(&req.actor) => "inbox-open-sent",
-            NoticeView::Received | NoticeView::Archived => "inbox-open-received",
-            NoticeView::Sent => "inbox-open-drafts",
-        }),
-        empty_href: match view {
-            NoticeView::Received if composer(&req.actor) => format!("{prefix}?view=sent"),
-            NoticeView::Received | NoticeView::Archived => prefix.clone(),
-            NoticeView::Sent => format!("{prefix}/drafts"),
-        },
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    print_notices(auth, &db, &services, &Form::parse(&body)).await
+}
+
+/// The document of a posted state and selection, for the web and the API.
+pub(crate) async fn print_notices(auth: Auth, db: &Db, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let mut state = ListState::parse(LIST, form.pairs());
+    state.cursor = None;
+    let list = notice_list(&req, crate::page::translator_for_actor(&req.actor), &state, ALL).await.map_err(|e| problem(&auth, e))?;
+    listing::print_rows(req, &auth, services, list, &state, "notices", "inbox-title", form).await
 }
 
 #[derive(Template)]

@@ -73,6 +73,8 @@ pub struct Filter {
     pub student: Option<Uuid>,
     /// Keyset cursor: the last row's `(sent_at, id)`.
     pub before: Option<(DateTime<Utc>, Uuid)>,
+    /// Rows to read instead of a page (a printed list, 046).
+    pub limit: Option<i64>,
 }
 
 pub const PAGE: i64 = 50;
@@ -98,6 +100,7 @@ pub async fn list(req: &Request<'_>, filter: &Filter) -> Result<Feed, Refusal> {
     if !matches!(req.actor.role, domain::Role::Director | domain::Role::Teacher) {
         return Err(Refusal::Forbidden);
     }
+    let page = filter.limit.unwrap_or(PAGE);
     let sql = format!(
         "WITH {NOTE_ROWS}, picked AS (
             SELECT {NOTE_ROW_COLUMNS} FROM note_rows
@@ -112,7 +115,7 @@ pub async fn list(req: &Request<'_>, filter: &Filter) -> Result<Feed, Refusal> {
          FROM shown
          WHERE $8::timestamptz IS NULL OR (sent_at, id) < ($8, $9)
          ORDER BY sent_at DESC, id DESC LIMIT {limit}",
-        limit = PAGE + 1
+        limit = page + 1
     );
     let kind = filter.kind.map(Kind::code);
     let (before_at, before_id) = filter.before.unzip();
@@ -143,10 +146,10 @@ pub async fn list(req: &Request<'_>, filter: &Filter) -> Result<Feed, Refusal> {
             follow_ups_due: r.get("s_due"),
         };
     }
-    for r in rows.iter().take(PAGE as usize) {
+    for r in rows.iter().take(page as usize) {
         feed.rows.push(note_row(r)?);
     }
-    if rows.len() > PAGE as usize {
+    if rows.len() > page as usize {
         feed.next = feed.rows.last().map(|r| (r.sent_at, r.id));
     }
     Ok(feed)

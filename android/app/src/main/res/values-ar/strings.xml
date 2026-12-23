@@ -2063,6 +2063,8 @@
     <string name="inbox_received">الوارد</string>
     <string name="inbox_sent">المرسل</string>
     <string name="inbox_drafts">المسودات</string>
+    <string name="inbox_view_unread">غير مقروء</string>
+    <string name="inbox_thread_open">مفتوحة</string>
     <string name="inbox_archive">الأرشيف</string>
     <string name="inbox_unread">غير مقروءة: %1$d</string>
     <string name="inbox_no_notices">لا توجد إعلانات هنا</string>

@@ -46139,6 +46139,29 @@
         }
       }
     },
+    "inbox-thread-open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مفتوحة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverte"
+          }
+        }
+      }
+    },
     "inbox-thread-opened" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -46388,6 +46411,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Responsable des relances urgentes"
+          }
+        }
+      }
+    },
+    "inbox-view-unread" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير مقروء"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unread"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non lus"
           }
         }
       }

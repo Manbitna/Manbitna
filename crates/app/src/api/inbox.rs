@@ -125,6 +125,8 @@ pub fn routes() -> Router<Config> {
             post(publish),
         )
         .route("/api/v1/m/{membershipId}/inbox/notices", get(list))
+        .route("/api/v1/m/{membershipId}/inbox/notices/print", post(print_notices))
+        .route("/api/v1/m/{membershipId}/inbox/threads/print", post(print_threads))
         .route(
             "/api/v1/m/{membershipId}/inbox/notices/{noticeId}",
             get(notice),
@@ -612,6 +614,7 @@ async fn list(
     let child = query_uuid(&q, "childId", &auth)?;
     let view = match q.get("view").map(String::as_str) {
         None | Some("received") => NoticeView::Received,
+        Some("unread") => NoticeView::Unread,
         Some("sent") => NoticeView::Sent,
         Some("archived") => NoticeView::Archived,
         _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
@@ -1496,4 +1499,14 @@ async fn revoke_device(
         StatusCode::NO_CONTENT,
         [(axum::http::header::CACHE_CONTROL, "no-store")],
     )))
+}
+
+async fn print_notices(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::inbox::print_notices(auth, &db, &services, &form).await
+}
+
+async fn print_threads(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::inbox::threads::print_threads(auth, &db, &services, &form).await
 }

@@ -2008,6 +2008,8 @@
     <string name="inbox_received">Reçus</string>
     <string name="inbox_sent">Envoyés</string>
     <string name="inbox_drafts">Brouillons</string>
+    <string name="inbox_view_unread">Non lus</string>
+    <string name="inbox_thread_open">Ouverte</string>
     <string name="inbox_archive">Archives</string>
     <string name="inbox_unread">Non lus : %1$d</string>
     <string name="inbox_no_notices">Aucune annonce ici</string>

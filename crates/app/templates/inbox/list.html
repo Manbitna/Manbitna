@@ -1,7 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
-{% import "components/feedback.html" as fb %}
-{% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
 <header class="page-header band lattice">
@@ -16,44 +16,7 @@
 {% endif %}
 </header>
 {{ nav::tabs(title, tabs) }}
-{% if !children.is_empty() %}
-<form method="get" action="{{ base }}" class="filter-bar">
-  <input type="hidden" name="view" value="{{ current_view }}">
-  <div class="field">
-  <label class="field-label" for="inbox-child">{{ tr.t("inbox-filter-child") }}</label>
-  <div class="field-wrap select-wrap">
-  <select class="field-input" name="childId" id="inbox-child">
-    <option value="">{{ tr.t("inbox-all-children") }}</option>
-    {% for child in children %}<option value="{{ child.value }}"{% if child.checked %} selected{% endif %}>{{ child.label }}</option>{% endfor %}
-  </select>
-  <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
-  </div></div>
-  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-filter") }}</button>
-</form>
-{% endif %}
-<p class="t-small">{{ unread }}</p>
-{% if rows.is_empty() %}
-<div class="of-panel" data-testid="inbox-empty">{{ fb::empty(empty_title, empty_detail, empty_label, empty_href, "inbox") }}</div>
-{% else %}
-<div class="table-responsive-wrap" data-testid="inbox-notices"><table class="table table-responsive" data-record-layout="state" role="table">
-  <caption class="visually-hidden">{{ title }}</caption>
-  <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-notice") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-when") }}</th></tr></thead><tbody role="rowgroup">
-  {% for row in rows %}
-  <tr role="row">
-    <td role="cell"><a class="cell-link link" href="{{ row.href }}"><bdi>{{ row.label }}</bdi></a></td>
-    <td role="cell"><div class="cluster">
-      {{ content::status("neutral", row.state_label, "mail") }}
-      {% if row.reminded %}{{ content::badge(tr.t("inbox-reminded"), "") }}{% endif %}
-      {% if row.pinned %}{{ content::badge(tr.t("inbox-pinned"), "") }}{% endif %}
-      {% if row.important %}{{ content::badge(tr.t("inbox-important"), "") }}{% endif %}
-    </div></td>
-    <td role="cell" data-label="{{ tr.t("records-person") }}"><bdi>{{ row.by }}</bdi></td>
-    <td role="cell" data-label="{{ tr.t("records-when") }}"><bdi>{{ row.when }}</bdi></td>
-  </tr>
-  {% endfor %}
-</tbody></table></div>
-{% endif %}
-{% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+<div data-testid="inbox-notices">{{ dv::data_view(list) }}</div>
 {% include "inbox/_settings.html" %}
 </div>
 {% endblock %}

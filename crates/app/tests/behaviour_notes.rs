@@ -308,8 +308,7 @@ async fn the_direction_acts_on_a_note() {
     let feed = site.get(DIRECTOR, &site.path("director", "behaviour-notes")).await;
     assert_rtl(&feed, "feed");
     assert_eq!(feed.body.matches("data-testid=\"bn-row\"").count(), 1);
-    assert_eq!(feed.body.matches("data-testid=\"bn-chip\"").count(), 2, "at most two motive chips");
-    assert!(feed.body.contains("data-testid=\"bn-unread\"") && feed.body.contains("data-testid=\"bn-export\""));
+    assert!(feed.body.contains("data-state=\"unread\"") && feed.body.contains("data-testid=\"bn-export\""));
     // Only the Director role reads the feed (FR-019).
     assert_eq!(site.get(ids::MEMBERSHIP_SIDR_YUSUF, &site.path("administrator", "behaviour-notes")).await.status, StatusCode::FORBIDDEN);
 

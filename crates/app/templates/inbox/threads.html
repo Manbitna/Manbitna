@@ -1,13 +1,11 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
-{% import "components/feedback.html" as fb %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 {{ nav::tabs(tr.t("inbox-title"), tabs) }}
-{% if office %}
-{{ nav::tabs(title, queue_tabs) }}
-{% endif %}
 {% if teacher %}
 <a class="btn" data-variant="secondary" href="{{ action }}?contact=1">{{ tr.t("inbox-contact-guardian") }}</a>
 {% endif %}
@@ -49,32 +47,7 @@
   <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-send") }}</button></div>
 </form>
 {% endif %}
-{% if rows.is_empty() %}
-{{ fb::empty(tr.t("inbox-no-threads"), tr.t("inbox-empty-threads-hint"), "", "", "message-circle") }}
-{% else %}
-<ul class="sched-rows">
-  {% for row in rows %}
-  <li class="sched-row">
-    <div class="sched-row-main">
-      {% if handover %}
-      <span class="row-primary">{{ row.label }}</span>
-      {% else %}
-      <a href="{{ row.href }}" class="link row-primary"><bdi>{{ row.label }}</bdi></a>
-      {% endif %}
-      <span class="row-secondary">{{ row.when }}{% if row.resolved %} · {{ tr.t("inbox-thread-resolved") }}{% endif %}</span>
-    </div>
-    {% if handover %}
-    <form method="post" action="{{ row.href }}/assignment">
-      <input type="hidden" name="command" value="{{ row.claim }}">
-      <input type="hidden" name="assignee" value="{{ membership }}">
-      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-claim-thread") }}</button>
-    </form>
-    {% endif %}
-  </li>
-  {% endfor %}
-</ul>
-{% endif %}
-{% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{{ dv::data_view(list) }}
 {% include "inbox/_settings.html" %}
 </div>
 {% endblock %}
