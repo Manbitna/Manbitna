@@ -294,3 +294,42 @@ async fn presence_requests_count_filter_and_print_only_for_those_who_handle_them
     let forged = post(&site, Who::NourDirector, "/s/nour/director/presence/print", &format!("view=noanswer&id={request}")).await;
     assert_eq!(printed(&forged).matches("<td").count(), 0, "{}", forged.body);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn drafts_are_the_senders_own_and_bulk_publish_rechecks_every_one() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    access_tests::inbox::verify_sidr_guardians(&site.db).await;
+    let base = "/s/sidr/director/inbox/drafts";
+    let made = post(&site, Who::Director, base, &format!("command={}", "0190f000-0000-7000-8000-0000000000aa")).await;
+    assert_eq!(made.status, StatusCode::SEE_OTHER, "{}", made.body);
+    let page = site.web(Who::Director, Method::GET, base, None).await;
+    let list = table(&page.body);
+    let draft = list.split("name=\"id\" value=\"").nth(1).expect("a draft row").split('"').next().unwrap().to_string();
+    let save = site.web(Who::Director, Method::GET, &format!("{base}/{draft}"), None).await;
+    assert_eq!(save.status, StatusCode::OK);
+
+    // Nothing to say yet: the confirmation names it and offers nothing to send.
+    let empty = post(&site, Who::Director, &format!("{base}/publish-selected"), &format!("id={draft}")).await;
+    assert!(empty.body.contains("data-testid=\"drafts-confirm\"") && !empty.body.contains("name=\"draft\""), "{}", empty.body);
+
+    let other = site.web(Who::NourDirector, Method::GET, "/s/nour/director/inbox/drafts", None).await;
+    assert!(!other.body.contains(&draft), "{}", other.body);
+    let forged = post(&site, Who::NourDirector, "/s/nour/director/inbox/drafts/publish-selected", &format!("id={draft}")).await;
+    assert!(!forged.body.contains("name=\"draft\""), "{}", forged.body);
+    let digest = "0".repeat(64);
+    let sent = post(&site, Who::NourDirector, "/s/nour/director/inbox/drafts/publish-confirmed",
+        &format!("draft={draft}:1:{digest}:{}", "0190f000-0000-7000-8000-0000000000aa")).await;
+    assert_eq!(sent.status, StatusCode::SEE_OTHER, "{}", sent.body);
+    assert!(table(&site.web(Who::Director, Method::GET, base, None).await.body).contains(&draft), "a forged publish sent nothing");
+
+    let one = post(&site, Who::Director, &format!("{base}/print"), &format!("id={draft}")).await;
+    assert_eq!(printed(&one).matches("<tr").count(), 1, "{}", one.body);
+    let rows = site.api(Who::Director, Method::GET, "/inbox/drafts/rows", None).await.json();
+    assert_eq!(rows["items"][0]["id"], draft.as_str(), "{rows}");
+    let theirs = site.api(Who::NourDirector, Method::GET, "/inbox/drafts/rows", None).await;
+    assert!(!theirs.body.contains(&draft), "{}", theirs.body);
+    let entry = audit_of_print(&site).await;
+    assert!(entry.contains("drafts") && !entry.contains(&draft), "{entry}");
+    let none = post(&site, Who::NourDirector, "/s/nour/director/inbox/drafts/print", &format!("id={draft}")).await;
+    assert_eq!(printed(&none).matches("<td").count(), 0, "{}", none.body);
+}

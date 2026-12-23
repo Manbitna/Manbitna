@@ -4566,4 +4566,17 @@
     <string name="presence_search">ابحث عن تلميذ أو ولي</string>
     <string name="presence_remind">تذكير</string>
     <string name="presence_open">افتح الطلب</string>
+    <string name="inbox_drafts_col_text">الإعلان</string>
+    <string name="inbox_drafts_search">ابحث في المسودات</string>
+    <string name="inbox_drafts_open">افتح المسودة</string>
+    <string name="inbox_drafts_publish">نشر</string>
+    <string name="inbox_drafts_confirm_title">نشر هذه المسودات؟</string>
+    <string name="inbox_drafts_not_ready">افتح هذه المسودة لإتمامها</string>
+    <string name="inbox_drafts_sent">تم نشر %1$s من %2$s</string>
+    <string name="inbox_drafts_audience_all_guardians">كل الأولياء</string>
+    <string name="inbox_drafts_audience_all_staff">كل الموظفين</string>
+    <string name="inbox_drafts_audience_teachers_only">المعلمون فقط</string>
+    <string name="inbox_drafts_audience_selected_staff">موظفون محددون</string>
+    <string name="inbox_drafts_audience_groups">لم يُختر قسم</string>
+    <string name="inbox_drafts_audience_pupils">تلاميذ محددون</string>
 </resources>

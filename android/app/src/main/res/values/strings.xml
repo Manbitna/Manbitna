@@ -4458,4 +4458,17 @@
     <string name="presence_search">Search the pupil or guardian</string>
     <string name="presence_remind">Remind</string>
     <string name="presence_open">Open the request</string>
+    <string name="inbox_drafts_col_text">Notice</string>
+    <string name="inbox_drafts_search">Search drafts</string>
+    <string name="inbox_drafts_open">Open the draft</string>
+    <string name="inbox_drafts_publish">Publish</string>
+    <string name="inbox_drafts_confirm_title">Publish these drafts?</string>
+    <string name="inbox_drafts_not_ready">Open this draft to finish it</string>
+    <string name="inbox_drafts_sent">Published %1$s of %2$s</string>
+    <string name="inbox_drafts_audience_all_guardians">All guardians</string>
+    <string name="inbox_drafts_audience_all_staff">All staff</string>
+    <string name="inbox_drafts_audience_teachers_only">Teachers only</string>
+    <string name="inbox_drafts_audience_selected_staff">Selected staff</string>
+    <string name="inbox_drafts_audience_groups">No class chosen</string>
+    <string name="inbox_drafts_audience_pupils">Selected pupils</string>
 </resources>

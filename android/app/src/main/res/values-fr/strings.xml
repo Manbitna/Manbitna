@@ -4458,4 +4458,17 @@
     <string name="presence_search">Chercher un élève ou un parent</string>
     <string name="presence_remind">Relancer</string>
     <string name="presence_open">Ouvrir la demande</string>
+    <string name="inbox_drafts_col_text">Annonce</string>
+    <string name="inbox_drafts_search">Chercher un brouillon</string>
+    <string name="inbox_drafts_open">Ouvrir le brouillon</string>
+    <string name="inbox_drafts_publish">Publier</string>
+    <string name="inbox_drafts_confirm_title">Publier ces brouillons ?</string>
+    <string name="inbox_drafts_not_ready">Ouvrez ce brouillon pour le terminer</string>
+    <string name="inbox_drafts_sent">%1$s publié(s) sur %2$s</string>
+    <string name="inbox_drafts_audience_all_guardians">Tous les parents</string>
+    <string name="inbox_drafts_audience_all_staff">Tout le personnel</string>
+    <string name="inbox_drafts_audience_teachers_only">Enseignants seulement</string>
+    <string name="inbox_drafts_audience_selected_staff">Personnel choisi</string>
+    <string name="inbox_drafts_audience_groups">Aucune classe choisie</string>
+    <string name="inbox_drafts_audience_pupils">Élèves choisis</string>
 </resources>

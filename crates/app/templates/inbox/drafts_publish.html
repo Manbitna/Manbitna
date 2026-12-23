@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{# 046 T018: publishing keeps its confirmation. Each draft with what it says and whom it reaches. #}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+<div class="of-page">
+{{ nav::page_header(title, no_actions, base, tr.t("action-back")) }}
+<form method="post" action="{{ base }}/publish-confirmed" class="stack form-body" data-testid="drafts-confirm">
+  <ul class="sched-rows">
+    {% for d in drafts %}
+    <li class="sched-row"><p class="row-primary"><bdi>{{ d.text }}</bdi></p><p class="t-small">{{ d.reach }}</p>{% if !d.value.is_empty() %}<input type="hidden" name="draft" value="{{ d.value }}">{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if ready > 0 %}<button class="btn" data-variant="primary" type="submit" data-testid="drafts-publish">{{ tr.t("inbox-publish") }}</button>{% endif %}
+  <a class="btn" data-variant="secondary" href="{{ base }}">{{ tr.t("action-cancel") }}</a>
+</form>
+</div>
+{% endblock %}

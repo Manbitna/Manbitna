@@ -35,6 +35,7 @@ use crate::{
     ui::{HeaderAction, Tab},
 };
 
+pub(crate) mod drafts;
 mod followup;
 mod history;
 mod preferences;
@@ -49,6 +50,7 @@ const PAGE_SIZE: i64 = 25;
 
 pub fn routes() -> Router<Config> {
     Router::new()
+        .merge(drafts::routes())
         .merge(threads::routes())
         .merge(followup::routes())
         .merge(history::routes())
@@ -290,8 +292,8 @@ struct DraftList {
     base: String,
     tabs: Vec<Tab>,
     command: Uuid,
-    rows: Vec<NoticeRow>,
-    next: Option<String>,
+    list: crate::data_view::DataView,
+    notice: Option<String>,
     settings: Vec<Tab>,
 }
 
@@ -299,12 +301,9 @@ async fn drafts(
     auth: Auth,
     Extension(db): Extension<Db>,
     State(cfg): State<Config>,
-    Query(q): Query<HashMap<String, String>>,
+    Query(q): Query<Vec<(String, String)>>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    let after = q
-        .get("cursor")
-        .map(|v| Uuid::parse_str(v).map_err(|_| auth.problem(ProblemCode::ValidationFailed)))
-        .transpose()?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if !composer(&req.actor) {
@@ -317,27 +316,13 @@ async fn drafts(
     )
     .await?;
     let prefix = base(&req.actor);
-    let all = inbox::list_drafts(&req, after, PAGE_SIZE + 1)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    let rows = all
-        .iter()
-        .take(PAGE_SIZE as usize)
-        .map(|d| NoticeRow {
-            href: format!("{prefix}/drafts/{}", d.id),
-            label: if d.content.body.trim().is_empty() {
-                tr.t("inbox-empty-draft")
-            } else {
-                d.content.body.chars().take(120).collect()
-            },
-            by: String::new(),
-            when: String::new(),
-            important: false,
-            pinned: false,
-            reminded: false,
-            state_label: String::new(),
-        })
-        .collect();
+    let (items, _) = drafts::load(&req, tr).await.map_err(|e| problem(&auth, e))?;
+    let list = drafts::view(&req, tr, &q, &items);
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: list }, &headers)?));
+    }
+    let number = |name: &str| q.iter().find(|(k, _)| k == name).and_then(|(_, v)| v.parse::<i64>().ok());
+    let notice = number("sent").zip(number("of")).map(|(sent, of)| tr.t_args("inbox-drafts-sent", &Args::new().num("sent", sent).num("total", of)));
     let page = DraftList {
         layout,
         tr,
@@ -348,12 +333,11 @@ async fn drafts(
         tabs: tabs(&req.actor, tr, "drafts"),
         command: uuid_v7((cfg.now_ms)()),
         settings: settings_links(&req.actor, tr),
-        rows,
-        next: (all.len() > PAGE_SIZE as usize)
-            .then(|| format!("{prefix}/drafts?cursor={}", all[PAGE_SIZE as usize - 1].id)),
+        list,
+        notice,
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
 async fn create(

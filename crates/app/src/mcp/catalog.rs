@@ -1120,10 +1120,10 @@ pub const TOOLS: &[ToolDef] = &[
     ),
     read_tool!(
         "inbox_drafts_list",
-        "/inbox/drafts",
+        "/inbox/drafts/rows",
         [],
-        [],
-        "List saved notice drafts."
+        ["q", "sort", "group", "cursor"],
+        "List saved notice drafts, each with its first words and audience. Filter by class (group), search (q)."
     ),
     write_tool!(
         "inbox_drafts_create",
