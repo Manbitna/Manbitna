@@ -21,13 +21,16 @@ use uuid::Uuid;
 
 use crate::Config;
 use crate::auth::Auth;
-use crate::forms::{Form, url_encode};
+use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row, RowActions};
+use crate::services::Services;
+use crate::web::list;
+use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{Cell, Column, HeaderAction, TableRow};
+use crate::ui::{Cell, HeaderAction};
 use crate::ui_forms::Choice;
 use crate::web::admin::audit::{action_text, change_lines};
 use crate::web::students::common::{allow, chrome};
@@ -39,6 +42,7 @@ pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/office/inventory";
     Router::new()
         .route(base, get(list).post(add))
+        .route(&format!("{base}/print"), post(print))
         .route(&format!("{base}/{{id}}"), get(detail).post(update))
         .route(&format!("{base}/{{id}}/retire"), post(retire))
         .route(&format!("{base}/{{id}}/restore"), post(restore))
@@ -166,18 +170,7 @@ struct ListPage {
     actions: Vec<HeaderAction>,
     notice: Option<String>,
     action: String,
-    number: String,
-    room: String,
-    rooms: Vec<Choice>,
-    kind: String,
-    kinds: Vec<Choice>,
-    state: String,
-    states: Vec<Choice>,
-    count: String,
-    columns: Vec<Column>,
-    table: Vec<TableRow>,
-    empty: String,
-    next_href: Option<String>,
+    list: DataView,
     form: Values,
     form_rooms: Vec<Choice>,
     conditions: Vec<Choice>,
@@ -186,6 +179,120 @@ struct ListPage {
     quantity_help: String,
     errors: HashMap<&'static str, String>,
     open: bool,
+}
+
+// The list on the data view (046).
+
+const FILTERS: [&str; 2] = ["room", "type"];
+pub(crate) const VIEWS: [&str; 4] = ["service", "good", "repair", "retired"];
+/// shortcut: every matching item is read and split here (the views' counts); count in SQL when a
+/// school passes this.
+const EVERY: i64 = 10_000;
+
+/// The list's state; `number=` of the old address searches.
+pub(crate) fn list_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> ListState {
+    let pairs: Vec<(&str, &str)> = pairs.into_iter().collect();
+    let has_q = pairs.iter().any(|(k, v)| *k == "q" && !v.is_empty());
+    ListState::parse(
+        ListDef {
+            views: &VIEWS,
+            filters: &FILTERS,
+            sorts: &[],
+            aliases: &[("state", "good", "view", "good"), ("state", "repair", "view", "repair"), ("state", "retired", "view", "retired")],
+        },
+        pairs.into_iter().map(|(k, v)| if k == "number" && !has_q { ("q", v) } else { (k, v) }),
+    )
+}
+
+/// The items of the state's view and every view's count.
+pub(crate) async fn records(req: &Request<'_>, state: &ListState) -> Result<(Vec<Item>, [i64; 4]), db::Error> {
+    let room = state.filter("room");
+    let mut filter = Filter {
+        // A number that is not one matches nothing rather than everything.
+        number: rules::number(&state.q).unwrap_or(Some(0)),
+        room_id: room.parse().ok(),
+        no_room: room == "none",
+        kind: Some(state.filter("type").to_string()).filter(|k| !k.is_empty()),
+        needs_repair: None,
+        retired: false,
+    };
+    let service = inventory::list(&req.tx, &filter, EVERY, 0).await?.0;
+    filter.retired = true;
+    let retired = inventory::list(&req.tx, &filter, EVERY, 0).await?.0;
+    let repair = service.iter().filter(|i| i.needs_repair).count() as i64;
+    let counts = [service.len() as i64, service.len() as i64 - repair, repair, retired.len() as i64];
+    let items = match state.view.as_str() {
+        "retired" => retired,
+        "good" => service.into_iter().filter(|i| !i.needs_repair).collect(),
+        "repair" => service.into_iter().filter(|i| i.needs_repair).collect(),
+        _ => service,
+    };
+    Ok((items, counts))
+}
+
+async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListState, rooms: &[RoomOption], types: &[String]) -> Result<list::Listing, Problem> {
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let base = base(&req.actor);
+    let (items, counts) = records(req, state).await.map_err(|e| auth.internal(e))?;
+    let rows = items
+        .iter()
+        .map(|item| {
+            let href = format!("{base}/{}", item.id);
+            let number = fmt.digits(&item.number.to_string());
+            let room = item.room.as_deref().map_or_else(|| tr.t("inventory-no-room"), |n| room_label(n, item.campus.as_deref(), rooms));
+            let condition = if item.needs_repair {
+                Cell::chip("late", tr.t("inventory-condition-repair"))
+            } else {
+                Cell::plain(tr.t("inventory-condition-good"))
+            };
+            let note = item.note.clone().unwrap_or_default();
+            let mut actions = vec![DvAction::link("pencil", tr.t("inventory-action-edit"), href.clone())];
+            if !item.retired {
+                actions.push(DvAction { danger: true, ..DvAction::link("circle-minus", tr.t("inventory-retire"), format!("{href}#retire-item")) });
+            }
+            Row {
+                id: item.id.to_string(),
+                name: format!("{} {number}", item.kind),
+                href,
+                second: [item.kind.as_str(), room.as_str(), note.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "),
+                cells: vec![Cell { ltr: true, ..Cell::plain(number) }, Cell::plain(item.kind.clone()), Cell::plain(room), condition, Cell::plain(note)],
+                actions: RowActions { button: None, items: actions },
+                day: None,
+                selected: false,
+            }
+        })
+        .collect();
+    let labels = ["inventory-state-service", "inventory-condition-good", "inventory-condition-repair", "inventory-state-retired"];
+    let views = VIEWS.iter().zip(labels).zip(counts).map(|((key, label), n)| (*key, tr.t(label), n)).collect();
+    let mut room_choices = vec![("none".to_string(), tr.t("inventory-no-room"))];
+    room_choices.extend(
+        rooms.iter().filter(|r| !r.archived || r.holds_items).map(|r| (r.id.to_string(), room_label(&r.name, r.campus.as_deref(), rooms))),
+    );
+    let filters = vec![
+        list::filter("room", tr.t("inventory-room"), room_choices),
+        list::filter("type", tr.t("inventory-type"), types.iter().map(|k| (k.clone(), k.clone())).collect()),
+    ];
+    let mut kind = list::column(tr, "type", "inventory-type", 18);
+    kind.optional = true;
+    let mut room = list::column(tr, "room", "inventory-room", 20);
+    room.optional = true;
+    let mut note = list::column(tr, "note", "inventory-note", 26);
+    note.optional = true;
+    let mut condition = list::column(tr, "condition", "inventory-condition", 14);
+    condition.trail = true;
+    Ok(list::Listing {
+        id: "inventory",
+        title_key: "inventory-title",
+        base,
+        search: Some(tr.t("inventory-number")),
+        views,
+        filters,
+        columns: vec![list::column(tr, "number", "inventory-number", 12), kind, room, condition, note],
+        rows,
+        paged: None,
+        empty: tr.t("inventory-empty"),
+        bulk: Vec::new(),
+    })
 }
 
 async fn respond(
@@ -200,76 +307,11 @@ async fn respond(
     let title = crate::page::translator_for_actor(actor).t("inventory-title");
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let base = base(actor);
-    let text = |key: &str| query.get(key).map(|v| v.trim().to_string()).unwrap_or_default();
-    let (number, room, kind, state) = (text("number"), text("room"), text("type"), text("state"));
-    let offset = text("cursor").parse::<i64>().ok().filter(|o| *o > 0).unwrap_or(0);
-
-    let filter = Filter {
-        // A number that is not one matches nothing rather than everything.
-        number: rules::number(&number).unwrap_or(Some(0)),
-        room_id: room.parse().ok(),
-        no_room: room == "none",
-        kind: Some(kind.clone()).filter(|k| !k.is_empty()),
-        needs_repair: match state.as_str() {
-            "good" => Some(false),
-            "repair" => Some(true),
-            _ => None,
-        },
-        retired: state == "retired",
-    };
-    let (items, total) = inventory::list(&req.tx, &filter, PAGE, offset).await.map_err(|e| auth.internal(e))?;
+    let state = list_state(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
     let types = inventory::kinds(&req.tx).await.map_err(|e| auth.internal(e))?;
     let next = inventory::next_number(&req.tx).await.map_err(|e| auth.internal(e))?;
-
-    let table = items
-        .iter()
-        .map(|item| {
-            let (chip_kind, chip_label) = match item.needs_repair {
-                true => ("late", tr.t("inventory-condition-repair")),
-                false => ("", String::new()),
-            };
-            TableRow {
-                cells: vec![
-                    Cell { ltr: true, ..Cell::link(fmt.digits(&item.number.to_string()), format!("{base}/{}", item.id)) },
-                    Cell::plain(item.kind.clone()),
-                    Cell::plain(item.room.as_deref().map_or_else(|| tr.t("inventory-no-room"), |n| room_label(n, item.campus.as_deref(), &rooms))),
-                    Cell {
-                        chip_kind: chip_kind.into(),
-                        chip_label,
-                        ..Cell::plain(if item.needs_repair { String::new() } else { tr.t("inventory-condition-good") })
-                    },
-                    Cell::plain(item.note.clone().unwrap_or_default()),
-                ],
-                testid: format!("item-{}", item.number),
-                ..TableRow::default()
-            }
-        })
-        .collect();
-
-    let mut room_filter = vec![Choice::new("", tr.t("inventory-filter-all-rooms")), Choice::new("none", tr.t("inventory-no-room"))];
-    room_filter.extend(
-        rooms
-            .iter()
-            .filter(|r| !r.archived || r.holds_items)
-            .map(|r| Choice::new(r.id.to_string(), room_label(&r.name, r.campus.as_deref(), &rooms))),
-    );
-    let mut kind_filter = vec![Choice::new("", tr.t("inventory-filter-all-types"))];
-    kind_filter.extend(types.iter().map(|k| Choice::new(k.clone(), k.clone())));
-    let states = [("", "inventory-state-service"), ("good", "inventory-condition-good"), ("repair", "inventory-condition-repair"), ("retired", "inventory-state-retired")]
-        .map(|(v, k)| Choice::new(v, tr.t(k)))
-        .to_vec();
-    let next_href = (offset + (items.len() as i64) < total).then(|| {
-        format!(
-            "{base}?number={}&room={}&type={}&state={}&cursor={}",
-            url_encode(&number),
-            url_encode(&room),
-            url_encode(&kind),
-            url_encode(&state),
-            offset + PAGE
-        )
-    });
+    let list = listing(req, auth, tr, &state, &rooms, &types).await?;
     let notice = match query.get("notice").map(String::as_str) {
         Some("added") => Some(tr.t("inventory-notice-added")),
         _ => None,
@@ -281,20 +323,7 @@ async fn respond(
         title,
         actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("inventory-add"), href: "#add-item".into() }],
         notice,
-        count: tr.t_args("inventory-count", &Args::new().num("count", total)),
-        columns: ["inventory-number", "inventory-type", "inventory-room", "inventory-condition", "inventory-note"]
-            .map(|k| Column { label: tr.t(k), ..Column::default() })
-            .to_vec(),
-        table,
-        empty: tr.t("inventory-empty"),
-        next_href,
-        number,
-        room,
-        rooms: room_filter,
-        kind,
-        kinds: kind_filter,
-        state,
-        states,
+        list: list::data_view(list, tr, &fmt, state, &[]),
         form_rooms: room_choices(tr, &rooms, None),
         conditions: condition_choices(tr),
         types,
@@ -303,16 +332,43 @@ async fn respond(
         open: !errors.is_empty(),
         errors: translated(tr, errors),
         form,
-        action: base,
+        action: base(actor),
     };
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
-async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn list(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ManageInventory)?;
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        let tr = crate::page::translator_for_actor(&req.actor);
+        let fmt = SchoolFormat::new(&req.actor.school, tr);
+        let state = list_state(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
+        let types = inventory::kinds(&req.tx).await.map_err(|e| auth.internal(e))?;
+        let list = listing(&req, &auth, tr, &state, &rooms, &types).await?;
+        let view = list::data_view(list, tr, &fmt, state, &[]);
+        return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: view }, &headers)?));
+    }
     respond(&req, &auth, &query, Values::default(), Errors::new(), StatusCode::OK).await
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManageInventory)?;
+    print_items(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The web's and the API's print of the list; the caller has checked the action.
+pub(crate) async fn print_items(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = list_state(list::posted(form));
+    let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let types = inventory::kinds(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let list = listing(&req, auth, tr, &state, &rooms, &types).await?;
+    list::print(list, req, auth, services, tr, &state, form).await
 }
 
 async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {

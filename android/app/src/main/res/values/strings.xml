@@ -4455,4 +4455,5 @@
     <string name="people_view_invited">Invited</string>
     <string name="groups_view_active">Active</string>
     <string name="groups_action_archive">Archive the group</string>
+    <string name="inventory_action_edit">Edit</string>
 </resources>

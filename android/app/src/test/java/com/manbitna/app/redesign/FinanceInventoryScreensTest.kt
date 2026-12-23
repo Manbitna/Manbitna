@@ -26,11 +26,10 @@ import com.manbitna.app.api.InventoryChange
 import com.manbitna.app.api.InventoryDetail
 import com.manbitna.app.api.InventoryFields
 import com.manbitna.app.api.InventoryHistory
-import com.manbitna.app.api.InventoryPage
+import com.manbitna.app.home.DataPage
 import com.manbitna.app.home.ChargeView
 import com.manbitna.app.home.InventoryForm
 import com.manbitna.app.home.InventoryItemBody
-import com.manbitna.app.home.InventoryListView
 import com.manbitna.app.home.ReversePaymentScreen
 import com.manbitna.app.home.PaymentForm
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -98,10 +97,9 @@ class FinanceInventoryScreensTest {
     }
 
     private val chair = InventoryItem("i1", 3, "كرسي", "r1", "قاعة 1", "repair", "ساق مكسورة", false)
-    private val items = listOf(chair, InventoryItem("i2", 4, "طاولة", "r2", "المكتبة", "good", null, false), InventoryItem("i3", 5, "كرسي", null, null, "good", null, false))
 
     private val noInventory = object : InventoryApi {
-        override suspend fun list(retired: Boolean, number: Int?, cursor: String?): InventoryPage = error("not used")
+        override suspend fun browse(query: Map<String, String>, cursor: String?) = DataPage<com.manbitna.app.api.InventoryItem>(emptyList())
         override suspend fun options(): InventoryOptions = error("not used")
         override suspend fun detail(id: String): InventoryDetail = error("not used")
         override suspend fun add(fields: InventoryFields): List<InventoryItem> = error("not used")
@@ -117,12 +115,6 @@ class FinanceInventoryScreensTest {
         allocations = listOf(ChargeAllocation("m1", 200_000, "2026-11-03")),
     )
 
-    @Test fun inventoryListLight() = snap("inventory_list_sidr_waha_light", MbAppearance.Light) {
-        InventoryListView(items, 3, true, null, false, {}, "", {}, false, {}, {}, {})
-    }
-    @Test fun inventoryListDark() = snap("inventory_list_sidr_waha_dark", MbAppearance.Dark) {
-        InventoryListView(items, 3, true, null, false, {}, "", {}, true, {}, {}, {})
-    }
     @Test fun inventoryItemLight() = snap("inventory_item_sidr_waha_light", MbAppearance.Light) {
         InventoryItemBody(
             noInventory, "i1",

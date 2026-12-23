@@ -5100,3 +5100,4 @@ people-view-address-unset = بلا صيغة مخاطبة
 people-view-invited = مدعوّون
 groups-view-active = النشطة
 groups-action-archive = أرشفة المجموعة
+inventory-action-edit = تعديل

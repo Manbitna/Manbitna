@@ -1380,8 +1380,8 @@ pub const TOOLS: &[ToolDef] = &[
         "inventory_list",
         "/inventory",
         [],
-        ["q", "room_id", "condition", "status", "category"],
-        "List and filter numbered school equipment items."
+        ["number", "roomId", "noRoom", "type", "condition", "view"],
+        "List numbered school equipment items. view: service (default), good, repair or retired; optional number, room, type filters; answers the counts of each view."
     ),
     read_tool!(
         "inventory_get",

@@ -855,7 +855,7 @@ private fun SignedInSchool(
                                 { tuitionVersion++; back() }, modifier,
                                 initialAmount = route.prefill["amount"], // 044 FR-016
                             )
-                            SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
+                            SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier, print = clients.directories::list)
                             SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose ->
                                 com.manbitna.app.presence.PresenceDestination(route, clients.presence, access.office, zone, open, replace, modifier)
                             SchoolPage.SessionCancellation -> {

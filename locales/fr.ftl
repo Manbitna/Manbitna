@@ -4976,3 +4976,4 @@ people-view-address-unset = Civilité non définie
 people-view-invited = Invités
 groups-view-active = Actifs
 groups-action-archive = Archiver le groupe
+inventory-action-edit = Modifier

@@ -4563,4 +4563,5 @@
     <string name="people_view_invited">مدعوّون</string>
     <string name="groups_view_active">النشطة</string>
     <string name="groups_action_archive">أرشفة المجموعة</string>
+    <string name="inventory_action_edit">تعديل</string>
 </resources>

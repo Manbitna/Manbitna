@@ -1,5 +1,6 @@
 package com.manbitna.app.api
 
+import com.manbitna.app.home.DataPage
 import org.json.JSONObject
 
 data class InventoryRoom(val id: String, val name: String, val campus: String?)
@@ -15,8 +16,6 @@ data class InventoryItem(
     val retired: Boolean,
 )
 
-data class InventoryPage(val items: List<InventoryItem>, val total: Int, val nextCursor: String?)
-
 data class InventoryOptions(val nextNumber: Int, val types: List<String>, val rooms: List<InventoryRoom>)
 
 data class InventoryChange(val field: String, val from: String?, val to: String?)
@@ -30,7 +29,8 @@ data class InventoryFields(val number: Int?, val type: String, val roomId: Strin
 
 /** The inventory endpoints (021 FR-010 to FR-012): the office's numbered list, add, change, retire and restore. */
 interface InventoryApi {
-    suspend fun list(retired: Boolean, number: Int?, cursor: String?): InventoryPage
+    /** The numbered list on the data view (046): `view`, `q` (a number), `room` (`none` or an id), `type`. */
+    suspend fun browse(query: Map<String, String>, cursor: String?): DataPage<InventoryItem>
     suspend fun options(): InventoryOptions
     suspend fun detail(id: String): InventoryDetail
     suspend fun add(fields: InventoryFields): List<InventoryItem>
@@ -42,10 +42,17 @@ interface InventoryApi {
 class HttpInventoryApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : InventoryApi {
     private val http = MembershipHttp(baseUrl, membershipId, token, language)
 
-    override suspend fun list(retired: Boolean, number: Int?, cursor: String?): InventoryPage =
-        http.get("/inventory", "retired" to retired.toString(), "number" to number?.toString(), "cursor" to cursor).let {
-            InventoryPage(it.list("items").mapJson(::parseItem), it.optInt("total"), it.str("nextCursor"))
-        }
+    override suspend fun browse(query: Map<String, String>, cursor: String?): DataPage<InventoryItem> {
+        val room = query["room"]
+        val answer = http.get(
+            "/inventory", "view" to query["view"], "number" to query["q"], "type" to query["type"],
+            "roomId" to room?.takeIf { it != "none" }, "noRoom" to "true".takeIf { room == "none" }, "cursor" to cursor,
+        )
+        return DataPage(
+            answer.list("items").mapJson(::parseItem), answer.str("nextCursor"),
+            answer.list("views").mapJson { it.getString("key") to it.getInt("count") }, answer.optInt("total"),
+        )
+    }
 
     override suspend fun options(): InventoryOptions = http.get("/inventory/options").let { o ->
         InventoryOptions(

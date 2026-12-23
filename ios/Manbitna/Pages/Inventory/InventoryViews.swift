@@ -1,62 +1,89 @@
 import SwiftUI
 
-/// Inventory list (parity I01) with the add sheet (I03).
+/// Inventory list (parity I01) on the data view (046) with the add sheet (I03).
 struct InventoryListView: View {
     @State var model: InventoryListModel
     let open: (SchoolRoute) -> Void
 
     @State private var adding = false
+    @State private var editing: InvWire.Item?
+    @State private var failure: APIError?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                    MbSegmented(
-                        options: [MbOption(id: "service", label: l10n.t("inventory-state-service")), MbOption(id: "retired", label: l10n.t("inventory-state-retired"))],
-                        selectedId: model.retired ? "retired" : "service"
-                    ) { model.retired = $0 == "retired" }
-                    MbTextField(label: l10n.t("inventory-number"), text: $model.numberQuery, kind: .ltr)
-                    Text(verbatim: l10n.t("inventory-count", model.total)).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                    if let failure = model.failure { MbBanner(kind: .error, text: failure.userMessage(l10n)) }
-                }
-                .padding(Tokens.Space.s4)
-                if model.items.isEmpty && !model.loading {
-                    MbEmptyState(text: l10n.t("inventory-empty"), icon: "layout-grid").frame(maxWidth: .infinity, minHeight: 240)
-                }
-                ForEach(model.items, id: \.id) { item in
-                    row(item)
-                }
-                if model.next != nil {
-                    MbButton(l10n.t("students-more"), variant: .secondary, size: .wide, enabled: !model.loading) { Task { await model.more() } }
-                        .padding(Tokens.Space.s4)
-                }
+        VStack(spacing: 0) {
+            if let failure {
+                MbBanner(kind: .error, text: failure.userMessage(l10n)).padding(.horizontal, Tokens.Space.s4)
             }
+            MbDataListView(
+                list: model.data, rows: model.data.page.items.map(row), emptyText: l10n.t("inventory-empty"), views: views,
+                searchLabel: l10n.t("inventory-number"), filters: filters,
+                onOpen: { open(SchoolRoute(.Inventory, id: $0.id)) },
+                onFailure: { failure = $0 as? APIError },
+                title: l10n.t("inventory-title"),
+                document: { [service = model.service] state throws(APIError) in try await service.printList(state) }
+            )
         }
         .background(theme.colors.bg)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("inventory-add")) { adding = true } } }
-        .mbLoad(id: model.numberQuery, owner: model) {
-            // The first load is at once; typing a number waits for a pause.
-            if !model.numberQuery.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled else { return false }
-            await model.reload()
-            return model.failure == nil
-        }
-        .sheet(isPresented: $adding) {
-            InventoryFormView(service: model.service, item: nil) { adding = false; Task { await model.reload() } }
-                .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
+        .task { await model.loadOptions() }
+        .sheet(isPresented: $adding) { form(nil) }
+        .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
+            if let editing { form(editing) }
         }
     }
-}
 
-extension InventoryListView {
-    @ViewBuilder func row(_ item: InvWire.Item) -> some View {
-        let title = "\(digits.format(String(item.number))) · \(item._type)"
-        let repair: String? = item.condition == .repair ? l10n.t("inventory-condition-repair") : nil
-        let detail = [item.roomName, repair].compactMap { $0 }.joined(separator: " · ")
-        MbListRow(primary: title, secondary: detail, onTap: { open(SchoolRoute(.Inventory, id: item.id)) })
+    private func form(_ item: InvWire.Item?) -> some View {
+        InventoryFormView(service: model.service, item: item) {
+            (adding, editing) = (false, nil)
+            Task { await model.data.load(); await model.loadOptions() }
+        }
+        .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
+    }
+
+    private var views: [MbViewTab] {
+        model.data.page.views.map { view in
+            let key = switch view.key {
+            case "good": "inventory-condition-good"
+            case "repair": "inventory-condition-repair"
+            case "retired": "inventory-state-retired"
+            default: "inventory-state-service"
+            }
+            return MbViewTab(key: view.key, label: l10n.t(key), count: view.count)
+        }
+    }
+
+    private var filters: [MbDataFilter] {
+        var out: [MbDataFilter] = []
+        if !model.rooms.isEmpty || !model.types.isEmpty {
+            out.append(MbDataFilter(
+                name: "room", label: l10n.t("inventory-room"),
+                choices: [MbOption(id: "none", label: l10n.t("inventory-no-room"))]
+                    + model.rooms.map { MbOption(id: $0.id, label: [$0.name, $0.campus].compactMap { $0 }.joined(separator: " · ")) }
+            ))
+            out.append(MbDataFilter(name: "type", label: l10n.t("inventory-type"), choices: model.types.map { MbOption(id: $0, label: $0) }))
+        }
+        return out
+    }
+
+    private func row(_ item: InvWire.Item) -> MbDataRow {
+        var menu = [MbDataAction(label: l10n.t("inventory-action-edit"), icon: "pencil") {
+            if item.retired { open(SchoolRoute(.Inventory, id: item.id)) } else { editing = item }
+        }]
+        // Retiring asks for a reason, on the item's page.
+        if !item.retired {
+            menu.append(MbDataAction(label: l10n.t("inventory-retire"), icon: "circle-minus", danger: true) {
+                open(SchoolRoute(.Inventory, id: item.id))
+            })
+        }
+        return MbDataRow(
+            id: item.id, title: "\(digits.format(String(item.number))) · \(item._type)",
+            second: [item.roomName ?? l10n.t("inventory-no-room"), item.note].compactMap { $0 }.joined(separator: " · "),
+            chip: item.condition == .repair ? MbDataChip(kind: .late, label: l10n.t("inventory-condition-repair")) : nil,
+            menu: menu
+        )
     }
 }
 
