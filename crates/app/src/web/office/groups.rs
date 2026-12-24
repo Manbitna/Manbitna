@@ -15,7 +15,7 @@
 //! Both surfaces call `crate::groups`, which the JSON API calls too. No page of this module shows a phone
 //! number: a roster is names only.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use askama::Template;
 use axum::body::Bytes;
@@ -29,6 +29,7 @@ use db::context::{Actor, Request};
 use db::groups::{EnrolmentRow, GroupQuery, GroupRow};
 use domain::calendar::inclusive_end;
 use domain::groups::CapacityExceeded;
+use domain::students::StudentStatus;
 use domain::Action;
 use i18n::{Args, Translator};
 use uuid::Uuid;
@@ -49,7 +50,8 @@ use crate::render::SchoolFormat;
 use crate::ui::{Cell, Detail as Fact, HeaderAction};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::office::staff::{FormView, Typed};
-use crate::web::students::common::{allow, chrome, date_cfg, record_path};
+use crate::web::students::common::{allow, chrome, date_cfg, day, record_path};
+use crate::web::students::directory;
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -498,41 +500,53 @@ pub(crate) fn roster_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str
     ListState::parse(ListDef { views: &["current", "upcoming", "ended"], filters: &["on", "group"], sorts: &[], aliases: &[] }, pairs)
 }
 
-/// The rows of the state's view. `d` is loaded for the state's date.
-fn roster_listing(tr: Translator, fmt: &SchoolFormat, actor: &Actor, d: &groups::Detail, state: &ListState) -> listing::Listing {
+/// The rows of the state's view. `d` is loaded for the state's date. The office reads each pupil as
+/// the students list shows them (046 FR-032); anyone else reads names only (003 FR-021). `print`
+/// names every current guardian, as the list's print does.
+async fn roster_listing(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, d: &groups::Detail, state: &ListState, print: bool) -> db::Result<listing::Listing> {
+    let actor = &req.actor;
     let group = d.group.id;
     let manage = may(actor, Action::ManageEnrolments);
+    let office = groups::office(actor);
+    let ids: Vec<Uuid> = if office { d.roster.iter().map(|r| r.student_id).chain(d.history.iter().map(|e| e.student_id)).collect::<BTreeSet<_>>().into_iter().collect() } else { Vec::new() };
+    let hits = directory::hits_of(req, &ids).await?;
+    let guardians = if print && office { db::relationships::family::guardian_names(&req.tx, &ids, actor.school.today).await? } else { HashMap::new() };
+    let may_open_guardian = may(actor, Action::SearchGuardians);
     let needle = arabic::normalise(&state.q);
     let current = |e: &&EnrolmentRow| e.starts_on <= d.on && e.ends_on.is_none_or(|end| end > d.on);
     let upcoming: Vec<&EnrolmentRow> = d.history.iter().filter(|e| e.starts_on > d.on).collect();
     let ended: Vec<&EnrolmentRow> = d.history.iter().filter(|e| e.ends_on.is_some_and(|end| end <= d.on)).collect();
     let row = |id: Uuid, student: Uuid, name: &str, membership: Option<&EnrolmentRow>| {
         let view = membership.map(|e| history_view(tr, fmt, actor, e, d.today, manage, None));
-        let period = view.as_ref().map_or_else(|| "–".to_string(), |h| h.period.clone());
-        let mut details = Vec::new();
-        if let Some(h) = &view {
-            if h.transfer_note {
-                details.push(tr.t("groups-membership-transferred"));
-            }
-            for (key, text) in [("groups-membership-reason", &h.reason), ("groups-membership-override", &h.override_reason)] {
-                if !text.is_empty() {
-                    details.push(format!("{}: {text}", tr.t(key)));
-                }
-            }
-        }
-        let details = details.join(" · ");
         let mut items = Vec::new();
         if let Some(h) = view.as_ref().filter(|h| h.end.is_some()) {
             items.push(DvAction::link("arrow-right", tr.t("groups-transfer"), h.transfer_href.clone()));
             let end = format!("{}?end={}", group_path(actor, group), membership.map(|e| e.id).unwrap_or_default());
             items.push(DvAction { danger: true, ..DvAction::link("circle-minus", tr.t("groups-membership-end"), end) });
         }
+        let mut cells = vec![Cell::plain(name.to_string())];
+        let mut second = Vec::new();
+        if let Some(hit) = hits.get(&student) {
+            let pupil = directory::row_of(hit, tr, actor, false);
+            let born = day(hit.date_of_birth, tr);
+            let (mut guardian, guardian_id) = directory::guardian_cell(tr, hit);
+            second.push(born.clone());
+            if guardian_id.is_some() {
+                second.push(guardian.clone());
+            }
+            if print {
+                guardian = guardians.get(&student).map(|n| n.join("، ")).unwrap_or_default();
+            }
+            let href = guardian_id.filter(|_| may_open_guardian).map(|id| school_path(&actor.school.slug, format_args!("/{}/guardians/{id}", actor.role.as_str()))).unwrap_or_default();
+            let kind = if hit.status == StudentStatus::Enrolled { "present" } else { pupil.chip_kind };
+            cells.extend([Cell::plain(born), Cell::link(guardian, href), Cell::ltr_text(pupil.number), Cell::chip(kind, pupil.status)]);
+        }
         Row {
             id: id.to_string(),
             name: name.to_string(),
-            href: if groups::office(actor) { record_path(actor, student) } else { String::new() },
-            second: [period.as_str(), details.as_str()].into_iter().filter(|s| !s.is_empty() && *s != "–").collect::<Vec<_>>().join(" · "),
-            cells: vec![Cell::plain(name.to_string()), Cell::plain(period), Cell::plain(if details.is_empty() { "–".to_string() } else { details })],
+            href: if office { record_path(actor, student) } else { String::new() },
+            second: second.join(" · "),
+            cells,
             actions: RowActions { button: None, items },
             day: None,
             selected: false,
@@ -561,21 +575,32 @@ fn roster_listing(tr: Translator, fmt: &SchoolFormat, actor: &Actor, d: &groups:
     }
     let mut on = listing::filter("on", tr.t("groups-roster-on"), Vec::new());
     on.date = true;
-    let mut details = listing::column(tr, "details", "ui-col-details", 30);
-    details.optional = true;
-    listing::Listing {
+    let mut columns = vec![listing::column(tr, "name", "ui-col-name", 26)];
+    if office {
+        let mut number = listing::column(tr, "number", "ui-col-id", 14);
+        number.optional = true;
+        let mut status = listing::column(tr, "status", "ui-col-status", 14);
+        status.trail = true;
+        columns.extend([
+            listing::column(tr, "born", "students-detail-dob", 16),
+            listing::column(tr, "guardian", if print { "inbox-guardians" } else { "students-col-guardian" }, 28),
+            number,
+            status,
+        ]);
+    }
+    Ok(listing::Listing {
         id: "roster",
         title_key: "groups-roster-title",
         base: group_path(actor, group),
         search: Some(tr.t("groups-roster-search")),
         views,
         filters: vec![on],
-        columns: vec![listing::column(tr, "name", "ui-col-name", 30), listing::column(tr, "period", "ui-col-period", 30), details],
+        columns,
         rows,
         paged: None,
         empty: tr.t("sched-empty-roster"),
         bulk: Vec::new(),
-    }
+    })
 }
 
 /// The web's and the API's print of a roster: the group is named on the paper.
@@ -587,7 +612,7 @@ pub(crate) async fn print_roster(req: Request<'_>, auth: &Auth, services: &Servi
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let label = d.group.label.clone();
     let state = roster_state(listing::posted(form).filter(|(k, _)| *k != "group").chain([("group", label.as_str())]));
-    let mut list = roster_listing(tr, &fmt, &req.actor, &d, &state);
+    let mut list = roster_listing(&req, tr, &fmt, &d, &state, true).await.map_err(|e| auth.internal(e))?;
     list.filters.push(listing::filter("group", tr.t("ui-col-group"), vec![(label.clone(), label.clone())]));
     listing::print_listing(list, req, auth, services, tr, &state, form).await
 }
@@ -656,7 +681,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
         .find(|e| Some(e.id) == end)
         .map(|e| history_view(tr, &fmt, actor, e, d.today, manage_enrolments, typed))
         .filter(|h| h.end.is_some());
-    let roster = listing::view_of(roster_listing(tr, &fmt, actor, &d, &state), tr, &fmt, &state, &[]);
+    let roster = listing::view_of(roster_listing(req, tr, &fmt, &d, &state, false).await.map_err(|e| auth.internal(e))?, tr, &fmt, &state, &[]);
 
     // The student picker: a plain GET search, results as the options of the select.
     let add = FormView::new(
@@ -795,7 +820,7 @@ async fn detail(
         let on = domain::calendar::parse_date(state.filter("on")).ok();
         let d = groups::load(&req, id, on).await.map_err(|e| load_problem(e, &auth))?;
         let fmt = SchoolFormat::new(&req.actor.school, tr);
-        let v = listing::view_of(roster_listing(tr, &fmt, &req.actor, &d, &state), tr, &fmt, &state, &[]);
+        let v = listing::view_of(roster_listing(&req, tr, &fmt, &d, &state, false).await.map_err(|e| auth.internal(e))?, tr, &fmt, &state, &[]);
         return Ok(no_store(render(StatusCode::OK, &Fragment { v }, &headers)?));
     }
     let view = View {

@@ -43,6 +43,8 @@ Bulk: late registers, remind. Drafts, publish and discard. Fee follow-up shows t
 | Register, office view | all, absent, late | — |
 | Inventory | today's states as views | today's filters |
 
+The office's group roster has the students list's name, birth date, guardian, school ID and status columns (FR-032).
+
 Bulk: students, print cards.
 
 ## Directories, session `directories-rest`

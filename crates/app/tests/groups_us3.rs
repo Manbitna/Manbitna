@@ -325,6 +325,25 @@ async fn the_office_runs_a_group_through_the_api_with_the_capacity_override_a_tr
     for e in &entries {
         assert_eq!(e.as_object().unwrap().keys().cloned().collect::<Vec<_>>(), ["name", "student_id"]);
     }
+    // 046 FR-032: with `view` the office reads each pupil as the students list shows them, on screen and on paper.
+    let viewed = site.api(Method::GET, &api(m, &format!("/groups/{gid_new}/roster?view=current")), &token, None).await;
+    for e in viewed.json()["entries"].as_array().unwrap() {
+        assert!(e["date_of_birth"].is_string() && e["status"].is_string(), "{e}");
+    }
+    let office = site.cookie_for(m).await;
+    let screen = site.get(&format!("{DIRECTOR}/{gid_new}"), &office).await;
+    let paper = site.form(&format!("{DIRECTOR}/{gid_new}/print"), &office, &[]).await;
+    assert_eq!(paper.status, StatusCode::OK, "{}", paper.body);
+    let guardian = viewed.json()["entries"].as_array().unwrap().iter().find_map(|e| e["primary_guardian"]["name"].as_str().map(str::to_string)).expect("a pupil with a guardian");
+    for (body, guardians) in [(&screen.body, "وليّ الأمر"), (&paper.body, "الأولياء")] {
+        assert!(body.contains(&guardian), "missing {guardian}");
+        for column in ["تاريخ الميلاد", guardians] {
+            assert!(body.contains(column), "missing {column}");
+        }
+        for gone in ["الفترة", "التفاصيل"] {
+            assert!(!body.contains(&format!(">{gone}<")), "{gone} is gone");
+        }
+    }
     let yesterday = site.api(Method::GET, &api(m, &format!("/groups/{gid_new}/roster?on={}", iso(-3))), &token, None).await;
     assert!(yesterday.json()["entries"].as_array().unwrap().is_empty(), "no past roster is rewritten");
     let bad = site.api(Method::GET, &api(m, &format!("/groups/{gid_new}/roster?on=soon")), &token, None).await;

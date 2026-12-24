@@ -233,9 +233,9 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
             ).ok.body.json
             let rows = roster.entries.map {
                 Sched.RosterRow(
-                    studentId: $0.studentId, name: $0.name, enrolmentId: $0.enrolmentId, startsOn: $0.startsOn,
-                    endsOn: $0.endsOn, transferred: $0.transferred ?? false, endedReason: $0.endedReason,
-                    overrideReason: $0.overrideReason
+                    studentId: $0.studentId, name: $0.name, enrolmentId: $0.enrolmentId, endsOn: $0.endsOn,
+                    dateOfBirth: $0.dateOfBirth, status: $0.status?.rawValue,
+                    guardianName: $0.primaryGuardian?.name, relationship: $0.primaryGuardian?.relationship
                 )
             }
             return MbDataPage(items: rows, views: (roster.views ?? []).map { ($0.key, $0.count) }, total: roster.total ?? rows.count)

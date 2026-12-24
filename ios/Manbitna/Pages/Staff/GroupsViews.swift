@@ -408,13 +408,14 @@ private struct GroupRosterList: View {
     }
 
     private func row(_ entry: Sched.RosterRow, _ format: PageFormat) -> MbDataRow {
-        let period = entry.startsOn.map { from in
-            entry.endsOn.map { format.t("staff-dates-range", format.date(from), format.date($0)) }
-                ?? format.t("staff-dates-open", format.date(from))
+        let guardian = entry.guardianName.map { name in
+            let word = entry.relationship.flatMap(StudentSchemas.Relationship.init(rawValue:)).map { StudentLabels.relationship($0, l10n) } ?? ""
+            return l10n.t("students-row-guardian", word, name).trimmingCharacters(in: .whitespaces)
         }
-        let second = [
-            period, entry.transferred ? l10n.t("groups-membership-transferred") : nil, entry.endedReason, entry.overrideReason,
-        ].compactMap { $0 }.joined(separator: " · ")
+        let second = [entry.dateOfBirth.map { format.date($0) }, guardian].compactMap { $0 }.joined(separator: " · ")
+        let chip = entry.status.flatMap(StudentSchemas.StudentStatus.init(rawValue:)).map {
+            MbDataChip(kind: $0 == .enrolled ? .present : .neutral, label: StudentLabels.status($0, l10n))
+        }
         var menu: [MbDataAction] = []
         if entry.enrolmentId != nil, current || entry.endsOn == nil {
             menu = [
@@ -424,7 +425,7 @@ private struct GroupRosterList: View {
                 },
             ]
         }
-        return MbDataRow(id: rowId(entry), title: entry.name, second: second.trimmingCharacters(in: .whitespaces), menu: menu)
+        return MbDataRow(id: rowId(entry), title: entry.name, second: second, chip: chip, menu: menu)
     }
 }
 

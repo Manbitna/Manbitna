@@ -29,11 +29,13 @@ use uuid::Uuid;
 use crate::Config;
 use crate::api::staff::{allow, object, problem_of, text};
 use crate::api::reply;
+use crate::api::students::students::brief_json;
 use crate::auth::Auth;
 use crate::data_view::ListState;
 use crate::services::Services;
 use crate::web::listing::ApiPrint;
 use crate::web::office::groups as office_groups;
+use crate::web::students::directory;
 use crate::web::teacher::groups as teacher_groups;
 use crate::groups::{self, AssignForm, EndForm, EnrolForm, Failed, GroupForm, GroupUpdateForm, LoadError, TransferForm};
 use crate::http::{Db, Problem, ProblemCode, Surface, uuid_v7};
@@ -492,6 +494,13 @@ async fn roster(
     let ended = |e: &&db::groups::EnrolmentRow| e.ends_on.is_some_and(|end| end <= on);
     // Without `view` the entries stay names only, as before.
     let asked = query.contains_key("view");
+    // 046 FR-032: with `view`, the office reads each pupil as the students list shows them.
+    let pupils = if asked && groups::office(&req.actor) {
+        let ids: Vec<Uuid> = detail.roster.iter().map(|r| r.student_id).chain(detail.history.iter().map(|e| e.student_id)).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        directory::hits_of(&req, &ids).await.map_err(|e| auth.internal(e))?
+    } else {
+        Default::default()
+    };
     let membership = |student: Uuid, name: &str, e: Option<&db::groups::EnrolmentRow>| {
         let mut entry = json!({ "student_id": student, "name": name });
         if let Some(e) = e.filter(|_| asked) {
@@ -501,6 +510,13 @@ async fn roster(
             entry["transferred"] = json!(e.transferred_from_id.is_some());
             entry["ended_reason"] = json!(e.ended_reason.as_deref().filter(|_| e.ends_on.is_some()));
             entry["override_reason"] = json!(e.capacity_override_reason);
+        }
+        if let Some(hit) = pupils.get(&student) {
+            entry["date_of_birth"] = json!(hit.date_of_birth.to_string());
+            entry["status"] = json!(hit.status.as_str());
+            if let Some(g) = &hit.primary {
+                entry["primary_guardian"] = brief_json(g);
+            }
         }
         entry
     };

@@ -1,5 +1,8 @@
 package com.manbitna.app.api
 
+import com.manbitna.api.students.Relationship
+import com.manbitna.api.students.StudentStatus
+
 /**
  * Localized RFC 7807 / Manbitna problem returned by the server (`application/problem+json`).
  * Android screens display `title`, field `errors` and `clashes` verbatim — no rule is re-implemented in Kotlin.
@@ -186,11 +189,12 @@ data class RosterEntry(
     val memorization: String = "",
     // The office's roster list (046) alone: the membership behind the row.
     val enrolmentId: String? = null,
-    val startsOn: String? = null,
     val endsOn: String? = null,
-    val transferred: Boolean = false,
-    val endedReason: String? = null,
-    val overrideReason: String? = null,
+    // The pupil as the students list shows them (046 FR-032).
+    val dateOfBirth: String? = null,
+    val status: StudentStatus? = null,
+    val guardianName: String? = null,
+    val relationship: Relationship? = null,
 )
 
 data class GroupRoster(

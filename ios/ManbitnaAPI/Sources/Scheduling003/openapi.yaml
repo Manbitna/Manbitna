@@ -1568,7 +1568,7 @@ paths:
       tags:
       - groups
       summary: Roster on a date
-      description: Names only. A teacher needs a teaching assignment covering `on`; phone numbers are never here.
+      description: Names only without `view`; with it the office also gets birth date, status and first guardian (046 FR-032). A teacher needs a teaching assignment covering `on`; phone numbers are never here.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: groupId
@@ -3692,6 +3692,23 @@ components:
                 type: [string, 'null']
               override_reason:
                 type: [string, 'null']
+              date_of_birth:
+                $ref: '#/components/schemas/Date'
+              status:
+                type: string
+                enum: [applicant, enrolled, withdrawn, graduated]
+              primary_guardian:
+                type: object
+                description: The first guardian to call, today. Never a number.
+                required: [guardian_id, name]
+                properties:
+                  guardian_id:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
+                  relationship:
+                    type: [string, 'null']
     TimetableCreate:
       type: object
       required:

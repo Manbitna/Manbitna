@@ -223,13 +223,34 @@ fn grouped(role: Role) -> bool {
 
 /// The guardian cell of a row: the one the search matched, else the primary one, and whose record it
 /// opens. A dash when there is none.
-fn guardian_cell(tr: Translator, hit: &StudentHit) -> (String, Option<Uuid>) {
+pub(crate) fn guardian_cell(tr: Translator, hit: &StudentHit) -> (String, Option<Uuid>) {
     let via = match (hit.matched_via, &hit.via) {
         (Some(MatchedVia::GuardianName), Some(g)) => Some((guardian_text(tr, "students-via-name", g, hit.sex), g.guardian_id)),
         (Some(MatchedVia::GuardianPhone), Some(g)) => Some((guardian_text(tr, "students-via-phone", g, hit.sex), g.guardian_id)),
         _ => hit.primary.as_ref().map(|g| (guardian_text(tr, "students-row-guardian", g, hit.sex), g.guardian_id)),
     };
     via.map_or_else(|| ("–".to_string(), None), |(text, id)| (text, Some(id)))
+}
+
+/// The list's hits of these students, whatever their status: an office group roster shows what the
+/// list shows (046 FR-032). The caller checks that the actor is office.
+pub(crate) async fn hits_of(req: &db::context::Request<'_>, ids: &[Uuid]) -> db::Result<HashMap<Uuid, StudentHit>> {
+    let search = db::search::StudentSearch {
+        q: "",
+        statuses: &StudentStatus::ALL,
+        attention: None,
+        cursor: None,
+        limit: db::search::MAX_PAGE_SIZE,
+        today: req.actor.school.today,
+        scope: db::search::Scope::School,
+        through_guardians: false,
+    };
+    let mut out = HashMap::new();
+    for chunk in ids.chunks(db::search::MAX_PAGE_SIZE as usize) {
+        let page = db::search::students_narrowed(&req.tx, &search, &Narrow { ids: Some(chunk), ..Narrow::default() }).await?;
+        out.extend(page.items.into_iter().map(|hit| (hit.student_id, hit)));
+    }
+    Ok(out)
 }
 
 /// The column keys and the rows of the printed list. The office keeps the columns of 045; a teacher and
