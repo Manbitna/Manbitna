@@ -16,8 +16,7 @@
   let frame;
   let ready = false;
 
-  // The sandbox gives the sender an opaque origin, even when the browser supplies an
-  // Origin header on the POST. This function runs inside the frame via its srcdoc.
+  // Runs in the sandboxed frame, so the POST has an opaque origin.
   function transport() {
     window.addEventListener("message", (e) => {
       if (e.source !== parent || !e.data?.endpoint || !Array.isArray(e.data.bodies)) return;
@@ -52,7 +51,7 @@
     }
   });
 
-  // What a failed request was. The path keeps its shape only: non-word segments are replaced, the query dropped (FR-039).
+  // FR-039: path shape only.
   function failure(url, method) {
     const parts = url && new URL(url, location.href).pathname.split("/");
     return {
@@ -63,7 +62,7 @@
     };
   }
 
-  // Which field a validation message belongs to, and whether it was left empty. Never its value.
+  // Field name and empty flag, never the value.
   function fieldContext(el) {
     if (!el.matches(".fmsg[id]")) return {};
     const c = document.querySelector(`[aria-describedby~="${el.id}"]`);
@@ -107,7 +106,6 @@
         return { filename: file.pathname, lineno: event.lineno, colno: event.colno, in_app: true };
       }
     } catch (_) {
-      // Ignore invalid locations.
     }
     return undefined;
   }
@@ -130,8 +128,7 @@
     }
   }
 
-  // Keep the original result and rejection. The transport runs in its own frame,
-  // so an unavailable telemetry endpoint cannot generate more telemetry.
+  // Keep the original result and rejection.
   window.fetch = function (input, options) {
     return originalFetch.apply(this, arguments).catch((error) => {
       const signal = options?.signal ?? (input instanceof Request ? input.signal : undefined);
@@ -147,9 +144,8 @@
   document.addEventListener("htmx:sendError", htmxFailure("request_failed"));
   document.addEventListener("htmx:timeout", htmxFailure("transport_timeout"));
 
-  // Explicit shared UI hooks supply a request ID for that exact response.
   window.mbReportFeedback = (code, action, meta) => {
-    try { visible(code, action, meta); } catch (_) { /* Reporting cannot interrupt the UI. */ }
+    try { visible(code, action, meta); } catch (_) {}
   };
 
   const selector = "[data-report-problem], [data-kind=error]:is(.banner, .fmsg):not(.form-failure, [data-report-managed])";
@@ -173,7 +169,7 @@
   }
   scan(document.documentElement);
 
-  // The afterSwap event runs synchronously before mutations are delivered to the observer.
+  // Runs before the observer sees the swap.
   document.addEventListener("htmx:afterSwap", (e) => {
     const { xhr, elt } = e.detail;
     if (!xhr) return;
