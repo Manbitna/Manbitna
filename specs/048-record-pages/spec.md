@@ -78,7 +78,7 @@ A pupil or teacher record opens on a green header holding the photo, the name, t
 **Record header (apps)**
 
 - **FR-001** The pupil record MUST open with a header in the school tint, with the pattern used on the home screen, holding: the photo (still the control that changes it, 024 FR-010), name, status, current group, school number, and the actions attendance, timetable, memorisation and requesting a guardian's presence.
-- **FR-002** The teacher record MUST use the same header, holding only photo, name and job title, with timetable and edit as icon actions in its top row. Type and phone (only to viewers who may see it) MUST be a short facts list under the header, which also gives the dates of work once it has ended.
+- **FR-002** The teacher record MUST use the same header, holding only photo, name and job title, with timetable and edit as icon actions in its top row. Type and phone (only to viewers who may see it) MUST sit side by side in one card under the header, which also gives the dates of work once it has ended.
 - **FR-003** When the header scrolls away, a bar in the same tint with the name, back and the top-row actions MUST stay. This is how these two pages meet 028 FR-038: the record is named once on screen at any time.
 - **FR-004** Each action MUST appear only to viewers who may use it today. No permission changes.
 - **FR-005** Pupil status changes (and any other rare action) MUST sit in the header's overflow menu, not in the page body or a tab.

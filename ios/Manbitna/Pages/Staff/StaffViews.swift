@@ -21,6 +21,8 @@ struct StaffDirectoryView: View {
     var onOpenWeek: ((String) -> Void)?
     var onFailure: (Error) -> Void = { _ in }
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.schoolWeekendDays) private var weekendDays
 
     init(model: StaffModel, monthNames: String?, selectionOnly: Bool = false, onOpen: @escaping (String) -> Void) {
         _model = State(initialValue: model)
@@ -34,27 +36,45 @@ struct StaffDirectoryView: View {
     }
 
     /// The teachers or employees on the data view (046); choosing a teacher for an absence keeps the picker.
-    @ViewBuilder private var directory: some View {
-        if showAdd {
-            oldList
-        } else {
-            VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                    FailureBanner(failure: model.failure) { model.failure = nil }
-                    if model.notice == .added {
-                        MbBanner(kind: .info, text: l10n.t("staff-notice-added"))
-                    }
+    private var directory: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                FailureBanner(failure: model.failure) { model.failure = nil }
+                if model.notice == .added {
+                    MbBanner(kind: .info, text: l10n.t("staff-notice-added"))
                 }
-                .padding(.horizontal, Tokens.Space.s4)
-                MbDataListView(
-                    list: model.data, rows: model.data.page.items.map(row), emptyText: l10n.t("staff-empty"), views: views,
-                    searchLabel: l10n.t("staff-search-label"), filters: filters, onOpen: { onOpen($0.id) },
-                    onFailure: onFailure, title: l10n.t(directoryTitleKey),
-                    document: { [model] state throws(APIError) in try await model.document(state) }
-                )
             }
-            .toolbar { if model.canCreate { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add")) { showAdd = true } } } }
+            .padding(.horizontal, Tokens.Space.s4)
+            MbDataListView(
+                list: model.data, rows: model.data.page.items.map(row), emptyText: l10n.t("staff-empty"), views: views,
+                searchLabel: l10n.t("staff-search-label"), filters: filters, onOpen: { onOpen($0.id) },
+                onFailure: onFailure, title: l10n.t(directoryTitleKey),
+                document: { [model] state throws(APIError) in try await model.document(state) }
+            )
         }
+        .toolbar { if model.canCreate { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add")) { showAdd = true } } } }
+        // A page of its own, with the bar's back; the form used to replace the list in place.
+        .navigationDestination(isPresented: $showAdd) { addPage }
+    }
+
+    private var addPage: some View {
+        PageFormatReader(monthNames: monthNames) { format in
+            SchedPage {
+                FailureBanner(failure: model.failure) { model.failure = nil }
+                AddStaffForm(model: model, format: format) { id in
+                    showAdd = false
+                    onOpen(id)
+                }
+            }
+        }
+        // Pushed outside the shell's routes: it takes none of the list's environment or bar colours.
+        .environment(\.schoolWeekendDays, weekendDays)
+        .background(theme.colors.bg)
+        .navigationTitle(l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add-title"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(theme.colors.raised, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .onDisappear { model.failure = nil }
     }
 
     private var views: [MbViewTab] {
@@ -101,26 +121,14 @@ struct StaffDirectoryView: View {
         PageFormatReader(monthNames: monthNames) { format in
             SchedPage(padded: false) {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                    if showAdd {
-                        FailureBanner(failure: model.failure) { model.failure = nil }
-                        MbButton(l10n.t("action-back"), variant: .quiet) {
-                            model.failure = nil
-                            showAdd = false
-                        }
-                        AddStaffForm(model: model, format: format) { id in
-                            showAdd = false
-                            onOpen(id)
-                        }
-                    } else {
-                        FailureBanner(failure: model.failure, onRetry: {
-                            Task { await model.search(text) }
-                        }) { model.failure = nil }
-                        NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
-                        MbSearchField(label: l10n.t("staff-search-label"), query: $text, loading: model.loading)
-                    }
+                    FailureBanner(failure: model.failure, onRetry: {
+                        Task { await model.search(text) }
+                    }) { model.failure = nil }
+                    NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
+                    MbSearchField(label: l10n.t("staff-search-label"), query: $text, loading: model.loading)
                 }
                 .padding(.horizontal, Tokens.Space.s4)
-                if !showAdd { list(format) }
+                list(format)
             }
             .mbLoad(id: text, owner: model, name: "directory") {
                 guard selectionOnly else { return true }
@@ -209,7 +217,6 @@ private struct AddStaffForm: View {
     var body: some View {
         let errors = model.fieldErrors
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            MbSectionHeader(text: l10n.t(teaching ? "teachers-directory-add" : "staff-add-title"))
             if let created {
                 MbBanner(kind: .info, text: l10n.t(invitationNotice(created.invitationStatus)))
                 MbButton(l10n.t("action-continue")) { onCreated(created.id) }
@@ -434,21 +441,45 @@ struct StaffDetailView: View {
         .padding(.top, Tokens.Space.s2)
     }
 
-    /// Type, phone and, once the work has ended, its dates (048 FR-002).
+    /// Type and phone side by side in one card and, once the work has ended, its dates under them (048 FR-002).
     @ViewBuilder private func facts(_ format: PageFormat) -> some View {
-        if let detail = model.detail { MbDetails(rows: factRows(detail, format)) }
+        if let detail = model.detail {
+            let shape = RoundedRectangle(cornerRadius: theme.radius.panel)
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    fact(l10n.t("staff-detail-kind"), l10n.t(kindKey(detail.kind)))
+                    // Present only when the school returned the number (003 FR-005).
+                    if let phone = detail.phone {
+                        Rectangle().fill(theme.colors.line).frame(width: Tokens.Size.hair)
+                        fact(l10n.t("staff-contact-field"), phone, number: true)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                if detail.endsOn != nil {
+                    MbHairline()
+                    fact(l10n.t("staff-detail-dates"), format.period(
+                        from: detail.startsOn, to: detail.endsOn, openKey: "staff-dates-open", rangeKey: "staff-dates-range"
+                    ))
+                }
+            }
+            .background(theme.colors.surface, in: shape)
+            .overlay(shape.strokeBorder(theme.colors.line, lineWidth: Tokens.Size.hair))
+        }
     }
 
-    private func factRows(_ detail: Sched.StaffRecord, _ format: PageFormat) -> [MbDetailRow] {
-        var rows = [MbDetailRow(label: l10n.t("staff-detail-kind"), value: l10n.t(kindKey(detail.kind)))]
-        // Present only when the school returned the number (003 FR-005).
-        if let phone = detail.phone { rows.append(MbDetailRow(label: l10n.t("staff-contact-field"), value: phone, ltrValue: true)) }
-        if detail.endsOn != nil {
-            rows.append(MbDetailRow(label: l10n.t("staff-detail-dates"), value: format.period(
-                from: detail.startsOn, to: detail.endsOn, openKey: "staff-dates-open", rangeKey: "staff-dates-range"
-            )))
+    private func fact(_ label: String, _ value: String, number: Bool = false) -> some View {
+        VStack(spacing: Tokens.Space.s1) {
+            Text(verbatim: label).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            if number {
+                BidiTimeText(text: value, color: theme.colors.fg)
+            } else {
+                Text(verbatim: value).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+            }
         }
-        return rows
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(Tokens.Space.s3)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private func availability(_ format: PageFormat) -> some View {

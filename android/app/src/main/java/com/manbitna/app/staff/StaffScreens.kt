@@ -1,5 +1,14 @@
 package com.manbitna.app.staff
 
+import com.manbitna.app.ui.components.BidiTimeText
+import com.manbitna.app.ui.components.mbCard
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Box
 import com.manbitna.app.home.NoPull
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.ui.components.MbIconButton
@@ -41,8 +50,6 @@ import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbDetailRow
-import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldKind
@@ -375,21 +382,27 @@ fun StaffDetailScreen(
         }
         if (detail != null) {
             Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s6), verticalArrangement = Arrangement.spacedBy(space.s3)) {
-                // Type, phone and, once the work has ended, its dates (048 FR-002).
+                // Type and phone side by side in one card and, once the work has ended, its dates under them (048 FR-002).
                 val kind = stringResource(staffKindRes(detail.kind))
                 val kindLabel = stringResource(R.string.staff_detail_kind)
                 val phoneLabel = stringResource(R.string.staff_contact_field)
                 val datesLabel = stringResource(R.string.staff_detail_dates)
                 val dates = detail.endsOn?.let { stringResource(R.string.staff_dates_range, detail.startsOn, it) }
                 val digits = LocalMbDigits.current
-                MbDetails(
-                    rows = buildList {
-                        add(MbDetailRow(kindLabel, kind))
+                Column(Modifier.fillMaxWidth().mbCard()) {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        StaffFact(kindLabel, kind, Modifier.weight(1f))
                         // Present ONLY when the API returned `contact` (003 FR-005).
-                        detail.contact?.let { add(MbDetailRow(phoneLabel, digits.format(it.phoneDisplay), ltrValue = true)) }
-                        dates?.let { add(MbDetailRow(datesLabel, it)) }
-                    },
-                )
+                        detail.contact?.let {
+                            Box(Modifier.width(space.hair).fillMaxHeight().background(colors.line))
+                            StaffFact(phoneLabel, digits.format(it.phoneDisplay), Modifier.weight(1f), number = true)
+                        }
+                    }
+                    dates?.let {
+                        Box(Modifier.fillMaxWidth().height(space.hair).background(colors.line))
+                        StaffFact(datesLabel, it, Modifier.fillMaxWidth())
+                    }
+                }
                 MbSectionHeader(text = stringResource(R.string.staff_availability))
                 MbWeekAvailability(vm.draftAvailability, editable = !selfView, onChange = vm::setAvailability)
                 if (unsaved) {
@@ -453,6 +466,23 @@ fun StaffDetailScreen(
                 )
             }
         }
+    }
+}
+
+/** One fact of the record's card: its label over its value, centred. */
+@Composable
+private fun StaffFact(label: String, value: String, modifier: Modifier, number: Boolean = false) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val type = LocalMbType.current
+    Column(
+        modifier.semantics(mergeDescendants = true) {}.padding(space.s3),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(space.s1),
+    ) {
+        BasicText(label, style = type.small.copy(color = colors.fg2, textAlign = TextAlign.Center))
+        if (number) BidiTimeText(value, color = colors.fg)
+        else BasicText(value, style = type.bodyStrong.copy(color = colors.fg, textAlign = TextAlign.Center))
     }
 }
 
