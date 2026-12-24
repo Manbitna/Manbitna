@@ -56,6 +56,9 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
   calendar settings; terms and years are the school’s own.
   In the phone apps the period’s title is also the switch: it opens a menu of month, term and year,
   so no second row of tabs sits under the destinations.
+  In the phone apps the title and its arrows sit in the top bar, since they change the whole page, with
+  printing as an icon beside them. Under it, one school-coloured header holds the pupil, the unit and the
+  three results; the four destinations follow. The name appears once.
 - **FR-002** Show dated absences, outstanding exercises, homework counts per subject, teacher
   feedback and a suggested activity at home.
 - **FR-003** A teacher’s entry appears in every period that contains its date, for every role

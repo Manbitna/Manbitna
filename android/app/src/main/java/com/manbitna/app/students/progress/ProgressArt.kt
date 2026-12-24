@@ -48,11 +48,7 @@ import com.manbitna.app.api.schoolApiRoot
 
 /** The fixed palette of the progress artwork (static/css/progress-art.css), the same in both themes. */
 internal object ProgressArt {
-    val hero = Color(0xFF0D534A)
-    val heroText = Color(0xFFFFFEFA)
-    val heroSoft = Color(0xFFD2E7DB)
     val heroAccent = Color(0xFFFFDC95)
-    val heroRule = Color(0x36FFFFFF)
     val avatar = Color(0xFFFFEDC5)
     val avatarText = Color(0xFF795622)
     val tip = Color(0xFFF9F2DE)

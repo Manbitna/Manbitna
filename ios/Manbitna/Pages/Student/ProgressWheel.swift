@@ -25,11 +25,7 @@ enum ProgressArt {
     }
 
     // The report's hero (`.progress-hero`, `.progress-tip`, `.progress-medal`).
-    static let hero = Color(artHex: 0x0D534A)
-    static let heroText = Color(artHex: 0xFFFEFA)
-    static let heroSoft = Color(artHex: 0xD2E7DB)
     static let heroAccent = Color(artHex: 0xFFDC95)
-    static let heroRule = Color.white.opacity(0x36 / 255)
     static let avatar = Color(artHex: 0xFFEDC5)
     static let avatarText = Color(artHex: 0x795622)
     static let tip = Color(artHex: 0xF9F2DE)
