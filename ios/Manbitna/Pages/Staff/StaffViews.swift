@@ -346,7 +346,7 @@ struct StaffDetailView: View {
             } portrait: {
                 if let detail = model.detail { portrait(detail) }
             } header: {
-                header(title, format)
+                header(title)
             } tabs: {
                 EmptyView()
             } content: {
@@ -356,6 +356,7 @@ struct StaffDetailView: View {
                     }
                     NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
                     if model.detail != nil {
+                        facts(format)
                         availability(format)
                     } else if model.failure == nil {
                         MbSkeleton(rows: 4)
@@ -424,23 +425,33 @@ struct StaffDetailView: View {
         }
     }
 
-    private func header(_ title: String, _ format: PageFormat) -> some View {
+    private func header(_ title: String) -> some View {
         VStack(spacing: Tokens.Space.s1) {
             MbRecordName(name: title)
             if let detail = model.detail {
-                MbRecordPill(text: l10n.t(kindKey(detail.kind)))
                 if let role = detail.title, !role.isEmpty { MbBandMeta(text: role) }
-                // Present only when the school returned the number (003 FR-005).
-                if let phone = detail.phone { BidiTimeText(text: phone, color: theme.colors.onMain) }
-                MbBandMeta(text: format.period(
-                    from: detail.startsOn, to: detail.endsOn, openKey: "staff-dates-open", rangeKey: "staff-dates-range"
-                ))
-                if selfView { MbBandMeta(text: l10n.t("staff-me-help"), lineLimit: 4) }
             }
         }
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
         .padding(.top, Tokens.Space.s2)
+    }
+
+    /// Type, phone and, once the work has ended, its dates (048 FR-002).
+    @ViewBuilder private func facts(_ format: PageFormat) -> some View {
+        if let detail = model.detail { MbDetails(rows: factRows(detail, format)) }
+    }
+
+    private func factRows(_ detail: Sched.StaffRecord, _ format: PageFormat) -> [MbDetailRow] {
+        var rows = [MbDetailRow(label: l10n.t("staff-detail-kind"), value: l10n.t(kindKey(detail.kind)))]
+        // Present only when the school returned the number (003 FR-005).
+        if let phone = detail.phone { rows.append(MbDetailRow(label: l10n.t("staff-contact-field"), value: phone, ltrValue: true)) }
+        if detail.endsOn != nil {
+            rows.append(MbDetailRow(label: l10n.t("staff-detail-dates"), value: format.period(
+                from: detail.startsOn, to: detail.endsOn, openKey: "staff-dates-open", rangeKey: "staff-dates-range"
+            )))
+        }
+        return rows
     }
 
     @ViewBuilder private func availability(_ format: PageFormat) -> some View {

@@ -34,7 +34,6 @@ import com.manbitna.app.ui.components.MbSelect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import com.manbitna.app.home.rememberScreenDraft
-import com.manbitna.app.ui.components.BidiTimeText
 import com.manbitna.app.ui.components.MbAvatar
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -67,7 +66,6 @@ import com.manbitna.app.ui.components.MbRecordPage
 import com.manbitna.app.ui.components.MbBandButton
 import com.manbitna.app.ui.components.MbBandMeta
 import com.manbitna.app.ui.components.MbRecordName
-import com.manbitna.app.ui.components.MbRecordPill
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.theme.LocalMbType
 import androidx.compose.foundation.text.BasicText
@@ -364,14 +362,7 @@ fun StaffDetailScreen(
             Column(Modifier.fillMaxWidth().padding(top = space.s2), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(space.s1)) {
                 MbRecordName(title)
                 if (detail != null) {
-                    MbRecordPill(stringResource(staffKindRes(detail.kind)))
                     detail.title?.let { MbBandMeta(it) }
-                    // Present ONLY when the API returned `contact` (FR-005).
-                    detail.contact?.let { BidiTimeText(LocalMbDigits.current.format(it.phoneDisplay), color = colors.onMain) }
-                    MbBandMeta(
-                        if (detail.endsOn == null) stringResource(R.string.staff_dates_open, detail.startsOn)
-                        else stringResource(R.string.staff_dates_range, detail.startsOn, detail.endsOn),
-                    )
                 }
             }
         },
@@ -387,6 +378,21 @@ fun StaffDetailScreen(
         }
         if (detail != null) {
             Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s6), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                // Type, phone and, once the work has ended, its dates (048 FR-002).
+                val kind = stringResource(staffKindRes(detail.kind))
+                val kindLabel = stringResource(R.string.staff_detail_kind)
+                val phoneLabel = stringResource(R.string.staff_contact_field)
+                val datesLabel = stringResource(R.string.staff_detail_dates)
+                val dates = detail.endsOn?.let { stringResource(R.string.staff_dates_range, detail.startsOn, it) }
+                val digits = LocalMbDigits.current
+                MbDetails(
+                    rows = buildList {
+                        add(MbDetailRow(kindLabel, kind))
+                        // Present ONLY when the API returned `contact` (003 FR-005).
+                        detail.contact?.let { add(MbDetailRow(phoneLabel, digits.format(it.phoneDisplay), ltrValue = true)) }
+                        dates?.let { add(MbDetailRow(datesLabel, it)) }
+                    },
+                )
                 MbSectionHeader(text = stringResource(R.string.staff_availability))
                 MbWeekAvailability(vm.draftAvailability, editable = !selfView, onChange = vm::setAvailability)
                 if (unsaved) {
