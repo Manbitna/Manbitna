@@ -1,0 +1,165 @@
+openapi: 3.0.3
+info: {title: Manbitna activities (047), version: 1.0.0}
+paths:
+  /api/activities:
+    get:
+      operationId: listActivities
+      parameters: [{name: view, in: query, schema: {type: string, enum: [upcoming, drafts, past, supervising]}}]
+      responses: {'200': {description: ok, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/ActivitySummary'}}}}}}
+    post:
+      operationId: createActivity
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ActivityInput'}}}}
+      responses: {'201': {description: created, content: {application/json: {schema: {$ref: '#/components/schemas/Activity'}}}}}
+  /api/activities/{id}:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getActivity
+      responses: {'200': {description: 'Projection by role: a supervisor gets names, group and answer only', content: {application/json: {schema: {$ref: '#/components/schemas/Activity'}}}}, '404': {description: not found}}
+    put:
+      operationId: updateActivity
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ActivityInput'}}}}
+      responses: {'200': {description: ok}}
+    delete:
+      operationId: discardDraft
+      responses: {'204': {description: draft discarded and hidden}, '409': {description: not a draft}}
+  /api/activities/{id}/publish:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post: {operationId: publishActivity, responses: {'200': {description: published, nothing sent}}}
+  /api/activities/{id}/invitations:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: inviteGuardians
+      description: Invites every pupil not yet invited in the current round. Safe to repeat.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [client_id], properties: {client_id: {type: string, format: uuid}}}}}}
+      responses: {'200': {description: 'invited count, and pupils with no verified guardian'}}
+  /api/activities/{id}/supervisor-requests:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: askSupervisors
+      description: Asks every supervisor not yet asked. Safe to repeat.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [client_id], properties: {client_id: {type: string, format: uuid}}}}}}
+      responses: {'200': {description: asked count}}
+  /api/activities/{id}/next-steps:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    get: {operationId: previewNextSteps, responses: {'200': {description: 'counts, unreachable recipients, invitation text, whether group chat is on'}}}
+    post:
+      operationId: runNextSteps
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id]
+              properties:
+                client_id: {type: string, format: uuid}
+                invite_guardians: {type: boolean}
+                ask_supervisors: {type: boolean}
+                supervisors_group: {type: boolean}
+                guardians_group: {type: boolean}
+      responses: {'200': {description: ok}}
+  /api/activities/{id}/answers:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: answerActivity
+      description: A guardian answers for a linked child; the office records on a guardian's behalf.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id, student_id, answer]
+              properties:
+                client_id: {type: string, format: uuid}
+                student_id: {type: string, format: uuid}
+                answer: {type: string, enum: [agree, decline]}
+                note: {type: string, maxLength: 280}
+                guardian_id: {type: string, format: uuid, description: office only}
+                channel: {type: string, enum: [phone, desk], description: office only}
+      responses: {'200': {description: ok}, '409': {description: deadline passed or activity changed}}
+  /api/activities/{id}/reminders:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post: {operationId: remindActivity, responses: {'200': {description: count reminded}}}
+  /api/activities/{id}/supervisor-reply:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: replyAsSupervisor
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [accepted], properties: {accepted: {type: boolean}, supervisor_id: {type: string, format: uuid, description: office only}}}}}}
+      responses: {'200': {description: ok}}
+  /api/activities/{id}/cancel:
+    parameters: [{$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: cancelActivity
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, maxLength: 280}}}}}}
+      responses: {'200': {description: cancelled}}
+components:
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  schemas:
+    ActivityInput:
+      type: object
+      required: [name, place, day, starts, ends, consent_required, student_ids, group_ids, supervisors]
+      properties:
+        client_id: {type: string, format: uuid}
+        name: {type: string, maxLength: 120}
+        place: {type: string, maxLength: 120}
+        day: {type: string, format: date}
+        starts: {type: string}
+        ends: {type: string}
+        description: {type: string, maxLength: 2000}
+        bring: {type: string, maxLength: 280}
+        consent_required: {type: boolean}
+        reply_by: {type: string, format: date}
+        group_ids: {type: array, items: {type: string, format: uuid}}
+        student_ids: {type: array, items: {type: string, format: uuid}}
+        supervisors:
+          type: array
+          items: {type: object, required: [person_id, kind], properties: {person_id: {type: string, format: uuid}, kind: {type: string, enum: [teacher, staff, guardian]}}}
+    ActivitySummary:
+      type: object
+      required: [id, name, place, day, state, invited]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        place: {type: string}
+        day: {type: string, format: date}
+        state: {type: string, enum: [draft, published, cancelled, past]}
+        invited: {type: integer}
+        agreed: {type: integer, nullable: true}
+    Activity:
+      allOf:
+        - {$ref: '#/components/schemas/ActivitySummary'}
+        - type: object
+          properties:
+            starts: {type: string}
+            ends: {type: string}
+            description: {type: string}
+            bring: {type: string}
+            consent_required: {type: boolean}
+            reply_by: {type: string, format: date}
+            declined: {type: integer}
+            unanswered: {type: integer}
+            students:
+              type: array
+              items:
+                type: object
+                required: [student_id, name, group, answer]
+                properties:
+                  student_id: {type: string, format: uuid}
+                  name: {type: string}
+                  group: {type: string}
+                  answer: {type: string, enum: [agree, decline, none, not_asked]}
+                  note: {type: string, nullable: true}
+                  guardian: {type: string, nullable: true, description: office only}
+                  no_guardian: {type: boolean, description: office only, no verified recipient}
+            supervisors:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: string, format: uuid}
+                  name: {type: string}
+                  kind: {type: string}
+                  reply: {type: string, enum: [accepted, declined, none]}
+                  clashing_sessions: {type: array, items: {type: string, format: uuid}}
