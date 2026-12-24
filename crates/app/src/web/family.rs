@@ -18,7 +18,7 @@
 use std::collections::HashMap;
 
 use askama::Template;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
@@ -97,6 +97,8 @@ struct FamilyHome {
     behaviour: Vec<crate::web::behaviour::HomeCard>,
     /// 038 FR-018: open presence requests, pinned above the child's day.
     presence: Vec<crate::web::presence::GuardianCard>,
+    /// 047: the invitations of activities to come.
+    activities: Vec<crate::web::activities::family::Card>,
 }
 
 #[derive(Template)]
@@ -137,6 +139,8 @@ struct ChildPage {
     // 040 behaviour notes: «ملاحظات المعلّمين» under «طلبات المدرسة» (040 FR-015).
     behaviour: Vec<crate::web::behaviour::FamilyRow>,
     presence: Vec<crate::web::presence::GuardianCard>,
+    /// 047 FR-009: «الأنشطة», this child's invitations, past ones included.
+    activities: Vec<crate::web::activities::family::Card>,
 }
 
 /// The guardian's home (012 US3): the children as a switcher and the selected child's day. `child`
@@ -169,6 +173,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
     let enquiry_child = enquiry_for(&req, auth, chosen).await?;
     let names: Vec<(Uuid, String)> = linked.iter().map(|c| (c.student_id, display_name(c.name_ar.as_deref(), c.name_latin.as_deref()))).collect();
     let presence = crate::web::presence::guardian_cards(&req, tr, None, &names).await.map_err(|e| auth.internal(e))?;
+    let activities = crate::web::activities::family::cards(&req, tr, None, &names, true, now.timestamp_millis() as u64).await.map_err(|e| auth.internal(e))?;
     // 040 behaviour notes: the open notes' Home cards (FR-014).
     let behaviour = crate::web::behaviour::home_cards(&req, tr, &names).await.unwrap_or_default();
     // 006: the statement link, also for someone billed who is no longer anyone's payer today.
@@ -194,7 +199,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
         crate::page::role_title(tr, actor.role, actor.form_of_address.as_deref()),
         children.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join("، ")
     );
-    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays, presence, behaviour)
+    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays, presence, behaviour, activities)
 }
 
 async fn enquiry_for(req: &Request<'_>, auth: &Auth, child: Option<Uuid>) -> Result<Option<Uuid>, Problem> {
@@ -251,6 +256,7 @@ fn page(
     pays: bool,
     presence: Vec<crate::web::presence::GuardianCard>,
     behaviour: Vec<crate::web::behaviour::HomeCard>, // 040 behaviour notes
+    activities: Vec<crate::web::activities::family::Card>, // 047
 ) -> Result<Response, Problem> {
     let fmt = SchoolFormat::new(&actor.school, tr);
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
@@ -276,6 +282,7 @@ fn page(
         empty,
         presence,
         behaviour,
+        activities,
         tr,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
@@ -304,7 +311,7 @@ pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<c
     let enquiry_child = enquiry_for(&req, auth, own.as_ref().map(|o| o.record.student_id)).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
-    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false, Vec::new(), Vec::new())
+    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false, Vec::new(), Vec::new(), Vec::new())
 }
 
 /// The details list of a student record, for the family pages.
@@ -348,6 +355,7 @@ fn details(tr: Translator, _fmt: &SchoolFormat, record: &db::students::Record, b
 
 async fn child(
     auth: Auth,
+    State(config): State<Config>,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
@@ -369,6 +377,7 @@ async fn child(
     let (statement_columns, statement_rows) = if statement { statement::child_charges(&req, &auth, student_id).await? } else { Default::default() };
     let photo = crate::profile_photos::photo_url_of(&actor, crate::profile_photos::Subject::Student(student_id), record.photo.map(|(revision, _)| revision));
     let presence = crate::web::presence::guardian_cards(&req, translator_for_actor(&actor), Some(student_id), &[]).await.map_err(|e| auth.internal(e))?;
+    let activities = crate::web::activities::family::cards(&req, translator_for_actor(&actor), Some(student_id), &[], false, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
     // 040 behaviour notes (FR-015)
     let behaviour = crate::web::behaviour::family_rows(&req, translator_for_actor(&actor), student_id).await.unwrap_or_default();
     req.commit().await.map_err(|e| auth.internal(e))?;
@@ -411,6 +420,7 @@ async fn child(
         statement_columns,
         statement_rows,
         presence,
+        activities,
         behaviour,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))

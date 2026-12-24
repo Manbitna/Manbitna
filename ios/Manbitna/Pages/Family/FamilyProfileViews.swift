@@ -12,6 +12,8 @@ struct FamilyProfilePage: View {
     @State private var childItems: ChildItemsModel?
     /// 038: the state of each presence request listed for this child.
     @State private var presence: PresenceItemStates?
+    /// 047 FR-009: this child's invitations, past ones included.
+    @State private var activities: FamilyActivitiesModel?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -30,6 +32,10 @@ struct FamilyProfilePage: View {
             ))
             _presence = State(initialValue: PresenceItemStates(
                 service: LivePresenceService(api: context.app.api, membershipId: context.familyMembershipId)
+            ))
+            _activities = State(initialValue: FamilyActivitiesModel(
+                service: LiveActivitiesService(client: context.app.api.activities, membershipId: context.familyMembershipId),
+                studentId: studentId, openOnly: false
             ))
         }
     }
@@ -65,6 +71,7 @@ struct FamilyProfilePage: View {
     private func loadChildItems() async {
         await childItems?.load()
         if let childItems { await presence?.load(childItems.items) }
+        await activities?.load()
     }
 
     private func band(_ profile: FamilyProfile) -> some View {
@@ -102,9 +109,10 @@ struct FamilyProfilePage: View {
                 model: childItems, monthNames: monthNames, timeZone: context.app.context?.school.timezone, open: context.open,
                 shows: BehaviourFamily.isNote, titleKey: "behaviour-family-title"
             )
+            if let activities { ChildActivitiesSection(model: activities, monthNames: monthNames, open: context.open) }
             ChildItemsSection(
                 model: childItems, monthNames: monthNames, timeZone: context.app.context?.school.timezone, open: context.open,
-                shows: { !$0.isPresence && !BehaviourFamily.isNote($0) }
+                shows: { !$0.isPresence && !BehaviourFamily.isNote($0) && !$0.isActivity }
             )
         }
         if !profile.groups.isEmpty {

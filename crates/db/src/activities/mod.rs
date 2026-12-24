@@ -13,6 +13,9 @@ use crate::audit::{AuditEvent, audit};
 use crate::context::Request;
 use crate::{Error, Result};
 
+mod invite;
+pub use invite::{FamilyAnswer, Invitation, Sent, answer_as_guardian, invitations, invite, remind};
+
 const ENTITY: &str = "activity";
 
 pub mod actions {
@@ -22,6 +25,8 @@ pub mod actions {
     pub const DISCARDED: &str = "activity.discarded";
     pub const ANSWERED: &str = "activity.answer_recorded";
     pub const PRINTED: &str = "activity.printed";
+    pub const INVITED: &str = "activity.invited";
+    pub const REMINDED: &str = "activity.reminded";
 }
 
 #[derive(Debug)]
@@ -41,6 +46,8 @@ pub enum Refusal {
     Closed,
     /// The answer must name one of the pupil's recipient guardians.
     Guardian,
+    /// The invitation could not be prepared as a 005 item.
+    Send,
     Db(Error),
 }
 
@@ -386,9 +393,16 @@ pub struct Pupil {
     pub channel: Option<Channel>,
     pub answered_at: Option<DateTime<Utc>>,
     pub guardians: Vec<Guardian>,
+    /// An invitation is with the family for the current round.
+    pub invited: bool,
 }
 
 impl Pupil {
+    /// Still to be invited: a minor with someone to reach (research R10).
+    pub fn invitable(&self) -> bool {
+        !self.invited && !self.adult && !self.guardians.is_empty()
+    }
+
     /// Flagged for the office, which records the answer.
     pub fn no_guardian(&self) -> bool {
         !self.adult && self.guardians.is_empty()
@@ -407,7 +421,7 @@ pub async fn pupils(req: &Request<'_>, id: Uuid, phones: bool) -> Outcome<Vec<Pu
                     coalesce((SELECT string_agg(g.label, '، ' ORDER BY g.label) FROM group_enrolments e \
                               JOIN groups g ON g.school_id = e.school_id AND g.id = e.group_id \
                               WHERE e.student_id = st.id AND daterange(e.starts_on, e.ends_on) @> $2), ''), \
-                    l.answer, l.note, l.channel, l.at, coalesce(gp.name_ar, gp.name_latin) \
+                    l.answer, l.note, l.channel, l.at, coalesce(gp.name_ar, gp.name_latin), s.notice_id IS NOT NULL \
                FROM activity_students s \
                JOIN activities a ON a.id = s.activity_id \
                JOIN students st ON st.school_id = s.school_id AND st.id = s.student_id \
@@ -436,6 +450,7 @@ pub async fn pupils(req: &Request<'_>, id: Uuid, phones: bool) -> Outcome<Vec<Pu
                 channel: r.try_get::<_, Option<&str>>(7)?.and_then(Channel::parse),
                 answered_at: r.try_get(8)?,
                 answered_by: r.try_get(9)?,
+                invited: r.try_get(10)?,
                 guardians: Vec::new(),
             })
         })

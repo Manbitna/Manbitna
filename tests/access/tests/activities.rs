@@ -227,3 +227,94 @@ async fn numbers_are_read_only_with_the_contact_permission() {
     let pupils = activities::pupils(&req, id, true).await.unwrap();
     assert!(pupils.iter().all(|p| p.guardians.iter().all(|g| g.phone.is_none())));
 }
+
+async fn owner_exec(db: &TestDb, sql: &str, params: &[&(dyn db::tokio_postgres::types::ToSql + Sync)]) {
+    db.owner.execute(sql, params).await.unwrap();
+}
+
+/// US2: one invitation per minor with a guardian, once; the guardian answers for their own child
+/// only, until the deadline and while the link lasts; reminders reach the unanswered.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_family_is_invited_once_and_answers_only_for_its_own_child_in_time() {
+    let Some(db) = TestDb::start().await else { return };
+    verify_links(&db).await;
+    let mut app = db.app().await;
+    let salma = seed::students::ids::STUDENT_SALMA;
+    let (director, mother) = (ids::MEMBERSHIP_SIDR_DIRECTOR, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN);
+    let id = new_id();
+    let (today, other) = {
+        let req = db.act_as(&mut app, director).await;
+        let today = req.actor.school.today;
+        activities::create(&req, id, &details(today, true), &people()).await.unwrap();
+        activities::publish(&req, id).await.unwrap();
+        let other = activities::pupils(&req, id, false).await.unwrap().into_iter()
+            .find(|p| p.student_id != salma && !p.guardians.is_empty()).expect("a second pupil with a guardian").student_id;
+        req.commit().await.unwrap();
+        (today, other)
+    };
+    // One of them is grown up: nobody is invited for an adult (research R10).
+    owner_exec(&db, "UPDATE students SET date_of_birth = DATE '1995-01-01' WHERE id = $1", &[&other]).await;
+
+    {
+        let req = db.act_as(&mut app, director).await;
+        let expected = activities::pupils(&req, id, false).await.unwrap().iter().filter(|p| p.invitable()).count() as i64;
+        let sent = activities::invite(&req, id, "دعوة: زيارة", new_id()).await.unwrap();
+        assert_eq!(sent.count, expected);
+        assert!(sent.count > 0 && !sent.intents.is_empty());
+        assert_eq!(activities::invite(&req, id, "دعوة: زيارة", new_id()).await.unwrap().count, 0, "nothing is sent twice");
+        let pupils = activities::pupils(&req, id, false).await.unwrap();
+        assert!(pupils.iter().any(|p| p.student_id == other && !p.invited && p.adult));
+        assert!(pupils.iter().any(|p| p.student_id == salma && p.invited));
+        req.commit().await.unwrap();
+    }
+
+    let agree = |answer, note: Option<&str>| activities::FamilyAnswer { id: new_id(), answer, note: note.map(str::to_owned), channel: Channel::App };
+    {
+        let req = db.act_as(&mut app, mother).await;
+        let mine = activities::invitations(&req, None, true).await.unwrap();
+        assert!(mine.iter().all(|i| i.student_id == salma), "never another family's child");
+        assert!(mine.iter().any(|i| i.activity_id == id && i.can_answer && i.answer.is_none()));
+        assert!(matches!(activities::answer_as_guardian(&req, id, other, &agree(Answer::Agree, None)).await, Err(Refusal::NotFound)));
+        assert!(matches!(activities::invite(&req, id, "x", new_id()).await, Err(Refusal::Forbidden)));
+        assert!(matches!(activities::remind(&req, id, None).await, Err(Refusal::Forbidden)));
+        activities::answer_as_guardian(&req, id, salma, &agree(Answer::Agree, Some("سآتي لأخذها"))).await.unwrap();
+        activities::answer_as_guardian(&req, id, salma, &agree(Answer::Decline, None)).await.unwrap();
+        let mine = activities::invitations(&req, Some(salma), true).await.unwrap();
+        assert_eq!(mine[0].answer, Some(Answer::Decline), "the later answer stands");
+        req.commit().await.unwrap();
+    }
+    {
+        let req = db.act_as(&mut app, director).await;
+        let found = activities::get(&req, id).await.unwrap();
+        assert_eq!((found.agreed, found.declined), (0, 1));
+        assert_eq!(activities::remind(&req, id, Some(salma)).await.unwrap().count, 0, "she has answered");
+        let all = activities::remind(&req, id, None).await.unwrap();
+        assert!(all.count > 0 && all.count < found.invited, "{}", all.count);
+    }
+
+    // The deadline has gone by: the family calls, the office still records.
+    owner_exec(&db, "UPDATE activities SET reply_by = $2 WHERE id = $1", &[&id, &(today - Duration::days(1))]).await;
+    {
+        let req = db.act_as(&mut app, mother).await;
+        assert!(matches!(activities::answer_as_guardian(&req, id, salma, &agree(Answer::Agree, None)).await, Err(Refusal::Closed)));
+    }
+    {
+        let req = db.act_as(&mut app, director).await;
+        assert!(matches!(activities::remind(&req, id, None).await, Err(Refusal::Closed)));
+    }
+
+    // The day has gone by: no card on Home; the child's page keeps it.
+    let gone = today - Duration::days(1);
+    owner_exec(&db, "UPDATE activities SET day = $2, reply_by = $2 WHERE id = $1", &[&id, &gone]).await;
+    {
+        let req = db.act_as(&mut app, mother).await;
+        assert!(activities::invitations(&req, None, true).await.unwrap().iter().all(|i| i.activity_id != id));
+        assert!(activities::invitations(&req, Some(salma), false).await.unwrap().iter().any(|i| i.activity_id == id));
+    }
+
+    // The link ends: the invitation goes with it.
+    owner_exec(&db, "UPDATE guardian_links SET ends_on = $2, ended_reason = 'test' WHERE student_id = $1", &[&salma, &today]).await;
+    let req = db.act_as(&mut app, mother).await;
+    assert!(activities::invitations(&req, None, false).await.map_or(true, |l| l.iter().all(|i| i.activity_id != id)));
+    assert!(matches!(activities::answer_as_guardian(&req, id, salma, &agree(Answer::Agree, None)).await, Err(Refusal::NotFound | Refusal::Forbidden)));
+}

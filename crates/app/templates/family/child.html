@@ -28,6 +28,12 @@
   {{ content::section_header(tr.t("presence-app-child-title"), "", "", "") }}
   {% if presence.is_empty() %}{{ fb::empty(tr.t("presence-web-child-empty"), "", "", "", "bell") }}{% else %}{% include "presence/_guardian_cards.html" %}{% endif %}
 </section>
+{% if !activities.is_empty() %}
+<section class="home-section" data-section="child-activities" aria-label="{{ tr.t("activities-family-title") }}">
+  {{ content::section_header(tr.t("activities-family-title"), "", "", "") }}
+  {% include "activities/_family_cards.html" %}
+</section>
+{% endif %}
 {% if !behaviour.is_empty() %}
 {# 040 behaviour notes: «ملاحظات المعلّمين» right under «طلبات المدرسة» (FR-015); open notes first. #}
 <section class="home-section" data-section="child-behaviour" aria-label="{{ tr.t("behaviour-family-title") }}">

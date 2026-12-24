@@ -678,7 +678,12 @@ private fun SignedInSchool(
     val masterDetail = twoPane && masterOf(route.page) != null && access.allows(masterOf(route.page)!!)
     val childItemsSource = remember(api, session, membership, context.settings.timezone) {
         val inbox = api.inbox.withSession(session).forMembership(membership)
-        ChildItemsSource(context.settings.timezone, outcome = { item -> com.manbitna.app.presence.rememberPresenceOutcome(clients.presence, item, zone) }) { child ->
+        ChildItemsSource(
+            context.settings.timezone,
+            outcome = { item -> com.manbitna.app.presence.rememberPresenceOutcome(clients.presence, item, zone) },
+            activities = clients.activities.takeIf { context.role == "guardian" },
+            monthNames = context.settings.monthNames,
+        ) { child ->
             inbox.childItems(child)
         }
     }
@@ -816,8 +821,11 @@ private fun SignedInSchool(
                         }
                         // 038: the child's page opens every item by its notice; a presence request shows its own page.
                         if (route.relatedId == com.manbitna.app.presence.NOTICE_VIEW) notice()
-                        else com.manbitna.app.presence.PresenceOrNotice(clients.presence, route.requiredId, zone, open, notice) { content ->
-                            SchoolFrame(route.copy(page = SchoolPage.PresenceRequest), backAction, detailInsets) { content(it) }
+                        // 047: an activity invitation opens the activity; anything else goes on to 038 and 005.
+                        else com.manbitna.app.activities.ActivityOrNotice(clients.activities, route.requiredId, context.settings.monthNames, detailInsets, back) {
+                            com.manbitna.app.presence.PresenceOrNotice(clients.presence, route.requiredId, zone, open, notice) { content ->
+                                SchoolFrame(route.copy(page = SchoolPage.PresenceRequest), backAction, detailInsets) { content(it) }
+                            }
                         }
                     }
                     route.page == SchoolPage.FamilyThread -> {

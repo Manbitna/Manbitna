@@ -11,6 +11,8 @@ pub const MAX_PLACE: usize = 120;
 pub const MAX_DESCRIPTION: usize = 2000;
 pub const MAX_BRING: usize = 280;
 pub const MAX_NOTE: usize = 280;
+/// The 005 child-specific item of an invitation (research R1).
+pub const ITEM_TYPE: &str = "activity_invitation";
 
 macro_rules! codes {
     ($name:ident { $($variant:ident => $code:literal),+ $(,)? }) => {

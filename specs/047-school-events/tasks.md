@@ -59,17 +59,17 @@ The `supervising` list view waits for the milestone that asks supervisors.
 **Goal**: invite from the activity page; card on Home and child page; answer until the deadline; reminders.
 **Independent test**: invite from the page; one pupil, two guardians; answer, change before the deadline; refused after it.
 
-- [ ] T023 [US2] Access tests in `tests/access/tests/activities.rs`: unrelated guardian, ended link, sibling isolation, after deadline, adult pupil not invited, repeated invite sends nothing twice, past activity gives no card
-- [ ] T024 [US2] Send invitations as 005 child items of type `activity_invitation` through `inbox::publish_confirmed` (research R1), only for pupils without one in this round, store `activity_students.notice_id`, and a close function for that item (FR-031), in `crates/db/src/activities/invite.rs`
-- [ ] T025 [US2] Guardian answer (FR-010, FR-011) and remind all unanswered or one (FR-013) in `crates/db/src/activities/mod.rs`
-- [ ] T026 [US2] Push events `activity_invitation`, `activity_reminder` per `contracts/push-and-cards.md` in `crates/domain/src/notifications.rs` and `crates/db/src/inbox/dispatch.rs`; demo mailbox assertion in `crates/app/tests/demo_mailbox.rs`; no pupil, place or activity in lock-screen text, asserted in `crates/app/tests/log_privacy.rs`
-- [ ] T027 [US2] «دعوة أولياء الأمور» and remind actions on the activity page in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
-- [ ] T028 [US2] Guardian card with agree/decline (hidden once the day has passed), activity page and child-page «الأنشطة» list in `crates/app/src/web/home.rs`, `crates/app/src/web/family.rs` and `crates/app/templates/activities/`
-- [ ] T029 [US2] `invitations`, answer and reminder endpoints in `crates/app/src/api/activities.rs`
-- [ ] T030 [US2] Demo seed: invitations for the upcoming activity, with their messages in the demo mailbox, in `tools/seed/src/demo/activities.rs`
-- [ ] T031 [P] [US2] Android invite and remind actions, guardian card, activity screen, child list, deep link in `android/app/src/main/java/com/manbitna/app/activities/` and `inbox/InboxLink.kt`
-- [ ] T032 [P] [US2] iPhone invite and remind actions, guardian card, activity screen, child list, deep link in `ios/Manbitna/Pages/Activities/` and `ios/Manbitna/App/LinkRouter.swift`
-- [ ] T033 [P] [US2] Director MCP tools for invite and remind in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
+- [X] T023 [US2] Access tests in `tests/access/tests/activities.rs`: unrelated guardian, ended link, sibling isolation, after deadline, adult pupil not invited, repeated invite sends nothing twice, past activity gives no card
+- [X] T024 [US2] Send invitations as 005 child items of type `activity_invitation` through `inbox::publish_confirmed` (research R1), only for pupils without one in this round, store `activity_students.notice_id`, and a close function for that item (FR-031), in `crates/db/src/activities/invite.rs`. The close function is not built here: nothing calls it before T053, which builds it.
+- [X] T025 [US2] Guardian answer (FR-010, FR-011) and remind all unanswered or one (FR-013) in `crates/db/src/activities/mod.rs`
+- [X] T026 [US2] Push events `activity_invitation`, `activity_reminder` per `contracts/push-and-cards.md` in `crates/domain/src/notifications.rs` and `crates/db/src/inbox/dispatch.rs`; demo mailbox assertion in `crates/app/tests/demo_mailbox.rs`; no pupil, place or activity in lock-screen text, asserted in `crates/app/tests/log_privacy.rs`. The lock-screen assertion is in `demo_mailbox.rs`.
+- [X] T027 [US2] «دعوة أولياء الأمور» and remind actions on the activity page in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
+- [X] T028 [US2] Guardian card with agree/decline (hidden once the day has passed), activity page and child-page «الأنشطة» list in `crates/app/src/web/home.rs`, `crates/app/src/web/family.rs` and `crates/app/templates/activities/`
+- [X] T029 [US2] `invitations`, answer and reminder endpoints in `crates/app/src/api/activities.rs`
+- [X] T030 [US2] Demo seed: invitations for the upcoming activity, with their messages in the demo mailbox, in `tools/seed/src/demo/activities.rs`. Seeded invitations write no mailbox row: the seed stores no messages, so the mailbox shows what is sent while the demo runs.
+- [X] T031 [P] [US2] Android invite and remind actions, guardian card, activity screen, child list, deep link in `android/app/src/main/java/com/manbitna/app/activities/` and `inbox/InboxLink.kt`. The deep link resolves through the child item type, so `InboxLink.kt` is unchanged.
+- [X] T032 [P] [US2] iPhone invite and remind actions, guardian card, activity screen, child list, deep link in `ios/Manbitna/Pages/Activities/` and `ios/Manbitna/App/LinkRouter.swift`. The deep link resolves through the child item type, so `LinkRouter.swift` is unchanged.
+- [X] T033 [P] [US2] Director MCP tools for invite and remind in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
 
 ## Phase 6: US4 Supervisors (P2)
 
@@ -107,7 +107,7 @@ The `supervising` list view waits for the milestone that asks supervisors.
 **Independent test**: change the date (asked again), then cancel.
 
 - [ ] T052 [US6] Tests in `tests/access/tests/activities.rs`: new day or time opens a new `round`, keeps old answers and closes old items; cancel needs a reason, closes items and leaves the activity read-only
-- [ ] T053 [US6] Reschedule (close each item, new round, invite again), add and remove pupils (close the removed pupil's item) and supervisors, cancel (close all items) in `crates/db/src/activities/mod.rs`; consumer of `activity.notify` in `crates/worker/src/events.rs` and `crates/app/src/activities_notify.rs` with pushes `activity_changed`, `activity_cancelled` and demo mailbox assertion
+- [ ] T053 [US6] The item close function (FR-031, left from T024), reschedule (close each item, new round, invite again), add and remove pupils (close the removed pupil's item) and supervisors, cancel (close all items) in `crates/db/src/activities/mod.rs`; consumer of `activity.notify` in `crates/worker/src/events.rs` and `crates/app/src/activities_notify.rs` with pushes `activity_changed`, `activity_cancelled` and demo mailbox assertion
 - [ ] T054 [US6] Edit and cancel on web and API: `crates/app/src/web/activities/mod.rs`, `crates/app/src/api/activities.rs`
 - [ ] T055 [P] [US6] Android edit and cancel in `android/app/src/main/java/com/manbitna/app/activities/`
 - [ ] T056 [P] [US6] iPhone edit and cancel in `ios/Manbitna/Pages/Activities/`

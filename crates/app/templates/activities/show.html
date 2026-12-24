@@ -18,6 +18,12 @@
 {{ fb::dialog("discard-activity", tr.t("activities-discard"), tr.t("activities-discard-effect"), tr.t("activities-discard"), tr.t("action-cancel"), action ~ "/discard", false, "", "", true) }}
 {% endif %}
 {{ content::stat_row(stats) }}
+{% if can_invite || can_remind %}
+<div class="cluster">
+  {% if can_invite %}<form method="post" action="{{ action }}/invite"><button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-invite") }}</button></form>{% endif %}
+  {% if can_remind %}<form method="post" action="{{ action }}/remind"><button class="btn" data-variant="secondary" type="submit">{{ tr.t("activities-remind") }}</button></form>{% endif %}
+</div>
+{% endif %}
 {{ nav::tabs(title, tabs) }}
 {% if let Some(v) = students %}
 {{ dv::data_view(v) }}

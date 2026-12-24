@@ -1,5 +1,6 @@
-//! School activities JSON API (047; contracts/openapi.yaml of 047), milestone 1: the direction
-//! prepares, publishes, records answers and prints. Reads and writes are `db::activities`, the input
+//! School activities JSON API (047; contracts/openapi.yaml of 047): the direction prepares,
+//! publishes, invites, records answers and prints; a guardian reads their invitations and answers.
+//! Reads and writes are `db::activities`, the input
 //! rules `domain::activities`; this module checks the action, reads the body and shapes JSON.
 
 use std::collections::{BTreeMap, HashMap};
@@ -10,11 +11,11 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use db::activities::{self, Activity, NewAnswer, People, Refusal};
+use db::activities::{self, Activity, FamilyAnswer, Invitation, NewAnswer, People, Refusal};
 use db::context::Request;
 use domain::activities::{self as rules, Answer, Channel, View};
 use domain::{Action, Permission};
-use i18n::Translator;
+use i18n::{Args, Translator};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -23,9 +24,10 @@ use crate::Config;
 use crate::api::{read_json, reply};
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::jobs::EventsQueue;
 use crate::page::{may, translator_for_actor};
 use crate::services::Services;
-use crate::web::activities::{field_of, print_list, print_listed, problem};
+use crate::web::activities::{field_of, print_list, print_listed, problem, send_invitations};
 use crate::web::listing::ApiPrint;
 
 pub fn routes() -> Router<Config> {
@@ -36,6 +38,10 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{A}/print"), post(print_activities))
         .route(&format!("{A}/{{activityId}}"), get(show).put(update).delete(discard))
         .route(&format!("{A}/{{activityId}}/publish"), post(publish))
+        .route(&format!("{A}/{{activityId}}/invitations"), post(invite))
+        .route(&format!("{A}/{{activityId}}/reminders"), post(remind))
+        .route(&format!("{A}/invitations"), get(invitations))
+        .route(&format!("{A}/invitations/{{noticeId}}/answer"), post(answer_invitation))
         .route(&format!("{A}/{{activityId}}/answers"), post(answer))
         .route(&format!("{A}/{{activityId}}/print"), post(print))
 }
@@ -94,7 +100,7 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
                 "answer": if a.consent_required { p.answer.map_or("none", Answer::as_str) } else { "not_asked" },
                 "note": p.note, "guardian": p.answered_by.clone().or_else(|| p.guardians.first().map(|g| g.name.clone())),
                 "guardians": guardians, "no_guardian": p.no_guardian(), "adult": p.adult,
-                "channel": p.channel.map(Channel::as_str), "answered_at": p.answered_at.map(|at| at.to_rfc3339()),
+                "channel": p.channel.map(Channel::as_str), "answered_at": p.answered_at.map(|at| at.to_rfc3339()), "invited": p.invited,
             })
         })
         .collect();
@@ -113,12 +119,16 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
             })
         })
         .collect();
+    let now = activities::now(req).await.map_err(|e| auth.internal(e))?;
+    let can_answer = rules::guardian_can_answer(&a.timing(), now);
     let mut body = summary(&a, req.actor.school.today);
     let Value::Object(more) = json!({
         "starts": a.starts.format("%H:%M").to_string(), "ends": a.ends.format("%H:%M").to_string(),
         "description": a.description, "bring": a.bring, "consent_required": a.consent_required, "reply_by": a.reply_by.map(|d| d.to_string()),
         "declined": a.declined, "unanswered": a.unanswered(), "students": students, "supervisors": supervisors,
-        "can_record": rules::office_can_record(req.actor.role, &a.timing(), activities::now(req).await.map_err(|e| auth.internal(e))?),
+        "can_record": rules::office_can_record(req.actor.role, &a.timing(), now),
+        "can_invite": a.state == rules::State::Published && a.day >= req.actor.school.today && pupils.iter().any(activities::Pupil::invitable),
+        "can_remind": can_answer && pupils.iter().any(|p| p.invited && p.answer.is_none()),
     }) else {
         return Ok(body);
     };
@@ -320,4 +330,106 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Ex
     let asked: Print = read_json(&headers, &body)?;
     begin!(auth, db, conn, req);
     print_list(req, &auth, &services, id, asked.scope.as_deref() == Some("invited"), asked.phones).await
+}
+
+/// The activity after a send, with how many pupils it reached; the alerts go out after the commit.
+async fn sent(auth: &Auth, req: Request<'_>, queue: Option<Extension<EventsQueue>>, id: Uuid, done: activities::Sent) -> Result<Response, Problem> {
+    let mut body = detail(auth, &req, id).await?;
+    body["sent"] = json!(done.count);
+    let school = req.actor.school_id;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::inbox::delivery::announce_all(queue.as_ref().map(|q| &q.0), school, done.intents).await;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn invite(auth: Auth, Config_(config): Config_<Config>, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, id)): Path<(Uuid, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let tr = translator_for_actor(&req.actor);
+    let done = send_invitations(&req, id, (config.now_ms)()).await.map_err(|r| refusal(&auth, tr, r))?;
+    sent(&auth, req, queue, id, done).await
+}
+
+#[derive(Default, Deserialize)]
+struct Remind {
+    #[serde(default)]
+    student_id: Option<Uuid>,
+}
+
+async fn remind(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, id)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let tr = translator_for_actor(&req.actor);
+    // No body reminds everyone who has not answered.
+    let asked: Remind = if body.is_empty() { Remind::default() } else { read_json(&headers, &body)? };
+    let done = activities::remind(&req, id, asked.student_id).await.map_err(|r| refusal(&auth, tr, r))?;
+    sent(&auth, req, queue, id, done).await
+}
+
+/// openapi `FamilyActivity`.
+fn invitation_json(i: &Invitation, child: &str, tr: Translator) -> Value {
+    json!({
+        "notice_id": i.notice_id, "student_id": i.student_id, "child_name": child, "activity_id": i.activity_id,
+        "title": tr.t_args("activities-invitation-title", &Args::new().str("name", i.name.clone())),
+        "name": i.name, "place": i.place, "day": i.day.to_string(),
+        "starts": i.starts.format("%H:%M").to_string(), "ends": i.ends.format("%H:%M").to_string(),
+        "description": i.description, "bring": i.bring, "consent_required": i.consent_required,
+        "reply_by": i.reply_by.map(|d| d.to_string()), "state": i.state.as_str(),
+        "answer": i.answer.map(Answer::as_str), "note": i.note, "can_answer": i.can_answer,
+    })
+}
+
+async fn mine(auth: &Auth, req: &Request<'_>, student: Option<Uuid>, open: bool) -> Result<Vec<Value>, Problem> {
+    let found = activities::invitations(req, student, open).await.map_err(|r| problem(auth, r))?;
+    if found.is_empty() {
+        return Ok(Vec::new());
+    }
+    let children = crate::family::children(req, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
+    let tr = translator_for_actor(&req.actor);
+    Ok(found
+        .iter()
+        .map(|i| {
+            let child = children.iter().find(|c| c.student_id == i.student_id);
+            let name = child.map(|c| crate::page::display_name(c.name_ar.as_deref(), c.name_latin.as_deref())).unwrap_or_default();
+            invitation_json(i, &name, tr)
+        })
+        .collect())
+}
+
+/// FR-009: the guardian's invitations, for Home (`state=open`) and a child's page.
+async fn invitations(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    let student = q.get("studentId").map(|s| s.parse::<Uuid>().map_err(|_| auth.problem(ProblemCode::ValidationFailed))).transpose()?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let items = mine(&auth, &req, student, q.get("state").map(String::as_str) == Some("open")).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({ "items": items })))
+}
+
+#[derive(Deserialize)]
+struct Said {
+    client_id: Uuid,
+    answer: String,
+    #[serde(default)]
+    note: Option<String>,
+}
+
+/// FR-010: the guardian answers the invitation they can read.
+async fn answer_invitation(auth: Auth, Extension(db): Extension<Db>, Path((_, notice)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let input: Said = read_json(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let tr = translator_for_actor(&req.actor);
+    let found = activities::invitations(&req, None, false).await.map_err(|r| problem(&auth, r))?;
+    let i = found.iter().find(|i| i.notice_id == notice).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let bad = |field, key| refused_fields(&auth, tr, BTreeMap::from([(field, key)]));
+    let new = FamilyAnswer {
+        id: input.client_id,
+        answer: Answer::parse(&input.answer).ok_or_else(|| bad("answer", "activities-error-answer"))?,
+        note: rules::note(input.note.as_deref().unwrap_or("")).map_err(|key| bad("note", key))?,
+        channel: Channel::App,
+    };
+    activities::answer_as_guardian(&req, i.activity_id, i.student_id, &new).await.map_err(|r| refusal(&auth, tr, r))?;
+    let items = mine(&auth, &req, Some(i.student_id), false).await?;
+    let item = items.into_iter().find(|v| v["notice_id"] == json!(notice)).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &item))
 }

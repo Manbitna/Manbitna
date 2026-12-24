@@ -4,7 +4,7 @@ import Foundation
 typealias ActWire = Activities047.Components.Schemas
 
 /// 047 on the phone (US1, US3): the direction prepares, publishes, records answers and prints.
-/// Office only; the school checks every write again.
+/// Office calls, then the guardian's own (US2); the school checks every write again.
 protocol ActivitiesService: Sendable {
     func list(_ query: [String: String]) async throws(APIError) -> MbDataPage<ActWire.ActivitySummary>
     func printList(_ state: MbDataViewState) async throws(APIError) -> Data
@@ -16,6 +16,13 @@ protocol ActivitiesService: Sendable {
     func discard(_ id: String) async throws(APIError)
     func record(_ id: String, _ answer: ActWire.AnswerInput) async throws(APIError)
     func printActivity(_ id: String, invited: Bool, phones: Bool) async throws(APIError) -> Data
+    /// Invites the families not invited yet; returns how many pupils it reached.
+    func invite(_ id: String) async throws(APIError) -> Int
+    /// Reminds the unanswered, or one pupil's family.
+    func remind(_ id: String, studentId: String?) async throws(APIError) -> Int
+    /// The guardian's invitations; `openOnly` keeps today and later (Home).
+    func invitations(studentId: String?, openOnly: Bool) async throws(APIError) -> [ActWire.FamilyActivity]
+    func answer(noticeId: String, _ answer: ActWire.FamilyAnswerInput) async throws(APIError) -> ActWire.FamilyActivity
 }
 
 struct LiveActivitiesService: ActivitiesService {
@@ -87,6 +94,36 @@ struct LiveActivitiesService: ActivitiesService {
         return try await API.run {
             let pdf = try await client.printActivity(path: .init(membershipId: id, activityId: activityId), body: .json(body)).ok.body.pdf
             return try await Data(collecting: pdf, upTo: 16 << 20)
+        }
+    }
+
+    func invite(_ activityId: String) async throws(APIError) -> Int {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.inviteActivityFamilies(path: .init(membershipId: id, activityId: activityId)).ok.body.json.sent ?? 0
+        }
+    }
+
+    func remind(_ activityId: String, studentId: String?) async throws(APIError) -> Int {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.remindActivityFamilies(path: .init(membershipId: id, activityId: activityId), body: .json(.init(studentId: studentId)))
+                .ok.body.json.sent ?? 0
+        }
+    }
+
+    func invitations(studentId: String?, openOnly: Bool) async throws(APIError) -> [ActWire.FamilyActivity] {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.listFamilyActivities(path: .init(membershipId: id), query: .init(studentId: studentId, state: openOnly ? "open" : nil))
+                .ok.body.json.items
+        }
+    }
+
+    func answer(noticeId: String, _ answer: ActWire.FamilyAnswerInput) async throws(APIError) -> ActWire.FamilyActivity {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.answerFamilyActivity(path: .init(membershipId: id, noticeId: noticeId), body: .json(answer)).ok.body.json
         }
     }
 }

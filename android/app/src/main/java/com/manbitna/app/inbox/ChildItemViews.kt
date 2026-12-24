@@ -20,6 +20,8 @@ import com.manbitna.api.inbox.InboxApi
 import com.manbitna.app.R
 import com.manbitna.app.api.BehaviourFamilyCopy
 import com.manbitna.app.api.BehaviourNotesApi
+import com.manbitna.app.activities.ACTIVITY_ITEM_TYPE
+import com.manbitna.app.activities.ChildActivitiesSection
 import com.manbitna.app.behaviour.BEHAVIOUR_ITEM_TYPE
 import com.manbitna.app.behaviour.FamilyNoteContent
 import com.manbitna.app.behaviour.loadFamilyNote
@@ -40,6 +42,9 @@ class ChildItemsSource(
     val timezone: String,
     /** 038 FR-019: an item type's outcome line for a row (who collected the child, the answer, cancelled); null for none. */
     val outcome: (@Composable (ChildItem) -> String?)? = null,
+    /** 047 FR-009: the child's «الأنشطة» list has its own read; null hides it. */
+    val activities: com.manbitna.app.api.ActivitiesApi? = null,
+    val monthNames: String? = null,
     val load: suspend (studentId: String) -> List<ChildItem>,
 )
 
@@ -103,8 +108,10 @@ internal fun ChildItemsSection(source: ChildItemsSource, studentId: String, onOp
     }
     if (items.isEmpty()) return
     // 040 behaviour notes: «ملاحظات المعلّمين» is its own list right under the school's requests (FR-015).
-    val (notes, others) = items.partition { it.itemType == BEHAVIOUR_ITEM_TYPE }
+    // 047: activity invitations are listed by their own section, with the activity's day and the answer.
+    val (notes, others) = items.filterNot { it.itemType == ACTIVITY_ITEM_TYPE }.partition { it.itemType == BEHAVIOUR_ITEM_TYPE }
     Column(modifier) {
+        source.activities?.let { ChildActivitiesSection(it, studentId, source.monthNames, onOpen) }
         if (others.isNotEmpty()) ChildItemGroup(
             // 038 FR-019: a list of presence requests only is titled «طلبات المدرسة».
             if (others.all { it.itemType == "presence_request" }) R.string.presence_app_child_title else R.string.child_items_title,

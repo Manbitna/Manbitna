@@ -224,6 +224,7 @@ struct ActivityPageView: View {
 
     @State private var loaded: ActWire.Activity?
     @State private var failure: String?
+    @State private var sent: String?
     @State private var tab = "students"
     @State private var answers = "all"
     @State private var query = ""
@@ -290,6 +291,25 @@ struct ActivityPageView: View {
         Text(verbatim: "\(dayText(a.day)) · \(isolate(digits.format("\(a.starts)–\(a.ends)"))) · \(a.place)")
             .mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
         MbStatusChip(kind: chip.kind, label: chip.label)
+        if let sent { MbBanner(kind: .success, text: sent) }
+        if a.canInvite == true {
+            MbButton(l10n.t("activities-invite"), size: .wide) {
+                Task {
+                    await act { () async throws(APIError) in
+                        sent = digits.format(l10n.t("activities-notice-invited", try await service.invite(activityId)))
+                    }
+                }
+            }
+        }
+        if a.canRemind == true {
+            MbButton(l10n.t("activities-remind"), variant: .tinted, icon: "bell", size: .wide) {
+                Task {
+                    await act { () async throws(APIError) in
+                        sent = digits.format(l10n.t("activities-notice-reminded", try await service.remind(activityId, studentId: nil)))
+                    }
+                }
+            }
+        }
         MbButton(l10n.t("activities-print"), variant: .secondary, icon: "printer", size: .wide, loading: printing.busy) { printSheet = true }
         if a.state == "draft" {
             MbBanner(kind: .info, text: l10n.t("activities-draft-banner"))
@@ -462,6 +482,10 @@ struct ActivityAnswerView: View {
                 }
                 let chip = answerChip(student.answer, l10n)
                 MbStatusChip(kind: chip.kind, label: chip.label)
+                if activity.canRemind == true && student.invited == true && student.answer == "none" {
+                    MbButton(l10n.t("activities-remind-one"), variant: .tinted, icon: "bell", size: .wide) { Task { await remind() } }
+                    if let failure, !activity.canRecord { MbBanner(kind: .error, text: failure) }
+                }
                 if let said = student.note { Text(verbatim: said).mbText(theme.type.body).foregroundStyle(theme.colors.fg) }
                 if activity.canRecord { form }
             }
@@ -492,6 +516,15 @@ struct ActivityAnswerView: View {
         MbButton(l10n.t("activities-save"), size: .wide, loading: saving, enabled: answer != nil) { Task { await save() } }
     }
 
+    private func remind() async {
+        do throws(APIError) {
+            _ = try await service.remind(activity.id, studentId: student.studentId)
+            done()
+        } catch {
+            failure = activityFailure(error, l10n)
+        }
+    }
+
     private func save() async {
         guard let answer else { return }
         saving = true
@@ -511,9 +544,14 @@ struct ActivityAnswerView: View {
 @MainActor
 enum ActivitiesPages: PageArea {
     static func view(_ context: PageContext) -> AnyView? {
-        guard context.route.page == .Activities, let id = context.app.context?.membershipId else { return nil }
+        guard let id = context.app.context?.membershipId else { return nil }
         let service = LiveActivitiesService(client: context.app.api.activities, membershipId: id)
         let monthNames = context.app.context?.school.monthNames
+        // The guardian's side: an invitation is a child item, so it opens on that route (005 FR-033).
+        if context.route.page == .ChildItem, context.route.relatedId == ActivityInvitation.itemType, let noticeId = context.route.id {
+            return AnyView(FamilyActivityPage(service: service, noticeId: noticeId, monthNames: monthNames))
+        }
+        guard context.route.page == .Activities else { return nil }
         // As Inventory: the page is the list, and with an id one activity.
         if let activityId = context.route.id {
             return AnyView(ActivityPageView(

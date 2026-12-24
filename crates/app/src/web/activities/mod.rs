@@ -23,6 +23,7 @@ use crate::auth::Auth;
 use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row, RowActions};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::jobs::EventsQueue;
 use crate::layout::Layout;
 use crate::page::{Shell, translator_for_actor};
 use crate::render::SchoolFormat;
@@ -35,6 +36,8 @@ use crate::web::listing;
 use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
 
+pub mod family;
+
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/office/activities";
     Router::new()
@@ -45,6 +48,9 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/{{id}}"), get(show).post(update))
         .route(&format!("{base}/{{id}}/edit"), get(edit_form))
         .route(&format!("{base}/{{id}}/publish"), post(publish))
+        .route(&format!("{base}/{{id}}/invite"), post(invite))
+        .route(&format!("{base}/{{id}}/remind"), post(remind))
+        .merge(family::routes())
         .route(&format!("{base}/{{id}}/discard"), post(discard))
         .route(&format!("{base}/{{id}}/print"), post(print))
         .route(&format!("{base}/{{id}}/students/{{student}}/answer"), get(answer_form).post(answer))
@@ -61,7 +67,7 @@ pub(crate) fn problem(auth: &Auth, refusal: Refusal) -> Problem {
         Refusal::NotFound => auth.problem(ProblemCode::NotFound),
         Refusal::NotDraft => auth.problem(ProblemCode::NotADraft),
         Refusal::Closed => auth.problem(ProblemCode::StaleRevision),
-        Refusal::NoStudents | Refusal::DayPassed | Refusal::Supervisor | Refusal::Guardian => auth.problem(ProblemCode::ValidationFailed),
+        Refusal::NoStudents | Refusal::DayPassed | Refusal::Supervisor | Refusal::Guardian | Refusal::Send => auth.problem(ProblemCode::ValidationFailed),
         Refusal::Db(e) => auth.internal(e),
     }
 }
@@ -88,6 +94,29 @@ pub(crate) fn kind_word(tr: Translator, kind: SupervisorKind) -> String {
 /// «09:00 – 12:00» in the school's digits.
 pub(crate) fn times(fmt: &SchoolFormat, a: &Activity) -> String {
     fmt.digits(&format!("{} – {}", a.starts.format("%H:%M"), a.ends.format("%H:%M")))
+}
+
+/// The invitation's text in the school's language, which every guardian shares (005 stores one body).
+/// Its first line is the title of the family's card; no pupil is named.
+pub(crate) fn invitation_body(actor: &Actor, a: &Activity) -> String {
+    let tr = crate::presence::school_translator(actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let mut lines = vec![
+        tr.t_args("activities-invitation-title", &Args::new().str("name", a.name.clone())),
+        tr.t_args("activities-invitation-place", &Args::new().str("place", a.place.clone())),
+        format!("{} · {}", fmt.date(a.day), times(&fmt, a)),
+    ];
+    lines.extend(a.bring.clone().map(|v| tr.t_args("activities-invitation-bring", &Args::new().str("bring", v))));
+    lines.extend(a.reply_by.map(|by| tr.t_args("activities-invitation-reply-before", &Args::new().str("day", fmt.date(by)))));
+    lines.extend(a.description.clone());
+    lines.join("\n")
+}
+
+/// Invites every pupil not invited yet. The web page, the API and MCP share it; the caller commits
+/// and then announces the alerts.
+pub(crate) async fn send_invitations(req: &Request<'_>, id: Uuid, now_ms: u64) -> Result<activities::Sent, Refusal> {
+    let a = activities::get(req, id).await?;
+    activities::invite(req, id, &invitation_body(&req.actor, &a), uuid_v7(now_ms)).await
 }
 
 /// The list to print (FR-016): no notes, numbers only with the contact permission (checked by
@@ -623,6 +652,8 @@ struct ShowPage {
     clashing: bool,
     facts: Vec<Detail>,
     can_phones: bool,
+    can_invite: bool,
+    can_remind: bool,
 }
 
 const ANSWER_VIEWS: [&str; 4] = ["all", "agreed", "declined", "unanswered"];
@@ -637,7 +668,7 @@ fn answer_chip(tr: Translator, a: &Activity, answer: Option<Answer>) -> (&'stati
     (kind, tr.t(key))
 }
 
-fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil], can_record: bool, query: &HashMap<String, String>) -> DataView {
+fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil], can_record: bool, can_remind: bool, query: &HashMap<String, String>) -> DataView {
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let base = format!("{}/{}", base(&req.actor), a.id);
     let views: &[&str] = if a.consent_required { &ANSWER_VIEWS } else { &ANSWER_VIEWS[..1] };
@@ -672,6 +703,15 @@ fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil],
                 .collect();
             if can_record {
                 actions.push(DvAction::link("pencil", tr.t("activities-record"), record.clone()));
+            }
+            if can_remind && p.invited && p.answer.is_none() {
+                actions.push(DvAction {
+                    icon: "bell".into(),
+                    label: tr.t("activities-remind-one"),
+                    post: format!("{base}/remind"),
+                    fields: vec![("student".into(), p.student_id.to_string())],
+                    ..Default::default()
+                });
             }
             Row {
                 id: p.student_id.to_string(),
@@ -715,8 +755,9 @@ async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path
     let now = activities::now(&req).await.map_err(|e| auth.internal(e))?;
     let can_record = rules::office_can_record(req.actor.role, &a.timing(), now);
     let tr = translator_for_actor(&req.actor);
+    let can_remind = rules::guardian_can_answer(&a.timing(), now);
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        let v = pupil_list(&req, tr, &a, &pupils, can_record, &query);
+        let v = pupil_list(&req, tr, &a, &pupils, can_record, can_remind, &query);
         return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v }, &headers)?));
     }
     let title = a.name.clone();
@@ -793,11 +834,16 @@ async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path
     if draft {
         actions.push(HeaderAction { icon: "pencil".into(), label: tr.t("activities-edit"), href: format!("{base}/edit") });
     }
-    let students = (tab == "students").then(|| pupil_list(&req, tr, &a, &pupils, can_record, &query));
+    let students = (tab == "students").then(|| pupil_list(&req, tr, &a, &pupils, can_record, can_remind, &query));
     let notice = match query.get("notice").map(String::as_str) {
         Some("saved") => Some(tr.t("activities-notice-saved")),
         Some("published") => Some(tr.t("activities-notice-published")),
         Some("answered") => Some(tr.t("activities-notice-answered")),
+        Some(done @ ("invited" | "reminded")) => {
+            let count = query.get("count").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0);
+            let key = if done == "invited" { "activities-notice-invited" } else { "activities-notice-reminded" };
+            Some(tr.t_args(key, &Args::new().str("count", fmt.digits(&count.to_string()))))
+        }
         _ => None,
     };
     let page = ShowPage {
@@ -820,6 +866,8 @@ async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path
         clashing,
         facts,
         can_phones,
+        can_invite: a.state == Stage::Published && a.day >= req.actor.school.today && pupils.iter().any(Pupil::invitable),
+        can_remind: can_remind && pupils.iter().any(|p| p.invited && p.answer.is_none()),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -838,6 +886,27 @@ async fn publish(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Pat
             None => Err(hidden(&auth, refusal)),
         },
     }
+}
+
+async fn invite(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, _, id)): Path<(String, String, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let sent = send_invitations(&req, id, (config.now_ms)()).await.map_err(|r| hidden(&auth, r))?;
+    let school = req.actor.school_id;
+    let to = format!("{}/{id}?notice=invited&count={}", base(&req.actor), sent.count);
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::inbox::delivery::announce_all(queue.as_ref().map(|q| &q.0), school, sent.intents).await;
+    Ok(see_other(&to))
+}
+
+async fn remind(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let student = Form::parse(&body).text("student").parse().ok();
+    let sent = activities::remind(&req, id, student).await.map_err(|r| hidden(&auth, r))?;
+    let school = req.actor.school_id;
+    let to = format!("{}/{id}?notice=reminded&count={}", base(&req.actor), sent.count);
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::inbox::delivery::announce_all(queue.as_ref().map(|q| &q.0), school, sent.intents).await;
+    Ok(see_other(&to))
 }
 
 async fn discard(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>) -> Result<Response, Problem> {

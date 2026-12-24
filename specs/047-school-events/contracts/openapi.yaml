@@ -3,7 +3,8 @@ info:
   title: Manbitna API — 047 School activities
   version: 0.1.0
   description: |
-    Milestone 1: the direction prepares, publishes, records answers and prints. Conventions are those
+    Milestones 1 and 2: the direction prepares, publishes, invites, records answers and prints; a
+    guardian reads their own invitations and answers them. Conventions are those
     of 001 (bearer token, `/m/{membershipId}`, RFC 9457 problems). Any role but the director and
     administrators gets 403; a published activity's edit or discard is 409; refused input is 422
     with one localised message per field. The operations of later milestones are added with them.
@@ -163,6 +164,71 @@ paths:
             application/pdf:
               schema: {type: string, format: binary}
         default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/invitations:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: inviteActivityFamilies
+      tags: [activities]
+      summary: Invite the families not invited yet; safe to repeat
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/reminders:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: remindActivityFamilies
+      tags: [activities]
+      summary: Remind the unanswered, or one pupil's family
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RemindInput'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/invitations:
+    parameters: [{$ref: '#/components/parameters/Membership'}]
+    get:
+      operationId: listFamilyActivities
+      tags: [activities]
+      summary: A guardian's invitations; state=open keeps today and later
+      parameters:
+      - {name: studentId, in: query, schema: {type: string, format: uuid}}
+      - {name: state, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FamilyActivityList'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/invitations/{noticeId}/answer:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {name: noticeId, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      operationId: answerFamilyActivity
+      tags: [activities]
+      summary: A guardian answers for their child until the deadline
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FamilyAnswerInput'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FamilyActivity'}
+        default: {$ref: '#/components/responses/Problem'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer}
@@ -223,6 +289,9 @@ components:
         students: {type: array, items: {$ref: '#/components/schemas/ActivityStudent'}}
         supervisors: {type: array, items: {$ref: '#/components/schemas/ActivitySupervisor'}}
         can_record: {type: boolean}
+        can_invite: {type: boolean}
+        can_remind: {type: boolean}
+        sent: {type: integer, description: pupils reached by this invitation or reminder}
     ActivityGuardian:
       type: object
       required: [id, name]
@@ -246,6 +315,7 @@ components:
         adult: {type: boolean}
         channel: {type: string, description: app phone or desk}
         answered_at: {type: string}
+        invited: {type: boolean}
     ActivitySupervisor:
       type: object
       required: [id, person_id, name, kind, kind_label, reply, clashing_sessions, clash_labels]
@@ -319,6 +389,44 @@ components:
         note: {type: string, maxLength: 280}
         guardian_id: {type: string, format: uuid}
         channel: {type: string, description: phone or desk}
+    RemindInput:
+      type: object
+      properties:
+        student_id: {type: string, format: uuid}
+    FamilyActivity:
+      type: object
+      required: [notice_id, student_id, child_name, activity_id, title, name, place, day, starts, ends, consent_required, state, can_answer]
+      properties:
+        notice_id: {type: string, format: uuid}
+        student_id: {type: string, format: uuid}
+        child_name: {type: string}
+        activity_id: {type: string, format: uuid}
+        title: {type: string}
+        name: {type: string}
+        place: {type: string}
+        day: {type: string, format: date}
+        starts: {type: string}
+        ends: {type: string}
+        description: {type: string}
+        bring: {type: string}
+        consent_required: {type: boolean}
+        reply_by: {type: string, format: date}
+        state: {type: string, description: published or cancelled}
+        answer: {type: string, description: agree or decline}
+        note: {type: string}
+        can_answer: {type: boolean}
+    FamilyActivityList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/FamilyActivity'}}
+    FamilyAnswerInput:
+      type: object
+      required: [client_id, answer]
+      properties:
+        client_id: {type: string, format: uuid}
+        answer: {type: string, description: agree or decline}
+        note: {type: string, maxLength: 280}
     ActivityPrint:
       type: object
       properties:

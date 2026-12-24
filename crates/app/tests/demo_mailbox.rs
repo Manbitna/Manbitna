@@ -948,6 +948,73 @@ async fn a_behaviour_note_push_lands_in_the_copys_mailbox_with_the_neutral_line(
     }
 }
 
+/// 047: an invitation and a reminder reach the copy's mailbox, and the lock screen names no pupil,
+/// place or activity (FR-030).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_activity_invitation_and_reminder_push_the_neutral_line_into_the_copys_mailbox() {
+    use access_tests::new_id;
+    use app::inbox::delivery;
+    use serde_json::json;
+
+    let Some(site) = site().await else { return };
+    let (browser, slug) = site.enter("guardian", "192.0.2.72").await;
+    let guardian = site.membership(&slug, "guardian").await;
+    let director = site.membership(&slug, "director").await;
+    let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
+    assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
+    let child: uuid::Uuid = site.db.owner.query_one(
+        "SELECT l.student_id FROM memberships m JOIN guardians g ON g.school_id = m.school_id AND g.person_id = m.person_id
+         JOIN guardian_links l ON l.school_id = g.school_id AND l.guardian_id = g.id AND l.verified_at IS NOT NULL AND l.ends_on IS NULL
+         JOIN students s ON s.school_id = l.school_id AND s.id = l.student_id AND s.status = 'enrolled'
+         WHERE m.id = $1 ORDER BY l.student_id LIMIT 1", &[&guardian],
+    ).await.unwrap().get(0);
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, director).await;
+    let id = new_id();
+    let details = domain::activities::Details {
+        name: "زيارة سرية".into(),
+        place: "متحف خاص".into(),
+        day: req.actor.school.today + chrono::Duration::days(5),
+        starts: chrono::NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
+        ends: chrono::NaiveTime::from_hms_opt(11, 0, 0).unwrap(),
+        description: None,
+        bring: None,
+        consent_required: true,
+        reply_by: Some(req.actor.school.today + chrono::Duration::days(3)),
+    };
+    let people = db::activities::People { student_ids: vec![child], ..Default::default() };
+    db::activities::create(&req, id, &details, &people).await.unwrap();
+    db::activities::publish(&req, id).await.unwrap();
+    let mut intents = db::activities::invite(&req, id, "دعوة: زيارة سرية", new_id()).await.unwrap().intents;
+    intents.extend(db::activities::remind(&req, id, None).await.unwrap().intents);
+    req.commit().await.unwrap();
+    assert!(intents.len() >= 2, "{intents:?}");
+
+    let db = Db::new(TestSource(site.db.clone()));
+    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
+    let mut work: std::collections::VecDeque<_> = intents.iter()
+        .map(|intent_id| delivery::Work::InboxFanout { school_id: school, intent_id: *intent_id }).collect();
+    while let Some(message) = work.pop_front() {
+        work.extend(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap());
+    }
+    let bodies: Vec<String> = site.db.owner.query(
+        "SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push' ORDER BY created_at, id", &[&school],
+    ).await.unwrap().iter().map(|r| r.get(0)).collect();
+    assert_eq!(bodies.len(), 2, "{bodies:?}");
+    let neutral: Vec<String> = ["ar", "fr", "en"].iter().map(|l| push_line(l, "push-neutral")).collect();
+    let child_name: String = site.db.owner.query_one(
+        "SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", &[&child],
+    ).await.unwrap().get(0);
+    for body in &bodies {
+        assert!(neutral.iter().any(|l| body.starts_with(l.as_str())), "{body}");
+        for word in ["زيارة سرية", "متحف خاص", child_name.as_str()] {
+            assert!(!body.contains(word), "{word} in {body}");
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn suggestion_push_uses_the_demo_mailbox_and_resolves_only_in_its_copy() {
     use access_tests::new_id;

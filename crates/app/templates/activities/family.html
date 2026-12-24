@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{# One activity as the invited family sees it (047 US2; FR-009 to FR-011). #}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% import "components/inputs.html" as inputs %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), subtitle, false, true) }}
+{% if answered %}{{ fb::banner("success", tr.t("activities-family-answered"), "", "", tr.t("action-close")) }}{% endif %}
+{{ content::details(facts) }}
+<section class="card home-card" data-testid="activity-answer">
+  <p><span class="chip" data-kind="{{ chip_kind }}"><span>{{ chip_label }}</span></span></p>
+  {% if can_answer %}
+  <form method="post" action="{{ action }}/answer" class="stack">
+    <input type="hidden" name="client_id" value="{{ client_id }}">
+    <h2 class="home-card-title">{{ question }}</h2>
+    <p class="home-muted">{{ until }}</p>
+    {% call inputs::textarea("note", tr.t("activities-family-note"), 280, note.clone(), "", error.clone()) %}{% endcall %}
+    <div class="cluster">
+      <button class="btn" data-variant="primary" type="submit" name="answer" value="agree">{{ tr.t("activities-family-agree") }}</button>
+      <button class="btn" data-variant="secondary" type="submit" name="answer" value="decline">{{ tr.t("activities-family-decline") }}</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="home-muted">{{ until }}</p>
+  {% if !note.is_empty() %}<p><bdi>{{ note }}</bdi></p>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

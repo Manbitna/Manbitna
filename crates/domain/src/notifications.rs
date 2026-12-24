@@ -169,10 +169,12 @@ pub enum Event {
     SessionRestored,
     SessionCancelledByTeacher,
     SessionChangedByOffice,
+    ActivityInvitation,
+    ActivityReminder,
 }
 
 impl Event {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 21] = [
         Self::UrgentRequestSent,
         Self::UrgentRequestReminded,
         Self::UrgentRequestEscalated,
@@ -192,6 +194,8 @@ impl Event {
         Self::SessionRestored,
         Self::SessionCancelledByTeacher,
         Self::SessionChangedByOffice,
+        Self::ActivityInvitation,
+        Self::ActivityReminder,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -215,6 +219,8 @@ impl Event {
             Self::SessionRestored => "session_restored",
             Self::SessionCancelledByTeacher => "session_cancelled_by_teacher",
             Self::SessionChangedByOffice => "session_changed_by_office",
+            Self::ActivityInvitation => "activity_invitation",
+            Self::ActivityReminder => "activity_reminder",
         }
     }
 
@@ -233,7 +239,9 @@ impl Event {
             | Self::ExtraSessionChanged
             | Self::ExtraSessionCancelled
             | Self::SessionCancelled
-            | Self::SessionRestored => Category::SchoolNotices,
+            | Self::SessionRestored
+            | Self::ActivityInvitation
+            | Self::ActivityReminder => Category::SchoolNotices,
             Self::NoteToGuardians | Self::NoteToDirection | Self::NoteAnsweredToAuthor | Self::AuthorAnswerToFamily => Category::TeacherNotes,
             Self::ExtraSessionByTeacher | Self::ExtraSessionForTeacher => Category::ExtraSessions,
             // 038 FR-028: mandatory, pupils may be waiting or a teacher may travel for nothing.
@@ -248,7 +256,9 @@ impl Event {
             | Self::UrgentRequestCancelled
             | Self::RequestSent
             | Self::RequestReminded
-            | Self::NoteToGuardians => Recipients::SavedGuardiansStillLinked,
+            | Self::NoteToGuardians
+            | Self::ActivityInvitation
+            | Self::ActivityReminder => Recipients::SavedGuardiansStillLinked,
             Self::UrgentRequestEscalated => Recipients::UrgentFollowUpOwner,
             Self::NoteToDirection => Recipients::DirectionInRole,
             Self::NoteAnsweredToAuthor => Recipients::AuthorWhileReaching,
@@ -383,6 +393,8 @@ mod tests {
             (SessionRestored, Category::SchoolNotices, NOTICE_PROMPT),
             (SessionCancelledByTeacher, Category::CoverAction, "push-neutral"),
             (SessionChangedByOffice, Category::CoverAction, "push-neutral"),
+            (ActivityInvitation, Category::SchoolNotices, "push-neutral"),
+            (ActivityReminder, Category::SchoolNotices, "push-neutral"),
         ] {
             assert_eq!(event.category(), category, "{event:?}");
             assert_eq!(event.prompt_key(), prompt, "{event:?}");

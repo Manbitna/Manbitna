@@ -122,7 +122,8 @@ struct ChildItemCards: View {
 
 /// 040 behaviour notes: an item opens with its type, so a registered renderer can draw it.
 func childItemRoute(_ item: ChildItem) -> SchoolRoute {
-    SchoolRoute(.ChildItem, id: item.noticeId, relatedId: BehaviourFamily.isNote(item) ? item.itemType : nil)
+    if item.isActivity { return ActivityInvitation.route(noticeId: item.noticeId) }
+    return SchoolRoute(.ChildItem, id: item.noticeId, relatedId: BehaviourFamily.isNote(item) ? item.itemType : nil)
 }
 
 /// The child's page section: «من المدرسة», the current items then the past ones; the whole section is hidden

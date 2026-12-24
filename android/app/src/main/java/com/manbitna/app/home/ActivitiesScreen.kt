@@ -145,7 +145,7 @@ internal fun ActivitiesScreen(
     }
 }
 
-private fun dayText(day: String, language: String, monthNames: String?, digits: com.manbitna.app.ui.MbDigits): String =
+internal fun dayText(day: String, language: String, monthNames: String?, digits: com.manbitna.app.ui.MbDigits): String =
     runCatching { formatFullDate(LocalDate.parse(day), language, monthNames, digits) }.getOrDefault(day)
 
 @Composable
@@ -334,7 +334,7 @@ private fun ActivityPage(
     today: LocalDate,
     monthNames: String?,
     onEdit: () -> Unit,
-    onChanged: (Int) -> Unit,
+    onChanged: (Int?) -> Unit,
     onDiscarded: () -> Unit,
 ) {
     val space = LocalMbSpacing.current
@@ -384,6 +384,24 @@ private fun ActivityPage(
                 )
                 stateChip(a).let { MbStatusChip(it.kind, it.label) }
             }
+        }
+        if (detail.canInvite) item {
+            MbButton(stringResource(R.string.activities_invite), {
+                act {
+                    val count = api.invite(a.id)
+                    Toast.makeText(context, context.getString(R.string.activities_notice_invited, count), Toast.LENGTH_LONG).show()
+                    onChanged(null)
+                }
+            }, Modifier.fillMaxWidth())
+        }
+        if (detail.canRemind) item {
+            MbButton(stringResource(R.string.activities_remind), {
+                act {
+                    val count = api.remind(a.id, null)
+                    Toast.makeText(context, context.getString(R.string.activities_notice_reminded, count), Toast.LENGTH_LONG).show()
+                    onChanged(null)
+                }
+            }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Tinted, icon = R.drawable.ic_bell)
         }
         item { MbButton(printName, { printing = true }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, icon = R.drawable.ic_printer) }
         if (a.state == "draft") {
@@ -464,9 +482,9 @@ private fun ActivityPage(
     }
 
     recording?.let { student ->
-        AnswerSheet(api, detail, student, onClose = { recording = null }) {
+        AnswerSheet(api, detail, student, onClose = { recording = null }) { message ->
             recording = null
-            onChanged(R.string.activities_notice_answered)
+            onChanged(message)
         }
     }
     if (printing) {
@@ -510,7 +528,7 @@ private fun AnswerSheet(
     detail: ActivityDetail,
     student: ActivityStudent,
     onClose: () -> Unit,
-    onDone: () -> Unit,
+    onDone: (message: Int?) -> Unit,
 ) {
     val space = LocalMbSpacing.current
     val context = LocalContext.current
@@ -534,6 +552,21 @@ private fun AnswerSheet(
                 )
             }
             answerChip(student.answer).let { MbStatusChip(it.kind, it.label) }
+            if (detail.canRemind && student.invited && student.answer == "none") {
+                MbButton(stringResource(R.string.activities_remind_one), {
+                    scope.launch {
+                        try {
+                            api.remind(detail.summary.id, student.id)
+                            onDone(null)
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (e: Exception) {
+                            failure = (e as? ProblemException)?.problem?.title?.ifEmpty { null } ?: other
+                        }
+                    }
+                }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Tinted, icon = R.drawable.ic_bell)
+                failure?.takeIf { !detail.canRecord }?.let { MbBanner(MbBannerKind.Error, it) }
+            }
             student.note?.let { said -> BasicText(said, style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg)) }
             if (detail.canRecord) {
                 MbRadioGroup(
@@ -554,7 +587,7 @@ private fun AnswerSheet(
                         scope.launch {
                             try {
                                 api.record(detail.summary.id, clientId, student.id, agrees == "agree", note, guardian.takeUnless { student.adult }, channel)
-                                onDone()
+                                onDone(R.string.activities_notice_answered)
                             } catch (c: CancellationException) {
                                 throw c
                             } catch (e: ProblemException) {

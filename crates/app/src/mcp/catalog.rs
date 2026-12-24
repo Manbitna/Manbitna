@@ -1472,6 +1472,22 @@ pub const TOOLS: &[ToolDef] = &[
         "Publish a draft activity. Nothing is sent to families."
     ),
     write_tool!(
+        "activity_invite",
+        Post,
+        "/activities/{activityId}/invitations",
+        ["activityId"],
+        true,
+        "Invite the families of a published activity's students who have not been invited yet. Sends them a notification; safe to repeat."
+    ),
+    write_tool!(
+        "activity_remind",
+        Post,
+        "/activities/{activityId}/reminders",
+        ["activityId"],
+        true,
+        "Remind the families who have not answered an activity invitation, or one pupil's with student_id."
+    ),
+    write_tool!(
         "activity_discard",
         HttpMethod::Delete,
         "/activities/{activityId}",

@@ -292,3 +292,79 @@ async fn every_activity_operation_answers_as_the_contract_says() {
     assert_eq!(site.call(M::GET, &format!("{teacher}/activities"), &tt, None).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.call(M::GET, &at(""), "not-a-token", None).await.status, StatusCode::UNAUTHORIZED);
 }
+
+const FAMILY: &str = "notice_id:s student_id:s child_name:s activity_id:s title:s name:s place:s day:s starts:s ends:s consent_required:b state:s can_answer:b";
+
+/// US2 over HTTP: the direction invites once and reminds; the guardian finds the invitation on Home,
+/// the child's page and the API, never in الرسائل, and answers it.
+#[tokio::test]
+async fn a_family_is_invited_and_answers_on_the_web_and_in_the_app() {
+    let Some(site) = site().await else { return };
+    // 002's fixtures verify no link; only a verified link is a recipient.
+    site.db
+        .owner
+        .execute(
+            "UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'id_card' \
+              WHERE school_id = $2 AND verified_at IS NULL AND ends_on IS NULL",
+            &[&ids::MEMBERSHIP_SIDR_DIRECTOR, &ids::SIDR],
+        )
+        .await
+        .unwrap();
+    let (director, mother) = (ids::MEMBERSHIP_SIDR_DIRECTOR, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN);
+    let (dt, gt) = (site.token_for(director).await, site.token_for(mother).await);
+    let salma = access_tests::seed::students::ids::STUDENT_SALMA;
+    let day: String = site.db.owner.query_one("SELECT (current_date + 7)::text", &[]).await.unwrap().get(0);
+    let input = json!({
+        "client_id": new_id(), "name": "زيارة الحديقة", "place": "الحامة", "day": day, "starts": "09:00", "ends": "11:00",
+        "consent_required": true, "reply_by": day, "group_ids": [], "student_ids": [salma], "supervisors": [],
+    });
+    let made = site.call(M::POST, &format!("{director}/activities"), &dt, Some(input)).await.json();
+    let id = made["id"].as_str().unwrap().to_string();
+    let at = |p: &str| format!("{director}/activities/{id}{p}");
+    assert_eq!(site.call(M::POST, &at("/publish"), &dt, None).await.status, StatusCode::OK);
+
+    let invited = site.call(M::POST, &at("/invitations"), &dt, None).await;
+    assert_eq!(invited.status, StatusCode::OK, "{}", invited.body);
+    let invited = invited.json();
+    has(&invited, "sent:i can_invite:b can_remind:b");
+    assert_eq!((invited["sent"].as_i64(), invited["can_invite"].as_bool(), invited["can_remind"].as_bool()), (Some(1), Some(false), Some(true)));
+    assert_eq!(site.call(M::POST, &at("/invitations"), &dt, None).await.json()["sent"], 0);
+    assert_eq!(site.call(M::POST, &at("/reminders"), &dt, None).await.json()["sent"], 1);
+    assert_eq!(site.count("inbox_reminders").await, 1);
+
+    let slug: String = site.db.owner.query_one("SELECT slug::text FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+    let cookie = site.cookie_for(mother).await;
+    let home = site.get(&format!("/s/{slug}/guardian/"), &cookie).await;
+    assert!(home.body.contains("activity-cards") && home.body.contains("زيارة الحديقة"), "{}", home.body);
+    let child = site.get(&format!("/s/{slug}/guardian/child/{salma}"), &cookie).await;
+    assert!(child.body.contains("child-activities"), "{}", child.body);
+    let inbox = site.get(&format!("/s/{slug}/guardian/inbox"), &cookie).await;
+    assert!(!inbox.body.contains("زيارة الحديقة"), "an invitation is never in the messages");
+
+    let list = site.call(M::GET, &format!("{mother}/activities/invitations?state=open"), &gt, None).await;
+    assert_eq!(list.status, StatusCode::OK, "{}", list.body);
+    let item = list.json()["items"][0].clone();
+    has(&item, FAMILY);
+    let notice = item["notice_id"].as_str().unwrap().to_string();
+
+    let said = json!({"client_id": new_id(), "answer": "agree", "note": "سآتي لأخذها"});
+    let answered = site.call(M::POST, &format!("{mother}/activities/invitations/{notice}/answer"), &gt, Some(said.clone())).await;
+    assert_eq!(answered.status, StatusCode::OK, "{}", answered.body);
+    has(&answered.json(), "answer:s note:s");
+
+    let page = format!("/s/{slug}/guardian/activities/{notice}");
+    let shown = site.get(&page, &cookie).await;
+    assert!(shown.body.contains("سآتي لأخذها"), "{}", shown.body);
+    // A card's button carries no note: the written one stays.
+    let posted = site.form(&format!("{page}/answer"), &cookie, &[("client_id", &new_id().to_string()), ("answer", "decline")]).await;
+    assert_eq!(posted.status, StatusCode::SEE_OTHER, "{}", posted.body);
+    let kept: String = site.db.owner.query_one("SELECT note FROM activity_answers ORDER BY at DESC, id DESC LIMIT 1", &[]).await.unwrap().get(0);
+    assert_eq!(kept, "سآتي لأخذها");
+
+    // The direction has no family page, and a guardian none of the direction's operations.
+    assert_eq!(site.get(&format!("/s/{slug}/director/activities/{notice}"), &site.cookie_for(director).await).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(site.call(M::POST, &format!("{mother}/activities/{id}/invitations"), &gt, None).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.call(M::GET, &format!("{director}/activities/invitations"), &dt, None).await.status, StatusCode::FORBIDDEN);
+    let shown = site.get(&format!("/s/{slug}/director/office/activities/{id}?notice=invited&count=1"), &site.cookie_for(director).await).await;
+    assert!(shown.body.contains("دعوة") && shown.status == StatusCode::OK, "{}", shown.body);
+}
