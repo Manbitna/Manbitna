@@ -140,6 +140,7 @@ A guardian opens attendance or the statement, and a teacher opens registers or a
 - **FR-029**: Every list MUST work without JavaScript on the web, by keyboard, and with a screen reader, right to left.
 - **FR-030**: All new text MUST exist in Arabic, French and English, and permission reasons MUST show in the reader's language.
 - **FR-031**: The demo school MUST have a row for every view in the list contract, including archived pupils, a session without a teacher and a cancelled session.
+- **FR-032** *(added 2026-12-24)*: The office's group roster MUST show each pupil as the students list does, in place of the membership's period and details: name, birth date, guardian, school ID and status on the web and in print (the print names every current guardian), and birth date, guardian and status on phones. All three views do. A teacher's roster stays as it is (003 FR-021).
 
 ### Key Entities
 

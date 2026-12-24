@@ -223,3 +223,9 @@ Closing (Phase 7):
   comes first and the versions follow it; on My details the person's own facts come first.
 - FR-031: the demo has no import and no support access, as before (010 FR-013). Views of today depend on
   the hour, and nothing waits for a handover. The walk names each of these with its reason.
+
+## Amendment 2026-12-24: group roster columns (FR-032)
+
+- [x] T-FR032a Web roster and its print show the students list's columns
+- [x] T-FR032b Roster API gives the office `date_of_birth`, `status` and `primary_guardian` with `view` (003 openapi, iPhone sync)
+- [x] T-FR032c Android and iPhone roster rows show birth date, guardian and status

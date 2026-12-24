@@ -118,11 +118,12 @@ enum Sched {
         var studentId: String
         var name: String
         var enrolmentId: String?
-        var startsOn: String?
         var endsOn: String?
-        var transferred = false
-        var endedReason: String?
-        var overrideReason: String?
+        // The pupil as the students list shows them (046 FR-032).
+        var dateOfBirth: String?
+        var status: String?
+        var guardianName: String?
+        var relationship: String?
     }
 
     // MARK: Timetables

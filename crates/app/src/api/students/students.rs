@@ -388,7 +388,7 @@ pub fn student_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uu
 // ---------------------------------------------------------------------------------------------
 // openapi `StudentPage`: search and list
 
-fn brief_json(g: &db::search::GuardianBrief) -> Value {
+pub(crate) fn brief_json(g: &db::search::GuardianBrief) -> Value {
     json!({
         "guardian_id": g.guardian_id,
         "name": crate::page::display_name(g.name_ar.as_deref(), g.name_latin.as_deref()),

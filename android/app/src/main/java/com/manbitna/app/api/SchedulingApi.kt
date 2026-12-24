@@ -1,5 +1,7 @@
 package com.manbitna.app.api
 
+import com.manbitna.api.students.Relationship
+import com.manbitna.api.students.StudentStatus
 import com.manbitna.app.home.DataPage
 import com.manbitna.app.home.dataPage
 import kotlinx.coroutines.Dispatchers
@@ -487,10 +489,11 @@ class HttpSchedulingApi(
         val body = JSONObject(request("GET", "/groups/$groupId/roster?$asked"))
         fun JSONObject.text(key: String) = optString(key).takeIf { !isNull(key) && it.isNotEmpty() }
         val entries = body.getJSONArray("entries").mapObjects {
+            val guardian = it.optJSONObject("primary_guardian")
             RosterEntry(
                 it.getString("student_id"), it.getString("name"), enrolmentId = it.text("enrolment_id"),
-                startsOn = it.text("starts_on"), endsOn = it.text("ends_on"), transferred = it.optBoolean("transferred"),
-                endedReason = it.text("ended_reason"), overrideReason = it.text("override_reason"),
+                endsOn = it.text("ends_on"), dateOfBirth = it.text("date_of_birth"), status = StudentStatus.fromWire(it.text("status")),
+                guardianName = guardian?.text("name"), relationship = guardian?.text("relationship")?.let(Relationship::fromWire),
             )
         }
         val views = body.getJSONArray("views").mapObjects { it.getString("key") to it.getInt("count") }

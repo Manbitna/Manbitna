@@ -8,13 +8,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.manbitna.api.students.StudentStatus
 import com.manbitna.app.R
 import com.manbitna.app.api.RosterEntry
 import com.manbitna.app.home.DataList
 import com.manbitna.app.home.DataListView
+import com.manbitna.app.students.StudentLabels
 import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
 import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.MbViewTab
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -44,6 +48,9 @@ internal fun GroupRosterScreen(
             id = if (current) entry.studentId else entry.enrolmentId ?: entry.studentId,
             title = entry.name,
             second = rosterSecond(res, entry),
+            chip = entry.status?.let {
+                MbDataChip(if (it == StudentStatus.Enrolled) MbStatusKind.Present else MbStatusKind.Neutral, res.getString(StudentLabels.status(it)))
+            },
             menu = if (entry.enrolmentId == null || (entry.endsOn != null && !current)) {
                 emptyList()
             } else {
@@ -88,10 +95,8 @@ internal fun GroupRosterScreen(
 }
 
 private fun rosterSecond(res: Resources, entry: RosterEntry): String = listOfNotNull(
-    entry.startsOn?.let { from ->
-        entry.endsOn?.let { res.getString(R.string.staff_dates_range, from, it) } ?: res.getString(R.string.staff_dates_open, from)
+    entry.dateOfBirth,
+    entry.guardianName?.let { name ->
+        res.getString(R.string.students_row_guardian, entry.relationship?.let { res.getString(StudentLabels.relationship(it)) }.orEmpty(), name).trim()
     },
-    res.getString(R.string.groups_membership_transferred).takeIf { entry.transferred },
-    entry.endedReason,
-    entry.overrideReason,
 ).joinToString(" · ")
