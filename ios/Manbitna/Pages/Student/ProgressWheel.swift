@@ -175,7 +175,8 @@ struct ProgressArtView: View {
 
     var body: some View {
         ZStack {
-            ProgressArtHost(web: web).opacity(web.drawn ? 1 : 0)
+            // One host per web view: it is only asked for its view once, so another map needs a new host.
+            ProgressArtHost(web: web).id(ObjectIdentifier(web)).opacity(web.drawn ? 1 : 0)
             if !web.drawn {
                 RoundedRectangle(cornerRadius: theme.radius.panel)
                     .fill(ProgressArt.deep(repetition: repetition))
