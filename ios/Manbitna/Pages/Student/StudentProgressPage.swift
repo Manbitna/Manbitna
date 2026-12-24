@@ -124,7 +124,7 @@ struct StudentProgressPage: View {
 
     @ViewBuilder private var identity: some View {
         if let name = model.studentName {
-            MbHeaderBand(bottomPadding: Tokens.Space.s4) { ProgressHead(model: model, name: name) }
+            MbHeaderBand(bottomPadding: Tokens.Space.s4, stretches: true) { ProgressHead(model: model, name: name) }
         }
     }
 
