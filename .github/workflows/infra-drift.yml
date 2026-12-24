@@ -50,6 +50,8 @@ jobs:
       TF_VAR_store_review_code: ${{ vars.STORE_REVIEW_CODE }}
       TF_VAR_inbox_apns_private_key: ${{ secrets.INBOX_APNS_PRIVATE_KEY }}
       TF_VAR_sentry_token: ${{ secrets.TOFU_SENTRY_TOKEN }}
+      TF_VAR_grafana_otlp_endpoint: ${{ secrets.GRAFANA_OTLP_ENDPOINT }}
+      TF_VAR_grafana_otlp_authorization: ${{ secrets.GRAFANA_OTLP_AUTHORIZATION }}
       GOOGLE_BOOTSTRAP_ACCESS_TOKEN: ${{ secrets.GOOGLE_BOOTSTRAP_ACCESS_TOKEN }}
       GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CI_CREDENTIALS }}
     defaults:

@@ -18,8 +18,11 @@ use crate::layout::Layout;
 use crate::page::layout_public;
 use crate::web::render;
 
-/// FR-005: the sections in order, and the list items of each (paragraphs are `p1`).
+/// FR-005: the sections in order, and the list items of each in version 1 (paragraphs are `p1`).
 const SECTIONS: [(u8, u8); 13] = [(1, 0), (2, 9), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8, 0), (9, 0), (10, 0), (11, 0), (12, 0), (13, 0)];
+/// The sentences version 2 rewrote or added; every other one is version 1's, which is never edited
+/// (FR-013).
+const V2: [&str; 4] = ["s2-li10", "s4-p1", "s6-p1", "s7-p1"];
 
 pub fn routes() -> Router<Config> {
     Router::new().route("/privacy", get(page))
@@ -32,7 +35,7 @@ pub struct Section {
 }
 
 pub struct LangLink {
-    pub href: &'static str,
+    pub href: String,
     pub label: String,
     pub current: bool,
 }
@@ -42,6 +45,11 @@ pub struct LangLink {
 struct PrivacyPage {
     layout: Layout,
     tr: Translator,
+    /// Empty for a version that does not exist.
+    version: String,
+    note: String,
+    /// The other version's address and label.
+    other: (String, String),
     sections: Vec<Section>,
     languages: Vec<LangLink>,
 }
@@ -52,26 +60,46 @@ async fn page(Query(query): Query<HashMap<String, String>>, headers: HeaderMap) 
         .and_then(|l| Lang::parse(l))
         .unwrap_or_else(|| accept_language(headers.get(header::ACCEPT_LANGUAGE).and_then(|v| v.to_str().ok())));
     let tr = Translator::new(lang, DigitSystem::Latn);
-    let sections = SECTIONS
-        .iter()
-        .map(|&(n, items)| Section {
-            title: tr.t(&format!("privacy-s{n}-title")),
-            text: tr.t(&format!("privacy-s{n}-p1")),
-            items: (1..=items).map(|i| tr.t(&format!("privacy-s{n}-li{i}"))).collect(),
-        })
-        .collect();
+    // FR-011: the newest version by default; version 1 stays readable.
+    let asked = query.get("version").map(String::as_str);
+    let (status, version, note) = match asked {
+        None | Some("2") => (StatusCode::OK, Some(2), tr.t("privacy-v2-changes")),
+        Some("1") => (StatusCode::OK, Some(1), tr.t("privacy-v1-ended")),
+        Some(_) => (StatusCode::NOT_FOUND, None, tr.t("privacy-unknown")),
+    };
+    let text = |key: String| match version {
+        Some(2) if V2.contains(&key.as_str()) => tr.t(&format!("privacy-v2-{key}")),
+        _ => tr.t(&format!("privacy-{key}")),
+    };
+    let sections = version.map_or_else(Vec::new, |version| {
+        SECTIONS
+            .iter()
+            .map(|&(n, items)| {
+                // Version 2 adds the technical logs to what is collected.
+                let items = if version == 2 && n == 2 { items + 1 } else { items };
+                Section {
+                    title: text(format!("s{n}-title")),
+                    text: text(format!("s{n}-p1")),
+                    items: (1..=items).map(|i| text(format!("s{n}-li{i}"))).collect(),
+                }
+            })
+            .collect()
+    });
+    let suffix = asked.filter(|_| version == Some(1)).map_or("", |_| "&version=1");
     let languages = Lang::ALL
         .into_iter()
         .map(|l| LangLink {
-            href: match l {
-                Lang::Ar => "/privacy?lang=ar",
-                Lang::Fr => "/privacy?lang=fr",
-                Lang::En => "/privacy?lang=en",
-            },
+            href: format!("/privacy?lang={}{suffix}", l.code()),
             label: tr.t(&format!("language-{}", l.code())),
             current: l == lang,
         })
         .collect();
-    let page = PrivacyPage { layout: layout_public(tr.clone(), tr.t("privacy-title")), tr, sections, languages };
-    render(StatusCode::OK, &page, &headers)
+    let other = if version == Some(2) {
+        (format!("/privacy?lang={}&version=1", lang.code()), tr.t("privacy-v1-link"))
+    } else {
+        (format!("/privacy?lang={}", lang.code()), tr.t("privacy-current-link"))
+    };
+    let version = version.map_or_else(String::new, |v| tr.t(if v == 2 { "privacy-v2-version" } else { "privacy-version" }));
+    let page = PrivacyPage { layout: layout_public(tr.clone(), tr.t("privacy-title")), tr, version, note, other, sections, languages };
+    render(status, &page, &headers)
 }

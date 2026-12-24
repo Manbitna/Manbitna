@@ -193,6 +193,15 @@ variable "observability" {
   }
 }
 
+variable "otlp_destinations" {
+  description = "032 FR-041: names of the Workers Observability destinations to export to, merged into observability. Null: no export."
+  type = object({
+    logs   = object({ destinations = list(string) })
+    traces = object({ destinations = list(string) })
+  })
+  default = null
+}
+
 variable "privacy_forward_to" {
   description = "035: mailbox that privacy@<zone> forwards to (the founder's). Empty: no Email Routing. A secret, never in the repository."
   type        = string

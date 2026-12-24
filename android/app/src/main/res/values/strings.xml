@@ -3604,6 +3604,16 @@
     <string name="privacy_s13_title">Contact</string>
     <string name="privacy_s13_p1">For any question about your data, write to privacy@manbitna.com.</string>
     <string name="privacy_link">Privacy policy</string>
+    <string name="privacy_v2_version">Version 2, in effect from 24 December 2026</string>
+    <string name="privacy_v2_changes">What changed in this version: it describes the technical logs of the service, what they keep when a request is refused, who reads them, and that a log monitoring provider helps us.</string>
+    <string name="privacy_v2_s2_li10">Technical logs of requests to the service, with the address requested, the IP address, and the browser or app used. When the service refuses a form or a request as invalid, the log also keeps what was sent, including details about pupils and guardians, and the message shown back. Sign-in codes and session cookies are never kept.</string>
+    <string name="privacy_v2_s4_p1">What each person sees depends on their role and permissions in their school. One school never sees another school’s data. Families never see other families’ contact details. Manbitna’s staff access a school’s records only to give support the school asked for, and that access is recorded. Manbitna’s founder also reads the technical logs described above to find and fix faults, without a request from the school.</string>
+    <string name="privacy_v2_s6_p1">To run the service we use providers for hosting and the database, email delivery, push notifications, crash reporting and log monitoring. They act only to provide the service. Some of them operate outside your country.</string>
+    <string name="privacy_v2_s7_p1">Data is kept as long as the school uses Manbitna and as agreed with the school. Corrections never erase history: they are added as new records. When a school leaves, it has 90 days to export its data, after which its data is deleted. Technical logs are kept for a short time and then deleted automatically.</string>
+    <string name="privacy_v1_link">Earlier version: version 1</string>
+    <string name="privacy_v1_ended">This version is no longer in effect.</string>
+    <string name="privacy_current_link">Read the current policy</string>
+    <string name="privacy_unknown">This version of the policy does not exist.</string>
     <string name="notification_category_essential_notices">Essential notices</string>
     <string name="notification_category_cover_action">Absence and cover</string>
     <string name="notification_category_school_notices">School notices</string>

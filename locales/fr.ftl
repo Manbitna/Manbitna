@@ -4024,6 +4024,16 @@ privacy-s12-p1 = Quand cette politique change, la nouvelle version est publiée 
 privacy-s13-title = Contact
 privacy-s13-p1 = Pour toute question sur vos données, écrivez à privacy@manbitna.com.
 privacy-link = Politique de confidentialité
+privacy-v2-version = Version 2, en vigueur depuis le 24 décembre 2026
+privacy-v2-changes = Ce qui change dans cette version : elle décrit les journaux techniques du service, ce qu’ils conservent quand une demande est refusée, qui les consulte, et le recours à un prestataire de surveillance des journaux.
+privacy-v2-s2-li10 = Journaux techniques des requêtes adressées au service, avec l’adresse demandée, l’adresse IP et le navigateur ou l’application utilisés. Quand le service refuse un formulaire ou une requête comme non valide, le journal conserve aussi ce qui a été envoyé, y compris des informations sur les élèves et leurs responsables, et le message affiché en réponse. Les codes de connexion et les cookies de session ne sont jamais conservés.
+privacy-v2-s4-p1 = Ce que chacun voit dépend de son rôle et de ses droits dans son école. Une école ne voit jamais les données d’une autre école. Les familles ne voient jamais les coordonnées des autres familles. L’équipe de Manbitna n’accède aux dossiers d’une école que pour l’assistance demandée par l’école, et cet accès est enregistré. Le fondateur de Manbitna consulte aussi les journaux techniques décrits ci-dessus pour repérer et corriger les pannes, sans demande de l’école.
+privacy-v2-s6-p1 = Pour faire fonctionner le service, nous faisons appel à des prestataires d’hébergement et de base de données, d’envoi d’e-mails, de notifications, de rapports de plantage et de surveillance des journaux. Ils agissent uniquement pour fournir le service. Certains d’entre eux opèrent hors de votre pays.
+privacy-v2-s7-p1 = Les données sont conservées tant que l’école utilise Manbitna et selon ce qui est convenu avec elle. Les corrections n’effacent jamais l’historique : elles s’ajoutent comme de nouveaux enregistrements. Quand une école part, elle dispose de 90 jours pour exporter ses données, qui sont ensuite supprimées. Les journaux techniques sont conservés peu de temps, puis supprimés automatiquement.
+privacy-v1-link = Version précédente : version 1
+privacy-v1-ended = Cette version n’est plus en vigueur.
+privacy-current-link = Lire la politique actuelle
+privacy-unknown = Cette version de la politique n’existe pas.
 
 # 037: mobile notification categories
 notification-category-essential-notices = Annonces essentielles

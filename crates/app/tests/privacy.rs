@@ -41,7 +41,25 @@ async fn every_language_has_the_thirteen_sections() {
     for lang in ["ar", "fr", "en"] {
         let (_, html) = get(&format!("/privacy?lang={lang}"), None).await;
         assert_eq!(html.matches("<h2").count(), 13, "{lang}");
-        assert_eq!(html.matches("<li>").count(), 9, "{lang}");
-        assert!(!html.contains("privacy-s"), "{lang}: a key is missing its text");
+        assert_eq!(html.matches("<li>").count(), 10, "{lang}");
+        assert!(!html.contains("privacy-"), "{lang}: a key is missing its text");
     }
+}
+
+#[tokio::test]
+async fn version_two_is_current_and_version_one_stays_readable() {
+    let (_, current) = get("/privacy?lang=en", None).await;
+    assert!(current.contains("Version 2, in effect from 24 December 2026"));
+    assert!(current.contains("log monitoring") && current.contains(r#"href="/privacy?lang=en&#38;version=1""#), "{current}");
+
+    let (status, old) = get("/privacy?lang=en&version=1", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(old.contains("Version 1, in effect from 19 December 2026") && old.contains("no longer in effect"));
+    assert!(!old.contains("log monitoring") && !old.contains("Technical logs"));
+    assert_eq!(old.matches("<li>").count(), 9);
+    assert!(old.contains("lang=ar&#38;version=1"), "switching language keeps the version");
+
+    let (status, none) = get("/privacy?lang=fr&version=7", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(none.contains("n’existe pas") && none.contains(r#"href="/privacy?lang=fr""#) && !none.contains("<h2"));
 }

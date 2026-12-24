@@ -57,6 +57,8 @@ pub enum Kind {
     Error,
     /// A business step inside a request, at debug level (FR-029).
     Step,
+    /// What a refused request held (FR-040): the one entry with text from the request.
+    Invalid,
 }
 
 impl Kind {
@@ -68,6 +70,7 @@ impl Kind {
             Kind::DbWait => "db_wait",
             Kind::Error => "error",
             Kind::Step => "step",
+            Kind::Invalid => "invalid",
         }
     }
 }
@@ -365,6 +368,16 @@ impl Entry {
 
     pub fn send(channel: Channel) -> Entry {
         Entry::new(Level::Info, Kind::Send).text("channel", channel.as_str())
+    }
+
+    /// The detail of a 422 (FR-040), filled with [`Entry::detail`] by `invalid_log` alone.
+    pub fn invalid(request_id: Uuid) -> Entry {
+        Entry::new(Level::Warn, Kind::Invalid).uuid("req", request_id)
+    }
+
+    pub(crate) fn detail(mut self, key: &'static str, value: Value) -> Entry {
+        self.fields.insert(key, value);
+        self
     }
 
     /// A business step of one request (FR-029): off unless the level is debug.
@@ -945,6 +958,8 @@ struct Facts {
     school: Option<Uuid>,
     client_request: Option<Uuid>,
     route: Option<RouteTemplate>,
+    /// Person, membership and role of the signed-in actor, for the `invalid` entry only.
+    actor: Option<(Uuid, Uuid, &'static str)>,
 }
 
 impl RequestFacts {
@@ -952,6 +967,16 @@ impl RequestFacts {
         if let Ok(mut facts) = self.0.lock() {
             facts.school = Some(school);
         }
+    }
+
+    pub fn set_actor(&self, person: Uuid, membership: Uuid, role: &'static str) {
+        if let Ok(mut facts) = self.0.lock() {
+            facts.actor = Some((person, membership, role));
+        }
+    }
+
+    pub fn actor(&self) -> Option<(Uuid, Uuid, &'static str)> {
+        self.0.lock().ok().and_then(|facts| facts.actor)
     }
 
     pub fn set_client_request(&self, id: Uuid) {

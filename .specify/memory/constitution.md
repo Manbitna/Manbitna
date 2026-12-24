@@ -252,6 +252,15 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   identifiers, enum values and route templates; it never holds free text, personal data, SQL,
   bind values or request and response bodies. A test fails the build when a marker value reaches a
   log.
+- One exception (decided by the founder, 2026-12-24, feature 032): a request answered 422 also
+  writes one diagnostic entry with what was sent (path, query, headers, form or body values,
+  including children's and guardians' details) and the messages shown back, so a refused form can
+  be debugged. Credentials are never written: passwords, one-time codes, tokens, cookies,
+  authorization headers and push keys. No other response writes such an entry. A test proves both.
+- Production exports the Worker's logs and traces to the founder's Grafana Cloud (decided by the
+  founder, 2026-12-24). The export is whole: it includes the refused-request entry above, with
+  children's and guardians' details, and request URLs, with invitation links. No other environment
+  exports.
 - The apps report crashes and errors through a thin adapter to Sentry. Reports are scrubbed on the
   phone before sending, carry no person identifier, and are never sent from a demo build. The
   project key is supplied at build time from CI secrets and is never committed.
@@ -320,4 +329,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.12.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-23
+**Version**: 1.13.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-24
