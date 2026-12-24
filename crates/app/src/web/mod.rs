@@ -18,6 +18,7 @@ use crate::Config;
 use crate::http::{Problem, ProblemCode, Surface, translator_for};
 
 pub mod account;
+pub mod activities;
 pub mod areas;
 pub mod admin;
 // 040 behaviour notes
@@ -78,6 +79,7 @@ pub fn routes() -> Router<Config> {
         .merge(admin::routes())
         .merge(students::routes())
         .merge(office::routes())
+        .merge(activities::routes())
         .merge(teacher::routes())
         .merge(subject_week::routes())
         .merge(suggestions::routes())

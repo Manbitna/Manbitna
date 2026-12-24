@@ -12,43 +12,47 @@ Milestones (plan.md): M1 = phases 1 to 4, M2 = phase 5, M3 = phase 6, M4 = phase
 
 ## Phase 1: Setup
 
-- [ ] T001 Add `ALTER TYPE outbox_kind ADD VALUE 'activity.notify'` alone in `migrations/00NN_activity_outbox.sql` (next free number at merge)
-- [ ] T002 [P] Create empty modules and register them: `crates/domain/src/activities.rs`, `crates/db/src/activities/mod.rs`, `crates/app/src/web/activities/mod.rs`, `crates/app/src/api/activities.rs`, each in its parent `lib.rs` or `mod.rs`
+- [X] T001 Add `ALTER TYPE outbox_kind ADD VALUE 'activity.notify'` alone in `migrations/00NN_activity_outbox.sql` (next free number at merge)
+- [X] T002 [P] Create empty modules and register them: `crates/domain/src/activities.rs`, `crates/db/src/activities/mod.rs`, `crates/app/src/web/activities/mod.rs`, `crates/app/src/api/activities.rs`, each in its parent `lib.rs` or `mod.rs`
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T003 Tables of [data-model.md](data-model.md) in `migrations/00NN_activities.sql` with tenant RLS and grants (no DELETE): `activities` (`activities.name`, `place`, `day`, `starts`, `ends`, `description`, `bring`, `consent_required`, `reply_by`, `state`, `round`, `cancel_reason`), `activity_students`, `activity_supervisors.kind`, `activity_answers.answer`/`channel`/`note`, `activity_supervisor_replies`, `activity_events.kind`; checks exactly as each column states
-- [ ] T004 Add the six tables to `TENANT_TABLES` in `tests/access/src/lib.rs`
-- [ ] T005 Pure rules with unit tests in `crates/domain/src/activities.rs`: current answer, participant, can answer, can record, supervisor read, note reader, input validation (`data-model.md` `activities.name`, `place`, `ends > starts`, `reply_by` present iff `consent_required` and `<= day`), derived `past`, `discarded` hidden
-- [ ] T006 [P] New module `mod activities;` in `tests/access/tests/main.rs` and `tests/access/tests/activities.rs` with a two-school fixture
+- [X] T003 Tables of [data-model.md](data-model.md) in `migrations/00NN_activities.sql` with tenant RLS and grants (no DELETE): `activities` (`activities.name`, `place`, `day`, `starts`, `ends`, `description`, `bring`, `consent_required`, `reply_by`, `state`, `round`, `cancel_reason`), `activity_students`, `activity_supervisors.kind`, `activity_answers.answer`/`channel`/`note`, `activity_supervisor_replies`, `activity_events.kind`; checks exactly as each column states
+- [X] T004 Add the six tables to `TENANT_TABLES` in `tests/access/src/lib.rs`
+- [X] T005 Pure rules with unit tests in `crates/domain/src/activities.rs`: current answer, participant, can answer, can record, supervisor read, note reader, input validation (`data-model.md` `activities.name`, `place`, `ends > starts`, `reply_by` present iff `consent_required` and `<= day`), derived `past`, `discarded` hidden
+- [X] T006 [P] New module `mod activities;` in `tests/access/tests/main.rs` and `tests/access/tests/activities.rs` with a two-school fixture
 
 ## Phase 3: US1 Prepare and publish (P1)
 
 **Goal**: draft and publish an activity with its pupils and supervisors.
 **Independent test**: two groups, two single pupils, four supervisors; list and page show the same people; nothing sent.
 
-- [ ] T007 [US1] Access tests in `tests/access/tests/activities.rs`: only director and administrator write; drafts invisible to others; only drafts can be discarded; other school gets nothing
-- [ ] T008 [US1] Queries in `crates/db/src/activities/mod.rs`: create, update draft, discard draft (state, never a delete), publish, list by view, get, expand groups to deduplicated pupils, supervisor candidates (teachers, staff, verified guardians; no students), overlapping sessions of a teacher or staff supervisor (FR-006); append `activity_events`; audit entries
-- [ ] T009 [US1] Demo seed in `tools/seed/src/demo/activities.rs`: one upcoming and one past activity, with rows in all six tables (pupils, supervisors, office-recorded mixed answers, supervisor replies, events) so `tests/access/tests/demo_template.rs` passes; call it from `tools/seed/src/demo/mod.rs`, bump `VERSION`
-- [ ] T010 [US1] JSON endpoints list, create, get, update, discard, publish per `contracts/openapi.yaml` in `crates/app/src/api/activities.rs`
-- [ ] T011 [US1] Web list as a 046 data view and the new/edit form with pupil and supervisor pickers in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
-- [ ] T012 [US1] Navigation entry «الأنشطة» in the planning section: `crates/app/src/nav.rs`, `android/app/src/main/java/com/manbitna/app/home/SchoolNavigation.kt`, `ios/Manbitna/Navigation/SchoolNavigation.swift`
-- [ ] T013 [P] [US1] Android list, form and pickers in `android/app/src/main/java/com/manbitna/app/activities/`
-- [ ] T014 [P] [US1] iPhone API module `ios/ManbitnaAPI/Sources/Activities047/` (register in `ios/ManbitnaAPI/Package.swift` and `sync-contracts.sh`) and list, form, pickers in `ios/Manbitna/Pages/Activities/`
+- [X] T007 [US1] Access tests in `tests/access/tests/activities.rs`: only director and administrator write; drafts invisible to others; only drafts can be discarded; other school gets nothing
+- [X] T008 [US1] Queries in `crates/db/src/activities/mod.rs`: create, update draft, discard draft (state, never a delete), publish, list by view, get, expand groups to deduplicated pupils, supervisor candidates (teachers, staff, verified guardians; no students), overlapping sessions of a teacher or staff supervisor (FR-006); append `activity_events`; audit entries
+- [X] T009 [US1] Demo seed in `tools/seed/src/demo/activities.rs`: one upcoming and one past activity, with rows in all six tables (pupils, supervisors, office-recorded mixed answers, supervisor replies, events) so `tests/access/tests/demo_template.rs` passes; call it from `tools/seed/src/demo/mod.rs`, bump `VERSION`
+- [X] T010 [US1] JSON endpoints list, create, get, update, discard, publish per `contracts/openapi.yaml` in `crates/app/src/api/activities.rs`
+- [X] T011 [US1] Web list as a 046 data view and the new/edit form with pupil and supervisor pickers in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
+- [X] T012 [US1] Navigation entry «الأنشطة» in the planning section: `crates/app/src/nav.rs`, `android/app/src/main/java/com/manbitna/app/home/SchoolNavigation.kt`, `ios/Manbitna/Navigation/SchoolNavigation.swift`
+- [X] T013 [P] [US1] Android list, form and pickers in `android/app/src/main/java/com/manbitna/app/activities/`
+- [X] T014 [P] [US1] iPhone API module `ios/ManbitnaAPI/Sources/Activities047/` (register in `ios/ManbitnaAPI/Package.swift` and `sync-contracts.sh`) and list, form, pickers in `ios/Manbitna/Pages/Activities/`
 
 ## Phase 4: US3 See who is coming and print (P1)
 
 **Goal**: counts, the pupil list, answers recorded by the office, details, a printed list.
 **Independent test**: record mixed answers, counts match the filtered list, print with and without numbers.
 
-- [ ] T015 [US3] Access tests in `tests/access/tests/activities.rs`: numbers only with `contact_visibility`; notes only to note readers; finance officer and teacher refused
-- [ ] T016 [US3] Queries in `crates/db/src/activities/mod.rs`: pupil rows with current answer and recipient guardian, a `no_guardian` flag for pupils with no verified recipient, counts, record answer for a guardian with `channel`, actor and time (FR-012)
-- [ ] T017 [US3] Activity page with counts, the students tab (no-guardian flag shown), record-answer dialog, supervisors tab and details tab (FR-007) in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
-- [ ] T018 [US3] PDF print (`scope`, `phones`) on `crates/app/templates/print/table.html` through `crates/app/src/pdf.rs`: name, group, departure and return boxes, confirmed supervisors, no notes (FR-016); log the `printed` event
-- [ ] T019 [US3] Record-answer endpoint (office branch) in `crates/app/src/api/activities.rs`
-- [ ] T020 [P] [US3] Android activity page with its three tabs, record answer, print in `android/app/src/main/java/com/manbitna/app/activities/`
-- [ ] T021 [P] [US3] iPhone activity page with its three tabs, record answer, print in `ios/Manbitna/Pages/Activities/`
-- [ ] T022 [P] [US3] Director MCP tools for list, get, create, update, publish, discard and record answer (no notes, FR-014) in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
+- [X] T015 [US3] Access tests in `tests/access/tests/activities.rs`: numbers only with `contact_visibility`; notes only to note readers; finance officer and teacher refused
+- [X] T016 [US3] Queries in `crates/db/src/activities/mod.rs`: pupil rows with current answer and recipient guardian, a `no_guardian` flag for pupils with no verified recipient, counts, record answer for a guardian with `channel`, actor and time (FR-012)
+- [X] T017 [US3] Activity page with counts, the students tab (no-guardian flag shown), record-answer dialog, supervisors tab and details tab (FR-007) in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
+- [X] T018 [US3] PDF print (`scope`, `phones`) on `crates/app/templates/print/table.html` through `crates/app/src/pdf.rs`: name, group, departure and return boxes, confirmed supervisors, no notes (FR-016); log the `printed` event
+- [X] T019 [US3] Record-answer endpoint (office branch) in `crates/app/src/api/activities.rs`
+- [X] T020 [P] [US3] Android activity page with its three tabs, record answer, print in `android/app/src/main/java/com/manbitna/app/activities/`
+- [X] T021 [P] [US3] iPhone activity page with its three tabs, record answer, print in `ios/Manbitna/Pages/Activities/`
+- [X] T022 [P] [US3] Director MCP tools for list, get, create, update, publish, discard and record answer (no notes, FR-014) in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
+
+**Milestone 1 as built**: the Android screens are `api/ActivitiesApi.kt` and `home/ActivitiesScreen.kt`, not
+`activities/`. The current answer is picked in the query (newest of the round) and covered by the access tests.
+The `supervising` list view waits for the milestone that asks supervisors.
 
 ## Phase 5: US2 Guardians approve (P1)
 

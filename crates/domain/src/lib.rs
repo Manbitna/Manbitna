@@ -10,6 +10,7 @@
 
 pub mod directories;
 pub mod absence;
+pub mod activities;
 pub mod amount_words;
 pub mod attendance;
 pub mod auth;

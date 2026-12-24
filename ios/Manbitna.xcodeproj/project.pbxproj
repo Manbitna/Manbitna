@@ -16,6 +16,7 @@
 		B10000000000000000000106 /* Tuition006 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000206 /* Tuition006 */; };
 		B10000000000000000000109 /* Directories018 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000209 /* Directories018 */; };
 		B10000000000000000000108 /* Inventory021 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000208 /* Inventory021 */; };
+		B10000000000000000000147 /* Activities047 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000247 /* Activities047 */; };
 		B1000000000000000000010A /* Suggestions030 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020A /* Suggestions030 */; };
 		B1000000000000000000010B /* Conversations031 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020B /* Conversations031 */; };
 		B1000000000000000000010C /* Progress029 in Frameworks */ = {isa = PBXBuildFile; productRef = B1000000000000000000020C /* Progress029 */; };
@@ -102,6 +103,7 @@
 				B10000000000000000000106 /* Tuition006 in Frameworks */,
 				B10000000000000000000109 /* Directories018 in Frameworks */,
 				B10000000000000000000108 /* Inventory021 in Frameworks */,
+				B10000000000000000000147 /* Activities047 in Frameworks */,
 				B1000000000000000000010A /* Suggestions030 in Frameworks */,
 				B1000000000000000000010B /* Conversations031 in Frameworks */,
 				B1000000000000000000010C /* Progress029 in Frameworks */,
@@ -194,6 +196,7 @@
 				B10000000000000000000206 /* Tuition006 */,
 				B10000000000000000000209 /* Directories018 */,
 				B10000000000000000000208 /* Inventory021 */,
+				B10000000000000000000247 /* Activities047 */,
 				B1000000000000000000020A /* Suggestions030 */,
 				B1000000000000000000020B /* Conversations031 */,
 				B1000000000000000000020C /* Progress029 */,
@@ -629,6 +632,10 @@
 		B10000000000000000000208 /* Inventory021 */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Inventory021;
+		};
+		B10000000000000000000247 /* Activities047 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Activities047;
 		};
 		B10000000000000000000207 /* Home012 */ = {
 			isa = XCSwiftPackageProductDependency;

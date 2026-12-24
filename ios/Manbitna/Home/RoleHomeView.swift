@@ -55,6 +55,7 @@ extension SchoolPage {
         case .ReversePayment: "tuition-reverse-title"
         case .Statement: "tuition-statement-title"
         case .Inventory: "inventory-title"
+        case .Activities: "activities-title"
         case .Search: "search-title"
         case .ExtraSessionForm: "extra-add-action"
         case .ExtraSessions: "extra-list-title"

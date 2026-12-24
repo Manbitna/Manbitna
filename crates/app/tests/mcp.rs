@@ -240,6 +240,8 @@ async fn director_mcp_end_to_end_parity_isolation_and_live_revocation() {
         ("schedule_today", json!({})),
         ("tuition_summary_get", json!({})),
         ("inventory_list", json!({})),
+        ("activity_list", json!({})),
+        ("activity_options_get", json!({})),
         ("admin_settings_get", json!({})),
         ("admin_audit_list", json!({})),
     ]

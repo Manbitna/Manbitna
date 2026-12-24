@@ -144,6 +144,7 @@ private fun pageRoute(id: String?): SchoolRoute? = when (id) {
     "people" -> SchoolPage.PeopleAdmin
     "employees" -> SchoolPage.Employees
     "inventory" -> SchoolPage.Inventory
+    "activities" -> SchoolPage.Activities
     "tuition" -> SchoolPage.Tuition
     "pay" -> SchoolPage.Statement
     "settings" -> SchoolPage.Settings

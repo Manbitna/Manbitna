@@ -1,0 +1,965 @@
+//! School activities (feature 047): the direction's pages, and the printed list the API shares.
+//! Reads and writes are `db::activities`; the rules are `domain::activities`.
+
+use std::collections::{HashMap, HashSet};
+
+use askama::Template;
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::{Extension, Router};
+use chrono::NaiveDate;
+use db::activities::{self, Activity, Choices, NewAnswer, People, Pupil, Refusal, Supervisor};
+use db::context::{Actor, Request};
+use domain::Action;
+use domain::activities::{self as rules, Answer, Channel, State as Stage, SupervisorKind, View};
+use i18n::{Args, Translator};
+use uuid::Uuid;
+
+use crate::Config;
+use crate::auth::Auth;
+use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row, RowActions};
+use crate::forms::Form;
+use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::layout::Layout;
+use crate::page::{Shell, translator_for_actor};
+use crate::render::SchoolFormat;
+use crate::school_host::school_path;
+use crate::services::Services;
+use crate::ui::{Cell, Detail, HeaderAction, Stat, Tab};
+use crate::ui_forms::{Choice, DateCfg};
+use crate::web::directory_print::{self, Part, Table};
+use crate::web::listing;
+use crate::web::students::common::{allow, chrome, date_cfg};
+use crate::web::{no_store, render, see_other};
+
+pub fn routes() -> Router<Config> {
+    let base = "/s/{slug}/{role}/office/activities";
+    Router::new()
+        .route(base, get(list).post(add))
+        .route(&format!("{base}/print"), post(print_activities))
+        .route(&format!("{base}/new"), get(new_form))
+        .route(&format!("{base}/pick/{{what}}"), post(pick))
+        .route(&format!("{base}/{{id}}"), get(show).post(update))
+        .route(&format!("{base}/{{id}}/edit"), get(edit_form))
+        .route(&format!("{base}/{{id}}/publish"), post(publish))
+        .route(&format!("{base}/{{id}}/discard"), post(discard))
+        .route(&format!("{base}/{{id}}/print"), post(print))
+        .route(&format!("{base}/{{id}}/students/{{student}}/answer"), get(answer_form).post(answer))
+}
+
+fn base(actor: &Actor) -> String {
+    school_path(&actor.school.slug, format_args!("/{}/office/activities", actor.role.as_str()))
+}
+
+/// What the pages and the API do with a refusal that has no field to show it on.
+pub(crate) fn problem(auth: &Auth, refusal: Refusal) -> Problem {
+    match refusal {
+        Refusal::Forbidden => auth.problem(ProblemCode::Forbidden),
+        Refusal::NotFound => auth.problem(ProblemCode::NotFound),
+        Refusal::NotDraft => auth.problem(ProblemCode::NotADraft),
+        Refusal::Closed => auth.problem(ProblemCode::StaleRevision),
+        Refusal::NoStudents | Refusal::DayPassed | Refusal::Supervisor | Refusal::Guardian => auth.problem(ProblemCode::ValidationFailed),
+        Refusal::Db(e) => auth.internal(e),
+    }
+}
+
+/// The field and message of a refusal the person can put right.
+pub(crate) fn field_of(refusal: &Refusal) -> Option<(&'static str, &'static str)> {
+    match refusal {
+        Refusal::NoStudents => Some(("students", "activities-error-students")),
+        Refusal::DayPassed => Some(("day", "activities-error-day")),
+        Refusal::Supervisor => Some(("supervisors", "activities-error-supervisor")),
+        Refusal::Guardian => Some(("guardian", "activities-error-guardian")),
+        _ => None,
+    }
+}
+
+pub(crate) fn kind_word(tr: Translator, kind: SupervisorKind) -> String {
+    tr.t(match kind {
+        SupervisorKind::Teacher => "activities-kind-teacher",
+        SupervisorKind::Staff => "activities-kind-staff",
+        SupervisorKind::Guardian => "activities-kind-guardian",
+    })
+}
+
+/// «09:00 – 12:00» in the school's digits.
+pub(crate) fn times(fmt: &SchoolFormat, a: &Activity) -> String {
+    fmt.digits(&format!("{} – {}", a.starts.format("%H:%M"), a.ends.format("%H:%M")))
+}
+
+/// The list to print (FR-016): no notes, numbers only with the contact permission (checked by
+/// `db::activities::pupils`), and the supervisors who confirmed.
+fn table(tr: Translator, fmt: &SchoolFormat, a: &Activity, pupils: &[Pupil], supervisors: &[Supervisor], invited: bool, phones: bool) -> Table {
+    let listed = pupils.iter().filter(|p| invited || rules::participant(false, a.consent_required, p.answer));
+    let box_ = "☐".to_string();
+    let rows: Vec<Vec<String>> = listed
+        .map(|p| {
+            let mut row = vec![p.name.clone(), p.groups.clone(), box_.clone(), box_.clone()];
+            if phones {
+                let numbers: Vec<String> = p
+                    .guardians
+                    .iter()
+                    .filter_map(|g| g.phone.as_ref().map(|n| format!("{} {}", g.name, fmt.digits(n))))
+                    .collect();
+                row.push(numbers.join("، "));
+            }
+            row
+        })
+        .collect();
+    let mut columns: Vec<String> =
+        ["ui-col-name", "activities-col-group", "activities-col-departure", "activities-col-return"].map(|k| tr.t(k)).to_vec();
+    if phones {
+        columns.push(tr.t("activities-col-phones"));
+    }
+    let confirmed = supervisors.iter().filter(|s| s.accepted == Some(true)).map(|s| vec![s.name.clone(), kind_word(tr, s.kind)]).collect();
+    Table {
+        kind: "activity-list",
+        title_key: "activities-print-title",
+        chips: vec![a.name.clone(), a.place.clone(), fmt.date(a.day), times(fmt, a)],
+        columns,
+        numeric: Vec::new(),
+        days: Vec::new(),
+        rows,
+        total: Vec::new(),
+        heading: tr.t(if invited { "activities-print-invited" } else { "activities-print-participants" }),
+        more: vec![Part {
+            heading: tr.t("activities-print-supervisors"),
+            columns: ["ui-col-name", "activities-col-kind"].map(|k| tr.t(k)).to_vec(),
+            numeric: Vec::new(),
+            rows: confirmed,
+            total: Vec::new(),
+        }],
+        filters: Default::default(),
+        selected: false,
+        truncated: false,
+    }
+}
+
+/// The PDF of one activity's list. The print is kept in its history only when the document exists.
+pub(crate) async fn print_list(req: Request<'_>, auth: &Auth, services: &Services, id: Uuid, invited: bool, phones: bool) -> Result<Response, Problem> {
+    let tr = translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let phones = phones && req.actor.permissions.contains(&domain::Permission::ContactVisibility);
+    let a = activities::get(&req, id).await.map_err(|r| problem(auth, r))?;
+    let pupils = activities::pupils(&req, id, phones).await.map_err(|r| problem(auth, r))?;
+    let supervisors = activities::supervisors(&req, id).await.map_err(|r| problem(auth, r))?;
+    crate::pdf::mark(&req).await.map_err(|e| auth.internal(e))?;
+    activities::printed(&req, id, phones).await.map_err(|r| problem(auth, r))?;
+    let head = crate::pdf::head(&req, services).await;
+    let html = directory_print::document(head, tr, |n| fmt.digits(n), table(tr, &fmt, &a, &pupils, &supervisors, invited, phones))
+        .map_err(|e: askama::Error| auth.internal(e))?;
+    let bytes = match crate::pdf::render(&req, services, &html).await {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            crate::pdf::undo(&req).await.map_err(|e| auth.internal(e))?;
+            return Err(crate::pdf::refuse(auth, req, error).await);
+        }
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(crate::pdf::file(bytes, "activity-list"))
+}
+
+/// Opens the request and checks `ManageActivities` (FR-001): any other role is refused.
+macro_rules! begin {
+    ($auth:ident, $db:ident, $conn:ident, $req:ident) => {
+        let mut $conn = $db.lease().await.map_err(|e| $auth.internal(e))?;
+        let $req = $auth.begin(&mut $conn).await?;
+        allow(&$auth, &$req.actor, Action::ManageActivities)?;
+    };
+}
+
+/// A page's «not found»: a refusal never says that something exists.
+fn hidden(auth: &Auth, refusal: Refusal) -> Problem {
+    match refusal {
+        Refusal::Forbidden | Refusal::NotDraft => auth.problem(ProblemCode::NotFound),
+        other => problem(auth, other),
+    }
+}
+
+fn state_chip(tr: Translator, a: &Activity, today: NaiveDate) -> (&'static str, String) {
+    let (kind, key) = match rules::state_word(a.state, a.day, today) {
+        "draft" => ("neutral", "activities-state-draft"),
+        "past" => ("neutral", "activities-state-past"),
+        "cancelled" => ("absent", "activities-state-cancelled"),
+        _ if a.unanswered() > 0 => ("late", "activities-state-waiting"),
+        _ => ("present", "activities-state-published"),
+    };
+    (kind, tr.t(key))
+}
+
+fn confirmed(tr: Translator, fmt: &SchoolFormat, a: &Activity) -> String {
+    match (a.state, a.consent_required) {
+        (Stage::Draft, _) => "–".to_string(),
+        (_, false) => tr.t("activities-not-asked"),
+        _ => tr.t_args("activities-confirmed-of", &Args::new().str("agreed", fmt.digits(&a.agreed.to_string())).str("total", fmt.digits(&a.invited.to_string()))),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The list (046)
+
+const VIEWS: [&str; 3] = ["upcoming", "drafts", "past"];
+
+#[derive(Template)]
+#[template(path = "activities/list.html")]
+#[allow(dead_code)]
+struct ListPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    actions: Vec<HeaderAction>,
+    notice: Option<String>,
+    list: DataView,
+}
+
+fn list_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> ListState {
+    ListState::parse(ListDef { views: &VIEWS, filters: &[], sorts: &[], aliases: &[] }, pairs)
+}
+
+async fn listing_of(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListState) -> Result<listing::Listing, Problem> {
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let base = base(&req.actor);
+    let today = req.actor.school.today;
+    let q = arabic::normalise(&state.q);
+    let all = activities::list(req).await.map_err(|r| hidden(auth, r))?;
+    let found: Vec<&Activity> = all
+        .iter()
+        .filter(|a| q.is_empty() || arabic::normalise(&format!("{} {}", a.name, a.place)).contains(&q))
+        .collect();
+    let count = |view: View| found.iter().filter(|a| rules::view(a.state, a.day, today) == Some(view)).count() as i64;
+    let views = vec![
+        ("upcoming", tr.t("activities-view-upcoming"), count(View::Upcoming)),
+        ("drafts", tr.t("activities-view-drafts"), count(View::Drafts)),
+        ("past", tr.t("activities-view-past"), count(View::Past)),
+    ];
+    let view = View::parse(&state.view).unwrap_or(View::Upcoming);
+    let mut shown: Vec<&Activity> = found.into_iter().filter(|a| rules::view(a.state, a.day, today) == Some(view)).collect();
+    // The newest past one first.
+    if view == View::Past {
+        shown.reverse();
+    }
+    let rows = shown
+        .into_iter()
+        .map(|a| {
+            let href = format!("{base}/{}", a.id);
+            let (chip_kind, chip_label) = state_chip(tr, a, today);
+            Row {
+                id: a.id.to_string(),
+                name: a.name.clone(),
+                href: href.clone(),
+                second: format!("{} · {}", fmt.day_month(a.day), a.place),
+                cells: vec![
+                    Cell::plain(a.name.clone()),
+                    // The full date, both calendars, is on the page the row opens.
+                    Cell::plain(fmt.day_month(a.day)),
+                    Cell::plain(a.place.clone()),
+                    Cell::plain(fmt.digits(&a.invited.to_string())),
+                    Cell::plain(confirmed(tr, &fmt, a)),
+                    Cell::chip(chip_kind, chip_label),
+                ],
+                actions: RowActions { button: None, items: vec![DvAction::link("chevron-right", tr.t("activities-open"), href)] },
+                ..Default::default()
+            }
+        })
+        .collect();
+    let mut place = listing::column(tr, "place", "activities-place", 18);
+    place.optional = true;
+    let mut state_column = listing::column(tr, "state", "activities-col-state", 16);
+    state_column.trail = true;
+    Ok(listing::Listing {
+        id: "activities",
+        title_key: "activities-title",
+        base,
+        search: Some(tr.t("activities-search")),
+        views,
+        filters: Vec::new(),
+        columns: vec![
+            listing::column(tr, "name", "activities-col-activity", 26),
+            listing::column(tr, "day", "activities-day", 18),
+            place,
+            listing::column(tr, "students", "activities-col-students", 10),
+            listing::column(tr, "confirmed", "activities-col-confirmed", 14),
+            state_column,
+        ],
+        rows,
+        paged: None,
+        empty: tr.t("activities-empty"),
+        bulk: Vec::new(),
+    })
+}
+
+async fn list(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let tr = translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let state = list_state(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let found = listing_of(&req, &auth, tr, &state).await?;
+    let view = listing::view_of(found, tr, &fmt, &state, &[]);
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: view }, &headers)?));
+    }
+    let title = tr.t("activities-title");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let page = ListPage {
+        layout,
+        tr,
+        shell,
+        title,
+        actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("activities-new"), href: format!("{}/new", base(&req.actor)) }],
+        notice: (query.get("notice").map(String::as_str) == Some("discarded")).then(|| tr.t("activities-notice-discarded")),
+        list: view,
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn print_activities(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    print_listed(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The list as printed, for the page and the apps.
+pub(crate) async fn print_listed(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let tr = translator_for_actor(&req.actor);
+    let state = list_state(listing::posted(form));
+    let found = listing_of(&req, auth, tr, &state).await?;
+    listing::print_listing(found, req, auth, services, tr, &state, form).await
+}
+
+// ---------------------------------------------------------------------------------------------
+// The form
+
+/// What the form holds, shown back after a refusal.
+#[derive(Default)]
+struct Values {
+    client_id: String,
+    name: String,
+    place: String,
+    day: String,
+    starts: String,
+    ends: String,
+    description: String,
+    bring: String,
+    consent_required: bool,
+    reply_by: String,
+    groups: HashSet<Uuid>,
+    students: HashSet<Uuid>,
+    supervisors: HashSet<Uuid>,
+}
+
+fn ids(form: &Form, name: &str) -> HashSet<Uuid> {
+    form.all(name).iter().filter_map(|v| v.parse().ok()).collect()
+}
+
+impl Values {
+    fn of(form: &Form) -> Values {
+        Values {
+            client_id: form.text("client_id"),
+            name: form.text("name"),
+            place: form.text("place"),
+            day: form.text("day"),
+            starts: form.text("starts"),
+            ends: form.text("ends"),
+            description: form.text("description"),
+            bring: form.text("bring"),
+            consent_required: form.text("consent_required") == "1",
+            reply_by: form.text("reply_by"),
+            groups: ids(form, "group"),
+            students: ids(form, "student"),
+            supervisors: ids(form, "supervisor"),
+        }
+    }
+
+    fn check(&self, today: NaiveDate) -> Result<rules::Details, rules::Errors> {
+        rules::check(
+            &rules::Raw {
+                name: self.name.clone(),
+                place: self.place.clone(),
+                day: self.day.clone(),
+                starts: self.starts.clone(),
+                ends: self.ends.clone(),
+                description: self.description.clone(),
+                bring: self.bring.clone(),
+                consent_required: self.consent_required,
+                reply_by: self.reply_by.clone(),
+            },
+            today,
+        )
+    }
+
+    fn people(&self) -> People {
+        People {
+            group_ids: self.groups.iter().copied().collect(),
+            student_ids: self.students.iter().copied().collect(),
+            supervisor_ids: self.supervisors.iter().copied().collect(),
+        }
+    }
+}
+
+struct Pick {
+    value: String,
+    label: String,
+    checked: bool,
+}
+
+/// One searchable list of checkboxes: what is chosen stays listed whatever the search says.
+struct Picker {
+    name: &'static str,
+    search: &'static str,
+    label: String,
+    url: String,
+    options: Vec<Pick>,
+}
+
+impl Picker {
+    fn of<'a>(base: &str, name: &'static str, search: &'static str, label: String, all: impl Iterator<Item = (Uuid, String, &'a str)>, chosen: &HashSet<Uuid>, q: &str) -> Picker {
+        let q = arabic::normalise(q);
+        let mut options: Vec<Pick> = all
+            .filter_map(|(id, text, name_only)| {
+                let checked = chosen.contains(&id);
+                (checked || q.is_empty() || arabic::normalise(name_only).contains(&q)).then(|| Pick { value: id.to_string(), label: text, checked })
+            })
+            .collect();
+        // Chosen first; the order of the names otherwise.
+        options.sort_by_key(|o| !o.checked);
+        Picker { name, search, label, url: format!("{base}/pick/{name}"), options }
+    }
+}
+
+fn joined(name: &str, detail: &str) -> String {
+    if detail.is_empty() { name.to_string() } else { format!("{name} · {detail}") }
+}
+
+fn student_picker(tr: Translator, base: &str, choices: &Choices, chosen: &HashSet<Uuid>, q: &str) -> Picker {
+    let all = choices.students.iter().map(|s| (s.id, joined(&s.name, &s.groups), s.name.as_str()));
+    Picker::of(base, "student", "q_student", tr.t("activities-search-students"), all, chosen, q)
+}
+
+fn supervisor_picker(tr: Translator, base: &str, choices: &Choices, chosen: &HashSet<Uuid>, q: &str) -> Picker {
+    let all = choices.supervisors.iter().map(|c| (c.person_id, joined(&c.name, &kind_word(tr, c.kind)), c.name.as_str()));
+    Picker::of(base, "supervisor", "q_supervisor", tr.t("activities-search-supervisors"), all, chosen, q)
+}
+
+#[derive(Template)]
+#[template(path = "activities/_pick.html")]
+struct PickFragment {
+    p: Picker,
+}
+
+/// The htmx search of a picker. Writes nothing.
+async fn pick(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path((_, _, what)): Path<(String, String, String)>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let tr = translator_for_actor(&req.actor);
+    let form = Form::parse(&body);
+    let choices = activities::choices(&req).await.map_err(|r| hidden(&auth, r))?;
+    let base = base(&req.actor);
+    let p = match what.as_str() {
+        "student" => student_picker(tr, &base, &choices, &ids(&form, "student"), &form.text("q_student")),
+        "supervisor" => supervisor_picker(tr, &base, &choices, &ids(&form, "supervisor"), &form.text("q_supervisor")),
+        _ => return Err(auth.problem(ProblemCode::NotFound)),
+    };
+    Ok(no_store(render(StatusCode::OK, &PickFragment { p }, &headers)?))
+}
+
+#[derive(Template)]
+#[template(path = "activities/form.html")]
+#[allow(dead_code)]
+struct FormPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    action: String,
+    form: Values,
+    date_cfg: DateCfg,
+    groups: Vec<Pick>,
+    students: Picker,
+    supervisors: Picker,
+    errors: HashMap<&'static str, String>,
+}
+
+async fn form_page(req: &Request<'_>, auth: &Auth, form: Values, errors: rules::Errors, id: Option<Uuid>, status: StatusCode) -> Result<Response, Problem> {
+    let title = translator_for_actor(&req.actor).t(if id.is_some() { "activities-edit" } else { "activities-new" });
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let base = base(&req.actor);
+    let choices = activities::choices(req).await.map_err(|r| hidden(auth, r))?;
+    let groups = choices
+        .groups
+        .iter()
+        .map(|g| Pick { value: g.id.to_string(), label: joined(&g.label, &fmt.digits(&g.students.to_string())), checked: form.groups.contains(&g.id) })
+        .collect();
+    let target = id.map_or_else(|| base.clone(), |id| format!("{base}/{id}"));
+    let page = FormPage {
+        layout,
+        tr,
+        shell,
+        title,
+        no_actions: Vec::new(),
+        back_href: target.clone(),
+        action: target,
+        date_cfg: date_cfg(&req.actor, tr),
+        groups,
+        students: student_picker(tr, &base, &choices, &form.students, ""),
+        supervisors: supervisor_picker(tr, &base, &choices, &form.supervisors, ""),
+        errors: errors.into_iter().map(|(field, key)| (field, tr.t(key))).collect(),
+        form,
+    };
+    Ok(no_store(render(status, &page, &HeaderMap::new())?))
+}
+
+async fn new_form(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let form = Values { client_id: uuid_v7((config.now_ms)()).to_string(), consent_required: true, ..Values::default() };
+    form_page(&req, &auth, form, Default::default(), None, StatusCode::OK).await
+}
+
+async fn edit_form(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let a = activities::get(&req, id).await.map_err(|r| hidden(&auth, r))?;
+    if a.state != Stage::Draft {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let pupils = activities::pupils(&req, id, false).await.map_err(|r| hidden(&auth, r))?;
+    let supervisors = activities::supervisors(&req, id).await.map_err(|r| hidden(&auth, r))?;
+    let form = Values {
+        client_id: id.to_string(),
+        name: a.name,
+        place: a.place,
+        day: a.day.to_string(),
+        starts: a.starts.format("%H:%M").to_string(),
+        ends: a.ends.format("%H:%M").to_string(),
+        description: a.description.unwrap_or_default(),
+        bring: a.bring.unwrap_or_default(),
+        consent_required: a.consent_required,
+        reply_by: a.reply_by.map(|d| d.to_string()).unwrap_or_default(),
+        // The invited list is kept as pupils: a class chosen earlier does not add its newcomers.
+        groups: HashSet::new(),
+        students: pupils.iter().map(|p| p.student_id).collect(),
+        supervisors: supervisors.iter().map(|s| s.person_id).collect(),
+    };
+    form_page(&req, &auth, form, Default::default(), Some(id), StatusCode::OK).await
+}
+
+/// Saves a new or existing draft, and publishes it when the person asked to.
+async fn save(auth: Auth, db: Db, config: Config, existing: Option<Uuid>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let form = Form::parse(&body);
+    let values = Values::of(&form);
+    let publish = form.text("intent") == "publish";
+    let details = match values.check(req.actor.school.today) {
+        Ok(details) => details,
+        Err(errors) => return form_page(&req, &auth, values, errors, existing, StatusCode::UNPROCESSABLE_ENTITY).await,
+    };
+    let id = existing.or_else(|| values.client_id.parse().ok()).unwrap_or_else(|| uuid_v7((config.now_ms)()));
+    let saved = match existing {
+        Some(id) => activities::update_draft(&req, id, &details, &values.people()).await,
+        None => activities::create(&req, id, &details, &values.people()).await,
+    };
+    let saved = match saved {
+        Ok(()) if publish => activities::publish(&req, id).await,
+        other => other,
+    };
+    if let Err(refusal) = saved {
+        let Some(field) = field_of(&refusal) else { return Err(hidden(&auth, refusal)) };
+        // Nothing of the refused save is kept.
+        drop(req);
+        let req = auth.begin(&mut conn).await?;
+        return form_page(&req, &auth, values, rules::Errors::from([field]), existing, StatusCode::UNPROCESSABLE_ENTITY).await;
+    }
+    let to = format!("{}/{id}?notice={}", base(&req.actor), if publish { "published" } else { "saved" });
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(see_other(&to))
+}
+
+async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    save(auth, db, config, None, body).await
+}
+
+async fn update(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+    save(auth, db, config, Some(id), body).await
+}
+
+// ---------------------------------------------------------------------------------------------
+// One activity
+
+struct SupervisorLine {
+    name: String,
+    detail: String,
+    chip_kind: &'static str,
+    chip_label: String,
+}
+
+#[derive(Template)]
+#[template(path = "activities/show.html")]
+#[allow(dead_code)]
+struct ShowPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    subtitle: String,
+    actions: Vec<HeaderAction>,
+    back_href: String,
+    action: String,
+    notice: Option<String>,
+    draft: bool,
+    stats: Vec<Stat>,
+    tabs: Vec<Tab>,
+    tab: &'static str,
+    students: Option<DataView>,
+    supervisors: Vec<SupervisorLine>,
+    cover_href: String,
+    clashing: bool,
+    facts: Vec<Detail>,
+    can_phones: bool,
+}
+
+const ANSWER_VIEWS: [&str; 4] = ["all", "agreed", "declined", "unanswered"];
+
+fn answer_chip(tr: Translator, a: &Activity, answer: Option<Answer>) -> (&'static str, String) {
+    let (kind, key) = match answer {
+        _ if !a.consent_required => ("neutral", "activities-not-asked"),
+        Some(Answer::Agree) => ("present", "activities-answer-agreed"),
+        Some(Answer::Decline) => ("absent", "activities-answer-declined"),
+        None => ("unmarked", "activities-answer-none"),
+    };
+    (kind, tr.t(key))
+}
+
+fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil], can_record: bool, query: &HashMap<String, String>) -> DataView {
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let base = format!("{}/{}", base(&req.actor), a.id);
+    let views: &[&str] = if a.consent_required { &ANSWER_VIEWS } else { &ANSWER_VIEWS[..1] };
+    let state = ListState::parse(ListDef { views, filters: &[], sorts: &[], aliases: &[] }, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let q = arabic::normalise(&state.q);
+    let found: Vec<&Pupil> = pupils.iter().filter(|p| q.is_empty() || arabic::normalise(&p.name).contains(&q)).collect();
+    let of = |view: &str, p: &Pupil| match view {
+        "agreed" => p.answer == Some(Answer::Agree),
+        "declined" => p.answer == Some(Answer::Decline),
+        "unanswered" => p.answer.is_none(),
+        _ => true,
+    };
+    let labels = ["activities-view-all", "activities-answer-agreed", "activities-answer-declined", "activities-answer-none"];
+    let tabs = views.iter().zip(labels).map(|(key, label)| (*key, tr.t(label), found.iter().filter(|p| of(key, p)).count() as i64)).collect();
+    let rows = found
+        .iter()
+        .filter(|p| of(&state.view, p))
+        .map(|p| {
+            let guardian = if p.no_guardian() {
+                tr.t("activities-no-guardian")
+            } else if p.adult {
+                tr.t("activities-adult")
+            } else {
+                p.answered_by.clone().or_else(|| p.guardians.first().map(|g| g.name.clone())).unwrap_or_default()
+            };
+            let (chip_kind, chip_label) = answer_chip(tr, a, p.answer);
+            let record = format!("{base}/students/{}/answer", p.student_id);
+            let mut actions: Vec<DvAction> = p
+                .guardians
+                .iter()
+                .filter_map(|g| g.phone.as_ref().map(|n| DvAction::link("phone", tr.t_args("activities-call", &Args::new().str("name", g.name.clone())), format!("tel:{n}"))))
+                .collect();
+            if can_record {
+                actions.push(DvAction::link("pencil", tr.t("activities-record"), record.clone()));
+            }
+            Row {
+                id: p.student_id.to_string(),
+                name: p.name.clone(),
+                href: if can_record { record } else { String::new() },
+                second: joined(&p.groups, &guardian),
+                cells: vec![Cell::plain(p.name.clone()), Cell::plain(p.groups.clone()), Cell::plain(guardian), Cell::chip(chip_kind, chip_label)],
+                actions: RowActions { button: None, items: actions },
+                ..Default::default()
+            }
+        })
+        .collect();
+    let mut answer_column = listing::column(tr, "answer", "activities-col-answer", 18);
+    answer_column.trail = true;
+    let mut guardian = listing::column(tr, "guardian", "activities-col-guardian", 26);
+    guardian.optional = true;
+    let list = listing::Listing {
+        id: "activity-students",
+        title_key: "activities-tab-students",
+        base,
+        search: Some(tr.t("activities-search-students")),
+        views: tabs,
+        filters: Vec::new(),
+        columns: vec![listing::column(tr, "name", "ui-col-name", 28), listing::column(tr, "group", "activities-col-group", 20), guardian, answer_column],
+        rows,
+        paged: None,
+        empty: tr.t("activities-no-students"),
+        bulk: Vec::new(),
+    };
+    let mut view = listing::view_of(list, tr, &fmt, &state, &[]);
+    // The page's own print asks what to print (FR-016); the list's would not.
+    view.print.clear();
+    view
+}
+
+async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let a = activities::get(&req, id).await.map_err(|r| hidden(&auth, r))?;
+    let can_phones = req.actor.permissions.contains(&domain::Permission::ContactVisibility);
+    let pupils = activities::pupils(&req, id, can_phones).await.map_err(|r| hidden(&auth, r))?;
+    let now = activities::now(&req).await.map_err(|e| auth.internal(e))?;
+    let can_record = rules::office_can_record(req.actor.role, &a.timing(), now);
+    let tr = translator_for_actor(&req.actor);
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        let v = pupil_list(&req, tr, &a, &pupils, can_record, &query);
+        return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v }, &headers)?));
+    }
+    let title = a.name.clone();
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let base = format!("{}/{id}", base(&req.actor));
+    let tab = match query.get("tab").map(String::as_str) {
+        Some("supervisors") => "supervisors",
+        Some("details") => "details",
+        _ => "students",
+    };
+    let tabs = [("students", "activities-tab-students"), ("supervisors", "activities-tab-supervisors"), ("details", "activities-tab-details")]
+        .map(|(key, label)| Tab {
+            label: tr.t(label),
+            href: format!("{base}?tab={key}"),
+            selected: key == tab,
+            badge: match key {
+                "students" => fmt.digits(&a.invited.to_string()),
+                "supervisors" => fmt.digits(&a.supervisors.to_string()),
+                _ => String::new(),
+            },
+        })
+        .to_vec();
+    let supervisors = activities::supervisors(&req, id).await.map_err(|r| hidden(&auth, r))?;
+    let clashes = activities::clashes(&req, a.day, a.starts, a.ends).await.map_err(|r| hidden(&auth, r))?;
+    let mut clashing = false;
+    let supervisors: Vec<SupervisorLine> = supervisors
+        .into_iter()
+        .map(|s| {
+            let sessions: Vec<String> = clashes
+                .iter()
+                .filter(|c| c.person_id == s.person_id && s.kind != SupervisorKind::Guardian)
+                .map(|c| format!("{} {}", c.group, fmt.digits(&format!("{}–{}", c.starts.format("%H:%M"), c.ends.format("%H:%M")))))
+                .collect();
+            let mut detail = kind_word(tr, s.kind);
+            if !sessions.is_empty() {
+                clashing = true;
+                detail = format!("{detail} · {} {}", tr.t("activities-clash"), sessions.join("، "));
+            }
+            let (chip_kind, key) = match s.accepted {
+                Some(true) => ("present", "activities-reply-accepted"),
+                Some(false) => ("absent", "activities-reply-declined"),
+                None => ("unmarked", "activities-reply-none"),
+            };
+            SupervisorLine { name: s.name, detail, chip_kind, chip_label: tr.t(key) }
+        })
+        .collect();
+    let stat = |value: i64, key: &str, kind: &str| Stat { value: fmt.digits(&value.to_string()), label: tr.t(key), kind: kind.into() };
+    let mut stats = vec![stat(a.invited, "activities-stat-invited", "")];
+    if a.consent_required && a.state != Stage::Draft {
+        stats.extend([
+            stat(a.agreed, "activities-answer-agreed", "present"),
+            stat(a.declined, "activities-answer-declined", "absent"),
+            stat(a.unanswered(), "activities-answer-none", "late"),
+        ]);
+    }
+    let fact = |key: &str, value: String| Detail { label: tr.t(key), value, ltr: false };
+    let mut facts = vec![
+        fact("activities-day", fmt.date(a.day)),
+        fact("activities-time", times(&fmt, &a)),
+        fact("activities-place", a.place.clone()),
+    ];
+    facts.extend(a.description.clone().map(|v| fact("activities-description", v)));
+    facts.extend(a.bring.clone().map(|v| fact("activities-bring", v)));
+    facts.push(fact(
+        "activities-consent",
+        match a.reply_by {
+            Some(by) => tr.t_args("activities-reply-before", &Args::new().str("day", fmt.date(by))),
+            None => tr.t("activities-not-asked"),
+        },
+    ));
+    let draft = a.state == Stage::Draft;
+    let mut actions = vec![HeaderAction { icon: "printer".into(), label: tr.t("activities-print"), href: "#print-activity".into() }];
+    if draft {
+        actions.push(HeaderAction { icon: "pencil".into(), label: tr.t("activities-edit"), href: format!("{base}/edit") });
+    }
+    let students = (tab == "students").then(|| pupil_list(&req, tr, &a, &pupils, can_record, &query));
+    let notice = match query.get("notice").map(String::as_str) {
+        Some("saved") => Some(tr.t("activities-notice-saved")),
+        Some("published") => Some(tr.t("activities-notice-published")),
+        Some("answered") => Some(tr.t("activities-notice-answered")),
+        _ => None,
+    };
+    let page = ShowPage {
+        layout,
+        tr,
+        shell,
+        title,
+        subtitle: format!("{} · {} · {}", fmt.date(a.day), times(&fmt, &a), a.place),
+        actions,
+        back_href: self::base(&req.actor),
+        action: base,
+        notice,
+        draft,
+        stats,
+        tabs,
+        tab,
+        students,
+        supervisors,
+        cover_href: school_path(&req.actor.school.slug, format_args!("/{}/cover", req.actor.role.as_str())),
+        clashing,
+        facts,
+        can_phones,
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn publish(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    match activities::publish(&req, id).await {
+        Ok(()) => {
+            let to = format!("{}/{id}?notice=published", base(&req.actor));
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&to))
+        }
+        // The draft's form says what is missing.
+        Err(refusal) => match field_of(&refusal) {
+            Some(_) => Ok(see_other(&format!("{}/{id}/edit", base(&req.actor)))),
+            None => Err(hidden(&auth, refusal)),
+        },
+    }
+}
+
+async fn discard(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    activities::discard(&req, id).await.map_err(|r| hidden(&auth, r))?;
+    let to = format!("{}?notice=discarded", base(&req.actor));
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(see_other(&to))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let form = Form::parse(&body);
+    print_list(req, &auth, &services, id, form.text("scope") == "invited", form.text("phones") == "1").await
+}
+
+// ---------------------------------------------------------------------------------------------
+// An answer taken by phone or at the desk (FR-012)
+
+#[derive(Template)]
+#[template(path = "activities/answer.html")]
+#[allow(dead_code)]
+struct AnswerPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    action: String,
+    client_id: String,
+    student_name: String,
+    current: Vec<Detail>,
+    guardians: Vec<Choice>,
+    guardian: String,
+    answers: Vec<Choice>,
+    channels: Vec<Choice>,
+    channel: &'static str,
+    error: Option<String>,
+}
+
+async fn answer_page(req: &Request<'_>, auth: &Auth, config: &Config, id: Uuid, student: Uuid, error: Option<&str>, status: StatusCode) -> Result<Response, Problem> {
+    let a = activities::get(req, id).await.map_err(|r| hidden(auth, r))?;
+    if !rules::office_can_record(req.actor.role, &a.timing(), activities::now(req).await.map_err(|e| auth.internal(e))?) {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let pupil = activities::pupils(req, id, false)
+        .await
+        .map_err(|r| hidden(auth, r))?
+        .into_iter()
+        .find(|p| p.student_id == student)
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let title = translator_for_actor(&req.actor).t("activities-record");
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let mut current = Vec::new();
+    if let Some(answer) = pupil.answer {
+        let how = tr.t(match pupil.channel {
+            Some(Channel::Phone) => "activities-channel-phone",
+            Some(Channel::Desk) => "activities-channel-desk",
+            _ => "activities-channel-app",
+        });
+        let said = tr.t(if answer == Answer::Agree { "activities-answer-agreed" } else { "activities-answer-declined" });
+        let who = pupil.answered_by.clone().unwrap_or_default();
+        let at = pupil.answered_at.map(|at| fmt.datetime(at)).unwrap_or_default();
+        let parts = [said, who, how, at];
+        current.push(Detail { label: tr.t("activities-current-answer"), value: parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · "), ltr: false });
+    }
+    if let Some(note) = pupil.note.clone() {
+        current.push(Detail { label: tr.t("activities-note"), value: note, ltr: false });
+    }
+    let base = format!("{}/{id}", base(&req.actor));
+    let guardians: Vec<Choice> = pupil.guardians.iter().map(|g| Choice::new(g.id.to_string(), g.name.clone())).collect();
+    let page = AnswerPage {
+        layout,
+        tr,
+        shell,
+        title,
+        no_actions: Vec::new(),
+        back_href: base.clone(),
+        action: format!("{base}/students/{student}/answer"),
+        client_id: uuid_v7((config.now_ms)()).to_string(),
+        student_name: pupil.name,
+        current,
+        guardian: guardians.first().map(|c| c.value.clone()).unwrap_or_default(),
+        guardians: if pupil.adult { Vec::new() } else { guardians },
+        answers: vec![Choice::new("agree", tr.t("activities-answer-agree")), Choice::new("decline", tr.t("activities-answer-decline"))],
+        channels: vec![Choice::new("phone", tr.t("activities-channel-phone")), Choice::new("desk", tr.t("activities-channel-desk"))],
+        channel: "phone",
+        error: error.map(|key| tr.t(key)),
+    };
+    Ok(no_store(render(status, &page, &HeaderMap::new())?))
+}
+
+async fn answer_form(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, id, student)): Path<(String, String, Uuid, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    answer_page(&req, &auth, &config, id, student, None, StatusCode::OK).await
+}
+
+async fn answer(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, id, student)): Path<(String, String, Uuid, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let form = Form::parse(&body);
+    let parsed = (
+        form.text("client_id").parse::<Uuid>().ok(),
+        Answer::parse(&form.text("answer")),
+        rules::note(&form.text("note")),
+        Channel::parse(&form.text("channel")).filter(|c| matches!(c, Channel::Phone | Channel::Desk)),
+    );
+    let new = match parsed {
+        (Some(client_id), Some(said), Ok(note), Some(channel)) => NewAnswer {
+            id: client_id,
+            student_id: student,
+            answer: said,
+            note,
+            guardian_id: form.text("guardian").parse().ok(),
+            channel,
+        },
+        (_, said, note, _) => {
+            let key = if said.is_none() { "activities-error-answer" } else { note.err().unwrap_or("activities-error-channel") };
+            return answer_page(&req, &auth, &config, id, student, Some(key), StatusCode::UNPROCESSABLE_ENTITY).await;
+        }
+    };
+    if let Err(refusal) = activities::record_answer(&req, id, &new).await {
+        let Some((_, key)) = field_of(&refusal) else { return Err(hidden(&auth, refusal)) };
+        return answer_page(&req, &auth, &config, id, student, Some(key), StatusCode::UNPROCESSABLE_ENTITY).await;
+    }
+    let to = format!("{}/{id}?notice=answered", base(&req.actor));
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(see_other(&to))
+}

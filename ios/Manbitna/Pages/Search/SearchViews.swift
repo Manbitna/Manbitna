@@ -56,6 +56,7 @@ private func spotlightPage(_ id: String?, role: String) -> SchoolPage? {
     case "behaviour-notes": .BehaviourNotes
     case "my-behaviour-notes": .MyBehaviourNotes
     case "calendar": .Calendar
+    case "activities": .Activities
     case "late-registers": .Outstanding
     case "children-timetable": .FamilyWeek
     case "students": .Students

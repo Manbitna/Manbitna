@@ -16,6 +16,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek
     // 017 FR-034 to FR-039 (UX audit 2026-12-12; parity P42 to P48).
     case Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory, Search
+    // 047: school activities.
+    case Activities
     // 033: the School tab of the Hub roles (replaces 028's More).
     case School
     case Suggestions
@@ -136,6 +138,7 @@ struct SchoolAccess: Sendable, Equatable {
         case .Statement: role == "guardian"
         // 021 FR-008: the director and administrators only.
         case .Inventory: office
+        case .Activities: office
         // 039 FR-001, FR-019, FR-005a: every teacher adds for her own groups; the list and the types are the direction's.
         case .ExtraSessionForm: office || role == "teacher"
         case .ExtraSessions, .ExtraSessionTypes: office

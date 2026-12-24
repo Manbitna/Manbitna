@@ -32,6 +32,8 @@ internal enum class SchoolPage {
     PresenceRequest, PresenceGroup, PresenceCompose,
     // 038: a dated session's cancel confirmation; after it, calling the guardians and restoring (id = session).
     SessionCancellation,
+    // 047: school activities.
+    Activities,
     // 040 behaviour notes: the director's feed «ملاحظات السلوك» and the teacher's «ملاحظاتي»; with an id, one note.
     BehaviourNotes, MyBehaviourNotes,
 }
@@ -117,6 +119,7 @@ internal data class SchoolAccess(
         SchoolPage.Tuition, SchoolPage.TuitionCharge, SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.ReversePayment -> tuition
         SchoolPage.Statement -> role == "guardian"
         SchoolPage.Inventory -> office
+        SchoolPage.Activities -> office
         SchoolPage.Suggestions -> role != "student" && role != "operator"
         SchoolPage.Scan -> scanEntrance && (office || role == "teacher")
         SchoolPage.Conversations, SchoolPage.ConversationDetail -> role != "student" && role != "operator"

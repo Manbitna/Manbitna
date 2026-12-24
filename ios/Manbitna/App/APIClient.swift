@@ -10,6 +10,7 @@ import Students002
 import Tuition006
 import Home012
 import Inventory021
+import Activities047
 import Suggestions030
 import Conversations031
 import Progress029
@@ -281,6 +282,7 @@ struct API: Sendable {
     let tuition: Tuition006.Client
     let home: Home012.Client
     let inventory: Inventory021.Client
+    let activities: Activities047.Client
     let directories: Directories018.Client
     let suggestions: Suggestions030.Client
     let conversations: Conversations031.Client
@@ -322,6 +324,7 @@ struct API: Sendable {
         tuition = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         home = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         inventory = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        activities = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         directories = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         suggestions = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         conversations = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)

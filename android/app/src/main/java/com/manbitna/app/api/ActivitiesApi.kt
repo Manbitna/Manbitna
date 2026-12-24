@@ -1,0 +1,136 @@
+package com.manbitna.app.api
+
+import com.manbitna.app.home.DataPage
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** One row of the activities list; `agreed` is null when the families are not asked. */
+data class ActivitySummary(
+    val id: String, val name: String, val place: String, val day: String, val state: String,
+    val invited: Int, val agreed: Int?, val unanswered: Int?,
+)
+
+data class ActivityGuardian(val id: String, val name: String, val phone: String?)
+
+data class ActivityStudent(
+    val id: String, val name: String, val group: String,
+    /** agree, decline, none or not_asked. */
+    val answer: String,
+    val note: String?, val guardian: String?, val guardians: List<ActivityGuardian>,
+    val noGuardian: Boolean, val adult: Boolean, val channel: String?, val answeredAt: String?,
+)
+
+data class ActivitySupervisor(val id: String, val personId: String, val name: String, val kindLabel: String, val reply: String, val clashes: List<String>)
+
+data class ActivityDetail(
+    val summary: ActivitySummary,
+    val starts: String, val ends: String, val description: String?, val bring: String?,
+    val consentRequired: Boolean, val replyBy: String?, val declined: Int,
+    val students: List<ActivityStudent>, val supervisors: List<ActivitySupervisor>, val canRecord: Boolean,
+)
+
+data class ActivityChoice(val id: String, val name: String, val detail: String)
+
+data class ActivityOptions(val groups: List<ActivityChoice>, val students: List<ActivityChoice>, val supervisors: List<ActivityChoice>)
+
+data class ActivityInput(
+    val clientId: String,
+    val name: String, val place: String, val day: String, val starts: String, val ends: String,
+    val description: String, val bring: String, val consentRequired: Boolean, val replyBy: String?,
+    val groupIds: Set<String>, val studentIds: Set<String>, val supervisorIds: Set<String>,
+)
+
+/** The direction's activities (047 US1, US3): prepare, publish, record an answer and print. */
+interface ActivitiesApi {
+    suspend fun browse(query: Map<String, String>, cursor: String?): DataPage<ActivitySummary>
+    suspend fun options(): ActivityOptions
+    suspend fun detail(id: String): ActivityDetail
+    suspend fun create(input: ActivityInput): ActivityDetail
+    suspend fun update(id: String, input: ActivityInput): ActivityDetail
+    suspend fun publish(id: String)
+    suspend fun discard(id: String)
+    suspend fun record(id: String, clientId: String, studentId: String, agrees: Boolean, note: String, guardianId: String?, channel: String)
+    suspend fun printList(body: JSONObject): ByteArray
+    suspend fun printActivity(id: String, invited: Boolean, phones: Boolean): ByteArray
+}
+
+class HttpActivitiesApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : ActivitiesApi {
+    private val http = MembershipHttp(baseUrl, membershipId, token, language)
+
+    override suspend fun browse(query: Map<String, String>, cursor: String?): DataPage<ActivitySummary> {
+        val answer = http.get("/activities", "view" to query["view"], "q" to query["q"])
+        return DataPage(
+            answer.list("items").mapJson(::parseSummary), null,
+            answer.list("views").mapJson { it.getString("key") to it.getInt("count") }, answer.optInt("total"),
+        )
+    }
+
+    override suspend fun options(): ActivityOptions = http.get("/activities/options").let { o ->
+        ActivityOptions(
+            o.list("groups").mapJson { ActivityChoice(it.getString("id"), it.optString("label"), it.optInt("students").toString()) },
+            o.list("students").mapJson { ActivityChoice(it.getString("id"), it.optString("name"), it.optString("group")) },
+            o.list("supervisors").mapJson { ActivityChoice(it.getString("person_id"), it.optString("name"), it.optString("kind_label")) },
+        )
+    }
+
+    override suspend fun detail(id: String): ActivityDetail = parseDetail(http.get("/activities/$id"))
+
+    private fun body(i: ActivityInput) = JSONObject()
+        .put("client_id", i.clientId).put("name", i.name).put("place", i.place).put("day", i.day)
+        .put("starts", i.starts).put("ends", i.ends).put("description", i.description).put("bring", i.bring)
+        .put("consent_required", i.consentRequired).put("reply_by", i.replyBy ?: JSONObject.NULL)
+        .put("group_ids", JSONArray(i.groupIds.toList())).put("student_ids", JSONArray(i.studentIds.toList()))
+        .put("supervisors", JSONArray(i.supervisorIds.map { JSONObject().put("person_id", it) }))
+
+    override suspend fun create(input: ActivityInput): ActivityDetail =
+        parseDetail(JSONObject(http.request("POST", "/activities", body(input))))
+
+    override suspend fun update(id: String, input: ActivityInput): ActivityDetail =
+        parseDetail(JSONObject(http.request("PUT", "/activities/$id", body(input))))
+
+    override suspend fun publish(id: String) {
+        http.request("POST", "/activities/$id/publish", JSONObject())
+    }
+
+    override suspend fun discard(id: String) {
+        // 204: the client wants JSON text back, and an empty body passes.
+        http.request("DELETE", "/activities/$id")
+    }
+
+    override suspend fun record(id: String, clientId: String, studentId: String, agrees: Boolean, note: String, guardianId: String?, channel: String) {
+        http.request(
+            "POST", "/activities/$id/answers",
+            JSONObject().put("client_id", clientId).put("student_id", studentId).put("answer", if (agrees) "agree" else "decline")
+                .put("note", note).put("guardian_id", guardianId ?: JSONObject.NULL).put("channel", channel),
+        )
+    }
+
+    override suspend fun printList(body: JSONObject): ByteArray =
+        http.request("POST", "/activities/print", body, pdf = true).toByteArray(Charsets.ISO_8859_1)
+
+    override suspend fun printActivity(id: String, invited: Boolean, phones: Boolean): ByteArray =
+        http.request("POST", "/activities/$id/print", JSONObject().put("scope", if (invited) "invited" else "participants").put("phones", phones), pdf = true)
+            .toByteArray(Charsets.ISO_8859_1)
+}
+
+private fun parseSummary(o: JSONObject) = ActivitySummary(
+    o.getString("id"), o.optString("name"), o.optString("place"), o.optString("day"), o.optString("state"),
+    o.optInt("invited"), o.int("agreed"), o.int("unanswered"),
+)
+
+internal fun parseDetail(o: JSONObject) = ActivityDetail(
+    parseSummary(o),
+    o.optString("starts"), o.optString("ends"), o.str("description"), o.str("bring"),
+    o.optBoolean("consent_required"), o.str("reply_by"), o.optInt("declined"),
+    o.list("students").mapJson { s ->
+        ActivityStudent(
+            s.getString("student_id"), s.optString("name"), s.optString("group"), s.optString("answer"), s.str("note"), s.str("guardian"),
+            s.list("guardians").mapJson { g -> ActivityGuardian(g.getString("id"), g.optString("name"), g.str("phone")) },
+            s.optBoolean("no_guardian"), s.optBoolean("adult"), s.str("channel"), s.str("answered_at"),
+        )
+    },
+    o.list("supervisors").mapJson { s ->
+        ActivitySupervisor(s.getString("id"), s.getString("person_id"), s.optString("name"), s.optString("kind_label"), s.optString("reply"), s.list("clash_labels").strings())
+    },
+    o.optBoolean("can_record"),
+)

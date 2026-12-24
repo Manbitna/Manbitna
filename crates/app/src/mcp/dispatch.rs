@@ -121,6 +121,9 @@ pub async fn call_tool(
     if tool.name.starts_with("presence_") {
         redact_urgent_reason(&mut outcome.payload);
     }
+    if tool.name.starts_with("activity_") {
+        redact_notes(&mut outcome.payload);
+    }
     Ok(outcome)
 }
 
@@ -136,6 +139,18 @@ pub fn redact_urgent_reason(value: &mut Value) {
             map.values_mut().for_each(redact_urgent_reason);
         }
         Value::Array(items) => items.iter_mut().for_each(redact_urgent_reason),
+        _ => {}
+    }
+}
+
+/// 047 FR-014: a family's note may say something about a child's health, so no MCP result carries it.
+pub fn redact_notes(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.remove("note");
+            map.values_mut().for_each(redact_notes);
+        }
+        Value::Array(items) => items.iter_mut().for_each(redact_notes),
         _ => {}
     }
 }

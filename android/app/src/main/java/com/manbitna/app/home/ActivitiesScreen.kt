@@ -1,0 +1,571 @@
+package com.manbitna.app.home
+
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.manbitna.app.R
+import com.manbitna.app.api.ActivitiesApi
+import com.manbitna.app.api.ActivityChoice
+import com.manbitna.app.api.ActivityDetail
+import com.manbitna.app.api.ActivityInput
+import com.manbitna.app.api.ActivityOptions
+import com.manbitna.app.api.ActivityStudent
+import com.manbitna.app.api.ActivitySummary
+import com.manbitna.app.api.ProblemException
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbBottomSheet
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbCheckbox
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDatePicker
+import com.manbitna.app.ui.components.MbDetailRow
+import com.manbitna.app.ui.components.MbDetails
+import com.manbitna.app.ui.components.MbDialog
+import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbFieldKind
+import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbRadioGroup
+import com.manbitna.app.ui.components.MbSearchField
+import com.manbitna.app.ui.components.MbIconButton
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.components.MbStatusChip
+import com.manbitna.app.ui.components.MbStatusKind
+import com.manbitna.app.ui.components.MbTabItem
+import com.manbitna.app.ui.components.MbTabs
+import com.manbitna.app.ui.components.MbTextArea
+import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbViewTab
+import com.manbitna.app.ui.components.MbViewTabs
+import com.manbitna.app.ui.components.monthStyleOf
+import com.manbitna.app.ui.failureText
+import com.manbitna.app.ui.foldedContains
+import com.manbitna.app.ui.formatFullDate
+import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.uiLanguage
+import java.time.LocalDate
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+private sealed interface ActivityMode {
+    data object List : ActivityMode
+    data object New : ActivityMode
+    data class Detail(val id: String) : ActivityMode
+    data class Edit(val id: String) : ActivityMode
+}
+
+/** School activities (047 US1, US3): the direction's list, the form and one activity's page. */
+@Composable
+internal fun ActivitiesScreen(
+    api: ActivitiesApi,
+    canPhones: Boolean,
+    today: LocalDate,
+    monthNames: String?,
+    onBack: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    var mode by remember { mutableStateOf<ActivityMode>(ActivityMode.List) }
+    var version by rememberKept("activities-version") { mutableIntStateOf(0) }
+    var notice by remember { mutableStateOf<Int?>(null) }
+    // Inside the page, back goes one step: form to activity, activity to list.
+    val up = {
+        mode = when (val m = mode) {
+            is ActivityMode.Edit -> ActivityMode.Detail(m.id)
+            else -> ActivityMode.List
+        }
+    }
+    BackHandler(mode != ActivityMode.List, up)
+    Column(modifier.fillMaxSize()) {
+        // The frame draws no header here: the list's «new» action sits in this one.
+        MbTopBar(
+            title = stringResource(R.string.activities_title),
+            onBack = if (mode != ActivityMode.List) up else onBack,
+            actions = if (mode != ActivityMode.List) null else {
+                { MbIconButton(R.drawable.ic_plus, stringResource(R.string.activities_new), { notice = null; mode = ActivityMode.New }) }
+            },
+        )
+        notice?.let { MbBanner(MbBannerKind.Success, stringResource(it), Modifier.padding(LocalMbSpacing.current.s4), onClose = { notice = null }) }
+        when (val m = mode) {
+            ActivityMode.List -> ActivityList(api, version, today, monthNames) {
+                notice = null; mode = ActivityMode.Detail(it)
+            }
+            ActivityMode.New -> Loaded("activity-options", { api.options() }) { options, _ ->
+                NoPull()
+                ActivityForm(api, options, null, today, monthNames) { id, message ->
+                    version++; notice = message; mode = ActivityMode.Detail(id)
+                }
+            }
+            is ActivityMode.Edit -> Loaded(m.id to "activity-edit", { api.options() to api.detail(m.id) }) { (options, detail), _ ->
+                NoPull()
+                ActivityForm(api, options, detail, today, monthNames) { id, message ->
+                    version++; notice = message; mode = ActivityMode.Detail(id)
+                }
+            }
+            is ActivityMode.Detail -> Loaded(Triple("activity", m.id, version), { api.detail(m.id) }) { detail, reload ->
+                ActivityPage(
+                    api, detail, canPhones, today, monthNames,
+                    onEdit = { notice = null; mode = ActivityMode.Edit(m.id) },
+                    onChanged = { message -> notice = message; version++; reload() },
+                    onDiscarded = { version++; notice = R.string.activities_notice_discarded; mode = ActivityMode.List },
+                )
+            }
+        }
+    }
+}
+
+private fun dayText(day: String, language: String, monthNames: String?, digits: com.manbitna.app.ui.MbDigits): String =
+    runCatching { formatFullDate(LocalDate.parse(day), language, monthNames, digits) }.getOrDefault(day)
+
+@Composable
+private fun stateChip(a: ActivitySummary): MbDataChip = when (a.state) {
+    "draft" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.activities_state_draft))
+    "past" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.activities_state_past))
+    "cancelled" -> MbDataChip(MbStatusKind.Absent, stringResource(R.string.activities_state_cancelled))
+    else -> if ((a.unanswered ?: 0) > 0) MbDataChip(MbStatusKind.Late, stringResource(R.string.activities_state_waiting))
+    else MbDataChip(MbStatusKind.Present, stringResource(R.string.activities_state_published))
+}
+
+@Composable
+private fun ActivityList(
+    api: ActivitiesApi,
+    version: Int,
+    today: LocalDate,
+    monthNames: String?,
+    onOpen: (String) -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    val language = uiLanguage()
+    val data = rememberKept("activities-data", api) { DataList(api::browse) }
+    androidx.compose.runtime.LaunchedEffect(version) { if (version > 0) data.load() }
+    val rows = data.page.items.map { a ->
+        val confirmed = a.agreed?.takeIf { a.state != "draft" }
+            ?.let { stringResource(R.string.activities_confirmed_of, isolate(digits.format(it)), isolate(digits.format(a.invited))) }
+        MbDataRow(
+            id = a.id,
+            title = a.name,
+            second = listOfNotNull(dayText(a.day, language, monthNames, digits), a.place, confirmed).joinToString(" · "),
+            chip = stateChip(a),
+        )
+    }
+    val views = data.page.views.map { (key, count) ->
+        val label = when (key) {
+            "drafts" -> R.string.activities_view_drafts
+            "past" -> R.string.activities_view_past
+            else -> R.string.activities_view_upcoming
+        }
+        MbViewTab(key, stringResource(label), count)
+    }
+    Column(Modifier.fillMaxSize()) {
+        DataListView(
+            name = "activities-list",
+            list = data,
+            rows = rows,
+            emptyText = stringResource(R.string.activities_empty),
+            print = api::printList,
+            modifier = Modifier.weight(1f).padding(top = space.s2),
+            views = views,
+            searchLabel = stringResource(R.string.activities_search),
+            onOpen = { onOpen(it.id) },
+        )
+    }
+}
+
+/** The checkboxes of a long list: the chosen ones first and always shown, the rest matching the search. */
+private fun shown(all: List<ActivityChoice>, chosen: Set<String>, query: String): List<ActivityChoice> =
+    all.filter { it.id in chosen || foldedContains(it.name, query) }.sortedBy { it.id !in chosen }
+
+private fun toggle(set: ArrayList<String>, id: String, on: Boolean): ArrayList<String> =
+    ArrayList(if (on) set + id else set - id)
+
+@Composable
+private fun ActivityForm(
+    api: ActivitiesApi,
+    options: ActivityOptions,
+    existing: ActivityDetail?,
+    today: LocalDate,
+    monthNames: String?,
+    onDone: (id: String, message: Int) -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    // One id for one new activity: a second send after a lost answer creates nothing twice.
+    val clientId = rememberSaveable { existing?.summary?.id ?: UUID.randomUUID().toString() }
+    var created by rememberSaveable { mutableStateOf(existing != null) }
+    var name by rememberSaveable { mutableStateOf(existing?.summary?.name.orEmpty()) }
+    var place by rememberSaveable { mutableStateOf(existing?.summary?.place.orEmpty()) }
+    var day by rememberSaveable { mutableStateOf(existing?.summary?.day.orEmpty()) }
+    var starts by rememberSaveable { mutableStateOf(existing?.starts.orEmpty()) }
+    var ends by rememberSaveable { mutableStateOf(existing?.ends.orEmpty()) }
+    var description by rememberSaveable { mutableStateOf(existing?.description.orEmpty()) }
+    var bring by rememberSaveable { mutableStateOf(existing?.bring.orEmpty()) }
+    var consent by rememberSaveable { mutableStateOf(existing?.consentRequired ?: true) }
+    var replyBy by rememberSaveable { mutableStateOf(existing?.replyBy.orEmpty()) }
+    var groups by rememberSaveable { mutableStateOf(ArrayList<String>()) }
+    var students by rememberSaveable { mutableStateOf(ArrayList(existing?.students?.map { it.id }.orEmpty())) }
+    var supervisors by rememberSaveable { mutableStateOf(ArrayList(existing?.supervisors?.map { it.personId }.orEmpty())) }
+    var studentQuery by rememberSaveable { mutableStateOf("") }
+    var supervisorQuery by rememberSaveable { mutableStateOf("") }
+    var errors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var failure by remember { mutableStateOf<Throwable?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun send(publish: Boolean) {
+        saving = true; failure = null; errors = emptyMap()
+        scope.launch {
+            try {
+                val input = ActivityInput(
+                    clientId, name, place, day, starts, ends, description, bring, consent,
+                    replyBy.ifEmpty { null }.takeIf { consent }, groups.toSet(), students.toSet(), supervisors.toSet(),
+                )
+                if (created) api.update(clientId, input) else api.create(input)
+                created = true
+                if (publish) api.publish(clientId)
+                onDone(clientId, if (publish) R.string.activities_notice_published else R.string.activities_notice_saved)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (e: ProblemException) {
+                if (e.problem.errors.isNotEmpty()) errors = e.problem.errors else failure = e
+            } catch (e: Exception) {
+                failure = e
+            }
+            saving = false
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        item { MbTextField(name, { name = it.take(120) }, stringResource(R.string.activities_name), error = errors["name"], required = true) }
+        item { MbTextField(place, { place = it.take(120) }, stringResource(R.string.activities_place), error = errors["place"], required = true) }
+        item {
+            MbDatePicker(
+                stringResource(R.string.activities_day), runCatching { LocalDate.parse(day) }.getOrNull(), { day = it.toString() },
+                today = today, monthStyle = monthStyleOf(monthNames), error = errors["day"],
+            )
+        }
+        item { MbTextField(starts, { starts = it.take(5) }, stringResource(R.string.activities_starts), kind = MbFieldKind.Time, error = errors["starts"], required = true) }
+        item { MbTextField(ends, { ends = it.take(5) }, stringResource(R.string.activities_ends), kind = MbFieldKind.Time, error = errors["ends"], required = true) }
+        item { MbTextArea(description, { description = it }, stringResource(R.string.activities_description), maxChars = 2000, error = errors["description"]) }
+        item { MbTextArea(bring, { bring = it }, stringResource(R.string.activities_bring), maxChars = 280, error = errors["bring"]) }
+
+        item { MbSectionHeader(stringResource(R.string.activities_section_students), count = students.size.takeIf { it > 0 }?.let(digits::format)) }
+        errors["students"]?.let { item { MbBanner(MbBannerKind.Error, it) } }
+        items(options.groups, key = { "g" + it.id }) { g ->
+            MbCheckbox(g.id in groups, { groups = toggle(groups, g.id, it) }, "${g.name} · ${isolate(digits.format(g.detail))}")
+        }
+        item { MbSearchField(studentQuery, { studentQuery = it }, stringResource(R.string.activities_search_students)) }
+        // A school's pupils are many: the chosen ones, and those the search finds.
+        items(shown(options.students, students.toSet(), studentQuery).filter { it.id in students || studentQuery.isNotBlank() }, key = { "s" + it.id }) { s ->
+            MbCheckbox(s.id in students, { students = toggle(students, s.id, it) }, listOf(s.name, s.detail).filter(String::isNotEmpty).joinToString(" · "))
+        }
+
+        item { MbSectionHeader(stringResource(R.string.activities_section_supervisors), count = supervisors.size.takeIf { it > 0 }?.let(digits::format)) }
+        errors["supervisors"]?.let { item { MbBanner(MbBannerKind.Error, it) } }
+        item { MbSearchField(supervisorQuery, { supervisorQuery = it }, stringResource(R.string.activities_search_supervisors)) }
+        items(shown(options.supervisors, supervisors.toSet(), supervisorQuery).filter { it.id in supervisors || supervisorQuery.isNotBlank() }, key = { "p" + it.id }) { p ->
+            MbCheckbox(p.id in supervisors, { supervisors = toggle(supervisors, p.id, it) }, "${p.name} · ${p.detail}")
+        }
+
+        item { MbSectionHeader(stringResource(R.string.activities_section_replies)) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
+                MbCheckbox(consent, { consent = it }, stringResource(R.string.activities_consent_required))
+                BasicText(stringResource(R.string.activities_consent_help), style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg2))
+            }
+        }
+        if (consent) item {
+            MbDatePicker(
+                stringResource(R.string.activities_reply_by), runCatching { LocalDate.parse(replyBy) }.getOrNull(), { replyBy = it.toString() },
+                today = today, monthStyle = monthStyleOf(monthNames), error = errors["reply_by"],
+            )
+        }
+        if (errors.isNotEmpty()) item { MbBanner(MbBannerKind.Error, stringResource(R.string.activities_error_check)) }
+        failure?.let { item { MbBanner(MbBannerKind.Error, failureText(it)) } }
+        item { MbButton(stringResource(R.string.activities_publish), { send(true) }, Modifier.fillMaxWidth(), loading = saving, enabled = !saving) }
+        item { MbButton(stringResource(R.string.activities_save_draft), { send(false) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, enabled = !saving) }
+    }
+}
+
+@Composable
+private fun answerChip(answer: String): MbDataChip = when (answer) {
+    "agree" -> MbDataChip(MbStatusKind.Present, stringResource(R.string.activities_answer_agreed))
+    "decline" -> MbDataChip(MbStatusKind.Absent, stringResource(R.string.activities_answer_declined))
+    "not_asked" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.activities_not_asked))
+    else -> MbDataChip(MbStatusKind.Unmarked, stringResource(R.string.activities_answer_none))
+}
+
+@Composable
+private fun ActivityPage(
+    api: ActivitiesApi,
+    detail: ActivityDetail,
+    canPhones: Boolean,
+    today: LocalDate,
+    monthNames: String?,
+    onEdit: () -> Unit,
+    onChanged: (Int) -> Unit,
+    onDiscarded: () -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    val language = uiLanguage()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val a = detail.summary
+    var tab by rememberSaveable { mutableStateOf("students") }
+    var view by rememberSaveable { mutableStateOf("all") }
+    var query by rememberSaveable { mutableStateOf("") }
+    var recording by remember { mutableStateOf<ActivityStudent?>(null) }
+    var printing by remember { mutableStateOf(false) }
+    var discarding by remember { mutableStateOf(false) }
+    val printName = stringResource(R.string.activities_print)
+
+    fun act(block: suspend () -> Unit) {
+        scope.launch {
+            try {
+                block()
+            } catch (c: CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                val problem = (e as? ProblemException)?.problem
+                Toast.makeText(context, problem?.errors?.values?.firstOrNull() ?: problem?.title.orEmpty(), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val answered: (ActivityStudent) -> Boolean = {
+        when (view) {
+            "agreed" -> it.answer == "agree"
+            "declined" -> it.answer == "decline"
+            "unanswered" -> it.answer == "none"
+            else -> true
+        }
+    }
+    val listed = detail.students.filter { foldedContains(it.name, query) && answered(it) }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
+                BasicText(a.name, Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg))
+                BasicText(
+                    "${dayText(a.day, language, monthNames, digits)} · ${isolate(digits.format("${detail.starts}–${detail.ends}"))} · ${a.place}",
+                    style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg2),
+                )
+                stateChip(a).let { MbStatusChip(it.kind, it.label) }
+            }
+        }
+        item { MbButton(printName, { printing = true }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, icon = R.drawable.ic_printer) }
+        if (a.state == "draft") {
+            item { MbBanner(MbBannerKind.Info, stringResource(R.string.activities_draft_banner)) }
+            item { MbButton(stringResource(R.string.activities_publish), { act { api.publish(a.id); onChanged(R.string.activities_notice_published) } }, Modifier.fillMaxWidth()) }
+            item { MbButton(stringResource(R.string.activities_edit), onEdit, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary) }
+            item { MbButton(stringResource(R.string.activities_discard), { discarding = true }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Danger) }
+        }
+        item {
+            MbTabs(
+                listOf(
+                    MbTabItem("students", stringResource(R.string.activities_tab_students), a.invited),
+                    MbTabItem("supervisors", stringResource(R.string.activities_tab_supervisors), detail.supervisors.size),
+                    MbTabItem("details", stringResource(R.string.activities_tab_details)),
+                ),
+                tab, { tab = it },
+            )
+        }
+        when (tab) {
+            "students" -> {
+                if (detail.consentRequired) item {
+                    fun count(answer: String) = detail.students.count { it.answer == answer }
+                    MbViewTabs(
+                        listOf(
+                            MbViewTab("all", stringResource(R.string.activities_view_all), detail.students.size),
+                            MbViewTab("agreed", stringResource(R.string.activities_answer_agreed), count("agree")),
+                            MbViewTab("declined", stringResource(R.string.activities_answer_declined), count("decline")),
+                            MbViewTab("unanswered", stringResource(R.string.activities_answer_none), count("none")),
+                        ),
+                        view, { view = it },
+                    )
+                }
+                item { MbSearchField(query, { query = it }, stringResource(R.string.activities_search_students)) }
+                if (listed.isEmpty()) item { MbEmptyState(stringResource(R.string.activities_no_students)) }
+                items(listed, key = { it.id }) { s ->
+                    val who = when {
+                        s.noGuardian -> stringResource(R.string.activities_no_guardian)
+                        s.adult -> stringResource(R.string.activities_adult)
+                        else -> s.guardian
+                    }
+                    MbListRow(
+                        primary = s.name,
+                        secondary = listOfNotNull(s.group.ifEmpty { null }, who).joinToString(" · "),
+                        trailing = { answerChip(s.answer).let { MbStatusChip(it.kind, it.label) } },
+                        onClick = { recording = s },
+                        dataRow = true,
+                    )
+                }
+            }
+            "supervisors" -> {
+                if (detail.supervisors.any { it.clashes.isNotEmpty() }) item { MbBanner(MbBannerKind.Warning, stringResource(R.string.activities_clash_banner)) }
+                if (detail.supervisors.isEmpty()) item { MbEmptyState(stringResource(R.string.activities_no_supervisors)) }
+                items(detail.supervisors, key = { it.id }) { p ->
+                    val clash = p.clashes.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.activities_clash) + " " + isolate(digits.format(it.joinToString("، "))) }
+                    val (kind, label) = when (p.reply) {
+                        "accepted" -> MbStatusKind.Present to R.string.activities_reply_accepted
+                        "declined" -> MbStatusKind.Absent to R.string.activities_reply_declined
+                        else -> MbStatusKind.Unmarked to R.string.activities_reply_none
+                    }
+                    MbListRow(primary = p.name, secondary = listOfNotNull(p.kindLabel, clash).joinToString(" · "), trailing = { MbStatusChip(kind, stringResource(label)) })
+                }
+            }
+            else -> item {
+                val asked = detail.replyBy?.let { stringResource(R.string.activities_reply_before, dayText(it, language, monthNames, digits)) }
+                    ?: stringResource(R.string.activities_not_asked)
+                MbDetails(
+                    listOfNotNull(
+                        MbDetailRow(stringResource(R.string.activities_day), dayText(a.day, language, monthNames, digits)),
+                        MbDetailRow(stringResource(R.string.activities_time), digits.format("${detail.starts}–${detail.ends}"), ltrValue = true),
+                        MbDetailRow(stringResource(R.string.activities_place), a.place),
+                        detail.description?.let { MbDetailRow(stringResource(R.string.activities_description), it) },
+                        detail.bring?.let { MbDetailRow(stringResource(R.string.activities_bring), it) },
+                        MbDetailRow(stringResource(R.string.activities_consent), asked),
+                    ),
+                )
+            }
+        }
+    }
+
+    recording?.let { student ->
+        AnswerSheet(api, detail, student, onClose = { recording = null }) {
+            recording = null
+            onChanged(R.string.activities_notice_answered)
+        }
+    }
+    if (printing) {
+        var invited by rememberSaveable { mutableStateOf(false) }
+        var phones by rememberSaveable { mutableStateOf(false) }
+        MbBottomSheet(onDismiss = { printing = false }, title = printName) {
+            Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                MbRadioGroup(
+                    listOf(
+                        MbOption("participants", stringResource(R.string.activities_print_participants)),
+                        MbOption("invited", stringResource(R.string.activities_print_invited)),
+                    ),
+                    if (invited) "invited" else "participants", { invited = it == "invited" }, stringResource(R.string.activities_print_who),
+                )
+                if (canPhones) MbCheckbox(phones, { phones = it }, stringResource(R.string.activities_print_phones))
+                MbButton(printName, {
+                    act {
+                        printPdf(context, printName, api.printActivity(a.id, invited, phones))
+                        printing = false
+                    }
+                }, Modifier.fillMaxWidth())
+            }
+        }
+    }
+    if (discarding) {
+        MbDialog(
+            title = stringResource(R.string.activities_discard),
+            body = stringResource(R.string.activities_discard_effect),
+            confirmLabel = stringResource(R.string.activities_discard),
+            onConfirm = { discarding = false; act { api.discard(a.id); onDiscarded() } },
+            onDismiss = { discarding = false },
+            destructive = true,
+        )
+    }
+}
+
+/** One family's line: who to call, what they said, and the office's record of it (FR-012). */
+@Composable
+private fun AnswerSheet(
+    api: ActivitiesApi,
+    detail: ActivityDetail,
+    student: ActivityStudent,
+    onClose: () -> Unit,
+    onDone: () -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val clientId = rememberSaveable(student.id) { UUID.randomUUID().toString() }
+    var agrees by rememberSaveable(student.id) { mutableStateOf<String?>(null) }
+    var guardian by rememberSaveable(student.id) { mutableStateOf(student.guardians.firstOrNull()?.id) }
+    var channel by rememberSaveable(student.id) { mutableStateOf("phone") }
+    var note by rememberSaveable(student.id) { mutableStateOf("") }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val other = stringResource(R.string.activities_error_check)
+    MbBottomSheet(onDismiss = onClose, title = student.name) {
+        // The sheet scrolls itself: a lazy list here has no height to measure and crashes.
+        Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            student.guardians.filter { it.phone != null }.forEach { g ->
+                MbButton(
+                    stringResource(R.string.activities_call, g.name),
+                    { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${g.phone}"))) },
+                    Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, icon = R.drawable.ic_phone,
+                )
+            }
+            answerChip(student.answer).let { MbStatusChip(it.kind, it.label) }
+            student.note?.let { said -> BasicText(said, style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg)) }
+            if (detail.canRecord) {
+                MbRadioGroup(
+                        listOf(MbOption("agree", stringResource(R.string.activities_answer_agree)), MbOption("decline", stringResource(R.string.activities_answer_decline))),
+                        agrees, { agrees = it }, stringResource(R.string.activities_col_answer),
+                    )
+                if (!student.adult && student.guardians.isNotEmpty()) {
+                    MbRadioGroup(student.guardians.map { MbOption(it.id, it.name) }, guardian, { guardian = it }, stringResource(R.string.activities_col_guardian))
+                }
+                MbRadioGroup(
+                        listOf(MbOption("phone", stringResource(R.string.activities_channel_phone)), MbOption("desk", stringResource(R.string.activities_channel_desk))),
+                        channel, { channel = it }, stringResource(R.string.activities_channel),
+                    )
+                MbTextArea(note, { note = it }, stringResource(R.string.activities_note), maxChars = 280, help = stringResource(R.string.activities_note_help))
+                failure?.let { text -> MbBanner(MbBannerKind.Error, text) }
+                MbButton(stringResource(R.string.activities_save), {
+                        saving = true; failure = null
+                        scope.launch {
+                            try {
+                                api.record(detail.summary.id, clientId, student.id, agrees == "agree", note, guardian.takeUnless { student.adult }, channel)
+                                onDone()
+                            } catch (c: CancellationException) {
+                                throw c
+                            } catch (e: ProblemException) {
+                                failure = e.problem.errors.values.firstOrNull() ?: e.problem.title.ifEmpty { other }
+                            } catch (e: Exception) {
+                                failure = other
+                            }
+                            saving = false
+                        }
+                    }, Modifier.fillMaxWidth(), enabled = agrees != null && !saving, loading = saving)
+            }
+        }
+    }
+}

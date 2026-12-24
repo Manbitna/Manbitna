@@ -1424,6 +1424,71 @@ pub const TOOLS: &[ToolDef] = &[
     ),
 
     // -------------------------------------------------------------------------
+    // School activities (047). Results never carry the families' notes (FR-014).
+    // -------------------------------------------------------------------------
+    read_tool!(
+        "activity_options_get",
+        "/activities/options",
+        [],
+        [],
+        "Get the classes, students and possible supervisors an activity can name."
+    ),
+    read_tool!(
+        "activity_list",
+        "/activities",
+        [],
+        ["view"],
+        "List school activities with invited, confirmed and supervisor counts. view: upcoming (default), drafts or past."
+    ),
+    read_tool!(
+        "activity_get",
+        "/activities/{activityId}",
+        ["activityId"],
+        [],
+        "Get an activity: details, invited students with each family's answer, and supervisors."
+    ),
+    write_tool!(
+        "activity_create",
+        Post,
+        "/activities",
+        [],
+        false,
+        "Prepare a new activity as a draft. Body: name, place, day, starts, ends, description, bring, consent_required, reply_by, group_ids, student_ids, supervisors [{person_id}]."
+    ),
+    write_tool!(
+        "activity_update",
+        Put,
+        "/activities/{activityId}",
+        ["activityId"],
+        false,
+        "Replace a draft activity's details, students and supervisors. Published activities are refused."
+    ),
+    write_tool!(
+        "activity_publish",
+        Post,
+        "/activities/{activityId}/publish",
+        ["activityId"],
+        false,
+        "Publish a draft activity. Nothing is sent to families."
+    ),
+    write_tool!(
+        "activity_discard",
+        HttpMethod::Delete,
+        "/activities/{activityId}",
+        ["activityId"],
+        true,
+        "Discard a draft activity."
+    ),
+    write_tool!(
+        "activity_record_answer",
+        Post,
+        "/activities/{activityId}/answers",
+        ["activityId"],
+        false,
+        "Record a family's answer taken by phone or at the desk. Body: client_id, student_id, answer (agree or decline), guardian_id, channel (phone or desk)."
+    ),
+
+    // -------------------------------------------------------------------------
     // Domain 9: Administration, Settings, Support Grants & Audit (FR-014)
     // -------------------------------------------------------------------------
     read_tool!(

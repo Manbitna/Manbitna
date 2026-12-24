@@ -1,0 +1,335 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 047 School activities
+  version: 0.1.0
+  description: |
+    Milestone 1: the direction prepares, publishes, records answers and prints. Conventions are those
+    of 001 (bearer token, `/m/{membershipId}`, RFC 9457 problems). Any role but the director and
+    administrators gets 403; a published activity's edit or discard is 409; refused input is 422
+    with one localised message per field. The operations of later milestones are added with them.
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+security:
+- bearerAuth: []
+tags:
+- name: activities
+paths:
+  /m/{membershipId}/activities:
+    parameters: [{$ref: '#/components/parameters/Membership'}]
+    get:
+      operationId: listActivities
+      tags: [activities]
+      summary: The list on the data view (046); view is upcoming (default), drafts or past
+      parameters:
+      - {name: view, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActivityPage'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createActivity
+      tags: [activities]
+      summary: Prepare a draft; repeating a client_id creates nothing twice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActivityInput'}
+      responses:
+        '201':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/options:
+    parameters: [{$ref: '#/components/parameters/Membership'}]
+    get:
+      operationId: getActivityOptions
+      tags: [activities]
+      summary: Classes, enrolled students and possible supervisors
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActivityOptions'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/print:
+    parameters: [{$ref: '#/components/parameters/Membership'}]
+    post:
+      operationId: printActivities
+      tags: [activities]
+      summary: Print the list (046)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ListPrint'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getActivity
+      tags: [activities]
+      summary: One activity with its students and supervisors
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      operationId: updateActivity
+      tags: [activities]
+      summary: Change a draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActivityInput'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: discardActivity
+      tags: [activities]
+      summary: Discard a draft
+      responses:
+        '204': {description: discarded}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/publish:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: publishActivity
+      tags: [activities]
+      summary: Publish a draft; nothing is sent
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/answers:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: recordActivityAnswer
+      tags: [activities]
+      summary: Record a family's answer taken by phone or at the desk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AnswerInput'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/print:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: printActivity
+      tags: [activities]
+      summary: Print the participants or the invited, never the notes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActivityPrint'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    Membership: {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+    Id: {name: activityId, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Problem:
+      description: problem
+      content:
+        application/problem+json:
+          schema: {type: object, additionalProperties: true}
+  schemas:
+    ActivitySummary:
+      type: object
+      required: [id, name, place, day, state, invited]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        place: {type: string}
+        day: {type: string, format: date}
+        state: {type: string, description: draft published cancelled or past}
+        invited: {type: integer}
+        agreed: {type: integer, description: absent when the families are not asked}
+        unanswered: {type: integer}
+    ViewCount:
+      type: object
+      required: [key, count]
+      properties:
+        key: {type: string}
+        count: {type: integer}
+    ActivityPage:
+      type: object
+      required: [items, views, total]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ActivitySummary'}}
+        views: {type: array, items: {$ref: '#/components/schemas/ViewCount'}}
+        total: {type: integer}
+    Activity:
+      type: object
+      required: [id, name, place, day, state, invited, starts, ends, consent_required, declined, students, supervisors, can_record]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        place: {type: string}
+        day: {type: string, format: date}
+        state: {type: string, description: draft published cancelled or past}
+        invited: {type: integer}
+        agreed: {type: integer, description: absent when the families are not asked}
+        unanswered: {type: integer}
+        starts: {type: string}
+        ends: {type: string}
+        description: {type: string}
+        bring: {type: string}
+        consent_required: {type: boolean}
+        reply_by: {type: string, format: date}
+        declined: {type: integer}
+        students: {type: array, items: {$ref: '#/components/schemas/ActivityStudent'}}
+        supervisors: {type: array, items: {$ref: '#/components/schemas/ActivitySupervisor'}}
+        can_record: {type: boolean}
+    ActivityGuardian:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        relationship: {type: string}
+        phone: {type: string, description: needs contact visibility}
+    ActivityStudent:
+      type: object
+      required: [student_id, name, group, answer, guardians, no_guardian, adult]
+      properties:
+        student_id: {type: string, format: uuid}
+        name: {type: string}
+        group: {type: string}
+        answer: {type: string, description: agree decline none or not_asked}
+        note: {type: string}
+        guardian: {type: string}
+        guardians: {type: array, items: {$ref: '#/components/schemas/ActivityGuardian'}}
+        no_guardian: {type: boolean}
+        adult: {type: boolean}
+        channel: {type: string, description: app phone or desk}
+        answered_at: {type: string}
+    ActivitySupervisor:
+      type: object
+      required: [id, person_id, name, kind, kind_label, reply, clashing_sessions, clash_labels]
+      properties:
+        id: {type: string, format: uuid}
+        person_id: {type: string, format: uuid}
+        name: {type: string}
+        kind: {type: string}
+        kind_label: {type: string}
+        reply: {type: string, description: accepted declined or none}
+        clashing_sessions: {type: array, items: {type: string, format: uuid}}
+        clash_labels: {type: array, items: {type: string}}
+    OptionGroup:
+      type: object
+      required: [id, label, students]
+      properties:
+        id: {type: string, format: uuid}
+        label: {type: string}
+        students: {type: integer}
+    OptionStudent:
+      type: object
+      required: [id, name, group]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        group: {type: string}
+    OptionSupervisor:
+      type: object
+      required: [person_id, name, kind, kind_label]
+      properties:
+        person_id: {type: string, format: uuid}
+        name: {type: string}
+        kind: {type: string}
+        kind_label: {type: string}
+    ActivityOptions:
+      type: object
+      required: [groups, students, supervisors]
+      properties:
+        groups: {type: array, items: {$ref: '#/components/schemas/OptionGroup'}}
+        students: {type: array, items: {$ref: '#/components/schemas/OptionStudent'}}
+        supervisors: {type: array, items: {$ref: '#/components/schemas/OptionSupervisor'}}
+    ChosenSupervisor:
+      type: object
+      required: [person_id]
+      properties:
+        person_id: {type: string, format: uuid}
+    ActivityInput:
+      type: object
+      required: [name, place, day, starts, ends, consent_required, group_ids, student_ids, supervisors]
+      properties:
+        client_id: {type: string, format: uuid}
+        name: {type: string, maxLength: 120}
+        place: {type: string, maxLength: 120}
+        day: {type: string}
+        starts: {type: string}
+        ends: {type: string}
+        description: {type: string, maxLength: 2000}
+        bring: {type: string, maxLength: 280}
+        consent_required: {type: boolean}
+        reply_by: {type: string}
+        group_ids: {type: array, items: {type: string, format: uuid}}
+        student_ids: {type: array, items: {type: string, format: uuid}}
+        supervisors: {type: array, items: {$ref: '#/components/schemas/ChosenSupervisor'}}
+    AnswerInput:
+      type: object
+      required: [client_id, student_id, answer, channel]
+      properties:
+        client_id: {type: string, format: uuid}
+        student_id: {type: string, format: uuid}
+        answer: {type: string, description: agree or decline}
+        note: {type: string, maxLength: 280}
+        guardian_id: {type: string, format: uuid}
+        channel: {type: string, description: phone or desk}
+    ActivityPrint:
+      type: object
+      properties:
+        scope: {type: string, description: participants or invited}
+        phones: {type: boolean}
+    ListPrint:
+      type: object
+      properties:
+        view: {type: string}
+        q: {type: string}
+        sort: {type: string}
+        filters: {type: object, additionalProperties: {type: string}}
+        ids: {type: array, items: {type: string, format: uuid}}
+        all: {type: boolean}

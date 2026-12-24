@@ -23,6 +23,7 @@ use crate::Config;
 use crate::http::{Problem, ProblemCode, Surface, translator_for};
 
 pub mod absences;
+pub mod activities;
 pub mod admin;
 pub mod attendance;
 pub mod auth;
@@ -58,6 +59,7 @@ pub mod behaviour;
 pub fn routes() -> Router<Config> {
     Router::new()
         .merge(auth::routes())
+        .merge(activities::routes())
         .merge(context::routes())
         .merge(lists::routes())
         .merge(family::routes())

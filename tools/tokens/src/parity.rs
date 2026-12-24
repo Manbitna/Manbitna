@@ -548,7 +548,7 @@ const PAGE_IDS: &[(&str, &str)] = &[
     ("NotificationCenter", "notification-center"), ("BehaviourNotes", "behaviour-notes"),
     ("MyBehaviourNotes", "my-behaviour-notes"), ("Week", "my-week"), ("Timetables", "timetable"),
     ("Calendar", "calendar"), ("Changes", "changes"), ("ExtraSessions", "extra-sessions"), ("CoverDesk", "cover"),
-    ("OfficeAbsences", "absences"), ("MyAbsences", "my-absences"), ("Today", "today"),
+    ("OfficeAbsences", "absences"), ("MyAbsences", "my-absences"), ("Today", "today"), ("Activities", "activities"),
     ("Outstanding", "late-registers"), ("AbsentPupils", "absent"), ("ReleaseQueue", "release"),
     ("Registers", "registers"), ("Scan", "scan"), ("AttendanceSettings", "attendance-settings"),
     ("Tuition", "tuition"), ("PeopleAdmin", "people"), ("Employees", "employees"), ("Settings", "settings"),
