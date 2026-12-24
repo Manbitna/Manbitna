@@ -13,6 +13,10 @@ const html = `<!doctype html><meta charset="utf-8">
   <script defer src="/js/htmx.min.js"></script><script defer src="/js/toast.js"></script>
   <p class="banner" data-kind="error">${marker}</p>
   <p class="banner" data-kind="error" hidden>${marker}</p>
+  <input aria-describedby="name_ar-error" value="">
+  <p class="fmsg" id="name_ar-error" data-kind="error">${marker}</p>
+  <input aria-describedby="${responseId}-reason-error" value="${marker}">
+  <p class="fmsg" id="${responseId}-reason-error" data-kind="error">${marker}</p>
   <button id="submit" hx-get="/save" hx-target="#result">Save</button>
   <button id="broken" hx-get="/htmx-failure">Read</button>
   <div id="result"></div><div id="mb-toasts"></div>`;
@@ -43,17 +47,21 @@ test('reports visible 2xx feedback and browser failures with private envelopes',
     },
     body: `<div class="banner" data-kind="error">${marker}</div>`,
   }));
-  await page.route(`${origin}/technical-failure?*`, (route) => route.abort());
+  await page.route(`${origin}/technical-failure/**`, (route) => route.abort());
   await page.route(`${origin}/htmx-failure`, (route) => route.abort());
   await page.route(`${origin}/`, (route) => route.fulfill({
     contentType: 'text/html', body: html, headers: { 'Content-Security-Policy': csp },
   }));
 
   await page.goto(`${origin}/`);
-  await expect.poll(() => events.length).toBe(1);
-  expect(events[0].tags).toMatchObject({ kind: 'visible_error', code: 'banner_error', request_id: documentId });
-  await page.click('#submit');
   await expect.poll(() => events.length).toBe(3);
+  expect(events[0].tags).toMatchObject({ kind: 'visible_error', code: 'banner_error', request_id: documentId });
+  expect(events.slice(1).map((e) => e.tags)).toEqual([
+    expect.objectContaining({ code: 'field_error', field: 'name_ar', filled: 'no' }),
+    expect.objectContaining({ code: 'field_error', field: '{id}-reason', filled: 'yes' }),
+  ]);
+  await page.click('#submit');
+  await expect.poll(() => events.length).toBe(5);
   expect(events.map((e) => e.tags)).toEqual(expect.arrayContaining([
     expect.objectContaining({ kind: 'visible_error', code: 'slot_clash', request_id: responseId }),
     expect.objectContaining({ kind: 'visible_error', code: 'banner_error', request_id: responseId, http_status: '200' }),
@@ -64,19 +72,19 @@ test('reports visible 2xx feedback and browser failures with private envelopes',
     const controller = new AbortController();
     controller.abort();
     await fetch('/canceled', { signal: controller.signal }).catch(() => {});
-    await fetch(`/technical-failure?${privateText}`).catch(() => {});
+    await fetch(`/technical-failure/${privateText}-42?${privateText}`).catch(() => {});
     setTimeout(() => { throw new Error(privateText); }, 0);
     setTimeout(() => { void Promise.reject(new Error(privateText)); }, 0);
   }, marker);
   await page.click('#broken');
-  await expect.poll(() => events.length).toBe(7);
+  await expect.poll(() => events.length).toBe(9);
   expect(events.map((e) => e.tags)).toEqual(expect.arrayContaining([
-    expect.objectContaining({ kind: 'network', code: 'request_failed', action: 'fetch' }),
-    expect.objectContaining({ kind: 'network', code: 'request_failed', action: 'htmx' }),
+    expect.objectContaining({ kind: 'network', action: 'fetch', method: 'GET', target: '/technical-failure/{id}', online: true, page: 'visible' }),
+    expect.objectContaining({ kind: 'network', action: 'htmx', method: 'get', target: '/htmx-failure' }),
     expect.objectContaining({ kind: 'javascript', code: 'uncaught_exception' }),
     expect.objectContaining({ kind: 'javascript', code: 'unhandled_rejection' }),
   ]));
-  for (const { tags } of events.slice(3)) expect(tags.request_id).toBeUndefined();
+  for (const { tags } of events.slice(5)) expect(tags.request_id).toBeUndefined();
 });
 
 test('the browser reporter bounds and drains offline events when the tab reconnects', async ({ page }) => {

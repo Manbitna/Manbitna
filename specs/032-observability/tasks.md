@@ -123,6 +123,7 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 - [X] T066 Wire shared error feedback, problem pages and error toasts to the browser reporter (FR-037, SC-011).
 - [X] T067 Declare the Sentry web project and deployment wiring, verify the configured base layout and CSP, and stage and check minified shared scripts in CI so pages meet the existing budget (FR-039).
 - [ ] T068 Document provider rollout and verify a real Sentry delivery after applying infrastructure and deploying the Worker (SC-011).
+- [X] T069 Add diagnostic context to browser reports: field name and empty flag, and method, path shape, online state and visibility on transport failures; cover it in the browser fixture test (FR-039).
 
 ## Dependencies
 

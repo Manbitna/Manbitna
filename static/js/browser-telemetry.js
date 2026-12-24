@@ -52,13 +52,34 @@
     }
   });
 
-  function report(kind, code, action, meta = {}, frame) {
+  // What a failed request was. The path keeps its shape only: non-word segments are replaced, the query dropped (FR-039).
+  function failure(url, method) {
+    const parts = url && new URL(url, location.href).pathname.split("/");
+    return {
+      target: parts?.map((p, i) => p && (/^(s|i|open|logos)$/.test(parts[i - 1]) || !/^[a-z-]+$/.test(p)) ? "{id}" : p).join("/"),
+      method,
+      online: navigator.onLine,
+      page: document.visibilityState,
+    };
+  }
+
+  // Which field a validation message belongs to, and whether it was left empty. Never its value.
+  function fieldContext(el) {
+    if (!el.matches(".fmsg[id]")) return {};
+    const c = document.querySelector(`[aria-describedby~="${el.id}"]`);
+    const field = el.id.replace(/[0-9a-f-]{36}/g, "{id}").replace(/-(error|msg)$/, "");
+    if (!c) return { field };
+    const filled = c.matches("fieldset") ? c.querySelector(":checked") : /box|radio/.test(c.type) ? c.checked : c.value;
+    return { field, filled: filled ? "yes" : "no" };
+  }
+
+  function report(kind, code, action, meta = {}, frame, context = {}) {
     if (seen.size >= limit) return;
     const rid = requestId(meta.requestId);
     const status = validStatus(meta.status) ? meta.status : undefined;
     const fingerprint = [kind, code, screen, action];
     if (frame) fingerprint.push(frame.filename, String(frame.lineno), String(frame.colno));
-    const key = JSON.stringify(rid && kind === "visible_error" ? [kind, code, rid] : [fingerprint, status]);
+    const key = JSON.stringify(rid && kind === "visible_error" ? [kind, code, rid, context.field] : [fingerprint, status, context.target]);
     if (seen.has(key)) return;
     seen.add(key);
     const id = crypto.randomUUID().replace(/-/g, "");
@@ -67,15 +88,15 @@
       release: release ? `manbitna-web@${release}` : undefined,
       timestamp: Date.now() / 1000, level: "error",
       message: code, fingerprint,
-      tags: { kind, code, screen, action, request_id: rid, http_status: status && String(status) },
+      tags: { kind, code, screen, action, request_id: rid, http_status: status && String(status), ...context },
     };
     if (frame) event.exception = { values: [{ type: code, stacktrace: { frames: [frame] } }] };
     pending.push([JSON.stringify({ event_id: id }), '{"type":"event"}', JSON.stringify(event)].join("\n"));
     flush();
   }
 
-  function visible(code, action, meta) {
-    report("visible_error", fixedCode.test(code) ? code : "feedback_error", action, meta);
+  function visible(code, action, meta, context) {
+    report("visible_error", fixedCode.test(code) ? code : "feedback_error", action, meta, 0, context);
   }
 
   function scriptFrame(event) {
@@ -116,13 +137,15 @@
       const signal = options?.signal ?? (input instanceof Request ? input.signal : undefined);
       if (error?.name === "TypeError" && !signal?.aborted && isAppRequest(input)) {
         networkErrors.add(error);
-        report("network", "request_failed", "fetch");
+        report("network", "request_failed", "fetch", {}, 0, failure(input.url ?? input, (options ?? input).method ?? "GET"));
       }
       throw error;
     });
   };
-  document.addEventListener("htmx:sendError", () => report("network", "request_failed", "htmx"));
-  document.addEventListener("htmx:timeout", () => report("network", "transport_timeout", "htmx"));
+  const htmxFailure = (code) => ({ detail }) =>
+    report("network", code, "htmx", {}, 0, failure(detail.requestConfig?.path, detail.requestConfig?.verb));
+  document.addEventListener("htmx:sendError", htmxFailure("request_failed"));
+  document.addEventListener("htmx:timeout", htmxFailure("transport_timeout"));
 
   // Explicit shared UI hooks supply a request ID for that exact response.
   window.mbReportFeedback = (code, action, meta) => {
@@ -145,7 +168,7 @@
       const code = el.dataset.reportProblem || (el.classList.contains("fmsg") ? "field_error" : "banner_error");
       if (reported.get(el) === code) continue;
       reported.set(el, code);
-      visible(code, el.matches(".empty[data-report-problem]") ? "page" : "banner", owners.get(el));
+      visible(code, el.matches(".empty[data-report-problem]") ? "page" : "banner", owners.get(el), fieldContext(el));
     }
   }
   scan(document.documentElement);
