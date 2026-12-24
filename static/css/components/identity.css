@@ -81,21 +81,3 @@
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
 
-.campus-name {
-  flex: 1 1 12rem;
-  min-inline-size: 0;
-  color: var(--mb-fg);
-  font-size: var(--mb-body-strong-size);
-  line-height: var(--mb-body-strong-line);
-  font-weight: var(--mb-body-strong-weight);
-  overflow-wrap: anywhere;
-}
-
-.campus[data-state="archived"] .campus-name {
-  color: var(--mb-fg2);
-  font-weight: 400;
-}
-
-.campus-badge {
-  color: var(--mb-fg2);
-}

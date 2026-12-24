@@ -171,31 +171,6 @@
   color: var(--mb-fg2);
 }
 
-/* A phone shows the paper preview without the paper margins. */
-.directory-paper {
-  inline-size: 100%;
-  max-inline-size: 210mm;
-  margin-inline: auto;
-  padding: clamp(1rem, 4vw, 15mm);
-  background: var(--mb-bg);
-  color: var(--mb-fg);
-  border: var(--mb-hair) solid var(--mb-line);
-  line-height: 1.5;
-}
-
-.directory-paper-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block-end: 1rem;
-  margin-block-end: 1rem;
-  border-block-end: 2px solid var(--mb-main);
-}
-
-.directory-paper .doc-table { font-size: 10.5pt; }
-.directory-paper .doc-foot { margin-block-start: 1.5rem; }
 
 @media screen and (width < 600px) {
   .doc {

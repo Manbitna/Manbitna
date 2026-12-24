@@ -14,14 +14,14 @@
   <h2 class="t-heading visually-hidden" id="facts-h">{{ title }}</h2>
   {{ content::details(facts) }}
 </section>
-<section aria-label="{{ tr.t("timetable-grid-label") }}">
-{% call wg::week_grid(grid) %}{% endcall %}
-</section>
 <section class="stack" aria-labelledby="roster-h" data-testid="teacher-roster">
   <h2 class="t-heading" id="roster-h">{{ tr.t("groups-roster-title") }}</h2>
   <p class="t-small" data-testid="roster-count">{{ count }}</p>
   <p class="t-small">{{ tr.t("groups-teacher-roster-help") }}</p>
   <p><a class="link" href="{{ roster_href }}" data-testid="group-progress-link">{{ tr.t("progress-roster") }}</a></p>
   {{ dv::data_view(list) }}
+</section>
+<section aria-label="{{ tr.t("timetable-grid-label") }}">
+{% call wg::week_grid(grid) %}{% endcall %}
 </section>
 {% endblock %}

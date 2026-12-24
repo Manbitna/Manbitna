@@ -51,8 +51,6 @@
 .bn-table .bn-chips { display: flex; flex-wrap: nowrap; gap: var(--mb-space-1); overflow: hidden; }
 .bn-table .chip { white-space: nowrap; }
 .bn-table tr[data-withdrawn] { color: var(--mb-fg2); }
-.bn-filters { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); }
-.bn-filters a[aria-current="true"] { background: var(--mb-main-tint); border-color: var(--mb-main); color: var(--mb-main-text); }
 
 /* Timeline of a note (versions and events) and the staff thread. */
 .bn-timeline { list-style: none; padding: 0; margin: 0; display: grid; }

@@ -47,9 +47,15 @@ async fn today(site: &AttendanceSite) -> NaiveDate {
 }
 
 /// Half past the hour the test started in, so the hourly reminder limit never straddles two clock hours.
+/// In the school's first hour of the day nothing of today is late yet, so the test takes the hour after.
 fn mid_hour_ms() -> u64 {
     static AT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-    *AT.get_or_init(|| (chrono::Utc::now().timestamp() as u64 / 3600 * 3600 + 1800) * 1000)
+    *AT.get_or_init(|| {
+        let hour = chrono::Utc::now().timestamp() as u64 / 3600;
+        // Algiers is one hour ahead of UTC all year.
+        let first_hour = (hour + 1) % 24 == 0;
+        ((hour + u64::from(first_hour)) * 3600 + 1800) * 1000
+    })
 }
 
 async fn late_session(site: &AttendanceSite, group: Uuid, day: NaiveDate, teacher: Uuid) -> Uuid {

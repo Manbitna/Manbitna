@@ -392,6 +392,55 @@ pub struct Fragment {
 mod tests {
     use super::*;
 
+    /// Templates that draw a table which is not a list: a form, a document, a week, or a few lines of the
+    /// one record a page is about.
+    const OTHER_TABLES: &[(&str, &str)] = &[
+        ("attendance/office/_affected_sessions.html", "the sessions of the teacher's own absence, on its page"),
+        ("attendance/office/call_sheet.html", "the guardians to call about one pupil"),
+        ("attendance/office/cover_options.html", "the choice of a substitute"),
+        ("attendance/office/pupil_attendance.html", "one pupil's record"),
+        ("attendance/office/register_office.html", "a register being filled"),
+        ("attendance/teacher/register.html", "a register being filled"),
+        ("behaviour/_macros.html", "one pupil's notes, on the pupil's page"),
+        ("components/content.html", "the plain table itself"),
+        ("components/data-view.html", "the data view"),
+        ("components/document.html", "a document"),
+        ("components/home.html", "blocks of a home page"),
+        ("components/week_grid.html", "a week"),
+        ("family/child.html", "the charges on a child's page"),
+        ("finance/generate.html", "the preview of a run"),
+        ("office/changes.html", "what to publish together"),
+        ("office/timetables.html", "a week"),
+        ("ops/usage.html", "the days of one school"),
+        ("progress/exercises.html", "a form"),
+        ("progress/report.html", "a document"),
+        ("schedule/subject_week.html", "a week"),
+        ("students/_import_rows.html", "the decisions of an import, with their forms"),
+    ];
+
+    /// SC-001: a list uses the data view. A new table outside it needs a line above, with its reason.
+    #[test]
+    fn no_template_draws_a_list_of_its_own() {
+        fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() { walk(&path, out) } else { out.push(path) }
+            }
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("templates");
+        let mut files = Vec::new();
+        walk(&root, &mut files);
+        let mut found: Vec<String> = files
+            .iter()
+            .filter(|f| std::fs::read_to_string(f).is_ok_and(|s| s.contains("<table") || s.contains("::table(")))
+            .map(|f| f.strip_prefix(&root).unwrap().to_string_lossy().into_owned())
+            .filter(|f| !["design/", "email/", "print/"].iter().any(|d| f.starts_with(d)))
+            .collect();
+        found.sort();
+        let known: Vec<&str> = OTHER_TABLES.iter().map(|t| t.0).collect();
+        assert_eq!(found, known, "a list uses components/data-view.html");
+    }
+
     const DEF: ListDef<'static> = ListDef {
         views: &["enrolled", "archived"],
         filters: &["group", "guardian"],

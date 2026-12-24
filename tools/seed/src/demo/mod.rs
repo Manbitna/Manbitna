@@ -56,9 +56,11 @@ pub mod presence;
 pub mod session_cancel;
 // 040 behaviour notes
 pub mod behaviour;
+// 046 data views
+pub mod data_views;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 24;
+pub const VERSION: i32 = 25;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -570,6 +572,8 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     session_cancel::write(tx, r).await?;
     // 040 behaviour notes
     behaviour::write(tx, r).await?;
+    // 046 data views
+    data_views::write(tx, r).await?;
     tx.execute(
         "INSERT INTO notification_center_entries
           (school_id, recipient_membership_id, event_kind, occurrence_id, target_id, occurred_at)

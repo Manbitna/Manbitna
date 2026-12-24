@@ -262,9 +262,10 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     };
     let (confirmed_id, pending_id) = (confirmed.id, pending.id);
     d.absences = vec![confirmed, pending];
-    // 046: two of the following week, so the «reported» and «confirmed» views hold a row on any day.
+    // 046: three of the following week, so the «reported» and «confirmed» views, and the teacher
+    // persona's own coming absences, hold a row on any day.
     let next = ANCHOR + Duration::days(8);
-    for (k, confirmed) in [(1, None), (2, Some((administrator, ts(ANCHOR + Duration::days(2), "09:00:00"))))] {
+    for (k, confirmed) in [(0, None), (1, None), (2, Some((administrator, ts(ANCHOR + Duration::days(2), "09:00:00"))))] {
         d.absences.push(Absence {
             id: ids.id(),
             staff: r.staff[TEACHER_1 + k].id,

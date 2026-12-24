@@ -208,36 +208,6 @@ struct AdminTests {
 
     // MARK: Audit
 
-    @Test func theNextPageIsAddedAfterTheFirstAndTheFiltersAreSentAsEntered() async {
-        let service = Service()
-        func event(_ action: String) -> Admin.AuditEvent {
-            Admin.AuditEvent(occurredAt: Date(), actorKind: "user", actorName: "A", action: action, reason: nil)
-        }
-        service.auditPages = [
-            nil: Admin.AuditPage(items: [event("grant.created")], nextCursor: "c2"),
-            "c2": Admin.AuditPage(items: [event("membership.ended")], nextCursor: nil),
-        ]
-        let model = AuditModel(service: service)
-        model.action = " grant.created "
-        model.from = LocalDate(year: 2026, month: 12, day: 1)
-        await model.load()
-        await model.loadMore()
-        #expect(model.items.map(\.action) == ["grant.created", "membership.ended"])
-        #expect(model.nextCursor == nil)
-        #expect(service.auditCalls.first?.action == "grant.created")
-        #expect(service.auditCalls.first?.from == "2026-12-01")
-        #expect(service.auditCalls.last?.cursor == "c2")
-    }
-
-    @Test func aPeriodThatEndsBeforeItBeginsIsFlagged() {
-        let model = AuditModel(service: Service())
-        model.from = LocalDate(year: 2026, month: 12, day: 5)
-        model.to = LocalDate(year: 2026, month: 12, day: 4)
-        #expect(model.periodIsBackwards)
-        model.to = LocalDate(year: 2026, month: 12, day: 5)
-        #expect(!model.periodIsBackwards)
-    }
-
     @Test func anAuditActionLabelIsLookedUpByItsFluentId() {
         #expect(AdminWords.auditActionKey("membership.ended") == "audit-action-membership-ended")
         #expect(AdminWords.auditActionKey("grant_created") == "audit-action-grant-created")

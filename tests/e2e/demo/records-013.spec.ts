@@ -99,14 +99,16 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await paired(page);
   await shot('in-progress');
 
-  const date = new Date();
-  date.setDate(date.getDate() - 7);
-  const from = date.toISOString().slice(0, 10);
-  await page.goto(`${base}/director/office/sessions?from=${from}`);
-  const sessions = await page.getByTestId('session-row').evaluateAll(rows => rows.map(row => ({
-    id: row.getAttribute('data-session')!,
-    date: row.closest('[data-date]')?.getAttribute('data-date') ?? '',
-  })));
+  // One day at a time, so each session comes with its date.
+  const sessions: { id: string; date: string }[] = [];
+  for (let back = 7; back >= 0; back--) {
+    const day = new Date();
+    day.setDate(day.getDate() - back);
+    const date = day.toISOString().slice(0, 10);
+    await page.goto(`${base}/director/office/sessions?from=${date}&from_to=${date}`);
+    const ids = await page.getByTestId('session-row').evaluateAll(rows => rows.map(row => row.querySelector<HTMLInputElement>('input[name="id"]')!.value));
+    sessions.push(...ids.map(id => ({ id, date })));
+  }
   let sent = '';
   let sentDate = '';
   const submitted: string[] = [];

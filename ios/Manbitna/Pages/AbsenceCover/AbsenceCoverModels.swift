@@ -174,11 +174,6 @@ final class AbsencesModel {
     }
 
     @discardableResult
-    func loadList(staffId: String? = nil) async -> Bool {
-        await run { () async throws(APIError) in items = try await service.list(staffId: staffId) }
-    }
-
-    @discardableResult
     func loadDetail(_ id: String) async -> Bool {
         await run { () async throws(APIError) in detail = try await service.detail(id: id) }
     }
@@ -256,15 +251,14 @@ final class AbsenceStaffPickerModel {
     }
 }
 
-// MARK: - Cover options and history
+// MARK: - Cover options
 
-/// The cover choices of one session and its decision history (004 US2).
+/// The cover choices of one session (004 US2).
 @Observable @MainActor
 final class CoverOptionsModel {
     private(set) var loading = false
     private(set) var loaded = false
     private(set) var options: CoverOptionsData?
-    private(set) var history: [CoverDecisionRecord] = []
     private(set) var latestDecision: CoverDecisionRecord?
     /// The decision in force that this person has seen: sent as `expected_decision_id`.
     private(set) var expectedDecisionId: String?
@@ -297,11 +291,6 @@ final class CoverOptionsModel {
     @discardableResult
     func loadOptions(sessionId: String) async -> Bool {
         await run { () async throws(APIError) in options = try await service.options(sessionId: sessionId) }
-    }
-
-    @discardableResult
-    func loadHistory(sessionId: String) async -> Bool {
-        await run { () async throws(APIError) in history = try await service.history(sessionId: sessionId) }
     }
 
     @discardableResult

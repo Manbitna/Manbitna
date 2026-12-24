@@ -217,10 +217,6 @@ struct ListPage {
     list: DataView,
 }
 
-fn uuid_param(query: &HashMap<String, String>, key: &str) -> Option<Uuid> {
-    query.get(key).and_then(|v| Uuid::parse_str(v.trim()).ok())
-}
-
 const SORTS: [&str; 3] = ["time", "group", "teacher"];
 const DEF: ListDef<'static> = ListDef {
     views: &["all", "noteacher", "cancelled"],

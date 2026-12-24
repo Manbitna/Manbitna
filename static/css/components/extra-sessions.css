@@ -91,11 +91,6 @@ table-layout: fixed;
 .xs-table th:first-child {
 inline-size: 12.5rem;
 }
-.xs-table td.xs-when,
-.xs-table td.xs-when .cell-sub {
-overflow: visible;
-text-overflow: clip;
-}
 .xs-table th:last-child {
 inline-size: 10rem;
 }
@@ -104,17 +99,5 @@ inline-size: 10rem;
 display: block;
 overflow: hidden;
 text-overflow: ellipsis;
-}
-.xs-type {
-display: flex;
-flex-wrap: wrap;
-gap: var(--mb-space-3);
-align-items: flex-end;
-}
-.xs-type-rename {
-display: flex;
-flex-wrap: wrap;
-gap: var(--mb-space-2);
-align-items: flex-end;
 }
 /* end 039 exceptional session (web) */

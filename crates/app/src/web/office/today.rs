@@ -49,7 +49,6 @@ struct TodayPage {
     shell: Shell,
     title: String,
     actions: Vec<HeaderAction>,
-    back_href: String,
     recent_href: String,
     ops_tabs: Vec<Tab>,
     date_label: String,
@@ -177,7 +176,6 @@ async fn today_page(
             .into_iter()
             .chain([HeaderAction { icon: "search".into(), label: tr.t("today-search-other-day"), href: format!("{root}/office/sessions") }])
             .collect(),
-        back_href: String::new(),
         ops_tabs: super::daily_ops_tabs(actor, tr, "today"),
         date_label: fmt.date(date),
         banner,

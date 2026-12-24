@@ -19,8 +19,6 @@ class CoverOptionsViewModel(private val api: AttendanceApi) {
         private set
     var options by mutableStateOf<CoverOptionsDto?>(null)
         private set
-    var history by mutableStateOf<List<CoverDecisionDto>>(emptyList())
-        private set
     var latestDecision by mutableStateOf<CoverDecisionDto?>(null)
         private set
     var conflictDetected by mutableStateOf(false)
@@ -32,10 +30,6 @@ class CoverOptionsViewModel(private val api: AttendanceApi) {
 
     suspend fun loadOptions(sessionId: String): Boolean = runCatchingProblem {
         options = api.getCoverOptions(sessionId)
-    }
-
-    suspend fun loadHistory(sessionId: String): Boolean = runCatchingProblem {
-        history = api.getCoverHistory(sessionId)
     }
 
     suspend fun decide(sessionId: String, request: CoverDecisionRequestDto, selectedCandidate: CandidateDto? = null): Boolean {
