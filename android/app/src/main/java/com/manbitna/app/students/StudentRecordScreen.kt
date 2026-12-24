@@ -3,6 +3,20 @@ package com.manbitna.app.students
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.components.mbCard
 import com.manbitna.app.ui.components.MbAvatar
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.LocalMbDigits
+import java.time.LocalDate
+import java.time.Period
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.text.BasicText
@@ -36,8 +50,6 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbDetailRow
-import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbListRow
@@ -190,7 +202,7 @@ fun StudentRecordScreen(
         if (current != null) {
             presenceBanner?.invoke()
             when (selectedTab) {
-                "overview" -> OverviewTab(current)
+                "overview" -> OverviewTab(current, onCall = { callTarget = it }, onOpenGuardian = onOpenGuardian)
                 "guardians" -> GuardiansTab(
                     detail = current,
                     onCall = { callTarget = it },
@@ -292,20 +304,80 @@ fun StudentRecordScreen(
     }
 }
 
+/** What the header does not already say, side by side, then who to ring first (048 FR-017, FR-018). */
 @Composable
-private fun OverviewTab(detail: StudentDetail) {
+private fun OverviewTab(detail: StudentDetail, onCall: (GuardianLinkView) -> Unit, onOpenGuardian: ((String) -> Unit)?) {
     val space = LocalMbSpacing.current
-    val rows = buildList {
-        add(MbDetailRow(stringResource(R.string.students_detail_school_number), detail.schoolNumber, ltrValue = true))
-        detail.nameAr?.let { add(MbDetailRow(stringResource(R.string.students_detail_name), it)) }
-        detail.nameLatin?.let { add(MbDetailRow(stringResource(R.string.students_detail_latin), it, ltrValue = true)) }
-        detail.sex?.let { add(MbDetailRow(stringResource(R.string.students_detail_sex), stringResource(StudentLabels.sex(it)))) }
-        detail.dateOfBirth?.let { add(MbDetailRow(stringResource(R.string.students_detail_dob), it, ltrValue = true)) }
-        val statusText = stringResource(StudentLabels.status(detail.status, detail.sex))
-        val since = detail.statusSince?.let { " · " + stringResource(R.string.students_status_since, it) }.orEmpty()
-        add(MbDetailRow(stringResource(R.string.students_detail_status), statusText + since))
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val digits = LocalMbDigits.current
+    val facts = buildList {
+        detail.dateOfBirth?.let { dob ->
+            add(stringResource(R.string.students_detail_dob) to "\u2066$dob\u2069")
+            val age = runCatching { Period.between(LocalDate.parse(dob), LocalDate.now()).years }.getOrNull()
+            if (age != null && age >= 0) {
+                add(stringResource(R.string.students_detail_age) to pluralStringResource(R.plurals.students_detail_age_years, age, age, digits.format(age.toString())))
+            }
+        }
+        detail.sex?.let { add(stringResource(R.string.students_detail_sex) to stringResource(StudentLabels.sex(it))) }
+        detail.statusSince?.let {
+            val status = stringResource(StudentLabels.status(detail.status, detail.sex))
+            add(stringResource(R.string.students_detail_since, status) to "\u2066$it\u2069")
+        }
     }
-    MbDetails(rows = rows, modifier = Modifier.padding(space.s4))
+    val latin = detail.nameLatin?.let { stringResource(R.string.students_detail_latin) to "\u2066$it\u2069" }
+
+    @Composable
+    fun Fact(fact: Pair<String, String>, modifier: Modifier) {
+        Column(modifier) {
+            BasicText(fact.first, style = type.small.copy(color = colors.fg2))
+            BasicText(fact.second, style = type.bodyStrong.copy(color = colors.fg))
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        if (facts.isNotEmpty() || latin != null) {
+            Column(Modifier.fillMaxWidth().mbCard().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                facts.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(space.s3)) {
+                        pair.forEach { Fact(it, Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                latin?.let { Fact(it, Modifier.fillMaxWidth()) }
+            }
+        }
+        val first = detail.guardians.firstOrNull() ?: return@Column
+        val canDial = detail.permissions.canCall && first.contact?.phoneE164 != null
+        val open: (() -> Unit)? = when {
+            onOpenGuardian != null -> ({ onOpenGuardian(first.guardianId) })
+            canDial -> ({ onCall(first) })
+            else -> null
+        }
+        val secondary = buildList {
+            add(stringResource(StudentLabels.relationship(first.relationship, detail.sex)))
+            if (first.verification?.verified == true) add(stringResource(R.string.verified_chip_verified))
+        }.joinToString(" · ")
+        MbSectionHeader(stringResource(R.string.guardians_first))
+        Row(
+            Modifier.fillMaxWidth().mbCard().then(if (open != null) Modifier.clickable(onClick = open) else Modifier).padding(space.s3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            MbAvatar(first.displayName, size = space.touchTarget)
+            Column(Modifier.weight(1f)) {
+                BasicText(first.displayName, style = type.bodyStrong.copy(color = colors.fg))
+                BasicText(secondary, style = type.small.copy(color = colors.fg2))
+            }
+            if (canDial) {
+                Box(Modifier.clip(CircleShape).background(colors.mainTint)) {
+                    MbIconButton(R.drawable.ic_phone, stringResource(R.string.call_action_aria, first.displayName), { onCall(first) })
+                }
+            } else if (open != null) {
+                Icon(painterResource(R.drawable.ic_chevron_right), null, tint = colors.fg2, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
 }
 
 @Composable

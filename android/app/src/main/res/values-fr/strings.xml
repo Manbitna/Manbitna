@@ -589,6 +589,13 @@
     <string name="students_detail_latin">Nom en lettres latines</string>
     <string name="students_detail_sex">Sexe</string>
     <string name="students_detail_dob">Date de naissance</string>
+    <string name="students_detail_age">Âge</string>
+    <plurals name="students_detail_age_years">
+        <item quantity="one">%2$s an</item>
+        <item quantity="other">%2$s ans</item>
+    </plurals>
+    <string name="students_detail_since">%1$s depuis le</string>
+    <string name="guardians_first">Premier responsable</string>
     <string name="students_detail_status">Statut</string>
     <string name="students_detail_account">Compte de connexion</string>
     <string name="students_account_none">Aucun compte</string>

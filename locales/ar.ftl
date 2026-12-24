@@ -761,6 +761,18 @@ students-detail-name = الاسم
 students-detail-latin = الاسم بالحروف اللاتينية
 students-detail-sex = الجنس
 students-detail-dob = تاريخ الميلاد
+students-detail-age = العمر
+students-detail-age-years =
+    { $count ->
+        [zero] { $years } سنة
+        [one] سنة واحدة
+        [two] سنتان
+        [few] { $years } سنوات
+        [many] { $years } سنة
+       *[other] { $years } سنة
+    }
+students-detail-since = { $status } منذ
+guardians-first = وليّ الأمر الأول
 students-detail-status = الحالة
 students-detail-account = حساب الدخول
 students-account-none = لا يوجد حساب

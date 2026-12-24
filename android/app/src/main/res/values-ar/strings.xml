@@ -619,6 +619,17 @@
     <string name="students_detail_latin">الاسم بالحروف اللاتينية</string>
     <string name="students_detail_sex">الجنس</string>
     <string name="students_detail_dob">تاريخ الميلاد</string>
+    <string name="students_detail_age">العمر</string>
+    <plurals name="students_detail_age_years">
+        <item quantity="zero">%2$s سنة</item>
+        <item quantity="one">سنة واحدة</item>
+        <item quantity="two">سنتان</item>
+        <item quantity="few">%2$s سنوات</item>
+        <item quantity="many">%2$s سنة</item>
+        <item quantity="other">%2$s سنة</item>
+    </plurals>
+    <string name="students_detail_since">%1$s منذ</string>
+    <string name="guardians_first">وليّ الأمر الأول</string>
     <string name="students_detail_status">الحالة</string>
     <string name="students_detail_account">حساب الدخول</string>
     <string name="students_account_none">لا يوجد حساب</string>

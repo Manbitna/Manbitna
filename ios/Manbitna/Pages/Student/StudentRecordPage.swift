@@ -228,26 +228,92 @@ struct StudentRecordPage: View {
 
     // MARK: Overview
 
+    /// What the header does not already say, side by side, then who to ring first (048 FR-017, FR-018).
     private func overview(_ current: StudentSchemas.StudentDetail) -> some View {
-        var rows = [MbDetailRow(label: l10n.t("students-detail-school-number"), value: current.schoolNumber, ltrValue: true)]
-        if let name = current.summary.nameAr { rows.append(MbDetailRow(label: l10n.t("students-detail-name"), value: name)) }
-        if let latin = current.summary.nameLatin {
-            rows.append(MbDetailRow(label: l10n.t("students-detail-latin"), value: latin, ltrValue: true))
-        }
-        if let sex = current.sex {
-            rows.append(MbDetailRow(label: l10n.t("students-detail-sex"), value: StudentLabels.sex(sex, l10n)))
-        }
+        var facts: [(String, String)] = []
         if let dob = current.summary.dateOfBirth {
-            rows.append(MbDetailRow(label: l10n.t("students-detail-dob"), value: format.date(dob)))
+            facts.append((l10n.t("students-detail-dob"), format.date(dob)))
+            if let age = age(dob) {
+                facts.append((l10n.t("students-detail-age"), l10n.t("students-detail-age-years", age, digits.format(age))))
+            }
         }
-        let since = current.value2.statusSince.map { " · " + l10n.t("students-status-since", format.date($0)) } ?? ""
-        rows.append(MbDetailRow(
-            label: l10n.t("students-detail-status"), value: StudentLabels.status(current.status, sex: current.sex, l10n) + since
-        ))
-        return VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-            MbDetails(rows: rows)
+        if let sex = current.sex { facts.append((l10n.t("students-detail-sex"), StudentLabels.sex(sex, l10n))) }
+        if let since = current.value2.statusSince {
+            let status = StudentLabels.status(current.status, sex: current.sex, l10n)
+            facts.append((l10n.t("students-detail-since", status), format.date(since)))
+        }
+        let latin = current.summary.nameLatin
+        return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            if !facts.isEmpty || latin != nil {
+                VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                    Grid(alignment: .topLeading, horizontalSpacing: Tokens.Space.s3, verticalSpacing: Tokens.Space.s3) {
+                        ForEach(Array(stride(from: 0, to: facts.count, by: 2)), id: \.self) { i in
+                            GridRow {
+                                fact(facts[i].0, facts[i].1)
+                                if i + 1 < facts.count { fact(facts[i + 1].0, facts[i + 1].1) }
+                            }
+                        }
+                    }
+                    if let latin { fact(l10n.t("students-detail-latin"), "\u{2066}\(latin)\u{2069}") }
+                }
+                .padding(Tokens.Space.s4)
+                .mbCard()
+            }
+            if let first = current.guardians.first { firstGuardian(current, first) }
         }
         .padding(Tokens.Space.s4)
+    }
+
+    private func fact(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: label).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            Text(verbatim: value).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func age(_ iso: String) -> Int? {
+        let parts = iso.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        let calendar = Calendar(identifier: .gregorian)
+        guard let born = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
+              let years = calendar.dateComponents([.year], from: born, to: Date()).year, years >= 0 else { return nil }
+        return years
+    }
+
+    @ViewBuilder private func firstGuardian(_ current: StudentSchemas.StudentDetail, _ link: StudentSchemas.GuardianLinkView) -> some View {
+        let canDial = current.permissions.canCall && link.contact?.phoneE164 != nil
+        let open: (() -> Void)? = page.access.office
+            ? { page.open(.GuardianRecord, id: link.guardianId) } : (canDial ? { callTarget = link } : nil)
+        let secondary = [
+            StudentLabels.relationship(link.relationship, sex: current.sex, l10n),
+            link.verification?.verified == true ? l10n.t("verified-chip-verified") : nil,
+        ].compactMap { $0 }
+        MbSectionHeader(text: l10n.t("guardians-first"))
+        HStack(spacing: Tokens.Space.s2) {
+            Button { open?() } label: {
+                HStack(spacing: Tokens.Space.s3) {
+                    MbAvatar(name: link.displayName, size: Tokens.Size.touchTarget)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: link.displayName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                        Text(verbatim: secondary.joined(separator: " · ")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    if !canDial && open != nil { MbIconImage(name: "chevron-right", size: Tokens.Size.iconSm, color: theme.colors.fg2) }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(open == nil)
+            if canDial {
+                MbIconButton(icon: "phone", label: l10n.t("call-action-aria", link.displayName)) { callTarget = link }
+                    .background(theme.colors.mainTint, in: Circle())
+            }
+        }
+        .padding(Tokens.Space.s3)
+        .mbCard()
     }
 
     // MARK: Guardians

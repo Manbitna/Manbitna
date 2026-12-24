@@ -52,3 +52,13 @@ Mockups only. Fictional data. Screens are in `index.html`.
 - Amends 002 (pupil record), 003 (staff record and availability) and 017 (app parity).
 - Accessibility: the grid needs a non-drag path (question 6).
 - No new data, so no demo seed, mailbox or MCP change.
+
+## Overview, progress and family tabs (`overview-progress.html`)
+
+Decided by the founder:
+
+- Family tab: one card per guardian, call and ask-to-come as buttons, the rest behind ⋮.
+- Progress: variant A, one green header with the pupil and the three results, tabs below.
+- The month goes in the top bar, above everything it changes (rejected: beside the name, between name
+  and results).
+- Overview: facts in a two-column card with age, then the first guardian.

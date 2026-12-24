@@ -591,6 +591,13 @@
     <string name="students_detail_latin">Name in Latin letters</string>
     <string name="students_detail_sex">Sex</string>
     <string name="students_detail_dob">Date of birth</string>
+    <string name="students_detail_age">Age</string>
+    <plurals name="students_detail_age_years">
+        <item quantity="one">%2$s year</item>
+        <item quantity="other">%2$s years</item>
+    </plurals>
+    <string name="students_detail_since">%1$s since</string>
+    <string name="guardians_first">First guardian</string>
     <string name="students_detail_status">Status</string>
     <string name="students_detail_account">Sign-in account</string>
     <string name="students_account_none">No account</string>

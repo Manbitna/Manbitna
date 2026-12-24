@@ -725,6 +725,14 @@ students-detail-name = Name
 students-detail-latin = Name in Latin letters
 students-detail-sex = Sex
 students-detail-dob = Date of birth
+students-detail-age = Age
+students-detail-age-years =
+    { $count ->
+        [one] { $years } year
+       *[other] { $years } years
+    }
+students-detail-since = { $status } since
+guardians-first = First guardian
 students-detail-status = Status
 students-detail-account = Sign-in account
 students-account-none = No account

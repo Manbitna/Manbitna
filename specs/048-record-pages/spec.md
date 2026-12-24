@@ -101,6 +101,11 @@ A pupil or teacher record opens on a green header holding the photo, the name, t
 
 - **FR-016** On the pupil's family tab each guardian MUST be one card: the name and link facts (opening the guardian's record for office viewers, calling otherwise), then calling and asking the guardian to come (038 FR-022) as two labelled buttons. Changing the call order, the link and ending it MUST sit in the card's overflow menu. Who may do each is unchanged.
 
+**Overview tab (apps)**
+
+- **FR-017** The pupil's overview tab MUST NOT repeat what the header shows (name, school number, status). It MUST show date of birth, age, sex, the Latin name and the date the current status started, side by side in one card, leaving out what is unknown.
+- **FR-018** Under that card the tab MUST show the first guardian in call order, with a call button for viewers who may call. Tapping the rest of the row opens the guardian's record for office viewers and calls otherwise, as on the family tab.
+
 **Web layout**
 
 - **FR-014** The web teacher page MUST show title, type, phone, start date and groups in its header, edit and timetable as header buttons, and the week across the full page width.
