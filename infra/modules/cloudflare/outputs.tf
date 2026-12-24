@@ -35,8 +35,9 @@ output "deploy" {
       migration_tag = "v1-school-live"
       enabled       = var.conversations_live_enabled
     }
-    observability = var.observability
-    log_level     = var.log_level
+    observability     = var.observability
+    otlp_destinations = var.otlp_destinations
+    log_level         = var.log_level
   }
 }
 

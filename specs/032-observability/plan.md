@@ -142,3 +142,20 @@ compressed limit when served with unminified shared scripts. Pin the esbuild CLI
 deploy-time minification of the reporter, shared UI and shared forms scripts. The
 development files stay readable. CI runs the existing budget against the same staged
 assets used for deployment. No browser dependency or service is added.
+
+## Refused requests (FR-040)
+
+One middleware inside `secure` covers web pages, the API and every form, so no handler changes. It copies
+the body of an unsafe request only when its declared size is within axum's 2 MiB default, hands the handler
+the same bytes, and builds the entry only when the answer is 422. Error messages are read from the rendered
+page (`data-kind="error"`), which covers each form's own error type at once.
+
+**Constitution check.** Allowed by the Observability exception of 1.13.0, decided by the founder on
+2026-12-24. The entry holds personal data of minors and guardians and stays in Cloudflare Workers Logs
+under that service's retention.
+
+## Grafana export (FR-041)
+
+Cloudflare's own OTLP export: no SDK, no CPU cost in the request. `terraform_data` creates the two
+destinations through the API (no provider resource in 5.27), production only; the renderer merges their
+names into `observability`. Cloudflare offers no filter, so the export is whole, as FR-041 says.

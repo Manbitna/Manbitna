@@ -10,6 +10,7 @@ use access_tests::seed::{self, ids};
 use access_tests::{TestDb, new_id};
 use app::auth::Token;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use app::obs::{Environment, Level, Logger, MemorySink};
 use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
 use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
 use app::{Config, router};
@@ -361,6 +362,42 @@ async fn a_shared_number_shows_the_banner_and_saves_only_after_the_confirmation(
     fields.push(("confirm_phone", "1"));
     let second = site.form(SIDR_DIRECTOR, &director, &fields).await;
     assert_eq!(second.status, StatusCode::SEE_OTHER, "{}", second.body);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_enrolment_leaves_what_was_sent_and_shown_in_the_log() {
+    let Some(mut site) = site().await else { return };
+    let sink = MemorySink::new();
+    site.app = site.app.layer(axum::Extension(Logger::new(Arc::new(sink.clone()), Level::Info, Environment::Dev, "abc1234")));
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let invalid = || sink.lines().into_iter().map(|l| serde_json::from_str::<Value>(&l).unwrap()).filter(|l| l["ev"] == "invalid").collect::<Vec<_>>();
+
+    // Web: a future date of birth.
+    let web = site.form(SIDR_DIRECTOR, &director, &child("طالب من المستقبل", "2999-01-01", "وليّ")).await;
+    assert_eq!(web.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let lines = invalid();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let entry = &lines[0];
+    assert_eq!(entry["route"], "/s/{slug}/{role}/students");
+    assert_eq!(entry["school"], ids::SIDR.to_string());
+    assert_eq!(entry["membership"], ids::MEMBERSHIP_SIDR_DIRECTOR.to_string());
+    assert_eq!(entry["role"], "director");
+    assert_eq!(entry["body"]["name_ar"], "طالب من المستقبل");
+    assert_eq!(entry["body"]["date_of_birth"], "2999-01-01");
+    let answer = entry["answer"].to_string();
+    assert!(answer.contains("يجب أن يكون تاريخ الميلاد بين عام 1930 واليوم") && answer.contains("date_of_birth"), "{answer}");
+
+    // API: an empty body gets a problem document, logged as it was sent back.
+    let api = site.api(Method::POST, &format!("/api/v1/m/{}/students", ids::MEMBERSHIP_SIDR_DIRECTOR), &token, Some(json!({}))).await;
+    assert_eq!(api.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", api.body);
+    let lines = invalid();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[1]["answer"], api.json());
+
+    // Neither credential that signed these requests is written.
+    let all = sink.lines().join("\n");
+    assert!(!all.contains(&token) && !all.contains(director.split_once('=').unwrap().1));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

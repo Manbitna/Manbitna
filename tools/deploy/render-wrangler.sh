@@ -139,7 +139,7 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" --arg revision "$revisio
           simple: { limit: $d.code_limiter.limit, period: $d.code_limiter.period }
         }
       ],
-      observability: ($d.observability // {
+      observability: (($d.observability // {
         logs: {
           enabled: true,
           invocation_logs: true
@@ -147,6 +147,6 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" --arg revision "$revisio
         traces: {
           enabled: true
         }
-      })
+      }) * ($d.otlp_destinations // {}))
     }
 ' <<<"$outputs"

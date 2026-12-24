@@ -287,6 +287,7 @@ impl Auth {
                 // The school comes from the request context alone (032 FR-002).
                 if let Some(facts) = &self.facts {
                     facts.set_school(request.actor.school_id);
+                    facts.set_actor(request.actor.person_id, request.actor.membership_id, request.actor.role.as_str());
                 }
                 Ok(request)
             }
