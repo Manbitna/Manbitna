@@ -31,10 +31,6 @@ struct SubjectWeekView: View {
         let days = model.days
         let title = model.heading.map { l10n.t(model.subject.kind.titleKey, $0.name) } ?? l10n.t("subject-timetable-action")
         SchedPage {
-            // The office's bar names its service, so the week names itself in the page; elsewhere the bar does.
-            if model.office {
-                SchedHeading(text: title).accessibilityIdentifier("subject.week.title")
-            }
             if let draft = model.draft {
                 Text(verbatim: l10n.t("subject-week-draft") + " · " + draft.label)
                     .mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
@@ -56,7 +52,7 @@ struct SubjectWeekView: View {
                 MbListRow(primary: link.1) { onOpenSubject(link.0) }
             }
         }
-        .schedTitle(model.office ? nil : title)
+        .mbPageTitle(title)
         .toolbar {
             if let onAddExtra {
                 ToolbarItem(placement: .topBarTrailing) {

@@ -66,12 +66,21 @@ async function addStaff(page: Page, s: NewStaff): Promise<string> {
 
 /** Sets one weekly window in the grid's first free row and saves. */
 async function setWindow(page: Page, row: number, weekday: string, from: string, to: string) {
+  const rows = page.locator('details[data-week-rows]');
+  if (!(await rows.evaluate((d: HTMLDetailsElement) => d.open))) await rows.locator('summary').click();
   await page.locator(`[name="win-${row}_day"]`).selectOption(weekday);
   await page.locator(`[name="win-${row}_from"]`).fill(from);
   await page.locator(`[name="win-${row}_to"]`).fill(to);
 }
 
+/** The change and phone forms and the end of a stint live in the edit dialog (048). */
+async function openEdit(page: Page) {
+  await page.getByRole('button', { name: 'تعديل البيانات' }).click();
+  await expect(page.locator('#edit-dialog')).toBeVisible();
+}
+
 async function setPhone(page: Page, phone: string) {
+  await openEdit(page);
   const block = page.locator('[data-testid=staff-phone]');
   await block.locator('input[name=contact_phone]').fill(phone);
   await block.getByRole('button', { name: 'حفظ الرقم' }).click();
@@ -190,7 +199,7 @@ test('the administrator without contact_visibility sees the directory and the re
       expect(html).not.toContain('555902001');
       expect(html).not.toContain('رقم الهاتف');
       // He manages the rest: the availability grid is his, and the change form.
-      await expect(admin.locator('[name="win-0_day"]')).toBeVisible();
+      await expect(admin.locator('.freeweek-grid')).toBeVisible();
       // A write of the number from the same origin is refused by the server, not just hidden.
       const status = await admin.evaluate(async (target) => {
         const r = await fetch(`${target}/contact`, {
@@ -209,6 +218,7 @@ test('the administrator without contact_visibility sees the directory and the re
     await expect(page.locator('[data-testid=staff-phone-number]')).toHaveText(phone);
     await expect(page.locator('[data-testid=staff-phone-number]')).toHaveAttribute('dir', 'ltr');
     // Replacing a number asks for a reason, and the old number stays in the history (002).
+    await openEdit(page);
     await page.locator('input[name=contact_phone]').fill('0555 90 20 02');
     await page.getByRole('button', { name: 'حفظ الرقم' }).click();
     await expect(page.locator('.fmsg[data-kind=error]').first()).toBeVisible();
@@ -217,6 +227,7 @@ test('the administrator without contact_visibility sees the directory and the re
     await page.getByRole('button', { name: 'حفظ الرقم' }).click();
     await expect(page.locator('.banner')).toContainText('حُفظ رقم الهاتف');
     await expect(page.locator('[data-testid=staff-phone-number]')).toContainText('0555 90 20 02');
+    await openEdit(page);
     // A number that is not a number is refused with the same words as for guardians.
     await page.locator('input[name=contact_phone]').fill('abc');
     await page.locator('input[name=contact_reason]').fill('خطأ');
@@ -257,6 +268,46 @@ test('a teacher reads only their own record and number; a colleague, the directo
   expect(asGuardianOffice?.status()).toBe(403);
 });
 
+test('048 the week of free times is drawn, changed and discarded on the grid; the job title is changed in the dialog', async ({ browser, baseURL, page }, info) => {
+  const port = portOf(baseURL);
+  const stamp = `${info.project.name.slice(0, 1)}${Date.now().toString(36)}`;
+  await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+  await withLock(port, 'staff', async () => {
+    await addStaff(page, { name: `معلمة ${stamp} أسبوع` });
+    const sunday = page.locator('.freeweek-col[data-day="7"]');
+    await sunday.scrollIntoViewIfNeeded();
+    const box = (await sunday.boundingBox())!;
+    const hour = box.height / 13; // 07:00 to 20:00
+    await page.mouse.move(box.x + box.width / 2, box.y + hour * 1 + 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + hour * 5, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator('[name="win-0_from"]')).toHaveValue('08:00');
+    await expect(page.locator('[name="win-0_to"]')).toHaveValue('12:00');
+    await expect(page.locator('[data-week-dirty]')).toBeVisible();
+
+    // Copied to another day from the selected block, then saved as one week.
+    await page.getByRole('button', { name: 'نسخ إلى أيام أخرى' }).click();
+    await page.locator('.freeweek-bar').getByRole('button', { name: 'الاثنين' }).click();
+    await page.getByRole('button', { name: 'حفظ أوقات التفرّغ' }).click();
+    await expect(page.locator('.banner')).toContainText('حُفظت أوقات التفرّغ');
+    await expect(page.locator('.freeweek-block')).toHaveCount(2);
+
+    // Removed, then discarded: the saved week is back.
+    await page.locator('.freeweek-block').first().click();
+    await page.locator('.freeweek-bar').getByRole('button', { name: 'حذف' }).click();
+    await expect(page.locator('.freeweek-block')).toHaveCount(1);
+    await page.locator('[data-week-discard]').click();
+    await expect(page.locator('.freeweek-block')).toHaveCount(2);
+
+    await openEdit(page);
+    await page.locator('#change_title').fill('معلّمة التجويد');
+    await page.locator('#edit-dialog').getByRole('button', { name: 'حفظ', exact: true }).click();
+    await expect(page.locator('[data-testid=staff-facts]')).toContainText('معلّمة التجويد');
+    await noHorizontalScroll(page);
+  });
+});
+
 /** 003 FR-022: type the name and choose the school-local match, reusing the existing person. */
 async function pickExisting(page: Page, name: string) {
   await page.locator('#name_ar').fill(name);
@@ -275,8 +326,9 @@ test('V5 ending a stint asks for a reason, shows how many sessions need a teache
     await page.goto(`${STAFF}/${id}`);
 
     // The end dialog: the confirm button waits for a reason of three characters.
+    await openEdit(page);
     await page.getByRole('button', { name: 'إنهاء العمل' }).click();
-    const dialog = page.locator('dialog[open]');
+    const dialog = page.locator('#end-dialog[open]');
     await expect(dialog).toBeVisible();
     await expect(dialog.locator('[data-confirm]')).toBeDisabled();
     // A last day before today is refused with the effective-date message, the dialog still open.

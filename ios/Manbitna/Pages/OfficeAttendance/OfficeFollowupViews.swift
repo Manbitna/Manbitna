@@ -51,7 +51,6 @@ struct CallGuardianView: View {
 
     var body: some View {
         AbsenceScroll {
-            AbsenceHeading(text: l10n.t("contact-call-sheet-title"))
             if let context = model.context {
                 AbsenceLine(text: context.studentName, strong: true)
             }

@@ -279,7 +279,7 @@ fun GroupDetailScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = space.s6),
+                .padding(top = space.s3, bottom = space.s6),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
             // The group's facts on one line, its timetable at the end, so the roster starts near the top (as on iPhone).

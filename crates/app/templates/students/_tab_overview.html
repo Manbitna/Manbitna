@@ -1,8 +1,20 @@
-{# The overview tab of the student record (feature 002 T039): the details list (#30). Variables:
-   `tr`, `overview` (OverviewView). Date of birth and sex are in the list only when the access
-   policy allows them for the caller. The edit action is for director and administrator. #}
+{# The overview tab of the student record (feature 002 T039): the follow-up links (048 FR-015)
+   beside the details list (#30). Variables: `tr`, `overview` (OverviewView). Date of birth and sex
+   are in the list only when the access policy allows them for the caller. The edit action is for
+   director and administrator. #}
 {% import "components/content.html" as content %}
-{% if !overview.edit_href.is_empty() %}
-<p><a class="btn" data-variant="secondary" href="{{ overview.edit_href }}">{{ tr.t("students-edit-action") }}</a></p>
-{% endif %}
-{{ content::details(overview.details) }}
+<div class="record-split">
+  {% if !overview.links.is_empty() %}
+  <section class="stack" aria-labelledby="follow-h" data-testid="student-follow-up">
+    <h2 class="t-heading" id="follow-h">{{ tr.t("students-follow-up") }}</h2>
+    <ul class="rows">{% for l in overview.links %}{{ content::row(l.0, "", l.2, l.1, "", "", "", "", true) }}{% endfor %}</ul>
+  </section>
+  {% endif %}
+  <section class="stack" aria-labelledby="record-data-h">
+    <h2 class="t-heading" id="record-data-h">{{ tr.t("students-record-data") }}</h2>
+    {% if !overview.edit_href.is_empty() %}
+    <p><a class="btn" data-variant="secondary" href="{{ overview.edit_href }}">{{ tr.t("students-edit-action") }}</a></p>
+    {% endif %}
+    {{ content::details(overview.details) }}
+  </section>
+</div>

@@ -70,7 +70,6 @@ struct CoverOptionsView: View {
 
     var body: some View {
         AbsenceScroll {
-            AbsenceHeading(text: l10n.t("cover-options-title"))
             AbsenceLine(text: "\(item.groupLabel) · \(sessionText)", strong: true)
             AbsenceLine(text: item.absentTeacher.name, muted: true)
             if let current { AbsenceLine(text: l10n.t("cover-options-current", AbsenceWords.decision(current, l10n)), muted: true) }

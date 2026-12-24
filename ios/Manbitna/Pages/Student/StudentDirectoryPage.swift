@@ -136,7 +136,7 @@ struct StudentDirectoryPage: View {
     private func row(_ item: StudentSchemas.StudentSummary) -> MbDataRow {
         let attention = data.state.view == "attention"
         var parts = attention ? (item.attention ?? []).map { StudentLabels.attention($0, l10n) } : []
-        parts += item.groups ?? []
+        parts += item.groups?.compactMap { $0.value as? String } ?? []
         if item.matchedVia == .guardianName, let via = item.viaGuardian {
             parts.append(l10n.t("students-via-name", relationshipWord(via.relationship), via.name))
         } else if item.matchedVia == .guardianPhone, let via = item.viaGuardian {

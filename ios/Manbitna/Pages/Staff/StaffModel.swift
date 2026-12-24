@@ -96,15 +96,34 @@ final class StaffModel: Failing {
         return ok ? created?.id : nil
     }
 
-    func addWindow(_ window: Sched.Window) {
-        draftAvailability.append(window)
+    /// The week as drawn, not yet sent (048 FR-012).
+    func setAvailability(_ windows: [Sched.Window]) {
+        draftAvailability = windows
         notice = nil
     }
 
-    func removeWindow(at index: Int) {
-        guard draftAvailability.indices.contains(index) else { return }
-        draftAvailability.remove(at: index)
+    func discardAvailability() { draftAvailability = detail?.availability ?? [] }
+
+    var hasUnsavedAvailability: Bool {
+        guard let detail else { return false }
+        return AvailabilityWeek.merge(AvailabilityWeek.blocks(draftAvailability))
+            != AvailabilityWeek.merge(AvailabilityWeek.blocks(detail.availability))
+    }
+
+    /// Type, title and start date, then the number when `phone` is one to replace (048 FR-006, FR-007).
+    func updateRecord(kind: String, title: String, startsOn: String?, phone: String?, reason: String) async -> Bool {
+        guard let before = detail else { return false }
         notice = nil
+        return await attempt {
+            var saved = try await service.updateStaff(id: before.id, kind: kind, title: title, startsOn: startsOn)
+            saved.phone = saved.phone ?? before.phone
+            saved.availability = before.availability
+            saved.photo = saved.photo ?? before.photo
+            detail = saved
+            if let phone {
+                detail?.phone = try await service.setStaffContact(id: before.id, phone: phone, reason: reason)
+            }
+        }
     }
 
     /// Sends the whole weekly availability (`PUT /staff/{id}/availability`).

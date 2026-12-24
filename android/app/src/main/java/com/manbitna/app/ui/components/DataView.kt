@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -219,7 +220,8 @@ fun MbDataView(
     val loaded = rows.map { it.id }
 
     // Rows sit on the card's ground with inset separators, as in MbListCard.
-    CompositionLocalProvider(LocalMbInCard provides true) { LazyColumn(modifier.fillMaxWidth().padding(horizontal = space.s3)) {
+    CompositionLocalProvider(LocalMbInCard provides true) { // The card keeps off whatever sits above and below it (046 FR-001).
+    LazyColumn(modifier.fillMaxWidth().padding(horizontal = space.s3), contentPadding = PaddingValues(vertical = space.s3)) {
         if (header != null) item("header") { header() }
         item("top") {
             Column(Modifier.cardSlice(top = true, bottom = false)) {

@@ -26,28 +26,47 @@ struct MbProfilePortrait: View {
     }
 }
 
+/// The portrait is the control: tap to pick a photo, or to change or remove the one there is (024 FR-010).
 struct MbProfilePhotoPicker: View {
     let draft: ProfilePhotoDraft
+    var name = ""
+    var photo: String?
+    var saving = false
+    var onRemove: (() -> Void)?
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
     @State private var selection: PhotosPickerItem?
+    @State private var picking = false
     @State private var invalid = false
+
+    private var shown: String? { draft.jpeg ?? photo }
+    private var removable: Bool { draft.jpeg != nil || (photo != nil && onRemove != nil) }
+    private var label: String { l10n.t(shown == nil ? "profile-photo-optional" : "profile-photo-change") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            PhotosPicker(selection: $selection, matching: .images) {
-                Text(verbatim: l10n.t("profile-photo-optional"))
-            }
-            .disabled(draft.loading)
-            if let jpeg = draft.jpeg {
-                MbProfilePortrait(name: "", photo: jpeg)
-                MbButton(l10n.t("profile-photo-remove"), variant: .quiet, enabled: !draft.loading) {
-                    draft.jpeg = nil
-                    invalid = false
+            Group {
+                if removable {
+                    Menu {
+                        Button(l10n.t("profile-photo-change")) { picking = true }
+                        Button(l10n.t("profile-photo-remove"), role: .destructive) {
+                            invalid = false
+                            if draft.jpeg != nil { draft.jpeg = nil } else { onRemove?() }
+                        }
+                    } label: {
+                        face
+                    }
+                } else {
+                    Button { picking = true } label: { face }
                 }
             }
-            if draft.loading { ProgressView() }
+            .buttonStyle(.plain)
+            .disabled(draft.loading || saving)
+            .accessibilityLabel(label)
+            .accessibilityIdentifier("profile.photo")
             if invalid { MbBanner(kind: .error, text: l10n.t("profile-photo-invalid")) }
         }
+        .photosPicker(isPresented: $picking, selection: $selection, matching: .images)
         .task(id: selection) {
             guard let selection else { return }
             draft.loading = true
@@ -71,6 +90,34 @@ struct MbProfilePhotoPicker: View {
         }
     }
 
+    private var face: some View {
+        let empty = name.isEmpty && shown == nil
+        return HStack(spacing: Tokens.Space.s3) {
+            ZStack(alignment: empty ? .center : .bottomTrailing) {
+                if empty {
+                    Circle().fill(theme.colors.surface)
+                        .overlay(Circle().stroke(theme.colors.line, lineWidth: 1))
+                        .frame(width: 56, height: 56)
+                } else {
+                    MbProfilePortrait(name: name, photo: shown)
+                }
+                // The ring keeps the badge apart from the green of a record's band.
+                Circle().fill(theme.colors.main).stroke(theme.colors.raised, lineWidth: 1.5).frame(width: 24, height: 24)
+                    .overlay {
+                        if draft.loading || saving {
+                            ProgressView().controlSize(.mini).tint(theme.colors.onMain)
+                        } else {
+                            MbIconImage(name: "camera", size: 14, color: theme.colors.onMain)
+                        }
+                    }
+            }
+            if name.isEmpty {
+                Text(verbatim: label).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.mainText)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
     private nonisolated static func encode(_ data: Data) -> String? {
         guard data.count <= 20 * 1024 * 1024,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -86,7 +133,8 @@ struct MbProfilePhotoPicker: View {
 }
 
 struct MbProfilePhotoEditor: View {
-    let hasPhoto: Bool
+    let name: String
+    let photo: String?
     let save: (String?) async -> Bool
     @State private var draft = ProfilePhotoDraft()
     @State private var saving = false
@@ -94,11 +142,9 @@ struct MbProfilePhotoEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            MbProfilePhotoPicker(draft: draft).disabled(saving)
+            MbProfilePhotoPicker(draft: draft, name: name, photo: photo, saving: saving) { update(nil) }
             if let jpeg = draft.jpeg {
                 MbButton(l10n.t("profile-photo-save"), loading: saving, enabled: !draft.loading) { update(jpeg) }
-            } else if hasPhoto {
-                MbButton(l10n.t("profile-photo-remove"), variant: .quiet, loading: saving, enabled: !draft.loading) { update(nil) }
             }
         }
     }

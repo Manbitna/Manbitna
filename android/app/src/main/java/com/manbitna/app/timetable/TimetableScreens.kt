@@ -290,7 +290,7 @@ fun TimetableEditorScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = space.s6),
+                    .padding(top = space.s3, bottom = space.s6),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
                 // Read-only week grid on tablets (≥ 600 dp; R11).

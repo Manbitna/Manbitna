@@ -189,8 +189,11 @@ struct MbStatusBarBand: View {
 struct MbBandButton: View {
     let icon: String
     let label: String
+    /// Unread items, shown on the button's corner when positive.
+    var count = 0
     let action: () -> Void
     @Environment(\.mbTheme) private var theme
+    @Environment(\.schoolDigits) private var digits
     /// The icon does not grow with the text, so neither does its target.
     private let side = Tokens.Size.touchTarget
 
@@ -200,9 +203,20 @@ struct MbBandButton: View {
                 .frame(width: side, height: side)
                 .background(theme.colors.onMain.opacity(bandFillOpacity), in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(RoundedRectangle(cornerRadius: 14))
+                .overlay(alignment: .topTrailing) {
+                    // Inverted: the usual `main` pill would disappear into the band.
+                    if count > 0 {
+                        Text(verbatim: digits.format(MbBadge.text(count: count)))
+                            .mbText(theme.type.caption).monospacedDigit()
+                            .foregroundStyle(theme.colors.mainText)
+                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                            .background(theme.colors.raised, in: Capsule())
+                            .offset(x: 4, y: -4)
+                    }
+                }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .accessibilityLabel(count > 0 ? "\(label) · \(digits.format(String(count)))" : label)
     }
 }
 
@@ -390,6 +404,27 @@ private struct MbCardModifier: ViewModifier {
                 shape.fill(theme.colors.raised)
                     .shadow(color: theme.colors.fg.opacity(theme.elevation.card > 0 ? 0.1 : 0), radius: theme.elevation.card, y: theme.elevation.card / 2)
             }
+    }
+}
+
+/// The name a page gives its navigation bar, for a record only the page knows (028 FR-038).
+struct MbPageTitleKey: PreferenceKey {
+    static let defaultValue: String? = nil
+    static func reduce(value: inout String?, nextValue: () -> String?) { value = nextValue() ?? value }
+}
+
+extension View {
+    /// Nil keeps the shell's standing name of the page.
+    func mbPageTitle(_ text: String?) -> some View { preference(key: MbPageTitleKey.self, value: text) }
+}
+
+/// Hands the bar the name its page gave itself.
+struct MbPageTitleReader<Content: View>: View {
+    @ViewBuilder let content: (String?) -> Content
+    @State private var title: String?
+
+    var body: some View {
+        content(title).onPreferenceChange(MbPageTitleKey.self) { title = $0 }
     }
 }
 

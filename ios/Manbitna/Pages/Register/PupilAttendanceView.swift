@@ -66,9 +66,8 @@ struct PupilAttendancePage: View {
 
     @ViewBuilder private var content: some View {
         if let history = model?.history {
-            Text(verbatim: [l10n.t("pupil-attendance-title"), history.name].joined(separator: " · "))
-                .mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
-                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: history.name)
+                .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
                 .padding(Tokens.Space.s4)
             ForEach(history.rows) { row in
                 MbListRow(

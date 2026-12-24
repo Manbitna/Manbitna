@@ -78,11 +78,10 @@ fun PupilAttendanceScreen(
     FollowupColumn(modifier) {
         val data = vm.attendance
         if (data == null) {
-            Text(stringResource(R.string.pupil_attendance_title))
             if (vm.problem == null) CircularProgressIndicator() else FollowupProblem(vm.problem)
             return@FollowupColumn
         }
-        Text("${stringResource(R.string.pupil_attendance_title)} · ${data.student.name}")
+        Text(data.student.name)
         data.entries.forEach { e ->
             MbListRow(
                 primary = "${e.group.label} · \u2066${e.registerDate}\u2069",
@@ -123,7 +122,6 @@ fun CallSheet(
     LoadEffect("call", vm, studentId, failed = { loaded == false }) { loaded = vm.load(studentId) }
 
     FollowupColumn(modifier) {
-        Text(stringResource(R.string.contact_call_sheet_title))
         Text(student.displayName)
         FollowupProblem(vm.problem)
         if (loaded == null) CircularProgressIndicator()

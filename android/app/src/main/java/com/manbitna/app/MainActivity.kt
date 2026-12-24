@@ -655,6 +655,9 @@ private fun SignedInSchool(
     val route = current.route
     LaunchedEffect(route.page) { Obs.telemetry.screen(route.page.name) }
     val detailInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+    // The record pages draw their green header band under the status bar themselves (048).
+    val recordInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+    val insetsFor = { page: SchoolPage -> if (page == SchoolPage.StudentRecord || page == SchoolPage.StaffDetail || page == SchoolPage.OwnStaff) recordInsets else detailInsets }
     val navigator = schoolNavigator(
         navigation, access, updateNavigation, removeState,
         dropDraft = { drafts.entries.drop(it) },
@@ -684,10 +687,10 @@ private fun SignedInSchool(
     }
     val pageFor: @Composable (SchoolRoute, Modifier) -> Unit = { r, _ ->
         if (r.page in studentPages) {
-            StudentsNavGraph(students, membership, access, r, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance) // 040
+            StudentsNavGraph(students, membership, access, r, open, back, replace, insetsFor(r.page), childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance) // 040
         } else {
             SchedulingDestination(
-                clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
+                clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, insetsFor(r.page),
                 weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
                 monthNames = context.settings.monthNames, behaviour = clients.behaviour, // 040 behaviour notes
                 print = clients.directories::list,
@@ -754,13 +757,13 @@ private fun SignedInSchool(
                     route.page == SchoolPage.StudentProgress -> com.manbitna.app.students.progress.StudentProgressScreen(
                         clients.progress, clients.attendance, route.requiredId, back, detailInsets,
                     )
-                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets, childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance) // 040
+                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, insetsFor(route.page), childItemsSource, clients.presence, behaviour = clients.behaviour, timezone = context.settings.timezone, print = clients.directories::list, source = clients.attendance) // 040
                     route.page in com.manbitna.app.extrasessions.extraSessionPages -> com.manbitna.app.extrasessions.ExtraSessionsDestination(
                         clients.scheduling, clients.attendance, route, access.office, today, context.settings.timezone, context.settings.monthNames,
                         open, back, detailInsets,
                     )
                     route.page in schedulingPages -> SchedulingDestination(
-                        clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
+                        clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, insetsFor(route.page),
                         weekendDays = context.settings.weekendDays, attendance = clients.attendance, zone = zone,
                         monthNames = context.settings.monthNames,
                         print = clients.directories::list,

@@ -311,7 +311,7 @@ struct MembershipManageView: View {
 
     var body: some View {
         SchedPage {
-            SchedHeading(text: "\(target.person.displayName) · \(AdminWords.role(target.membership.role, l10n))")
+            SchedBody(text: AdminWords.role(target.membership.role, l10n))
             SchedBody(text: l10n.t("membership-end-warning"))
             AdminCard {
                 AdminText(text: l10n.t("membership-end-title"), style: .title)
@@ -342,6 +342,7 @@ struct MembershipManageView: View {
                 endingSessions = true
             }
         }
+        .mbPageTitle(target.person.displayName)
         .mbDialog(
             isPresented: $endingSessions, title: l10n.t("end-sessions-action"), message: target.person.displayName,
             confirmLabel: l10n.t("action-confirm"), destructive: true, reasonRequired: true, reason: $sessionReason

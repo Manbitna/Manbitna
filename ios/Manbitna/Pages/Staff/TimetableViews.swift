@@ -153,6 +153,7 @@ struct TimetableEditorView: View {
                     MbSkeleton(rows: 4)
                 }
             }
+            .mbPageTitle(model.detail?.summary.id == timetableId ? model.detail?.summary.label : nil)
             .mbLoad(id: timetableId, owner: model, name: "timetable") { await reload(); return model.failure == nil }
             .task(id: model.publication?.id) { await model.watchPublication() }
             .mbBottomSheet(
@@ -173,7 +174,6 @@ struct TimetableEditorView: View {
 
     @ViewBuilder private func header(_ format: PageFormat) -> some View {
         if let summary = model.detail?.summary, summary.id == timetableId {
-            SchedHeading(text: summary.label)
             HStack(spacing: Tokens.Space.s2) {
                 MbStatusChip(
                     kind: summary.status == "published" ? .present : summary.status == "draft" ? .late : .neutral,

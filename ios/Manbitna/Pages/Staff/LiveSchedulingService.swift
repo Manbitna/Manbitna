@@ -112,6 +112,22 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         return .init(staff: Self.mapRecord(result.staff), futureSessionsNeedingTeacher: result.futureSessionsNeedingTeacher)
     }
 
+    func updateStaff(id: String, kind: String, title: String, startsOn: String?) async throws -> Sched.StaffRecord {
+        guard let kind = SC.StaffKind(rawValue: kind) else { throw APIError.transport(.unrecognized) }
+        return try Self.mapRecord(await scheduling.updateStaff(
+            path: .init(membershipId: membershipId, staffId: id),
+            body: .json(.init(title: title, kind: kind, startsOn: startsOn))
+        ).ok.body.json)
+    }
+
+    func setStaffContact(id: String, phone: String, reason: String) async throws -> String {
+        let contact = try await scheduling.setStaffContact(
+            path: .init(membershipId: membershipId, staffId: id),
+            body: .json(.init(phone: phone, reason: reason.isEmpty ? nil : reason))
+        ).ok.body.json
+        return contact.phoneDisplay ?? contact.phoneE164
+    }
+
     func replaceAvailability(id: String, windows: [Sched.Window]) async throws -> [Sched.Window] {
         let body = SC.AvailabilityUpdate(
             windows: windows.map { .init(weekday: $0.weekday, startTime: $0.startTime, endTime: $0.endTime) }

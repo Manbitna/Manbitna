@@ -13,13 +13,15 @@ func weekdayKey(_ weekday: Int) -> String {
 struct BidiTimeText: View {
     let text: String
     var arabicIndic: Bool?
+    var color: Color?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var schoolDigits
 
-    init(text: String, arabicIndic: Bool? = nil) {
+    init(text: String, arabicIndic: Bool? = nil, color: Color? = nil) {
         self.text = text
         self.arabicIndic = arabicIndic
+        self.color = color
     }
 
     private var digits: SchoolDigits {
@@ -30,7 +32,7 @@ struct BidiTimeText: View {
         Text(verbatim: mbLTRIsolate(digits.format(text)))
             .mbText(theme.type.small)
             .monospacedDigit()
-            .foregroundStyle(theme.colors.fg2)
+            .foregroundStyle(color ?? theme.colors.fg2)
     }
 }
 

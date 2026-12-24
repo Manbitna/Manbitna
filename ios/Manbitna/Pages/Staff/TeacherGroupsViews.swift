@@ -95,7 +95,7 @@ struct ClassRosterView: View {
             header: { header }
         )
         .quickLookPreview($printing.document)
-        .schedTitle(group?.label)
+        .mbPageTitle(group?.label)
         .task(id: "\(view)|\(listState.q)") { await load() }
         .task { await model.loadHeading(groupId: groupId) }
         .mbBottomSheet(

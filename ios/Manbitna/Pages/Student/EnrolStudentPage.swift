@@ -212,7 +212,6 @@ struct EnrolStudentPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-                StudentPageTitle(text: l10n.t("students-new-title"))
                 if let failure = model.failure { MbBanner(kind: .error, text: failure.message(l10n)) }
 
                 if let created = model.created, let status = created.value2.invitationStatus?.rawValue {

@@ -215,7 +215,8 @@ struct MbDataView<Header: View>: View {
                 top.modifier(MbCardSlice(top: true))
                 content
             }
-            .padding(.horizontal, Tokens.Space.s3)
+            // The card keeps off whatever sits above and below it (046 FR-001).
+            .padding(Tokens.Space.s3)
         }
         .scrollDismissesKeyboard(.interactively)
         .environment(\.mbSurfaceFill, theme.colors.raised)

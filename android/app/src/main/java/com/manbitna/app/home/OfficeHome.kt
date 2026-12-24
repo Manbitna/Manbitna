@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.consumeWindowInsets
+import com.manbitna.app.ui.components.MbBandButton
 import com.manbitna.app.ui.components.MbBandIdentity
 import com.manbitna.app.ui.components.MbNoStretch
 import androidx.compose.foundation.layout.padding
@@ -388,13 +389,17 @@ internal fun OfficeHomeContent(
                     val hour = summary?.now?.take(2)?.toIntOrNull()
                     val greeting = if (hour != null && hour >= 14) R.string.home_greeting_evening else R.string.home_greeting_morning
                     MbBandTitle(stringResource(greeting, context.personName))
-                    day?.let { HeroStatus(it) }
-                    if (allows(SchoolPage.Scan)) {
-                        MbBandChip(
-                            stringResource(R.string.scan_entrance_title), R.drawable.ic_camera,
-                            Modifier.padding(top = space.s2).defaultMinSize(minHeight = space.touchTarget)
-                                .clickable(role = Role.Button) { onOpen(SchoolRoute(SchoolPage.Scan)) },
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(space.s2), verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.weight(1f)) { day?.let { HeroStatus(it) } }
+                        if (allows(SchoolPage.Scan)) {
+                            MbBandButton(R.drawable.ic_camera, stringResource(R.string.scan_entrance_title), { onOpen(SchoolRoute(SchoolPage.Scan)) })
+                        }
+                        summary?.notificationUnreadBadge?.let { badge ->
+                            MbBandButton(
+                                R.drawable.ic_bell, stringResource(R.string.notification_center_title),
+                                { onOpen(SchoolRoute(SchoolPage.NotificationCenter)) }, count = badge,
+                            )
+                        }
                     }
                 }
             }
@@ -410,18 +415,6 @@ internal fun OfficeHomeContent(
                 // 027 FR-028, 033 FR-020: first, above the late registers and the classes running now.
                 if (summary.attention.isNotEmpty()) {
                     item(key = "attention") { MbAttentionBlock(summary.attention, attentionRoutes, onAttention) }
-                }
-                summary.notificationUnreadBadge?.let { badge ->
-                    item(key = "notifications") {
-                        val title = stringResource(R.string.notification_center_title)
-                        MbButton(
-                            text = if (badge > 0) "$title · ${digits.format(badge.toString())}" else title,
-                            onClick = { onOpen(SchoolRoute(SchoolPage.NotificationCenter)) },
-                            modifier = padded.fillMaxWidth(),
-                            variant = MbButtonVariant.Secondary,
-                            icon = R.drawable.ic_bell,
-                        )
-                    }
                 }
                 summary.decisions?.let { all ->
                     item(key = "decisions") {

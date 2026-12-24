@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension SchoolPage {
-    /// The Fluent id of the page's name, as Android's shortcuts and tabs label it; nil for a page without
-    /// a standing name (it is reached from another page, with its own title).
+    /// The Fluent id of the page's name, as Android's shortcuts, tabs and top bar label it; nil for a page named
+    /// after a record, which gives its own title (`mbPageTitle`).
     func titleKey(role: String) -> String? {
         switch self {
         case .Home: "nav-home"
@@ -63,6 +63,18 @@ extension SchoolPage {
         case .PresenceCompose: "presence-app-compose-title"
         case .PresenceGroup: "presence-app-tracking-title"
         case .SessionCancellation: "session-cancel-action"
+        case .Enrol: "students-new-title"
+        case .EditStudent: "students-edit-title"
+        case .Duplicates: "duplicates-title"
+        case .Import: "import-title"
+        case .ImportHistory: "import-history-title"
+        case .MyAbsence, .OfficeAbsence: "absence-detail-title"
+        case .PickAbsentTeacher, .ReportTeacherAbsence: "absence-on-behalf-title"
+        case .CoverOptions: "cover-options-title"
+        case .CoverHistory: "cover-history-title"
+        case .CallGuardian: "contact-call-sheet-title"
+        case .PupilAttendance: "pupil-attendance-title"
+        case .Correction: "register-correct-action"
         default: nil
         }
     }

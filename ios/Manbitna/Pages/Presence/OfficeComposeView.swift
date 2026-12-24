@@ -16,7 +16,6 @@ struct OfficeComposeView: View {
 
     var body: some View {
         AbsenceScroll {
-            AbsenceHeading(text: l10n.t("presence-app-compose-title"))
             if let name = model.preview?.studentName { AbsenceLine(text: name, muted: true) }
             MbSegmented(
                 options: [

@@ -148,8 +148,6 @@ struct GroupDetailView: View {
                 FailureBanner(failure: model.failure, onRetry: { Task { await load() } }) { model.clearProblem() }
                 NoticeBanner(text: noticeText, onClose: model.clearNotice)
                 if let group = model.current {
-                    // The office's bar names its service, so the group names itself in the page; a teacher's bar does.
-                    if !teacherMode { SchedHeading(text: group.label) }
                     HStack(spacing: Tokens.Space.s2) {
                         Text(verbatim: facts(group, format))
                             .mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
@@ -158,7 +156,6 @@ struct GroupDetailView: View {
                             MbButton(l10n.t("subject-timetable-action"), variant: .secondary, action: onOpenWeek)
                         }
                     }
-                    .schedTitle(teacherMode ? group.label : nil)
                     if let onAddExtra, !group.archived {
                         MbButton(l10n.t("extra-add-action"), variant: .secondary, icon: "plus", size: .wide, action: onAddExtra)
                             .accessibilityIdentifier("group.extra.add")
@@ -182,6 +179,7 @@ struct GroupDetailView: View {
                     officeSections(format)
                 }
             }
+            .mbPageTitle(model.current?.label)
             .mbLoad(owner: model, name: "group") { await load(); return model.failure == nil }
         }
         // 040 behaviour notes: the selection's compose sheet and its toast.

@@ -1,0 +1,121 @@
+# Feature Specification: Pupil and teacher record pages
+
+**Feature Branch**: `048-record-pages`
+
+**Created**: 2026-12-24
+
+**Status**: Draft
+
+**Input**: Founder review of the pupil and teacher records on the apps: the pupil page stacks a photo and several rows of buttons above its tabs, the teacher page places the timetable button badly, its details are not editable on the apps, and free times are a list of intervals.
+
+**Design**: approved mockups and decisions in [design/mockups/048-record-pages](../../design/mockups/048-record-pages/).
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - See and change a teacher's free times on a week (Priority: P1)
+
+The office opens a teacher's record and sees free times drawn on a week: days across, hours down. They draw a new time by dragging, stretch or shorten one, remove one, copy one to other days, then save.
+
+**Why this priority**: A list of intervals cannot be read or compared at a glance, and entering a week is slow.
+
+**Independent Test**: On a teacher with no free times, draw three, resize one, delete one, copy one to two days, save, reload and compare.
+
+**Acceptance Scenarios**:
+
+1. **Given** a teacher with saved free times, **When** the record opens, **Then** each appears as a block on its day at its hours.
+2. **Given** the week, **When** the office drags over empty hours of a day, **Then** a block appears there and nothing is stored until Save.
+3. **Given** a selected block, **When** its start or end is dragged or typed, **Then** it changes in the week and Save becomes available.
+4. **Given** unsaved changes, **When** the office chooses to discard them, **Then** the saved week returns.
+5. **Given** a person who cannot drag, or uses a screen reader, **When** they add, change or remove a time, **Then** they can do it with buttons and time fields alone.
+
+---
+
+### User Story 2 - Correct a teacher's details from the record (Priority: P2)
+
+The office taps the pencil on a teacher's record and changes the type, job title, phone number or, for someone who has not started yet, the start date. Ending the person's work is in the same place.
+
+**Why this priority**: Today the apps can only show these details.
+
+**Independent Test**: Change title and phone on a phone app, reload on the web, see both.
+
+**Acceptance Scenarios**:
+
+1. **Given** an office user who may edit staff, **When** they open the sheet, **Then** it holds the current type, title, phone and start date.
+2. **Given** a teacher with a phone number, **When** the number is replaced without a reason, **Then** the change is refused and the sheet says why.
+3. **Given** a teacher who already started, **When** the sheet opens, **Then** the start date is shown and cannot be changed.
+4. **Given** the details save succeeds and the phone save fails, **When** the sheet reports it, **Then** the saved part stays saved and the typed number is kept for another try.
+
+---
+
+### User Story 3 - A clear record header on pupil and teacher pages (Priority: P3)
+
+A pupil or teacher record opens on a green header holding the photo, the name, the main facts and the actions. Scrolling shrinks it to a bar with the name. The tabs and content follow directly.
+
+**Why this priority**: Layout only, but it is the first thing seen on both pages.
+
+**Independent Test**: Open both records on each app: no row of buttons sits between the header and the content.
+
+**Acceptance Scenarios**:
+
+1. **Given** a pupil record, **When** it opens, **Then** photo, name, status, group, school number and the actions this viewer may use are in the header, and the tabs follow it.
+2. **Given** the page is scrolled, **When** the header leaves the screen, **Then** a green bar with the name, back and the page actions stays at the top.
+3. **Given** a viewer who may not take an action, **When** the record opens, **Then** that action is absent.
+
+### Edge Cases
+
+- A saved time that does not fall on a half hour (08:15) keeps its exact minutes until someone changes it.
+- A saved time before 07:00 or after 20:00 stretches the week to show it.
+- Two blocks of one day that overlap or touch become one.
+- A block cannot be shorter than 30 minutes or cross midnight.
+- Removing every block saves "no free times declared".
+- A long name wraps or is cut in one line without pushing the header actions off screen.
+- A record with no phone, group or school number leaves no empty gap or separator.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Record header (apps)**
+
+- **FR-001** The pupil record MUST open with a header in the school tint, with the pattern used on the home screen, holding: the photo (still the control that changes it, 024 FR-010), name, status, current group, school number, and the actions attendance, timetable, memorisation and requesting a guardian's presence.
+- **FR-002** The teacher record MUST use the same header, holding: photo, name, type, job title, phone (only to viewers who may see it) and start date, with timetable and edit as icon actions in its top row.
+- **FR-003** When the header scrolls away, a bar in the same tint with the name, back and the top-row actions MUST stay. This is how these two pages meet 028 FR-038: the record is named once on screen at any time.
+- **FR-004** Each action MUST appear only to viewers who may use it today. No permission changes.
+- **FR-005** Pupil status changes (and any other rare action) MUST sit in the header's overflow menu, not in the page body or a tab.
+
+**Editing a teacher (apps and web)**
+
+- **FR-006** An office user who may edit staff MUST be able to change type, job title and phone, and the start date while it is in the future. The name stays read-only.
+- **FR-007** Replacing a phone number MUST require a reason. The new number is unverified, as today (003).
+- **FR-008** Ending the person's work MUST be reached from the same edit surface, keeping its date and reason. The apps use a bottom sheet; the web a centred dialog.
+
+**Free times (apps and web)**
+
+- **FR-009** Free times MUST be shown and edited as a seven-day week, in the school's week order, 07:00–20:00, stretched when a saved time falls outside.
+- **FR-010** Users MUST be able to add a time by dragging over empty hours (press and hold first on touch, so scrolling still works), move its start or end by dragging a handle, remove it, and copy it to other days. Drags snap to 30 minutes.
+- **FR-011** Every one of those changes MUST also be possible without dragging, and each block MUST be announced with its day and times.
+- **FR-012** Nothing is stored until Save. Unsaved changes MUST be visible, discardable, and saved as the whole week in one action.
+- **FR-013** Viewers who may not edit see the week without editing controls.
+
+**Web layout**
+
+- **FR-014** The web teacher page MUST show title, type, phone, start date and groups in its header, edit and timetable as header buttons, and the week across the full page width.
+- **FR-015** The web pupil page MUST show the timetable and memorisation as plain links without summary values, next to the pupil's details. The web has no pupil attendance page, so it gets no attendance link.
+
+### Key Entities
+
+No new data. The staff record, its phone contact and its weekly availability (003) are unchanged.
+
+## Success Criteria *(mandatory)*
+
+- **SC-001** Entering five working days of free times takes under 30 seconds (draw one, copy to four).
+- **SC-002** On a 390-wide phone the pupil record's tabs are visible without scrolling and reach the top after one swipe.
+- **SC-003** A title or phone change takes three taps plus typing.
+- **SC-004** The same teacher shows the same free times on web, Android and iPhone.
+
+## Assumptions
+
+- Week order, permissions, phone rules and availability warnings are those of 003.
+- "End work" is the only way to set an end date; it also ends teaching assignments, as today.
+- The web keeps its current page header style; the green header is for the apps.
+- Photo, attendance, timetable, memorisation and guardian-presence behaviour is unchanged; only where they are reached from moves.

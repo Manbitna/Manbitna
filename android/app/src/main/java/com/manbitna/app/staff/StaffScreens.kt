@@ -63,6 +63,16 @@ import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.api.StaffDirectory
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import com.manbitna.app.ui.components.MbRecordPage
+import com.manbitna.app.ui.components.MbBandButton
+import com.manbitna.app.ui.components.MbBandMeta
+import com.manbitna.app.ui.components.MbRecordName
+import com.manbitna.app.ui.components.MbRecordPill
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.theme.LocalMbType
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.Alignment
+import com.manbitna.app.api.StaffDetail
 
 /** US2 Staff directory screen with Arabic search, kind filter and add-staff form. */
 @Composable
@@ -295,7 +305,10 @@ private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
     }
 }
 
-/** US2 Staff detail screen: phone block ONLY when returned by API; weekly availability editor; end stint dialog. */
+/**
+ * A teacher's record (048): the header band with the facts, timetable and edit on it, then the week of free
+ * times. The phone shows only when the API returned it.
+ */
 @Composable
 fun StaffDetailScreen(
     vm: StaffViewModel,
@@ -309,12 +322,10 @@ fun StaffDetailScreen(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
+    var editOpen by rememberSaveable { mutableStateOf(false) }
     var endDialogOpen by rememberSaveable { mutableStateOf(false) }
     var endDate by rememberSaveable { mutableStateOf<String?>(null) }
     var endReason by rememberScreenDraft("staff-end-reason") { mutableStateOf("") }
-    var newDay by rememberSaveable { mutableStateOf("7") }
-    var newStart by rememberSaveable { mutableStateOf("08:00") }
-    var newEnd by rememberSaveable { mutableStateOf("12:00") }
     val parsedEndDate = endDate?.let(LocalDate::parse)
 
     LoadEffect("staff-detail", vm, staffId, selfView) {
@@ -323,26 +334,49 @@ fun StaffDetailScreen(
     }
 
     val detail = vm.detail
-    // Availability being edited is unsent input: a pull would replace it with the school's (028 FR-037).
-    if (detail != null && vm.draftAvailability != detail.availability) NoPull()
+    val unsaved = detail != null && mergeBlocks(weekBlocks(vm.draftAvailability)) != mergeBlocks(weekBlocks(detail.availability))
+    // An unsaved week is unsent input: a pull would replace it with the school's (028 FR-037).
+    if (unsaved) NoPull()
 
-    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        MbTopBar(
-            title = if (selfView) stringResource(R.string.staff_me_title) else (detail?.name ?: stringResource(R.string.staff_title)),
-            onBack = onBack,
-            backLabel = stringResource(R.string.action_back),
-            actions = if (!selfView && detail != null) {
-                {
-                    MbButton(
-                        text = stringResource(R.string.staff_end),
-                        onClick = { endDialogOpen = true },
-                        variant = MbButtonVariant.Danger,
+    val title = detail?.name ?: stringResource(if (selfView) R.string.staff_me_title else R.string.staff_title)
+    val weekLabel = stringResource(R.string.subject_timetable_action)
+    val editLabel = stringResource(R.string.staff_change)
+    MbRecordPage(
+        title = title,
+        onBack = onBack,
+        modifier = modifier,
+        actions = {
+            onOpenWeek?.let { MbBandButton(R.drawable.ic_calendar, weekLabel, it) }
+            if (!selfView && detail != null) MbBandButton(R.drawable.ic_pencil, editLabel, { editOpen = true })
+        },
+        portrait = detail?.let { person ->
+            {
+                if (selfView) {
+                    MbProfilePortrait(person.name, person.photo)
+                } else {
+                    androidx.compose.runtime.key(person.id) {
+                        MbProfilePhotoEditor(person.name, person.photo) { photo -> vm.updatePhoto(person.id, photo) }
+                    }
+                }
+            }
+        },
+        header = {
+            Column(Modifier.fillMaxWidth().padding(top = space.s2), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(space.s1)) {
+                MbRecordName(title)
+                if (detail != null) {
+                    MbRecordPill(stringResource(staffKindRes(detail.kind)))
+                    detail.title?.let { MbBandMeta(it) }
+                    // Present ONLY when the API returned `contact` (FR-005).
+                    detail.contact?.let { BidiTimeText(LocalMbDigits.current.format(it.phoneDisplay), color = colors.onMain) }
+                    MbBandMeta(
+                        if (detail.endsOn == null) stringResource(R.string.staff_dates_open, detail.startsOn)
+                        else stringResource(R.string.staff_dates_range, detail.startsOn, detail.endsOn),
                     )
                 }
-            } else null,
-        )
-
-        vm.problem?.let { p ->
+            }
+        },
+    ) {
+        vm.problem?.takeIf { !editOpen && !endDialogOpen }?.let { p ->
             MbBanner(
                 kind = MbBannerKind.Error,
                 text = p.title,
@@ -351,127 +385,29 @@ fun StaffDetailScreen(
                 modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
             )
         }
-
         if (detail != null) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = space.s6),
-                verticalArrangement = Arrangement.spacedBy(space.s3),
-            ) {
-                MbProfilePortrait(detail.name, detail.photo, Modifier.padding(horizontal = space.s4))
-                if (!selfView) {
-                    Column(Modifier.padding(horizontal = space.s4)) {
-                        androidx.compose.runtime.key(detail.id) {
-                            MbProfilePhotoEditor(detail.photo != null) { photo -> vm.updatePhoto(detail.id, photo) }
-                        }
-                    }
-                }
-                onOpenWeek?.let {
-                    MbButton(stringResource(R.string.subject_timetable_action), it, variant = MbButtonVariant.Secondary, modifier = Modifier.padding(horizontal = space.s4))
-                }
-                val dates = if (detail.endsOn == null) {
-                    stringResource(R.string.staff_dates_open, detail.startsOn)
-                } else {
-                    stringResource(R.string.staff_dates_range, detail.startsOn, detail.endsOn)
-                }
-                MbDetails(
-                    rows = buildList {
-                        add(MbDetailRow(stringResource(R.string.staff_detail_kind), stringResource(staffKindRes(detail.kind))))
-                        detail.title?.let { add(MbDetailRow(stringResource(R.string.staff_detail_title), it)) }
-                        add(MbDetailRow(stringResource(R.string.staff_detail_dates), dates))
-                    },
-                    modifier = Modifier.padding(horizontal = space.s4),
-                )
-
-                // Phone block rendered ONLY when the API returned `contact` (FR-005).
-                detail.contact?.let { contact ->
-                    MbSectionHeader(text = stringResource(R.string.staff_contact))
-                    MbDetails(
-                        rows = listOf(
-                            MbDetailRow(
-                                label = stringResource(R.string.staff_contact_field),
-                                value = contact.phoneDisplay,
-                                ltrValue = true,
-                            ),
-                        ),
-                        modifier = Modifier.padding(horizontal = space.s4),
-                    )
-                }
-
+            Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s6), verticalArrangement = Arrangement.spacedBy(space.s3)) {
                 MbSectionHeader(text = stringResource(R.string.staff_availability))
-                if (vm.draftAvailability.isEmpty()) {
-                    MbListRow(primary = stringResource(R.string.staff_availability_none), showDivider = false)
-                } else {
-                    vm.draftAvailability.forEachIndexed { idx, w ->
-                        MbListRow(
-                            primary = stringResource(weekdayStringRes(w.weekday)),
-                            trailing = {
-                                Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-                                    BidiTimeText("${w.startTime}–${w.endTime}")
-                                    if (!selfView) {
-                                        MbButton(
-                                            text = stringResource(R.string.action_close),
-                                            onClick = { vm.removeAvailabilityWindow(idx) },
-                                            variant = MbButtonVariant.Quiet,
-                                        )
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-
-                if (!selfView) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = space.s4),
-                        verticalArrangement = Arrangement.spacedBy(space.s2),
-                    ) {
-                        MbSelect(
-                            options = listOf(7, 1, 2, 3, 4, 5, 6).map { MbOption(it.toString(), stringResource(weekdayStringRes(it))) },
-                            selectedId = newDay,
-                            onSelect = { newDay = it },
-                            label = stringResource(R.string.staff_availability_day),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(space.s2),
-                        ) {
-                            MbTextField(
-                                value = newStart,
-                                onValueChange = { newStart = it },
-                                label = stringResource(R.string.staff_availability_from),
-                                kind = MbFieldKind.Time,
-                                modifier = Modifier.weight(1f),
-                            )
-                            MbTextField(
-                                value = newEnd,
-                                onValueChange = { newEnd = it },
-                                label = stringResource(R.string.staff_availability_to),
-                                kind = MbFieldKind.Time,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-                            MbButton(
-                                text = stringResource(R.string.action_add),
-                                onClick = {
-                                    val dayInt = newDay.toIntOrNull() ?: 7
-                                    vm.addAvailabilityWindow(AvailabilityWindow(dayInt, newStart, newEnd))
-                                },
-                                variant = MbButtonVariant.Secondary,
-                            )
-                            MbButton(
-                                text = stringResource(R.string.staff_availability_save),
-                                onClick = { scope.launch { vm.saveAvailability() } },
-                                loading = vm.loading,
-                            )
-                        }
+                MbWeekAvailability(vm.draftAvailability, editable = !selfView, onChange = vm::setAvailability)
+                if (unsaved) {
+                    BasicText(stringResource(R.string.staff_availability_unsaved), style = LocalMbType.current.small.copy(color = colors.fg2))
+                    Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                        MbButton(stringResource(R.string.staff_availability_discard), vm::discardAvailability, variant = MbButtonVariant.Secondary)
+                        MbButton(stringResource(R.string.staff_availability_save), { scope.launch { vm.saveAvailability() } }, Modifier.weight(1f), loading = vm.loading)
                     }
                 }
             }
         }
+    }
+
+    if (editOpen && detail != null && !selfView) {
+        StaffEditSheet(
+            vm = vm,
+            detail = detail,
+            today = today,
+            onDismiss = { editOpen = false; vm.clearProblem() },
+            onEnd = { editOpen = false; endDialogOpen = true },
+        )
     }
 
     if (endDialogOpen && detail != null && !selfView) {
@@ -480,7 +416,7 @@ fun StaffDetailScreen(
             onDismiss = { endDialogOpen = false },
         ) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(space.s4),
+                Modifier.padding(space.s4),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
                 MbListRow(primary = detail.name, secondary = stringResource(R.string.staff_end_body))
@@ -513,6 +449,59 @@ fun StaffDetailScreen(
                     },
                 )
             }
+        }
+    }
+}
+
+/** Type, title, start date while ahead, phone with its reason, and the way to end the work (048 FR-006–FR-008). */
+@Composable
+private fun StaffEditSheet(vm: StaffViewModel, detail: StaffDetail, today: LocalDate, onDismiss: () -> Unit, onEnd: () -> Unit) {
+    val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
+    val number = detail.contact?.phoneDisplay.orEmpty()
+    var kind by rememberSaveable { mutableStateOf(detail.kind) }
+    var title by rememberSaveable { mutableStateOf(detail.title.orEmpty()) }
+    var startsOn by rememberSaveable { mutableStateOf(detail.startsOn) }
+    var phone by rememberSaveable { mutableStateOf(number) }
+    var reason by rememberSaveable { mutableStateOf("") }
+    val replaced = detail.contact != null && phone.trim() != number && phone.isNotBlank()
+    val ahead = LocalDate.parse(detail.startsOn).isAfter(today)
+    MbBottomSheet(title = stringResource(R.string.staff_change), onDismiss = onDismiss) {
+        Column(
+            Modifier.padding(space.s4),
+            verticalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            MbSegmented(
+                options = listOf("regular", "occasional", "external").map { MbOption(it, stringResource(staffKindRes(it))) },
+                selectedId = kind,
+                onSelect = { kind = it },
+            )
+            MbTextField(value = title, onValueChange = { title = it }, label = stringResource(R.string.staff_detail_title))
+            if (detail.contact != null) {
+                MbTextField(value = phone, onValueChange = { phone = it }, label = stringResource(R.string.staff_contact_field), kind = MbFieldKind.Ltr, help = stringResource(R.string.staff_contact_help))
+                if (replaced && number.isNotEmpty()) {
+                    MbTextField(value = reason, onValueChange = { reason = it }, label = stringResource(R.string.staff_contact_reason))
+                }
+            }
+            if (ahead) {
+                MbDatePicker(label = stringResource(R.string.staff_starts_label), value = LocalDate.parse(startsOn), onChange = { startsOn = it.toString() }, today = today)
+            } else {
+                MbListRow(primary = stringResource(R.string.staff_starts_label), secondary = detail.startsOn, icon = R.drawable.ic_lock, showDivider = false)
+            }
+            vm.problem?.let { MbBanner(kind = MbBannerKind.Error, text = it.title.ifBlank { stringResource(R.string.server_error_title) }) }
+            MbButton(
+                text = stringResource(R.string.action_save),
+                loading = vm.loading,
+                // A number is replaced, never cleared.
+                enabled = (number.isEmpty() || phone.isNotBlank()) && (!replaced || number.isEmpty() || reason.trim().length >= 3),
+                onClick = {
+                    scope.launch {
+                        val saved = vm.updateRecord(kind, title.trim(), startsOn.takeIf { it != detail.startsOn }, phone.trim().takeIf { replaced }, reason.trim())
+                        if (saved) onDismiss()
+                    }
+                },
+            )
+            MbButton(stringResource(R.string.staff_end), onEnd, variant = MbButtonVariant.Danger)
         }
     }
 }

@@ -1367,9 +1367,9 @@ components:
           description: Reasons the record needs office work (Director and Administrator only).
         groups:
           type: array
-          description: The labels of the pupil's current groups (046), for the office and teachers.
-          items:
-            type: string
+          description: The labels of the pupil's current groups (046), for the office and teachers, as strings.
+            StudentDetail reuses this key for enrolment objects, so the shared schema leaves the items untyped.
+          items: {}
     StudentPage:
       type: object
       required:
