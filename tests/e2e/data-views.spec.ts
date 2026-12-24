@@ -88,7 +88,8 @@ test.describe('desktop', () => {
   });
 
   test('the link stretched over a row works in WebKit too', async ({ baseURL }) => {
-    const browser = await webkit.launch();
+    // The project's launch options carry a flag only Chromium knows.
+    const browser = await webkit.launch({ args: [] });
     const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 900 }, locale: 'ar-DZ' });
     await context.addCookies(director.map((c) => ({ ...c, secure: false, name: c.name })));
     const page = await context.newPage();
