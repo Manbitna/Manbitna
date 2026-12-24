@@ -521,12 +521,17 @@ async fn new_form(auth: Auth, State(config): State<Config>, Extension(db): Exten
 
 async fn edit_form(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
-    let a = activities::get(&req, id).await.map_err(|r| hidden(&auth, r))?;
+    draft_form(&req, &auth, id, Default::default(), StatusCode::OK).await
+}
+
+/// The form of a stored draft, with what still stops it from being published.
+async fn draft_form(req: &Request<'_>, auth: &Auth, id: Uuid, errors: rules::Errors, status: StatusCode) -> Result<Response, Problem> {
+    let a = activities::get(req, id).await.map_err(|r| hidden(auth, r))?;
     if a.state != Stage::Draft {
         return Err(auth.problem(ProblemCode::NotFound));
     }
-    let pupils = activities::pupils(&req, id, false).await.map_err(|r| hidden(&auth, r))?;
-    let supervisors = activities::supervisors(&req, id).await.map_err(|r| hidden(&auth, r))?;
+    let pupils = activities::pupils(req, id, false).await.map_err(|r| hidden(auth, r))?;
+    let supervisors = activities::supervisors(req, id).await.map_err(|r| hidden(auth, r))?;
     let form = Values {
         client_id: id.to_string(),
         name: a.name,
@@ -543,7 +548,7 @@ async fn edit_form(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): P
         students: pupils.iter().map(|p| p.student_id).collect(),
         supervisors: supervisors.iter().map(|s| s.person_id).collect(),
     };
-    form_page(&req, &auth, form, Default::default(), Some(id), StatusCode::OK).await
+    form_page(req, auth, form, errors, Some(id), status).await
 }
 
 /// Saves a new or existing draft, and publishes it when the person asked to.
@@ -829,7 +834,7 @@ async fn publish(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Pat
         }
         // The draft's form says what is missing.
         Err(refusal) => match field_of(&refusal) {
-            Some(_) => Ok(see_other(&format!("{}/{id}/edit", base(&req.actor)))),
+            Some(field) => draft_form(&req, &auth, id, rules::Errors::from([field]), StatusCode::UNPROCESSABLE_ENTITY).await,
             None => Err(hidden(&auth, refusal)),
         },
     }

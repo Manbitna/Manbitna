@@ -118,12 +118,14 @@ async fn read(tx: &impl GenericClient, id: Option<Uuid>) -> Result<Vec<Activity>
                    LEFT JOIN activity_students s ON s.activity_id = a.id AND s.removed_at IS NULL \
                    LEFT JOIN latest l ON l.activity_id = a.id AND l.student_id = s.student_id \
                   WHERE a.state <> 'discarded' AND ($1::uuid IS NULL OR a.id = $1) \
-                  GROUP BY a.id ORDER BY a.day, a.starts, a.id LIMIT 500"
+                  GROUP BY a.id ORDER BY a.day DESC, a.starts DESC, a.id DESC LIMIT 500"
             ),
             &[(&id, Type::UUID)],
         )
         .await?;
+    // shortcut: the 500 latest by date; page the list when a school holds more.
     rows.iter()
+        .rev()
         .map(|r| {
             Ok(Activity {
                 id: r.try_get(0)?,

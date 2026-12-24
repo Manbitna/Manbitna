@@ -270,6 +270,14 @@ async fn every_activity_operation_answers_as_the_contract_says() {
     let draft = json!({"client_id": new_id(), "name": "مسودة", "place": "القاعة", "day": day, "starts": "09:00", "ends": "10:00",
         "consent_required": false, "group_ids": [], "student_ids": [], "supervisors": []});
     let draft = site.call(M::POST, &at(""), &t, Some(draft)).await.json();
+
+    // The page's own «publish» on a draft with nobody says so on its form.
+    let slug: String = site.db.owner.query_one("SELECT slug::text FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+    let page = format!("/s/{slug}/director/office/activities/{}/publish", draft["id"].as_str().unwrap());
+    let refused = site.form(&page, &site.cookie_for(m).await, &[]).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+    assert!(refused.body.contains("data-kind=\"error\""), "{}", refused.body);
+
     let gone = site.call(M::DELETE, &at(&format!("/{}", draft["id"].as_str().unwrap())), &t, None).await;
     assert_eq!(gone.status, StatusCode::NO_CONTENT, "{}", gone.body);
 
