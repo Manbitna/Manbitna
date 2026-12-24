@@ -50,10 +50,10 @@ struct TimetablesView: View {
                 onRetry: { Task { await model.loadVersions() } },
                 state: $list, onOpen: onOpen,
                 header: {
-                    MbButton(l10n.t("timetable-new"), variant: .secondary, icon: "plus") { showCreate = true }
                     FailureBanner(failure: model.failure) { model.clearFailure() }
                 }
             )
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("timetable-new")) { showCreate = true } } }
             .mbBottomSheet(isPresented: $showCreate, title: l10n.t("timetable-new")) {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                     FailureBanner(failure: model.failure) { model.clearFailure() }

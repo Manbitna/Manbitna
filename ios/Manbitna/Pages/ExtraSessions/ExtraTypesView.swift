@@ -86,10 +86,10 @@ struct ExtraTypesView: View {
             header: {
                 SchedBody(text: l10n.t("extra-types-lead"))
                 if editing == nil { FailureBanner(failure: model.failure) { model.clearFailure() } }
-                MbButton(l10n.t("extra-types-add"), variant: .secondary, icon: "plus") { edit("", "") }
             }
         )
         .mbLoad(owner: model) { await model.load(); return model.failure == nil }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("extra-types-add")) { edit("", "") } } }
         .mbBottomSheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }), title: editTitle) {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 FailureBanner(failure: model.failure) { model.clearFailure() }

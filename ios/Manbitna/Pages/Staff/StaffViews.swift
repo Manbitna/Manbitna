@@ -41,10 +41,6 @@ struct StaffDirectoryView: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                     FailureBanner(failure: model.failure) { model.failure = nil }
-                    if model.canCreate {
-                        MbButton(l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add"),
-                                 variant: .secondary, icon: "user-plus") { showAdd = true }
-                    }
                     if model.notice == .added {
                         MbBanner(kind: .info, text: l10n.t("staff-notice-added"))
                     }
@@ -57,6 +53,7 @@ struct StaffDirectoryView: View {
                     document: { [model] state throws(APIError) in try await model.document(state) }
                 )
             }
+            .toolbar { if model.canCreate { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add")) { showAdd = true } } } }
         }
     }
 

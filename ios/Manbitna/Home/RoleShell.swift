@@ -171,6 +171,9 @@ private struct ShellContent: View {
                     .navigationDestination(for: SchoolEntry.self) { entry in
                         MbPageTitleReader { title in
                             destination(for: entry)
+                                // The cream ground of every page, also for one that paints none itself.
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(theme.colors.bg)
                                 .environment(\.mbKeptScreen, keptScreen(entry))
                                 .navigationTitle(entry.route.page == .ConversationDetail ? "" : title ?? pageTitle(entry.route))
                                 .navigationBarTitleDisplayMode(.inline)

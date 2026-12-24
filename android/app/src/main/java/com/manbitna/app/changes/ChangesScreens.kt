@@ -25,6 +25,7 @@ import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.NamedRef
 import com.manbitna.app.api.SessionView
 import com.manbitna.app.home.rememberScreenDraft
+import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.BidiTimeText
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -73,14 +74,10 @@ fun ChangesScreen(
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
             actions = {
-                MbButton(
-                    text = stringResource(R.string.changes_new_session),
-                    onClick = {
-                        sessionId = null
-                        sheetOpen = true
-                    },
-                    variant = MbButtonVariant.Quiet,
-                )
+                MbIconButton(R.drawable.ic_plus, stringResource(R.string.changes_new_session), {
+                    sessionId = null
+                    sheetOpen = true
+                })
             },
         )
 

@@ -2,6 +2,7 @@ package com.manbitna.app.staff
 
 import com.manbitna.app.home.NoPull
 import com.manbitna.app.home.LoadEffect
+import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbProfilePhotoPicker
 import com.manbitna.app.ui.components.MbProfilePortrait
 import com.manbitna.app.ui.components.MbProfilePhotoEditor
@@ -113,11 +114,7 @@ fun StaffDirectoryScreen(
             onBack = if (showAdd) closeAdd else onBack,
             backLabel = stringResource(R.string.action_back),
             actions = if (!showAdd && !selectionOnly && vm.canCreate) ({
-                MbButton(
-                    text = addTitle,
-                    onClick = { showAdd = true },
-                    variant = MbButtonVariant.Quiet,
-                )
+                MbIconButton(R.drawable.ic_plus, addTitle, { showAdd = true })
             }) else null,
         )
 
