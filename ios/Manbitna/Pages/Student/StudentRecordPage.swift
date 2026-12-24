@@ -255,7 +255,7 @@ struct StudentRecordPage: View {
     @ViewBuilder private func guardians(_ current: StudentSchemas.StudentDetail) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if current.permissions.canEdit {
-                MbButton(l10n.t("guardians-add-action"), variant: .secondary) { adding = StudentAddGuardianRequest() }
+                MbButton(l10n.t("guardians-add-action"), icon: "plus", size: .wide) { adding = StudentAddGuardianRequest() }
                     .padding(Tokens.Space.s4)
             }
             if let moveFailure { MbBanner(kind: .error, text: moveFailure.message(l10n)).padding(.horizontal, Tokens.Space.s4) }

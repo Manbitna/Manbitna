@@ -24,6 +24,7 @@ import com.manbitna.app.api.BehaviourTimeline
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbSectionHeader
@@ -114,7 +115,7 @@ internal fun StudentBehaviourContent(
     Column(modifier.fillMaxWidth().padding(vertical = space.s2), verticalArrangement = Arrangement.spacedBy(space.s2)) {
         Row(Modifier.padding(horizontal = space.s4), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
             MbButton(stringResource(R.string.behaviour_note_action), onWrite, Modifier.weight(1f), MbButtonVariant.Tinted, icon = R.drawable.ic_pencil)
-            onExport?.let { MbButton(stringResource(R.string.behaviour_action_export), it, variant = MbButtonVariant.Secondary, icon = R.drawable.ic_download) }
+            onExport?.let { MbIconButton(R.drawable.ic_download, stringResource(R.string.behaviour_action_export), it) }
         }
         when {
             problem != null -> MbEmptyState(text = behaviourProblemText(problem), modifier = Modifier.padding(space.s4))

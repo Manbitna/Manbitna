@@ -318,9 +318,10 @@ private fun GuardiansTab(
         if (detail.permissions.canEdit) {
             MbButton(
                 text = stringResource(R.string.guardians_add_action),
-                variant = MbButtonVariant.Secondary,
+                variant = MbButtonVariant.Tinted,
+                icon = R.drawable.ic_plus,
                 onClick = onAddGuardian,
-                modifier = Modifier.padding(space.s4),
+                modifier = Modifier.fillMaxWidth().padding(space.s4),
             )
         }
         if (detail.guardians.isEmpty()) {

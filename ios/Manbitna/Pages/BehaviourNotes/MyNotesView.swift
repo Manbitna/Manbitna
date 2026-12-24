@@ -58,19 +58,21 @@ struct StudentBehaviourTab: View {
                     .accessibilityIdentifier("behaviour.term-counts")
                 }
                 if let service {
-                    // FR-004: a note about this pupil from the record.
-                    MbButton(l10n.t("behaviour-note-action"), icon: "pencil") {
-                        composing = BehaviourComposeModel.live(service, studentIds: [studentId], groupId: nil)
+                    // One row: the note fills it, export is an icon beside it.
+                    HStack(spacing: Tokens.Space.s2) {
+                        // FR-004: a note about this pupil from the record.
+                        MbButton(l10n.t("behaviour-note-action"), icon: "pencil", size: .wide) {
+                            composing = BehaviourComposeModel.live(service, studentIds: [studentId], groupId: nil)
+                        }
+                        .accessibilityIdentifier("behaviour.student.note")
+                        if director {
+                            MbIconButton(icon: "download", label: l10n.t("behaviour-action-export")) { exporting = true }
+                                .mbBottomSheet(isPresented: $exporting, title: l10n.t("behaviour-export-title")) {
+                                    BehaviourExportSheet(service: service, studentId: studentId)
+                                }
+                        }
                     }
                     .padding(.horizontal, Tokens.Space.s4)
-                    .accessibilityIdentifier("behaviour.student.note")
-                }
-                if director, let service {
-                    MbButton(l10n.t("behaviour-action-export"), variant: .secondary, icon: "download") { exporting = true }
-                        .padding(.horizontal, Tokens.Space.s4)
-                        .mbBottomSheet(isPresented: $exporting, title: l10n.t("behaviour-export-title")) {
-                            BehaviourExportSheet(service: service, studentId: studentId)
-                        }
                 }
                 if timeline.notes.isEmpty {
                     MbEmptyState(text: l10n.t("behaviour-feed-empty"), icon: "thumbs-up").frame(maxWidth: .infinity)
