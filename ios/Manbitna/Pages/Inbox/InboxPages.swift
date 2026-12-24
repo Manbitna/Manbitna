@@ -241,7 +241,7 @@ private struct InboxListView: View {
 
     var body: some View {
         list.sheet(item: $sheet, onDismiss: { if DataRevision.current != revisionAtOpen { refresh += 1 } }) { item in
-            InboxSheetFrame(onClose: { sheet = nil }) { sheetContent(item) }
+            InboxSheetFrame(onClose: { sheet = nil }) { sheetContent(item) }.mbSheetRoot()
         }
         .onChange(of: sheet) { old, new in if old == nil, new != nil { revisionAtOpen = DataRevision.current } }
     }

@@ -91,6 +91,8 @@ struct MbDataAction {
     let label: String
     /// An icon name from `Icons.xcassets`.
     let icon: String
+    /// False keeps a bulk action in its place, greyed out.
+    var enabled = true
     var danger = false
     var done = false
     var action: () -> Void = {}
@@ -204,6 +206,7 @@ struct MbDataView<Header: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var menuFor: String?
     @State private var sheetOpen = false
+    @State private var barHeight: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -240,12 +243,13 @@ struct MbDataView<Header: View>: View {
                     state = state.withView(key == first.key ? nil : key)
                 }
             }
+            // The two bars trade places at one height and the chips stay, so that no row moves under the finger.
             if state.selecting {
                 selectionBar
             } else {
-                dataBar
-                chips
+                dataBar.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             }
+            chips
         }
     }
 
@@ -322,26 +326,46 @@ struct MbDataView<Header: View>: View {
 
     private var selectionBar: some View {
         let count = state.selectedCount(total: total)
-        return MbChipFlowLayout(spacing: Tokens.Space.s1) {
-            Text(verbatim: l10n.t("mobile-data-view-selected", digits.format(count)))
-                .mbText(theme.type.bodyStrong)
-                .foregroundStyle(theme.colors.mainText)
-                .padding(.horizontal, Tokens.Space.s2)
-                .frame(minHeight: Tokens.Size.touchTarget)
-            if !state.all && state.ids.count < total {
-                MbButton(l10n.t("mobile-data-view-select-all", digits.format(total)), variant: .secondary) {
-                    state = state.selectAll()
+        return HStack(spacing: Tokens.Space.s1) {
+            // The box sits over the rows' boxes and takes every result, as in the web's table header.
+            Button {
+                var none = state
+                none.all = false
+                none.ids = []
+                state = state.all ? none : state.selectAll()
+            } label: {
+                HStack(spacing: Tokens.Space.s3) {
+                    checkMark(state.all)
+                    Text(verbatim: l10n.t("mobile-data-view-selected", digits.format(count)))
+                        .mbText(theme.type.bodyStrong)
+                        .foregroundStyle(theme.colors.mainText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
                 }
+                .padding(.leading, Tokens.Space.s4)
+                .frame(minHeight: Tokens.Size.touchTarget)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(l10n.t("mobile-data-view-select-all", digits.format(total)))
+            .accessibilityValue(l10n.t("mobile-data-view-selected", digits.format(count)))
+            .accessibilityAddTraits(state.all ? .isSelected : [])
             ForEach(Array(bulk.enumerated()), id: \.offset) { _, item in
-                MbButton(item.label, variant: item.danger ? .danger : .secondary, icon: item.icon, enabled: count > 0, action: item.action)
+                // Icons only: labels push the count out of the one row, sooner in French.
+                MbIconButton(
+                    icon: item.icon, label: item.label, variant: item.danger ? .danger : .plain,
+                    enabled: item.enabled && count > 0, action: item.action
+                )
             }
             MbIconButton(icon: "printer", label: l10n.t("mobile-data-view-print-selected"), enabled: count > 0, action: onPrint)
             MbIconButton(icon: "x", label: l10n.t("mobile-data-view-unselect")) { state = state.leaveSelection() }
         }
-        .padding(Tokens.Space.s2)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.trailing, Tokens.Space.s3)
+        .padding(.vertical, Tokens.Space.s1)
+        .frame(maxWidth: .infinity, minHeight: max(0, barHeight - Tokens.Space.s2), alignment: .leading)
         .background(theme.colors.mainTint)
+        // The gap keeps the tint off the selected view, which has the same one.
         .padding(.top, Tokens.Space.s2)
     }
 
@@ -626,37 +650,34 @@ struct MbViewTabs: View {
     }
 }
 
-/// The ⋯ items of one row, inside the bottom sheet. A danger item is tinted and set apart.
+/// The ⋯ items of one row, inside the bottom sheet: a card of icon rows, as in حسابي. Danger items are tinted, in a
+/// card of their own.
 struct MbRowMenu: View {
     let row: MbDataRow
     let onDone: () -> Void
 
-    @Environment(\.mbTheme) private var theme
-
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(row.menu.enumerated()), id: \.offset) { index, item in
-                if item.danger && index > 0 && !row.menu[index - 1].danger {
-                    MbHairline(inset: Tokens.Space.s4)
+        VStack(spacing: Tokens.Space.s3) {
+            card(row.menu.filter { !$0.danger })
+            card(row.menu.filter(\.danger))
+        }
+        .padding(.horizontal, Tokens.Space.s4)
+        .padding(.top, Tokens.Space.s2)
+        .padding(.bottom, Tokens.Space.s4)
+    }
+
+    @ViewBuilder private func card(_ items: [MbDataAction]) -> some View {
+        if !items.isEmpty {
+            MbListCard {
+                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                    MbListRow(
+                        primary: item.label, showDivider: index < items.count - 1, danger: item.danger,
+                        onTap: { onDone(); item.action() },
+                        leading: { MbIconTile(icon: item.icon, danger: item.danger) }, trailing: { MbChevron() }
+                    )
                 }
-                let ink = item.danger ? theme.colors.absent : theme.colors.fg
-                Button {
-                    onDone()
-                    item.action()
-                } label: {
-                    HStack(spacing: Tokens.Space.s3) {
-                        MbIconImage(name: item.icon, size: Tokens.Size.iconMd, color: ink)
-                        Text(verbatim: item.label).mbText(theme.type.body).foregroundStyle(ink)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, Tokens.Space.s4)
-                    .frame(minHeight: 56)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
             }
         }
-        .padding(.bottom, Tokens.Space.s4)
     }
 }
 

@@ -379,7 +379,8 @@ struct MbSearchField: View {
     }
 }
 
-/// #8 Select · قائمة اختيار. Opens a bottom sheet listing the options, with a search field above 10.
+/// #8 Select · قائمة اختيار. Its options open under the field, as the date picker's month does, with a search field
+/// above 10. The system menu would follow the phone's language instead of the app's.
 struct MbSelect: View {
     let label: String
     let options: [MbOption]
@@ -392,12 +393,17 @@ struct MbSelect: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var environmentEnabled
     @ScaledMetric(relativeTo: .body) private var control = Tokens.Size.control
     @State private var open = false
+    @State private var search = ""
 
-    /// Above this many options the sheet shows a search field.
+    /// Above this many options the list shows a search field.
     nonisolated static let searchThreshold = 10
+    /// Above this many the list scrolls in its own box, cut mid-row so that it shows there is more.
+    nonisolated static let scrollThreshold = 6
+    @ScaledMetric(relativeTo: .body) private var listHeight: CGFloat = 256
 
     /// Options matching `search` in their label or detail, ignoring case and diacritics.
     nonisolated static func filter(_ options: [MbOption], search: String) -> [MbOption] {
@@ -414,13 +420,14 @@ struct MbSelect: View {
         VStack(alignment: .leading, spacing: Tokens.Space.s1) {
             Text(verbatim: label).mbText(theme.type.caption).foregroundStyle(colors.fg)
                 .accessibilityHidden(true)
-            Button { open = true } label: {
+            Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { open.toggle() } } label: {
                 HStack {
                     Text(verbatim: shown)
                         .mbText(theme.type.body)
                         .foregroundStyle(!isEnabled ? colors.stone : selected == nil ? colors.fg2 : colors.fg)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     MbIconImage(name: "chevron-down", color: isEnabled ? colors.fg2 : colors.stone)
+                        .rotationEffect(.degrees(open ? 180 : 0))
                 }
                 .padding(.horizontal, Tokens.Space.s3)
                 .padding(.vertical, Tokens.Space.s2)
@@ -436,64 +443,46 @@ struct MbSelect: View {
             .accessibilityLabel(label)
             .accessibilityValue(shown)
             .accessibilityHint(hasError ? (error ?? "") : "")
+            if open && isEnabled { list }
             if hasError, let error { MbFieldMessage(text: error, isError: true) }
         }
-        .sheet(isPresented: $open) {
-            MbSelectSheet(title: label, options: options, selectedId: selectedId) { id in
-                onSelect(id)
-                open = false
+        .onChange(of: open) { _, _ in search = "" }
+    }
+
+    private var list: some View {
+        let found = Self.filter(options, search: search)
+        return MbListCard {
+            if options.count > Self.searchThreshold {
+                MbSearchField(label: l10n.t("action-search"), query: $search, showsLabel: false).padding(Tokens.Space.s2)
+                MbHairline()
             }
-            .environment(\.mbTheme, theme)
-            .environment(\.l10n, l10n)
+            if options.count > Self.scrollThreshold {
+                ScrollView { LazyVStack(spacing: 0) { rows(found) } }
+                    .frame(height: listHeight)
+                    .mbNoPull()
+            } else {
+                rows(found)
+            }
         }
     }
-}
 
-private struct MbSelectSheet: View {
-    let title: String
-    let options: [MbOption]
-    let selectedId: String?
-    let pick: (String) -> Void
-
-    @Environment(\.mbTheme) private var theme
-    @Environment(\.l10n) private var l10n
-    @State private var search = ""
-
-    var body: some View {
-        let colors = theme.colors
-        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            Text(verbatim: title).mbText(theme.type.heading).foregroundStyle(colors.fg)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, Tokens.Space.s4).padding(.top, Tokens.Space.s4)
-            if options.count > MbSelect.searchThreshold {
-                MbSearchField(label: l10n.t("action-search"), query: $search)
-                    .padding(.horizontal, Tokens.Space.s4)
-            }
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(MbSelect.filter(options, search: search)) { option in
-                        row(option)
-                    }
+    private func rows(_ found: [MbOption]) -> some View {
+        ForEach(found) { option in
+            let selected = option.id == selectedId
+            MbListRow(
+                primary: option.label, secondary: option.detail, selected: selected, enabled: option.enabled,
+                showDivider: option.id != found.last?.id,
+                onTap: {
+                    onSelect(option.id)
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { open = false }
+                },
+                leading: { EmptyView() },
+                trailing: {
+                    if selected { MbIconImage(name: "check", color: theme.colors.mainText) }
                 }
-            }
+            )
+            .accessibilityValue(selected ? l10n.t("android-selected") : "")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colors.raised)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-    }
-
-    private func row(_ option: MbOption) -> some View {
-        let selected = option.id == selectedId
-        return MbListRow(
-            primary: option.label, secondary: option.detail, selected: selected, enabled: option.enabled,
-            onTap: { pick(option.id) },
-            leading: { EmptyView() },
-            trailing: {
-                if selected { MbIconImage(name: "check", color: theme.colors.mainText) }
-            }
-        )
-        .accessibilityValue(selected ? l10n.t("android-selected") : "")
     }
 }
 

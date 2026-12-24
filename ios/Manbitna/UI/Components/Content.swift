@@ -128,13 +128,14 @@ struct MbListCard<Content: View>: View {
 /// The tinted square that leads a list row.
 struct MbIconTile: View {
     let icon: String
+    var danger = false
     @Environment(\.mbTheme) private var theme
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 42
 
     var body: some View {
-        MbIconImage(name: icon, size: Tokens.Size.iconLg, color: theme.colors.mainText)
+        MbIconImage(name: icon, size: Tokens.Size.iconLg, color: danger ? theme.colors.absent : theme.colors.mainText)
             .frame(width: side, height: side)
-            .background(theme.colors.mainTint, in: RoundedRectangle(cornerRadius: theme.radius.control))
+            .background(danger ? theme.colors.absent.opacity(0.12) : theme.colors.mainTint, in: RoundedRectangle(cornerRadius: theme.radius.control))
             .accessibilityHidden(true)
     }
 }
@@ -180,6 +181,7 @@ struct MbListRow<Leading: View, Trailing: View>: View {
     var selected = false
     var enabled = true
     var showDivider = true
+    var danger = false
     var trailingIsAction = false
     var onTap: (() -> Void)?
     /// 046 list row: one line each, 72 points at the default text size, growing with larger text.
@@ -200,7 +202,7 @@ struct MbListRow<Leading: View, Trailing: View>: View {
 
     init(
         primary: String, secondary: String? = nil, selected: Bool = false, enabled: Bool = true,
-        showDivider: Bool = true, trailingIsAction: Bool = false, onTap: (() -> Void)? = nil,
+        showDivider: Bool = true, danger: Bool = false, trailingIsAction: Bool = false, onTap: (() -> Void)? = nil,
         dataRow: Bool = false, onLongPress: (() -> Void)? = nil, actions: [MbRowAction] = [], below: AnyView? = nil,
         @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing
     ) {
@@ -213,6 +215,7 @@ struct MbListRow<Leading: View, Trailing: View>: View {
         self.selected = selected
         self.enabled = enabled
         self.showDivider = showDivider
+        self.danger = danger
         self.trailingIsAction = trailingIsAction
         self.onTap = onTap
         self.leading = leading()
@@ -275,7 +278,7 @@ struct MbListRow<Leading: View, Trailing: View>: View {
     private var title: some View {
         Text(verbatim: primary)
             .mbText(theme.type.bodyStrong)
-            .foregroundStyle(enabled ? colors.fg : colors.stone)
+            .foregroundStyle(!enabled ? colors.stone : danger ? colors.absent : colors.fg)
     }
 
     private func content(includeTrailing: Bool) -> some View {

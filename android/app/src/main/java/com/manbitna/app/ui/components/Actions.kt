@@ -160,6 +160,7 @@ fun MbButton(
 enum class MbIconButtonVariant {
     Plain,
     OnMain,
+    Danger,
 }
 
 /** #2 Icon button · زر أيقونة. 48 dp square target; mandatory Arabic contentDescription. */
@@ -182,6 +183,7 @@ fun MbIconButton(
     val tint = when {
         !enabled -> colors.stone
         variant == MbIconButtonVariant.OnMain -> colors.onMain
+        variant == MbIconButtonVariant.Danger -> colors.absent
         else -> colors.fg
     }
     val bg = if (pressed && enabled) colors.surface else Color.Transparent

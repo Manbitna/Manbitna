@@ -117,7 +117,7 @@ fun DataViewDemoScreen(demo: DataViewDemo, modifier: Modifier = Modifier) {
         bulk = if (demo == DataViewDemo.Drafts) {
             listOf(MbDataAction("نشر", R.drawable.ic_send) {}, MbDataAction("حذف المسودات", R.drawable.ic_trash_2, danger = true) {})
         } else {
-            listOf(MbDataAction("طباعة البطاقات", R.drawable.ic_users) {})
+            listOf(MbDataAction("طباعة البطاقات", R.drawable.ic_id_card) {})
         },
     )
 }

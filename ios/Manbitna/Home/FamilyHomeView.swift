@@ -123,6 +123,7 @@ struct FamilyHomeView: View {
         .sheet(isPresented: $showAttendanceCard) {
             if let context = app.context, context.role == "student" {
                 StudentAttendanceCardView(api: app.api, membershipId: context.membershipId)
+                    .mbSheetRoot()
                     .environment(\.mbTheme, theme)
                     .environment(\.l10n, l10n)
             }

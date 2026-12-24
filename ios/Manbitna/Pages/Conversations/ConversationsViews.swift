@@ -115,9 +115,10 @@ private struct ConversationsListView: View {
                 CreateRoomSheet(model: model, options: opts) { _ in
                     showCreateRoom = false
                 }
+                .mbSheetRoot()
             }
         }
-        .mbBottomSheet(isPresented: $showNewMenu, title: l10n.t("conversations-new-title"), detents: [.height(280)]) {
+        .mbBottomSheet(isPresented: $showNewMenu, title: l10n.t("conversations-new-title")) {
             MbListCard {
                 MbListRow(
                     primary: l10n.t("conversations-new-notice"), secondary: l10n.t("conversations-new-notice-hint"),
@@ -144,6 +145,7 @@ private struct ConversationsListView: View {
                 ConversationSettingsSheet(model: model, current: current) {
                     showSettings = false
                 }
+                .mbSheetRoot()
             }
         }
     }
@@ -571,6 +573,7 @@ private struct ConversationDetailView: View {
                     )
                 }
             }
+            .mbSheetRoot()
         }
         .sheet(item: $activePrompt) { prompt in
             ConversationActionSheet(prompt: prompt) { reason, correctionText in
@@ -605,6 +608,7 @@ private struct ConversationDetailView: View {
                     }
                 }
             }
+            .mbSheetRoot()
         }
     }
 

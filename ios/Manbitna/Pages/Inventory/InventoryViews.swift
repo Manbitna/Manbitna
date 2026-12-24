@@ -29,9 +29,9 @@ struct InventoryListView: View {
         .background(theme.colors.bg)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("inventory-add")) { adding = true } } }
         .task { await model.loadOptions() }
-        .sheet(isPresented: $adding) { form(nil) }
+        .sheet(isPresented: $adding) { form(nil).mbSheetRoot() }
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
-            if let editing { form(editing) }
+            if let editing { form(editing).mbSheetRoot() }
         }
     }
 

@@ -70,7 +70,7 @@ class DataViewSemanticsTest {
         rule.onNodeWithText("حُدّد 1").assertExists()
         row("سارة").performClick()
         rule.onNodeWithText("حُدّد 2").assertExists()
-        rule.onNodeWithText("تحديد الكل (96)").performClick()
+        rule.onNodeWithContentDescription("تحديد الكل (96)").performClick()
         rule.onNodeWithText("حُدّد 96").assertExists()
         rule.onNodeWithContentDescription("إلغاء التحديد").performClick()
         rule.onNodeWithText("حُدّد 96").assertDoesNotExist()

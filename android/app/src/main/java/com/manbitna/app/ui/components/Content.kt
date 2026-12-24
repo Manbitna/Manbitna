@@ -71,6 +71,7 @@ fun MbListRow(
     showDivider: Boolean = true,
     @DrawableRes icon: Int? = null,
     chevron: Boolean = false,
+    danger: Boolean = false,
     onClick: (() -> Unit)? = null,
     /** 046 list row: one line each, 72 dp at the default text size, growing with larger text. */
     dataRow: Boolean = false,
@@ -137,7 +138,7 @@ fun MbListRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(space.s3),
         ) {
-            if (icon != null) MbIconTile(icon)
+            if (icon != null) MbIconTile(icon, danger = danger)
             if (leading != null) {
                 leading()
             }
@@ -147,7 +148,7 @@ fun MbListRow(
             ) {
                 BasicText(
                     text = primary,
-                    style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
+                    style = type.bodyStrong.copy(color = if (!enabled) colors.stone else if (danger) colors.absent else colors.fg),
                     maxLines = if (dataRow) dataLines else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -203,13 +204,13 @@ fun MbListCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 
 /** The tinted square behind a row's icon. */
 @Composable
-fun MbIconTile(@DrawableRes icon: Int, modifier: Modifier = Modifier) {
+fun MbIconTile(@DrawableRes icon: Int, modifier: Modifier = Modifier, danger: Boolean = false) {
     val colors = LocalMbColors.current
     Box(
-        modifier.size(42.dp).clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl)).background(colors.mainTint),
+        modifier.size(42.dp).clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl)).background(if (danger) colors.absent.copy(alpha = 0.12f) else colors.mainTint),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(22.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = if (danger) colors.absent else colors.mainText, modifier = Modifier.size(22.dp))
     }
 }
 

@@ -91,7 +91,7 @@ struct DataViewDemoScreen: View {
             onOpen: { _ in },
             bulk: demo == .drafts
                 ? [MbDataAction(label: "نشر", icon: "send"), MbDataAction(label: "حذف المسودات", icon: "trash-2", danger: true)]
-                : [MbDataAction(label: "طباعة البطاقات", icon: "users")],
+                : [MbDataAction(label: "طباعة البطاقات", icon: "id-card")],
             onPrint: {}
         )
         .padding(.vertical, Tokens.Space.s2)

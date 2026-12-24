@@ -308,6 +308,8 @@ Every list on the web, Android and iPhone is the one data view (`components/data
 - **Bar:** views with their counts, then search, filters in line when there is room, and icon buttons for filter, print and clear. Views that overflow fade under a chevron. The selected view uses the main tint.
 - **Rows:** one height, 56px in a wide table and 72px on a phone or in a narrow column. The first cell opens the record; only the first column selects. Details stay on the page the row opens. Links have no underline.
 - **Actions:** at most one button on a row, the rest under ⋯.
+- **Selection bar on phones:** one row of the search row's height, so no row moves when selecting starts. The first box takes every result; the actions are icons.
+- **Sheets on phones:** as tall as their content, up to 90% of the screen, and they never refresh the page. A field's choices open under it, not in a second sheet. The row menu uses the settings row: icon tile, label, chevron, with dangerous actions in a card of their own.
 - **Printing:** the document holds the selection, or every result of the view, search and filters.
 
 ### Navigation

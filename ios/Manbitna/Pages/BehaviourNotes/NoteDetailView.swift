@@ -128,7 +128,7 @@ struct NoteDetailView: View {
             .environment(\.mbTheme, theme)
             .environment(\.l10n, l10n)
             .environment(\.schoolDigits, digits)
-            .environment(\.layoutDirection, l10n.language.layoutDirection)
+            .mbSheetRoot()
             .presentationDetents([.large])
         }
         .accessibilityIdentifier("behaviour.detail")

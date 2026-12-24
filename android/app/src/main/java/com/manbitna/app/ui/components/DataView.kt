@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
@@ -132,6 +134,8 @@ data class MbDataAction(
     @DrawableRes val icon: Int,
     val danger: Boolean = false,
     val done: Boolean = false,
+    /** False keeps a bulk action in its place, greyed out. */
+    val enabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -210,6 +214,7 @@ fun MbDataView(
     val space = LocalMbSpacing.current
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    var barHeight by rememberSaveable { mutableStateOf(0) }
     BackHandler(enabled = state.selecting) { onStateChange(state.leaveSelection()) }
     val loaded = rows.map { it.id }
 
@@ -222,12 +227,15 @@ fun MbDataView(
                     val home = (views.firstOrNull { it.key.isEmpty() } ?: views.first()).key
                     MbViewTabs(views, state.view ?: home) { key -> onStateChange(state.withView(key.takeIf { it != home })) }
                 }
+                // The two bars trade places at one height and the chips stay, so that no row moves under the finger.
                 if (state.selecting) {
-                    SelectionBar(state, total, bulk, onStateChange, onPrint)
+                    SelectionBar(state, total, bulk, onStateChange, onPrint, Modifier.heightIn(min = maxOf(64.dp, with(LocalDensity.current) { barHeight.toDp() })))
                 } else {
-                    DataBar(state, onStateChange, searchLabel, filters.isNotEmpty() || sorts.isNotEmpty(), onPrint) { sheetOpen = true }
-                    FilterChips(state, filters, onStateChange)
+                    Box(Modifier.onSizeChanged { barHeight = it.height }) {
+                        DataBar(state, onStateChange, searchLabel, filters.isNotEmpty() || sorts.isNotEmpty(), onPrint) { sheetOpen = true }
+                    }
                 }
+                FilterChips(state, filters, onStateChange)
             }
         }
         when {
@@ -446,7 +454,6 @@ private fun DataBar(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectionBar(
     state: MbDataViewState,
@@ -454,32 +461,43 @@ private fun SelectionBar(
     bulk: List<MbDataAction>,
     onStateChange: (MbDataViewState) -> Unit,
     onPrint: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
     val count = state.selectedCount(total)
-    FlowRow(
-        Modifier.fillMaxWidth().padding(top = space.s2).background(colors.mainTint).padding(space.s2),
+    val everything = stringResource(R.string.mobile_data_view_select_all, digits.format(total))
+    Row(
+        // The gap keeps the tint off the selected view, which has the same one.
+        modifier.fillMaxWidth().padding(top = space.s2).background(colors.mainTint).padding(end = space.s3),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(space.s1),
-        verticalArrangement = Arrangement.spacedBy(space.s1),
     ) {
-        BasicText(
-            stringResource(R.string.mobile_data_view_selected, digits.format(count)),
-            style = type.bodyStrong.copy(color = colors.mainText),
-            modifier = Modifier.align(Alignment.CenterVertically).padding(horizontal = space.s2),
-        )
-        if (!state.all && state.ids.size < total) {
-            MbButton(
-                stringResource(R.string.mobile_data_view_select_all, digits.format(total)),
-                { onStateChange(state.selectAll()) },
-                variant = MbButtonVariant.Secondary,
+        // The box sits over the rows' boxes and takes every result, as in the web's table header.
+        Row(
+            Modifier
+                .weight(1f)
+                .defaultMinSize(minHeight = 48.dp)
+                .toggleable(state.all, role = Role.Checkbox) { onStateChange(if (it) state.selectAll() else state.copy(all = false, ids = emptySet())) }
+                .semantics { contentDescription = everything }
+                .padding(start = space.s4),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            CheckMark(state.all)
+            BasicText(
+                stringResource(R.string.mobile_data_view_selected, digits.format(count)),
+                style = type.bodyStrong.copy(color = colors.mainText),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         bulk.forEach { action ->
-            val variant = if (action.danger) MbButtonVariant.Danger else MbButtonVariant.Secondary
-            MbButton(action.label, action.onClick, variant = variant, icon = action.icon, enabled = count > 0)
+            // Icons only: labels push the count out of the one row, sooner in French.
+            val variant = if (action.danger) MbIconButtonVariant.Danger else MbIconButtonVariant.Plain
+            MbIconButton(action.icon, action.label, action.onClick, variant = variant, enabled = action.enabled && count > 0)
         }
         MbIconButton(R.drawable.ic_printer, stringResource(R.string.mobile_data_view_print_selected), onPrint, enabled = count > 0)
         MbIconButton(R.drawable.ic_x, stringResource(R.string.mobile_data_view_unselect), { onStateChange(state.leaveSelection()) })
@@ -679,29 +697,23 @@ private fun StateBlock(text: String, @DrawableRes icon: Int?, detail: String?, a
     }
 }
 
-/** The ⋯ items of one row, inside the bottom sheet. A danger item is tinted and set apart. */
+/** The ⋯ items of one row, inside the bottom sheet: a card of icon rows, as in حسابي. Danger items are tinted, in a card of their own. */
 @Composable
 internal fun MbRowMenu(row: MbDataRow, onDone: () -> Unit) {
-    val colors = LocalMbColors.current
-    val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    Column(Modifier.fillMaxWidth().padding(bottom = space.s4)) {
-        row.menu.forEachIndexed { index, item ->
-            if (item.danger && index > 0 && !row.menu[index - 1].danger) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = space.s4).height(space.hair).background(colors.line))
-            }
-            val ink = if (item.danger) colors.absent else colors.fg
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 56.dp)
-                    .clickable(role = Role.Button) { onDone(); item.onClick() }
-                    .padding(horizontal = space.s4),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(space.s3),
-            ) {
-                Icon(painterResource(item.icon), contentDescription = null, tint = ink, modifier = Modifier.size(MbTokens.Size.iconMd))
-                BasicText(item.label, style = type.body.copy(color = ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val (danger, usual) = row.menu.partition { it.danger }
+    Column(
+        Modifier.fillMaxWidth().padding(start = space.s4, end = space.s4, top = space.s2, bottom = space.s4),
+        verticalArrangement = Arrangement.spacedBy(space.s3),
+    ) {
+        listOf(usual, danger).filter { it.isNotEmpty() }.forEach { items ->
+            MbListCard {
+                items.forEachIndexed { index, item ->
+                    MbListRow(
+                        primary = item.label, icon = item.icon, chevron = true, danger = item.danger,
+                        showDivider = index < items.lastIndex, onClick = { onDone(); item.onClick() },
+                    )
+                }
             }
         }
     }

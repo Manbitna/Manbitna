@@ -240,7 +240,7 @@ private struct ProgrammesTab: View {
             },
             onAdd: { adding = true }
         )
-        .sheet(isPresented: $adding) { ProgrammeForm(model: model, format: format) { adding = false } }
+        .sheet(isPresented: $adding) { ProgrammeForm(model: model, format: format) { adding = false }.mbSheetRoot() }
     }
 }
 

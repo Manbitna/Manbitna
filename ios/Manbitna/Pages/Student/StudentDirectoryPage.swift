@@ -120,9 +120,10 @@ struct StudentDirectoryPage: View {
 
     private var bulk: [MbDataAction] {
         let selected = data.state.selectedCount(total: data.page.total)
-        guard office, (1...cardBatch).contains(selected) else { return [] }
+        guard office else { return [] }
+        // Always in the bar: a button that came with the first tick would push the rows down under the next tap.
         let state = data.state
-        return [MbDataAction(label: l10n.t("attendance-cards-print"), icon: "graduation-cap") {
+        return [MbDataAction(label: l10n.t("attendance-cards-print"), icon: "id-card", enabled: selected <= cardBatch) {
             Task { [service = page.service] in
                 await printing.run(
                     ListPrint { () async throws(APIError) -> Data in try await service.printSelection(state, cards: true) },

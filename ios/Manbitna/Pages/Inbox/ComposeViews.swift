@@ -391,6 +391,7 @@ struct ComposeNoticeView: View {
                     next.selection = selection
                     model.change(next)
                 }
+                .mbSheetRoot()
             }
         }
         .mbBottomSheet(

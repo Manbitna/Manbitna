@@ -163,6 +163,7 @@ struct MbButtonLook {
 enum MbIconButtonVariant: Sendable {
     case plain
     case onMain
+    case danger
 }
 
 /// #2 Icon button · زر أيقونة. A 48-point square target; the accessible name is mandatory.
@@ -198,7 +199,7 @@ struct MbIconButton: View {
 
     var body: some View {
         let colors = theme.colors
-        let tint = !isActive ? colors.stone : (variant == .onMain ? colors.onMain : colors.fg)
+        let tint = !isActive ? colors.stone : (variant == .onMain ? colors.onMain : variant == .danger ? colors.absent : colors.fg)
         Button(action: action) { EmptyView() }
             .buttonStyle(MbPressStyle { pressed in
                 ZStack {

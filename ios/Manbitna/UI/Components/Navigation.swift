@@ -240,6 +240,7 @@ private struct MbContextSwitcherSheet: ViewModifier {
     func body(content: Content) -> some View {
         content.sheet(isPresented: $isPresented) {
             switcher
+                .mbSheetRoot()
                 .environment(\.mbTheme, theme)
                 .environment(\.l10n, l10n)
                 .presentationDetents([.medium, .large])

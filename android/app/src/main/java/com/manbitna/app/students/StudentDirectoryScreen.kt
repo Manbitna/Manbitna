@@ -144,10 +144,11 @@ fun StudentDirectoryScreen(
         }
     }
     val selected = data.state.selectedCount(data.page.total)
-    val bulk = if (isOffice && selected in 1..CARD_BATCH) {
+    // Always in the bar: a button that came with the first tick would push the rows down under the next tap.
+    val bulk = if (isOffice) {
         val body = data.state.printBody()
         listOf(
-            MbDataAction(cards, R.drawable.ic_graduation_cap) {
+            MbDataAction(cards, R.drawable.ic_id_card, enabled = selected <= CARD_BATCH) {
                 scope.launch {
                     try {
                         com.manbitna.app.home.printPdf(context, printLabel, print("students/print-cards", body))
