@@ -6,7 +6,7 @@ import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 test.describe('027 US1: home, today and the late list', () => {
   test.beforeEach(({}, info) => needsDatabase(info.skip));
 
-  test('the late count is the same on Home and the list, and a row returns to where it came from', async ({ browser, baseURL }) => {
+  test('the late view counts its rows, and a row returns to where it came from', async ({ browser, baseURL }) => {
     const url = baseURL ?? 'http://localhost:8787';
     const ctx = await browser.newContext({ baseURL: url });
     await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
@@ -16,15 +16,11 @@ test.describe('027 US1: home, today and the late list', () => {
     const listed = await page.locator('tbody .dv-r').count();
 
     const digits = (t: string) => Number(t.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, '') || '0');
-    // Today has no notice of them since 046 T030: its «متأخرة» view holds the day's own.
-    await page.goto('/s/sidr/director/');
-    const home = page.getByTestId('home-overdue');
-    await expect(home).toBeVisible();
-    const onHome = (await home.evaluate((e) => e.tagName)) === 'A' ? digits(await home.innerText()) : 0;
-    expect(onHome, 'Home counts what the list shows').toBe(listed);
+    // Neither Home nor Today counts them on the web (046 T030; `SHOW_OVERDUE_STRIP`): the shared count is an access test.
+    const view = page.getByTestId('data-view').locator('.dv-views [aria-current] bdi');
+    expect(digits(await view.innerText()), 'the view counts its rows').toBe(listed);
     if (listed === 0) return;
 
-    await page.goto('/s/sidr/director/registers/outstanding?view=week');
     await page.locator('tbody .dv-r a.dv-id').first().click();
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]+\/register/);
     await page.getByTestId('return-link').click();
