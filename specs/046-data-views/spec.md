@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-23
 
-**Status**: Approved for implementation (founder, mockup rounds 1 to 4 in `design/mockups/046-data-views/`)
+**Status**: Built (approved by the founder, mockup rounds 1 to 4 in `design/mockups/046-data-views/`)
 
 **Input**: "Walk all the tables and data views, there are many inconsistencies in the layout, display, conventions, how actions are drawn and displayed. Do the full inventory, mock up the ideal way to handle those data views for all roles." Then: "make all of them printable (prints always take filters and selection into account), make all of them selectable, unify how to display and apply filters and search."
 

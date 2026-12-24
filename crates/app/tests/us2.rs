@@ -515,9 +515,8 @@ async fn campuses_are_added_listed_and_archived_per_school() {
     assert_eq!(blank.status, StatusCode::UNPROCESSABLE_ENTITY);
 
     let page = site.get(url, &cookie).await.body();
-    let prefix = r#"action="/s/sidr/director/admin/campuses/"#;
-    let at = page.find(prefix).expect("an archive button") + prefix.len();
-    let id = &page[at..at + 36];
+    let at = page.find("/archive\"").expect("an archive action");
+    let id = &page[at - 36..at];
     let empty_reason = site.form(&format!("{url}/{id}/archive"), &cookie, "").await;
     assert_eq!(empty_reason.status, StatusCode::UNPROCESSABLE_ENTITY);
     let archived = site.form(&format!("{url}/{id}/archive"), &cookie, "reason=Relocation").await;

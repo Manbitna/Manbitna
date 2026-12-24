@@ -303,6 +303,13 @@ The one recurring motif is the lattice: an eight-point geometric star-and-square
 - **Focus:** the border becomes 2px school main with no outline glow.
 - **Error / Disabled:** invalid is a 2px absent-red border with a message below; disabled is sunken with stone text; read-only is sunken with no border. Email, phone, ID and URL fields are left to right; amount fields put the currency at the right end of the number.
 
+### Lists (data view)
+Every list on the web, Android and iPhone is the one data view (`components/data-view.html`, `ui/components/DataView.kt`, `UI/Components/DataView.swift`).
+- **Bar:** views with their counts, then search, filters in line when there is room, and icon buttons for filter, print and clear. Views that overflow fade under a chevron. The selected view uses the main tint.
+- **Rows:** one height, 56px in a wide table and 72px on a phone or in a narrow column. The first cell opens the record; only the first column selects. Details stay on the page the row opens. Links have no underline.
+- **Actions:** at most one button on a row, the rest under ⋯.
+- **Printing:** the document holds the selection, or every result of the view, search and filters.
+
 ### Navigation
 - **Desktop and tablet:** a sunken side rail with a strong-line edge. Sections have caption-size labels; items are 44px rows in secondary text. The current item is a surface pill with the card shadow and main-coloured text; hover is a half-transparent surface.
 - **Phone:** the rail is hidden; the school header turns school main with on-main text, and navigation moves to a bottom bar.

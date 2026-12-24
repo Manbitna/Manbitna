@@ -58,27 +58,27 @@ Tick a task only when its check passes. Each session works on its own phase and 
 
 ## Phase 5: Day lists (session `day-lists`, wave 2)
 
-- [ ] T030 [US1] Sessions today without its two amber notices, Session search, Extra sessions; undelivered messages on Home and in الإشعارات (FR-006, FR-008, FR-014)
-- [ ] T031 [US2] Cover log, Import history, Audit log, Publications, Item history
-- [ ] T032 [US2] Reconciliation with its total
-- [ ] T033 [US2] Notices, Private threads, Notifications, Behaviour notes
-- [ ] T034 [US4] My registers, My absences
-- [ ] T035 [US4] Attendance, Recitation log, Absence in progress
+- [x] T030 [US1] Sessions today without its two amber notices, Session search, Extra sessions; undelivered messages on Home and in الإشعارات (FR-006, FR-008, FR-014)
+- [x] T031 [US2] Cover log, Import history, Audit log, Publications, Item history
+- [x] T032 [US2] Reconciliation with its total
+- [x] T033 [US2] Notices, Private threads, Notifications, Behaviour notes
+- [x] T034 [US4] My registers, My absences
+- [x] T035 [US4] Attendance, Recitation log, Absence in progress
 
 ## Phase 6: Settings lists (session `settings-lists`, wave 2)
 
-- [ ] T036 [US1] Years and terms, Closures, Programmes, Rooms, with edit in the modal (FR-013)
-- [ ] T037 [US1] Extra session types, Campuses, Fee schedules
-- [ ] T038 [US1] Sensitive permissions and Support access, with reasons in the reader's language (FR-030)
-- [ ] T039 [US1] Timetable versions, My details, Sessions and tokens
+- [x] T036 [US1] Years and terms, Closures, Programmes, Rooms, with edit in the modal (FR-013)
+- [x] T037 [US1] Extra session types, Campuses, Fee schedules
+- [x] T038 [US1] Sensitive permissions and Support access, with reasons in the reader's language (FR-030)
+- [x] T039 [US1] Timetable versions, My details, Sessions and tokens
 
 ## Phase 7: Closing (this feature's owner, wave 3)
 
-- [ ] T044 First, after the day and settings lists are merged: fold `crates/app/src/queue.rs`, `web/listing.rs` and `web/list.rs` into one list helper, with no change in behaviour
-- [ ] T040 Remove list styles and macros that nothing uses, and add a test that fails when a list template does not use the data view (SC-001)
-- [ ] T041 Measure first-row position and row heights on all lists at 1280 x 900 and 390 x 844 (SC-002, SC-003)
+- [x] T044 First, after the day and settings lists are merged: fold `crates/app/src/queue.rs`, `web/listing.rs` and `web/list.rs` into one list helper, with no change in behaviour
+- [x] T040 Remove list styles and macros that nothing uses, and add a test that fails when a list template does not use the data view (SC-001)
+- [x] T041 Measure first-row position and row heights on all lists at 1280 x 900 and 390 x 844 (SC-002, SC-003)
 - [ ] T042 Print one selection and one filtered list per kind with a real renderer, and compare with the screen (SC-005)
-- [ ] T043 Update `specs/README.md` and `DESIGN.md`, and mark this spec as built
+- [x] T043 Update `specs/README.md` and `DESIGN.md`, and mark this spec as built
 
 ## Deviations
 
@@ -194,3 +194,32 @@ Directories, school (T021–T024):
 - Register office view: the views apply to a sent or read-only register; a register being filled keeps
   its own screen. ⋯ «history» opens the pupil's attendance. On the web the pupil Spotlight named is
   named above the list, not highlighted in its row.
+
+Day, record and settings lists (Phases 5 and 6):
+
+- Web only, because the phones have no such screen or no such data: Reconciliation, Publications, Fee
+  schedules, Item history, Session search and Class progress.
+- My details and Sessions and tokens stay cards on the phones: each has a few lines and its own actions.
+- Notices opens on all received notices, not on the unread ones. The archive is a view, where it was a
+  folder. The phones' child filter now offers what the server sends.
+- Attendance (family): the «absent» view holds the excused absences too.
+- Audit log: a date that cannot be read is ignored instead of refused.
+- Behaviour notes: the printed list leaves out the text of the notes. The summary figures above the
+  phones' list are gone.
+- Import history has no selection bar on the web: the page is at the 30 KB script limit.
+- Settings lists: a confirm button is no longer disabled until a reason is typed. The reason is
+  required, and a missing one is reported beside its field.
+- Android's my registers shows a count of 0 when the list could not be loaded; the iPhone shows none.
+
+Closing (Phase 7):
+
+- One web list helper (`crates/app/src/web/listing.rs`) draws, pages and prints every list;
+  `crates/app/src/queue.rs` adds the lists decided in memory on top of it.
+- SC-001: `data_view::tests::no_template_draws_a_list_of_its_own` names each table that is not a list,
+  with its reason. An import's rows keep their own table, because each holds a decision form.
+- SC-002 and SC-003 are checked over the demo school by `tests/e2e/demo/data-views-046.spec.ts` at
+  1280 x 900 and 390 x 844. On a desktop a list in a narrow column uses the 72 px row.
+- SC-003: the teacher's class page now shows the pupils above the week. On Timetables the week still
+  comes first and the versions follow it; on My details the person's own facts come first.
+- FR-031: the demo has no import and no support access, as before (010 FR-013). Views of today depend on
+  the hour, and nothing waits for a handover. The walk names each of these with its reason.

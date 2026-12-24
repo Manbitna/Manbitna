@@ -88,6 +88,8 @@ async fn late_registers_count_filter_print_and_remind_only_what_the_office_may_s
     let today = today(&site).await;
     // The fixtures' pupils joined recently; a past session is expected only for pupils already in.
     site.db.owner.execute("UPDATE group_enrolments SET starts_on = starts_on - 30 WHERE school_id = $1", &[&ids::SIDR]).await.unwrap();
+    // A day's register is late after the school's cutoff (10:00 by default): not a matter of when the suite runs.
+    site.db.owner.execute("UPDATE attendance_settings SET daily_cutoff_time = TIME '00:10' WHERE school_id = $1", &[&ids::SIDR]).await.unwrap();
     let earlier = late_session(&site, gid::SIDR_THIRD_A, today - Duration::days(2), staff::STAFF_SIDR_AMINA).await;
     let now = late_session(&site, gid::SIDR_THIRD_A, today, staff::STAFF_SIDR_AMINA).await;
     let base = "/s/sidr/director/registers/outstanding";

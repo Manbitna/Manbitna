@@ -229,10 +229,9 @@ async fn overview_separates_current_preparing_and_published_future_and_preserves
     let published = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, &format!("/timetables/{id}/publish")), &token, Some(json!({ "replaces_id": null }))).await;
     assert_eq!(published.status, StatusCode::OK, "{}", published.body);
     let page = site.get(root, &cookie).await;
-    let current_section = page.body.split("data-testid=\"tt-current\"").nth(1).unwrap().split("</section>").next().unwrap();
-    assert!(current_section.contains("الجدول الحالي 013") && !current_section.contains("فترة قادمة 013"));
-    let periods = page.body.split("data-testid=\"tt-specials\"").nth(1).unwrap().split("</section>").next().unwrap();
-    assert!(periods.contains("فترة قادمة 013") && periods.contains("مجدول"));
+    let row = |label: &str| page.body.split("data-testid=\"tt-row\"").skip(1).find(|r| r.contains(label)).unwrap_or_else(|| panic!("{label} is listed: {}", page.body)).to_string();
+    assert!(!row("الجدول الحالي 013").contains("مجدول"));
+    assert!(row("فترة قادمة 013").contains("مجدول"));
     let regular = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/timetables"), &token,
         Some(json!({ "kind": "regular", "label": "مسودة عادية 013", "effective_from": (today + chrono::Duration::days(21)).to_string(), "clone_from_id": current }))).await;
     assert_eq!(regular.status, StatusCode::CREATED, "{}", regular.body);

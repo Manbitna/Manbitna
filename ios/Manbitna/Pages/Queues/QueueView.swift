@@ -315,7 +315,7 @@ struct LocalRowsView<Header: View>: View {
     var body: some View {
         MbDataView(
             state: $state, rows: rows, total: rows.count, emptyText: emptyText, views: views, phase: phase, onRetry: onRetry,
-            onOpen: onOpen.map { open in { open($0.id) } }, bulk: [], onPrint: { Task { await print() } },
+            onOpen: onOpen.map { open in { open($0.id) } }, bulk: [], onPrint: { Task { await printRows() } },
             header: {
                 VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                     header()
@@ -331,7 +331,7 @@ struct LocalRowsView<Header: View>: View {
         .quickLookPreview($document)
     }
 
-    private func print() async {
+    private func printRows() async {
         printFailed = false
         do {
             let pdf = try await source.post(printPath, json: queueSelection(state, firstView: views.first?.key))
