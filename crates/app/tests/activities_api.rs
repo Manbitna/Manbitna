@@ -368,3 +368,61 @@ async fn a_family_is_invited_and_answers_on_the_web_and_in_the_app() {
     let shown = site.get(&format!("/s/{slug}/director/office/activities/{id}?notice=invited&count=1"), &site.cookie_for(director).await).await;
     assert!(shown.body.contains("دعوة") && shown.status == StatusCode::OK, "{}", shown.body);
 }
+
+/// US5 over HTTP: reading the next steps sends nothing; running them invites, asks and creates the
+/// groups once, however often they are run.
+#[tokio::test]
+async fn the_next_steps_are_proposed_and_run_once() {
+    let Some(site) = site().await else { return };
+    site.db
+        .owner
+        .execute(
+            "UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'id_card' \
+              WHERE school_id = $2 AND verified_at IS NULL AND ends_on IS NULL",
+            &[&ids::MEMBERSHIP_SIDR_DIRECTOR, &ids::SIDR],
+        )
+        .await
+        .unwrap();
+    site.db
+        .owner
+        .execute("INSERT INTO conversation_settings (school_id, group_chat_enabled, notice_discussions_enabled) VALUES ($1, true, false)", &[&ids::SIDR])
+        .await
+        .unwrap();
+    let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(director).await;
+    let day: String = site.db.owner.query_one("SELECT (current_date + 7)::text", &[]).await.unwrap().get(0);
+    let input = json!({
+        "client_id": new_id(), "name": "زيارة الحديقة", "place": "الحامة", "day": day, "starts": "09:00", "ends": "11:00",
+        "consent_required": true, "reply_by": day, "group_ids": [], "student_ids": [access_tests::seed::students::ids::STUDENT_SALMA],
+        "supervisors": [{"person_id": ids::PERSON_SIDR_AMINA}],
+    });
+    let id = site.call(M::POST, &format!("{director}/activities"), &t, Some(input)).await.json()["id"].as_str().unwrap().to_string();
+    let at = |p: &str| format!("{director}/activities/{id}{p}");
+    let slug: String = site.db.owner.query_one("SELECT slug::text FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+    let cookie = site.cookie_for(director).await;
+    let web = format!("/s/{slug}/director/office/activities/{id}");
+
+    // Publishing from the page leads to the proposed steps.
+    let published = site.form(&format!("{web}/publish"), &cookie, &[]).await;
+    assert_eq!(published.status, StatusCode::SEE_OTHER, "{}", published.body);
+    let page = site.get(&format!("{web}/next"), &cookie).await;
+    assert!(page.status == StatusCode::OK && page.body.contains("activity-next"), "{}", page.body);
+
+    let steps = site.call(M::GET, &at("/next"), &t, None).await;
+    assert_eq!(steps.status, StatusCode::OK, "{}", steps.body);
+    has(&steps.json(), "invite:i invite_unreachable:i ask:i ask_unreachable:i supervisors_group:b families_group:b");
+    assert_eq!((steps.json()["invite"].as_i64(), steps.json()["ask"].as_i64()), (Some(1), Some(1)));
+    assert_eq!(site.count("inbox_child_items").await, 0, "reading sends nothing");
+
+    let all = json!({"invite": true, "ask": true, "supervisors_group": true, "families_group": true});
+    for _ in 0..2 {
+        let done = site.call(M::POST, &at("/next"), &t, Some(all.clone())).await;
+        assert_eq!(done.status, StatusCode::OK, "{}", done.body);
+        let done = done.json();
+        assert_eq!(done["groups"].as_array().unwrap().len(), 2, "{done}");
+        assert_eq!(done["new_groups"], json!([]));
+    }
+    assert_eq!(site.count("inbox_child_items").await, 1);
+    let groups = site.get(&format!("{web}?tab=conversation"), &cookie).await;
+    assert!(groups.body.contains("activity-groups") && groups.body.contains("/conversations/"), "{}", groups.body);
+}

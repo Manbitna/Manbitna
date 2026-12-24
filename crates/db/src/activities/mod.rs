@@ -14,9 +14,11 @@ use crate::context::Request;
 use crate::{Error, Result};
 
 mod invite;
+mod next;
 mod supervise;
 use invite::published;
 pub use invite::{FamilyAnswer, Invitation, Sent, answer_as_guardian, invitations, invite, remind};
+pub use next::{Group, GroupKind, Steps, create_group, groups, next_steps};
 pub use supervise::{Duty, SupervisedPupil, ask, duties, duty, duty_pupils, record_reply, reply};
 
 const ENTITY: &str = "activity";
@@ -49,6 +51,8 @@ pub enum Refusal {
     Supervisor,
     /// No answer can be recorded now (FR-012).
     Closed,
+    /// The school has group chat off.
+    ChatOff,
     /// The answer must name one of the pupil's recipient guardians.
     Guardian,
     /// The invitation could not be prepared as a 005 item.

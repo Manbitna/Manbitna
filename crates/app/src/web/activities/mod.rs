@@ -11,7 +11,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDate;
-use db::activities::{self, Activity, Choices, NewAnswer, People, Pupil, Refusal, Supervisor};
+use db::activities::{self, Activity, Choices, GroupKind, NewAnswer, People, Pupil, Refusal, Supervisor};
 use db::context::{Actor, Request};
 use domain::Action;
 use domain::activities::{self as rules, Answer, Channel, State as Stage, SupervisorKind, View};
@@ -54,6 +54,8 @@ pub fn routes() -> Router<Config> {
         .merge(family::routes())
         .merge(supervisor::routes())
         .route(&format!("{base}/{{id}}/ask"), post(ask))
+        .route(&format!("{base}/{{id}}/next"), get(next_form).post(next))
+        .route(&format!("{base}/{{id}}/groups"), post(add_group))
         .route(&format!("{base}/{{id}}/supervisors/{{supervisor}}/reply"), post(record_reply))
         .route(&format!("{base}/{{id}}/discard"), post(discard))
         .route(&format!("{base}/{{id}}/print"), post(print))
@@ -71,6 +73,7 @@ pub(crate) fn problem(auth: &Auth, refusal: Refusal) -> Problem {
         Refusal::NotFound => auth.problem(ProblemCode::NotFound),
         Refusal::NotDraft => auth.problem(ProblemCode::NotADraft),
         Refusal::Closed => auth.problem(ProblemCode::StaleRevision),
+        Refusal::ChatOff => auth.problem(ProblemCode::ValidationFailed),
         Refusal::NoStudents | Refusal::DayPassed | Refusal::Supervisor | Refusal::Guardian | Refusal::Send => auth.problem(ProblemCode::ValidationFailed),
         Refusal::Db(e) => auth.internal(e),
     }
@@ -83,6 +86,7 @@ pub(crate) fn field_of(refusal: &Refusal) -> Option<(&'static str, &'static str)
         Refusal::DayPassed => Some(("day", "activities-error-day")),
         Refusal::Supervisor => Some(("supervisors", "activities-error-supervisor")),
         Refusal::Guardian => Some(("guardian", "activities-error-guardian")),
+        Refusal::ChatOff => Some(("kind", "activities-group-chat-off")),
         _ => None,
     }
 }
@@ -121,6 +125,43 @@ pub(crate) fn invitation_body(actor: &Actor, a: &Activity) -> String {
 pub(crate) async fn send_invitations(req: &Request<'_>, id: Uuid, now_ms: u64) -> Result<activities::Sent, Refusal> {
     let a = activities::get(req, id).await?;
     activities::invite(req, id, &invitation_body(&req.actor, &a), uuid_v7(now_ms)).await
+}
+
+/// «مشرفو النشاط …» / «أسر نشاط …», in the school language.
+pub(crate) fn group_name(actor: &Actor, kind: GroupKind, activity: &str) -> String {
+    let key = match kind {
+        GroupKind::Supervisors => "activities-group-supervisors-name",
+        GroupKind::Families => "activities-group-families-name",
+    };
+    crate::presence::school_translator(actor).t_args(key, &Args::new().str("name", activity.to_string()))
+}
+
+/// What the person left ticked on the next-steps step.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct NextChoices {
+    pub invite: bool,
+    pub ask: bool,
+    pub supervisors_group: bool,
+    pub families_group: bool,
+}
+
+/// Runs the ticked steps (FR-019). Each one skips what is already done, so a second run with the
+/// same choices sends and creates nothing. The caller commits and then announces the alerts.
+pub(crate) async fn run_next(req: &Request<'_>, id: Uuid, choices: NextChoices, now_ms: u64) -> Result<activities::Sent, Refusal> {
+    let mut done = activities::Sent::default();
+    if choices.invite {
+        done = send_invitations(req, id, now_ms).await?;
+    }
+    if choices.ask {
+        done.intents.extend(activities::ask(req, id).await?.intents);
+    }
+    let a = activities::get(req, id).await?;
+    for (wanted, kind) in [(choices.supervisors_group, GroupKind::Supervisors), (choices.families_group, GroupKind::Families)] {
+        if wanted {
+            activities::create_group(req, id, kind, &group_name(&req.actor, kind, &a.name), uuid_v7(now_ms)).await?;
+        }
+    }
+    Ok(done)
 }
 
 /// The list to print (FR-016): no notes, numbers only with the contact permission (checked by
@@ -610,7 +651,7 @@ async fn save(auth: Auth, db: Db, config: Config, existing: Option<Uuid>, body: 
         let req = auth.begin(&mut conn).await?;
         return form_page(&req, &auth, values, rules::Errors::from([field]), existing, StatusCode::UNPROCESSABLE_ENTITY).await;
     }
-    let to = format!("{}/{id}?notice={}", base(&req.actor), if publish { "published" } else { "saved" });
+    let to = format!("{}/{id}{}", base(&req.actor), if publish { "/next" } else { "?notice=saved" });
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))
 }
@@ -664,6 +705,16 @@ struct ShowPage {
     can_invite: bool,
     can_remind: bool,
     can_ask: bool,
+    groups: Vec<GroupLine>,
+    /// The groups still to create, by kind.
+    can_create: Vec<(&'static str, String)>,
+    chat_off: bool,
+}
+
+struct GroupLine {
+    title: String,
+    members: String,
+    href: String,
 }
 
 const ANSWER_VIEWS: [&str; 4] = ["all", "agreed", "declined", "unanswered"];
@@ -776,10 +827,11 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
     let base = format!("{}/{id}", base(&req.actor));
     let tab = match query.get("tab").map(String::as_str) {
         Some("supervisors") => "supervisors",
+        Some("conversation") => "conversation",
         Some("details") => "details",
         _ => "students",
     };
-    let tabs = [("students", "activities-tab-students"), ("supervisors", "activities-tab-supervisors"), ("details", "activities-tab-details")]
+    let tabs = [("students", "activities-tab-students"), ("supervisors", "activities-tab-supervisors"), ("conversation", "activities-tab-conversation"), ("details", "activities-tab-details")]
         .map(|(key, label)| Tab {
             label: tr.t(label),
             href: format!("{base}?tab={key}"),
@@ -860,6 +912,7 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
     let notice = match query.get("notice").map(String::as_str) {
         Some("saved") => Some(tr.t("activities-notice-saved")),
         Some("published") => Some(tr.t("activities-notice-published")),
+        Some("sent") => Some(tr.t("activities-notice-sent")),
         Some("answered") => Some(tr.t("activities-notice-answered")),
         Some(done @ ("invited" | "reminded" | "asked")) => {
             let count = query.get("count").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0);
@@ -872,6 +925,30 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
         }
         _ => None,
     };
+    let chat_off = tab == "conversation" && !db::conversations::settings::get(&req).await.map_err(|e| auth.internal(format!("{e:?}")))?.group_chat_enabled;
+    let mut groups = Vec::new();
+    let mut can_create = Vec::new();
+    if tab == "conversation" {
+        let found = activities::groups(&req, id).await.map_err(|r| hidden(&auth, r))?;
+        for kind in [GroupKind::Supervisors, GroupKind::Families] {
+            let title = tr.t(match kind {
+                GroupKind::Supervisors => "activities-group-supervisors",
+                GroupKind::Families => "activities-group-families",
+            });
+            match found.iter().find(|g| g.kind == kind) {
+                Some(g) => groups.push(GroupLine {
+                    title,
+                    members: tr.t_args("activities-group-members", &Args::new().str("count", fmt.digits(&g.members.to_string()))),
+                    href: school_path(&req.actor.school.slug, format_args!("/{}/conversations/{}", req.actor.role.as_str(), g.conversation_id)),
+                }),
+                None if open && !chat_off => can_create.push((kind.as_str(), tr.t(match kind {
+                    GroupKind::Supervisors => "activities-next-group-supervisors",
+                    GroupKind::Families => "activities-next-group-families",
+                }))),
+                None => {}
+            }
+        }
+    }
     let page = ShowPage {
         layout,
         tr,
@@ -895,6 +972,9 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
         can_invite: a.state == Stage::Published && a.day >= req.actor.school.today && pupils.iter().any(Pupil::invitable),
         can_remind: can_remind && pupils.iter().any(|p| p.invited && p.answer.is_none()),
         can_ask,
+        groups,
+        can_create,
+        chat_off,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -903,7 +983,7 @@ async fn publish(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Pat
     begin!(auth, db, conn, req);
     match activities::publish(&req, id).await {
         Ok(()) => {
-            let to = format!("{}/{id}?notice=published", base(&req.actor));
+            let to = format!("{}/{id}/next", base(&req.actor));
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(see_other(&to))
         }
@@ -970,6 +1050,97 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Ex
     begin!(auth, db, conn, req);
     let form = Form::parse(&body);
     print_list(req, &auth, &services, id, form.text("scope") == "invited", form.text("phones") == "1").await
+}
+
+// ---------------------------------------------------------------------------------------------
+// What could be done after publishing (FR-019)
+
+/// One proposed step: its checkbox, and who it would not reach.
+struct Step {
+    name: &'static str,
+    label: String,
+    help: String,
+    checked: bool,
+}
+
+#[derive(Template)]
+#[template(path = "activities/next.html")]
+#[allow(dead_code)]
+struct NextPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    action: String,
+    later_href: String,
+    steps: Vec<Step>,
+}
+
+async fn next_form(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let found = activities::next_steps(&req, id).await.map_err(|r| hidden(&auth, r))?;
+    let title = translator_for_actor(&req.actor).t("activities-next-title");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let without = |n: i64| match n {
+        0 => String::new(),
+        n => tr.t_args("activities-next-without-app", &Args::new().str("count", fmt.digits(&n.to_string()))),
+    };
+    let counted = |key: &str, n: i64| tr.t_args(key, &Args::new().str("count", fmt.digits(&n.to_string())));
+    let mut steps = Vec::new();
+    if found.invite > 0 {
+        steps.push(Step { name: "invite", label: counted("activities-next-invite", found.invite), help: without(found.invite_unreachable), checked: true });
+    }
+    if found.ask > 0 {
+        steps.push(Step { name: "ask", label: counted("activities-next-ask", found.ask), help: without(found.ask_unreachable), checked: true });
+    }
+    if found.chat && !found.has_group(GroupKind::Supervisors) {
+        steps.push(Step { name: "supervisors_group", label: tr.t("activities-next-group-supervisors"), help: String::new(), checked: true });
+    }
+    if found.chat && !found.has_group(GroupKind::Families) {
+        // Off unless the person wants it: it puts families in one room (FR-020).
+        steps.push(Step { name: "families_group", label: tr.t("activities-next-group-families"), help: tr.t("activities-next-group-families-help"), checked: false });
+    }
+    let base = format!("{}/{id}", base(&req.actor));
+    let page = NextPage {
+        layout,
+        tr,
+        shell,
+        title,
+        no_actions: Vec::new(),
+        back_href: base.clone(),
+        action: format!("{base}/next"),
+        later_href: format!("{base}?notice=published"),
+        steps,
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn next(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let form = Form::parse(&body);
+    let on = |name: &str| form.text(name) == "1";
+    let choices = NextChoices { invite: on("invite"), ask: on("ask"), supervisors_group: on("supervisors_group"), families_group: on("families_group") };
+    let done = run_next(&req, id, choices, (config.now_ms)()).await.map_err(|r| hidden(&auth, r))?;
+    let school = req.actor.school_id;
+    let to = format!("{}/{id}?notice=sent", base(&req.actor));
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::inbox::delivery::announce_all(queue.as_ref().map(|q| &q.0), school, done.intents).await;
+    Ok(see_other(&to))
+}
+
+async fn add_group(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let Some(kind) = GroupKind::parse(&Form::parse(&body).text("kind")) else {
+        return Err(auth.problem(ProblemCode::NotFound));
+    };
+    let choices = NextChoices { supervisors_group: kind == GroupKind::Supervisors, families_group: kind == GroupKind::Families, ..Default::default() };
+    run_next(&req, id, choices, (config.now_ms)()).await.map_err(|r| hidden(&auth, r))?;
+    let to = format!("{}/{id}?tab=conversation", base(&req.actor));
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(see_other(&to))
 }
 
 // ---------------------------------------------------------------------------------------------

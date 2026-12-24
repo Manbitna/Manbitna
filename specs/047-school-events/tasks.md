@@ -92,14 +92,14 @@ The `supervising` list view waits for the milestone that asks supervisors.
 **Goal**: one step after publishing that invites, asks and creates the groups.
 **Independent test**: send with families' group unticked; dismiss on another activity and run each action from its page.
 
-- [ ] T044 [US5] Add segments `activity_supervisors`, `activity_guardians` with `conversation_segments.activity_id` in `migrations/00NN_activity_segments.sql`, `crates/domain/src/conversations.rs`, `crates/db/src/conversations/access.rs` (research R5); amend `specs/031-school-conversations/spec.md` FR-004
-- [ ] T045 [US5] Access tests in `tests/access/tests/conversations.rs`: membership follows supervisors and answers; students never members; guardian names hidden from guardians
-- [ ] T046 [US5] Next-steps preview and run (counts, unreachable, text, chat opt-in, `client_id` replay safe), calling the invite and ask functions of US2 and US4, in `crates/db/src/activities/next.rs` and `crates/app/src/api/activities.rs`
-- [ ] T047 [US5] Next-steps dialog, conversation tab and create-group action in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
-- [ ] T048 [US5] Demo seed: the supervisors' group of the upcoming activity, in `tools/seed/src/demo/activities.rs`
-- [ ] T049 [P] [US5] Android next-steps sheet and conversation tab in `android/app/src/main/java/com/manbitna/app/activities/`
-- [ ] T050 [P] [US5] iPhone next-steps sheet and conversation tab in `ios/Manbitna/Pages/Activities/`
-- [ ] T051 [P] [US5] Director MCP tool for creating the activity groups in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
+- [X] T044 [US5] Add segments `activity_supervisors`, `activity_guardians` with `conversation_segments.activity_id` in `migrations/00NN_activity_segments.sql`, `crates/domain/src/conversations.rs`, `crates/db/src/conversations/access.rs` (research R5); amend `specs/031-school-conversations/spec.md` FR-004
+- [X] T045 [US5] Access tests in `tests/access/tests/conversations.rs`: membership follows supervisors and answers; students never members; guardian names hidden from guardians
+- [X] T046 [US5] Next-steps preview and run (counts, unreachable, text, chat opt-in, `client_id` replay safe), calling the invite and ask functions of US2 and US4, in `crates/db/src/activities/next.rs` and `crates/app/src/api/activities.rs`
+- [X] T047 [US5] Next-steps dialog, conversation tab and create-group action in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
+- [X] T048 [US5] Demo seed: the supervisors' group of the upcoming activity, in `tools/seed/src/demo/activities.rs`
+- [X] T049 [P] [US5] Android next-steps sheet and conversation tab in `android/app/src/main/java/com/manbitna/app/activities/`
+- [X] T050 [P] [US5] iPhone next-steps sheet and conversation tab in `ios/Manbitna/Pages/Activities/`
+- [X] T051 [P] [US5] Director MCP tool for creating the activity groups in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
 
 ## Phase 8: US6 Change or cancel (P3)
 

@@ -1,5 +1,7 @@
 package com.manbitna.app.home
 
+import com.manbitna.app.api.NextSteps
+import androidx.compose.runtime.LaunchedEffect
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -95,10 +97,16 @@ internal fun ActivitiesScreen(
     monthNames: String?,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onOpenConversation: (String) -> Unit = {},
 ) {
     var mode by remember { mutableStateOf<ActivityMode>(ActivityMode.List) }
     var version by rememberKept("activities-version") { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf<Int?>(null) }
+    // The activity just published, whose next steps are still proposed (FR-019).
+    var proposing by remember { mutableStateOf<String?>(null) }
+    fun published(id: String, message: Int?) {
+        if (message == R.string.activities_notice_published) proposing = id
+    }
     // Inside the page, back goes one step: form to activity, activity to list.
     val up = {
         mode = when (val m = mode) {
@@ -124,23 +132,108 @@ internal fun ActivitiesScreen(
             ActivityMode.New -> Loaded("activity-options", { api.options() }) { options, _ ->
                 NoPull()
                 ActivityForm(api, options, null, today, monthNames) { id, message ->
-                    version++; notice = message; mode = ActivityMode.Detail(id)
+                    version++; notice = message; published(id, message); mode = ActivityMode.Detail(id)
                 }
             }
             is ActivityMode.Edit -> Loaded(m.id to "activity-edit", { api.options() to api.detail(m.id) }) { (options, detail), _ ->
                 NoPull()
                 ActivityForm(api, options, detail, today, monthNames) { id, message ->
-                    version++; notice = message; mode = ActivityMode.Detail(id)
+                    version++; notice = message; published(id, message); mode = ActivityMode.Detail(id)
                 }
             }
             is ActivityMode.Detail -> Loaded(Triple("activity", m.id, version), { api.detail(m.id) }) { detail, reload ->
                 ActivityPage(
                     api, detail, canPhones, today, monthNames,
                     onEdit = { notice = null; mode = ActivityMode.Edit(m.id) },
-                    onChanged = { message -> notice = message; version++; reload() },
+                    onChanged = { message -> notice = message; published(m.id, message); version++; reload() },
                     onDiscarded = { version++; notice = R.string.activities_notice_discarded; mode = ActivityMode.List },
+                    onOpenConversation = onOpenConversation,
                 )
             }
+        }
+    }
+    proposing?.let { id ->
+        NextStepsSheet(api, id, onClose = { proposing = null }) {
+            proposing = null
+            notice = R.string.activities_notice_sent
+            version++
+        }
+    }
+}
+
+/** The step proposed after publishing: nothing is sent until «send», and «later» leaves it all. */
+@Composable
+private fun NextStepsSheet(api: ActivitiesApi, id: String, onClose: () -> Unit, onDone: () -> Unit) {
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var steps by remember { mutableStateOf<NextSteps?>(null) }
+    var invite by rememberSaveable { mutableStateOf(true) }
+    var ask by rememberSaveable { mutableStateOf(true) }
+    var supervisors by rememberSaveable { mutableStateOf(true) }
+    // Off unless the person wants it: it puts families in one room (FR-020).
+    var families by rememberSaveable { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    fun failed(e: Exception) {
+        val problem = (e as? ProblemException)?.problem
+        Toast.makeText(context, problem?.errors?.values?.firstOrNull() ?: problem?.title.orEmpty(), Toast.LENGTH_LONG).show()
+    }
+    LaunchedEffect(id) {
+        try {
+            steps = api.nextSteps(id)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            failed(e)
+            onClose()
+        }
+    }
+    val found = steps ?: return
+    if (found.invite == 0 && found.ask == 0 && !found.supervisorsGroup && !found.familiesGroup) return
+
+    @Composable
+    fun without(count: Int) {
+        if (count > 0) {
+            BasicText(
+                stringResource(R.string.activities_next_without_app, count),
+                style = LocalMbType.current.caption.copy(color = LocalMbColors.current.fg2),
+            )
+        }
+    }
+    MbBottomSheet(onDismiss = onClose, title = stringResource(R.string.activities_next_title)) {
+        Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            if (found.invite > 0) {
+                MbCheckbox(invite, { invite = it }, stringResource(R.string.activities_next_invite, found.invite))
+                without(found.inviteUnreachable)
+            }
+            if (found.ask > 0) {
+                MbCheckbox(ask, { ask = it }, stringResource(R.string.activities_next_ask, found.ask))
+                without(found.askUnreachable)
+            }
+            if (found.supervisorsGroup) MbCheckbox(supervisors, { supervisors = it }, stringResource(R.string.activities_next_group_supervisors))
+            if (found.familiesGroup) {
+                MbCheckbox(families, { families = it }, stringResource(R.string.activities_next_group_families))
+                BasicText(stringResource(R.string.activities_next_group_families_help), style = LocalMbType.current.caption.copy(color = LocalMbColors.current.fg2))
+            }
+            MbButton(stringResource(R.string.activities_next_send), {
+                sending = true
+                scope.launch {
+                    try {
+                        api.runNext(
+                            id, invite && found.invite > 0, ask && found.ask > 0,
+                            supervisors && found.supervisorsGroup, families && found.familiesGroup,
+                        )
+                        onDone()
+                    } catch (c: CancellationException) {
+                        throw c
+                    } catch (e: Exception) {
+                        failed(e)
+                        sending = false
+                    }
+                }
+            }, Modifier.fillMaxWidth(), loading = sending, enabled = !sending)
+            MbButton(stringResource(R.string.activities_next_later), onClose, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
         }
     }
 }
@@ -336,6 +429,7 @@ private fun ActivityPage(
     onEdit: () -> Unit,
     onChanged: (Int?) -> Unit,
     onDiscarded: () -> Unit,
+    onOpenConversation: (String) -> Unit,
 ) {
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
@@ -415,6 +509,7 @@ private fun ActivityPage(
                 listOf(
                     MbTabItem("students", stringResource(R.string.activities_tab_students), a.invited),
                     MbTabItem("supervisors", stringResource(R.string.activities_tab_supervisors), detail.supervisors.size),
+                    MbTabItem("conversation", stringResource(R.string.activities_tab_conversation)),
                     MbTabItem("details", stringResource(R.string.activities_tab_details)),
                 ),
                 tab, { tab = it },
@@ -486,6 +581,24 @@ private fun ActivityPage(
                             }
                         }
                     }
+                }
+            }
+            "conversation" -> {
+                if (!detail.chatEnabled) item { MbBanner(MbBannerKind.Info, stringResource(R.string.activities_group_chat_off)) }
+                if (detail.groups.isEmpty() && detail.newGroups.isEmpty() && detail.chatEnabled) item { MbEmptyState(stringResource(R.string.activities_group_none)) }
+                items(detail.groups, key = { it.conversationId }) { g ->
+                    MbListRow(
+                        primary = stringResource(if (g.kind == "supervisors") R.string.activities_group_supervisors else R.string.activities_group_families),
+                        secondary = stringResource(R.string.activities_group_members, g.members),
+                        onClick = { onOpenConversation(g.conversationId) },
+                    )
+                }
+                items(detail.newGroups) { kind ->
+                    MbButton(
+                        stringResource(if (kind == "supervisors") R.string.activities_next_group_supervisors else R.string.activities_next_group_families),
+                        { act { api.createGroup(a.id, kind); onChanged(null) } },
+                        Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary,
+                    )
                 }
             }
             else -> item {

@@ -23,6 +23,8 @@ pub struct Activity {
     supervisors: Vec<(Uuid, Uuid, &'static str, Option<bool>)>,
     answer_ids: Vec<Uuid>,
     reply_ids: Vec<Uuid>,
+    /// The supervisors' group chat of the one to come: the conversation and its segment.
+    group: (Uuid, Uuid),
 }
 
 /// The pupils of the first two classes, each once, the guardian persona's children first.
@@ -78,7 +80,7 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Vec<Activity> {
         .collect();
         let answer_ids = students.iter().map(|_| ids.id()).collect();
         let reply_ids = supervisors.iter().map(|_| ids.id()).collect();
-        Activity { id: ids.id(), name, place, day, description, bring, students, supervisors, answer_ids, reply_ids }
+        Activity { id: ids.id(), name, place, day, description, bring, students, supervisors, answer_ids, reply_ids, group: (ids.id(), ids.id()) }
     })
     .collect()
 }
@@ -131,6 +133,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         }
         if a.day > 0 {
             invite(tx, r, a, &made).await?;
+            supervisors_group(tx, r, a, &made).await?;
         }
         for kind in ["created", "published"] {
             tx.execute(
@@ -218,6 +221,24 @@ async fn invite(tx: &Transaction<'_>, r: &Rows, a: &Activity, made: &str) -> Res
     tx.execute(
         "INSERT INTO public.activity_events (school_id, activity_id, kind, actor_id, at) VALUES ($1, $2, 'invited', $3, $4::text::timestamptz)",
         &[&SCHOOL, &a.id, &r.director, &made],
+    )
+    .await?;
+    Ok(())
+}
+
+/// The 031 room `db::activities::create_group` makes; who is in it is read live from the supervisors.
+async fn supervisors_group(tx: &Transaction<'_>, r: &Rows, a: &Activity, made: &str) -> Result<()> {
+    let (conversation, segment) = a.group;
+    tx.execute(
+        "INSERT INTO public.conversations (id, school_id, kind, name, purpose, created_by_membership_id, moderator_membership_id, state, created_at, updated_at) \
+         VALUES ($1, $2, 'group_room', $3, '', $4, $4, 'active', $5::text::timestamptz, $5::text::timestamptz)",
+        &[&conversation, &SCHOOL, &format!("مشرفو: {}", a.name), &r.director, &made],
+    )
+    .await?;
+    tx.execute(
+        "INSERT INTO public.conversation_segments (id, school_id, conversation_id, segment_kind, activity_id, starts_on, added_by_membership_id) \
+         VALUES ($1, $2, $3, 'activity_supervisors', $4, $5::text::timestamptz::date, $6)",
+        &[&segment, &SCHOOL, &conversation, &a.id, &made, &r.director],
     )
     .await?;
     Ok(())

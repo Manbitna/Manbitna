@@ -1,0 +1,20 @@
+{% extends "layouts/app.html" %}
+{# What to do after publishing (047 US5, FR-019): nothing is sent until the person presses send. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/choices.html" as choices %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if steps.is_empty() %}
+{{ fb::empty(tr.t("activities-next-nothing")) }}
+<p><a class="btn" data-variant="primary" href="{{ later_href }}">{{ tr.t("action-close") }}</a></p>
+{% else %}
+<form method="post" action="{{ action }}" class="stack card home-card" data-testid="activity-next">
+  {% for s in steps %}{% call choices::checkbox(s.name, s.label.clone(), checked=s.checked, help=s.help.clone()) %}{% endcall %}{% endfor %}
+  <div class="cluster">
+    <button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-next-send") }}</button>
+    <a class="btn" data-variant="secondary" href="{{ later_href }}">{{ tr.t("activities-next-later") }}</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

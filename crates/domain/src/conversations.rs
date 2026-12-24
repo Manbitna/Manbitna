@@ -189,6 +189,10 @@ pub enum SegmentRule {
     GroupTeachers(Uuid),
     GroupGuardians(Uuid),
     CommitteeMember(Uuid),
+    /// 047: the live supervisors of an activity.
+    ActivitySupervisors(Uuid),
+    /// 047: the guardians of an activity's participants.
+    ActivityGuardians(Uuid),
 }
 
 impl SegmentRule {
@@ -199,12 +203,21 @@ impl SegmentRule {
             Self::GroupTeachers(_) => "group_teachers",
             Self::GroupGuardians(_) => "group_guardians",
             Self::CommitteeMember(_) => "committee_member",
+            Self::ActivitySupervisors(_) => "activity_supervisors",
+            Self::ActivityGuardians(_) => "activity_guardians",
         }
     }
 
     pub fn group_id(&self) -> Option<Uuid> {
         match *self {
             Self::GroupTeachers(id) | Self::GroupGuardians(id) => Some(id),
+            _ => None,
+        }
+    }
+
+    pub fn activity_id(&self) -> Option<Uuid> {
+        match *self {
+            Self::ActivitySupervisors(id) | Self::ActivityGuardians(id) => Some(id),
             _ => None,
         }
     }
@@ -217,7 +230,7 @@ impl SegmentRule {
     }
 
     pub fn includes_guardians(&self) -> bool {
-        matches!(self, Self::GroupGuardians(_))
+        matches!(self, Self::GroupGuardians(_) | Self::ActivityGuardians(_))
     }
 
     /// Whether `role` may include this segment kind when organising a room (FR-004, clarified 2026-12-16).

@@ -30,6 +30,18 @@ data class ActivityDetail(
     val consentRequired: Boolean, val replyBy: String?, val declined: Int,
     val students: List<ActivityStudent>, val supervisors: List<ActivitySupervisor>, val canRecord: Boolean,
     val canInvite: Boolean = false, val canRemind: Boolean = false, val canAsk: Boolean = false,
+    val groups: List<ActivityGroup> = emptyList(),
+    /** `supervisors` or `families` still to create. */
+    val newGroups: List<String> = emptyList(), val chatEnabled: Boolean = true,
+)
+
+/** One of an activity's group chats (047 US5). */
+data class ActivityGroup(val kind: String, val conversationId: String, val members: Int)
+
+/** What could be done after publishing; reading it sends nothing. */
+data class NextSteps(
+    val invite: Int, val inviteUnreachable: Int, val ask: Int, val askUnreachable: Int,
+    val supervisorsGroup: Boolean, val familiesGroup: Boolean,
 )
 
 data class SupervisedStudent(val name: String, val group: String, val answer: String, val note: String?)
@@ -82,6 +94,12 @@ interface ActivitiesApi {
     /** The guardian's invitations; [openOnly] keeps today and later (Home). */
     suspend fun invitations(studentId: String?, openOnly: Boolean): List<FamilyActivity>
     suspend fun answer(noticeId: String, clientId: String, agrees: Boolean, note: String): FamilyActivity
+
+    suspend fun nextSteps(id: String): NextSteps
+    /** Runs the ticked steps; what is already done is skipped. */
+    suspend fun runNext(id: String, invite: Boolean, ask: Boolean, supervisorsGroup: Boolean, familiesGroup: Boolean)
+    /** [kind] is `supervisors` or `families`. */
+    suspend fun createGroup(id: String, kind: String)
 
     /** Asks the supervisors not asked yet; returns how many. */
     suspend fun ask(id: String): Int
@@ -170,6 +188,24 @@ class HttpActivitiesApi(baseUrl: String, membershipId: String, token: String, la
         ),
     )
 
+    override suspend fun nextSteps(id: String): NextSteps = http.get("/activities/$id/next").let { o ->
+        NextSteps(
+            o.optInt("invite"), o.optInt("invite_unreachable"), o.optInt("ask"), o.optInt("ask_unreachable"),
+            o.optBoolean("supervisors_group"), o.optBoolean("families_group"),
+        )
+    }
+
+    override suspend fun runNext(id: String, invite: Boolean, ask: Boolean, supervisorsGroup: Boolean, familiesGroup: Boolean) {
+        http.request(
+            "POST", "/activities/$id/next",
+            JSONObject().put("invite", invite).put("ask", ask).put("supervisors_group", supervisorsGroup).put("families_group", familiesGroup),
+        )
+    }
+
+    override suspend fun createGroup(id: String, kind: String) {
+        http.request("POST", "/activities/$id/groups", JSONObject().put("kind", kind))
+    }
+
     override suspend fun ask(id: String): Int =
         JSONObject(http.request("POST", "/activities/$id/supervisor-requests", JSONObject())).optInt("sent")
 
@@ -223,4 +259,6 @@ internal fun parseDetail(o: JSONObject) = ActivityDetail(
         ActivitySupervisor(s.getString("id"), s.getString("person_id"), s.optString("name"), s.optString("kind_label"), s.optString("reply"), s.list("clash_labels").strings(), s.optBoolean("asked", true))
     },
     o.optBoolean("can_record"), o.optBoolean("can_invite"), o.optBoolean("can_remind"), o.optBoolean("can_ask"),
+    o.optJSONArray("groups")?.let { o.list("groups").mapJson { g -> ActivityGroup(g.getString("kind"), g.getString("conversation_id"), g.optInt("members")) } }.orEmpty(),
+    o.optJSONArray("new_groups")?.let { o.list("new_groups").strings() }.orEmpty(), o.optBoolean("chat_enabled", true),
 )

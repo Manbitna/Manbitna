@@ -25,6 +25,10 @@ protocol ActivitiesService: Sendable {
     func answer(noticeId: String, _ answer: ActWire.FamilyAnswerInput) async throws(APIError) -> ActWire.FamilyActivity
     /// Asks the supervisors not asked yet; returns how many.
     func ask(_ id: String) async throws(APIError) -> Int
+    /// Reading the next steps sends nothing; running them skips what is already done (FR-019).
+    func nextSteps(_ id: String) async throws(APIError) -> ActWire.NextSteps
+    func runNext(_ id: String, _ input: ActWire.NextStepsInput) async throws(APIError)
+    func createGroup(_ id: String, kind: String) async throws(APIError)
     /// The direction's record of a supervisor's reply.
     func recordReply(_ id: String, _ reply: ActWire.SupervisorRecordInput) async throws(APIError)
     /// The person's own supervisions (047 US4).
@@ -132,6 +136,25 @@ struct LiveActivitiesService: ActivitiesService {
         let (client, id) = (client, membershipId)
         return try await API.run {
             try await client.answerFamilyActivity(path: .init(membershipId: id, noticeId: noticeId), body: .json(answer)).ok.body.json
+        }
+    }
+
+    func nextSteps(_ activityId: String) async throws(APIError) -> ActWire.NextSteps {
+        let (client, id) = (client, membershipId)
+        return try await API.run { try await client.getActivityNextSteps(path: .init(membershipId: id, activityId: activityId)).ok.body.json }
+    }
+
+    func runNext(_ activityId: String, _ input: ActWire.NextStepsInput) async throws(APIError) {
+        let (client, id) = (client, membershipId)
+        try await API.run {
+            _ = try await client.runActivityNextSteps(path: .init(membershipId: id, activityId: activityId), body: .json(input)).ok
+        }
+    }
+
+    func createGroup(_ activityId: String, kind: String) async throws(APIError) {
+        let (client, id) = (client, membershipId)
+        try await API.run {
+            _ = try await client.createActivityGroup(path: .init(membershipId: id, activityId: activityId), body: .json(.init(kind: kind))).ok
         }
     }
 

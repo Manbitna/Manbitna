@@ -23,6 +23,8 @@ struct ActivitiesListView: View {
 
     @State private var data: MbDataList<ActWire.ActivitySummary>
     @State private var adding = false
+    @State private var created: (id: String, published: Bool)?
+    @State private var proposing: String?
     @State private var failure: APIError?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -51,15 +53,31 @@ struct ActivitiesListView: View {
         }
         .background(theme.colors.bg)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("activities-new")) { adding = true } } }
-        .sheet(isPresented: $adding) {
-            ActivityFormView(service: service, existing: nil) { id in
+        .sheet(isPresented: $adding, onDismiss: added) {
+            ActivityFormView(service: service, existing: nil) { id, published in
+                created = (id, published)
                 adding = false
                 Task { await data.load() }
-                open(SchoolRoute(.Activities, id: id))
             }
             .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
             .mbSheetRoot()
         }
+        .sheet(
+            isPresented: Binding(get: { proposing != nil }, set: { if !$0 { proposing = nil } }),
+            onDismiss: { if let id = created?.id { created = nil; open(SchoolRoute(.Activities, id: id)) } }
+        ) {
+            if let proposing {
+                NextStepsView(service: service, activityId: proposing) { self.proposing = nil }
+                    .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
+                    .mbSheetRoot()
+            }
+        }
+    }
+
+    /// One sheet at a time: the next steps open once the form is gone, the activity once they are.
+    private func added() {
+        guard let new = created else { return }
+        if new.published { proposing = new.id } else { created = nil; open(SchoolRoute(.Activities, id: new.id)) }
     }
 
     private var views: [MbViewTab] {
@@ -92,7 +110,8 @@ struct ActivitiesListView: View {
 struct ActivityFormView: View {
     let service: any ActivitiesService
     let existing: ActWire.Activity?
-    let done: (String) -> Void
+    /// The activity's id, and whether this send published it.
+    let done: (String, Bool) -> Void
 
     /// One id for one new activity: a second send after a lost answer creates nothing twice.
     @State private var clientId = UUID().uuidString.lowercased()
@@ -205,7 +224,7 @@ struct ActivityFormView: View {
             _ = created ? try await service.update(clientId, input) : try await service.create(input)
             created = true
             if publish { try await service.publish(clientId) }
-            done(clientId)
+            done(clientId, publish)
         } catch {
             if case .problem(let problem) = error, let fields = problem.errors, !fields.isEmpty { errors = fields } else {
                 failure = error.userMessage(l10n)
@@ -221,6 +240,7 @@ struct ActivityPageView: View {
     let canPhones: Bool
     let monthNames: String?
     let back: () -> Void
+    let open: (SchoolRoute) -> Void
 
     @State private var loaded: ActWire.Activity?
     @State private var failure: String?
@@ -229,6 +249,8 @@ struct ActivityPageView: View {
     @State private var answers = "all"
     @State private var query = ""
     @State private var editing = false
+    @State private var publishedByForm = false
+    @State private var proposing = false
     @State private var discarding = false
     @State private var printSheet = false
     @State private var recording: ActWire.ActivityStudent?
@@ -251,12 +273,20 @@ struct ActivityPageView: View {
         .background(theme.colors.bg)
         .mbLoad { await load() }
         .quickLookPreview($printing.document)
-        .sheet(isPresented: $editing) {
+        .sheet(isPresented: $editing, onDismiss: { if publishedByForm { (publishedByForm, proposing) = (false, true) } }) {
             if let loaded {
-                ActivityFormView(service: service, existing: loaded) { _ in editing = false; Task { await load() } }
+                ActivityFormView(service: service, existing: loaded) { _, published in
+                    (publishedByForm, editing) = (published, false)
+                    Task { await load() }
+                }
                     .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
                     .mbSheetRoot()
             }
+        }
+        .sheet(isPresented: $proposing, onDismiss: { Task { await load() } }) {
+            NextStepsView(service: service, activityId: activityId) { proposing = false }
+                .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
+                .mbSheetRoot()
         }
         .sheet(isPresented: $printSheet) { printOptions.environment(\.mbTheme, theme).environment(\.l10n, l10n).mbSheetRoot() }
         .sheet(isPresented: Binding(get: { recording != nil }, set: { if !$0 { recording = nil } })) {
@@ -314,7 +344,12 @@ struct ActivityPageView: View {
         if a.state == "draft" {
             MbBanner(kind: .info, text: l10n.t("activities-draft-banner"))
             MbButton(l10n.t("activities-publish"), size: .wide) {
-                Task { await act { () async throws(APIError) in try await service.publish(activityId) } }
+                Task {
+                    await act { () async throws(APIError) in
+                        try await service.publish(activityId)
+                        proposing = true
+                    }
+                }
             }
             MbButton(l10n.t("activities-edit"), variant: .secondary, size: .wide) { editing = true }
             MbButton(l10n.t("activities-discard"), variant: .danger, size: .wide) { discarding = true }
@@ -323,6 +358,7 @@ struct ActivityPageView: View {
             tabs: [
                 MbTabItem(id: "students", label: "\(l10n.t("activities-tab-students")) \(digits.format(a.invited))"),
                 MbTabItem(id: "supervisors", label: "\(l10n.t("activities-tab-supervisors")) \(digits.format(a.supervisors.count))"),
+                MbTabItem(id: "conversation", label: l10n.t("activities-tab-conversation")),
                 MbTabItem(id: "details", label: l10n.t("activities-tab-details")),
             ],
             selectedId: tab
@@ -330,6 +366,7 @@ struct ActivityPageView: View {
         switch tab {
         case "students": studentList(a)
         case "supervisors": supervisorList(a)
+        case "conversation": groupList(a)
         default:
             MbDetails(rows: [
                 MbDetailRow(label: l10n.t("activities-day"), value: dayText(a.day)),
@@ -409,6 +446,28 @@ struct ActivityPageView: View {
         }
     }
 
+    @ViewBuilder private func groupList(_ a: ActWire.Activity) -> some View {
+        let groups = a.groups ?? []
+        let missing = a.newGroups ?? []
+        if a.chatEnabled == false { MbBanner(kind: .info, text: l10n.t("activities-group-chat-off")) }
+        if groups.isEmpty && missing.isEmpty && a.chatEnabled != false { MbEmptyState(text: l10n.t("activities-group-none")) }
+        ForEach(groups, id: \.conversationId) { group in
+            MbListRow(
+                primary: l10n.t(group.kind == "supervisors" ? "activities-group-supervisors" : "activities-group-families"),
+                secondary: digits.format(l10n.t("activities-group-members", group.members)),
+                onTap: { open(SchoolRoute(.ConversationDetail, id: group.conversationId)) }
+            )
+        }
+        ForEach(missing, id: \.self) { kind in
+            MbButton(
+                l10n.t(kind == "supervisors" ? "activities-next-group-supervisors" : "activities-next-group-families"),
+                variant: .secondary, size: .wide
+            ) {
+                Task { await act { () async throws(APIError) in try await service.createGroup(activityId, kind: kind) } }
+            }
+        }
+    }
+
     private func record(_ supervisorId: String, _ accepted: Bool) {
         Task {
             await act { () async throws(APIError) in
@@ -465,6 +524,82 @@ struct ActivityPageView: View {
         do throws(APIError) {
             try await work()
             await load()
+        } catch {
+            failure = activityFailure(error, l10n)
+        }
+    }
+}
+
+/// The step proposed after publishing: nothing is sent until «send», and «later» leaves it all.
+private struct NextStepsView: View {
+    let service: any ActivitiesService
+    let activityId: String
+    let close: () -> Void
+
+    @State private var steps: ActWire.NextSteps?
+    @State private var invite = true
+    @State private var ask = true
+    @State private var supervisors = true
+    /// Off unless the person wants it: it puts families in one room (FR-020).
+    @State private var families = false
+    @State private var sending = false
+    @State private var failure: String?
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                Text(verbatim: l10n.t("activities-next-title")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+                if let failure { MbBanner(kind: .error, text: failure) }
+                if let steps { choices(steps) } else if failure == nil { MbSkeleton(rows: 3) }
+                MbButton(l10n.t("activities-next-later"), variant: .secondary, size: .wide, action: close)
+            }
+            .padding(Tokens.Space.s4)
+        }
+        .background(theme.colors.bg)
+        .task {
+            do throws(APIError) { steps = try await service.nextSteps(activityId) } catch { failure = error.userMessage(l10n) }
+        }
+    }
+
+    @ViewBuilder private func choices(_ found: ActWire.NextSteps) -> some View {
+        if found.invite == 0 && found.ask == 0 && !found.supervisorsGroup && !found.familiesGroup {
+            MbEmptyState(text: l10n.t("activities-next-nothing"))
+        } else {
+            if found.invite > 0 {
+                MbCheckbox(label: digits.format(l10n.t("activities-next-invite", found.invite)), isOn: $invite)
+                without(found.inviteUnreachable)
+            }
+            if found.ask > 0 {
+                MbCheckbox(label: digits.format(l10n.t("activities-next-ask", found.ask)), isOn: $ask)
+                without(found.askUnreachable)
+            }
+            if found.supervisorsGroup { MbCheckbox(label: l10n.t("activities-next-group-supervisors"), isOn: $supervisors) }
+            if found.familiesGroup {
+                MbCheckbox(label: l10n.t("activities-next-group-families"), isOn: $families)
+                Text(verbatim: l10n.t("activities-next-group-families-help")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
+            }
+            MbButton(l10n.t("activities-next-send"), size: .wide, loading: sending) { Task { await send(found) } }
+        }
+    }
+
+    @ViewBuilder private func without(_ count: Int) -> some View {
+        if count > 0 {
+            Text(verbatim: digits.format(l10n.t("activities-next-without-app", count))).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
+        }
+    }
+
+    private func send(_ found: ActWire.NextSteps) async {
+        sending = true
+        defer { sending = false }
+        do throws(APIError) {
+            try await service.runNext(activityId, .init(
+                invite: invite && found.invite > 0, ask: ask && found.ask > 0,
+                supervisorsGroup: supervisors && found.supervisorsGroup, familiesGroup: families && found.familiesGroup
+            ))
+            close()
         } catch {
             failure = activityFailure(error, l10n)
         }
@@ -587,7 +722,7 @@ enum ActivitiesPages: PageArea {
         if let activityId = context.route.id {
             return AnyView(ActivityPageView(
                 service: service, activityId: activityId, canPhones: context.app.access?.contacts ?? false,
-                monthNames: monthNames, back: context.back
+                monthNames: monthNames, back: context.back, open: context.open
             ))
         }
         return AnyView(ActivitiesListView(service: service, monthNames: monthNames, open: context.open))

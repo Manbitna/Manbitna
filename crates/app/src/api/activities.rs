@@ -11,7 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use db::activities::{self, Activity, FamilyAnswer, Invitation, NewAnswer, People, Refusal};
+use db::activities::{self, Activity, FamilyAnswer, Invitation, NewAnswer, People, Refusal, GroupKind};
 use db::context::Request;
 use domain::activities::{self as rules, Answer, Channel, View};
 use domain::{Action, Permission};
@@ -27,7 +27,7 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::jobs::EventsQueue;
 use crate::page::{may, translator_for_actor};
 use crate::services::Services;
-use crate::web::activities::{field_of, print_list, print_listed, problem, send_invitations};
+use crate::web::activities::{field_of, print_list, print_listed, problem, send_invitations, NextChoices, run_next};
 use crate::web::listing::ApiPrint;
 
 pub fn routes() -> Router<Config> {
@@ -43,6 +43,8 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{A}/{{activityId}}/supervisor-requests"), post(ask))
         .route(&format!("{A}/{{activityId}}/supervisor-reply"), post(supervisor_reply))
         .route(&format!("{A}/{{activityId}}/supervisor-record"), post(supervisor_record))
+        .route(&format!("{A}/{{activityId}}/next"), get(next_preview).post(next_run))
+        .route(&format!("{A}/{{activityId}}/groups"), post(create_group))
         .route(&format!("{A}/supervising"), get(supervising))
         .route(&format!("{A}/supervising/{{activityId}}"), get(supervising_one))
         .route(&format!("{A}/invitations"), get(invitations))
@@ -126,6 +128,17 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
         })
         .collect();
     let open = a.state == rules::State::Published && a.day >= req.actor.school.today;
+    let groups = activities::groups(req, id).await.map_err(|r| problem(auth, r))?;
+    let chat = db::conversations::settings::get(req).await.map_err(|e| auth.internal(format!("{e:?}")))?.group_chat_enabled;
+    let new_groups: Vec<&str> = [GroupKind::Supervisors, GroupKind::Families]
+        .into_iter()
+        .filter(|kind| open && chat && !groups.iter().any(|g| g.kind == *kind))
+        .map(GroupKind::as_str)
+        .collect();
+    let groups: Vec<Value> = groups
+        .iter()
+        .map(|g| json!({ "kind": g.kind.as_str(), "conversation_id": g.conversation_id, "name": g.name, "members": g.members }))
+        .collect();
     let now = activities::now(req).await.map_err(|e| auth.internal(e))?;
     let can_answer = rules::guardian_can_answer(&a.timing(), now);
     let mut body = summary(&a, req.actor.school.today);
@@ -137,6 +150,7 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
         "can_invite": a.state == rules::State::Published && a.day >= req.actor.school.today && pupils.iter().any(activities::Pupil::invitable),
         "can_remind": can_answer && pupils.iter().any(|p| p.invited && p.answer.is_none()),
         "can_ask": open && asked_any,
+        "groups": groups, "new_groups": new_groups, "chat_enabled": chat,
     }) else {
         return Ok(body);
     };
@@ -451,6 +465,58 @@ fn reply_word(accepted: Option<bool>) -> &'static str {
 }
 
 /// FR-017: asks every supervisor not asked yet; safe to repeat.
+/// openapi `NextSteps`: what could be done now; reading it does nothing.
+async fn next_preview(auth: Auth, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let found = activities::next_steps(&req, id).await.map_err(|r| problem(&auth, r))?;
+    Ok(reply(StatusCode::OK, &json!({
+        "invite": found.invite, "invite_unreachable": found.invite_unreachable,
+        "ask": found.ask, "ask_unreachable": found.ask_unreachable,
+        "supervisors_group": found.chat && !found.has_group(GroupKind::Supervisors),
+        "families_group": found.chat && !found.has_group(GroupKind::Families),
+    })))
+}
+
+/// openapi `NextStepsInput`: an absent step is not run.
+#[derive(Deserialize)]
+struct NextInput {
+    #[serde(default)]
+    invite: bool,
+    #[serde(default)]
+    ask: bool,
+    #[serde(default)]
+    supervisors_group: bool,
+    #[serde(default)]
+    families_group: bool,
+}
+
+async fn next_run(auth: Auth, Config_(config): Config_<Config>, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, id)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let input: NextInput = read_json(&headers, &body)?;
+    let choices = NextChoices { invite: input.invite, ask: input.ask, supervisors_group: input.supervisors_group, families_group: input.families_group };
+    let done = run_next(&req, id, choices, (config.now_ms)()).await.map_err(|r| problem(&auth, r))?;
+    sent(&auth, req, queue, id, done).await
+}
+
+#[derive(Deserialize)]
+struct GroupInput {
+    kind: String,
+}
+
+async fn create_group(auth: Auth, Config_(config): Config_<Config>, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let input: GroupInput = read_json(&headers, &body)?;
+    let Some(kind) = GroupKind::parse(&input.kind) else {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    };
+    let choices = NextChoices { supervisors_group: kind == GroupKind::Supervisors, families_group: kind == GroupKind::Families, ..Default::default() };
+    let tr = translator_for_actor(&req.actor);
+    run_next(&req, id, choices, (config.now_ms)()).await.map_err(|r| refusal(&auth, tr, r))?;
+    let body = detail(&auth, &req, id).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
 async fn ask(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, id)): Path<(Uuid, Uuid)>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     let done = activities::ask(&req, id).await.map_err(|r| problem(&auth, r))?;

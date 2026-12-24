@@ -1100,10 +1100,15 @@ async fn activity_invitations_are_sent_and_reminded_over_mcp() {
         )
         .await
         .unwrap();
+    // Group chat is off until the school turns it on.
+    s.db.owner
+        .execute("INSERT INTO conversation_settings (school_id, group_chat_enabled, notice_discussions_enabled) VALUES ($1, true, false)", &[&ids::SIDR])
+        .await
+        .unwrap();
     let pat = s.director_pat().await;
     let call = |id: i64, name: &str, args: Value| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": args } });
     let (_, tools) = s.mcp(&pat, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })).await;
-    for name in ["activity_invite", "activity_remind", "activity_ask_supervisors"] {
+    for name in ["activity_invite", "activity_remind", "activity_ask_supervisors", "activity_create_group"] {
         let tool = tools["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("{name} missing")).clone();
         assert_eq!(tool["annotations"]["destructiveHint"], json!(true), "{name}");
     }
@@ -1118,6 +1123,9 @@ async fn activity_invitations_are_sent_and_reminded_over_mcp() {
         (3, "activity_publish", json!({ "activityId": id })),
         (4, "activity_invite", json!({ "activityId": id })),
         (5, "activity_remind", json!({ "activityId": id })),
+        // A second call keeps the group already there.
+        (6, "activity_create_group", json!({ "activityId": id, "kind": "supervisors" })),
+        (7, "activity_create_group", json!({ "activityId": id, "kind": "supervisors" })),
     ] {
         let (st, out) = s.mcp(&pat, call(n, name, args)).await;
         assert_eq!(st, StatusCode::OK, "{name}: {out}");
@@ -1125,4 +1133,6 @@ async fn activity_invitations_are_sent_and_reminded_over_mcp() {
     }
     let reminded: i64 = s.db.owner.query_one("SELECT count(*) FROM inbox_reminders", &[]).await.unwrap().get(0);
     assert_eq!(reminded, 1);
+    let groups: i64 = s.db.owner.query_one("SELECT count(*) FROM conversation_segments WHERE activity_id = $1::text::uuid", &[&id.to_string()]).await.unwrap().get(0);
+    assert_eq!(groups, 1);
 }

@@ -1496,6 +1496,14 @@ pub const TOOLS: &[ToolDef] = &[
         "Ask the supervisors of a published activity who have not been asked yet. Sends them a notification; safe to repeat."
     ),
     write_tool!(
+        "activity_create_group",
+        Post,
+        "/activities/{activityId}/groups",
+        ["activityId"],
+        true,
+        "Create a published activity's group chat, moderated by you, or keep the one already there. Body: kind, supervisors or families. The families group holds the guardians of the participating pupils; ask the director before creating it."
+    ),
+    write_tool!(
         "activity_record_supervisor_reply",
         Post,
         "/activities/{activityId}/supervisor-record",

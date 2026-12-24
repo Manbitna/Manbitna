@@ -195,6 +195,53 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Activity'}
         default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/next:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getActivityNextSteps
+      tags: [activities]
+      summary: What could be done after publishing; reading sends nothing
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NextSteps'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: runActivityNextSteps
+      tags: [activities]
+      summary: Run the ticked steps; what is already done is skipped, so safe to repeat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NextStepsInput'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/groups:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: createActivityGroup
+      tags: [activities]
+      summary: Create one of the activity's group chats, or keep the one already there
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActivityGroupInput'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/activities/{activityId}/supervisor-requests:
     parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
     post:
@@ -368,6 +415,39 @@ components:
         can_remind: {type: boolean}
         can_ask: {type: boolean}
         sent: {type: integer, description: pupils reached by this invitation or reminder}
+        chat_enabled: {type: boolean}
+        groups: {type: array, items: {$ref: '#/components/schemas/ActivityGroup'}}
+        new_groups: {type: array, description: supervisors or families still to create, items: {type: string}}
+    ActivityGroup:
+      type: object
+      required: [kind, conversation_id, name, members]
+      properties:
+        kind: {type: string, description: supervisors or families}
+        conversation_id: {type: string, format: uuid}
+        name: {type: string}
+        members: {type: integer}
+    ActivityGroupInput:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, description: supervisors or families}
+    NextSteps:
+      type: object
+      required: [invite, invite_unreachable, ask, ask_unreachable, supervisors_group, families_group]
+      properties:
+        invite: {type: integer}
+        invite_unreachable: {type: integer}
+        ask: {type: integer}
+        ask_unreachable: {type: integer}
+        supervisors_group: {type: boolean}
+        families_group: {type: boolean}
+    NextStepsInput:
+      type: object
+      properties:
+        invite: {type: boolean}
+        ask: {type: boolean}
+        supervisors_group: {type: boolean}
+        families_group: {type: boolean}
     ActivityGuardian:
       type: object
       required: [id, name]

@@ -37,12 +37,8 @@ pub(super) async fn published(req: &Request<'_>, id: Uuid) -> Outcome<Activity> 
     Ok(found)
 }
 
-/// Sends an invitation for every minor of the activity who has a guardian to reach and none yet, so
-/// a second call sends nothing (FR-008, FR-019). `body` is the item's text in the school language;
-/// its first line is the title of the family's card. `key` is new for each call.
-pub async fn invite(req: &Request<'_>, id: Uuid, body: &str, key: Uuid) -> Outcome<Sent> {
-    direction(req)?;
-    let activity = published(req, id).await?;
+/// The minors of the activity with a guardian to reach and no invitation yet.
+pub(super) async fn uninvited(req: &Request<'_>, id: Uuid, day: NaiveDate) -> Outcome<Vec<Uuid>> {
     let rows = req
         .tx
         .query_typed(
@@ -58,10 +54,20 @@ pub async fn invite(req: &Request<'_>, id: Uuid, body: &str, key: Uuid) -> Outco
         .await?;
     let mut ids = Vec::new();
     for row in &rows {
-        if domain::students::age_on(row.try_get(1)?, activity.day) < 18 {
+        if domain::students::age_on(row.try_get(1)?, day) < 18 {
             ids.push(row.try_get::<_, Uuid>(0)?);
         }
     }
+    Ok(ids)
+}
+
+/// Sends an invitation for every minor of the activity who has a guardian to reach and none yet, so
+/// a second call sends nothing (FR-008, FR-019). `body` is the item's text in the school language;
+/// its first line is the title of the family's card. `key` is new for each call.
+pub async fn invite(req: &Request<'_>, id: Uuid, body: &str, key: Uuid) -> Outcome<Sent> {
+    direction(req)?;
+    let activity = published(req, id).await?;
+    let ids = uninvited(req, id, activity.day).await?;
     if ids.is_empty() {
         return Ok(Sent::default());
     }

@@ -49,6 +49,19 @@
   {% endfor %}
 </ul>
 {% endif %}
+{% else if tab == "conversation" %}
+{% if chat_off %}{{ fb::banner("info", tr.t("activities-group-chat-off")) }}{% endif %}
+{% if groups.is_empty() && can_create.is_empty() && !chat_off %}{{ fb::empty(tr.t("activities-group-none")) }}{% endif %}
+<ul class="stack" data-testid="activity-groups">
+  {% for g in groups %}
+  <li class="card home-card"><p><b>{{ g.title }}</b></p><p class="home-muted">{{ g.members }}</p><p><a class="btn" data-variant="secondary" href="{{ g.href }}">{{ tr.t("activities-group-open") }}</a></p></li>
+  {% endfor %}
+</ul>
+{% if !can_create.is_empty() %}
+<form method="post" action="{{ action }}/groups" class="cluster">
+  {% for c in can_create %}<button class="btn" data-variant="secondary" type="submit" name="kind" value="{{ c.0 }}">{{ c.1 }}</button>{% endfor %}
+</form>
+{% endif %}
 {% else %}
 {{ content::details(facts) }}
 {% endif %}

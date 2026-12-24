@@ -691,3 +691,125 @@ async fn guardian_attribution_masks_personal_name_from_other_guardians() {
     assert_ne!(s_view.posts[0].author_label, "وليّ أمر");
     req.commit().await.unwrap();
 }
+
+/// 047 US5 (research R5): an activity's two groups follow its supervisors and answers; no pupil is
+/// ever in one, and a guardian never reads another guardian's name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn activity_groups_follow_the_supervisors_and_the_answers() {
+    use db::activities::{self, GroupKind, NewAnswer, People};
+    use domain::activities::{Answer, Channel, Details};
+
+    let Some(db) = TestDb::start().await else { return };
+    db.owner
+        .execute(
+            "UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'id_card' \
+              WHERE school_id = $2 AND verified_at IS NULL AND ends_on IS NULL",
+            &[&ids::MEMBERSHIP_SIDR_DIRECTOR, &ids::SIDR],
+        )
+        .await
+        .unwrap();
+    let mut conn = db.app().await;
+    let (director, teacher, fatima, karim) = (
+        ids::MEMBERSHIP_SIDR_DIRECTOR,
+        ids::MEMBERSHIP_SIDR_AMINA_TEACHER,
+        students::ids::MEMBERSHIP_SIDR_FATIMA,
+        students::ids::MEMBERSHIP_SIDR_KARIM,
+    );
+    let id = new_id();
+    {
+        let req = db.act_as(&mut conn, director).await;
+        let day = req.actor.school.today + chrono::Duration::days(10);
+        let details = Details {
+            name: "زيارة الحديقة".into(),
+            place: "الحديقة".into(),
+            day,
+            starts: chrono::NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
+            ends: chrono::NaiveTime::from_hms_opt(12, 0, 0).unwrap(),
+            description: None,
+            bring: None,
+            consent_required: true,
+            reply_by: Some(day - chrono::Duration::days(2)),
+        };
+        let chosen = People {
+            group_ids: vec![],
+            student_ids: vec![students::ids::STUDENT_AMINE],
+            supervisor_ids: vec![ids::PERSON_SIDR_DIRECTOR, ids::PERSON_SIDR_AMINA],
+        };
+        activities::create(&req, id, &details, &chosen).await.unwrap();
+        activities::publish(&req, id).await.unwrap();
+        let steps = activities::next_steps(&req, id).await.unwrap();
+        assert_eq!((steps.invite, steps.ask, steps.chat), (1, 2, false));
+        let off = activities::create_group(&req, id, GroupKind::Supervisors, "المشرفون", new_id()).await;
+        assert!(matches!(off, Err(activities::Refusal::ChatOff)), "the school has not turned group chat on");
+        req.commit().await.unwrap();
+    }
+    enable_conversations(&db, &mut conn, director).await;
+
+    let (supervisors, families) = {
+        let req = db.act_as(&mut conn, director).await;
+        let supervisors = activities::create_group(&req, id, GroupKind::Supervisors, "المشرفون", new_id()).await.unwrap();
+        let again = activities::create_group(&req, id, GroupKind::Supervisors, "المشرفون", new_id()).await.unwrap();
+        assert_eq!(supervisors, again, "one group of each kind");
+        let families = activities::create_group(&req, id, GroupKind::Families, "الأسر", new_id()).await.unwrap();
+        let groups = activities::groups(&req, id).await.unwrap();
+        let members = |kind| groups.iter().find(|g| g.kind == kind).unwrap().members;
+        assert_eq!(members(GroupKind::Supervisors), 2);
+        assert_eq!(members(GroupKind::Families), 1, "nobody has agreed: the moderator alone");
+        req.commit().await.unwrap();
+        (supervisors, families)
+    };
+
+    let reads = async |db: &TestDb, conn: &mut tokio_postgres::Client, membership, conversation| {
+        let req = db.act_as(conn, membership).await;
+        conversations::posts::get_changes(&req, conversation, None, 50, "وليّ أمر").await.is_ok()
+    };
+    assert!(reads(&db, &mut conn, teacher, supervisors).await);
+    assert!(!reads(&db, &mut conn, fatima, supervisors).await, "a guardian who does not supervise");
+    assert!(!reads(&db, &mut conn, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, supervisors).await, "listed as a teacher only");
+    assert!(!reads(&db, &mut conn, fatima, families).await, "not agreed yet");
+    assert!(!reads(&db, &mut conn, teacher, families).await);
+
+    let answer = async |db: &TestDb, conn: &mut tokio_postgres::Client, answer| {
+        let req = db.act_as(conn, director).await;
+        let pupil = activities::pupils(&req, id, false).await.unwrap().remove(0);
+        activities::record_answer(&req, id, &NewAnswer {
+            id: new_id(),
+            student_id: pupil.student_id,
+            answer,
+            note: None,
+            guardian_id: Some(pupil.guardians[0].id),
+            channel: Channel::Phone,
+        })
+        .await
+        .unwrap();
+        req.commit().await.unwrap();
+    };
+    answer(&db, &mut conn, Answer::Agree).await;
+    assert!(reads(&db, &mut conn, fatima, families).await);
+    assert!(reads(&db, &mut conn, karim, families).await);
+    {
+        let req = db.act_as(&mut conn, fatima).await;
+        let post = CreatePostInput { client_id: new_id(), text: "متى نعود؟".into(), parent_post_id: None, quoted_post_id: None, poll_options: None };
+        conversations::posts::create_post(&req, families, post, "وليّ أمر").await.unwrap();
+        req.commit().await.unwrap();
+        let req = db.act_as(&mut conn, karim).await;
+        let view = conversations::posts::get_changes(&req, families, None, 50, "وليّ أمر").await.unwrap();
+        assert_eq!(view.posts[0].author_label, "وليّ أمر");
+    }
+    answer(&db, &mut conn, Answer::Decline).await;
+    assert!(!reads(&db, &mut conn, fatima, families).await, "declined");
+
+    db.owner.execute("UPDATE activity_supervisors SET removed_at = now() WHERE activity_id = $1", &[&id]).await.unwrap();
+    assert!(!reads(&db, &mut conn, teacher, supervisors).await, "no longer a supervisor");
+    let students: i64 = db
+        .owner
+        .query_one(
+            "SELECT count(*) FROM conversation_member_windows w JOIN memberships m ON m.id = w.membership_id \
+              WHERE w.conversation_id = ANY($1) AND m.role = 'student'",
+            &[&vec![supervisors, families]],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(students, 0);
+}
