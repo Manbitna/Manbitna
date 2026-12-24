@@ -109,9 +109,8 @@ struct StudentProgressPage: View {
         }
     }
 
-    /// The web's controls: on a map, its period (repetition only) and unit above the four destinations.
+    /// The web's controls: on a map, its unit above the four destinations.
     @ViewBuilder private var controls: some View {
-        if model.tab == .repetition { ProgressPeriodTabs(model: model) }
         if model.tab.isMap, let unit = model.map?.unit {
             HStack(spacing: Tokens.Space.s2) {
                 MbIconImage(name: "book-open", color: theme.colors.mainText)
@@ -309,27 +308,7 @@ struct ProgressLine: View {
     }
 }
 
-/// The month, term and year tabs.
-struct ProgressPeriodTabs: View {
-    let model: StudentProgressModel
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        ProgressTabs(
-            options: [
-                MbOption(id: ProgressPeriod.month.rawValue, label: l10n.t("progress-period-month")),
-                MbOption(id: ProgressPeriod.term.rawValue, label: l10n.t("progress-period-term")),
-                MbOption(id: ProgressPeriod.year.rawValue, label: l10n.t("progress-period-year")),
-            ],
-            selectedId: model.period.rawValue
-        ) { id in
-            if let next = ProgressPeriod(rawValue: id) { Task { await model.setPeriod(next) } }
-        }
-        .accessibilityLabel(l10n.t("progress-period-label"))
-    }
-}
-
-/// The school's own label for the period shown, between the arrows to its neighbours (web `_stepper.html`).
+/// The school's own label for the period shown, between the arrows to its neighbours (web `_stepper.html`). The label opens the choice of month, term or year (029 FR-001).
 struct ProgressStepper: View {
     let model: StudentProgressModel
     @Environment(\.mbTheme) private var theme
@@ -341,12 +320,26 @@ struct ProgressStepper: View {
             ProgressStepButton(icon: "chevron-left", label: l10n.t("progress-period-earlier"), enabled: period?.earlierOn != nil) {
                 if let on = period?.earlierOn { Task { await model.open(on: on) } }
             }
-            Text(verbatim: period?.label ?? l10n.t("progress-no-period"))
-                .mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
-                .multilineTextAlignment(.center)
-                .frame(minWidth: 160)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("progress.period")
+            Menu {
+                Picker(l10n.t("progress-period-label"), selection: Binding(
+                    get: { model.period }, set: { next in Task { await model.setPeriod(next) } }
+                )) {
+                    Text(verbatim: l10n.t("progress-period-month")).tag(ProgressPeriod.month)
+                    Text(verbatim: l10n.t("progress-period-term")).tag(ProgressPeriod.term)
+                    Text(verbatim: l10n.t("progress-period-year")).tag(ProgressPeriod.year)
+                }
+            } label: {
+                HStack(spacing: Tokens.Space.s2) {
+                    Text(verbatim: period?.label ?? l10n.t("progress-no-period"))
+                        .mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+                        .multilineTextAlignment(.center)
+                    MbIconImage(name: "chevron-down", size: Tokens.Size.iconSm, color: theme.colors.mainText)
+                }
+                .frame(minWidth: 160, minHeight: Tokens.Size.control)
+                .contentShape(Rectangle())
+            }
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("progress.period")
             ProgressStepButton(icon: "chevron-right", label: l10n.t("progress-period-later"), enabled: period?.laterOn != nil) {
                 if let on = period?.laterOn { Task { await model.open(on: on) } }
             }
@@ -388,18 +381,15 @@ private struct ProgressReportView: View {
         @Bindable var model = model
         let hasPeriod = report.period.label != nil
         return VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-            VStack(alignment: .trailing, spacing: Tokens.Space.s3) {
-                ProgressPeriodTabs(model: model)
-                if hasPeriod {
-                    MbButton(l10n.t("progress-print"), variant: .secondary, icon: "printer", loading: model.printing) {
-                        Task { await model.printReport(jobName: [report.student.name, report.period.label].compactMap { $0 }.joined(separator: " · ")) }
-                    }
-                    .quickLookPreview($model.document)
-                    .accessibilityIdentifier("progress.print")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
             ProgressStepper(model: model)
+            if hasPeriod {
+                MbButton(l10n.t("progress-print"), variant: .secondary, icon: "printer", loading: model.printing) {
+                    Task { await model.printReport(jobName: [report.student.name, report.period.label].compactMap { $0 }.joined(separator: " · ")) }
+                }
+                .quickLookPreview($model.document)
+                .accessibilityIdentifier("progress.print")
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
             ProgressHero(model: model, report: report, showsResults: hasPeriod)
             goals
             note
@@ -634,7 +624,6 @@ private struct ProgressAbsencesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-            ProgressPeriodTabs(model: model)
             ProgressStepper(model: model)
             if absences.period.label != nil {
                 ProgressCard(title: l10n.t("progress-absence")) {

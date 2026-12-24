@@ -54,6 +54,8 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
 - **FR-001** Show Arabic RTL school and role context. Support monthly, academic-term and annual
   reports, each compared with the previous period of the same kind. Months follow the school’s
   calendar settings; terms and years are the school’s own.
+  In the phone apps the period’s title is also the switch: it opens a menu of month, term and year,
+  so no second row of tabs sits under the destinations.
 - **FR-002** Show dated absences, outstanding exercises, homework counts per subject, teacher
   feedback and a suggested activity at home.
 - **FR-003** A teacher’s entry appears in every period that contains its date, for every role

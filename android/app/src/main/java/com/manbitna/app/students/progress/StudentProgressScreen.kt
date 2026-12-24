@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -318,21 +320,51 @@ internal fun Line(text: String, modifier: Modifier = Modifier, strong: Boolean =
     )
 }
 
-/** The period switch, on the report the print button, then the earlier and later arrows (029 FR-004). */
+/**
+ * The earlier and later arrows around the school's label for the period, which opens the choice of month, term or
+ * year (029 FR-001, FR-004); on the report, the print button under them.
+ */
 @Composable
 internal fun PeriodControls(vm: StudentProgressViewModel, period: ProgressPeriod, print: (() -> Unit)? = null) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    val type = LocalMbType.current
+    var open by remember { mutableStateOf(false) }
+    val kindLabel = stringResource(R.string.progress_period_label)
     Column(verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        TrackTabs(
-            options = listOf(
-                MbOption("month", stringResource(R.string.progress_period_month)),
-                MbOption("term", stringResource(R.string.progress_period_term)),
-                MbOption("year", stringResource(R.string.progress_period_year)),
-            ),
-            selectedId = vm.kind,
-            onSelect = vm::setPeriod,
-        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s4)) {
+            RoundStep(R.drawable.ic_chevron_left, stringResource(R.string.progress_period_earlier), period.earlierOn != null) { vm.on = period.earlierOn }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier.defaultMinSize(minHeight = space.control).clip(RoundedCornerShape(space.radiusControl))
+                        .clickable(role = Role.DropdownList, onClickLabel = kindLabel) { open = true }
+                        .padding(horizontal = space.s2),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(space.s2),
+                ) {
+                    BasicText(
+                        text = period.label ?: stringResource(R.string.progress_no_period),
+                        modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                        style = type.heading.copy(color = colors.fg, textAlign = TextAlign.Center),
+                    )
+                    Icon(painterResource(R.drawable.ic_chevron_down), null, tint = colors.mainText, modifier = Modifier.size(16.dp))
+                }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = colors.raised) {
+                    listOf("month" to R.string.progress_period_month, "term" to R.string.progress_period_term, "year" to R.string.progress_period_year)
+                        .forEach { (kind, label) ->
+                            DropdownMenuItem(
+                                modifier = Modifier.semantics { selected = kind == vm.kind },
+                                text = { BasicText(stringResource(label), style = type.body.copy(color = colors.fg)) },
+                                trailingIcon = if (kind != vm.kind) null else {
+                                    { Icon(painterResource(R.drawable.ic_check), null, tint = colors.mainText, modifier = Modifier.size(18.dp)) }
+                                },
+                                onClick = { open = false; vm.setPeriod(kind) },
+                            )
+                        }
+                }
+            }
+            RoundStep(R.drawable.ic_chevron_right, stringResource(R.string.progress_period_later), period.laterOn != null) { vm.on = period.laterOn }
+        }
         if (print != null && period.label != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 MbButton(
@@ -340,15 +372,6 @@ internal fun PeriodControls(vm: StudentProgressViewModel, period: ProgressPeriod
                     icon = R.drawable.ic_printer,
                 )
             }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s4)) {
-            RoundStep(R.drawable.ic_chevron_left, stringResource(R.string.progress_period_earlier), period.earlierOn != null) { vm.on = period.earlierOn }
-            BasicText(
-                text = period.label ?: stringResource(R.string.progress_no_period),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = LocalMbType.current.heading.copy(color = colors.fg, textAlign = TextAlign.Center),
-            )
-            RoundStep(R.drawable.ic_chevron_right, stringResource(R.string.progress_period_later), period.laterOn != null) { vm.on = period.laterOn }
         }
     }
 }
