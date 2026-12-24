@@ -29,7 +29,7 @@ use crate::Config;
 use crate::api::read_json;
 use crate::api::students::imports::refusal;
 use crate::auth::Auth;
-use crate::data_view::{DataView, ListState, Row};
+use crate::data_view::{DataView, DvColumn, ListState, Row};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::imports::{self, BatchIn, ChunkIn, DecisionIn, DecisionsIn, Failure, RowItem};
@@ -400,7 +400,7 @@ fn history_list(req: &Request<'_>, tr: Translator, batches: &[Batch], state: &Li
         listing::column(tr, "when", "records-when", 16),
         listing::column(tr, "by", "audit-col-who", 18),
         listing::column(tr, "result", "ui-col-details", 26),
-        listing::column(tr, "status", "ui-col-status", 14),
+        DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 14) },
     ];
     list.rows = batches
         .iter()
@@ -414,7 +414,7 @@ fn history_list(req: &Request<'_>, tr: Translator, batches: &[Batch], state: &Li
                 name: row.file.clone(),
                 href: row.href,
                 second: format!("{date} · {by}"),
-                cells: vec![Cell::plain(row.file), Cell::plain(date), Cell::plain(by), Cell::plain(listing::dash(row.counts)), Cell::plain(row.status_word)],
+                cells: vec![Cell::plain(row.file), Cell::plain(date), Cell::plain(by), Cell::plain(listing::dash(row.counts)), Cell::chip(if b.status == "completed" { "present" } else { "neutral" }, row.status_word)],
                 ..Row::default()
             }
         })

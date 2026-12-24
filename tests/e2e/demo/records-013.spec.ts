@@ -248,10 +248,12 @@ test('013 correction sheet opens and closes without JavaScript', async ({ browse
   await page.getByTestId('persona-director').click();
   await expect(page).toHaveURL(/\/s\/demo-[0-9a-f]{8}\/director\/$/);
   const base = new URL(page.url()).pathname.replace(/\/director\/$/, '');
-  const date = new Date();
-  date.setDate(date.getDate() - 7);
-  await page.goto(`${base}/director/office/sessions?from=${date.toISOString().slice(0, 10)}`);
-  const sessions = await page.locator('[data-session]').evaluateAll(rows => rows.map(row => row.getAttribute('data-session')!));
+  const sessions: string[] = [];
+  for (let back = 7; back >= 0; back--) {
+    const date = new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+    await page.goto(`${base}/director/office/sessions?from=${date}&from_to=${date}`);
+    sessions.push(...await page.getByTestId('session-row').evaluateAll(rows => rows.map(row => row.querySelector<HTMLInputElement>('input[name="id"]')!.value)));
+  }
   let sent = '';
   for (const session of sessions) {
     const href = `${base}/director/sessions/${session}/register`;

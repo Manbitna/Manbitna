@@ -77,7 +77,7 @@ Tick a task only when its check passes. Each session works on its own phase and 
 - [x] T044 First, after the day and settings lists are merged: fold `crates/app/src/queue.rs`, `web/listing.rs` and `web/list.rs` into one list helper, with no change in behaviour
 - [x] T040 Remove list styles and macros that nothing uses, and add a test that fails when a list template does not use the data view (SC-001)
 - [x] T041 Measure first-row position and row heights on all lists at 1280 x 900 and 390 x 844 (SC-002, SC-003)
-- [ ] T042 Print one selection and one filtered list per kind with a real renderer, and compare with the screen (SC-005)
+- [x] T042 Print one selection and one filtered list per kind with a real renderer, and compare with the screen (SC-005)
 - [x] T043 Update `specs/README.md` and `DESIGN.md`, and mark this spec as built
 
 ## Deviations

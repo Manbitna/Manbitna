@@ -16,6 +16,7 @@ table{width:100%;border-collapse:collapse}
 thead{display:table-header-group}
 tr{break-inside:avoid}
 th{font-size:8.5pt;font-weight:600;color:var(--main);text-align:start;padding:2mm 2.5mm;border-bottom:.5mm solid var(--main)}
+th+th{min-width:17mm}
 td{padding:1.4mm 2.5mm;height:8.2mm;border-bottom:.25mm solid #e4ddcf;overflow-wrap:anywhere}
 tbody tr:nth-child(even){background:#faf8f3}
 .n{width:12mm;color:#575044;font-size:8.5pt}

@@ -16,6 +16,7 @@ const EMPTY: Record<string, string> = {
   'office/groups/* ended': 'one class has a pupil who left, not this one',
   'finance/tuition/reconciliation': 'the current month may have no payment yet',
   'students/import': 'a copy starts with no import (FR-013 of 010)',
+  'admin/people address-unset': 'every adult of the demo has a form of address (a seed test holds it)',
   'admin/support': 'an operator asks for access to a real school only',
 };
 /** Lists that follow something else on their page (tasks.md, deviations). */
