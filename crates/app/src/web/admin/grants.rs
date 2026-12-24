@@ -34,15 +34,19 @@ use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
-use crate::grants::{GrantFailure, GrantInput, GrantRefusal, create_grant, is_last_manager, revoke_grant};
+use crate::grants::{GrantFailure, GrantInput, GrantRefusal, create_grant, is_last_manager, reason_text, revoke_grant};
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::memberships::parse_day;
 use crate::page::{Shell, display_name, layout_for_actor, may, translator_for_actor};
-use crate::ui::{HeaderAction, Tab};
+use crate::data_view::{Action as RowAction, DataView, ListDef, ListState, Row, RowActions};
+use crate::render::SchoolFormat;
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction, Tab};
+use crate::web::listing;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::admin::nav;
-use crate::web::admin::people::{ActionDialog, date_cfg};
+use crate::web::admin::people::date_cfg;
 use crate::web::{no_store, render, see_other};
 
 const LIST_LIMIT: i64 = 100;
@@ -52,17 +56,18 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(base, get(list).post(add))
         .route(&format!("{base}/{{grant_id}}/revoke"), post(revoke))
+        .route(&format!("{base}/print"), post(print))
 }
 
+const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name", "date"], aliases: &[] };
+
+/// What a row's ⋯ opens: the facts that have no column, and the revocation of one in force.
 pub struct GrantView {
-    pub id: Uuid,
-    pub holder: String,
-    pub role: String,
-    pub permission: String,
-    pub state: &'static str,
-    pub state_label: String,
+    pub detail_id: String,
+    pub title: String,
     pub details: Vec<String>,
-    pub revoke: Option<ActionDialog>,
+    /// `(dialog id, post address)`.
+    pub revoke: Option<(String, String)>,
 }
 
 #[derive(Default, Clone)]
@@ -108,7 +113,7 @@ struct GrantsPage {
     close_label: String,
     intro: String,
     grants: Vec<GrantView>,
-    empty_text: String,
+    list: DataView,
     form_title: String,
     form_action: String,
     holder_label: String,
@@ -140,69 +145,115 @@ fn grants_path(actor: &Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}/admin/grants", actor.role.as_str()))
 }
 
+/// The grants as one data view (046): those of the state or of the selection, with what their sheets
+/// hold.
+async fn grant_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[Uuid]>) -> Result<(DataView, Vec<GrantView>), Problem> {
+    let actor = &req.actor;
+    let tr = translator_for_actor(actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let mut rows = db::grants::list(&req.tx, &actor.school.timezone, LIST_LIMIT).await.map_err(|e| auth.internal(e))?;
+    rows.retain(|g| listing::chosen(ids, g.grant_id));
+    let holder = |g: &GrantRow| display_name(g.holder_name_ar.as_deref(), g.holder_name_latin.as_deref());
+    match state.sort.as_str() {
+        "name" => rows.sort_by_key(|g| arabic::normalise(&holder(g))),
+        "date" => rows.sort_by_key(|g| g.granted_local),
+        _ => {}
+    }
+    if state.desc {
+        rows.reverse();
+    }
+    let path = grants_path(actor);
+    let mut list = listing::empty_list(tr, "grants", tr.t("grants-title"), path.clone(), state, tr.t("grants-empty"));
+    let mut status = listing::column(tr, "status", "ui-col-status", 14);
+    status.trail = true;
+    list.columns = vec![
+        listing::sortable(listing::column(tr, "name", "grant-holder-label", 20), state, &path),
+        listing::column(tr, "permission", "grant-permission-label", 26),
+        crate::data_view::DvColumn { optional: true, ..listing::column(tr, "reason", "grant-reason-label", 20) },
+        listing::sortable(listing::column(tr, "date", "grant-col-granted", 16), state, &path),
+        status,
+    ];
+    let mut sheets = Vec::new();
+    for g in &rows {
+        let name = holder(g);
+        let permission = tr.t(g.permission.message_key());
+        let reason = reason_text(tr, &g.reason);
+        let granted = fmt.date(g.granted_local.date());
+        let (chip, state_key) = match g.state {
+            GrantState::Active => ("present", "grant-state-active"),
+            GrantState::Expired => ("late", "grant-state-expired"),
+            GrantState::Revoked => ("absent", "grant-state-revoked"),
+        };
+        let mut details = vec![permission.clone(), tr.t(g.holder_role.message_key()), tr.t_args("grant-detail-reason", &Args::new().str("reason", reason.clone()))];
+        if g.group_id.is_some() {
+            details.push(tr.t("grant-scoped"));
+        }
+        let by = display_name(g.granted_by_name_ar.as_deref(), g.granted_by_name_latin.as_deref());
+        details.push(if by.is_empty() {
+            tr.t_args("grant-detail-by-default", &Args::new().str("date", granted.clone()))
+        } else {
+            tr.t_args("grant-detail-by", &Args::new().str("name", by).str("date", granted.clone()))
+        });
+        if let Some(ends) = g.ends_local {
+            details.push(tr.t_args("grant-detail-ends", &Args::new().str("date", local_text(ends, tr))));
+        }
+        if let (Some(at), Some(why)) = (g.revoked_local, g.revoked_reason.as_ref()) {
+            details.push(tr.t_args("grant-detail-revoked", &Args::new().str("date", fmt.date(at.date())).str("reason", why.clone())));
+        }
+        let detail_id = format!("grant-{}", g.grant_id);
+        let revoke = (g.state == GrantState::Active && may(actor, Action::ManageGrants))
+            .then(|| (format!("revoke-grant-{}", g.grant_id), format!("{path}/{}/revoke", g.grant_id)));
+        let mut items = vec![RowAction::link("file-text", tr.t("grant-details"), format!("#{detail_id}"))];
+        if let Some((dialog, _)) = &revoke {
+            items.push(RowAction { danger: true, ..RowAction::link("circle-minus", tr.t("grant-revoke"), format!("#{dialog}")) });
+        }
+        list.rows.push(Row {
+            id: g.grant_id.to_string(),
+            name: name.clone(),
+            href: format!("#{detail_id}"),
+            second: permission.clone(),
+            cells: vec![Cell::plain(name.clone()), Cell::plain(permission.clone()), Cell::plain(reason), Cell::plain(granted), Cell::chip(chip, tr.t(state_key))],
+            actions: RowActions { button: None, items },
+            testid: "grant".into(),
+            data_state: chip.into(),
+            ..Row::default()
+        });
+        sheets.push(GrantView { detail_id, title: name, details, revoke });
+    }
+    list.total = list.rows.len() as i64;
+    list.counted(&fmt);
+    Ok((list, sheets))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    document(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The grants on paper; the API's print calls it too.
+pub(crate) async fn document(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    if !may(&req.actor, Action::ManageGrants) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let state = ListState::parse(DEF, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(form);
+    let (list, _) = grant_list(&req, auth, &state, ids.as_deref()).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
+    let table = listing::printed(&list, &state, &fmt, "grants", "grants-title", Vec::new(), ids.is_some());
+    listing::print(req, auth, services, table).await
+}
+
 /// A moment on the school's clock, as `2026-12-01 14:30` in the school's digits.
 fn local_text(at: NaiveDateTime, tr: Translator) -> String {
     localise_digits(&at.format("%Y-%m-%d %H:%M").to_string(), tr.digits)
 }
 
-fn local_day(at: NaiveDateTime, tr: Translator) -> String {
-    localise_digits(&at.format("%Y-%m-%d").to_string(), tr.digits)
-}
-
-fn view(actor: &Actor, tr: Translator, g: &GrantRow) -> GrantView {
-    let mut details = vec![tr.t_args("grant-detail-reason", &Args::new().str("reason", g.reason.clone()))];
-    if g.group_id.is_some() {
-        details.push(tr.t("grant-scoped"));
-    }
-    let by = display_name(g.granted_by_name_ar.as_deref(), g.granted_by_name_latin.as_deref());
-    let granted = local_day(g.granted_local, tr);
-    details.push(if by.is_empty() {
-        tr.t_args("grant-detail-by-default", &Args::new().str("date", granted))
-    } else {
-        tr.t_args("grant-detail-by", &Args::new().str("name", by).str("date", granted))
-    });
-    if let Some(ends) = g.ends_local {
-        details.push(tr.t_args("grant-detail-ends", &Args::new().str("date", local_text(ends, tr))));
-    }
-    if let (Some(at), Some(why)) = (g.revoked_local, g.revoked_reason.as_ref()) {
-        details.push(tr.t_args(
-            "grant-detail-revoked",
-            &Args::new().str("date", local_day(at, tr)).str("reason", why.clone()),
-        ));
-    }
-    let (state, state_key) = match g.state {
-        GrantState::Active => ("present", "grant-state-active"),
-        GrantState::Expired => ("late", "grant-state-expired"),
-        GrantState::Revoked => ("absent", "grant-state-revoked"),
-    };
-    let revoke = (g.state == GrantState::Active && may(actor, Action::ManageGrants)).then(|| ActionDialog {
-        dialog_id: format!("revoke-grant-{}", g.grant_id),
-        open_label: tr.t("grant-revoke"),
-        title: tr.t("grant-revoke"),
-        body: tr.t("grant-revoke-body"),
-        confirm: tr.t("grant-revoke"),
-        action: format!("{}/{}/revoke", grants_path(actor), g.grant_id),
-        cancel_label: tr.t("action-cancel"),
-        reason_label: tr.t("grant-revoke-reason-label"),
-    });
-    GrantView {
-        id: g.grant_id,
-        holder: display_name(g.holder_name_ar.as_deref(), g.holder_name_latin.as_deref()),
-        role: tr.t(g.holder_role.message_key()),
-        permission: tr.t(g.permission.message_key()),
-        state,
-        state_label: tr.t(state_key),
-        details,
-        revoke,
-    }
-}
-
-async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<GrantsPage, Problem> {
+async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown, state: &ListState) -> Result<GrantsPage, Problem> {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
-    let rows = db::grants::list(&req.tx, &actor.school.timezone, LIST_LIMIT)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let (list, grants) = grant_list(req, auth, state, None).await?;
+    let list = listing::paged(list, state, &SchoolFormat::new(&actor.school, tr));
     let people = list_people(&req.tx, &PeopleQuery { limit: 500, ..PeopleQuery::default() })
         .await
         .map_err(|e| auth.internal(e))?;
@@ -238,8 +289,8 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<GrantsPa
         problem: shown.problem.clone(),
         close_label: tr.t("action-close"),
         intro: tr.t("grants-intro"),
-        grants: rows.iter().map(|g| view(actor, tr, g)).collect(),
-        empty_text: tr.t("grants-empty"),
+        grants,
+        list,
         form_title: tr.t("grant-add"),
         form_action: grants_path(actor),
         holder_label: tr.t("grant-holder-label"),
@@ -263,7 +314,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<GrantsPa
 }
 
 async fn page_response(req: &Request<'_>, auth: &Auth, shown: &Shown, status: StatusCode) -> Result<Response, Problem> {
-    let page = build(req, auth, shown).await?;
+    let page = build(req, auth, shown, &ListState::parse(DEF, [])).await?;
     Ok(no_store(render(status, &page, &axum::http::HeaderMap::new())?))
 }
 
@@ -278,7 +329,9 @@ async fn list(
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let shown = Shown { notice: query.get("notice").and_then(|n| notice_key(n)), ..Shown::default() };
-    page_response(&req, &auth, &shown, StatusCode::OK).await
+    let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let page = build(&req, &auth, &shown, &state).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }
 
 async fn add(

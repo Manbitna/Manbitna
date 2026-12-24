@@ -1,122 +1,135 @@
 //! Cash and transfers (006 T027, FR-015): per method, the net total of a range and the rows behind it.
 //! Refunds and reversed payments count negative, each on its own date.
 
-use std::collections::HashMap;
-
 use askama::Template;
+use axum::body::Bytes;
 use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDate;
+use db::context::Request;
 use db::tuition::reads;
 use domain::Action;
-use i18n::Translator;
+use uuid::Uuid;
 
 use super::{Frame, Money, base, frame, guard};
 use crate::Config;
 use crate::auth::Auth;
+use crate::data_view::{DataView, Filter, ListDef, ListState, Part, Row};
+use crate::forms::Form;
 use crate::http::{Db, Problem};
 use crate::layout::Layout;
-use crate::page::Shell;
+use crate::page::{Shell, translator_for_actor};
 use crate::render::SchoolFormat;
-use crate::ui::{Cell, Column, TableRow};
-use crate::web::{no_store, render};
+use crate::services::Services;
+use crate::ui::Cell;
+use crate::web::{listing, no_store, render};
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/s/{slug}/{role}/finance/tuition/reconciliation", get(show))
+    let p = "/s/{slug}/{role}/finance/tuition/reconciliation";
+    Router::new().route(p, get(show)).route(&format!("{p}/print"), post(print))
 }
+
+const LIST: ListDef<'static> = ListDef { views: &[], filters: &["from", "to"], sorts: &[], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "finance/reconciliation.html")]
-#[allow(dead_code)]
 struct Page {
     layout: Layout,
-    tr: Translator,
     shell: Shell,
     f: Frame,
-    action: String,
-    from: String,
-    to: String,
-    cash_label: String,
-    cash_total: String,
-    cash_columns: Vec<Column>,
-    cash_rows: Vec<TableRow>,
-    transfer_label: String,
-    transfer_total: String,
-    transfer_columns: Vec<Column>,
-    transfer_rows: Vec<TableRow>,
+    list: DataView,
 }
 
-async fn show(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = auth.begin(&mut conn).await?;
-    guard(&auth, &req.actor, Action::ViewTuition)?;
+/// Both methods of a range under one bar, so an empty day reads as zero and not as a missing table,
+/// with the total line of each document.
+async fn listing_of(req: &Request<'_>, state: &ListState, ids: Option<&[Uuid]>) -> Result<(DataView, [Vec<String>; 2]), db::tuition::TuitionError> {
+    let tr = translator_for_actor(&req.actor);
     let today = req.actor.school.today;
-    let date = |k: &str| q.get(k).and_then(|s| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok());
+    let date = |k: &str| NaiveDate::parse_from_str(state.filter(k), "%Y-%m-%d").ok();
     let from = date("from").unwrap_or(today);
     let to = date("to").unwrap_or(from.max(today));
     let b = base(&req.actor);
-    let (layout, shell, f) = frame(&req, &auth, "tuition-reconciliation-title", "reconciliation", None).await?;
-    let tr = f.tr;
     let money = Money::of(&req.actor, tr);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let totals = reads::reconciliation(&req.tx, from, to).await.map_err(|e| auth.internal(e))?;
-    // Both methods are always shown, so an empty day reads as zero and not as a missing section.
-    let block = |m: &str| {
-        let found = totals.iter().find(|t| t.method == m);
-        let rows: Vec<TableRow> = found
-            .map(|t| t.payments.as_slice())
-            .unwrap_or_default()
+    let found = reads::reconciliation(&req.tx, from, to).await?;
+    let action = format!("{b}/reconciliation");
+    let mut list = listing::empty_list(tr, "reconciliation", tr.t("tuition-reconciliation-title"), action.clone(), state, tr.t("tuition-payments-empty"));
+    list.filters = [("from", "tuition-from", from), ("to", "tuition-to", to)]
+        .map(|(name, label, day)| Filter { name: name.into(), label: tr.t(label), date: true, value: day.to_string(), remove_href: state.without(&action, name), ..Filter::default() })
+        .into();
+    let block = |method: &str| {
+        let payments: Vec<_> = found.iter().filter(|t| t.method == method).flat_map(|t| &t.payments).filter(|p| listing::chosen(ids, p.id)).collect();
+        let total = money.show(payments.iter().map(|p| p.amount).sum());
+        let rows = payments
             .iter()
             .map(|p| {
+                let day = fmt.date(p.received_on);
                 let receipt_href = p.receipt.map(|(id, _)| format!("{b}/receipts/{id}")).unwrap_or_default();
-                let receipt = match p.receipt {
-                    Some((_, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: receipt_href.clone(), ltr: true, ..Cell::default() },
-                    None => Cell::default(),
-                };
-                TableRow {
-                    cells: vec![
-                        Cell { text: fmt.date(p.received_on), href: receipt_href, ..Cell::default() },
-                        Cell { text: p.payer.clone(), href: format!("{b}/payers/{}", p.payer_guardian_id), ..Cell::default() },
-                        Cell { text: tr.t(&format!("tuition-payment-kind-{}", p.kind)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
-                        Cell { text: money.show(p.amount), ltr: true, ..Cell::default() },
-                        receipt,
-                    ],
+                let number = p.receipt.map(|(_, n)| arabic::digits::format_padded(n as u64, 4, tr.digits)).unwrap_or_default();
+                let kind = [tr.t(&format!("tuition-payment-kind-{}", p.kind)), p.reference.clone().unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+                Row {
+                    id: p.id.to_string(),
+                    name: format!("{day} · {}", p.payer),
+                    second: format!("\u{2066}{}\u{2069} · {}", money.show(p.amount), p.payer),
+                    cells: vec![Cell::plain(day), Cell::link(p.payer.clone(), format!("{b}/payers/{}", p.payer_guardian_id)), Cell::plain(kind), Cell::ltr_text(money.show(p.amount)), Cell::link(number, receipt_href.clone())],
+                    href: receipt_href,
                     testid: format!("recon-{}", p.id),
-                    state: p.kind.clone(),
-                    ..TableRow::default()
+                    data_state: p.kind.clone(),
+                    ..Row::default()
                 }
             })
-            .collect();
-        (tr.t(&format!("tuition-method-{m}")), money.show(found.map_or(0, |t| t.total)), rows)
+            .collect::<Vec<_>>();
+        (format!("{}: {total}", tr.t(&format!("tuition-method-{method}"))), rows, vec![tr.t("dv-total"), String::new(), String::new(), total, String::new()])
     };
-    let columns = || -> Vec<Column> {
-        ["tuition-date", "tuition-payer", "tuition-kind", "tuition-amount", "tuition-receipt-number"]
-            .iter()
-            .enumerate()
-            .map(|(i, k)| Column { label: tr.t(k), numeric: i == 3, ..Column::default() })
-            .collect()
+    let columns = || {
+        vec![
+            listing::column(tr, "date", "tuition-date", 18),
+            listing::column(tr, "payer", "tuition-payer", 0),
+            listing::column(tr, "kind", "tuition-kind", 22),
+            listing::numeric(listing::column(tr, "amount", "tuition-amount", 16)),
+            listing::column(tr, "receipt", "tuition-receipt-number", 14),
+        ]
     };
-    let (cash_label, cash_total, cash_rows) = block("cash");
-    let (transfer_label, transfer_total, transfer_rows) = block("transfer");
-    let page = Page {
-        layout,
-        tr,
-        shell,
-        action: format!("{b}/reconciliation"),
-        from: from.to_string(),
-        to: to.to_string(),
-        cash_label,
-        cash_total,
-        cash_columns: columns(),
-        cash_rows,
-        transfer_label,
-        transfer_total,
-        transfer_columns: columns(),
-        transfer_rows,
-        f,
-    };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    let (heading, rows, cash) = block("cash");
+    (list.heading, list.rows, list.columns) = (heading, rows, columns());
+    let (heading, rows, transfer) = block("transfer");
+    list.more = vec![Part { heading, columns: columns(), rows, empty: tr.t("tuition-payments-empty") }];
+    Ok((list, [cash, transfer]))
+}
+
+async fn show(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Vec<(String, String)>>, headers: HeaderMap) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    guard(&auth, &req.actor, Action::ViewTuition)?;
+    let state = ListState::parse(LIST, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let (list, _) = listing_of(&req, &state, None).await.map_err(|e| auth.internal(e))?;
+    let list = listing::paged(list, &state, &SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor)));
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
+    }
+    let (layout, shell, f) = frame(&req, &auth, "tuition-reconciliation-title", "reconciliation", None).await?;
+    Ok(no_store(render(StatusCode::OK, &Page { layout, shell, f, list }, &headers)?))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    print_range(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The document of a posted range and selection, for the web and the API.
+pub(crate) async fn print_range(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    guard(auth, &req.actor, Action::ViewTuition)?;
+    let state = ListState::parse(LIST, form.pairs());
+    let ids = listing::selection(form);
+    let (list, [cash, transfer]) = listing_of(&req, &state, ids.as_deref()).await.map_err(|e| auth.internal(e))?;
+    let fmt = SchoolFormat::new(&req.actor.school, list.tr);
+    let mut table = listing::printed(&list, &state, &fmt, "reconciliation", "tuition-reconciliation-title", cash, ids.is_some());
+    if let Some(part) = table.more.first_mut() {
+        part.total = transfer;
+    }
+    listing::print(req, auth, services, table).await
 }

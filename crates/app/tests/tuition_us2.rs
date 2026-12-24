@@ -368,3 +368,27 @@ async fn a_payers_account_never_lists_another_payers_charges() {
     let r = site.get(&format!("/s/sidr/teacher/finance/tuition/payers/{}", sids::GUARDIAN_KARIM), &teacher).await;
     assert!(r.status == StatusCode::FORBIDDEN || r.status == StatusCode::NOT_FOUND, "{}", r.status);
 }
+
+/// 046: the payer picker's views and order, and the account's month filter and order.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_payer_lists_take_views_filters_and_order_from_their_address() {
+    let Some(site) = site().await else { return };
+    let finance = finance_officer(&site).await;
+    let amine = charge(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "10000").await;
+
+    let balance = site.get(&fin("/payers"), &finance).await;
+    assert_eq!(balance.status, StatusCode::OK, "{}", balance.body);
+    assert!(balance.body.contains(&format!("/payers/{}", sids::GUARDIAN_KARIM)));
+    assert!(!balance.body.contains(&format!("/payers/{}\"", sids::GUARDIAN_FATIMA)), "nothing owed, not in the default view");
+    let all = site.get(&fin("/payers?view=all&sort=-outstanding"), &finance).await;
+    assert!(all.body.contains("aria-sort=\"descending\""));
+    let karim = all.body.find(&format!("/payers/{}", sids::GUARDIAN_KARIM)).unwrap();
+    assert!(all.body.find(&format!("/payers/{}", sids::GUARDIAN_FATIMA)).is_none_or(|f| karim < f), "the larger balance first");
+
+    let month = site.get_fragment(&format!("{}?month=2026-10&sort=-date", account_url(sids::GUARDIAN_KARIM)), &finance).await;
+    assert!(month.body.contains(&format!("charge-{amine}")) && !month.body.contains("<html"), "{}", month.body);
+    let other = site.get_fragment(&format!("{}?month=2026-09", account_url(sids::GUARDIAN_KARIM)), &finance).await;
+    assert!(!other.body.contains(&format!("charge-{amine}")), "another month shows none of October");
+    let junk = site.get(&format!("{}?month=junk&sort=nope", account_url(sids::GUARDIAN_KARIM)), &finance).await;
+    assert_eq!(junk.status, StatusCode::OK);
+}

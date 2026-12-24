@@ -16,6 +16,7 @@ import com.manbitna.api.ProblemException
 import com.manbitna.api.SupportGrant
 import com.manbitna.api.SupportGrantCreate
 import com.manbitna.app.R
+import com.manbitna.app.api.FakeAttendanceApi
 import com.manbitna.app.auth.StubManbitnaApi
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
@@ -67,7 +68,7 @@ class SupportGrantsScreenTest {
     private fun show(api: SupportApi) {
         rule.setContent {
             MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
-                SupportGrantsScreen(api, "m-1", timeZone = "Africa/Algiers", monthNames = "maghreb")
+                SupportGrantsScreen(api, FakeAttendanceApi(), "m-1", timeZone = "Africa/Algiers", monthNames = "maghreb")
             }
         }
         rule.waitForIdle()

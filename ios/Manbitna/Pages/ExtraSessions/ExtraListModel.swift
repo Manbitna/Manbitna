@@ -1,40 +1,23 @@
 import Foundation
 import Observation
 
-/// The direction's «الحصص الإضافية» (039 FR-019 to FR-024): a period, one optional filter, the week summary, and
-/// one session's details in a sheet. Seen is per member: marking clears only this person's "new" state.
+/// The direction's «الحصص الإضافية» (039 FR-019 to FR-024): one session's details in a sheet, and «seen».
+/// Seen is per member: marking clears only this person's "new" state.
 @MainActor @Observable
 final class ExtraListModel {
-    private(set) var page: Extra.Page?
     private(set) var detail: Extra.Detail?
     private(set) var failure: APIError?
-    private(set) var loading = false
     private(set) var notice: String?
-    var period = Extra.Period.week
-    /// nil: every session of the period («الكل»).
-    var filter: Extra.Filter?
     /// The session whose sheet is open.
     var openId: String?
+    /// Moves when something was marked, so the list reads again.
+    private(set) var changes = 0
 
     private let service: any ExtraSessionsService
 
     init(service: any ExtraSessionsService, openId: String? = nil) {
         self.service = service
         self.openId = openId
-    }
-
-    var loadKey: String { "\(period.rawValue)|\(filter?.rawValue ?? "")" }
-    var hasUnseen: Bool { page?.items.contains { $0.seen == false } ?? false }
-
-    func load() async {
-        loading = true
-        failure = nil
-        defer { loading = false }
-        do throws(APIError) {
-            page = try await service.list(period: period, filter: filter)
-        } catch {
-            if !Task.isCancelled { failure = error }
-        }
     }
 
     func open(_ id: String) async {
@@ -56,7 +39,7 @@ final class ExtraListModel {
     func markSeen(_ id: String) async {
         do throws(APIError) {
             try await service.markSeen(id: id)
-            await load()
+            changes += 1
             if openId == id { await open(id) }
         } catch {
             failure = error
@@ -66,7 +49,7 @@ final class ExtraListModel {
     func markAllSeen() async {
         do throws(APIError) {
             try await service.markAllSeen()
-            await load()
+            changes += 1
         } catch {
             failure = error
         }

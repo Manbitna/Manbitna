@@ -39,7 +39,10 @@ use crate::http::{Db, Lease, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
-use crate::ui::{HeaderAction, Tab};
+use crate::data_view::{Action as RowAction, DataView, DvColumn, ListDef, ListState, Row, RowActions};
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction, Tab};
+use crate::web::listing;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
@@ -62,6 +65,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{office}/rooms"), post(create_room))
         .route(&format!("{office}/rooms/{{id}}"), get(crate::web::subject_week::room_week).post(update_room))
         .route(&format!("{office}/rooms/{{id}}/archive"), post(archive_room))
+        .route(&format!("{cal}/print/{{tab}}"), post(print))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -92,6 +96,11 @@ impl FormState {
     /// The name (and id) of the field `field` of this form.
     pub fn name(&self, field: &str) -> String {
         format!("{}_{field}", self.prefix)
+    }
+
+    /// The id of the sheet that holds this form.
+    pub fn sheet(&self) -> String {
+        format!("edit-{}", self.prefix)
     }
 
     /// The value shown in `field`.
@@ -136,24 +145,14 @@ impl FormState {
 }
 
 pub struct TermView {
-    pub label: String,
-    pub range: String,
-    pub start: String,
-    pub end: String,
-    pub state: &'static str,
-    pub state_label: String,
     pub edit: FormState,
 }
 
 pub struct YearView {
-    pub label: String,
-    pub range: String,
-    pub state_label: String,
-    pub current: bool,
-    pub term_sheet: String,
     pub edit: FormState,
     pub terms: Vec<TermView>,
     pub add_term: FormState,
+    pub current: bool,
 }
 
 pub struct ExceptionView {
@@ -161,35 +160,18 @@ pub struct ExceptionView {
     pub withdrawable: bool,
     pub withdraw_id: String,
     pub withdraw_action: String,
-    pub kind: String,
-    pub label: String,
-    pub range: String,
-    pub start: String,
-    pub end: String,
-    pub programme: String,
-    pub draft: bool,
-    pub status_label: String,
     pub edit: Option<FormState>,
     pub discard_id: String,
     pub discard_action: String,
 }
 
 pub struct ProgrammeView {
-    pub name: String,
-    /// The days it teaches, from the school's first teaching day.
-    pub days: String,
-    pub default_days: bool,
-    pub enabled: bool,
     pub edit: FormState,
 }
 
 pub struct RoomView {
-    pub name: String,
-    /// The room's week (feature 019), empty when the viewer may not open it.
-    pub href: String,
-    pub campus: String,
-    pub archived: bool,
     pub edit: Option<FormState>,
+    pub archive_id: String,
     pub archive_action: String,
 }
 
@@ -210,6 +192,7 @@ struct CalendarPage {
     title: String,
     no_actions: Vec<HeaderAction>,
     back_href: String,
+    list: DataView,
     tabs: Vec<Tab>,
     notice: Option<String>,
     problem: Option<String>,
@@ -289,13 +272,284 @@ fn week_days(actor: &Actor) -> Vec<i16> {
     week_order(&actor.school.weekend_days, &[1, 2, 3, 4, 5, 6, 7])
 }
 
+const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name", "date"], aliases: &[] };
+
+/// One tab's data view (046), with the rows of the state or of the selection, and what its sheets
+/// hold.
+struct Tabbed {
+    list: DataView,
+    years: Vec<YearView>,
+    exceptions: Vec<ExceptionView>,
+    programmes: Vec<ProgrammeView>,
+    rooms: Vec<RoomView>,
+}
+
+fn kind_of(tab: &str) -> (&'static str, &'static str) {
+    match tab {
+        "exceptions" => ("calendar_exceptions", "calendar-tab-exceptions"),
+        "programmes" => ("programmes", "calendar-tab-programmes"),
+        "rooms" => ("rooms", "calendar-tab-rooms"),
+        _ => ("academic_years", "calendar-tab-years"),
+    }
+}
+
+fn trail(mut column: DvColumn) -> DvColumn {
+    column.trail = true;
+    column
+}
+
+/// The order of a list that sorts by name or date; `default` keeps the order read.
+fn ordered<T>(rows: &mut [T], state: &ListState, name: impl Fn(&T) -> String, date: impl Fn(&T) -> chrono::NaiveDate) {
+    match state.sort.as_str() {
+        "name" => rows.sort_by_key(|r| arabic::normalise(&name(r))),
+        "date" => rows.sort_by_key(|r| date(r)),
+        _ => return,
+    }
+    if state.desc {
+        rows.reverse();
+    }
+}
+
 #[allow(clippy::too_many_lines)]
-async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPage, Problem> {
+async fn tabbed(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState, ids: Option<&[Uuid]>) -> Result<Tabbed, Problem> {
+    let actor = &req.actor;
+    let internal = |e: db::Error| auth.internal(e);
+    let tr = crate::page::translator_for_actor(actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let manage = may(actor, Action::ManageCalendar);
+    let b = office(actor);
+    let cal = format!("{b}/calendar");
+    let base = format!("{cal}?tab={}", view.tab);
+    let empty = tr.t(match view.tab {
+        "exceptions" => "sched-empty-exceptions",
+        "programmes" => "sched-empty-programmes",
+        "rooms" => "sched-empty-rooms",
+        _ => "sched-empty-years",
+    });
+    let mut list = listing::empty_list(tr, "calendar", tr.t(kind_of(view.tab).1), base.clone(), state, empty);
+    list.print = format!("{cal}/print/{}", view.tab);
+    let tx = &req.tx;
+    let today = db::calendar::today(req).await.map_err(internal)?;
+    let state_of = |from: chrono::NaiveDate, to: chrono::NaiveDate| if today < from { "upcoming" } else if today >= to { "past" } else { "current" };
+    let mut out = Tabbed { list: list.clone(), years: Vec::new(), exceptions: Vec::new(), programmes: Vec::new(), rooms: Vec::new() };
+    match view.tab {
+        "exceptions" => {
+            let programmes = db::calendar::programmes::list(tx, true).await.map_err(internal)?;
+            // Drafts are the office's: anyone else reads the published holidays and closures only.
+            let shown = if may(actor, Action::ViewDraftTimetable) { None } else { Some("published") };
+            let mut found = db::calendar::exceptions::list(tx, shown, None, None).await.map_err(internal)?;
+            found.retain(|e| listing::chosen(ids, e.id));
+            ordered(&mut found, state, |e| e.label.clone(), |e| e.starts_on);
+            list.columns = vec![
+                listing::sortable(listing::column(tr, "name", "ui-col-name", 24), state, &base),
+                DvColumn { optional: true, ..listing::column(tr, "kind", "calendar-exception-kind", 14) },
+                DvColumn { optional: true, ..listing::column(tr, "programme", "calendar-exception-programme", 18) },
+                listing::sortable(listing::column(tr, "date", "calendar-first-day", 16), state, &base),
+                listing::column(tr, "end", "calendar-last-day", 16),
+                trail(listing::column(tr, "status", "ui-col-status", 12)),
+            ];
+            for e in &found {
+                let v = exception_view(e, view, &cal, manage);
+                let programme = match e.programme_id {
+                    None => tr.t("calendar-all-programmes"),
+                    Some(id) => programmes.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default(),
+                };
+                let (start, end) = (fmt.date(e.starts_on), fmt.date(inclusive_end(e.ends_on)));
+                let kind = tr.t(&format!("calendar-kind-{}", e.kind));
+                let chip = if e.status == "published" { "present" } else { "neutral" };
+                let mut items = Vec::new();
+                let mut href = String::new();
+                if let Some(edit) = &v.edit {
+                    href = format!("#{}", edit.sheet());
+                    items.push(RowAction::link("pencil", tr.t("action-edit"), href.clone()));
+                    items.push(RowAction { danger: true, ..RowAction::link("trash-2", tr.t("calendar-exception-discard"), format!("#{}", v.discard_id)) });
+                }
+                if v.withdrawable {
+                    items.push(RowAction { danger: true, ..RowAction::link("circle-minus", tr.t("changes-exception-withdraw"), format!("#{}", v.withdraw_id)) });
+                }
+                list.rows.push(Row {
+                    id: e.id.to_string(),
+                    name: e.label.clone(),
+                    href,
+                    second: format!("{start} – {end} · {kind}"),
+                    cells: vec![
+                        Cell::plain(e.label.clone()),
+                        Cell::plain(kind),
+                        Cell::plain(programme),
+                        Cell::plain(start),
+                        Cell::plain(end),
+                        Cell::chip(chip, tr.t(&format!("calendar-status-{}", e.status))),
+                    ],
+                    actions: RowActions { button: None, items },
+                    testid: "exception".into(),
+                    data_state: if e.status == "draft" { "draft" } else { "published" }.into(),
+                    ..Row::default()
+                });
+                out.exceptions.push(v);
+            }
+        }
+        "programmes" => {
+            let mut found = db::calendar::programmes::list(tx, true).await.map_err(internal)?;
+            found.retain(|p| listing::chosen(ids, p.id));
+            ordered(&mut found, state, |p| p.name.clone(), |_| today);
+            list.columns = vec![
+                listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &base),
+                listing::column(tr, "days", "calendar-programme-days", 40),
+                trail(listing::column(tr, "status", "ui-col-status", 16)),
+            ];
+            for p in &found {
+                let v = programme_view(p, view, &b);
+                let taught = p.effective_days(&actor.school.weekend_days);
+                let mut days = week_days(actor).into_iter().filter(|d| taught.contains(d)).map(|d| tr.t(&format!("weekday-{d}"))).collect::<Vec<_>>().join("، ");
+                if p.teaching_days.is_none() {
+                    days = format!("{days} · {}", tr.t("calendar-programme-default"));
+                }
+                let chip = if p.enabled {
+                    Cell::chip("present", tr.t("calendar-programme-enabled"))
+                } else {
+                    Cell::chip("neutral", tr.t("calendar-programme-disabled"))
+                };
+                let href = if manage { format!("#{}", v.edit.sheet()) } else { String::new() };
+                let items = if manage { vec![RowAction::link("pencil", tr.t("action-edit"), href.clone())] } else { Vec::new() };
+                list.rows.push(Row {
+                    id: p.id.to_string(),
+                    name: p.name.clone(),
+                    href,
+                    second: days.clone(),
+                    cells: vec![Cell::plain(p.name.clone()), Cell::plain(days), chip],
+                    actions: RowActions { button: None, items },
+                    testid: "programme".into(),
+                    data_state: if p.enabled { "enabled" } else { "disabled" }.into(),
+                    ..Row::default()
+                });
+                out.programmes.push(v);
+            }
+        }
+        "rooms" => {
+            let campuses = db::settings::list_campuses(tx).await.map_err(internal)?;
+            let mut found = db::calendar::rooms::list(tx, None, true).await.map_err(internal)?;
+            found.retain(|r| listing::chosen(ids, r.id));
+            ordered(&mut found, state, |r| r.name.clone(), |_| today);
+            list.columns = vec![
+                listing::sortable(listing::column(tr, "name", "ui-col-name", 34), state, &base),
+                listing::column(tr, "campus", "calendar-room-campus", 30),
+                trail(listing::column(tr, "status", "ui-col-status", 16)),
+            ];
+            // 019 FR-001: a room's page is its week, for whoever may read every session.
+            let weeks = may(actor, Action::ViewSchedule);
+            for r in &found {
+                let campus = r.campus_id.and_then(|id| campuses.iter().find(|c| c.id == id)).map(|c| c.name.clone()).unwrap_or_default();
+                let v = room_view(r, view, &b, manage);
+                let week = format!("{b}/rooms/{}", r.id);
+                let mut items = Vec::new();
+                if let Some(edit) = &v.edit {
+                    items.push(RowAction::link("pencil", tr.t("action-edit"), format!("#{}", edit.sheet())));
+                }
+                if weeks {
+                    items.push(RowAction::link("calendar-days", tr.t("subject-timetable-action"), week.clone()));
+                }
+                if v.edit.is_some() {
+                    items.push(RowAction { danger: true, ..RowAction::link("circle-minus", tr.t("action-archive"), format!("#{}", v.archive_id)) });
+                }
+                let status = if r.archived {
+                    Cell::chip("neutral", tr.t("calendar-room-archived"))
+                } else {
+                    Cell::chip("present", tr.t("calendar-room-in-use"))
+                };
+                list.rows.push(Row {
+                    id: r.id.to_string(),
+                    name: r.name.clone(),
+                    href: v.edit.as_ref().map_or_else(|| if weeks { week.clone() } else { String::new() }, |e| format!("#{}", e.sheet())),
+                    second: campus.clone(),
+                    cells: vec![Cell::plain(r.name.clone()), Cell::plain(campus), status],
+                    actions: RowActions { button: None, items },
+                    testid: "room".into(),
+                    data_state: if r.archived { "archived" } else { "active" }.into(),
+                    ..Row::default()
+                });
+                out.rooms.push(v);
+            }
+        }
+        _ => {
+            let years = db::calendar::years::list(tx).await.map_err(internal)?;
+            let terms = db::calendar::terms::list(tx).await.map_err(internal)?;
+            let column = |key: &str, label: &str, width: u8| listing::column(tr, key, label, width);
+            list.columns = vec![
+                column("name", "ui-col-name", 34),
+                column("start", "calendar-first-day", 22),
+                column("end", "calendar-last-day", 22),
+                trail(column("status", "ui-col-status", 16)),
+            ];
+            for y in &years {
+                let key = format!("year-{}", y.id);
+                let range = |from: chrono::NaiveDate, ends_on: chrono::NaiveDate| {
+                    [("label", String::new()), ("starts_on", from.to_string()), ("ends_on", inclusive_end(ends_on).to_string())]
+                };
+                let mut defaults = range(y.starts_on, y.ends_on);
+                defaults[0].1 = y.label.clone();
+                let edit = FormState::new(&key, format!("{cal}/years/{}", y.id), &defaults).overlay(view);
+                let add_term = FormState::new(
+                    format!("term-new-{}", y.id),
+                    format!("{cal}/years/{}/terms", y.id),
+                    &[("label", String::new()), ("starts_on", String::new()), ("ends_on", String::new())],
+                )
+                .overlay(view);
+                // The year's own row and its terms sit under the year's heading.
+                let mut heading = Some((y.label.clone(), range_text(tr, &fmt, y.starts_on, y.ends_on)));
+                let mut row = |id: Uuid, label: &str, from: chrono::NaiveDate, ends_on: chrono::NaiveDate, items: Vec<RowAction>, testid: &str| {
+                    if !listing::chosen(ids, id) {
+                        return;
+                    }
+                    let state = state_of(from, ends_on);
+                    let (start, end) = (fmt.date(from), fmt.date(inclusive_end(ends_on)));
+                    let chip = if state == "current" { "present" } else { "neutral" };
+                    list.rows.push(Row {
+                        id: id.to_string(),
+                        name: label.to_string(),
+                        href: items.first().map(|a| a.href.clone()).unwrap_or_default(),
+                        second: format!("{start} – {end}"),
+                        day: heading.take(),
+                        cells: vec![Cell::plain(label), Cell::plain(start), Cell::plain(end), Cell::chip(chip, tr.t(&format!("calendar-state-{state}")))],
+                        actions: RowActions { button: None, items },
+                        testid: testid.to_string(),
+                        data_state: state.to_string(),
+                        ..Row::default()
+                    });
+                };
+                let items = if manage {
+                    vec![
+                        RowAction::link("pencil", tr.t("calendar-year-edit"), format!("#{}", edit.sheet())),
+                        RowAction::link("plus", tr.t("calendar-term-add"), format!("#{}", add_term.sheet())),
+                    ]
+                } else {
+                    Vec::new()
+                };
+                row(y.id, &y.label, y.starts_on, y.ends_on, items, "year");
+                let mut own = Vec::new();
+                for t in terms.iter().filter(|t| t.academic_year_id == y.id) {
+                    let mut defaults = range(t.starts_on, t.ends_on);
+                    defaults[0].1 = t.label.clone();
+                    let edit = FormState::new(format!("term-{}", t.id), format!("{cal}/years/{}/terms/{}", y.id, t.id), &defaults).overlay(view);
+                    let items = if manage { vec![RowAction::link("pencil", tr.t("action-edit"), format!("#{}", edit.sheet()))] } else { Vec::new() };
+                    row(t.id, &t.label, t.starts_on, t.ends_on, items, "term");
+                    own.push(TermView { edit });
+                }
+                out.years.push(YearView { current: state_of(y.starts_on, y.ends_on) == "current", edit, terms: own, add_term });
+            }
+        }
+    }
+    list.total = list.rows.len() as i64;
+    list.counted(&fmt);
+    out.list = list;
+    Ok(out)
+}
+
+#[allow(clippy::too_many_lines)]
+async fn build(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState) -> Result<CalendarPage, Problem> {
     let actor = &req.actor;
     let internal = |e: db::Error| auth.internal(e);
     let tr_title = crate::page::translator_for_actor(actor).t("calendar-title");
     let (tr, layout, shell) = chrome(req, auth, &tr_title).await?;
-    let fmt = SchoolFormat::new(&actor.school, tr);
     let manage = may(actor, Action::ManageCalendar);
     let b = office(actor);
     let cal = format!("{b}/calendar");
@@ -307,87 +561,12 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
 
     let tx = &req.tx;
     let programmes = db::calendar::programmes::list(tx, true).await.map_err(internal)?;
-    let programme_name = |id: Option<Uuid>| match id {
-        None => tr.t("calendar-all-programmes"),
-        Some(id) => programmes.iter().find(|p| p.id == id).map(|p| p.name.clone()).unwrap_or_default(),
-    };
-
-    let today = db::calendar::today(req).await.map_err(internal)?;
-    let state_of = |from: chrono::NaiveDate, to: chrono::NaiveDate| if today < from { "upcoming" } else if today >= to { "past" } else { "current" };
-    // Years and their terms.
-    let mut years_view = Vec::new();
-    if view.tab == "years" {
-        let years = db::calendar::years::list(tx).await.map_err(internal)?;
-        let terms = db::calendar::terms::list(tx).await.map_err(internal)?;
-        for y in &years {
-            let own: Vec<_> = terms.iter().filter(|t| t.academic_year_id == y.id).collect();
-            let key = format!("year-{}", y.id);
-            let edit = FormState::new(
-                &key,
-                format!("{cal}/years/{}", y.id),
-                &[
-                    ("label", y.label.clone()),
-                    ("starts_on", y.starts_on.to_string()),
-                    ("ends_on", inclusive_end(y.ends_on).to_string()),
-                ],
-            )
-            .overlay(view);
-            let add_key = format!("term-new-{}", y.id);
-            let add_term = FormState::new(
-                &add_key,
-                format!("{cal}/years/{}/terms", y.id),
-                &[("label", String::new()), ("starts_on", String::new()), ("ends_on", String::new())],
-            )
-            .overlay(view);
-            years_view.push(YearView {
-                label: y.label.clone(),
-                range: range_text(tr, &fmt, y.starts_on, y.ends_on),
-                state_label: tr.t(&format!("calendar-state-{}", state_of(y.starts_on, y.ends_on))),
-                current: state_of(y.starts_on, y.ends_on) == "current",
-                term_sheet: format!("new-term-{}", years_view.len()),
-                edit,
-                terms: own
-                    .iter()
-                    .map(|t| TermView {
-                        label: t.label.clone(),
-                        range: range_text(tr, &fmt, t.starts_on, t.ends_on),
-                        start: fmt.date(t.starts_on),
-                        end: fmt.date(inclusive_end(t.ends_on)),
-                        state: state_of(t.starts_on, t.ends_on),
-                        state_label: tr.t(&format!("calendar-state-{}", state_of(t.starts_on, t.ends_on))),
-                        edit: FormState::new(
-                            format!("term-{}", t.id),
-                            format!("{cal}/years/{}/terms/{}", y.id, t.id),
-                            &[
-                                ("label", t.label.clone()),
-                                ("starts_on", t.starts_on.to_string()),
-                                ("ends_on", inclusive_end(t.ends_on).to_string()),
-                            ],
-                        )
-                        .overlay(view),
-                    })
-                    .collect(),
-                add_term,
-            });
-        }
-    }
     let new_year = FormState::new(
         "year-new",
         format!("{cal}/years"),
         &[("label", String::new()), ("starts_on", String::new()), ("ends_on", String::new())],
     )
     .overlay(view);
-
-    // Holidays and closures.
-    let mut exceptions_view = Vec::new();
-    if view.tab == "exceptions" {
-        // Drafts are the office's: anyone else reads the published holidays and closures only.
-        let shown = if may(actor, Action::ViewDraftTimetable) { None } else { Some("published") };
-        let list = db::calendar::exceptions::list(tx, shown, None, None).await.map_err(internal)?;
-        for e in &list {
-            exceptions_view.push(exception_view(e, view, &cal, tr, &fmt, manage, &programme_name(e.programme_id)));
-        }
-    }
     let new_exception = FormState::new(
         "exception-new",
         format!("{cal}/exceptions"),
@@ -406,13 +585,6 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
         .collect();
     let mut programme_choices = vec![Choice::new("", tr.t("calendar-all-programmes"))];
     programme_choices.extend(programmes.iter().filter(|p| p.enabled).map(|p| Choice::new(p.id.to_string(), p.name.clone())));
-
-    // Programmes.
-    let programmes_view = if view.tab == "programmes" {
-        programmes.iter().map(|p| programme_view(p, view, &b, tr, actor)).collect()
-    } else {
-        Vec::new()
-    };
     let new_programme = FormState::new(
         "programme-new",
         format!("{b}/programmes"),
@@ -424,26 +596,14 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
         .map(|d| DayOption { value: d.to_string(), label: tr.t(&format!("weekday-{d}")) })
         .collect();
 
-    // Rooms.
     let campuses = db::settings::list_campuses(tx).await.map_err(internal)?;
     let active_campuses: Vec<_> = campuses.iter().filter(|c| c.archived_at.is_none()).collect();
-    let mut rooms_view = Vec::new();
-    if view.tab == "rooms" {
-        let rooms = db::calendar::rooms::list(tx, None, true).await.map_err(internal)?;
-        for r in &rooms {
-            let campus = r.campus_id.and_then(|id| campuses.iter().find(|c| c.id == id)).map(|c| c.name.clone()).unwrap_or_default();
-            let mut row = room_view(r, view, &b, manage, campus);
-            // 019 FR-001: a room's page is its week, for whoever may read every session.
-            if may(actor, Action::ViewSchedule) {
-                row.href = format!("{b}/rooms/{}", r.id);
-            }
-            rooms_view.push(row);
-        }
-    }
     let new_room = FormState::new("room-new", format!("{b}/rooms"), &[("name", String::new()), ("campus_id", String::new())]).overlay(view);
     let mut campus_choices = vec![Choice::new("", tr.t("calendar-room-no-campus"))];
     campus_choices.extend(active_campuses.iter().map(|c| Choice::new(c.id.to_string(), c.name.clone())));
 
+    let tabbed = tabbed(req, auth, view, state, None).await?;
+    let list = listing::paged(tabbed.list, state, &SchoolFormat::new(&actor.school, tr));
     Ok(CalendarPage {
         sheet_close_href: format!("{cal}?tab={}", view.tab),
         layout,
@@ -453,8 +613,10 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
         no_actions: if manage {
             // The header names the tab: a term on the years tab (of the current year), a holiday on closures, a programme, a room.
             let (id, key) = match view.tab {
-                "years" if years_view.is_empty() => ("new-year".to_string(), "calendar-year-add"),
-                "years" => (years_view[years_view.iter().position(|y| y.current).unwrap_or(0)].term_sheet.clone(), "calendar-term-add"),
+                "years" => match tabbed.years.iter().find(|y| y.current).or(tabbed.years.first()) {
+                    Some(y) => (y.add_term.sheet(), "calendar-term-add"),
+                    None => ("new-year".to_string(), "calendar-year-add"),
+                },
                 "exceptions" => ("new-exception".to_string(), "calendar-exception-add"),
                 "programmes" => ("new-programme".to_string(), "calendar-programme-add"),
                 _ => ("new-room".to_string(), "calendar-room-add"),
@@ -462,39 +624,31 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
             vec![HeaderAction { href: format!("#{id}"), icon: "plus".into(), label: tr.t(key) }]
         } else { Vec::new() },
         back_href: String::new(),
+        list,
         tabs,
         notice: view.notice.map(|k| tr.t(&format!("calendar-notice-{k}"))),
         problem: view.problem.clone(),
         tab: view.tab,
         manage,
         date_cfg: date_cfg(actor, tr),
-        years: years_view,
+        years: tabbed.years,
         new_year,
-        exceptions: exceptions_view,
+        exceptions: tabbed.exceptions,
         new_exception,
         kinds,
         programme_choices,
-        programmes: programmes_view,
+        programmes: tabbed.programmes,
         new_programme,
         day_options,
-        rooms: rooms_view,
+        rooms: tabbed.rooms,
         new_room,
         has_campuses: !active_campuses.is_empty(),
         campus_choices,
     })
 }
 
-fn exception_view(
-    e: &CalendarException,
-    view: &View,
-    cal: &str,
-    tr: Translator,
-    fmt: &SchoolFormat,
-    manage: bool,
-    programme: &str,
-) -> ExceptionView {
-    let draft = e.status == "draft";
-    let edit = (draft && manage).then(|| {
+fn exception_view(e: &CalendarException, view: &View, cal: &str, manage: bool) -> ExceptionView {
+    let edit = (e.status == "draft" && manage).then(|| {
         FormState::new(
             format!("exception-{}", e.id),
             format!("{cal}/exceptions/{}", e.id),
@@ -512,34 +666,15 @@ fn exception_view(
         withdrawable: e.status == "published" && manage,
         withdraw_id: format!("withdraw-{}", e.id),
         withdraw_action: format!("{cal}/exceptions/{}/withdraw", e.id),
-        kind: tr.t(&format!("calendar-kind-{}", e.kind)),
-        label: e.label.clone(),
-        range: range_text(tr, fmt, e.starts_on, e.ends_on),
-        start: fmt.date(e.starts_on),
-        end: fmt.date(inclusive_end(e.ends_on)),
-        programme: programme.to_string(),
-        draft,
-        status_label: tr.t(&format!("calendar-status-{}", e.status)),
         edit,
         discard_id: format!("discard-{}", e.id),
         discard_action: format!("{cal}/exceptions/{}/discard", e.id),
     }
 }
 
-fn programme_view(p: &Programme, view: &View, b: &str, tr: Translator, actor: &Actor) -> ProgrammeView {
-    let taught = p.effective_days(&actor.school.weekend_days);
-    let days = week_days(actor)
-        .into_iter()
-        .filter(|d| taught.contains(d))
-        .map(|d| tr.t(&format!("weekday-{d}")))
-        .collect::<Vec<_>>()
-        .join("، ");
+fn programme_view(p: &Programme, view: &View, b: &str) -> ProgrammeView {
     let ticked = p.teaching_days.as_ref().map(|d| d.iter().map(i16::to_string).collect::<Vec<_>>().join(",")).unwrap_or_default();
     ProgrammeView {
-        name: p.name.clone(),
-        days,
-        default_days: p.teaching_days.is_none(),
-        enabled: p.enabled,
         edit: FormState::new(
             format!("programme-{}", p.id),
             format!("{b}/programmes/{}", p.id),
@@ -549,12 +684,8 @@ fn programme_view(p: &Programme, view: &View, b: &str, tr: Translator, actor: &A
     }
 }
 
-fn room_view(r: &Room, view: &View, b: &str, manage: bool, campus: String) -> RoomView {
+fn room_view(r: &Room, view: &View, b: &str, manage: bool) -> RoomView {
     RoomView {
-        name: r.name.clone(),
-        href: String::new(),
-        campus,
-        archived: r.archived,
         edit: (manage && !r.archived).then(|| {
             FormState::new(
                 format!("room-{}", r.id),
@@ -563,8 +694,32 @@ fn room_view(r: &Room, view: &View, b: &str, manage: bool, campus: String) -> Ro
             )
             .overlay(view)
         }),
+        archive_id: format!("archive-room-{}", r.id),
         archive_action: format!("{b}/rooms/{}/archive", r.id),
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Printing
+
+async fn print(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let tab = params.get("tab").map(String::as_str).filter(|t| TABS.iter().any(|(id, _)| id == t)).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    document(req, &auth, &services, tab_of(Some(tab)), &Form::parse(&body)).await
+}
+
+/// One tab of the calendar on paper; the API's print of the same lists calls it too.
+pub(crate) async fn document(req: Request<'_>, auth: &Auth, services: &Services, tab: &'static str, form: &Form) -> Result<Response, Problem> {
+    allow(auth, &req.actor, Action::ViewCalendar)?;
+    let state = ListState::parse(DEF, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(form);
+    let view = View { tab, ..View::default() };
+    let list = tabbed(&req, auth, &view, &state, ids.as_deref()).await?.list;
+    let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
+    let (kind, title) = kind_of(tab);
+    let table = listing::printed(&list, &state, &fmt, kind, title, Vec::new(), ids.is_some());
+    listing::print(req, auth, services, table).await
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -583,7 +738,8 @@ async fn show(
         notice: query.get("notice").and_then(|n| notice_key(n)),
         ..View::default()
     };
-    let page = build(&req, &auth, &view).await?;
+    let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let page = build(&req, &auth, &view, &state).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
@@ -661,7 +817,7 @@ async fn respond(auth: &Auth, conn: &mut Lease, outcome: Result<(), Refused>, sp
         errors: errors.iter().map(|(field, key)| ((*field).to_string(), tr.t(key))).collect(),
         ..View::default()
     };
-    let page = build(&req, auth, &view).await?;
+    let page = build(&req, auth, &view, &ListState::parse(DEF, [])).await?;
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 

@@ -135,7 +135,7 @@ test('V13: end the father (no warning), then the last guardian asks to confirm a
   await page.getByRole('button', { name: 'إنهاء الارتباط' }).click();
   await expect(page.locator('.banner')).toContainText('تم إنهاء الارتباط');
   await page.goto(`/s/sidr/administrator/students?attention=no_guardian&q=${encodeURIComponent(`طالب الإنهاء ${stamp}`)}`);
-  await expect(page.locator('main .row', { hasText: `طالب الإنهاء ${stamp}` })).toHaveCount(1);
+  await expect(page.locator('#dv-students tbody tr', { hasText: `طالب الإنهاء ${stamp}` })).toHaveCount(1);
 });
 
 test('V15: change a number and correct it, verify at the desk, and no field takes a document number', async ({ page }, info) => {
@@ -184,7 +184,7 @@ test('Nour: the guardian record is Arabic and RTL, and has no number controls wi
     await page.context().addCookies(nour);
     await page.goto('/s/nour/administrator/guardians');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const first = page.locator('table.table a.cell-link:visible, .table-list .row a.row-primary:visible').first();
+    const first = page.locator('a.dv-id:visible').first();
     await first.click();
     await expect(page).toHaveURL(/\/s\/nour\/administrator\/guardians\/[0-9a-f-]{36}$/);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');

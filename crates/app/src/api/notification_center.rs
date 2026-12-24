@@ -12,6 +12,7 @@ const BASE: &str = "/api/v1/m/{membershipId}/notifications";
 pub fn routes() -> Router<Config> {
     Router::new()
         .route(BASE, get(list))
+        .route(&format!("{BASE}/print"), post(print_list))
         .route(&format!("{BASE}/read-all"), post(read_all))
         .route(&format!("{BASE}/{{alertId}}/open"), post(open))
         .route(&format!("{BASE}/{{alertId}}/read"), post(read))
@@ -118,4 +119,9 @@ async fn audit_read(request: &db::context::Request<'_>, auth: &Auth, action: &st
     let event = db::audit::AuditEvent::new(action, "notification_center", reference);
     db::audit::audit(&request.tx, request, request.request_id, &event)
         .await.map_err(|e| auth.internal(e))
+}
+
+async fn print_list(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::notification_center::print_list(auth, &db, &services, &form).await
 }

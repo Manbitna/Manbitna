@@ -2,16 +2,13 @@ package com.manbitna.app.behaviour
 
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,24 +28,11 @@ import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSkeleton
-import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.mbCard
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 import kotlinx.coroutines.CancellationException
-
-/** «ملاحظاتي» (FR-024): the teacher's own notes and what became of each; never other teachers' notes. */
-@Composable
-internal fun MyNotesScreen(api: BehaviourNotesApi, timezone: String?, onOpenNote: (String) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val list = rememberKept("my-notes", api) { NoteListState { api.list(BehaviourFilter(), it) } }
-    var attempt by rememberKept("my-notes-attempt") { mutableIntStateOf(0) }
-    LoadEffect("my-notes", list, attempt, failed = { list.problem != null }) { list.first() }
-    Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
-        MbTopBar(title = stringResource(R.string.behaviour_mine_title), onBack = onBack)
-        NoteListContent(list, timezone, onOpenNote, onRetry = { attempt++ }, showAuthor = false)
-    }
-}
 
 /**
  * The student page's «السلوك» tab (FR-004, FR-025): «ملاحظة سلوك» for a teacher or director, the notes this

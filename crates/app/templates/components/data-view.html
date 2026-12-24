@@ -1,0 +1,159 @@
+{# The one data view (046; specs/046-data-views/contracts/README.md): views, bar, filter chips,
+   selection bar, rows, footer. `v` is a `data_view::DataView`. Everything works without JavaScript:
+   views, sorting and «عرض المزيد» are links; search and filters are one GET form; printing and
+   the bulk actions post a second form the checkboxes point to; ⋯ and the narrow filter panel are
+   popovers. static/js/data-view.js adds search while typing, the selection bar and the fades. #}
+{% import "components/content.html" as content %}
+{% macro data_view(v) %}
+<section class="dv" id="dv-{{ v.id }}" data-dv data-total="{{ v.total_text }}" data-testid="data-view">
+  {% if v.views.len() > 1 %}
+  <div class="dv-vw">
+    <nav class="dv-views" aria-label="{{ v.tr.t("dv-views") }}">
+      {% for w in v.views %}<a class="dv-view" href="{{ w.href }}"{% if w.selected %} aria-current="page"{% endif %}>{{ w.label }} <bdi>{{ w.count }}</bdi></a>{% endfor %}
+    </nav>
+    <button type="button" class="dv-nav is-s" tabindex="-1" aria-hidden="true" data-nav="1"><svg class="icon icon-md" data-mirror="true"><use href="#i-chevron-left"/></svg></button>
+    <button type="button" class="dv-nav is-e" tabindex="-1" aria-hidden="true" data-nav="-1"><svg class="icon icon-md" data-mirror="true"><use href="#i-chevron-right"/></svg></button>
+  </div>
+  {% endif %}
+  <form class="dv-bar" method="get" action="{{ v.action }}" role="search" hx-get="{{ v.action }}" hx-target="#dv-{{ v.id }}" hx-swap="outerHTML" hx-push-url="true" hx-sync="this:replace" hx-trigger="submit, input delay:250ms from:#dv-q-{{ v.id }}">
+    {% if !v.view.is_empty() %}<input type="hidden" name="view" value="{{ v.view }}">{% endif %}
+    {% if !v.sort.is_empty() %}<input type="hidden" name="sort" value="{{ v.sort }}">{% endif %}
+    {% for p in v.kept() %}<input type="hidden" name="{{ p.0 }}" value="{{ p.1 }}">{% endfor %}
+    {% if let Some(s) = v.search %}
+    <div class="dv-search">
+      <svg class="icon icon-md" aria-hidden="true"><use href="#i-search"/></svg>
+      <input type="search" id="dv-q-{{ v.id }}" name="q" value="{{ s.1 }}" placeholder="{{ s.0 }}" aria-label="{{ s.0 }}" autocomplete="off" maxlength="80" hx-preserve="true">
+    </div>
+    {% endif %}
+    {% if !v.filters.is_empty() %}
+    <button type="button" class="dv-tool is-icon dv-fbtn" popovertarget="dv-f-{{ v.id }}" aria-label="{{ v.tr.t("dv-filter") }}" title="{{ v.tr.t("dv-filter") }}"{% if v.filters_on() > 0 %} data-on="true"{% endif %}>
+      <svg class="icon icon-md" aria-hidden="true"><use href="#i-funnel"/></svg>{% if v.filters_on() > 0 %}<span class="dv-n" aria-hidden="true">{{ v.filters_on() }}</span>{% endif %}
+    </button>
+    <div class="dv-fields" id="dv-f-{{ v.id }}" popover>
+      {% for f in v.filters %}
+      <label class="dv-filter"{% if !f.value.is_empty() %} data-on="true"{% endif %}>
+        <span>{{ f.label }}</span>
+        {% if f.date %}<input type="date" dir="ltr" name="{{ f.name }}" value="{{ f.value }}">{% else %}
+        <select name="{{ f.name }}">
+          <option value="">{% if f.any.is_empty() %}{{ v.tr.t("dv-all") }}{% else %}{{ f.any }}{% endif %}</option>
+          {% for c in f.choices %}<option value="{{ c.0 }}"{% if c.0 == f.value %} selected{% endif %}>{{ c.1 }}</option>{% endfor %}
+        </select>
+        {% endif %}
+      </label>
+      {% endfor %}
+      <div class="dv-fok">
+        <button type="submit" class="btn dv-apply" data-variant="primary" data-apply="{{ v.tr.t("dv-apply") }}">{{ v.tr.t("dv-apply") }}</button>
+        {% if v.filters_on() > 0 %}<a class="dv-tool" href="{{ v.clear_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg><span>{{ v.tr.t("dv-clear") }}</span></a>{% endif %}
+      </div>
+    </div>
+    {% else %}
+    <button type="submit" class="visually-hidden" tabindex="-1">{{ v.tr.t("dv-apply") }}</button>
+    {% endif %}
+    {% if !v.print.is_empty() %}
+    <button type="submit" class="dv-tool is-icon is-end" form="dv-print-{{ v.id }}" aria-label="{{ v.tr.t("dv-print") }}" title="{{ v.tr.t("dv-print") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>
+    <label class="dv-tool is-icon dv-picker" title="{{ v.tr.t("dv-select") }}"><input type="checkbox" class="dv-pick visually-hidden" aria-label="{{ v.tr.t("dv-select") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg></label>
+    {% endif %}
+  </form>
+  {% if v.filters_on() > 0 %}
+  <div class="dv-chips">
+    {% for f in v.filters %}{% if !f.value.is_empty() %}<a class="dv-chip" href="{{ f.remove_href }}" aria-label="{{ v.tr.t("dv-remove") }} {{ f.label }}: {{ f.chosen() }}">{{ f.label }}: <bdi>{{ f.chosen() }}</bdi><svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"/></svg></a>{% endif %}{% endfor %}
+  </div>
+  {% endif %}
+  {% if !v.print.is_empty() %}
+  <form class="dv-bulk" id="dv-print-{{ v.id }}" method="post" action="{{ v.print }}" target="_blank">
+    {% for p in v.state %}<input type="hidden" name="{{ p.0 }}" value="{{ p.1 }}">{% endfor %}
+    <input type="hidden" name="all" value="">
+    <b data-selected="{{ v.tr.t("dv-selected") }}" role="status"></b>
+    <button type="button" class="btn" data-variant="secondary" data-all hidden>{{ v.tr.t("dv-select-all") }} (<bdi>{{ v.total_text }}</bdi>)</button>
+    <span class="dv-gap"></span>
+    {% for b in v.bulk %}<button type="submit" class="btn" data-variant="secondary" formaction="{{ b.action }}"{% if b.same_tab %} formtarget="_self"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ b.icon }}"/></svg><span>{{ b.label }}</span></button>{% endfor %}
+    <button type="submit" class="dv-tool is-icon" aria-label="{{ v.tr.t("dv-print-selected") }}" title="{{ v.tr.t("dv-print-selected") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>
+    <button type="button" class="dv-tool is-icon" data-unselect aria-label="{{ v.tr.t("dv-unselect") }}" title="{{ v.tr.t("dv-unselect") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </form>
+  {% endif %}
+  {% if v.no_rows() %}{% if !v.failed %}
+  <div class="dv-empty">
+    <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+    <b>{{ v.empty.title }}</b>
+    {% if !v.empty.detail.is_empty() %}<span>{{ v.empty.detail }}</span>{% endif %}
+    {% if !v.empty.action_href.is_empty() %}<a class="btn" data-variant="secondary" href="{{ v.empty.action_href }}">{{ v.empty.action_label }}</a>{% endif %}
+  </div>
+  {% endif %}{% else %}
+  {% if !v.heading.is_empty() %}<h2 class="dv-h">{{ v.heading }}</h2>{% endif %}
+  {% if v.rows.is_empty() %}<p class="dv-none">{{ v.empty.title }}</p>{% else %}{{ table(v, v.label, v.columns, v.rows, true) }}{% endif %}
+  {% for p in v.more %}
+  <h2 class="dv-h">{{ p.heading }}</h2>
+  {% if p.rows.is_empty() %}<p class="dv-none">{{ p.empty }}</p>{% else %}{{ table(v, p.heading, p.columns, p.rows, false) }}{% endif %}
+  {% endfor %}
+  {% endif %}
+  {% if !v.totals.is_empty() %}<p class="dv-totals">{% for t in v.totals %}<span>{{ t.0 }} <b><bdi class="ltr">{{ t.1 }}</bdi></b></span>{% endfor %}</p>{% endif %}
+  <div class="dv-failed" role="alert"{% if !v.failed %} hidden{% endif %}><b>{{ v.tr.t("dv-failed") }}</b> <a class="btn" data-variant="secondary" href="{{ v.href }}">{{ v.tr.t("dv-retry") }}</a></div>
+  {% if !v.no_rows() %}
+  <div class="dv-foot">
+    <span data-count aria-live="polite">{{ v.count_text }}</span>
+    {% if let Some(next) = v.next_href %}<a class="dv-tool" data-next href="{{ next }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg><span>{{ v.tr.t("dv-more") }}</span></a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro table(v, label, columns, rows, first) %}
+  <table role="table">
+    <caption class="visually-hidden">{{ label }}</caption>
+    <colgroup>
+      {% if !v.print.is_empty() %}<col class="dv-cck">{% endif %}
+      {% for c in columns.iter() %}<col{% if c.optional %} class="c-opt"{% endif %}{% if c.width > 0 %} data-w="{{ c.width }}"{% endif %}>{% endfor %}
+      {% if v.has_actions(rows) %}<col class="dv-cact">{% endif %}
+    </colgroup>
+    <thead role="rowgroup">
+      <tr role="row">
+        {% if !v.print.is_empty() %}<th role="columnheader" class="dv-ckc"><label class="dv-ck">{% if first %}<input type="checkbox" data-page aria-label="{{ v.tr.t("dv-select-loaded") }}">{% else %}<span class="visually-hidden">{{ v.tr.t("dv-select") }}</span>{% endif %}</label></th>{% endif %}
+        {% for c in columns.iter() %}<th role="columnheader" scope="col" class="{% if c.column.numeric %}is-num {% endif %}{% if c.optional %}c-opt{% endif %}"{% if !c.column.sort.is_empty() %} aria-sort="{{ c.column.sort }}"{% endif %}>
+          {% if !c.column.href.is_empty() %}<a class="dv-sort" href="{{ c.column.href }}"><span>{{ c.column.label }}</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if c.column.sort == "ascending" %}arrow-up{% else if c.column.sort == "descending" %}arrow-down{% else %}arrow-up-down{% endif %}"/></svg></a>{% else %}{{ c.column.label }}{% endif %}
+        </th>{% endfor %}
+        {% if v.has_actions(rows) %}<th role="columnheader"><span class="visually-hidden">{{ v.tr.t("dv-actions") }}</span></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      {% for r in rows.iter() %}
+      {% let ri = loop.index0 %}
+      {% if let Some(day) = r.day %}<tr role="row" class="dv-day"><th role="columnheader" scope="colgroup" colspan="{{ v.span(columns, rows) }}">{{ day.0 }}{% if !day.1.is_empty() %} <small>{{ day.1 }}</small>{% endif %}</th></tr>{% endif %}
+      <tr role="row"{% if !r.anchor.is_empty() %} id="{{ r.anchor }}"{% endif %} class="dv-r{% if r.href.is_empty() %} is-flat{% endif %}" data-testid="{% if r.testid.is_empty() %}row{% else %}{{ r.testid }}{% endif %}"{% if !r.data_state.is_empty() %} data-state="{{ r.data_state }}"{% endif %}>
+        {% if !v.print.is_empty() %}<td role="cell" class="dv-ckc"><label class="dv-ck"><input type="checkbox" name="id" value="{{ r.id }}" form="dv-print-{{ v.id }}" aria-label="{{ v.tr.t("dv-select") }} {{ r.name }}"{% if r.selected %} checked{% endif %}></label></td>{% endif %}
+        {% for cell in r.cells %}
+        {% let col = columns[loop.index0] %}
+        {% if loop.first %}
+        <td role="cell" class="dv-title" title="{{ cell.text }}">{% if r.href.is_empty() %}<span class="dv-id">{{ cell.text }}</span>{% else %}<a class="dv-id" href="{{ r.href }}">{{ cell.text }}</a>{% endif %}{% if !r.second.is_empty() %}<span class="dv-second">{{ r.second }}</span>{% endif %}</td>
+        {% else %}
+        <td role="cell" class="{% if col.column.numeric %}is-num {% endif %}{% if col.optional %}c-opt {% endif %}{% if col.trail %}dv-trail{% endif %}" title="{{ cell.text }}">
+          {%- if !cell.chip_kind.is_empty() %}{{ content::status(cell.chip_kind, cell.chip_label) }}
+          {%- else if !cell.href.is_empty() %}<a class="dv-cell" href="{{ cell.href }}">{{ cell.text }}</a>
+          {%- else if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>
+          {%- else %}{{ cell.text }}{% endif -%}
+        </td>
+        {% endif %}
+        {% endfor %}
+        {% if v.has_actions(rows) %}
+        <td role="cell" class="dv-end"><div class="dv-acts">
+          {% if let Some(a) = r.actions.button %}{{ action(a, "dv-act", "") }}{% endif %}
+          {% if !r.actions.items.is_empty() %}
+          <button type="button" class="dv-more" popovertarget="dv-m-{{ v.id }}-{{ r.id }}" aria-label="{{ v.tr.t("dv-more-actions") }} · {{ r.name }}" title="{{ v.tr.t("dv-more-actions") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+          <div class="dv-menu" id="dv-m-{{ v.id }}-{{ r.id }}" popover>
+            {% for a in r.actions.items %}{{ action(a, "dv-mi", "") }}{% endfor %}
+          </div>
+          {% endif %}
+        </div></td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+
+{% macro action(a, class, extra) %}
+{% if !a.post.is_empty() %}
+<form method="post" action="{{ a.post }}">{% for f in a.fields %}<input type="hidden" name="{{ f.0 }}" value="{{ f.1 }}">{% endfor %}<button type="submit" class="{{ class }}"{% if a.danger %} data-danger{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span>{{ a.label }}</span></button></form>
+{% else %}
+<a class="{{ class }}" href="{{ a.href }}"{% if a.danger %} data-danger{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span>{{ a.label }}</span></a>
+{% endif %}
+{% endmacro %}

@@ -1,4 +1,5 @@
 import Foundation
+import OpenAPIRuntime
 import Tuition006
 
 private typealias Wire = Tuition006.Components.Schemas
@@ -79,6 +80,24 @@ struct LiveTuitionService: TuitionService {
             // 006 FR-012: a guardian who pays nothing has no statement; that is not a failure.
             if case .problem(let problem) = error, problem.status == 404 { return nil }
             throw error
+        }
+    }
+
+    func printList(_ list: TuitionList, state: MbDataViewState) async throws(APIError) -> Data {
+        let body = Wire.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = switch list {
+            case .payer(let id):
+                try await client.printPayerAccount(path: .init(membershipId: membershipId, payerId: id), body: .json(body)).ok.body.pdf
+            case .charge(let id):
+                try await client.printCharge(path: .init(membershipId: membershipId, chargeId: id), body: .json(body)).ok.body.pdf
+            case .statement:
+                try await client.printStatement(path: .init(membershipId: membershipId), body: .json(body)).ok.body.pdf
+            }
+            return try await Data(collecting: pdf, upTo: 16 << 20)
         }
     }
 

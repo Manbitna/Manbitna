@@ -3,11 +3,19 @@
 {% block body %}
 {% include "print/letterhead.html" %}
 <div class="title"><h1>{{ title }}</h1>{% for chip in chips %}<span class="chip"><bdi>{{ chip }}</bdi></span>{% endfor %}</div>
+{% if !heading.is_empty() %}<h2>{{ heading }}</h2>{% endif %}
 {% if rows.is_empty() %}<p>{{ empty }}</p>{% else %}
 <table>
-  <thead><tr><th class="n">#</th>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
-  <tbody>{% for row in rows %}<tr><td class="n">{{ loop.index }}</td>{% for cell in row %}<td><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endfor %}</tbody>
+  <thead><tr><th class="n">#</th>{% for column in columns %}<th{% if numeric.contains(&loop.index0) %} class="num-col"{% endif %}>{{ column }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for row in rows %}{% let n = loop.index0 %}{% for day in days %}{% if day.0 == n + 0 %}<tr class="day"><td colspan="{{ columns.len() + 1 }}"><bdi>{{ day.1 }}</bdi></td></tr>{% endif %}{% endfor %}<tr><td class="n">{{ n + 1 }}</td>{% for cell in row %}<td{% if numeric.contains(&loop.index0) %} class="num-col"{% endif %}><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endfor %}{% if !total.is_empty() %}<tr class="sum"><td class="n"></td>{% for cell in total %}<td{% if numeric.contains(&loop.index0) %} class="num-col"{% endif %}><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endif %}</tbody>
 </table>
 {% endif %}
+{% for part in more %}<h2>{{ part.heading }}</h2>
+{% if part.rows.is_empty() %}<p>{{ empty }}</p>{% else %}
+<table>
+  <thead><tr><th class="n">#</th>{% for column in part.columns %}<th{% if part.numeric.contains(&loop.index0) %} class="num-col"{% endif %}>{{ column }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for row in part.rows %}<tr><td class="n">{{ loop.index }}</td>{% for cell in row %}<td{% if part.numeric.contains(&loop.index0) %} class="num-col"{% endif %}><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endfor %}{% if !part.total.is_empty() %}<tr class="sum"><td class="n"></td>{% for cell in part.total %}<td{% if part.numeric.contains(&loop.index0) %} class="num-col"{% endif %}><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endif %}</tbody>
+</table>
+{% endif %}{% endfor %}
 {% if !note.is_empty() %}<p class="sub">{{ note }}</p>{% endif %}
 {% endblock %}

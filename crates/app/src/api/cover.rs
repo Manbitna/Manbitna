@@ -7,7 +7,7 @@ use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::cover::{self, CandidateRow, CoverOptions, DecideInput, Refusal};
@@ -28,8 +28,10 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/cover/desk"), get(get_desk))
+        .route(&format!("{m}/cover/desk/print"), post(print_desk))
         .route(&format!("{m}/sessions/{{sessionId}}/cover-options"), get(get_options))
         .route(&format!("{m}/sessions/{{sessionId}}/cover"), get(get_history).put(decide))
+        .route(&format!("{m}/sessions/{{sessionId}}/cover/print"), post(print_history))
 }
 
 fn parse_uuid(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
@@ -102,6 +104,16 @@ async fn get_desk(
     if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
+    // The data view of the desk: its counts, filters and total (046).
+    if query.contains_key("view") {
+        use crate::web::office::attendance::cover as list;
+        let tr = crate::page::translator_for_actor(&req.actor);
+        let state = crate::data_view::ListState::parse(list::DESK, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+        let (items, raw) = list::desk_load(&req, tr, &state, today).await.map_err(|e| auth.internal(e))?;
+        let mut body = crate::queue::answer(&state, &list::desk_spec(tr, String::new()), &items, &query, |id| raw.iter().find(|s| s.session_id == id).map(desk_item_json));
+        body["date"] = json!(NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").unwrap_or(today).to_string());
+        return Ok(reply(StatusCode::OK, &body));
+    }
     let date = match query.get("date").filter(|s| !s.is_empty()) {
         Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today,
@@ -109,6 +121,10 @@ async fn get_desk(
     let items = cover::desk(&req.tx, date).await.map_err(|e| auth.internal(e))?;
     let json_items: Vec<Value> = items.iter().map(desk_item_json).collect();
     Ok(reply(StatusCode::OK, &json!({ "date": date.to_string(), "items": json_items })))
+}
+
+async fn print_desk(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: Bytes) -> Result<Response, Problem> {
+    crate::web::office::attendance::cover::print_desk(auth, &config, &db, &services, &crate::queue::print_form(&body)).await
 }
 
 async fn get_options(
@@ -250,4 +266,9 @@ async fn get_history(
     let items = cover::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
     let arr: Vec<Value> = items.iter().map(decision_json).collect();
     Ok(reply(StatusCode::OK, &Value::Array(arr)))
+}
+
+async fn print_history(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(params): Path<HashMap<String, String>>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::office::attendance::cover::print_history(auth, &config, &db, &services, &params, &form).await
 }

@@ -11,6 +11,7 @@ use crate::auth::Auth;
 use crate::http::Problem;
 use crate::layout::Layout;
 use crate::page::{Shell, translator_for_actor};
+use crate::render::SchoolFormat;
 use crate::pdf::{self, Head};
 use crate::services::Services;
 use crate::web::{no_store, render};
@@ -27,7 +28,12 @@ struct TableDoc {
     title: String,
     chips: Vec<String>,
     columns: Vec<String>,
+    numeric: Vec<usize>,
+    days: Vec<(usize, String)>,
     rows: Vec<Vec<String>>,
+    total: Vec<String>,
+    heading: String,
+    more: Vec<Part>,
     empty: String,
     note: String,
 }
@@ -53,7 +59,7 @@ struct BatchesPage {
     title: String,
     action: String,
     back_href: String,
-    filters: Vec<(&'static str, String)>,
+    filters: Vec<(String, String)>,
     batches: Vec<(usize, String)>,
 }
 
@@ -92,53 +98,132 @@ impl Card {
     }
 }
 
+/// A further table of the same document, under its own heading.
+#[derive(Default)]
+pub(crate) struct Part {
+    pub heading: String,
+    pub columns: Vec<String>,
+    pub numeric: Vec<usize>,
+    pub rows: Vec<Vec<String>>,
+    pub total: Vec<String>,
+}
+
+/// A list as a document (018, 046 FR-023, FR-024).
+#[derive(Default)]
 pub(crate) struct Table {
     pub kind: &'static str,
     pub title_key: &'static str,
-    /// The search text in use, shown as a chip.
-    pub filter: String,
+    /// View, filters, search, order and count, under the title ([`crate::data_view::ListState::chips`]).
+    pub chips: Vec<String>,
     pub columns: Vec<String>,
+    /// The indexes of the columns of numbers and amounts: lined up on the right.
+    pub numeric: Vec<usize>,
+    /// `(row index, day)`: a heading above that row.
+    pub days: Vec<(usize, String)>,
     pub rows: Vec<Vec<String>>,
+    /// The total line of a money list, one cell per column; empty for none.
+    pub total: Vec<String>,
+    /// The heading of the first table, when `more` has others.
+    pub heading: String,
+    pub more: Vec<Part>,
+    /// The names of the filters in use, for the audit entry. Never their values or the search.
+    pub filters: Vec<String>,
+    /// Whether these are the selected rows only.
+    pub selected: bool,
     pub truncated: bool,
 }
 
-async fn finish(req: Request<'_>, auth: &Auth, services: &Services, html: String, kind: &'static str, count: usize, file: &str) -> Result<Response, Problem> {
+/// What the audit entry of a print says (046 FR-027).
+struct Printed {
+    kind: &'static str,
+    filters: Vec<String>,
+    selected: bool,
+    rows: usize,
+}
+
+async fn finish(req: Request<'_>, auth: &Auth, services: &Services, html: String, printed: Printed, file: &str) -> Result<Response, Problem> {
     let bytes = match pdf::render(&req, services, &html).await {
         Ok(bytes) => bytes,
         Err(error) => return Err(pdf::refuse(auth, req, error).await),
     };
     let event = AuditEvent::new("directory.printed", "school", req.actor.school_id)
-        .change("directory", Value::Null, json!(kind))
-        .change("rows", Value::Null, json!(count));
+        .change("directory", Value::Null, json!(printed.kind))
+        .change("filters", Value::Null, json!(printed.filters))
+        .change("selected", Value::Null, json!(printed.selected))
+        .change("rows", Value::Null, json!(printed.rows));
     audit(&req.tx, &req, req.request_id, &event).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(pdf::file(bytes, file))
 }
 
-pub(crate) async fn table(req: Request<'_>, auth: &Auth, services: &Services, table: Table) -> Result<Response, Problem> {
-    let tr = translator_for_actor(&req.actor);
-    let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
-    let chips = (!table.filter.trim().is_empty()).then(|| format!("{}: {}", tr.t("pdf-filtered"), table.filter.trim())).into_iter().collect();
-    let count = table.rows.len();
+/// The product's own mark in place of a school's letterhead, for the operator console (046 FR-028).
+pub(crate) fn operator_head(mut head: Head) -> Head {
+    head.school = "منبتنا · Manbitna".to_string();
+    head.running_school = head.school.clone();
+    head.contact.clear();
+    head.logo.clear();
+    head
+}
+
+/// A table document outside any school (the operator console, the account page): the product's mark,
+/// its default palette and its name in the footer.
+pub(crate) fn product_document(tr: i18n::Translator, fmt: &SchoolFormat, table: Table) -> askama::Result<String> {
+    let rtl = tr.lang.dir() == "rtl";
+    let palette = &design::PALETTES[0];
+    let footer = tr.t_args("pdf-footer", &i18n::Args::new().str("name", "Manbitna").str("at", fmt.digits(&chrono::Utc::now().format("%Y-%m-%d %H:%M UTC").to_string())));
+    let head = operator_head(Head {
+        lang: tr.lang.code(),
+        dir: tr.lang.dir(),
+        start: if rtl { "right" } else { "left" },
+        end: if rtl { "left" } else { "right" },
+        school: String::new(),
+        contact: String::new(),
+        logo: String::new(),
+        main: palette.light.main,
+        second: palette.light.second,
+        fonts: pdf::fonts(),
+        running_school: String::new(),
+        footer: pdf::css_string(&footer),
+        page_word: pdf::css_string(&tr.t("pdf-page")),
+        digits: if matches!(fmt.digits, arabic::digits::DigitSystem::Latn) { "decimal" } else { "arabic-indic" },
+    });
+    document(head, tr, |n| fmt.digits(n), table)
+}
+
+/// The HTML of a table document under `head`.
+pub(crate) fn document(head: Head, tr: i18n::Translator, digits: impl Fn(&str) -> String, table: Table) -> askama::Result<String> {
     let note = if table.truncated {
-        tr.t_args("pdf-truncated", &i18n::Args::new().str("count", fmt.digits(&count.to_string())))
+        tr.t_args("pdf-truncated", &i18n::Args::new().str("count", digits(&table.rows.len().to_string())))
     } else {
         String::new()
     };
-    let doc = TableDoc {
-        head: pdf::head(&req, services).await,
+    TableDoc {
+        head,
         title: tr.t(table.title_key),
-        chips,
+        chips: table.chips,
         columns: table.columns,
+        numeric: table.numeric,
+        days: table.days,
         rows: table.rows,
+        total: table.total,
+        heading: table.heading,
+        more: table.more,
         empty: tr.t("directory-print-empty"),
         note,
-    };
-    let html = doc.render().map_err(|e| auth.internal(e))?;
-    finish(req, auth, services, html, table.kind, count, table.kind).await
+    }
+    .render()
 }
 
-pub(crate) async fn cards(req: Request<'_>, auth: &Auth, services: &Services, cards: Vec<Card>) -> Result<Response, Problem> {
+pub(crate) async fn table(req: Request<'_>, auth: &Auth, services: &Services, mut table: Table) -> Result<Response, Problem> {
+    let tr = translator_for_actor(&req.actor);
+    let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
+    let printed = Printed { kind: table.kind, filters: std::mem::take(&mut table.filters), selected: table.selected, rows: table.rows.len() + table.more.iter().map(|p| p.rows.len()).sum::<usize>() };
+    let html = document(pdf::head(&req, services).await, tr, |n| fmt.digits(n), table).map_err(|e| auth.internal(e))?;
+    let file = printed.kind;
+    finish(req, auth, services, html, printed, file).await
+}
+
+pub(crate) async fn cards(req: Request<'_>, auth: &Auth, services: &Services, cards: Vec<Card>, selected: bool) -> Result<Response, Problem> {
     let tr = translator_for_actor(&req.actor);
     let count = cards.len();
     let doc = CardsDoc {
@@ -151,21 +236,17 @@ pub(crate) async fn cards(req: Request<'_>, auth: &Auth, services: &Services, ca
         cards,
     };
     let html = doc.render().map_err(|e| auth.internal(e))?;
-    finish(req, auth, services, html, "student_cards", count, "student-cards").await
+    let printed = Printed { kind: "student_cards", filters: Vec::new(), selected, rows: count };
+    finish(req, auth, services, html, printed, "student-cards").await
 }
 
 /// The page offering one PDF per batch of `total` cards. Nothing is built, so nothing is recorded.
-pub(crate) async fn batches(req: Request<'_>, auth: &Auth, directory: &str, filters: Vec<(&'static str, String)>, total: usize) -> Result<Response, Problem> {
+/// `filters` are the fields each batch posts again.
+pub(crate) async fn batches(req: Request<'_>, auth: &Auth, directory: &str, back_href: &str, filters: Vec<(String, String)>, total: usize) -> Result<Response, Problem> {
     let tr = translator_for_actor(&req.actor);
     let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
     let title = tr.t("attendance-cards-print");
     let (_, layout, shell) = crate::web::students::common::chrome(&req, auth, &title).await?;
-    let query = filters
-        .iter()
-        .filter(|(_, value)| !value.is_empty())
-        .map(|(key, value)| format!("{key}={}", crate::forms::url_encode(value)))
-        .collect::<Vec<_>>()
-        .join("&");
     let batches = (0..total.div_ceil(CARD_BATCH))
         .map(|i| {
             let range = format!("{} - {}", i * CARD_BATCH + 1, ((i + 1) * CARD_BATCH).min(total));
@@ -178,7 +259,7 @@ pub(crate) async fn batches(req: Request<'_>, auth: &Auth, directory: &str, filt
         tr,
         title,
         action: format!("{directory}/print-cards"),
-        back_href: if query.is_empty() { directory.to_string() } else { format!("{directory}?{query}") },
+        back_href: back_href.to_string(),
         filters,
         batches,
     };

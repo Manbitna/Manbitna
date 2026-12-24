@@ -24,7 +24,6 @@ struct SuggestionDraftTests {
         }
 
         func access() async throws(APIError) -> SugWire.Access { throw APIError.transport(.offline) }
-        func list(answered: Bool, cursor: String?) async throws(APIError) -> SugWire.SuggestionPage { throw APIError.transport(.offline) }
         func get(_ id: String) async throws(APIError) -> SugWire.Suggestion { throw APIError.transport(.offline) }
         func act(_ id: String, version: Int, state: String, explanation: String?, correctionReason: String?) async throws(APIError) -> SugWire.Suggestion {
             throw APIError.transport(.offline)

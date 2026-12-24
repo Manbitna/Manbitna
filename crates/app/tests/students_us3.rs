@@ -433,7 +433,7 @@ async fn the_island_endpoints_upload_a_chunk_and_the_preview_decisions_confirm_a
     let page = site.get(&base, &cookie).await;
     assert!(page.body.contains("جاهز") && page.body.contains("للمراجعة") && page.body.contains(r#"id="import-rows""#));
     assert!(page.body.contains(r#"id="decision-4""#) && page.body.contains(r#"id="decision-4-l""#), "the table and the list row each have the select: {:?}", page.body.match_indices("id=\"decision-").map(|(i, _)| &page.body[i..i + 24]).collect::<Vec<_>>());
-    assert!(page.body.contains(r#"hx-post="#) && page.body.contains(r#"name="filter""#));
+    assert!(page.body.contains(r#"hx-post="#) && page.body.contains(r#"class="dv-views""#));
     assert!(page.body.contains("لا يزال 3 صفًا بحاجة إلى قرار") || page.body.contains("لا يزال ٣ صفًا بحاجة إلى قرار"));
     for needle in ["+2135558", "0555800", "fatima.benali"] {
         assert!(!page.body.contains(needle), "`{needle}` is in the preview");

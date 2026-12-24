@@ -312,25 +312,54 @@ private struct AssignmentForm: View {
 
 // MARK: The office's threads
 
+/// The private threads as the one data view (046); the office's views come with the answer.
 struct OfficeThreadsView: View {
+    /// «أحتاج تسليمها»: threads whose holder left; the server names nobody in it until it is claimed or reviewed.
+    static let handover = "handover"
+
     let env: InboxEnv
-    @Binding var view: InboxThreadView
-    let onBack: () -> Void
+    let startView: String?
     /// Thread id, whether it opens as an audited review, whether the person may assign it.
     let open: (String, Bool, Bool) -> Void
 
+    @State private var view: String?
+    @State private var children: [InboxSchemas.PersonOption] = []
     @Environment(\.l10n) private var l10n
 
+    init(env: InboxEnv, startView: String?, open: @escaping (String, Bool, Bool) -> Void) {
+        self.env = env
+        self.startView = startView
+        self.open = open
+        _view = State(initialValue: startView)
+    }
+
     var body: some View {
-        InboxPage(title: l10n.t("inbox-threads"), onBack: onBack) {
-            if env.office {
-                ForEach(InboxThreadView.allCases, id: \.self) { choice in
-                    InboxChoice(label: l10n.t(choice.titleKey), selected: view == choice) { view = choice }
-                }
-                ReviewByReference { open($0, true, false) }
+        RowsView(
+            source: env.queue, path: "threads", printPath: "/inbox/threads/print", title: l10n.t("inbox-threads"),
+            emptyText: l10n.t("inbox-no-threads"), startView: startView, header: AnyView(header), onState: { view = $0.view },
+            onOpen: { open($0, view == Self.handover, view == Self.handover) }
+        )
+        .navigationTitle(l10n.t("inbox-threads"))
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            // Whom an enquiry may be about; a teacher chooses a family in the form instead.
+            guard env.role != "teacher" else { return }
+            do throws(APIError) {
+                children = try await env.service.threads(view: .mine, cursor: nil).questionChildren ?? []
+            } catch {
+                env.onFailure(error)
             }
-            ThreadList(env: env, view: view, open: open).id(view)
         }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            if env.office { ReviewByReference { open($0, true, false) } }
+            if view == nil, !children.isEmpty || env.role == "teacher" {
+                NewThreadForm(env: env, children: children, teacher: env.role == "teacher") { open($0, false, false) }
+            }
+        }
+        .padding(.vertical, Tokens.Space.s3)
     }
 }
 
@@ -357,63 +386,6 @@ private struct ReviewByReference: View {
             }
         }
     }
-}
-
-private struct ThreadList: View {
-    let env: InboxEnv
-    let view: InboxThreadView
-    let open: (String, Bool, Bool) -> Void
-
-    @State private var pager: InboxPager<InboxSchemas.ThreadSummary>
-    @State private var box: ChildrenBox
-    @Environment(\.l10n) private var l10n
-    @Environment(\.schoolDigits) private var digits
-
-    init(env: InboxEnv, view: InboxThreadView, open: @escaping (String, Bool, Bool) -> Void) {
-        self.env = env
-        self.view = view
-        self.open = open
-        let children = ChildrenBox()
-        _pager = State(initialValue: InboxPager(
-            actions: InboxActions(onFailure: env.onFailure), identity: { $0.id }
-        ) { cursor in
-            let page = try await env.service.threads(view: view, cursor: cursor)
-            if cursor == nil { children.value = page.questionChildren ?? [] }
-            return (page.items, page.nextCursor)
-        })
-        _box = State(initialValue: children)
-    }
-
-    var body: some View {
-        let clock = InboxClock(zone: env.timezone, language: l10n.language, digits: digits)
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            InboxFeedback(actions: pager.actions, fallback: pager.loaded ? nil : { Task { await pager.reload() } })
-            if pager.loaded {
-                if pager.items.isEmpty { InboxText(text: l10n.t("inbox-no-threads")) }
-                VStack(spacing: 0) {
-                    ForEach(pager.items, id: \.id) { thread in
-                        MbListRow(
-                            primary: thread.label,
-                            secondary: [thread.state.title(l10n), clock.string(thread.updatedAt)].joined(separator: " · "),
-                            onTap: { open(thread.id, view == .handover, thread.canAssign) }
-                        )
-                        .accessibilityIdentifier("inbox.thread")
-                    }
-                }
-                InboxMoreButton(pager: pager)
-                if view == .mine, !box.value.isEmpty || env.role == "teacher" {
-                    NewThreadForm(env: env, children: box.value, teacher: env.role == "teacher") { open($0, false, false) }
-                }
-            }
-        }
-        .mbLoad(owner: pager) { await pager.reload(); return pager.actions.error == nil }
-    }
-}
-
-/// The first page's `questionChildren`, kept beside the pager that fetched them.
-@MainActor
-private final class ChildrenBox {
-    var value: [InboxSchemas.PersonOption] = []
 }
 
 /// A new private enquiry to the office, or (for a teacher) a message to a child's guardian.

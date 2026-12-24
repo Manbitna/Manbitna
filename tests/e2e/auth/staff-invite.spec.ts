@@ -129,7 +129,7 @@ test('a revoked invitation link returns 410', async ({ page, browser, baseURL, r
   const name = `زائرة ${stamp}`;
   const link = await invite(page, request, name, `visitor.${stamp}@example.test`);
 
-  await page.locator('tr[data-person]', { hasText: name }).getByRole('link', { name: 'تعديل', exact: true }).click();
+  await page.locator('tr[data-testid=row]', { hasText: name }).locator('a.dv-id').click();
   const row = page.locator('.people-edit-form');
   await row.locator('details > summary').click();
   await row.getByRole('button', { name: 'إبطال الدعوة' }).click();

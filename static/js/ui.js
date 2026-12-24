@@ -89,7 +89,16 @@
       if (d && c === "show-modal") d.showModal();
       else if (d && c === "close") d.close();
     }
-    const open = t.closest?.("[data-call-open],[data-sheet-open]");
+    // The people list opens its editor over the list; without script the link is the editor's own page.
+    const edit = t.closest?.(".dv a[href*='/edit']");
+    const editor = document.querySelector("dialog[data-person-editor]");
+    if (edit && editor && window.htmx && !e.button && !(e.metaKey || e.ctrlKey || e.shiftKey)) {
+      e.preventDefault();
+      openers.set(editor, edit);
+      window.htmx.ajax("GET", edit.href, { source: edit, target: "#person-edit-body", swap: "innerHTML" });
+      return;
+    }
+    const open = t.closest?.("[data-call-open],[data-sheet-open],.dv a[href^='#']");
     const sheet = open && document.getElementById(
       open.dataset.callOpen || open.dataset.sheetOpen || open.hash.slice(1),
     );
@@ -146,10 +155,6 @@
   });
   document.addEventListener("htmx:beforeRequest", (e) => {
     e.detail.elt.closest?.("form")?.querySelector(".form-failure")?.remove();
-    if (e.detail.elt.matches("[data-person-edit]")) {
-      const d = document.querySelector("dialog[data-person-editor]");
-      if (d) openers.set(d, e.detail.elt);
-    }
   });
   // A refusal is final; a 5xx, a lost connection or a timeout may have reached the school.
   let interruptionSource;

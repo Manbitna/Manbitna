@@ -84,52 +84,6 @@ final class GrantsModel: Failing {
     }
 }
 
-/// The audit trail with its filters and cursor paging (001 FR-020, FR-025). Read only: history is never rewritten.
-@Observable @MainActor
-final class AuditModel: Failing {
-    var loading = false
-    var failure: APIError?
-    var action = ""
-    var from: LocalDate?
-    var to: LocalDate?
-    private(set) var items: [Admin.AuditEvent] = []
-    private(set) var nextCursor: String?
-    private(set) var answered = false
-
-    @ObservationIgnored private let service: any AdminService
-
-    init(service: any AdminService) {
-        self.service = service
-    }
-
-    /// The period ends before it begins: the school would refuse it, so it is not sent.
-    var periodIsBackwards: Bool { adminEndsBeforeStart(start: from, end: to) }
-
-    func load() async {
-        await fetch(cursor: nil, append: false)
-    }
-
-    func loadMore() async {
-        guard let nextCursor else { return }
-        await fetch(cursor: nextCursor, append: true)
-    }
-
-    private func fetch(cursor: String?, append: Bool) async {
-        let requestedAction = action
-        let requestedFrom = from
-        let requestedTo = to
-        let ok = await attempt {
-            let page = try await service.audit(
-                action: requestedAction.adminNilIfBlank, from: requestedFrom?.absenceISO, to: requestedTo?.absenceISO, cursor: cursor
-            )
-            guard !Task.isCancelled, requestedAction == action, requestedFrom == from, requestedTo == to else { return }
-            items = append ? items + page.items : page.items
-            nextCursor = page.nextCursor
-        }
-        if ok { answered = true }
-    }
-}
-
 /// Time-limited platform support grants (001 US7, FR-021, FR-022, FR-025). The seven-day limit and every other
 /// check stay with the school, which rechecks each grant.
 @Observable @MainActor

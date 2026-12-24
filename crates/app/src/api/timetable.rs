@@ -30,7 +30,7 @@ use uuid::Uuid;
 
 use crate::Config;
 use crate::api::staff::{allow, object, problem_of, text};
-use crate::api::{reply, validation};
+use crate::api::{read_json, reply, validation};
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode, Surface, uuid_v7};
 use crate::jobs::TimetableQueue;
@@ -42,6 +42,7 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/timetables"), get(list).post(create))
+        .route(&format!("{m}/timetables/print"), post(print_versions))
         .route(&format!("{m}/timetables/{{timetableId}}"), get(one).patch(change))
         .route(&format!("{m}/timetables/{{timetableId}}/discard"), post(discard))
         .route(&format!("{m}/timetables/{{timetableId}}/withdraw"), post(withdraw))
@@ -54,6 +55,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/timetables/{{timetableId}}/publish"), post(publish))
         .route(&format!("{m}/staff/free"), get(free))
         .route(&format!("{m}/publications"), get(publications))
+        .route(&format!("{m}/publications/print"), post(print_publications))
         .route(&format!("{m}/publications/{{publicationId}}"), get(publication))
 }
 
@@ -596,4 +598,17 @@ async fn publication(auth: Auth, Path(params): Path<HashMap<String, String>>, Ex
     begin!(auth, db, conn, req, Action::ViewSchedule);
     let row = db::timetable::publish::get_publication(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     Ok(reply(StatusCode::OK, &publication_json(&row)))
+}
+
+async fn print_versions(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::office::timetable::document(req, &auth, &services, None, &form).await
+}
+
+async fn print_publications(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    crate::web::office::timetable::publications_document(req, &auth, &services, &form).await
 }

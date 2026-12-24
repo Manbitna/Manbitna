@@ -27,11 +27,17 @@ use crate::{
     ui::{HeaderAction, Tab},
 };
 
-use super::{BASE, Choice, PAGE_SIZE, base, command, path_id};
+use crate::data_view::{Action as RowAction, DataView, ListDef, ListState, Row, RowActions, ViewTab};
+use crate::services::Services;
+use crate::ui::Cell;
+use crate::web::listing;
+
+use super::{ALL, BASE, Choice, PAGE_SIZE, base, command, path_id};
 
 pub(super) fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{BASE}/threads"), get(list).post(start))
+        .route(&format!("{BASE}/threads/print"), post(print))
         .route(&format!("{BASE}/threads/{{id}}"), get(detail))
         .route(&format!("{BASE}/threads/{{id}}/messages"), post(message))
         .route(&format!("{BASE}/threads/{{id}}/assignment"), post(assign))
@@ -48,28 +54,77 @@ struct ListPage {
     no_actions: Vec<HeaderAction>,
     tabs: Vec<Tab>,
     settings: Vec<Tab>,
-    queue_tabs: Vec<Tab>,
     title: String,
     action: String,
     back: String,
     command: Uuid,
-    rows: Vec<ThreadRow>,
+    list: DataView,
     children: Vec<Choice>,
-    office: bool,
     teacher: bool,
-    handover: bool,
     families: Vec<Choice>,
     families_next: Option<String>,
-    membership: Uuid,
-    next: Option<String>,
 }
 
-struct ThreadRow {
-    href: String,
-    label: String,
-    when: String,
-    resolved: bool,
-    claim: Uuid,
+/// The office also has its queue and the threads to take over; everyone else has their own threads.
+fn state_of<'p>(office: bool, pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
+    let views: &[&str] = if office { &["mine", "office", "handover"] } else { &["mine"] };
+    ListState::parse(ListDef { views, ..listing::PLAIN }, pairs)
+}
+
+/// The threads of the state's view. A thread to take over opens nothing and names nobody.
+async fn thread_list(req: &Request<'_>, tr: Translator, state: &ListState, now_ms: u64) -> Result<DataView, inbox::Refusal> {
+    let view = ThreadView::parse(&state.view).unwrap_or(ThreadView::Mine);
+    let action = format!("{}/threads", base(&req.actor));
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let handover = view == ThreadView::Handover;
+    // shortcut: a view is read whole, up to the rows of a document; past that it needs paging in SQL.
+    let threads = inbox::list_thread_view(req, view, None, ALL).await?;
+    let mut list = listing::empty_list(tr, "threads", tr.t("inbox-threads"), action.clone(), state, tr.t("inbox-no-threads"));
+    if req.actor.role.is_office() {
+        list.views = [("mine", "inbox-threads"), ("office", "inbox-office-queue"), ("handover", "inbox-handover")]
+            .map(|(key, label)| ViewTab { label: tr.t(label), count: String::new(), href: state.with_view(&action, key), selected: key == state.view })
+            .into();
+    }
+    list.columns = vec![listing::column(tr, "name", "ui-col-name", 0), listing::column(tr, "status", "ui-col-status", 24), listing::column(tr, "when", "records-when", 22)];
+    list.rows = threads
+        .iter()
+        .map(|t| {
+            let name = if handover { tr.t("inbox-office-enquiry") } else { t.label.clone() };
+            let when = fmt.datetime(t.updated_at);
+            let status = tr.t(if t.resolved { "inbox-thread-resolved" } else { "inbox-thread-open" });
+            let href = format!("{action}/{}", t.id);
+            let claim = handover.then(|| RowAction {
+                icon: "circle-check".into(),
+                label: tr.t("inbox-claim-thread"),
+                post: format!("{href}/assignment"),
+                fields: vec![("command".into(), uuid_v7(now_ms).to_string()), ("assignee".into(), req.actor.membership_id.to_string())],
+                ..RowAction::default()
+            });
+            Row {
+                id: t.id.to_string(),
+                name: name.clone(),
+                second: format!("{when} · {status}"),
+                cells: vec![Cell::plain(name), Cell::plain(status), Cell::plain(when)],
+                href: if handover { String::new() } else { href },
+                actions: RowActions { button: claim, items: Vec::new() },
+                ..Row::default()
+            }
+        })
+        .collect();
+    Ok(list)
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    print_threads(auth, &db, &services, &Form::parse(&body)).await
+}
+
+/// The document of a posted view and selection, for the web and the API.
+pub(crate) async fn print_threads(auth: Auth, db: &Db, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let state = state_of(req.actor.role.is_office(), form.pairs());
+    let list = thread_list(&req, crate::page::translator_for_actor(&req.actor), &state, 0).await.map_err(|e| problem(&auth, e))?;
+    listing::print_rows(req, &auth, services, list, &state, "threads", "inbox-threads", form).await
 }
 
 fn optional_id(raw: Option<&str>, auth: &Auth) -> Result<Option<Uuid>, Problem> {
@@ -78,44 +133,28 @@ fn optional_id(raw: Option<&str>, auth: &Auth) -> Result<Option<Uuid>, Problem> 
         .transpose()
 }
 
-async fn list(
+pub(crate) async fn list(
     auth: Auth,
     Extension(db): Extension<Db>,
     State(cfg): State<Config>,
     Query(q): Query<HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    let cursor = optional_id(q.get("cursor").map(String::as_str), &auth)?;
-    let view_name = q.get("view").map_or("mine", String::as_str);
-    let view =
-        ThreadView::parse(view_name).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let title = crate::page::translator_for_actor(&req.actor).t("inbox-threads");
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = state_of(req.actor.role.is_office(), q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = thread_list(&req, tr, &state, (cfg.now_ms)()).await.map_err(|e| problem(&auth, e))?;
+    let list = listing::paged(list, &state, &SchoolFormat::new(&req.actor.school, tr));
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
+    }
+    let title = tr.t("inbox-threads");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let back = base(&req.actor);
     let action = format!("{back}/threads");
-    let all = inbox::list_thread_view(&req, view, cursor, PAGE_SIZE + 1)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let handover = view == ThreadView::Handover;
-    let rows = all
-        .iter()
-        .take(PAGE_SIZE as usize)
-        .map(|t| ThreadRow {
-            href: format!("{action}/{}", t.id),
-            label: if handover {
-                tr.t("inbox-office-enquiry")
-            } else {
-                t.label.clone()
-            },
-            when: fmt.datetime(t.updated_at),
-            resolved: t.resolved,
-            claim: uuid_v7((cfg.now_ms)()),
-        })
-        .collect();
     let selected_child = optional_id(q.get("child").map(String::as_str), &auth)?;
-    let children = if view != ThreadView::Mine {
+    let children = if state.view != "mine" {
         vec![]
     } else {
         inbox::question_children(&req)
@@ -132,12 +171,6 @@ async fn list(
     if selected_child.is_some() && !children.iter().any(|c| c.checked) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let next = (all.len() > PAGE_SIZE as usize).then(|| {
-        format!(
-            "{action}?view={view_name}&cursor={}",
-            all[PAGE_SIZE as usize - 1].id
-        )
-    });
     let mut families = Vec::new();
     let mut families_next = None;
     if q.contains_key("contact") {
@@ -168,35 +201,18 @@ async fn list(
         no_actions: vec![],
         tabs: super::tabs(&req.actor, tr, "threads"),
         settings: super::settings_links(&req.actor, tr),
-        queue_tabs: [
-            ("mine", "inbox-threads", action.clone()),
-            ("office", "inbox-office-queue", format!("{action}?view=office")),
-            ("handover", "inbox-handover", format!("{action}?view=handover")),
-        ]
-        .into_iter()
-        .map(|(id, key, href)| Tab {
-            label: tr.t(key),
-            href,
-            selected: id == view_name,
-            badge: String::new(),
-        })
-        .collect(),
         title,
         action,
         back,
         command: uuid_v7((cfg.now_ms)()),
-        rows,
+        list,
         children,
-        office: req.actor.role.is_office(),
         teacher: req.actor.role == domain::Role::Teacher,
         families,
         families_next,
-        handover,
-        membership: req.actor.membership_id,
-        next,
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
 async fn start(

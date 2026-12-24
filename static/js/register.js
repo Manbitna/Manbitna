@@ -9,7 +9,7 @@
       const old = await sw.getRegistration('/s/');
       if (old?.scope === `${location.origin}/s/`) await sw.register('/sw.js', { scope: '/s/' });
       if (list) (await sw.ready).active?.postMessage({
-        type: 'cache-registers', urls: [...list.querySelectorAll('[data-prefetch-register]')].map(a => a.href),
+        type: 'cache-registers', urls: list.dataset.mbRegistersList.split(' ').filter(Boolean).map(u => new URL(u, location).href),
       });
     }).catch(() => {});
   }

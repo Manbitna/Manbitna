@@ -90,7 +90,6 @@ import Testing
         let l10n = L10n(.ar)
         let keys = ["added", "edited", "cancelled", "seen", "notice_sent", "update_sent", "cancel_notice_sent", "flagged"].map(ExtraHistoryWords.event)
             + ["web", "android", "iphone", "mcp", "system"].map(ExtraHistoryWords.channel)
-            + Extra.Period.allCases.map { "extra-period-\($0.rawValue)" } + Extra.Filter.allCases.map { "extra-filter-\($0.rawValue)" }
         for key in keys { #expect(l10n.t(key) != key, "\(key)") }
         #expect(ExtraHistoryWords.text(ExtraHistoryWords.event("something_new"), l10n) == nil)
     }
@@ -99,16 +98,11 @@ import Testing
 
     private final class Stub: ExtraSessionsService, @unchecked Sendable {
         var checks: [Extra.Input] = []
-        var lists: [(Extra.Period, Extra.Filter?)] = []
         var addResult: Result<Extra.Added, APIError> = .success(.draft(changeId: "c-1"))
         var checkResult = Extra.Check(findings: [], freeRooms: [])
         var detailResult: Extra.Detail?
 
         func check(_ input: Extra.Input) async throws(APIError) -> Extra.Check { checks.append(input); return checkResult }
-        func list(period: Extra.Period, filter: Extra.Filter?) async throws(APIError) -> Extra.Page {
-            lists.append((period, filter))
-            return Extra.Page(items: [], summary: .init())
-        }
         func add(_ input: Extra.Input) async throws(APIError) -> Extra.Added { try addResult.get() }
         func detail(id: String) async throws(APIError) -> Extra.Detail {
             guard let detailResult else { throw .problem(APIProblem(status: 404, code: "not_found", title: "", errors: nil)) }
@@ -202,19 +196,12 @@ import Testing
 
     // MARK: List
 
-    @Test func thePeriodAndFilterReachTheSchoolAsChosen() async {
-        let stub = Stub()
-        let model = ExtraListModel(service: stub)
-        await model.load()
-        model.period = .month
-        model.filter = .unseen
-        await model.load()
-        model.filter = nil
-        model.period = .all
-        await model.load()
-        #expect(stub.lists.map(\.0) == [.week, .month, .all])
-        #expect(stub.lists.map(\.1) == [nil, .unseen, nil])
-        #expect(model.loadKey == "all|")
+    @Test func markingSeenMovesTheListAndARowChipFollowsItsKind() async {
+        let model = ExtraListModel(service: Stub())
+        await model.markSeen("s-1")
+        await model.markAllSeen()
+        #expect(model.changes == 2 && model.failure == nil)
+        #expect(MbStatusKind(wire: "late") == .late && MbStatusKind(wire: nil) == .neutral)
     }
 
     // MARK: Routing

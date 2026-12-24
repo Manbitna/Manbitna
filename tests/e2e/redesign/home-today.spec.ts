@@ -6,23 +6,22 @@ import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 test.describe('027 US1: home, today and the late list', () => {
   test.beforeEach(({}, info) => needsDatabase(info.skip));
 
-  test('the late count is the same on Home, Today and the list, and a row returns to where it came from', async ({ browser, baseURL }) => {
+  test('the late view counts its rows, and a row returns to where it came from', async ({ browser, baseURL }) => {
     const url = baseURL ?? 'http://localhost:8787';
     const ctx = await browser.newContext({ baseURL: url });
     await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
     const page = await ctx.newPage();
 
-    await page.goto('/s/sidr/director/registers/outstanding');
-    const listed = await page.getByTestId('outstanding-row').count();
+    await page.goto('/s/sidr/director/registers/outstanding?view=week');
+    const listed = await page.locator('tbody .dv-r').count();
 
     const digits = (t: string) => Number(t.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, '') || '0');
-    await page.goto('/s/sidr/director/office/today');
-    const onToday = (await page.getByTestId('overdue-count').count()) ? digits((await page.getByTestId('overdue-count').innerText())) : 0;
-    expect(onToday, 'Today counts what the list shows').toBe(listed);
+    // Neither Home nor Today counts them on the web (046 T030; `SHOW_OVERDUE_STRIP`): the shared count is an access test.
+    const view = page.getByTestId('data-view').locator('.dv-views [aria-current] bdi');
+    expect(digits(await view.innerText()), 'the view counts its rows').toBe(listed);
     if (listed === 0) return;
 
-    await page.goto('/s/sidr/director/registers/outstanding');
-    await page.getByTestId('outstanding-open').first().click();
+    await page.locator('tbody .dv-r a.dv-id').first().click();
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]+\/register/);
     await page.getByTestId('return-link').click();
     await expect(page).toHaveURL(/registers\/outstanding/);
@@ -34,7 +33,7 @@ test.describe('027 US1: home, today and the late list', () => {
     await ctx.addCookies(await sessionCookies(browser, url, DIRECTOR));
     const page = await ctx.newPage();
     await page.goto('/s/sidr/director/office/sessions?q=zzzz-no-such-group');
-    await expect(page.locator('#session-results')).toBeVisible();
+    await expect(page.getByTestId('data-view')).toBeVisible();
     await expect(page.getByTestId('session-row')).toHaveCount(0);
   });
 });

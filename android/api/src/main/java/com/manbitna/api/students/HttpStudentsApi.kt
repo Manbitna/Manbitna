@@ -103,6 +103,11 @@ class HttpStudentsApi(
         return request("GET", "/m/$membershipId/students$qs") { parseStudentPage(JSONObject(it)) }
     }
 
+    override fun listDirectory(membershipId: String, query: Map<String, String>): ApiResult<StudentPage> {
+        val qs = queryString(*query.map { (k, v) -> k to v }.toTypedArray())
+        return request("GET", "/m/$membershipId/students$qs") { parseStudentPage(JSONObject(it)) }
+    }
+
     override fun enrolStudent(membershipId: String, request: StudentCreate): ApiResult<StudentDetail> {
         val json = JSONObject().apply {
             request.submissionId?.let { put("submission_id", it) }
@@ -236,6 +241,19 @@ class HttpStudentsApi(
         }
     }
 
+    override fun listGuardianDirectory(membershipId: String, query: Map<String, String>): ApiResult<GuardianPage> {
+        val qs = queryString(*query.map { (k, v) -> k to v }.toTypedArray())
+        return request("GET", "/m/$membershipId/guardians$qs") {
+            val o = JSONObject(it)
+            GuardianPage(
+                items = o.optJSONArray("items").mapObjects(::parseGuardianSummary),
+                nextCursor = o.optNullableString("next_cursor"),
+                views = o.optJSONArray("views").mapObjects { v -> v.getString("key") to v.getInt("count") },
+                total = o.optInt("total", o.optJSONArray("items")?.length() ?: 0),
+            )
+        }
+    }
+
     override fun getGuardian(membershipId: String, guardianId: String): ApiResult<GuardianDetail> =
         request("GET", "/m/$membershipId/guardians/$guardianId") { parseGuardianDetail(JSONObject(it)) }
 
@@ -287,6 +305,8 @@ class HttpStudentsApi(
                     )
                 },
                 nextCursor = o.optNullableString("next_cursor"),
+                total = o.optInt("total"),
+                truncated = o.optBoolean("truncated"),
             )
         }
     }
@@ -523,11 +543,15 @@ class HttpStudentsApi(
         viaGuardian = o.optJSONObject("via_guardian")?.let(::parseGuardianBrief),
         primaryGuardian = o.optJSONObject("primary_guardian")?.let(::parseGuardianBrief),
         attention = o.optJSONArray("attention").toStringList().mapNotNull(Attention::fromWire),
+        groups = o.optJSONArray("groups").toStringList(),
     )
 
     private fun parseStudentPage(o: JSONObject): StudentPage = StudentPage(
         items = o.optJSONArray("items").mapObjects(::parseStudentSummary),
         nextCursor = o.optNullableString("next_cursor"),
+        views = o.optJSONArray("views").mapObjects { it.getString("key") to it.getInt("count") },
+        total = o.optInt("total", o.optJSONArray("items")?.length() ?: 0),
+        groupChoices = o.optJSONArray("group_choices").mapObjects { it.getString("id") to it.getString("label") },
     )
 
     private fun parseContactInfo(o: JSONObject): ContactInfo = ContactInfo(

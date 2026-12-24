@@ -166,7 +166,7 @@ export async function pickPerson(page: Page, name: string, show = 'staff'): Prom
 
 /** The person's row on the people page, as the director sees it. */
 export async function personRow(page: Page, name: string) {
-  await page.locator('tr[data-person]', { hasText: name }).getByRole('link', { name: 'تعديل', exact: true }).click();
+  await page.locator('tr[data-testid=row]', { hasText: name }).locator('a.dv-id').click();
   const editor = page.locator('.people-edit-form');
   await editor.locator('details > summary').click();
   return editor;

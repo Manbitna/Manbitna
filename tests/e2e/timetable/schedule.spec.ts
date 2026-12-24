@@ -9,6 +9,7 @@
 //
 // By the lead's rule (009 research R8) no `toHaveScreenshot` on app pages: they show live dates. RTL is asserted by
 // structure (direction, language, no horizontal scroll). Fictional data only.
+import { rowAction } from '../rows';
 import { test, expect, type Page } from '@playwright/test';
 import { AMINA as AMINA_EMAIL, DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
@@ -92,16 +93,15 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await director.goto(`/s/sidr/director/office/today?date=${tuesday}`);
     await expectRtl(director);
     // 027: one table of the day's sessions, in time order (it replaced the per-group blocks).
-    const rows = director.getByTestId('today-groups').getByTestId('session-row');
+    const rows = director.getByTestId('session-row');
     await expect(rows.first()).toBeVisible();
-    const times = await rows.locator('.tt-time').evaluateAll((cells) => cells.map((c) => c.textContent ?? ''));
+    const times = await rows.locator('td:nth-child(3)').evaluateAll((cells) => cells.map((c) => c.textContent ?? ''));
     expect(times.length, 'the sessions of the day').toBeGreaterThanOrEqual(3);
     expect([...times].sort(), 'in time order').toEqual(times);
-    const needs = rows.filter({ has: director.getByTestId('needs-teacher') });
+    const needs = rows.filter({ hasText: 'بلا معلّم' });
     await expect(needs).toHaveCount(1);
     await expect(needs).toContainText('الثالثة أ');
-    await expect(needs.getByTestId('needs-teacher')).toContainText('بلا معلّم');
-    await needs.getByTestId('session-change-link').click();
+    await rowAction(needs, 'تعديل');
     await expect(director.getByTestId('change-form')).toBeVisible();
     // The director's home shows today's sessions (012 FR-021: the timeline replaces the groups list).
     await director.goto('/s/sidr/director/');
@@ -117,6 +117,6 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await draftChange(director, 'تغيير المعلّم', { teacher_id: AMINA }, 'عادت المعلّمة');
     await publishAll(director);
     await director.goto(`/s/sidr/director/office/today?date=${tuesday}`);
-    await expect(director.getByTestId('today-groups').getByTestId('needs-teacher')).toHaveCount(0);
+    await expect(director.getByTestId('session-row').filter({ hasText: 'بلا معلّم' })).toHaveCount(0);
   });
 });

@@ -34,12 +34,12 @@ test('a charge, the follow-up, a desk payment and the new balance', async ({ bro
 
   // Overdue, and listed on the follow-up.
   await page.goto(BASE);
-  await expect(page.locator(`[data-testid="due-${charge}"]:visible`)).toHaveCount(1);
+  await expect(page.locator(`[data-testid="row"]:has(input[value="${charge}"]):visible`)).toHaveCount(1);
 
   // SC-002: from the payer's account to the new balance.
   const started = Date.now();
   // The row opens the charge (on a phone it is the row's only link), and the charge its payer.
-  await page.locator(`[data-testid="due-${charge}"]:visible a[href*="/charges/"]`).first().click();
+  await page.locator(`[data-testid="row"]:has(input[value="${charge}"]):visible a[href*="/charges/"]`).first().click();
   await page.locator('main a[href*="/payers/"]').first().click();
   await expect(page).toHaveURL(/\/payers\/[0-9a-f-]{36}/);
   const account = new URL(page.url()).pathname;
@@ -58,7 +58,7 @@ test('a charge, the follow-up, a desk payment and the new balance', async ({ bro
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, url).toBeLessThanOrEqual(0);
   }
-  await expect(page.locator('[data-testid="total-cash"]')).toBeVisible();
+  await expect(page.locator('[data-testid^="recon-"]').first()).toBeVisible();
   await context.close();
 });
 
@@ -75,10 +75,11 @@ test('finance pickers refresh and clear as the query changes', async ({ browser,
   await page.fill('#q', '');
   await expect(page.locator('[data-testid="charge-student-results"]')).toHaveCount(0);
 
-  await page.goto(`${BASE}/payers`);
-  await page.fill('#q', 'كريم');
-  await expect(page.locator('[data-testid="payers"]')).toContainText('كريم');
-  await page.fill('#q', 'لايوجدمطابق');
-  await expect(page.locator('[data-testid="payers"]')).not.toContainText('كريم');
+  // Everyone: whether كريم owes anything depends on the test above.
+  await page.goto(`${BASE}/payers?view=all`);
+  await page.fill('#dv-q-payers', 'كريم');
+  await expect(page.locator('#dv-payers')).toContainText('كريم');
+  await page.fill('#dv-q-payers', 'لايوجدمطابق');
+  await expect(page.locator('#dv-payers')).not.toContainText('كريم');
   await context.close();
 });

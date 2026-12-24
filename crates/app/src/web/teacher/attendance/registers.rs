@@ -28,17 +28,19 @@ use crate::api::registers::{
 use crate::api::reply;
 use crate::api::staff::object;
 use crate::auth::Auth;
+use crate::data_view::{DataView, Filter, ListDef, ListState, Row};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, is_json_request, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::ui::HeaderAction;
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction};
 use crate::web::attendance_ui::{
     attendance_words, mark_label, now_utc, private_no_store, school_today,
 };
 use crate::web::students::common::{chrome, home_path};
-use crate::web::{render, see_other};
+use crate::web::{listing, render, see_other};
 
 const REGISTER_SCOPE: &str = "x-mb-register-scope";
 const OFFLINE_AT: &str = "x-mb-register-offline-at";
@@ -133,22 +135,11 @@ impl CorrectionFeedback {
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/registers", get(list_mine))
+        .route("/s/{slug}/{role}/registers/print", post(print_mine))
         .route("/s/{slug}/{role}/sessions/{sessionId}/register/sync", post(sync_island))
         .route("/s/{slug}/{role}/sessions/{sessionId}/register/mark-remaining", post(mark_remaining_nojs))
         .route("/s/{slug}/{role}/sessions/{sessionId}/register/clear", post(clear_nojs))
         .route("/s/{slug}/{role}/sessions/{sessionId}/register/corrections", post(corrections))
-}
-
-struct MyRegRow {
-    group_label: String,
-    scope: String,
-    scope_label: String,
-    date_label: String,
-    time_label: String,
-    cover: bool,
-    status_label: String,
-    chip_class: &'static str,
-    href: String,
 }
 
 #[derive(Template)]
@@ -160,7 +151,9 @@ struct MyRegistersPage {
     title: String,
     no_actions: Vec<HeaderAction>,
     back_href: String,
-    items: Vec<MyRegRow>,
+    list: DataView,
+    /// Every register of the days ahead, kept for offline use whatever the view.
+    offline: String,
 }
 
 struct PupilRow {
@@ -322,50 +315,79 @@ fn parse_session_id(params: &HashMap<String, String>, auth: &Auth) -> Result<Uui
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
+const LIST: ListDef<'static> = ListDef { views: &["todo", "sent"], filters: &["group", "date"], sorts: &[], aliases: &[] };
+
+/// The registers of today and the next two days, as the state narrows them.
+fn register_list(req: &db::context::Request<'_>, tr: Translator, state: &ListState, items: &[registers::MyRegisterItem]) -> DataView {
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let slug = &req.actor.school.slug;
+    let base = school_path(slug, "/teacher/registers");
+    let mut list = listing::empty_list(tr, "my-registers", tr.t("register-my-title"), base.clone(), state, tr.t("register-empty"));
+    let mut groups: Vec<(String, String)> = items.iter().map(|i| (i.session.group_id.to_string(), i.session.group_label.clone())).collect();
+    groups.sort_by(|a, b| a.1.cmp(&b.1));
+    groups.dedup();
+    let filter = |name: &str, label: &str, choices| Filter { name: name.into(), label: tr.t(label), choices, value: state.filter(name).to_string(), remove_href: state.without(&base, name), ..Filter::default() };
+    list.filters = vec![filter("group", "ui-col-group", groups), Filter { date: true, ..filter("date", "ui-col-date", Vec::new()) }];
+    let day = chrono::NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").ok();
+    let kept: Vec<_> = items
+        .iter()
+        .filter(|i| (state.filter("group").is_empty() || i.session.group_id.to_string() == state.filter("group")) && day.is_none_or(|d| i.session.session_date == d))
+        .collect();
+    let sent = |i: &registers::MyRegisterItem| i.status == RegisterState::Submitted;
+    let count = kept.iter().filter(|i| sent(i)).count();
+    list.views = listing::views(state, &base, &fmt, &[("todo", tr.t("register-view-todo"), kept.len() - count), ("sent", tr.t("register-view-sent"), count)]);
+    list.columns = vec![listing::column(tr, "group", "ui-col-group", 0), listing::column(tr, "status", "ui-col-status", 26), listing::column(tr, "date", "ui-col-date", 20), listing::column(tr, "time", "ui-col-time", 16)];
+    list.rows = kept
+        .into_iter()
+        .filter(|i| sent(i) == (state.view == "sent"))
+        .map(|i| {
+            let (date, time) = (fmt.date(i.session.session_date), format!("{}-{}", i.session.start_time.format("%H:%M"), i.session.end_time.format("%H:%M")));
+            let status = tr.t(i.status.message_key());
+            let status = if i.cover { format!("{status} · {}", tr.t("cover-badge")) } else { status };
+            Row {
+                id: i.session.id.to_string(),
+                name: i.session.group_label.clone(),
+                href: school_path(slug, format_args!("/teacher/sessions/{}/register", i.session.id)),
+                second: format!("{date} · \u{2066}{time}\u{2069} · {status}"),
+                cells: vec![Cell::plain(i.session.group_label.clone()), Cell::plain(status), Cell::plain(date), Cell::ltr_text(time)],
+                testid: "my-register-row".into(),
+                ..Row::default()
+            }
+        })
+        .collect();
+    list
+}
+
+async fn mine(req: &db::context::Request<'_>, auth: &Auth, now: DateTime<Utc>) -> Result<Vec<registers::MyRegisterItem>, Problem> {
+    if req.actor.role != domain::Role::Teacher {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let today = school_today(&req.actor, now);
+    registers::list_mine(&req.tx, req.actor.person_id, today, today + Duration::days(3), now).await.map_err(|e| auth.internal(e))
+}
+
 async fn list_mine(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
+    Query(query): Query<Vec<(String, String)>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if req.actor.role != domain::Role::Teacher {
-        return Err(auth.problem(ProblemCode::NotFound));
-    }
     let now = now_utc(&config);
-    let today = school_today(&req.actor, now);
+    let raw = mine(&req, &auth, now).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
+    let state = ListState::parse(LIST, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = listing::paged(register_list(&req, tr, &state, &raw), &state, &SchoolFormat::new(&req.actor.school, tr));
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
+    }
     let title = tr.t("register-my-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let raw = registers::list_mine(&req.tx, req.actor.person_id, today, today + Duration::days(3), now)
-        .await
-        .map_err(|e| auth.internal(e))?;
     let slug = &req.actor.school.slug;
-    let items = raw
-        .iter()
-        .map(|i| MyRegRow {
-            group_label: i.session.group_label.clone(),
-            scope: i.scope.as_str().to_string(),
-            scope_label: scope_label(tr, i.scope),
-            date_label: fmt.date(i.session.session_date),
-            time_label: format!("{}-{}", i.session.start_time.format("%H:%M"), i.session.end_time.format("%H:%M")),
-            cover: i.cover,
-            status_label: tr.t(i.status.message_key()),
-            chip_class: state_chip(i.status),
-            href: school_path(slug, format_args!("/teacher/sessions/{}/register", i.session.id)),
-        })
-        .collect();
-    let page = MyRegistersPage {
-        layout,
-        tr,
-        shell,
-        title,
-        no_actions: Vec::new(),
-        back_href: home_path(&req.actor),
-        items,
-    };
+    let offline = raw.iter().map(|i| school_path(slug, format_args!("/teacher/sessions/{}/register", i.session.id))).collect::<Vec<_>>().join(" ");
+    let page = MyRegistersPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: home_path(&req.actor), list, offline };
     let response = render(StatusCode::OK, &page, &headers)?;
     // A cached index can otherwise continue to list a temporary cover after it is removed.
     Ok(if raw.iter().any(|item| item.cover) {
@@ -373,6 +395,20 @@ async fn list_mine(
     } else {
         cacheable_register(response, &register_scope(&req.actor), now, now + Duration::hours(72))
     })
+}
+
+async fn print_mine(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    print_registers(auth, &config, &db, &services, &Form::parse(&body)).await
+}
+
+/// The document of the caller's own registers, for the web and the API.
+pub(crate) async fn print_registers(auth: Auth, config: &Config, db: &Db, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let raw = mine(&req, &auth, now_utc(config)).await?;
+    let state = ListState::parse(LIST, form.pairs());
+    let list = register_list(&req, crate::page::translator_for_actor(&req.actor), &state, &raw);
+    listing::print_rows(req, &auth, services, list, &state, "my-registers", "register-my-title", form).await
 }
 
 #[allow(clippy::too_many_arguments)]

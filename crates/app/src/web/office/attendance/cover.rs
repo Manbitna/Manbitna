@@ -13,11 +13,11 @@ use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::cover::{self, CandidateRow, CoverOptions, DecideInput, Refusal};
-use domain::absence::AbsenceStatus;
+use domain::absence::{AbsenceStatus, DeskState};
 use domain::cover::{CoverError, DecisionKind};
 use domain::{Action, Resource, Role};
 use i18n::{Args, Translator};
@@ -26,54 +26,27 @@ use uuid::Uuid;
 use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Token};
+use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row as DvRow, RowActions};
+use crate::queue::{self, Frame, Item, Spec};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::ui::{HeaderAction, Tab};
+use crate::ui::{Cell, HeaderAction};
 use crate::web::attendance_ui::{
     allow_action, now_utc, private_no_store, school_today,
 };
 use crate::web::students::common::{chrome, home_path};
-use crate::web::{render, see_other};
+use crate::web::{listing, render, see_other};
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/cover", get(desk))
+        .route("/s/{slug}/{role}/cover/print", post(desk_print))
         .route("/s/{slug}/{role}/cover/sessions/{sessionId}", get(options).post(decide))
         .route("/s/{slug}/{role}/cover/sessions/{sessionId}/history", get(history))
-}
-
-struct DeskRow {
-    session_id: String,
-    group_label: String,
-    absent_teacher: String,
-    time_label: String,
-    room_label: String,
-    substitute_label: String,
-    state: String,
-    state_label: String,
-    can_decide: bool,
-    options_href: String,
-    history_href: String,
-}
-
-#[derive(Template)]
-#[template(path = "attendance/office/cover_desk.html")]
-struct DeskPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    header_actions: Vec<HeaderAction>,
-    tabs: Vec<Tab>,
-    back_href: String,
-    date_label: String,
-    date_input: String,
-    desk_action: String,
-    notice: Option<String>,
-    items: Vec<DeskRow>,
+        .route("/s/{slug}/{role}/cover/sessions/{sessionId}/history/print", post(history_print))
 }
 
 struct CandView {
@@ -132,28 +105,6 @@ struct CancelConfirmPage {
     note: String,
 }
 
-struct HistoryRow {
-    kind_label: String,
-    substitute_name: String,
-    decided_by: String,
-    decided_at: String,
-    change_reason: String,
-    note: String,
-    end_cause: String,
-}
-
-#[derive(Template)]
-#[template(path = "attendance/office/cover_history.html")]
-struct HistoryPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    no_actions: Vec<HeaderAction>,
-    back_href: String,
-    rows: Vec<HistoryRow>,
-}
-
 fn cover_root(actor: &db::context::Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}/cover", actor.role.as_str()))
 }
@@ -195,11 +146,75 @@ fn cand_view(c: &CandidateRow, tr: Translator) -> CandView {
     }
 }
 
+const DESK_SORTS: [&str; 3] = ["order", "group", "teacher"];
+pub(crate) const DESK: ListDef<'static> = ListDef { views: &["todecide", "decided"], filters: &["date", "teacher"], sorts: &DESK_SORTS, aliases: &[] };
+
+pub(crate) fn desk_spec(tr: Translator, base: String) -> Spec {
+    Spec {
+        id: "cover",
+        base,
+        title_key: "cover-desk-title",
+        views: vec![("todecide", tr.t("cover-view-to-decide")), ("decided", tr.t("cover-view-decided"))],
+        filters: vec![("date", tr.t("ui-col-date")), ("teacher", tr.t("ui-col-teacher"))],
+        columns: vec![("group", tr.t("ui-col-group"), 18), ("status", tr.t("ui-col-status"), 16), ("teacher", tr.t("ui-col-teacher"), 0), ("time", tr.t("ui-col-time"), 14)],
+        search_label: Some(tr.t("cover-search")),
+        empty: tr.t("cover-desk-empty"),
+    }
+}
+
+/// The sessions of one day that an absence hits, as rows of the desk.
+pub(crate) async fn desk_load(req: &db::context::Request<'_>, tr: Translator, state: &ListState, today: NaiveDate) -> db::Result<(Vec<Item>, Vec<db::absences::AffectedSession>)> {
+    let date = NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").unwrap_or(today);
+    let raw = cover::desk(&req.tx, date).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let root = cover_root(&req.actor);
+    let items = raw.iter().map(|s| session_item(s, tr, &fmt, &root, date, s.absence_status == AbsenceStatus::Confirmed)).collect();
+    Ok((items, raw))
+}
+
+/// A session that an absence hits: undecided ones wait in «to decide».
+pub(crate) fn session_item(s: &db::absences::AffectedSession, tr: Translator, fmt: &SchoolFormat, root: &str, date: NaiveDate, can_decide: bool) -> Item {
+    let decided = s.decision.is_some();
+    let state_label = tr.t(&format!("desk-state-{}", s.state.as_str()));
+    let kind = match s.state {
+        DeskState::Assigned => "present",
+        DeskState::Uncovered => "absent",
+        DeskState::Pending | DeskState::PendingConfirmation => "late",
+        DeskState::Cancelled => "neutral",
+    };
+    let time = fmt.digits(&format!("{}–{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M")));
+    let teacher = match s.decision.as_ref().and_then(|d| d.substitute_name.as_deref()) {
+        Some(name) => format!("{} · {name}", s.absent_staff_name),
+        None => s.absent_staff_name.clone(),
+    };
+    let options = format!("{root}/sessions/{}", s.session_id);
+    Item {
+        cut: false,
+        id: s.session_id,
+        views: vec![if decided { "decided" } else { "todecide" }],
+        filters: vec![("date", date.to_string(), fmt.date(date)), ("teacher", s.absent_staff_id.to_string(), s.absent_staff_name.clone())],
+        search: format!("{} {teacher}", s.group_label),
+        sort: vec![("group", s.group_label.clone()), ("teacher", s.absent_staff_name.clone())],
+        amount: 0,
+        row: DvRow {
+            name: s.group_label.clone(),
+            href: options.clone(),
+            cells: vec![Cell::plain(s.group_label.clone()), Cell::chip(kind, state_label), Cell::plain(teacher.clone()), Cell::ltr_text(time.clone())],
+            second: format!("\u{2066}{time}\u{2069} · {teacher}"),
+            actions: RowActions {
+                button: can_decide.then(|| DvAction::link("user-check", tr.t("cover-action-decide"), options.clone())),
+                items: vec![DvAction::link("history", tr.t("cover-action-history"), format!("{options}/history"))],
+            },
+            ..DvRow::default()
+        },
+    }
+}
+
 async fn desk(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
+    Query(query): Query<Vec<(String, String)>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -208,53 +223,38 @@ async fn desk(
     if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let date = query
-        .get("date")
-        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
-        .unwrap_or(today);
     let tr = crate::page::translator_for_actor(&req.actor);
-    let title = tr.t("cover-desk-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let root = cover_root(&req.actor);
-    let raw = cover::desk(&req.tx, date).await.map_err(|e| auth.internal(e))?;
-    let items = raw
-        .iter()
-        .map(|s| DeskRow {
-            session_id: s.session_id.to_string(),
-            group_label: s.group_label.clone(),
-            absent_teacher: s.absent_staff_name.clone(),
-            time_label: format!("{}-{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M")),
-            room_label: s.room_name.clone().unwrap_or_default(),
-            substitute_label: s.decision.as_ref().and_then(|d| d.substitute_name.clone()).unwrap_or_default(),
-            state: s.state.as_str().to_string(),
-            state_label: tr.t(&format!("desk-state-{}", s.state.as_str())),
-            can_decide: s.absence_status == AbsenceStatus::Confirmed,
-            options_href: format!("{root}/sessions/{}", s.session_id),
-            history_href: format!("{root}/sessions/{}/history", s.session_id),
-        })
-        .collect();
-    let header_actions = vec![HeaderAction {
-        icon: "calendar".into(),
-        label: tr.t("absence-office-title"),
-        href: absences_root(&req.actor),
-    }];
-    let notice = query.get("notice").map(|k| tr.t(k));
-    let page = DeskPage {
-        layout,
-        tr,
-        shell,
-        title,
-        header_actions,
-        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "cover"),
+    let state = ListState::parse(DESK, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let (items, _) = desk_load(&req, tr, &state, today).await.map_err(|e| auth.internal(e))?;
+    let list = queue::data_view(tr, &fmt, &state, &desk_spec(tr, cover_root(&req.actor)), &DESK_SORTS, &items);
+    let date = NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").unwrap_or(today);
+    let frame = Frame {
         back_href: home_path(&req.actor),
-        date_label: fmt.date(date),
-        date_input: date.to_string(),
-        desk_action: root,
-        notice,
-        items,
+        actions: vec![HeaderAction { icon: "calendar".into(), label: tr.t("absence-office-title"), href: absences_root(&req.actor) }],
+        sub: fmt.date(date),
+        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "cover"),
+        notice: query.iter().find(|(k, _)| k == "notice").map(|(_, v)| tr.t(v)),
+        ..Frame::default()
     };
-    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+    queue::respond(&req, &auth, &headers, list, "cover-desk-title", frame).await
+}
+
+async fn desk_print(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: Bytes) -> Result<Response, Problem> {
+    print_desk(auth, &config, &db, &services, &Form::parse(&body)).await
+}
+
+pub(crate) async fn print_desk(auth: Auth, config: &Config, db: &Db, services: &crate::services::Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let today = school_today(&req.actor, now_utc(config));
+    if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = ListState::parse(DESK, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let (items, _) = desk_load(&req, tr, &state, today).await.map_err(|e| auth.internal(e))?;
+    queue::print(req, &auth, services, form, &state, &desk_spec(tr, String::new()), &items).await
 }
 
 /// Where the back arrow and a finished decision return to: the desk on the session's date, at the
@@ -512,11 +512,52 @@ async fn decide(
     }
 }
 
-async fn history(
+/// Every decision of a session, newest first.
+async fn history_list(req: &db::context::Request<'_>, session_id: Uuid, state: &ListState) -> db::Result<DataView> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let base = format!("{}/sessions/{session_id}/history", cover_root(&req.actor));
+    let mut list = listing::empty_list(tr, "cover-history", tr.t("cover-history-title"), base, state, tr.t("cover-history-empty"));
+    list.columns = vec![
+        listing::column(tr, "decision", "records-decision", 22),
+        listing::column(tr, "when", "records-when", 18),
+        listing::column(tr, "substitute", "records-substitute", 18),
+        listing::column(tr, "by", "audit-col-who", 18),
+        listing::column(tr, "reason", "records-reason", 0),
+    ];
+    list.rows = cover::history(&req.tx, session_id)
+        .await?
+        .iter()
+        .map(|d| {
+            let kind = tr.t(&format!("desk-state-{}", d.kind.as_str()));
+            let when = fmt.datetime(d.decided_at);
+            let end = d.end_cause.map(|c| tr.t(&format!("records-cover-end-{}", c.as_str())));
+            let why = [end, d.change_reason.clone(), d.note.clone()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+            DvRow {
+                id: d.id.to_string(),
+                name: kind.clone(),
+                second: format!("{when} · {}", d.decided_by_name),
+                cells: vec![
+                    Cell::plain(kind),
+                    Cell::plain(when),
+                    Cell::plain(listing::dash(d.substitute_name.clone().unwrap_or_default())),
+                    Cell::plain(d.decided_by_name.clone()),
+                    Cell::plain(listing::dash(why)),
+                ],
+                testid: "cover-history-row".into(),
+                ..DvRow::default()
+            }
+        })
+        .collect();
+    Ok(list)
+}
+
+pub(crate) async fn history(
     auth: Auth,
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    Query(query): Query<Vec<(String, String)>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let session_id = parse_session_id(&params, &auth)?;
@@ -526,31 +567,38 @@ async fn history(
     if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let tr = crate::page::translator_for_actor(&req.actor);
-    let title = tr.t("cover-history-title");
+    let state = ListState::parse(listing::PLAIN, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = history_list(&req, session_id, &state).await.map_err(|e| auth.internal(e))?;
+    let list = listing::paged(list, &state, &SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor)));
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
+    }
+    let title = list.label.clone();
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let items = cover::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
-    let rows = items
-        .iter()
-        .map(|d| HistoryRow {
-            kind_label: tr.t(&format!("desk-state-{}", d.kind.as_str())),
-            substitute_name: d.substitute_name.clone().unwrap_or_default(),
-            decided_by: d.decided_by_name.clone(),
-            decided_at: fmt.datetime(d.decided_at),
-            change_reason: d.change_reason.clone().unwrap_or_default(),
-            note: d.note.clone().unwrap_or_default(),
-            end_cause: d.end_cause.map(|c| tr.t(&format!("records-cover-end-{}", c.as_str()))).unwrap_or_default(),
-        })
-        .collect();
-    let page = HistoryPage {
-        layout,
-        tr,
-        shell,
-        title,
-        no_actions: Vec::new(),
-        back_href: cover_root(&req.actor),
-        rows,
-    };
-    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+    listing::page(&listing::ListPage { layout, tr, shell, title, actions: Vec::new(), back_href: cover_root(&req.actor), notice: None, list }, &headers)
+}
+
+async fn history_print(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    print_history(auth, &config, &db, &services, &params, &Form::parse(&body)).await
+}
+
+/// The document of a session's decisions, for the web and the API.
+pub(crate) async fn print_history(auth: Auth, config: &Config, db: &Db, services: &crate::services::Services, params: &HashMap<String, String>, form: &Form) -> Result<Response, Problem> {
+    let session_id = parse_session_id(params, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let today = school_today(&req.actor, now_utc(config));
+    if !allow_action(&req, Action::CoverDesk, &Resource::School(req.actor.school_id), today).await {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let state = ListState::parse(listing::PLAIN, form.pairs());
+    let list = history_list(&req, session_id, &state).await.map_err(|e| auth.internal(e))?;
+    listing::print_rows(req, &auth, services, list, &state, "cover-history", "cover-history-title", form).await
 }

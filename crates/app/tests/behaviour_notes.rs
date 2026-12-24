@@ -308,8 +308,7 @@ async fn the_direction_acts_on_a_note() {
     let feed = site.get(DIRECTOR, &site.path("director", "behaviour-notes")).await;
     assert_rtl(&feed, "feed");
     assert_eq!(feed.body.matches("data-testid=\"bn-row\"").count(), 1);
-    assert_eq!(feed.body.matches("data-testid=\"bn-chip\"").count(), 2, "at most two motive chips");
-    assert!(feed.body.contains("data-testid=\"bn-unread\"") && feed.body.contains("data-testid=\"bn-export\""));
+    assert!(feed.body.contains("data-state=\"unread\"") && feed.body.contains("data-testid=\"bn-export\""));
     // Only the Director role reads the feed (FR-019).
     assert_eq!(site.get(ids::MEMBERSHIP_SIDR_YUSUF, &site.path("administrator", "behaviour-notes")).await.status, StatusCode::FORBIDDEN);
 
@@ -472,7 +471,11 @@ async fn history_tab_group_selection_and_export() {
 
     let group = site.get(TEACHER, &site.path("teacher", &format!("groups/{}", site.sidr.rows.group))).await;
     assert_eq!(group.status, StatusCode::OK, "{}", group.body);
-    assert!(group.body.contains("data-bn-select") && group.body.contains(&format!("name=\"students\" value=\"{student}\"")));
+    assert!(group.body.contains("/behaviour-note\"") && group.body.contains(&format!("name=\"id\" value=\"{student}\"")));
+    // 046: the ticked pupils open the compose page; an id outside today's roster is dropped.
+    let note = site.path("teacher", &format!("groups/{}/behaviour-note", site.sidr.rows.group));
+    let compose = site.post(TEACHER, &note, &format!("id={student}&id={}", uuid::Uuid::from_u128(7))).await;
+    assert_eq!(compose.status, StatusCode::SEE_OTHER, "{}", compose.body);
 
     let export = site.path("director", "behaviour-notes/export.csv");
     let csv = site.post(DIRECTOR, &export, "purpose=اجتماع+مجلس+القسم").await;

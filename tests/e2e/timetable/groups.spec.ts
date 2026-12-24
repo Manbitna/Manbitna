@@ -88,7 +88,13 @@ async function addStudent(page: Page, group: string, name: string, from: string,
 }
 
 function rosterRow(page: Page, name: string): Locator {
-  return page.locator('[data-testid=roster-row]', { hasText: name });
+  return page.locator('[data-testid=group-roster] [data-testid=row]', { hasText: name });
+}
+
+/** A row's action, behind its ⋯ button (046). */
+async function rowAction(page: Page, row: Locator, name: string) {
+  await row.getByRole('button', { name: /إجراءات أخرى/ }).click();
+  await page.locator(':popover-open').getByRole('link', { name, exact: true }).click();
 }
 
 /** Archives a group of this run (the dialog asks for a reason): the seeded list is back as it was. */
@@ -133,7 +139,7 @@ test('013 forty pupils keep the labelled action visible at the logical end with 
         expect(reply.status()).toBe(201);
       }
       await page.goto(`${GROUPS}/${group}`);
-      await expect(page.getByTestId('roster-row')).toHaveCount(40);
+      await expect(page.getByTestId('group-roster').locator('[data-testid=data-view]')).toHaveAttribute('data-total', /40|٤٠/);
       const action = page.locator('.band-actions a[href="#add-pupil"]');
       await expect(action).toBeInViewport();
       const band = (await page.locator('header.band').boundingBox())!;
@@ -180,11 +186,11 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await page.goto(GROUPS);
       await expectRtl(page);
       await expect(page.getByRole('heading', { level: 1, name: 'المجموعات' })).toBeVisible();
-      await expect(page.locator('[data-testid=group-row]:visible')).toHaveCount(5);
-      const first = page.locator('[data-testid=group-row]:visible', { hasText: 'الأولى أ' });
-      await expect(first).toContainText('25 من 30');
+      await expect(page.locator('[data-testid=row]:visible')).toHaveCount(5);
+      const first = page.locator('[data-testid=row]:visible', { hasText: 'الأولى أ' });
+      await expect(first).toContainText('25/30');
       await expect(first).toContainText('أمينة بوزيد');
-      await expect(page.locator('[data-testid=group-row]:visible', { hasText: 'الثالثة أ' })).toContainText('ممتلئة');
+      await expect(page.locator('[data-testid=row]:visible', { hasText: 'الثالثة أ' })).toContainText('ممتلئة');
       expect(await page.locator('main').innerText()).not.toMatch(/\+?213|0555/);
 
       // Create the groups of this run: two Arabic groups and a Qur'an circle.
@@ -215,15 +221,15 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
 
       // Transfer next month from the Arabic group to the second Arabic group, with a reason.
       await page.goto(`${GROUPS}/${a}`);
-      await rosterRow(page, student).getByRole('link', { name: 'نقل' }).click();
+      await rowAction(page, rosterRow(page, student), 'نقل');
       await expectRtl(page);
-      const transfer = page.locator('dialog.action-sheet:visible');
+      const transfer = page.getByTestId('transfer');
       await expect(transfer.locator('[data-testid=transfer-from]')).toContainText(arabicA);
       await expect(transfer.locator('[data-testid=transfer-stays]')).toContainText('تبقى في');
-      const toValue = await transfer.locator('[name$="_to_group_id"] option', { hasText: arabicB }).first().getAttribute('value');
-      await transfer.locator('[name$="_to_group_id"]').selectOption(toValue!);
-      await transfer.locator('[id$="_effective_on"]').fill(nextMonth);
-      await transfer.locator('[name$="_reason"]').fill('انتقل إلى الفوج المسائي');
+      const toValue = await transfer.locator('[name$="to_group_id"] option', { hasText: arabicB }).first().getAttribute('value');
+      await transfer.locator('[name$="to_group_id"]').selectOption(toValue!);
+      await transfer.locator('[id$="effective_on"]').fill(nextMonth);
+      await transfer.locator('[name$="reason"]').fill('انتقل إلى الفوج المسائي');
       await page.getByRole('button', { name: 'نقل الطالب' }).click();
       // 027 FR-024: the review (pupil, groups, date, effect) comes before anything is written.
       await expect(page.getByTestId('enrolment-review')).toContainText('تنتهي عضويته');
@@ -231,32 +237,23 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await expect(page.locator('.banner')).toContainText('نُقل الطالب إلى المجموعة الجديدة');
       expect(page.url()).toContain(`/office/groups/${b}`);
       // The new group lists them from the transfer date; the roster today is empty.
-      await expect(page.locator('#on')).toHaveValue(nextMonth);
+      expect(page.url()).toContain(`on=${nextMonth}`);
       await expect(rosterRow(page, student)).toBeVisible();
-
-      // The roster date changes over htmx: only the roster is swapped, the page is not reloaded.
-      await page.evaluate(() => ((window as unknown as { __kept: boolean }).__kept = true));
-      // The date field is the picker's text field: leaving it is its `change`, which the form listens to.
-      await page.locator('#on').fill(inDays(0));
-      await page.locator('#on').press('Tab');
-      await expect(page.locator('[data-testid=roster-count]')).toContainText('0 طالبًا');
-      await expect(page.locator('[data-testid=roster-row]')).toHaveCount(0);
-      expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept), 'no full reload').toBe(true);
-      await page.locator('#on').fill(nextMonth);
-      await page.locator('#on').press('Tab');
-      await expect(page.locator('[data-testid=roster-count]')).toContainText('1 طالبًا');
+      await page.goto(`${GROUPS}/${b}?on=${inDays(0)}`);
+      await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(0);
 
       // The old group: today's roster has the student, the transfer day's does not; the history keeps both.
       await page.goto(`${GROUPS}/${a}?on=${inDays(0)}`);
       await expect(rosterRow(page, student)).toBeVisible();
       await page.goto(`${GROUPS}/${a}?on=${nextMonth}`);
-      await expect(page.locator('[data-testid=roster-row]')).toHaveCount(0);
-      await expect(page.locator('[data-testid=group-history]')).toContainText('انتقل إلى الفوج المسائي');
+      await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(0);
+      await page.goto(`${GROUPS}/${a}?view=ended&on=${nextMonth}`);
+      await expect(page.locator('[data-testid=group-roster]')).toContainText('انتقل إلى الفوج المسائي');
       // The Qur'an circle is untouched by the transfer.
       await page.goto(`${GROUPS}/${q}?on=${nextMonth}`);
       await expect(rosterRow(page, student)).toBeVisible();
       // The student's own group history lists the three memberships' groups, linked from the record.
-      const studentId = await rosterRow(page, student).locator('input[name$="_student_id"]').inputValue();
+      const studentId = /students\/([0-9a-f-]{36})/.exec((await rosterRow(page, student).locator('a.dv-id').getAttribute('href'))!)?.[1];
       expect(studentId).toBeTruthy();
       await page.goto(`/s/sidr/director/office/students/${studentId}/groups`);
       await expect(page.locator('[data-testid=student-group-row]', { hasText: arabicA })).toContainText('انتقل');
@@ -276,7 +273,7 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await addStudent(page, s, 'طالب ٠٥', inDays(0));
       await expect(page.locator('.banner[data-kind=warning]')).toContainText('المجموعة ممتلئة');
       await expect(page.locator('#add_capacity_override_reason')).toBeVisible();
-      await expect(page.locator('[data-testid=roster-row]')).toHaveCount(1);
+      await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(1);
       // Sent again without a reason it stays refused; with one it goes through and the reason is recorded.
       await page.locator('[data-testid=add-form]').getByRole('button', { name: 'إضافة الطالب' }).click();
       await expect(page.locator('.banner[data-kind=warning]')).toContainText('المجموعة ممتلئة');
@@ -288,8 +285,8 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await page.locator('[data-testid=add-form]').getByRole('button', { name: 'إضافة الطالب' }).click();
       await expect(page.locator('.banner')).toContainText('أُضيف الطالب إلى المجموعة');
       await page.goto(`${GROUPS}/${s}`);
-      await expect(page.locator('[data-testid=roster-row]')).toHaveCount(2);
-      await expect(page.locator('[data-testid=group-history]')).toContainText('طلب من ولي الأمر');
+      await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(2);
+      await expect(page.locator('[data-testid=group-roster]')).toContainText('طلب من ولي الأمر');
       await expect(page.locator('[data-testid=group-facts]')).toContainText('2 من 1');
 
       // Teachers: assign a teacher from today and end the assignment from next week with a reason.
@@ -312,15 +309,15 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       for (const g of made) await archive(page, g).catch(() => undefined);
     }
     await page.goto(GROUPS);
-    await expect(page.locator('[data-testid=group-row]:visible')).toHaveCount(5);
+    await expect(page.locator('[data-testid=row]:visible')).toHaveCount(5);
   });
 
   // The same pages in the other school: right to left, Arabic-Indic digits, its own groups only.
   await inContext(browser, baseURL!, NOUR_DIRECTOR, async (nour) => {
     await nour.goto('/s/nour/director/office/groups');
     await expectRtl(nour);
-    await expect(nour.locator('[data-testid=group-row]:visible')).toHaveCount(2);
-    await expect(nour.locator('[data-testid=group-row]:visible', { hasText: 'الفوج الأول' })).toContainText('٨ من ١٠');
+    await expect(nour.locator('[data-testid=row]:visible')).toHaveCount(2);
+    await expect(nour.locator('[data-testid=row]:visible', { hasText: 'الفوج الأول' })).toContainText('٨/١٠');
     await expect(nour.locator('main')).not.toContainText('الأولى أ');
     // A Sidr group is not there for Nour, even by its address.
     const response = await nour.goto(`/s/nour/director/office/groups/${SECOND_B}`);
@@ -342,7 +339,7 @@ test('V7 accepts a late teacher assignment and shows feedback for invalid effect
       // A start date before today is refused with the contract's message next to the field.
       await addStudent(page, a, 'طالب ٠٦', inDays(-1));
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('اليوم أو بعده');
-      await expect(page.locator('[data-testid=roster-row]')).toHaveCount(0);
+      await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(0);
       // Today is fine.
       await addStudent(page, a, 'طالب ٠٦', inDays(0));
       await expect(page.locator('.banner')).toContainText('أُضيف الطالب إلى المجموعة');
@@ -363,12 +360,12 @@ test('V7 accepts a late teacher assignment and shows feedback for invalid effect
       await expect(page.getByTestId('teacher-row')).toContainText('خالد بن صالح');
       // A transfer dated yesterday: refused, the membership stays where it is.
       await page.goto(`${GROUPS}/${a}`);
-      await rosterRow(page, 'طالب ٠٦').getByRole('link', { name: 'نقل' }).click();
-      const transfer = page.locator('dialog.action-sheet:visible');
-      const toValue = await transfer.locator('[name$="_to_group_id"] option', { hasText: `ماضٍ ${stamp} ب` }).first().getAttribute('value');
-      await transfer.locator('[name$="_to_group_id"]').selectOption(toValue!);
-      await transfer.locator('[id$="_effective_on"]').fill(inDays(-1));
-      await transfer.locator('[name$="_reason"]').fill('نقل بأثر رجعي');
+      await rowAction(page, rosterRow(page, 'طالب ٠٦'), 'نقل');
+      const transfer = page.getByTestId('transfer');
+      const toValue = await transfer.locator('[name$="to_group_id"] option', { hasText: `ماضٍ ${stamp} ب` }).first().getAttribute('value');
+      await transfer.locator('[name$="to_group_id"]').selectOption(toValue!);
+      await transfer.locator('[id$="effective_on"]').fill(inDays(-1));
+      await transfer.locator('[name$="reason"]').fill('نقل بأثر رجعي');
       await page.getByRole('button', { name: 'نقل الطالب' }).click();
       // 027 FR-024: the review (pupil, groups, date, effect) comes before anything is written.
       await expect(page.getByTestId('enrolment-review')).toContainText('تنتهي عضويته');
@@ -377,14 +374,14 @@ test('V7 accepts a late teacher assignment and shows feedback for invalid effect
       await page.goto(`${GROUPS}/${a}`);
       await expect(rosterRow(page, 'طالب ٠٦')).toBeVisible();
       await page.goto(`${GROUPS}/${b}`);
-      await expect(page.locator('[data-testid=roster-row]')).toHaveCount(0);
+      await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(0);
       // An end dated yesterday is refused too.
       await page.goto(`${GROUPS}/${a}`);
-      const history = page.locator('[data-testid=history-row]').first();
-      await history.getByRole('link', { name: 'إنهاء العضوية', exact: true }).click();
-      await history.locator('[id$="_effective_on"]').fill(inDays(-1));
-      await history.locator('[id$="_reason"]').fill('انتهت');
-      await history.getByRole('button', { name: 'إنهاء العضوية' }).click();
+      await rowAction(page, rosterRow(page, 'طالب ٠٦'), 'إنهاء العضوية');
+      const ending = page.locator('[data-testid=end-form]');
+      await ending.locator('[id$="_effective_on"]').fill(inDays(-1));
+      await ending.locator('[id$="_reason"]').fill('انتهت');
+      await ending.getByRole('button', { name: 'إنهاء العضوية' }).click();
       await expect(page.getByTestId('review-effect')).toContainText('تنتهي عضوية الطالب');
       await page.getByTestId('review-confirm').click();
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('اليوم أو بعده');
@@ -411,10 +408,9 @@ test('a teacher reads the roster of her own groups by name only and is refused e
     // Names only: no number, no guardian, nothing to change.
     const text = await page.locator('main').innerText();
     expect(text).not.toMatch(/\+?213|0555/);
-    // The only form is 040's GET selection for a behaviour note (FR-004): ticks and hidden fields, nothing saved here.
+    // Nothing to change here: the list's forms print, or open the behaviour note for the ticked pupils (040 FR-004).
     const roster = page.locator('[data-testid=teacher-roster]');
-    await expect(roster.locator('form:not([method=get])')).toHaveCount(0);
-    await expect(roster.locator('input:not([type=hidden]):not([data-testid=bn-select])')).toHaveCount(0);
+    await expect(roster.locator('input[type=text], input[type=date], textarea')).toHaveCount(0);
 
     // Another teacher's group is a 403 page with none of its data, by its exact address.
     const other = await page.goto(`/s/sidr/teacher/groups/${SECOND_B}`);

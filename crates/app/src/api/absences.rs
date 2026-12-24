@@ -29,10 +29,14 @@ pub fn routes() -> Router<Config> {
     let m = "/api/v1/m/{membershipId}";
     Router::new()
         .route(&format!("{m}/absences"), get(list).post(report))
+        .route(&format!("{m}/absences/print"), post(print_absences))
+        .route(&format!("{m}/absences/mine/print"), post(print_mine))
         .route(&format!("{m}/absences/{{absenceId}}"), get(get_one).patch(update))
         .route(&format!("{m}/absences/{{absenceId}}/confirm"), post(confirm))
         .route(&format!("{m}/absences/{{absenceId}}/withdraw"), post(withdraw))
         .route(&format!("{m}/absences/{{absenceId}}/amend"), post(amend))
+        .route(&format!("{m}/absences/{{absenceId}}/sessions"), get(view_affected))
+        .route(&format!("{m}/absences/{{absenceId}}/sessions/print"), post(print_affected))
 }
 
 pub fn decision_json(d: &DecisionSummary) -> Value {
@@ -156,6 +160,20 @@ async fn list(
         return Err(auth.problem(ProblemCode::Forbidden));
     }
 
+    // The data view of the desk's list: its counts, filters and total (046).
+    if query.contains_key("view") {
+        use crate::web::office::attendance::absences as list;
+        if !is_desk {
+            return Err(auth.problem(ProblemCode::Forbidden));
+        }
+        let tr = crate::page::translator_for_actor(&req.actor);
+        let pairs = query.iter().map(|(k, v)| (if k == "staff_id" { "teacher" } else { k.as_str() }, v.as_str()));
+        let state = crate::data_view::ListState::parse(list::DEF, pairs);
+        let (items, raw) = list::load(&req, tr, &state, now).await.map_err(|e| auth.internal(e))?;
+        let body = crate::queue::answer(&state, &list::spec(tr, String::new()), &items, &query, |id| raw.iter().find(|a| a.id == id).map(|a| absence_json(a, false)));
+        return Ok(reply(StatusCode::OK, &body));
+    }
+
     let status = match query.get("status").filter(|s| !s.is_empty()) {
         Some(s) => Some(AbsenceStatus::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?),
         None => None,
@@ -273,6 +291,35 @@ async fn report(
     .map_err(|r| map_refusal(r, &auth))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::CREATED, &absence_json(&row, true)))
+}
+
+/// The sessions an absence hits as a data view: to decide, decided (046). The desk's people only.
+async fn view_affected(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    use crate::web::office::attendance::absences as list;
+    let id = parse_uuid(&params, "absenceId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let today = school_today(&req.actor, now_utc(&config));
+    if !has_cover_desk(&req, today).await {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let Some(row) = absences::get(&req.tx, id).await.map_err(|e| auth.internal(e))? else {
+        return Err(auth.problem(ProblemCode::NotFound));
+    };
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = crate::data_view::ListState::parse(list::AFFECTED, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let items = list::affected_items(&req, tr, &row);
+    let body = crate::queue::answer(&state, &list::affected_spec(tr, String::new()), &items, &query, |id| row.affected_sessions.iter().find(|s| s.session_id == id).map(desk_item_json));
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn print_affected(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: Bytes) -> Result<Response, Problem> {
+    let id = parse_uuid(&params, "absenceId", &auth)?;
+    crate::web::office::attendance::absences::print_affected(auth, &config, &db, &services, id, &crate::queue::print_form(&body)).await
+}
+
+async fn print_absences(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: Bytes) -> Result<Response, Problem> {
+    crate::web::office::attendance::absences::print_list(auth, &config, &db, &services, &crate::queue::print_form(&body)).await
 }
 
 async fn get_one(
@@ -433,4 +480,9 @@ async fn amend(
     .map_err(|r| map_refusal(r, &auth))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &absence_json(&row, true)))
+}
+
+async fn print_mine(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::teacher::attendance::absences::print_mine(auth, &config, &db, &services, &form).await
 }

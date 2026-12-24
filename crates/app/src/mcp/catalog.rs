@@ -130,8 +130,8 @@ pub const TOOLS: &[ToolDef] = &[
         "students_list",
         "/students",
         [],
-        ["q", "status", "group_id", "cursor", "limit"],
-        "List or search students in the school directory with optional Arabic-tolerant query `q`, `status`, `group_id`, and pagination."
+        ["q", "view", "status", "group", "guardian", "sort", "cursor", "limit"],
+        "List or search students in the school directory with optional Arabic-tolerant query `q`. `view` is enrolled, attention, applicant or archived; `group` is a group id; `guardian` is none or unverified; `sort` is name or -name. Answers the count of each view and the total."
     ),
     read_tool!(
         "students_get",
@@ -175,8 +175,8 @@ pub const TOOLS: &[ToolDef] = &[
         "guardians_list",
         "/guardians",
         [],
-        ["q", "cursor", "limit"],
-        "List or search guardians in the active school."
+        ["q", "view", "sort", "cursor", "limit"],
+        "List or search guardians in the active school. `view` is all or unverified (number not verified); `sort` is name or -name. Answers the count of each view and the total."
     ),
     read_tool!(
         "guardians_get",
@@ -363,8 +363,8 @@ pub const TOOLS: &[ToolDef] = &[
         "staff_list",
         "/staff",
         [],
-        ["q", "kind", "status", "cursor", "limit"],
-        "List or search teachers and employees in the school staff directory."
+        ["q", "kind", "status", "directory", "view", "sort", "cursor", "limit"],
+        "List or search teachers and employees in the school staff directory. `directory` is teachers or employees; `view` is current, ending (contract ending soon) or ended; `sort` is name or -name. Answers the count of each view and the total."
     ),
     read_tool!(
         "staff_get",
@@ -417,8 +417,8 @@ pub const TOOLS: &[ToolDef] = &[
         "groups_list",
         "/groups",
         [],
-        ["programme_id", "academic_year_id", "status", "q"],
-        "List student groups/classes with optional programme, academic year, status, or search filter."
+        ["programme_id", "academic_year_id", "view", "q", "sort", "include_archived"],
+        "List student groups/classes. view: active (default) or archived; optional programme, academic year, search and sort (name, -name); answers the counts of each view."
     ),
     read_tool!(
         "groups_get",
@@ -509,8 +509,8 @@ pub const TOOLS: &[ToolDef] = &[
         "group_roster_get",
         "/groups/{groupId}/roster",
         ["groupId"],
-        ["date"],
-        "Get the active student roster of a group on a given date (defaults to today)."
+        ["on", "view", "q"],
+        "Get the active student roster of a group on a given date (defaults to today). The office may ask for a view: current, upcoming or ended; a teacher for a view of their class today: all, repetition or absent."
     ),
     read_tool!(
         "student_enrolments_list",
@@ -772,8 +772,8 @@ pub const TOOLS: &[ToolDef] = &[
         "schedule_today",
         "/today",
         [],
-        ["date"],
-        "Get today's (or a given `date`'s) full school sessions, changes, absences, and cover status."
+        ["date", "view", "q", "teacher", "room", "sort"],
+        "Get today's (or a given `date`'s) full school sessions, changes, absences, and cover status. With view (all, late, noteacher, cancelled), the matching rows and the count of every view too."
     ),
     read_tool!(
         "schedule_week",
@@ -857,8 +857,8 @@ pub const TOOLS: &[ToolDef] = &[
         "absences_list",
         "/absences",
         [],
-        ["from", "to", "staff_id", "status"],
-        "List teacher absences with optional date range, staff, and status filters."
+        ["from", "to", "staff_id", "status", "view", "q", "sort", "teacher"],
+        "List teacher absences with optional date range, staff, and status filters. With view (reported, confirmed, past), the count of every view too."
     ),
     read_tool!(
         "absences_get",
@@ -911,8 +911,8 @@ pub const TOOLS: &[ToolDef] = &[
         "cover_desk_get",
         "/cover/desk",
         [],
-        ["from", "to", "date"],
-        "Get the cover desk view of uncovered and covered sessions needing attention."
+        ["from", "to", "date", "view", "q", "sort", "teacher"],
+        "Get the cover desk view of uncovered and covered sessions needing attention. With view (todecide, decided), the count of every view too."
     ),
     read_tool!(
         "cover_options_get",
@@ -940,8 +940,8 @@ pub const TOOLS: &[ToolDef] = &[
         "registers_outstanding_list",
         "/registers/outstanding",
         [],
-        ["date", "from", "to"],
-        "List attendance registers not yet submitted."
+        ["date", "from", "to", "view", "q", "sort", "teacher", "progress"],
+        "List attendance registers not yet submitted. With view (today, week, unreminded), the overdue ones with the count of every view."
     ),
     read_tool!(
         "registers_awaiting_release_list",
@@ -954,7 +954,7 @@ pub const TOOLS: &[ToolDef] = &[
         "register_get",
         "/sessions/{sessionId}/register",
         ["sessionId"],
-        [],
+        ["view", "q"],
         "Inspect a session's attendance register (status, entries, counts, submitter, corrections)."
     ),
     write_tool!(
@@ -1007,8 +1007,8 @@ pub const TOOLS: &[ToolDef] = &[
         "attendance_absent_pupils_list",
         "/attendance/absent-pupils",
         [],
-        ["date", "group_id"],
-        "List absent pupils for follow-up (with guardian contact reachability if `contact_visibility` is granted)."
+        ["date", "group_id", "view", "q", "sort", "group"],
+        "List absent pupils for follow-up (with guardian contact reachability if `contact_visibility` is granted). With view (tocall, called, all), the count of every view too."
     ),
     read_tool!(
         "student_attendance_get",
@@ -1084,7 +1084,7 @@ pub const TOOLS: &[ToolDef] = &[
         "inbox_notice_recipients_get",
         "/inbox/notices/{noticeId}/recipients",
         ["noticeId"],
-        ["status", "cursor", "limit"],
+        ["view", "cursor", "limit"],
         "Get per-recipient delivery, read, and acknowledgement follow-up status for a sent notice."
     ),
     read_tool!(
@@ -1120,10 +1120,10 @@ pub const TOOLS: &[ToolDef] = &[
     ),
     read_tool!(
         "inbox_drafts_list",
-        "/inbox/drafts",
+        "/inbox/drafts/rows",
         [],
-        [],
-        "List saved notice drafts."
+        ["q", "sort", "group", "cursor"],
+        "List saved notice drafts, each with its first words and audience. Filter by class (group), search (q)."
     ),
     write_tool!(
         "inbox_drafts_create",
@@ -1240,8 +1240,8 @@ pub const TOOLS: &[ToolDef] = &[
         "tuition_charges_list",
         "/tuition/charges",
         [],
-        ["status", "payer_id", "student_id", "month", "q", "cursor", "limit"],
-        "List tuition charges with optional status, payer, student, month, and search filters. Requires `tuition` permission."
+        ["status", "payer_id", "student_id", "month", "q", "cursor", "limit", "view", "sort", "group"],
+        "List tuition charges with optional status, payer, student, month, and search filters. With view (overdue, month, paid, all) the count of every view and the totals too; month is then YYYY-MM and payer_id and student_id are not read. Requires `tuition` permission."
     ),
     read_tool!(
         "tuition_charge_get",
@@ -1308,7 +1308,7 @@ pub const TOOLS: &[ToolDef] = &[
         "tuition_payer_get",
         "/tuition/payers/{payerId}",
         ["payerId"],
-        [],
+        ["month", "sort"],
         "Get a payer's full statement: charges, payments, unapplied credit, and balance in integer minor units."
     ),
     write_tool!(
@@ -1380,8 +1380,8 @@ pub const TOOLS: &[ToolDef] = &[
         "inventory_list",
         "/inventory",
         [],
-        ["q", "room_id", "condition", "status", "category"],
-        "List and filter numbered school equipment items."
+        ["number", "roomId", "noRoom", "type", "condition", "view"],
+        "List numbered school equipment items. view: service (default), good, repair or retired; optional number, room, type filters; answers the counts of each view."
     ),
     read_tool!(
         "inventory_get",
@@ -1430,8 +1430,8 @@ pub const TOOLS: &[ToolDef] = &[
         "admin_people_list",
         "/admin/people",
         [],
-        ["q", "role", "status"],
-        "List school people, active/invited/ended memberships, and pending invitations."
+        ["q", "view", "show", "role", "status", "cursor"],
+        "List school people, active/invited/ended memberships, and pending invitations. `view`: all, without-email, address-unset or invited, with a count of each; `show`: staff, guardians, students or all."
     ),
     write_tool!(
         "admin_person_create",
@@ -1588,8 +1588,8 @@ pub const TOOLS: &[ToolDef] = &[
         "extra_sessions_list",
         "/extra-sessions",
         [],
-        ["period", "from", "filter"],
-        "List exceptional extra sessions for `period` week (default), month or all, around `from` (YYYY-MM-DD, default today), with optional `filter` unseen, teachers, office or cancelled; includes the period summary (count, by teachers, minutes)."
+        ["period", "from", "filter", "view", "date", "group", "sort"],
+        "List exceptional extra sessions for `period` week (default), month or all, around `from` (YYYY-MM-DD, default today), with optional `filter` unseen, teachers, office or cancelled; includes the period summary (count, by teachers, minutes). With view (upcoming, unseen, past), the matching rows and the count of every view instead of the period's sessions."
     ),
     read_tool!(
         "extra_session_get",
@@ -1697,8 +1697,8 @@ pub const TOOLS: &[ToolDef] = &[
         "presence_list",
         "/presence-requests",
         [],
-        ["state"],
-        "List presence requests (state open or closed), one row per pupil, sorted by what needs action. Urgent requests carry no reason."
+        ["state", "view", "q", "sort", "date", "group"],
+        "List presence requests (state open or closed), one row per pupil, sorted by what needs action. Urgent requests carry no reason. With view (noanswer, answered, closed), the count of every view too."
     ),
     read_tool!(
         "presence_get",

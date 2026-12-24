@@ -1,9 +1,12 @@
 package com.manbitna.app.api
 
+import com.manbitna.app.home.DataPage
+import com.manbitna.app.home.dataPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import com.manbitna.app.home.dataPage
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -12,7 +15,12 @@ import java.net.URLEncoder
  * Contract interface for all feature 003 endpoints (`/api/v1/m/{membershipId}/...`).
  * ViewModels depend only on this interface; server errors throw [ProblemException].
  */
-interface SchedulingApi {
+interface SchedulingApi : com.manbitna.app.followup.QueueSource {
+    /** 046: a data view, its print and its row actions. Fakes that show no list leave them. */
+    override suspend fun page(path: String, query: List<Pair<String, String>>): JSONObject = error("no list")
+    override suspend fun print(path: String, body: JSONObject): ByteArray = error("no list")
+    override suspend fun act(path: String, body: JSONObject): Unit = error("no list")
+
     // US1: Calendar
     suspend fun listAcademicYears(): List<AcademicYear>
     suspend fun createAcademicYear(label: String, startsOn: String, endsOn: String): AcademicYear
@@ -29,6 +37,9 @@ interface SchedulingApi {
 
     // US2: Staff
     suspend fun listStaff(q: String? = null, kind: String? = null, directory: StaffDirectory? = null): List<StaffSummary>
+    /** The staff list of the data view (046): `directory`, `view`, `q`, `kind`, `on`, `sort`, `cursor`. */
+    suspend fun staffPage(query: Map<String, String>): com.manbitna.app.home.DataPage<StaffSummary> =
+        com.manbitna.app.home.DataPage(emptyList())
     suspend fun getStaff(id: String): StaffDetail
     suspend fun getMyStaff(): StaffDetail
     suspend fun updateStaffPhoto(id: String, photo: String?) { error("Unavailable") }
@@ -40,6 +51,10 @@ interface SchedulingApi {
 
     // US3: Groups & Enrolments
     suspend fun listGroups(q: String? = null, includeArchived: Boolean = false): List<GroupSummary>
+
+    /** The group list of the data view (046): `view`, `q`, `programme`, `year`, `sort`. */
+    suspend fun groupsList(query: Map<String, String>, cursor: String?): DataPage<GroupSummary> =
+        DataPage(listGroups(q = query["q"], includeArchived = false))
     suspend fun getGroup(id: String): GroupSummary
     suspend fun createGroup(programmeId: String, termId: String, label: String, capacity: Int?): GroupSummary
     suspend fun listGroupTeachers(groupId: String): List<TeachingAssignment>
@@ -47,6 +62,15 @@ interface SchedulingApi {
     suspend fun endAssignment(assignmentId: String, effectiveOn: String, reason: String): TeachingAssignment
     suspend fun listGroupEnrolments(groupId: String, includeEnded: Boolean = true): List<GroupEnrolment>
     suspend fun getGroupRoster(groupId: String, on: String? = null): GroupRoster
+
+    /** The teacher's class roster as a list (046): a view, a search and results. */
+    suspend fun classRoster(groupId: String, view: String, q: String): GroupRoster = throw UnsupportedOperationException()
+
+    /** The PDF of a list (046): `path` is the list's print address. */
+    suspend fun printList(path: String, body: JSONObject): ByteArray = throw UnsupportedOperationException()
+    /** The office's roster as a list (046): `view`, `q` and the `on` date; the whole view at once. */
+    suspend fun browseRoster(groupId: String, query: Map<String, String>): DataPage<RosterEntry> =
+        DataPage(getGroupRoster(groupId, query["on"]).entries)
     suspend fun addStudentToGroup(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String? = null): GroupEnrolment
     suspend fun endEnrolment(enrolmentId: String, effectiveOn: String, reason: String): GroupEnrolment
     suspend fun transferStudent(
@@ -148,14 +172,14 @@ class HttpSchedulingApi(
      * One HTTP exchange; returns the 2xx body (JSON text) or throws the server's problem. Offline,
      * timeouts and non-JSON answers fail as a [TransportFailure] problem (015 FR-030, FR-039).
      */
-    private suspend fun request(method: String, path: String, body: JSONObject? = null): String =
+    private suspend fun request(method: String, path: String, body: JSONObject? = null, pdf: Boolean = false): String =
         withContext(Dispatchers.IO) {
             translatingTransport {
                 val conn = (URL("${prefix()}$path").openConnection() as HttpURLConnection).apply {
                     requestMethod = method
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
-                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Accept", if (pdf) "application/pdf" else "application/json")
                     setRequestProperty("Authorization", "Bearer $bearerToken")
                     language()?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Accept-Language", it) }
                     if (body != null) {
@@ -170,11 +194,13 @@ class HttpSchedulingApi(
                     val code = conn.responseCode
                     com.manbitna.api.DataRevision.record(method, code)
                     val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    // A PDF is bytes: Latin-1 keeps every one of them through a String.
+                    val charset = if (pdf && code in 200..299) Charsets.ISO_8859_1 else Charsets.UTF_8
+                    val text = stream?.bufferedReader(charset)?.use { it.readText() }.orEmpty()
                     if (code !in 200..299) {
                         throw ProblemException(parseProblem(code, text))
                     }
-                    requireJsonBody(text)
+                    if (pdf) text else requireJsonBody(text)
                 } finally {
                     conn.disconnect()
                 }
@@ -295,6 +321,12 @@ class HttpSchedulingApi(
         return JSONObject(request("GET", "/staff$qs")).getJSONArray("items").mapObjects(::parseStaffSummary)
     }
 
+    override suspend fun staffPage(query: Map<String, String>): com.manbitna.app.home.DataPage<StaffSummary> {
+        // The API calls the `on` day `active_on`.
+        val qs = query.entries.joinToString("&") { (k, v) -> "${if (k == "on") "active_on" else k}=${enc(v)}" }
+        return dataPage(JSONObject(request("GET", "/staff?$qs")), ::parseStaffSummary)
+    }
+
     override suspend fun getStaff(id: String): StaffDetail =
         parseStaffDetail(JSONObject(request("GET", "/staff/$id")))
 
@@ -373,6 +405,14 @@ class HttpSchedulingApi(
         return JSONObject(request("GET", "/groups$qs")).getJSONArray("items").mapObjects(::parseGroupSummary)
     }
 
+    override suspend fun groupsList(query: Map<String, String>, cursor: String?): DataPage<GroupSummary> {
+        val names = mapOf("programme" to "programme_id", "year" to "academic_year_id")
+        val params = (query.map { (key, value) -> "${names[key] ?: key}=${enc(value)}" } + listOfNotNull(cursor?.let { "cursor=${enc(it)}" }))
+            .joinToString("&")
+        val qs = if (params.isEmpty()) "" else "?$params"
+        return dataPage(JSONObject(request("GET", "/groups$qs")), ::parseGroupSummary)
+    }
+
     override suspend fun getGroup(id: String): GroupSummary =
         parseGroupSummary(JSONObject(request("GET", "/groups/$id")))
 
@@ -411,6 +451,50 @@ class HttpSchedulingApi(
             on = obj.getString("on"),
             entries = obj.getJSONArray("entries").mapObjects { RosterEntry(it.getString("student_id"), it.getString("name")) },
         )
+    }
+
+    override suspend fun classRoster(groupId: String, view: String, q: String): GroupRoster {
+        val search = if (q.isBlank()) "" else "&q=${enc(q)}"
+        val obj = JSONObject(request("GET", "/groups/$groupId/roster?view=${enc(view)}$search"))
+        val views = obj.getJSONArray("views")
+        return GroupRoster(
+            groupId = obj.getString("group_id"),
+            on = obj.getString("on"),
+            entries = obj.getJSONArray("entries").mapObjects {
+                RosterEntry(it.getString("student_id"), it.getString("name"), it.optString("absence"), it.optString("memorization"))
+            },
+            views = (0 until views.length()).associate { views.getJSONObject(it).run { getString("key") to getInt("count") } },
+        )
+    }
+
+    override suspend fun printList(path: String, body: JSONObject): ByteArray =
+        request("POST", path, body, pdf = true).toByteArray(Charsets.ISO_8859_1)
+
+    override suspend fun page(path: String, query: List<Pair<String, String>>): JSONObject =
+        JSONObject(request("GET", "$path?" + query.joinToString("&") { (k, v) -> "$k=${enc(v)}" }))
+
+    override suspend fun print(path: String, body: JSONObject): ByteArray = printList(path, body)
+
+    override suspend fun act(path: String, body: JSONObject) {
+        request("POST", path, body)
+    }
+
+    override suspend fun browseRoster(groupId: String, query: Map<String, String>): DataPage<RosterEntry> {
+        val asked = buildMap {
+            put("view", "current")
+            putAll(query)
+        }.entries.joinToString("&") { "${it.key}=${enc(it.value)}" }
+        val body = JSONObject(request("GET", "/groups/$groupId/roster?$asked"))
+        fun JSONObject.text(key: String) = optString(key).takeIf { !isNull(key) && it.isNotEmpty() }
+        val entries = body.getJSONArray("entries").mapObjects {
+            RosterEntry(
+                it.getString("student_id"), it.getString("name"), enrolmentId = it.text("enrolment_id"),
+                startsOn = it.text("starts_on"), endsOn = it.text("ends_on"), transferred = it.optBoolean("transferred"),
+                endedReason = it.text("ended_reason"), overrideReason = it.text("override_reason"),
+            )
+        }
+        val views = body.getJSONArray("views").mapObjects { it.getString("key") to it.getInt("count") }
+        return DataPage(entries, views = views, total = body.getInt("total"))
     }
 
     override suspend fun addStudentToGroup(

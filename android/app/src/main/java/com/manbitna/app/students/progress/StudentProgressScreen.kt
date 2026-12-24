@@ -27,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +40,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +52,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.followup.RowsScreen
+import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.api.ProgressAbsences
 import com.manbitna.app.api.ProgressApi
 import com.manbitna.app.api.ProgressPeriod
@@ -63,11 +64,8 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSkeleton
-import com.manbitna.app.ui.components.MbStatusChip
-import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.mbCard
 import com.manbitna.app.ui.failureText
@@ -85,6 +83,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun StudentProgressScreen(
     api: ProgressApi,
+    source: QueueSource,
     studentId: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -123,10 +122,7 @@ internal fun StudentProgressScreen(
         )
         key(vm.tab) {
             val scroll = rememberScrollState()
-            Column(
-                Modifier.weight(1f).verticalScroll(scroll).padding(space.s4),
-                verticalArrangement = Arrangement.spacedBy(space.s4),
-            ) {
+            val page: @Composable ColumnScope.() -> Unit = {
                 TrackTabs(
                     options = buildList {
                         add(MbOption(ProgressTab.Report.name, stringResource(R.string.progress_report)))
@@ -148,6 +144,31 @@ internal fun StudentProgressScreen(
                     is ProgressLoad.Absences -> AbsencesBody(vm, c.value)
                     is ProgressLoad.Map -> MapBody(vm, c.value, scroll)
                 }
+            }
+            // The recitations and the missed days are lists of their period: the page scrolls above them.
+            val list = when (vm.content) {
+                is ProgressLoad.Report -> Triple("lessons", R.string.progress_lessons, R.string.progress_empty)
+                is ProgressLoad.Absences -> Triple("absences", R.string.progress_absent_days, R.string.progress_no_absence)
+                else -> null
+            }
+            if (list != null) {
+                val (name, title, empty) = list
+                RowsScreen(
+                    source, "students/$studentId/$name", "/students/$studentId/progress/$name/print", stringResource(title), stringResource(empty),
+                    Modifier.weight(1f),
+                    fixed = buildMap { put("period", vm.kind); vm.on?.let { put("on", it) } },
+                    header = {
+                        Column(Modifier.padding(vertical = space.s4), verticalArrangement = Arrangement.spacedBy(space.s4)) {
+                            page()
+                            MbSectionHeader(stringResource(title))
+                        }
+                    },
+                )
+            } else {
+                Column(
+                    Modifier.weight(1f).verticalScroll(scroll).padding(space.s4),
+                    verticalArrangement = Arrangement.spacedBy(space.s4), content = page,
+                )
             }
         }
     }
@@ -442,20 +463,6 @@ private fun ReportBody(vm: StudentProgressViewModel, report: ProgressReport, pri
             report.outstanding.forEach { Rule(); Line(it) }
         }
     }
-
-    ProgressCard(stringResource(R.string.progress_lessons)) {
-        if (report.lessons.isEmpty()) CardEmpty(stringResource(R.string.progress_empty))
-        report.lessons.forEach {
-            Rule()
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.s1)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(space.s2), verticalAlignment = Alignment.CenterVertically) {
-                    Line(it.passage, Modifier.weight(1f, fill = false), strong = true)
-                    if (it.corrected) MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.progress_corrected), showIcon = false)
-                }
-                Line(listOf(it.date, it.kind, it.mark, it.slips, it.repetition).filter(String::isNotBlank).joinToString(" · "), secondary = true)
-            }
-        }
-    }
 }
 
 /** One row of the web's comparison table: the result, this period in bold green, the previous period. */
@@ -503,25 +510,4 @@ private fun AbsencesBody(vm: StudentProgressViewModel, absences: ProgressAbsence
         }
     }
     Line(stringResource(R.string.progress_deducted_help), secondary = true)
-    if (absences.days.isEmpty()) {
-        MbEmptyState(stringResource(R.string.progress_no_absence))
-        return
-    }
-    ProgressCard(stringResource(R.string.progress_absent_days)) {
-        absences.days.forEach {
-            // An excused day is tinted apart; the label says it in words as well.
-            val tint = if (it.excused) colors.excused else colors.absent
-            Row(
-                Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(space.radiusControl))
-                    .background(tint.copy(alpha = 0.12f).compositeOver(colors.raised))
-                    .padding(horizontal = space.s3, vertical = space.s2),
-                horizontalArrangement = Arrangement.spacedBy(space.s3),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Line(it.date, strong = true)
-                Line(it.label, Modifier.weight(1f))
-            }
-        }
-    }
 }

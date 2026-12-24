@@ -4,7 +4,6 @@ import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.api.Suggestion
 import com.manbitna.app.api.SuggestionAccess
-import com.manbitna.app.api.SuggestionPage
 import com.manbitna.app.api.SuggestionsApi
 import com.manbitna.app.api.TransportFailure
 import com.manbitna.app.home.ScopedEntryDrafts
@@ -34,7 +33,6 @@ private class FakeSuggestionsApi : SuggestionsApi {
     }
 
     override suspend fun access(): SuggestionAccess = throw NotImplementedError()
-    override suspend fun list(answered: Boolean, cursor: String?): SuggestionPage = throw NotImplementedError()
     override suspend fun participation(staff: Boolean, guardians: Boolean, reason: String): SuggestionAccess = throw NotImplementedError()
 
     fun suggestion(id: String, text: String, version: Int = 1) =

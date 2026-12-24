@@ -59,7 +59,7 @@ test('single-month payment prints with the school copy and the payer reads their
   if (testInfo.project.name === 'desktop') {
     // Follow-up Pay action opens the payment form pre-filled for this charge.
     await page.goto(BASE);
-    await page.locator(`[data-testid="due-${chargeId}"]:visible a[href*="/payments/new?charge=${chargeId}"]`).click();
+    await page.locator(`[data-testid="row"]:has(input[value="${chargeId}"]):visible a[href*="/payments/new?charge=${chargeId}"]`).click();
     await expect(page.locator('input[name="amount"]')).toHaveValue('8500.00');
     await expect(page.locator(`input[name="alloc_${chargeId}"]`)).toHaveValue('8500.00');
   } else {
@@ -92,7 +92,7 @@ test('single-month payment prints with the school copy and the payer reads their
   await expect(page.locator('a[href*="/receipts/"]:visible').first()).toBeVisible();
   if (testInfo.project.name === 'desktop') {
     await page.goto(`${BASE}?status=paid`);
-    await expect(page.locator(`[data-testid="due-${chargeId}"]:visible a[href*="/receipts/"]`).first()).toBeVisible();
+    await expect(page.locator(`[data-testid="row"]:has(input[value="${chargeId}"]):visible a[href*="/receipts/"]`).first()).toBeVisible();
   }
 
   // Payer opens a copy from their statement (tested on both desktop and phone projects).

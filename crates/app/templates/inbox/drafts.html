@@ -1,6 +1,8 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, no_actions, base, tr.t("action-back")) }}
@@ -9,16 +11,9 @@
   <input type="hidden" name="command" value="{{ command }}">
   <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-draft") }}</button>
 </form>
-{% if rows.is_empty() %}
-<div class="of-panel" data-testid="inbox-empty">{{ fb::empty(tr.t("inbox-no-drafts"), tr.t("inbox-empty-drafts-hint"), "", "", "inbox") }}</div>
-{% else %}
-<ul class="sched-rows">
-  {% for row in rows %}
-  <li class="sched-row"><a class="link row-primary" href="{{ row.href }}"><bdi>{{ row.label }}</bdi></a></li>
-  {% endfor %}
-</ul>
-{% endif %}
-{% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+{% if let Some(msg) = problem %}{{ fb::banner("warning", msg) }}{% endif %}
+{{ dv::data_view(list) }}
 {% include "inbox/_settings.html" %}
 </div>
 {% endblock %}

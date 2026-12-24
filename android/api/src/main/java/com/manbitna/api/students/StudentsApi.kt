@@ -6,6 +6,13 @@ package com.manbitna.api.students
  */
 interface StudentsApi {
     // Students
+    /** The list of the data view (046): `view`, `q`, `group`, `guardian`, `sort`, `cursor`. */
+    fun listDirectory(membershipId: String, query: Map<String, String>): ApiResult<StudentPage>
+
+    /** The guardians of the data view (046): `view`, `q`, `sort`, `cursor`. */
+    fun listGuardianDirectory(membershipId: String, query: Map<String, String>): ApiResult<GuardianPage> =
+        ApiResult.Ok(GuardianPage(emptyList()))
+
     fun listStudents(
         membershipId: String,
         q: String? = null,

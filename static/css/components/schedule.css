@@ -22,41 +22,6 @@
 .wg-lh23 { --wg-lh: 23; }
 .wg-lh24 { --wg-lh: 24; }
 
-.tt-index {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--mb-space-6);
-}
-
-.tt-index-current {
-  min-inline-size: 0;
-}
-
-.tt-index-current,
-.tt-index-draft {
-  padding: var(--mb-space-5);
-  background: var(--mb-surface);
-  border: var(--mb-hair) solid var(--mb-line-strong);
-  border-radius: var(--mb-radius-card);
-}
-
-.tt-index-current > h2 {
-  color: var(--mb-main-text);
-}
-
-
-
-
-.tt-index-facts {
-  color: var(--mb-fg2);
-}
-
-.tt-index-empty {
-  padding: var(--mb-space-3) var(--mb-space-4);
-  border: var(--mb-hair) solid var(--mb-line-strong);
-  border-radius: var(--mb-radius-control);
-  color: var(--mb-fg2);
-}
 
 .tt-periods {
   list-style: none;
@@ -476,8 +441,6 @@ a.wg-primary:focus-visible {
   .wg-empty,
   .wg-tick,
   .wg-corner,
-  .tt-index .t-small,
-  .tt-index .chip,
   [data-testid="tt-facts"] .t-small,
   [id="slot-sheet"] .t-small,
   [id="slot-sheet"] .field-label,

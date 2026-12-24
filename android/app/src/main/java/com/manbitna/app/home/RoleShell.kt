@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,9 +26,7 @@ import com.manbitna.app.context.roleLabel
 import com.manbitna.app.conversations.ConversationsListScreen
 import com.manbitna.app.suggestions.SuggestionIdentity
 import com.manbitna.app.suggestions.SuggestionsScreen
-import com.manbitna.app.family.ChildAttendanceScreen
-import com.manbitna.app.family.ChildAttendanceViewModel
-import com.manbitna.app.family.MyAttendanceScreen
+import com.manbitna.app.family.FamilyAttendanceScreen
 import com.manbitna.app.home.family.FamilySubjectBand
 import com.manbitna.app.home.family.FamilyTodayCard
 import com.manbitna.app.home.family.GuardianHomeScreen
@@ -196,6 +192,7 @@ internal fun RoleShell(
                 }
                 SchoolPage.Registers -> MyRegistersScreen(
                     vm = requireNotNull(registerVm),
+                    source = clients.attendance,
                     from = today.minusDays(6).toString(),
                     to = today.plusDays(1).toString(),
                     onOpenRegister = { open(SchoolRoute(SchoolPage.Register, it)) },
@@ -222,11 +219,9 @@ internal fun RoleShell(
                         )
                         Box(Modifier.weight(1f)) {
                             if (page == SchoolPage.FamilyAttendance) {
-                                val vm = rememberKept("child-attendance", clients) { ChildAttendanceViewModel(clients.attendance) }
                                 val todayLoad = rememberFamilyToday(api, clients, session, context, routeChild?.studentId?.takeIf { isGuardian }, language)
                                 val header = @Composable { FamilyTodayCard(todayLoad.data.copy(childName = name), onOpenAttendance = null, Modifier.padding(horizontal = LocalMbSpacing.current.s4)) }
-                                if (isGuardian) ChildAttendanceScreen(vm = vm, studentId = requireNotNull(routeChild).studentId, monthNames = context.settings.monthNames, header = header)
-                                else MyAttendanceScreen(vm = vm, monthNames = context.settings.monthNames, header = header)
+                                FamilyAttendanceScreen(clients.attendance, routeChild?.studentId?.takeIf { isGuardian }, header = header)
                             } else {
                                 val vm = rememberKept("family-week", clients) { ScheduleViewModel(clients.scheduling) }
                                 val weekDay = com.manbitna.app.home.family.nextSchoolDay(today, context.settings.weekendDays)
@@ -255,7 +250,7 @@ internal fun RoleShell(
                 }
                 SchoolPage.Inbox -> Column(plain) {
                     if (route.id == null) MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
-                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill)) }
+                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, queue = clients.attendance, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill)) }
                 }
                 SchoolPage.Conversations -> Column(plain) {
                     MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
@@ -270,7 +265,7 @@ internal fun RoleShell(
                 SchoolPage.Suggestions -> Column(plain) {
                     MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
                     SuggestionsScreen(
-                        clients.suggestions,
+                        clients.suggestions, clients.attendance,
                         SuggestionIdentity(
                             context.school.nameAr, context.role, context.personName, context.person?.formOfAddress,
                             context.settings.timezone, context.settings.monthNames,

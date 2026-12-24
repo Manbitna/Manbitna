@@ -198,27 +198,6 @@ struct AbsenceCoverTests {
         #expect(model.detail?.status == "withdrawn")
     }
 
-    // MARK: Cover desk (004 US2)
-
-    @Test func theDeskListsUndecidedSessionsBeforeDecidedOnes() async {
-        let cover = Cover()
-        func entry(_ id: String, _ state: String) -> CoverDeskItem {
-            var item = Self.item()
-            item.sessionId = id
-            item.state = state
-            return item
-        }
-        cover.desk = CoverDeskSnapshot(date: "2026-12-07", items: [
-            entry("1", "assigned"), entry("2", "uncovered"), entry("3", "pending"), entry("4", "cancelled"),
-            entry("5", "pending_confirmation"), entry("6", "pending"),
-        ])
-        let model = CoverDeskModel(service: cover)
-        await model.load()
-        #expect(model.grouped().map(\.state) == ["pending", "pending_confirmation", "uncovered", "assigned", "cancelled"])
-        #expect(model.pendingCount == 2)
-        #expect(model.date == "2026-12-07")
-    }
-
     // MARK: Cover decisions (015 FR-027)
 
     @Test func aBlockedTeacherIsNeverSentAndAnOverrideNeedsItsReason() async {

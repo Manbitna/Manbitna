@@ -114,11 +114,10 @@ import Testing
         #expect(model.freshFor() == nil, "nothing loaded yet")
         await model.load()
         // The revision the load started from (other suites may write meanwhile).
-        let revision = try #require(model.fresh?.revision)
-        let left = try #require(model.freshFor(revision: revision))
-        #expect(left > .seconds(290) && left <= .seconds(300))
-        #expect(model.freshFor(now: .now + .seconds(301), revision: revision) == nil, "the five minutes are over")
-        #expect(model.freshFor(revision: revision + 1) == nil, "a write of the app's own")
+        let (at, revision) = try #require(model.fresh.map { ($0.at, $0.revision) })
+        #expect(model.freshFor(now: at + .seconds(10), revision: revision) == .seconds(290))
+        #expect(model.freshFor(now: at + .seconds(301), revision: revision) == nil, "the five minutes are over")
+        #expect(model.freshFor(now: at, revision: revision + 1) == nil, "a write of the app's own")
     }
 
     @Test func onlySessionsUnderWayRunAndALateArrivalIsNotAbsent() async throws {

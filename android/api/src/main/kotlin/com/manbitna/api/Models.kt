@@ -302,7 +302,13 @@ data class EmailUpdate(val email: String?)
 data class PeoplePage(
     val items: List<Person>,
     @SerialName("next_cursor") val nextCursor: String? = null,
+    /** Each view of the list with its count (046). */
+    val views: List<ViewCount> = emptyList(),
+    val total: Int? = null,
 )
+
+@Serializable
+data class ViewCount(val key: String, val count: Int)
 
 @Serializable
 data class Invitation(

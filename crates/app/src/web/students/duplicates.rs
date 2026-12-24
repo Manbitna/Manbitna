@@ -74,6 +74,7 @@ struct DuplicatesPage {
     action: String,
     pairs: Vec<PairView>,
     next_href: Option<String>,
+    count_text: String,
 }
 
 fn side_view(tr: Translator, actor: &db::context::Actor, s: &DuplicateSide) -> SideView {
@@ -133,6 +134,10 @@ async fn page(
         }
     }
     let base = format!("{}/duplicates", base_path(actor));
+    // shortcut: counts up to the reader's 100 pairs; a school with more needs a count query.
+    let (total, cut) = lifecycle::duplicates(req, None, Some(100)).await.map_err(|e| auth.internal(e))?.map_or((0, false), |(p, _)| (p.items.len(), p.next.is_some()));
+    let digits = |n: usize| arabic::digits::localise_digits(&n.to_string(), tr.digits);
+    let count_text = tr.t_args("dv-count", &Args::new().str("loaded", digits(pairs.len())).str("total", digits(total) + if cut { "+" } else { "" }));
     Ok(DuplicatesPage {
         layout,
         tr,
@@ -144,6 +149,7 @@ async fn page(
         problem,
         action: format!("{base}/resolve"),
         pairs,
+        count_text,
         next_href: found.next.map(|p| format!("{base}?cursor={}", lifecycle::pair_cursor(p))),
     })
 }

@@ -16,8 +16,8 @@ test('direction reaches the center and preferences without web push', async ({ b
     await page.locator('.side-nav a[href$="/director/notifications"]').click();
   }
   await expect(page.getByRole('heading', { name: 'الإشعارات' })).toBeVisible();
-  await page.getByRole('link', { name: 'تحتاج متابعة', exact: true }).click();
-  await expect(page).toHaveURL(/filter=needs_follow_up/);
+  await page.locator('.dv-view', { hasText: 'تحتاج متابعة' }).click();
+  await expect(page).toHaveURL(/view=needs_follow_up/);
   await page.getByRole('link', { name: 'تفضيلات التنبيهات', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'الإشعارات على هذا الجهاز' })).toBeVisible();
 });

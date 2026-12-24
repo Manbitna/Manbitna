@@ -116,6 +116,13 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         )
         .await?;
     }
+    // Last year's group, archived: the list's "archived" view (046). No pupil, teacher or lesson.
+    tx.execute(
+        "INSERT INTO public.groups (id, school_id, programme_id, term_id, label, capacity, created_by, academic_year_id, archived_at) \
+         SELECT app.uuid_v7(), $1, $2, NULL, 'التحضيري', 20, $3, $4, $5::text::timestamptz",
+        &[&SCHOOL, &r.programmes[0].id, &r.director, &r.year, &"2026-09-01T09:00:00Z"],
+    )
+    .await?;
     let e_ids: Vec<Uuid> = r.enrolments.iter().map(|e| e.id).collect();
     let e_groups: Vec<Uuid> = r.enrolments.iter().map(|e| e.group).collect();
     let e_students: Vec<Uuid> = r.enrolments.iter().map(|e| e.student).collect();

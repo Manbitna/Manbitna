@@ -54,23 +54,28 @@ internal fun StudentsNavGraph(
     // 040 behaviour notes: the student page's «السلوك» tab for teachers and directors.
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null,
     timezone: String? = null,
+    // 046: the selection print of the lists.
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
+    source: com.manbitna.app.followup.QueueSource,
 ) {
     if (!access.allows(route.page)) return
     when (route.page) {
-        SchoolPage.Students -> {
-            val vm = rememberScreenDraft("students") {
-                StudentDirectoryViewModel(api, membershipId, isOffice = access.office, hasContactVisibility = access.contacts)
-            }
-            StudentDirectoryScreen(
-                viewModel = vm,
-                onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
-                onEnrolStudent = { open(SchoolRoute(SchoolPage.Enrol)) },
-                onOpenImport = { open(SchoolRoute(SchoolPage.Import)) },
-                onOpenDuplicates = { open(SchoolRoute(SchoolPage.Duplicates)) },
-                onBack = back,
-                modifier = modifier,
-            )
-        }
+        SchoolPage.Students -> StudentDirectoryScreen(
+            list = rememberScreenDraft("students") { StudentDirectoryList(api, membershipId) },
+            api = api,
+            membershipId = membershipId,
+            isOffice = access.office,
+            hasContactVisibility = access.contacts,
+            print = print,
+            onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
+            onEnrolStudent = { open(SchoolRoute(SchoolPage.Enrol)) },
+            onOpenImport = { open(SchoolRoute(SchoolPage.Import)) },
+            onOpenDuplicates = { open(SchoolRoute(SchoolPage.Duplicates)) },
+            onRequestPresence = if (access.allows(SchoolPage.PresenceCompose)) ({ open(SchoolRoute(SchoolPage.PresenceCompose, it)) }) else null,
+            onEditStudent = if (access.office) ({ open(SchoolRoute(SchoolPage.EditStudent, it)) }) else null,
+            onBack = back,
+            modifier = modifier,
+        )
         SchoolPage.Enrol -> {
             val vm = rememberScreenDraft("enrol") {
                 EnrolStudentViewModel(api, membershipId, canEnterPhone = access.contacts, canInvite = access.canInvite)
@@ -134,7 +139,7 @@ internal fun StudentsNavGraph(
             }
         }
         SchoolPage.Guardians -> GuardianListScreen(
-            api, membershipId, access.contacts, { open(SchoolRoute(SchoolPage.GuardianRecord, it)) }, back, modifier,
+            api, membershipId, access.contacts, { open(SchoolRoute(SchoolPage.GuardianRecord, it)) }, back, modifier, print = print,
         )
         SchoolPage.GuardianRecord -> GuardianRecordScreen(
             api = api,
@@ -155,7 +160,7 @@ internal fun StudentsNavGraph(
             ImportWizardScreen(vm, { open(SchoolRoute(SchoolPage.ImportHistory)) }, back, modifier)
         }
         SchoolPage.ImportHistory -> ImportHistoryScreen(
-            api, membershipId, { open(SchoolRoute(SchoolPage.Import, it)) }, back, modifier,
+            source, { open(SchoolRoute(SchoolPage.Import, it)) }, back, modifier,
         )
         SchoolPage.FamilyProfiles -> FamilyHomeScreen(
             api = api,

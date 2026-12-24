@@ -11,7 +11,6 @@
    htmx it redraws the rows and the summary. Components #13 segmented, #31 table (list rows below
    600 px), #24 chip, #33 banner, #35 dialog. #}
 {% import "components/content.html" as content %}
-{% import "components/choices.html" as choices %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% block page_head %}<script src="/js/import.js" defer></script>{% endblock %}
@@ -34,11 +33,6 @@
     <h2 class="t-heading" id="preview-h">{{ tr.t("import-preview-title") }}</h2>
     <p class="t-small">{{ tr.t("import-preview-hint") }}</p>
     {% if let Some(summary) = summary %}{% let oob = false %}{% include "students/_import_summary.html" %}{% endif %}
-    <form method="get" action="{{ batch_href }}" class="stack" data-filter-form
-          hx-get="{{ batch_href }}/rows" hx-trigger="change" hx-target="#import-rows" hx-swap="outerHTML">
-      {{ choices::segmented("filter", tr.t("import-filter-label"), filters, filter) }}
-      <noscript><button type="submit" class="btn" data-variant="secondary">{{ tr.t("action-search") }}</button></noscript>
-    </form>
     {% if let Some(rows) = rows %}{% include "students/_import_rows.html" %}{% endif %}
   </section>
   {% else if status == "applying" %}

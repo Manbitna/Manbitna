@@ -7,28 +7,6 @@
   padding-block: var(--mb-space-10);
 }
 
-.people-summary .stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.people-summary .stat {
-  padding: var(--mb-space-2);
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: none;
-}
-
-.filter-bar.people-search {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
-  align-items: end;
-}
-
-.filter-bar.people-search .search,
-.filter-bar.people-search .field {
-  min-inline-size: 0;
-}
 
 .people-editor .people-edit-form {
   display: flex;
@@ -167,15 +145,6 @@
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
 
-.people-directory tr {
-  scroll-margin-block-start: var(--mb-space-6);
-}
-
-.people-directory tr:target,
-.people-filter [aria-current="true"] {
-  outline: var(--mb-focus-width) solid var(--mb-main);
-  outline-offset: 2px;
-}
 
 .people-editor .sheet-body {
   padding: var(--mb-space-4);
@@ -191,76 +160,7 @@
   }
 }
 
-/* The directory stacks each person into a row when its own container cannot hold six columns and an
-   explicit Edit (015 FR-006): beside the tablet rail as on a phone. The name stays a shortcut to the
-   same editor. Its wrapper measures the width (rem follows the text size), so no other table changes. */
-.people-directory-wrap {
-  container: people / inline-size;
-}
 
-@container people (max-width: 57.99rem) {
-  .people-directory,
-  .people-directory tbody,
-  .people-directory tr,
-  .people-directory td {
-    display: block;
-    inline-size: 100%;
-  }
-
-  .people-directory thead {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .people-directory tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--mb-space-2);
-    padding-block: var(--mb-space-3);
-    padding-inline: var(--mb-space-4);
-    border-block-end: var(--mb-hair) solid var(--mb-line);
-  }
-
-  .people-directory tbody tr:last-child {
-    border-block-end: 0;
-  }
-
-  .people-directory td {
-    grid-column: 1 / -1;
-    block-size: auto;
-    min-block-size: 0;
-    min-inline-size: 0;
-    padding-block: 2px;
-    padding-inline: 0;
-    border-block-end: 0;
-  }
-
-  .people-directory td[data-label]::before {
-    content: attr(data-label) ": ";
-    color: var(--mb-fg2);
-    font-size: var(--mb-small-size);
-  }
-
-  .people-directory .people-name {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .people-directory .people-access {
-    grid-column: 2;
-    grid-row: 1;
-    max-inline-size: 10rem;
-  }
-
-  .people-directory .people-access::before {
-    display: none;
-  }
-}
-
-.person-head,
 .person-membership {
   display: flex;
   flex-wrap: wrap;
@@ -295,12 +195,6 @@
   padding: 0;
 }
 
-/* ---- People filter, horizontal filter bars, form measure and disclosures ---- */
-.people-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--mb-space-2);
-}
 
 .picker {
   border-block-end: var(--mb-hair) solid var(--mb-line);

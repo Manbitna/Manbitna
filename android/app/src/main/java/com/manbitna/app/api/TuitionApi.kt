@@ -18,11 +18,8 @@ data class TuitionCharge(
     val overdueAmount: Long,
     val nextDueOn: String?,
     val status: String,
+    val studentId: String = "",
 )
-
-data class TuitionSummary(val outstanding: Long, val overdue: Long, val collectedThisMonth: Long, val overdueCharges: Int, val overduePayers: Int)
-
-data class ChargePage(val items: List<TuitionCharge>, val nextCursor: String?)
 
 data class PaymentAllocation(val chargeId: String, val amount: Long)
 
@@ -72,28 +69,19 @@ data class NewPayment(
     val allocations: List<PaymentAllocation>,
 )
 
-/** The tuition endpoints the phone uses (006): follow-up, payer account, desk payment, guardian statement. */
+/** The tuition endpoints the phone uses (006): payer account, desk payment, guardian statement. */
 interface TuitionApi {
-    suspend fun summary(): TuitionSummary
-    suspend fun charges(status: String?, q: String?, cursor: String?): ChargePage
     suspend fun payer(payerId: String): PayerAccount
     suspend fun recordPayment(payment: NewPayment): TuitionPayment
     suspend fun statement(): PayerAccount
     suspend fun charge(chargeId: String): ChargeDetail
     suspend fun reversePayment(paymentId: String, reason: String): TuitionPayment
+    /** The PDF of a payer account, a charge or the statement (046): `path` is the list's print address. */
+    suspend fun printList(path: String, body: JSONObject): ByteArray = throw UnsupportedOperationException()
 }
 
 class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : TuitionApi {
     private val http = MembershipHttp(baseUrl, membershipId, token, language)
-
-    override suspend fun summary(): TuitionSummary = http.get("/tuition/summary").let {
-        TuitionSummary(it.optLong("outstanding"), it.optLong("overdue"), it.optLong("collectedThisMonth"), it.optInt("overdueCharges"), it.optInt("overduePayers"))
-    }
-
-    override suspend fun charges(status: String?, q: String?, cursor: String?): ChargePage =
-        http.get("/tuition/charges", "status" to status, "q" to q, "cursor" to cursor).let {
-            ChargePage(it.list("items").mapJson(::parseCharge), it.str("nextCursor"))
-        }
 
     override suspend fun payer(payerId: String): PayerAccount = parseAccount(http.get("/tuition/payers/$payerId"))
 
@@ -109,6 +97,9 @@ class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, langu
     }
 
     override suspend fun statement(): PayerAccount = parseAccount(http.get("/statement"))
+
+    override suspend fun printList(path: String, body: JSONObject): ByteArray =
+        http.request("POST", path, body, pdf = true).toByteArray(Charsets.ISO_8859_1)
 
     override suspend fun charge(chargeId: String): ChargeDetail = http.get("/tuition/charges/$chargeId").let { o ->
         ChargeDetail(
@@ -127,6 +118,7 @@ class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, langu
 internal fun parseCharge(o: JSONObject) = TuitionCharge(
     id = o.getString("id"),
     studentName = o.optString("studentName"),
+    studentId = o.optString("studentId"),
     groupName = o.str("groupName"),
     payerId = o.str("payerId"),
     payerName = o.str("payerName"),

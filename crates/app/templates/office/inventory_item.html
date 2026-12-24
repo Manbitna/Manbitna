@@ -6,6 +6,8 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
@@ -31,18 +33,6 @@
 {% endif %}
 <section class="stack" aria-labelledby="history-h">
   <h2 class="t-heading" id="history-h">{{ tr.t("inventory-history") }}</h2>
-  <ul class="rows" data-testid="item-history">
-    {% for e in history %}
-    <li class="row">
-      <div class="row-main">
-        <span class="row-text">
-          <span class="row-primary">{{ e.heading }}</span>
-          {% for line in e.changes %}<span class="row-secondary">{{ line }}</span>{% endfor %}
-          {% if let Some(reason) = e.reason %}<span class="row-secondary">{{ tr.t("inventory-reason") }}: {{ reason }}</span>{% endif %}
-        </span>
-      </div>
-    </li>
-    {% endfor %}
-  </ul>
+  <div data-testid="item-history">{{ dv::data_view(history) }}</div>
 </section>
 {% endblock %}

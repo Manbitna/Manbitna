@@ -1,9 +1,9 @@
 {% extends "layouts/app.html" %}
 {# The dated absences of a month, term or year (029 FR-001, FR-002, FR-014). #}
 {% import "components/navigation.html" as nav %}
-{% import "components/feedback.html" as fb %}
+{% import "components/data-view.html" as dv %}
 {% import "components/actions.html" as actions %}
-{% block page_head %}<link rel="stylesheet" href="/css/progress.css">{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css"><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="progress-page stack">
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
@@ -18,11 +18,7 @@
 </section>
 <section class="progress-card" aria-labelledby="days-h">
   <h2 class="t-heading" id="days-h">{{ tr.t("progress-absent-days") }}</h2>
-  {% if days.is_empty() %}
-    {{ fb::empty(tr.t("progress-no-absence")) }}
-  {% else %}
-  <ul class="progress-lines">{% for d in days %}<li><span>{{ d.0 }}</span><span class="progress-chip">{{ d.1 }}</span></li>{% endfor %}</ul>
-  {% endif %}
+  {{ dv::data_view(list) }}
 </section>
 {% endif %}
 </div>

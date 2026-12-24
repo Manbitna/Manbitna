@@ -25,12 +25,14 @@ enum OfficeAttendancePages: PageArea {
         case .AttendanceSettings:
             return AnyView(OfficeSettingsView(service: service))
         case .Outstanding:
-            return AnyView(OutstandingView(service: service, setting: setting, open: open))
+            return AnyView(LateRegistersView(source: LiveQueueSource(api: api, membershipId: membershipId), open: open))
         case .ReleaseQueue:
-            return AnyView(ReleaseQueueView(service: service, setting: setting) { open(SchoolRoute(.Register, id: $0)) })
+            let source = LiveQueueSource(api: api, membershipId: membershipId)
+            return AnyView(ReleaseQueueList(source: source) { open(SchoolRoute(.Register, id: $0)) })
         case .AbsentPupils:
             let canCall = context.app.access?.allows(.CallGuardian) ?? false
-            return AnyView(AbsentPupilsView(service: service, canCall: canCall, open: open))
+            let source = LiveQueueSource(api: api, membershipId: membershipId)
+            return AnyView(AbsentPupilsList(source: source, canCall: canCall, open: open))
         case .CallGuardian:
             guard let studentId = route.id else { return nil }
             return AnyView(CallGuardianView(service: service, setting: setting, studentId: studentId, markId: route.relatedId))

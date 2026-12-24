@@ -3,7 +3,9 @@ package com.manbitna.app.ui.components
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -34,9 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +58,7 @@ import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.MbTokens
 
 /** #22 List row · سطر قائمة. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MbListRow(
     primary: String,
@@ -65,7 +71,14 @@ fun MbListRow(
     showDivider: Boolean = true,
     @DrawableRes icon: Int? = null,
     chevron: Boolean = false,
+    danger: Boolean = false,
     onClick: (() -> Unit)? = null,
+    /** 046 list row: one line each, 72 dp at the default text size, growing with larger text. */
+    dataRow: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    accessibilityActions: List<CustomAccessibilityAction> = emptyList(),
+    /** Third element under [secondary], for what does not fit beside the text at large sizes. */
+    below: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -74,21 +87,39 @@ fun MbListRow(
     val pressed by interactionSource.collectIsPressedAsState()
 
     val inCard = LocalMbInCard.current
+    // A phone number or id cut off at large text is lost, so a data row wraps once instead.
+    val dataLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1
     val bg = when {
         selected -> colors.mainTint
         pressed && onClick != null && enabled -> colors.surface
         inCard -> colors.raised
         else -> colors.bg
     }
-    val minHeight = if (secondary.isNullOrEmpty()) 56.dp else 72.dp
+    val minHeight = when {
+        dataRow -> 72.dp - if (showDivider) space.hair else 0.dp
+        secondary.isNullOrEmpty() -> 56.dp
+        else -> 72.dp
+    }
 
     Column(modifier = modifier.fillMaxWidth().background(bg)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = minHeight)
+                .semantics {
+                    if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
+                }
                 .then(
-                    if (onClick != null) {
+                    if (onClick != null && onLongClick != null) {
+                        Modifier.combinedClickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            enabled = enabled,
+                            role = Role.Button,
+                            onLongClick = onLongClick,
+                            onClick = onClick,
+                        )
+                    } else if (onClick != null) {
                         Modifier.clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -103,11 +134,11 @@ fun MbListRow(
                 .semantics {
                     if (selected) this.selected = true
                 }
-                .padding(horizontal = space.s4, vertical = space.s3),
+                .padding(horizontal = space.s4, vertical = if (dataRow) space.s2 else space.s3),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(space.s3),
         ) {
-            if (icon != null) MbIconTile(icon)
+            if (icon != null) MbIconTile(icon, danger = danger)
             if (leading != null) {
                 leading()
             }
@@ -117,18 +148,19 @@ fun MbListRow(
             ) {
                 BasicText(
                     text = primary,
-                    style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
-                    maxLines = 2,
+                    style = type.bodyStrong.copy(color = if (!enabled) colors.stone else if (danger) colors.absent else colors.fg),
+                    maxLines = if (dataRow) dataLines else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!secondary.isNullOrEmpty()) {
                     BasicText(
                         text = secondary,
                         style = type.small.copy(color = if (enabled) colors.fg2 else colors.stone),
-                        maxLines = 4,
+                        maxLines = if (dataRow) dataLines else 4,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                below?.invoke()
             }
             if (trailing != null) {
                 trailing()
@@ -151,7 +183,7 @@ fun MbListRow(
 }
 
 /** True inside [MbListCard]: rows sit on the card's raised ground with inset separators. */
-private val LocalMbInCard = staticCompositionLocalOf { false }
+internal val LocalMbInCard = staticCompositionLocalOf { false }
 
 /** A white card of list rows (028 M01). */
 @Composable
@@ -172,13 +204,13 @@ fun MbListCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 
 /** The tinted square behind a row's icon. */
 @Composable
-fun MbIconTile(@DrawableRes icon: Int, modifier: Modifier = Modifier) {
+fun MbIconTile(@DrawableRes icon: Int, modifier: Modifier = Modifier, danger: Boolean = false) {
     val colors = LocalMbColors.current
     Box(
-        modifier.size(42.dp).clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl)).background(colors.mainTint),
+        modifier.size(42.dp).clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl)).background(if (danger) colors.absent.copy(alpha = 0.12f) else colors.mainTint),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(22.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = if (danger) colors.absent else colors.mainText, modifier = Modifier.size(22.dp))
     }
 }
 

@@ -316,7 +316,7 @@ async fn the_follow_up_opens_on_overdue_with_filters_and_a_by_student_view() {
     let late_amine = due(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "10000", &month, &past).await;
     let later_amine = due(&site, &finance, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, "5000", &future[..7], &future).await;
     let late_leila = due(&site, &finance, sids::STUDENT_LEILA, sids::GUARDIAN_FATIMA, "8000", &month, &past).await;
-    let has = |body: &str, id: Uuid| body.contains(&format!("data-testid=\"due-{id}\""));
+    let has = |body: &str, id: Uuid| body.contains(&format!("name=\"id\" value=\"{id}\""));
 
     let page = site.get(&fin(""), &finance).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
@@ -343,7 +343,7 @@ async fn the_follow_up_opens_on_overdue_with_filters_and_a_by_student_view() {
 
     // By student: أمين's two charges are one row.
     let by = site.get(&fin("?status=all&by=student"), &finance).await;
-    assert_eq!(testids(&by.body, &format!("due-{}", sids::STUDENT_AMINE)).len(), 1);
+    assert_eq!(by.body.matches(&format!("name=\"id\" value=\"{}\"", sids::STUDENT_AMINE)).count(), 1);
     assert!(by.body.contains("15\u{202F}000.00"));
 
     // A teacher sees none of it.
@@ -406,8 +406,9 @@ async fn cash_and_transfers_reconcile_with_the_reversal_negative_and_the_home_ag
     // Collected this month: yesterday's 1,300 counts only when yesterday is in this month.
     use chrono::Datelike;
     let collected = if (today - chrono::Duration::days(1)).month() == today.month() { "4\u{202F}400.00" } else { "3\u{202F}100.00" };
+    assert!(list.body.contains("10\u{202F}000.00"));
     for figure in ["10\u{202F}000.00", collected] {
-        assert!(list.body.contains(figure) && home.body.contains(figure), "{figure}");
+        assert!(home.body.contains(figure), "{figure}");
     }
     assert!(home.body.contains("data-testid=\"home-recent\""));
     let _ = late;

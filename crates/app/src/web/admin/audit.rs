@@ -6,73 +6,50 @@
 //! `manage_roles`; the same rows reach the Android app through `crate::api::admin::audit`. The
 //! trail is only read here: nothing on this page can change it (the table is append-only).
 
-use std::collections::HashMap;
-
 use arabic::digits::localise_digits;
 use askama::Template;
+use axum::body::Bytes;
 use axum::extract::Query;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
-use db::audit_trail::{AuditQuery, AuditRow, KNOWN_ACTIONS, list};
+use db::audit_trail::{AuditQuery, AuditRow, KNOWN_ACTIONS, count, list};
+use db::context::Request;
 use db::persons::{PeopleQuery, list_people};
 use domain::{Action, Role};
 use i18n::{Args, Translator};
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
-use crate::forms::url_encode;
+use crate::data_view::{DataView, Filter, ListDef, ListState, Row};
+use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::memberships::parse_day;
-use crate::page::{Shell, display_name, layout_for_actor, may, translator_for_actor};
-use crate::ui::{Cell, Column, HeaderAction, TableRow};
-use crate::ui_forms::{Choice, DateCfg};
-use crate::web::admin::people::date_cfg;
-use crate::web::{no_store, render};
-
-const PAGE_SIZE: i64 = 30;
+use crate::page::{Shell, display_name, may, translator_for_actor};
+use crate::render::SchoolFormat;
+use crate::school_host::school_path;
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction};
+use crate::web::{listing, no_store, render};
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/s/{slug}/{role}/admin/audit", get(page))
+    Router::new().route("/s/{slug}/{role}/admin/audit", get(page)).route("/s/{slug}/{role}/admin/audit/print", post(print))
 }
+
+const LIST: ListDef<'static> = ListDef { views: &[], filters: &["person_id", "action", "from", "to"], sorts: &[], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "admin/audit.html")]
-#[allow(dead_code)]
 struct AuditPage {
     layout: Layout,
-    tr: Translator,
     shell: Shell,
     title: String,
-    no_actions: Vec<HeaderAction>,
-    action_path: String,
-    clear_href: String,
-    person_label: String,
-    people: Vec<Choice>,
-    person: String,
-    action_label: String,
-    actions: Vec<Choice>,
-    action: String,
-    from_label: String,
-    from: String,
-    from_error: String,
-    to_label: String,
-    to: String,
-    to_error: String,
-    date_cfg: DateCfg,
-    filter_label: String,
-    clear_label: String,
-    caption: String,
-    columns: Vec<Column>,
-    rows: Vec<TableRow>,
-    empty_text: String,
-    next_href: Option<String>,
-    next_label: String,
+    actions: Vec<HeaderAction>,
+    list: DataView,
 }
 
 /// The label of an action: `membership.ended` is `audit-action-membership-ended`; an action the
@@ -138,147 +115,111 @@ pub(crate) fn change_lines(tr: Translator, changes: &Value) -> Vec<String> {
         .collect()
 }
 
-fn row_view(tr: Translator, row: &AuditRow) -> TableRow {
-    let empty = tr.t("ui-empty-cell");
-    let non_empty = |s: String| if s.trim().is_empty() { empty.clone() } else { s };
+fn row_view(tr: Translator, row: &AuditRow) -> Row {
     let subject = display_name(row.subject_name_ar.as_deref(), row.subject_name_latin.as_deref());
-    let mut details = Vec::new();
-    if !subject.is_empty() {
-        details.push(subject);
-    }
-    details.extend(change_lines(tr, &row.changes));
-    TableRow {
-        cells: vec![
-            Cell::plain(action_text(tr, &row.action)),
-            Cell::ltr_text(localise_digits(&row.occurred_local.format("%Y-%m-%d %H:%M").to_string(), tr.digits)),
-            Cell::plain(actor_text(tr, row)),
-            Cell::plain(non_empty(details.join(" · "))),
-            Cell::plain(non_empty(row.reason.clone().unwrap_or_default())),
-        ],
-        ..TableRow::default()
+    let details = std::iter::once(subject).filter(|s| !s.is_empty()).chain(change_lines(tr, &row.changes)).collect::<Vec<_>>().join(" · ");
+    let when = localise_digits(&row.occurred_local.format("%Y-%m-%d %H:%M").to_string(), tr.digits);
+    let who = actor_text(tr, row);
+    let name = action_text(tr, &row.action);
+    Row {
+        id: row.id.to_string(),
+        name: name.clone(),
+        second: format!("\u{2066}{when}\u{2069} · {who}"),
+        cells: vec![Cell::plain(name), Cell::ltr_text(when), Cell::plain(who), Cell::plain(listing::dash(details)), Cell::plain(listing::dash(row.reason.clone().unwrap_or_default()))],
+        ..Row::default()
     }
 }
 
-async fn page(
-    auth: Auth,
-    Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+/// The query of a list state; a filter that cannot be read is left out.
+fn query_of(state: &ListState, limit: i64, ids: Option<Vec<Uuid>>) -> AuditQuery {
+    let day = |name| parse_day(state.filter(name)).ok().flatten();
+    AuditQuery {
+        person_id: Uuid::parse_str(state.filter("person_id")).ok(),
+        action: Some(state.filter("action").to_string()).filter(|a| !a.is_empty()),
+        from: day("from"),
+        to: day("to"),
+        ids,
+        limit,
+        offset: state.offset(),
+    }
+}
+
+/// The list of a state: its events, or a selection of them, with the choices of its filters.
+async fn listing(req: &Request<'_>, tr: Translator, state: &ListState, limit: i64, ids: Option<Vec<Uuid>>) -> db::Result<DataView> {
+    let actor = &req.actor;
+    let base = school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()));
+    let query = query_of(state, limit, ids);
+    let events = list(&req.tx, &actor.school.timezone, &query).await?;
+    let total = count(&req.tx, &actor.school.timezone, &query).await?;
+    let people = list_people(&req.tx, &PeopleQuery { limit: 500, ..PeopleQuery::default() }).await?;
+    let filter = |name: &str, label: &str, choices: Vec<(String, String)>| Filter {
+        name: name.into(),
+        label: tr.t(label),
+        date: matches!(name, "from" | "to"),
+        choices,
+        value: state.filter(name).to_string(),
+        remove_href: state.without(&base, name),
+        ..Filter::default()
+    };
+    let mut view = listing::empty_list(tr, "audit", tr.t("audit-title"), base.clone(), state, tr.t("audit-empty"));
+    view.filters = vec![
+        filter("person_id", "audit-filter-person", people.iter().map(|p| (p.person_id.to_string(), display_name(p.name_ar.as_deref(), p.name_latin.as_deref()))).collect()),
+        filter("action", "audit-filter-action", KNOWN_ACTIONS.iter().map(|a| (a.to_string(), action_text(tr, a))).collect()),
+        filter("from", "audit-filter-from", Vec::new()),
+        filter("to", "audit-filter-to", Vec::new()),
+    ];
+    view.columns = [("action", "audit-col-action", 22), ("when", "audit-col-when", 16), ("who", "audit-col-who", 16), ("details", "audit-col-details", 0), ("reason", "audit-col-reason", 18)]
+        .map(|(key, label, width)| listing::column(tr, key, label, width))
+        .into();
+    view.rows = events.iter().map(|e| row_view(tr, e)).collect();
+    view.total = total;
+    let end = state.offset() + events.len() as i64;
+    view.next_href = (end < total).then(|| state.with_cursor(&base, &format!("o:{end}")));
+    view.counted(&SchoolFormat::new(&actor.school, tr));
+    Ok(view)
+}
+
+pub(crate) async fn page(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Vec<(String, String)>>, headers: HeaderMap) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if !may(&req.actor, Action::ViewAudit) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let actor = req.actor.clone();
-    let tr = translator_for_actor(&actor);
-
-    let person_id = query.get("person_id").and_then(|p| Uuid::parse_str(p).ok());
-    let action = query.get("action").map(|a| a.trim().to_string()).filter(|a| !a.is_empty());
-    let from_text = query.get("from").map(|d| d.trim().to_string()).unwrap_or_default();
-    let to_text = query.get("to").map(|d| d.trim().to_string()).unwrap_or_default();
-    let (from, from_error) = match parse_day(&from_text) {
-        Ok(day) => (day, String::new()),
-        Err(_) => (None, tr.t("validation-date-invalid")),
-    };
-    let (to, to_error) = match parse_day(&to_text) {
-        Ok(day) => (day, String::new()),
-        Err(_) => (None, tr.t("validation-date-invalid")),
-    };
-    let offset = query.get("cursor").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0).max(0);
-
-    let mut events = list(
-        &req.tx,
-        &actor.school.timezone,
-        &AuditQuery {
-            person_id,
-            action: action.clone(),
-            from,
-            to,
-            limit: PAGE_SIZE + 1,
-            offset,
-        },
-    )
-    .await
-    .map_err(|e| auth.internal(e))?;
-    let has_more = events.len() as i64 > PAGE_SIZE;
-    events.truncate(PAGE_SIZE as usize);
-    let people = list_people(&req.tx, &PeopleQuery { limit: 500, ..PeopleQuery::default() })
-        .await
-        .map_err(|e| auth.internal(e))?;
-    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
-        .await
-        .map_err(|e| auth.internal(e))?;
-    req.commit().await.map_err(|e| auth.internal(e))?;
-
-    let base = school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()));
-    let mut filters = Vec::new();
-    if let Some(p) = person_id {
-        filters.push(format!("person_id={p}"));
+    let tr = translator_for_actor(&req.actor);
+    let state = ListState::parse(LIST, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = listing(&req, tr, &state, listing::PAGE as i64, None).await.map_err(|e| auth.internal(e))?;
+    if listing::wants_list(&headers) {
+        return listing::fragment(list, &headers);
     }
-    if let Some(a) = &action {
-        filters.push(format!("action={}", url_encode(a)));
-    }
-    if !from_text.is_empty() {
-        filters.push(format!("from={}", url_encode(&from_text)));
-    }
-    if !to_text.is_empty() {
-        filters.push(format!("to={}", url_encode(&to_text)));
-    }
-    let next_href = has_more.then(|| {
-        let mut parts = filters.clone();
-        parts.push(format!("cursor={}", offset + PAGE_SIZE));
-        format!("{base}?{}", parts.join("&"))
-    });
+    let title = tr.t("audit-title");
+    let actions = vec![HeaderAction {
+        icon: "users".into(),
+        label: tr.t("admin-nav-people"),
+        href: school_path(&req.actor.school.slug, format_args!("/{}/admin/people", req.actor.role.as_str())),
+    }];
+    let (_, layout, shell) = crate::web::students::common::chrome(&req, &auth, &title).await?;
+    Ok(no_store(render(StatusCode::OK, &AuditPage { layout, shell, title, actions, list }, &headers)?))
+}
 
-    let mut person_options = vec![Choice::new("", tr.t("audit-person-any"))];
-    person_options.extend(people.iter().map(|p| {
-        Choice::new(p.person_id.to_string(), display_name(p.name_ar.as_deref(), p.name_latin.as_deref()))
-    }));
-    let mut action_options = vec![Choice::new("", tr.t("audit-action-any"))];
-    action_options.extend(KNOWN_ACTIONS.iter().map(|a| Choice::new(*a, action_text(tr, a))));
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    print_events(req, &auth, &services, &Form::parse(&body)).await
+}
 
-    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
-    let page = AuditPage {
-        layout: layout_for_actor(&actor, tr, tr.t("audit-title")),
-        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()))),
-        title: tr.t("audit-title"),
-        no_actions: vec![HeaderAction {
-            icon: "users".into(),
-            label: tr.t("admin-nav-people"),
-            href: school_path(&actor.school.slug, format_args!("/{}/admin/people", actor.role.as_str())),
-        }],
-        action_path: base.clone(),
-        clear_href: base,
-        person_label: tr.t("audit-filter-person"),
-        people: person_options,
-        person: person_id.map(|p| p.to_string()).unwrap_or_default(),
-        action_label: tr.t("audit-filter-action"),
-        actions: action_options,
-        action: action.unwrap_or_default(),
-        from_label: tr.t("audit-filter-from"),
-        from: from_text,
-        from_error,
-        to_label: tr.t("audit-filter-to"),
-        to: to_text,
-        to_error,
-        date_cfg: date_cfg(&actor, tr),
-        filter_label: tr.t("audit-filter-submit"),
-        clear_label: tr.t("audit-filter-clear"),
-        caption: tr.t("audit-title"),
-        columns: vec![
-            column("audit-col-action"),
-            column("audit-col-when"),
-            column("audit-col-who"),
-            column("audit-col-details"),
-            column("audit-col-reason"),
-        ],
-        rows: events.iter().map(|e| row_view(tr, e)).collect(),
-        empty_text: tr.t("audit-empty"),
-        next_href,
-        next_label: tr.t("action-continue"),
-        tr,
-    };
-    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+/// The document of a posted state and selection, for the web and the API.
+pub(crate) async fn print_events(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    if !may(&req.actor, Action::ViewAudit) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let mut state = ListState::parse(LIST, form.pairs());
+    state.cursor = None;
+    let ids = listing::selection(form);
+    let selected = ids.is_some();
+    let list = listing(&req, tr, &state, crate::web::directory_print::MAX_ROWS as i64 + 1, ids).await.map_err(|e| auth.internal(e))?;
+    let table = listing::printed(&list, &state, &SchoolFormat::new(&req.actor.school, tr), "audit", "audit-title", Vec::new(), selected);
+    listing::print(req, auth, services, table).await
 }
 
 #[cfg(test)]

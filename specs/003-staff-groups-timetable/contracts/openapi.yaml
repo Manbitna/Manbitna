@@ -34,6 +34,243 @@ tags:
 - name: schedule
   description: Published sessions for the office, teachers, students and guardians (FR-018–FR-020).
 paths:
+  /m/{membershipId}/academic-years/print:
+    post:
+      operationId: printAcademicYears
+      tags:
+      - calendar
+      summary: Print the selected rows, or every result (046 FR-023)
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
+  /m/{membershipId}/calendar-exceptions/print:
+    post:
+      operationId: printCalendarExceptions
+      tags:
+      - calendar
+      summary: Print the selected rows, or every result (046 FR-023)
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
+  /m/{membershipId}/programmes/print:
+    post:
+      operationId: printProgrammes
+      tags:
+      - calendar
+      summary: Print the selected rows, or every result (046 FR-023)
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
+  /m/{membershipId}/rooms/print:
+    post:
+      operationId: printRooms
+      tags:
+      - calendar
+      summary: Print the selected rows, or every result (046 FR-023)
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
+  /m/{membershipId}/timetables/print:
+    post:
+      operationId: printTimetables
+      tags:
+      - timetable
+      summary: Print the selected rows, or every result (046 FR-023)
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
+  /m/{membershipId}/groups/{groupId}/roster/print:
+    post:
+      operationId: printGroupRoster
+      tags:
+      - groups
+      summary: Print the roster (046), the office's list or the teacher's class
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
+  /m/{membershipId}/groups/print:
+    post:
+      operationId: printGroups
+      tags:
+      - groups
+      summary: Print the group list (046), the school's or the teacher's own
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
   /m/{membershipId}/academic-years:
     get:
       operationId: listAcademicYears
@@ -567,6 +804,20 @@ paths:
         schema:
           $ref: '#/components/schemas/Date'
       - $ref: '#/components/parameters/Cursor'
+      - name: view
+        in: query
+        required: false
+        description: The view of the list (046). Absent, every record.
+        schema:
+          type: string
+          enum: [current, ending, ended]
+      - name: sort
+        in: query
+        required: false
+        description: By name.
+        schema:
+          type: string
+          enum: [name, -name]
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -915,6 +1166,19 @@ paths:
         schema:
           type: boolean
       - $ref: '#/components/parameters/Cursor'
+      - name: view
+        in: query
+        required: false
+        description: The view of the data view (046); active by default.
+        schema:
+          type: string
+          enum: [active, archived]
+      - name: sort
+        in: query
+        required: false
+        description: "`name` or `-name`."
+        schema:
+          type: string
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -1313,6 +1577,19 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: view
+        in: query
+        description: 'Adds views and total (046). The office: current (default), upcoming or ended on the date, with the membership of each row. The teacher of the group today: all, repetition or absent, with the results.'
+        schema:
+          type: string
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: sort
+        in: query
+        schema:
+          type: string
       - name: 'on'
         in: query
         schema:
@@ -2278,6 +2555,41 @@ paths:
         in: query
         schema:
           $ref: '#/components/schemas/Date'
+      - name: view
+        in: query
+        description: The view (046)
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Search (046)
+        schema:
+          type: string
+      - name: teacher
+        in: query
+        description: Filter (046)
+        schema:
+          type: string
+      - name: room
+        in: query
+        description: Filter (046)
+        schema:
+          type: string
+      - name: sort
+        in: query
+        description: Column key, with a leading - for descending (046)
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        description: Opaque (046)
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: Page size (046)
+        schema:
+          type: string
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -2290,6 +2602,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/TodayView'
         '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/today/print:
+    post:
+      tags: [schedule]
+      operationId: printToday
+      summary: The list as a PDF, the selected rows or every result of the state (046 FR-023)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/publications:
     get:
@@ -2313,6 +2652,18 @@ paths:
                 $ref: '#/components/schemas/PublicationPage'
         '403':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/publications/print:
+    post:
+      operationId: printPublications
+      tags: [timetable]
+      summary: PDF of the selected publications, or of all of them (046)
+      parameters: [{name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListPrint'}}}}
+      responses:
+        '200': {description: PDF document., content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/publications/{publicationId}:
     get:
       operationId: getPublication
@@ -2368,6 +2719,28 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    ListPrint:
+      type: object
+      description: The state of a list and the selection (046). Every field is optional.
+      properties:
+        view:
+          type: string
+        q:
+          type: string
+        sort:
+          type: string
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        ids:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        all:
+          type: boolean
     Problem:
       type: object
       required:
@@ -2983,6 +3356,22 @@ components:
       required:
       - items
       properties:
+        views:
+          type: array
+          description: Each view of the list with its count (046).
+          items:
+            type: object
+            required:
+            - key
+            - count
+            properties:
+              key:
+                type: string
+              count:
+                type: integer
+        total:
+          type: integer
+          description: The size of the current result, loaded or not.
         items:
           type: array
           items:
@@ -3095,6 +3484,22 @@ components:
       required:
       - items
       properties:
+        views:
+          type: array
+          description: Each view of the list with its count (046).
+          items:
+            type: object
+            required:
+            - key
+            - count
+            properties:
+              key:
+                type: string
+              count:
+                type: integer
+        total:
+          type: integer
+          description: The size of the current result, loaded or not.
         items:
           type: array
           items:
@@ -3237,6 +3642,16 @@ components:
       - 'on'
       - entries
       properties:
+        views:
+          type: array
+          items:
+            type: object
+            required: [key, count]
+            properties:
+              key: {type: string}
+              count: {type: integer}
+        total:
+          type: integer
         group_id:
           type: string
           format: uuid
@@ -3256,6 +3671,27 @@ components:
                 format: uuid
               name:
                 type: string
+              absence:
+                type: string
+              memorization:
+                type: string
+              repetition:
+                type: string
+              enrolment_id:
+                type: string
+                format: uuid
+                description: With `view`, and for the office only, like the fields below.
+              starts_on:
+                $ref: '#/components/schemas/Date'
+              ends_on:
+                type: [string, 'null']
+                format: date
+              transferred:
+                type: boolean
+              ended_reason:
+                type: [string, 'null']
+              override_reason:
+                type: [string, 'null']
     TimetableCreate:
       type: object
       required:
@@ -4016,6 +4452,28 @@ components:
       - needs_teacher
       - counts
       properties:
+        items:
+          type: array
+          description: The rows, only when `view` is asked for (046), as are the next five keys.
+          items:
+            type: object
+            additionalProperties: true
+        views:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        filters:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total:
+          type: integer
+        truncated:
+          type: boolean
+        next_cursor:
+          type: [string, 'null']
         date:
           $ref: '#/components/schemas/Date'
         is_teaching_day:

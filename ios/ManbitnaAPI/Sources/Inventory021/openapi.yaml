@@ -29,6 +29,39 @@ security:
 tags:
 - name: inventory
 paths:
+  /m/{membershipId}/inventory/print:
+    post:
+      operationId: printInventory
+      tags:
+      - inventory
+      summary: Print the inventory list (046)
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
   /m/{membershipId}/inventory:
     get:
       tags: [inventory]
@@ -43,6 +76,7 @@ paths:
       - {name: condition, in: query, schema: {type: string, enum: [good, repair]}}
       - {name: retired, in: query, schema: {type: boolean, default: false}, description: 'true lists only retired items; the default lists only items in service'}
       - {name: cursor, in: query, schema: {type: string}, description: 'Opaque, from nextCursor'}
+      - {name: view, in: query, schema: {type: string, enum: [service, good, repair, retired]}, description: 'The view of the data view (046); service by default'}
       responses:
         '200':
           description: One page of 50, ordered by number, and how many items match in all
@@ -55,6 +89,14 @@ paths:
                   items: {type: array, items: {$ref: '#/components/schemas/Item'}}
                   total: {type: integer}
                   nextCursor: {type: [string, 'null']}
+                  views:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, count]
+                      properties:
+                        key: {type: string}
+                        count: {type: integer}
         '403': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
     post:
@@ -131,6 +173,18 @@ paths:
         '403': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
         '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/inventory/{itemId}/history/print:
+    post:
+      operationId: printInventoryItemHistory
+      tags: [inventory]
+      summary: PDF of what happened to an item (046)
+      parameters: [{name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}, {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListPrint'}}}}
+      responses:
+        '200': {description: PDF document., content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/inventory/{itemId}/retire:
     post:
       tags: [inventory]
@@ -171,6 +225,28 @@ components:
       content:
         application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
   schemas:
+    ListPrint:
+      type: object
+      description: The state of a list and the selection (046). Every field is optional.
+      properties:
+        view:
+          type: string
+        q:
+          type: string
+        sort:
+          type: string
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        ids:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        all:
+          type: boolean
     Problem:
       type: object
       required: [type, title, status, code]

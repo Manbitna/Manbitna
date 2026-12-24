@@ -1,0 +1,11 @@
+{% extends "layouts/app.html" %}
+{# A page that is its header and one data view (046). #}
+{% import "components/data-view.html" as dv %}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{{ dv::data_view(list) }}
+{% endblock %}

@@ -36,7 +36,7 @@ test('013 overview: current, preparing, folded history and labelled default copy
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   await withLock(portOf(baseURL), 'timetable', async () => {
     await page.goto(TIMETABLES);
-    await expect(page.getByTestId('tt-current')).toContainText('الجدول المعمول به');
+    await expect(page.locator('[data-testid=tt-row][data-state=current]')).toHaveCount(1);
     await expect(page.getByTestId('week-overview')).toBeVisible();
     await expect(page.getByTestId('tt-history')).not.toHaveAttribute('open');
     await page.locator('.band-actions a').click();
@@ -47,10 +47,10 @@ test('013 overview: current, preparing, folded history and labelled default copy
     const editor = await createSpecial(page, 'فترة تجريبية 013', 100, 120);
     try {
       await page.goto(TIMETABLES);
-      await expect(page.getByTestId('tt-drafts')).toContainText('فترة تجريبية 013');
-      await expect(page.getByTestId('tt-drafts')).toContainText('جدول فارغ');
-      await expect(page.getByTestId('tt-drafts').getByRole('link', { name: 'معاينة قبل النشر' })).toHaveAttribute('href', `${editor}/publish`);
-      const results = await new AxeBuilder({ page }).include('.tt-index').analyze();
+      const draft = page.locator('[data-testid=tt-row][data-state=draft]', { hasText: 'فترة تجريبية 013' });
+      await expect(draft).toContainText('جدول فارغ');
+      await expect(draft.getByRole('link', { name: 'معاينة قبل النشر' })).toHaveAttribute('href', `${editor}/publish`);
+      const results = await new AxeBuilder({ page }).include('.tt-versions').analyze();
       expect(results.violations).toEqual([]);
     } finally {
       await discard(page, editor);

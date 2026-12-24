@@ -19,6 +19,7 @@ pub mod changes;
 pub mod groups;
 pub mod inventory;
 pub mod scan;
+pub mod session_list;
 pub mod sessions;
 pub mod staff;
 pub mod timetable;
@@ -46,7 +47,6 @@ pub fn daily_ops_tabs(actor: &db::context::Actor, tr: i18n::Translator, active: 
         // 039 exceptional session: «الحصص الإضافية».
         ("extra-sessions", "office/extra-sessions", "ops-tab-extra-sessions", may(actor, Action::ViewSchedule)),
         ("cover", "cover", "ops-tab-cover", cover_desk),
-        ("outstanding", "registers/outstanding", "ops-tab-outstanding", office),
         ("absent", "attendance/absent", "ops-tab-absent", office),
         // The coordinator's own reports stay at `/teacher/absences`; the desk's list is under the desk.
         ("absences", if coordinator { "cover/absences" } else { "absences" }, "ops-tab-absences", cover_desk),

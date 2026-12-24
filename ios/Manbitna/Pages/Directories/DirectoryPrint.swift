@@ -1,4 +1,3 @@
-import Directories018
 import QuickLook
 import SwiftUI
 
@@ -6,43 +5,6 @@ import SwiftUI
 /// saves and shares it.
 protocol DirectoryPrinting: Sendable {
     func document() async throws(APIError) -> Data
-}
-
-struct StudentDirectoryPrint: DirectoryPrinting {
-    let api: API
-    let membershipId: String
-    let query: String
-    let status: String
-    let attention: String?
-
-    func document() async throws(APIError) -> Data {
-        let (client, id) = (api.directories, membershipId)
-        let (q, status, attention) = (query.isEmpty ? nil : query, self.status == "current" ? nil : self.status, attention)
-        return try await API.run {
-            let body = try await client.printStudentDirectory(
-                path: .init(membershipId: id), query: .init(q: q, status: status, attention: attention)
-            ).ok.body.pdf
-            return try await Data(collecting: body, upTo: 16 << 20)
-        }
-    }
-}
-
-struct StaffDirectoryPrint: DirectoryPrinting {
-    let api: API
-    let membershipId: String
-    let employees: Bool
-    let query: String
-
-    func document() async throws(APIError) -> Data {
-        let (client, id, employees) = (api.directories, membershipId, employees)
-        let q = query.isEmpty ? nil : query
-        return try await API.run {
-            let body = try await client.printStaffDirectory(
-                path: .init(membershipId: id), query: .init(directory: employees ? .employees : .teachers, q: q)
-            ).ok.body.pdf
-            return try await Data(collecting: body, upTo: 16 << 20)
-        }
-    }
 }
 
 @MainActor @Observable
@@ -78,22 +40,5 @@ enum PrintedPDF {
 
     static func discard(_ url: URL?) {
         if let url { try? FileManager.default.removeItem(at: url) }
-    }
-}
-
-/// The print action of a directory's toolbar, for the office.
-struct DirectoryPrintButton: View {
-    @Bindable var model: DirectoryPrintModel
-    let source: () -> any DirectoryPrinting
-    let title: String
-
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        MbIconButton(icon: "printer", label: l10n.t("directory-print-action")) {
-            Task { await model.run(source(), title: title) }
-        }
-        .disabled(model.busy)
-        .quickLookPreview($model.document)
     }
 }

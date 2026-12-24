@@ -3,7 +3,7 @@
 //!
 //! | Budget | Limit | What is measured |
 //! |---|---|---|
-//! | Product CSS | 27 KB gzip | `tokens.css` + `base.css` + `components.css` + `print.css`, each gzipped on its own and added up (the bytes a product page downloads) |
+//! | Product CSS | 30 KB gzip | `tokens.css` + `base.css` + `components.css` + `print.css`, each gzipped on its own and added up (the bytes a product page downloads) |
 //! | Each font | 100 KB | the `.woff2` file in `static/fonts/` (already compressed, so raw size) |
 //! | Icon sprite | 15 KB gzip | `static/icons.svg` |
 //! | Page JS | 30 KB gzip | per `/design` page, the scripts that page references |
@@ -32,7 +32,9 @@ use flate2::write::GzEncoder;
 pub const KB: u64 = 1024;
 // Raised 25 → 26 KB on 2026-12-20: the 038–040 foundation (needs-attention list, per-pupil audience) and 039's extra-session styles add ~1.9 KB gzip of new components with no duplicate left to trim.
 // Raised 26 → 27 KB on 2026-12-22: 26 KB had 9 bytes of room left, and 033 phone web adds the School page, the Messages segments and the scanner destination, with no unused style to remove.
-pub const CSS_GZIP_MAX: u64 = 27 * KB;
+// Raised 27 → 30 KB on 2026-12-23: the 046 data view adds ~2.3 KB while the lists it replaces still use the old
+// list styles. Lower it again when the last list is converted and those styles are deleted.
+pub const CSS_GZIP_MAX: u64 = 30 * KB;
 pub const FONT_MAX: u64 = 100 * KB;
 pub const SPRITE_GZIP_MAX: u64 = 15 * KB;
 pub const PAGE_JS_GZIP_MAX: u64 = 30 * KB;
@@ -62,7 +64,9 @@ pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
 pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
 /// Product pages that load an island of their own, measured like the `/design` pages (base layout,
 /// app layout, the page's own scripts): feature 002's import pages carry `import.js`, 003's timetable editor `timetable-grid.js`.
-pub const PRODUCT_PAGES: [(&str, &str); 11] = [
+pub const PRODUCT_PAGES: [(&str, &str); 12] = [
+    // The data view (046): the same scripts on every list.
+    ("/students (046)", "crates/app/templates/students/index.html"),
     ("/students/new", "crates/app/templates/students/new.html"),
     ("/office/staff/new", "crates/app/templates/office/staff_new.html"),
     ("/students/import", "crates/app/templates/students/import_index.html"),
@@ -374,6 +378,10 @@ pub fn measure(root: &Path) -> Result<Report, String> {
         };
         let (app_srcs, app_inline) = scripts_of(&inherited);
         let (mut srcs, mut inline) = scripts_of(&html);
+        // `nav::tabs` writes its own script tag, out of sight of the scan (046).
+        if html.contains("nav::tabs(") {
+            srcs.push("/js/tabs.js".into());
+        }
         srcs.splice(0..0, base_srcs.iter().chain(&app_srcs).cloned());
         inline.splice(0..0, base_inline.iter().chain(&app_inline).cloned());
         let mut bytes = 0;

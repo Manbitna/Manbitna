@@ -9,16 +9,20 @@ bdi,.num{font-variant-numeric:tabular-nums}
 .meta{margin-inline-start:auto;text-align:end;font-size:8.5pt;color:#575044}
 .rule{height:1.2mm;background:var(--main);position:relative;border-radius:1mm}
 .rule::after{content:"";position:absolute;inset-inline-start:0;top:0;width:34mm;height:100%;background:var(--second);border-radius:1mm}
-.title{display:flex;align-items:baseline;gap:3mm;margin:6mm 0 4mm}
-.title h1{font-size:18pt;margin-inline-end:auto}
+.title{display:flex;flex-wrap:wrap;align-items:baseline;gap:2mm 3mm;margin:6mm 0 4mm}
+.title h1{font-size:18pt;flex:1 0 100%}
 .chip{font-size:8.5pt;border:.3mm solid #e4ddcf;border-radius:10mm;padding:0 3mm;color:#575044;white-space:nowrap}
 table{width:100%;border-collapse:collapse}
 thead{display:table-header-group}
 tr{break-inside:avoid}
 th{font-size:8.5pt;font-weight:600;color:var(--main);text-align:start;padding:2mm 2.5mm;border-bottom:.5mm solid var(--main)}
+th+th{min-width:17mm}
 td{padding:1.4mm 2.5mm;height:8.2mm;border-bottom:.25mm solid #e4ddcf;overflow-wrap:anywhere}
 tbody tr:nth-child(even){background:#faf8f3}
 .n{width:12mm;color:#575044;font-size:8.5pt}
+.num-col{text-align:right;direction:ltr;font-variant-numeric:tabular-nums}
+.day td{font-weight:600;background:#f5f1e8}
+.sum td{font-weight:600;border-top:.5mm solid var(--main);border-bottom:.5mm solid var(--main)}
 h2{font-size:11pt;color:var(--main);margin:6mm 0 1mm;break-after:avoid}
 .stats{display:flex;gap:3mm}
 .stat{flex:1;background:#f5f1e8;border-radius:2.5mm;padding:3mm 4mm}

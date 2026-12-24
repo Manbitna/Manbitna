@@ -22,6 +22,7 @@ enum Sched {
         var title: String?
         var startsOn: String
         var endsOn: String?
+        var groups: [String] = []
     }
 
     struct Window: Equatable, Hashable, Sendable {
@@ -75,6 +76,8 @@ enum Sched {
         var capacity: Int?
         var studentCount: Int
         var archived: Bool
+        /// The teachers assigned today, names joined.
+        var teachers: String = ""
     }
 
     struct Assignment: Identifiable, Equatable, Sendable {
@@ -95,6 +98,31 @@ enum Sched {
     struct Roster: Equatable, Sendable {
         var on: String
         var entries: [Ref]
+    }
+
+    /// A teacher's class roster as a list (046).
+    struct ClassRoster: Equatable, Sendable {
+        struct Pupil: Identifiable, Equatable, Sendable {
+            var id: String
+            var name: String
+            var absence: String
+            var memorization: String
+        }
+
+        var pupils: [Pupil]
+        var views: [String: Int]
+    }
+
+    /// One row of the office's roster list (046): a pupil and the membership behind the row.
+    struct RosterRow: Equatable, Sendable {
+        var studentId: String
+        var name: String
+        var enrolmentId: String?
+        var startsOn: String?
+        var endsOn: String?
+        var transferred = false
+        var endedReason: String?
+        var overrideReason: String?
     }
 
     // MARK: Timetables
@@ -262,6 +290,9 @@ enum Sched {
 /// 003 US2: the staff directory, one record, the teacher's own record and its availability.
 protocol StaffService: Sendable {
     func listStaff(query: String?, kind: String?, directory: Sched.StaffDirectory?) async throws -> [Sched.StaffMember]
+    /// The staff list of the data view (046): `view`, `q`, `kind`, `on`, `sort`.
+    func staffPage(_ query: [String: String], directory: Sched.StaffDirectory?, cursor: String?) async throws -> MbDataPage<Sched.StaffMember>
+    func printStaff(_ state: MbDataViewState, directory: Sched.StaffDirectory?) async throws(APIError) -> Data
     func staff(id: String) async throws -> Sched.StaffRecord
     func myStaff() async throws -> Sched.StaffRecord
     func findStaffPersonCandidates(query: String) async throws -> [Sched.StaffPersonCandidate]
@@ -272,21 +303,51 @@ protocol StaffService: Sendable {
 
 extension StaffService {
     func findStaffPersonCandidates(query: String) async throws -> [Sched.StaffPersonCandidate] { [] }
+    func staffPage(_ query: [String: String], directory: Sched.StaffDirectory?, cursor: String?) async throws -> MbDataPage<Sched.StaffMember> {
+        MbDataPage()
+    }
+    func printStaff(_ state: MbDataViewState, directory: Sched.StaffDirectory?) async throws(APIError) -> Data { Data() }
 }
 
 /// 003 US3: groups, their teachers, rosters and enrolments, and the students an office may add.
 protocol GroupsService: Sendable {
     func listGroups(query: String?) async throws -> [Sched.Group]
+    /// The group list of the data view (046): `view`, `q`, `programme`, `year`, `sort`.
+    func groupsList(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Sched.Group>
+    func printGroups(_ state: MbDataViewState) async throws(APIError) -> Data
+    /// The filter choices; a role that may not read the calendar gets none.
+    func groupFilters() async -> (programmes: [MbOption], years: [MbOption])
     func group(id: String) async throws -> Sched.Group
     func teachers(groupId: String) async throws -> [Sched.Assignment]
     func enrolments(groupId: String) async throws -> [Sched.Enrolment]
     func roster(groupId: String, on: String?) async throws -> Sched.Roster
+    func classRoster(groupId: String, view: String, query: String) async throws -> Sched.ClassRoster
+    /// The PDF of the teacher's classes, or of one class's roster.
+    func printClasses(groupId: String?, state: MbDataViewState) async throws(APIError) -> Data
+    /// The office's roster list (046): `view`, `q` and the `on` date; the whole view at once.
+    func browseRoster(groupId: String, query: [String: String]) async throws(APIError) -> MbDataPage<Sched.RosterRow>
+    func printRoster(groupId: String, state: MbDataViewState) async throws(APIError) -> Data
+    func endEnrolment(id: String, effectiveOn: String, reason: String) async throws
     func addStudent(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String?) async throws
     func transferStudent(
         studentId: String, from: String, to: String, effectiveOn: String, reason: String, capacityOverrideReason: String?
     ) async throws
     func searchStudents(_ query: String) async throws -> [Sched.Ref]
     func sessions(from: String, to: String) async throws -> [Sched.Session]
+}
+
+extension GroupsService {
+    func browseRoster(groupId: String, query: [String: String]) async throws(APIError) -> MbDataPage<Sched.RosterRow> {
+        MbDataPage()
+    }
+    func printRoster(groupId: String, state: MbDataViewState) async throws(APIError) -> Data { Data() }
+    func endEnrolment(id: String, effectiveOn: String, reason: String) async throws {}
+    func groupsList(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Sched.Group> {
+        let groups = try await API.run { try await listGroups(query: query["q"]) }
+        return MbDataPage(items: groups, total: groups.count)
+    }
+    func printGroups(_ state: MbDataViewState) async throws(APIError) -> Data { Data() }
+    func groupFilters() async -> (programmes: [MbOption], years: [MbOption]) { ([], []) }
 }
 
 /// 003 US4: timetable versions, the draft editor, the publish preview and publication.

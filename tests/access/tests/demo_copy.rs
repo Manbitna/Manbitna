@@ -364,7 +364,7 @@ async fn personas_resolve_to_memberships_of_the_copy() {
     let school: Uuid = request.tx.query_one("SELECT app.current_school_id()", &[]).await.unwrap().get(0);
     assert_eq!(school, copy);
     let groups: i64 = request.tx.query_one("SELECT count(*) FROM groups", &[]).await.unwrap().get(0);
-    assert_eq!(groups, 8, "the teacher's school is the copy, all of it");
+    assert_eq!(groups, 9, "the teacher's school is the copy, all of it, the archived group too");
     request.commit().await.unwrap();
 }
 

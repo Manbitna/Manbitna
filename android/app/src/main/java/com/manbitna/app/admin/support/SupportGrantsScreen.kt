@@ -1,25 +1,27 @@
 package com.manbitna.app.admin.support
 
+import com.manbitna.app.followup.LocalRows
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.ui.components.MbDataViewState
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataPhase
+import com.manbitna.app.ui.components.MbStatusKind
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.home.NoPull
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,8 +50,9 @@ import java.time.ZoneId
  * leaves the form as it was.
  */
 @Composable
-fun SupportGrantsScreen(
+internal fun SupportGrantsScreen(
     api: ManbitnaApi,
+    source: QueueSource,
     membershipId: String,
     modifier: Modifier = Modifier,
     timeZone: String? = null,
@@ -69,6 +72,7 @@ fun SupportGrantsScreen(
     var failure by rememberKept("support-failure") { mutableStateOf<Throwable?>(null) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
+    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
     var createFailure by remember { mutableStateOf<Throwable?>(null) }
     var revokeTarget by remember { mutableStateOf<SupportGrant?>(null) }
 
@@ -126,65 +130,44 @@ fun SupportGrantsScreen(
         return
     }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(MbTokens.Space.s4),
-        verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3),
-    ) {
-        item(key = "intro") {
-            Column(verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.support_title), style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = {
-                        notice = null
-                        createFailure = null
-                        showCreate = true
-                    }) {
-                        Text(stringResource(R.string.support_submit))
-                    }
-                }
-                Text(
-                    stringResource(R.string.support_intro),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val revoke = stringResource(R.string.support_revoke)
+    LocalRows(
+        source, "/admin/support-grants/print", stringResource(R.string.support_title), stringResource(R.string.support_empty),
+        rows = grants.map { g ->
+            // The window as moments in the school's language, zone and digits, not as ISO text.
+            val window = listOf(g.startsAt, g.endsAt).joinToString(" – ") { formatMoment(it, zone, language, monthNames, digits) }
+            MbDataRow(
+                g.supportGrantId, g.operatorName, "${g.purpose} · $window",
+                chip = when (g.status) {
+                    "active" -> MbDataChip(MbStatusKind.Present, stringResource(R.string.support_status_active))
+                    "revoked" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.support_status_revoked))
+                    else -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.support_status_expired))
+                },
+                menu = if (g.status == "active") listOf(MbDataAction(revoke, R.drawable.ic_x, danger = true) { revokeTarget = g }) else emptyList(),
+            )
+        },
+        modifier = modifier,
+        phase = when {
+            grants.isNotEmpty() -> MbDataPhase.Ready
+            failure != null -> MbDataPhase.Failed
+            loading -> MbDataPhase.Loading
+            else -> MbDataPhase.Ready
+        },
+        onRetry = { load() },
+        state = state,
+        onState = { state = it },
+        header = {
+            Column(Modifier.padding(vertical = MbTokens.Space.s3), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
+                Text(stringResource(R.string.support_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                MbButton(
+                    stringResource(R.string.support_submit), { notice = null; createFailure = null; showCreate = true },
+                    variant = MbButtonVariant.Secondary, icon = R.drawable.ic_plus,
                 )
+                notice?.let { MbBanner(MbBannerKind.Success, stringResource(it)) }
+                failure?.let { MbBanner(MbBannerKind.Error, failureText(it)) }
             }
-        }
-        notice?.let { res -> item(key = "notice") { Text(stringResource(res), color = MaterialTheme.colorScheme.primary) } }
-        failure?.let { err -> item(key = "error") { Text(failureText(err), color = MaterialTheme.colorScheme.error) } }
-        if (loading && grants.isEmpty()) {
-            item(key = "loading") { CircularProgressIndicator() }
-        }
-        if (!loading && grants.isEmpty()) {
-            item(key = "empty") { Text(stringResource(R.string.support_empty)) }
-        }
-        items(grants, key = { it.supportGrantId }) { g ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(MbTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s1)) {
-                    Text(g.operatorName, style = MaterialTheme.typography.titleMedium)
-                    Text(g.purpose, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        // The window as moments in the school's language, zone and digits, not as ISO text.
-                        text = "${formatMoment(g.startsAt, zone, language, monthNames, digits)} → ${formatMoment(g.endsAt, zone, language, monthNames, digits)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val statusRes = when (g.status) {
-                        "active" -> R.string.support_status_active
-                        "revoked" -> R.string.support_status_revoked
-                        else -> R.string.support_status_expired
-                    }
-                    Text(stringResource(statusRes), style = MaterialTheme.typography.labelSmall)
-                    if (g.status == "active") {
-                        TextButton(onClick = { revokeTarget = g }) {
-                            Text(stringResource(R.string.support_revoke))
-                        }
-                    }
-                }
-            }
-        }
-    }
+        },
+    )
 
     revokeTarget?.let { g ->
         ReasonDialog(

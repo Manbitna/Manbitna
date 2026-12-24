@@ -53,65 +53,62 @@ final class ExtraTypesModel {
 }
 
 struct ExtraTypesView: View {
+    let source: any QueueSource
     @State private var model: ExtraTypesModel
-    @State private var newLabel = ""
-    @State private var renaming: Extra.SessionType?
-    @State private var renameText = ""
+    /// The type being renamed, or an empty id for a new one; nil is closed.
+    @State private var editing: String?
+    @State private var label = ""
+    @State private var list = MbDataViewState()
 
-    @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
 
-    init(model: ExtraTypesModel) { _model = State(initialValue: model) }
+    init(model: ExtraTypesModel, source: any QueueSource) {
+        self.source = source
+        _model = State(initialValue: model)
+    }
+
+    private var editTitle: String { l10n.t(editing == "" ? "extra-types-add" : "extra-types-rename") }
 
     var body: some View {
-        SchedPage {
-            SchedBody(text: l10n.t("extra-types-lead"))
-            FailureBanner(failure: model.failure, onRetry: { Task { await model.load() } }) { model.clearFailure() }
-            if let types = model.types {
-                MbListCard {
-                    ForEach(types) { type in
-                        MbListRow(
-                            primary: type.label, secondary: type.active ? nil : l10n.t("extra-types-hidden"),
-                            showDivider: type.id != types.last?.id, trailingIsAction: true,
-                            trailing: {
-                                HStack(spacing: Tokens.Space.s1) {
-                                    MbIconButton(icon: "pencil", label: l10n.t("extra-types-rename")) {
-                                        renameText = type.label
-                                        renaming = type
-                                    }
-                                    MbButton(l10n.t(type.active ? "extra-types-hide" : "extra-types-show"), variant: .quiet) {
-                                        Task { await model.setActive(type.id, !type.active) }
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-                MbTextField(
-                    label: l10n.t("extra-types-label"), text: $newLabel,
-                    error: newLabel.schedTrimmed.count > ExtraTypesModel.labelLimit ? l10n.t("extra-error-label-length") : nil
+        LocalRowsView(
+            source: source, printPath: "/extra-session-types/print", title: l10n.t("extra-types-title"), emptyText: l10n.t("extra-types-empty"),
+            rows: (model.types ?? []).map { type in
+                MbDataRow(
+                    id: type.id, title: type.label, chip: type.active ? nil : MbDataChip(kind: .neutral, label: l10n.t("extra-types-hidden")),
+                    menu: [MbDataAction(label: l10n.t(type.active ? "extra-types-hide" : "extra-types-show"), icon: type.active ? "eye-off" : "eye") {
+                        Task { await model.setActive(type.id, !type.active) }
+                    }]
                 )
-                MbButton(l10n.t("extra-types-add"), variant: .secondary, icon: "plus", loading: model.saving,
-                         enabled: ExtraTypesModel.validLabel(newLabel)) {
-                    Task { if await model.add(newLabel) { newLabel = "" } }
-                }
-            } else if model.failure == nil {
-                MbSkeleton(rows: 5)
+            },
+            phase: model.types != nil ? .ready : model.failure == nil ? .loading : .failed,
+            onRetry: { Task { await model.load() } },
+            state: $list, onOpen: { id in edit(id, model.types?.first { $0.id == id }?.label ?? "") },
+            header: {
+                SchedBody(text: l10n.t("extra-types-lead"))
+                if editing == nil { FailureBanner(failure: model.failure) { model.clearFailure() } }
+                MbButton(l10n.t("extra-types-add"), variant: .secondary, icon: "plus") { edit("", "") }
             }
-        }
+        )
         .mbLoad(owner: model) { await model.load(); return model.failure == nil }
-        .mbBottomSheet(isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), title: l10n.t("extra-types-rename")) {
+        .mbBottomSheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }), title: editTitle) {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                FailureBanner(failure: model.failure) { model.clearFailure() }
                 MbTextField(
-                    label: l10n.t("extra-types-label"), text: $renameText,
-                    error: ExtraTypesModel.validLabel(renameText) ? nil : l10n.t("extra-error-label-length")
+                    label: l10n.t("extra-types-label"), text: $label,
+                    error: label.schedTrimmed.count > ExtraTypesModel.labelLimit ? l10n.t("extra-error-label-length") : nil
                 )
-                MbButton(l10n.t("extra-types-save"), size: .wide, loading: model.saving, enabled: ExtraTypesModel.validLabel(renameText)) {
-                    guard let id = renaming?.id else { return }
-                    Task { if await model.rename(id, to: renameText) { renaming = nil } }
+                MbButton(l10n.t("extra-types-save"), size: .wide, loading: model.saving, enabled: ExtraTypesModel.validLabel(label)) {
+                    guard let id = editing else { return }
+                    Task { if id.isEmpty ? await model.add(label) : await model.rename(id, to: label) { editing = nil } }
                 }
             }
             .padding(Tokens.Space.s4)
         }
+    }
+
+    private func edit(_ id: String, _ text: String) {
+        model.clearFailure()
+        label = text
+        editing = id
     }
 }

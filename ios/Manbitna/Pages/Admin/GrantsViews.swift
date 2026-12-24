@@ -7,6 +7,7 @@ import SwiftUI
 struct GrantsView: View {
     let kit: AdminKit
     @State private var model: GrantsModel
+    @State private var list = MbDataViewState()
     @State private var creating = false
     @State private var revokeTarget: Admin.Grant?
     @State private var revoking = false
@@ -21,21 +22,31 @@ struct GrantsView: View {
 
     var body: some View {
         let holders = model.holders
-        SchedPage {
-            HStack(spacing: Tokens.Space.s2) {
-                SchedHeading(text: l10n.t("grants-title")).frame(maxWidth: .infinity, alignment: .leading)
-                MbButton(l10n.t("grant-add")) { creating = true }
+        LocalRowsView(
+            source: kit.queue, printPath: "/admin/grants/print", title: l10n.t("grants-title"), emptyText: l10n.t("grants-empty"),
+            rows: model.grants.map { grant in
+                // Who holds it: the name and the role in words, never the raw code or an id.
+                let holder = holders[grant.membershipId].map { "\($0.name) (\(AdminWords.role($0.role, l10n)))" } ?? l10n.t("audit-actor-unknown")
+                return MbDataRow(
+                    id: grant.id, title: AdminWords.permission(grant.permission, l10n),
+                    second: [holder, grant.reason].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+                    chip: MbDataChip(kind: grant.effectiveState == "active" ? .present : .neutral, label: AdminWords.grantState(grant.effectiveState, l10n)),
+                    menu: grant.canRevoke ? [MbDataAction(label: l10n.t("grant-revoke"), icon: "x", danger: true) {
+                        reason = ""
+                        revokeTarget = grant
+                        revoking = true
+                    }] : []
+                )
+            },
+            phase: model.answered || !model.grants.isEmpty ? .ready : model.failure == nil ? .loading : .failed,
+            onRetry: { Task { await model.load() } },
+            state: $list,
+            header: {
+                MbButton(l10n.t("grant-add"), variant: .secondary, icon: "plus") { creating = true }
+                NoticeBanner(text: AdminWords.grantsNotice(model.notice, l10n), onClose: model.clearNotice)
+                AdminFailure(failure: model.failure, onClose: { model.failure = nil })
             }
-            NoticeBanner(text: AdminWords.grantsNotice(model.notice, l10n), onClose: model.clearNotice)
-            AdminFailure(failure: model.failure, onRetry: { Task { await model.load() } }, onClose: { model.failure = nil })
-            if !model.answered && model.failure == nil {
-                MbSkeleton()
-            } else if model.grants.isEmpty && model.failure == nil && !model.loading {
-                MbEmptyState(text: l10n.t("grants-empty"), icon: "shield-check")
-                    .frame(maxWidth: .infinity, minHeight: 240)
-            }
-            ForEach(model.grants) { grant in card(grant, holders: holders) }
-        }
+        )
         .mbLoad(owner: model) { await model.load(); return model.failure == nil }
         .mbBottomSheet(isPresented: $creating, title: l10n.t("grant-add")) {
             CreateGrantSheet(model: model) { creating = false }
@@ -49,26 +60,6 @@ struct GrantsView: View {
         }
     }
 
-    private func card(_ grant: Admin.Grant, holders: [String: (name: String, role: String)]) -> some View {
-        AdminCard {
-            AdminText(text: AdminWords.permission(grant.permission, l10n), style: .title)
-            // Who holds it: the name and the role in words, never the raw code or an id.
-            AdminText(
-                text: holders[grant.membershipId].map { "\($0.name) (\(AdminWords.role($0.role, l10n)))" }
-                    ?? l10n.t("audit-actor-unknown"),
-                style: .small
-            )
-            if let reason = grant.reason, !reason.isEmpty { AdminText(text: reason, style: .small, muted: true) }
-            AdminText(text: AdminWords.grantState(grant.effectiveState, l10n), style: .small, muted: true)
-            if grant.canRevoke {
-                MbButton(l10n.t("grant-revoke"), variant: .quiet) {
-                    reason = ""
-                    revokeTarget = grant
-                    revoking = true
-                }
-            }
-        }
-    }
 }
 
 /// Who gets the permission, which one, and why (at least 3 characters).

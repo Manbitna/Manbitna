@@ -184,6 +184,7 @@ pub struct GuardianDetail {
     pub school_phone: Option<String>,
 }
 
+// OFFSET 0 as in `guardians`.
 const REQUEST: &str = "
     SELECT r.id, r.student_id, coalesce(sp.name_ar, sp.name_latin) AS student_name, r.urgent, r.reason, r.note,
            r.waiting_place, r.subject, r.message, r.slot_policy, r.reply_by, r.group_id,
@@ -196,10 +197,10 @@ const REQUEST: &str = "
            EXISTS (SELECT FROM family_contact_attempts f WHERE f.school_id = r.school_id
                      AND f.presence_request_id = r.id) AS called
     FROM presence_requests r
-    JOIN students s ON s.school_id = r.school_id AND s.id = r.student_id
-    JOIN persons sp ON sp.school_id = s.school_id AND sp.id = s.person_id
-    JOIN memberships bm ON bm.school_id = r.school_id AND bm.id = r.sent_by
-    JOIN persons bp ON bp.school_id = bm.school_id AND bp.id = bm.person_id
+    CROSS JOIN LATERAL (SELECT x.* FROM students x WHERE x.school_id = r.school_id AND x.id = r.student_id OFFSET 0) s
+    CROSS JOIN LATERAL (SELECT x.* FROM persons x WHERE x.school_id = r.school_id AND x.id = s.person_id OFFSET 0) sp
+    CROSS JOIN LATERAL (SELECT x.* FROM memberships x WHERE x.school_id = r.school_id AND x.id = r.sent_by OFFSET 0) bm
+    CROSS JOIN LATERAL (SELECT x.* FROM persons x WHERE x.school_id = r.school_id AND x.id = bm.person_id OFFSET 0) bp
     LEFT JOIN presence_handovers h ON h.school_id = r.school_id AND h.request_id = r.id
     LEFT JOIN guardians hg ON hg.school_id = h.school_id AND hg.id = h.guardian_id
     LEFT JOIN persons hgp ON hgp.school_id = hg.school_id AND hgp.id = hg.person_id
@@ -283,6 +284,8 @@ fn answer_of(r: &Row, prefix: &str) -> crate::Result<Option<AnswerRow>> {
 }
 
 /// The recipient guardians of each request in `ids`, with the current answer (latest row) of each.
+// OFFSET 0 pins the join order: for a school too new for the planner's statistics it expects one row per table
+// and pairs every guardian, link and recipient of the school (10 s in a busy demo database).
 async fn guardians(req: &Request<'_>, ids: &[Uuid]) -> Result<Vec<(Uuid, GuardianState)>> {
     let rows = req
         .tx
@@ -300,10 +303,10 @@ async fn guardians(req: &Request<'_>, ids: &[Uuid]) -> Result<Vec<(Uuid, Guardia
                     a.other_relationship AS a_other_relationship, a.slot_id AS a_slot_id, a.proposed_at AS a_proposed_at,
                     a.created_at AS a_created_at
              FROM inbox_recipients rc
-             JOIN inbox_recipient_paths p ON p.school_id = rc.school_id AND p.recipient_id = rc.id
-             JOIN guardian_links l ON l.school_id = p.school_id AND l.id = p.guardian_link_id
-             JOIN guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id
-             JOIN persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id
+             CROSS JOIN LATERAL (SELECT x.* FROM inbox_recipient_paths x WHERE x.school_id = rc.school_id AND x.recipient_id = rc.id OFFSET 0) p
+             CROSS JOIN LATERAL (SELECT x.* FROM guardian_links x WHERE x.school_id = rc.school_id AND x.id = p.guardian_link_id OFFSET 0) l
+             CROSS JOIN LATERAL (SELECT x.* FROM guardians x WHERE x.school_id = rc.school_id AND x.id = l.guardian_id OFFSET 0) g
+             CROSS JOIN LATERAL (SELECT x.* FROM persons x WHERE x.school_id = rc.school_id AND x.id = g.person_id OFFSET 0) gp
              LEFT JOIN LATERAL (SELECT * FROM presence_answers x WHERE x.school_id = rc.school_id
                                   AND x.request_id = rc.notice_id AND x.guardian_id = l.guardian_id
                                 ORDER BY x.created_at DESC, x.id DESC LIMIT 1) a ON true
@@ -614,4 +617,21 @@ mod tests {
         assert_eq!(pupil_state(State::HandedOver, &[g(None, true, true)]), RowState::HandedOver);
         assert!(RowState::CallMe < RowState::NotReached && RowState::NoAnswer < RowState::Coming);
     }
+}
+
+/// The class of each group request of these ids: `(group request, class, label)` (046 filter).
+pub async fn group_classes(req: &Request<'_>, ids: &[Uuid]) -> Result<Vec<(Uuid, Uuid, String)>> {
+    handler(req)?;
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT g.id, gr.id, gr.label
+             FROM presence_request_groups g
+             JOIN sessions s ON s.school_id = g.school_id AND s.id = g.session_id
+             JOIN groups gr ON gr.school_id = s.school_id AND gr.id = s.group_id
+             WHERE g.school_id = app.current_school_id() AND g.id = ANY ($1)",
+            &[(&ids, Type::UUID_ARRAY)],
+        )
+        .await?;
+    Ok(rows.iter().map(|r| (r.get(0), r.get(1), r.get(2))).collect())
 }

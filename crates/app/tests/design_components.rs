@@ -26,7 +26,7 @@ fn on() -> Config {
     }
 }
 
-const GROUPS: [&str; 6] = ["attendance", "navigation", "content", "messages", "feedback", "document"];
+const GROUPS: [&str; 7] = ["attendance", "navigation", "content", "messages", "feedback", "document", "data-view"];
 
 async fn page(group: &str) -> String {
     let (status, html) = get(on(), &format!("/design/components/{group}")).await;

@@ -14,6 +14,14 @@ test('022 home and account stay within the full compressed page budget', () => {
   }
 });
 
+test('046 data view island stays within 3 KB and its list page within the page budget', () => {
+  const island = gzipSize('static/js/data-view.js');
+  expect(island, 'static/js/data-view.js <= 3 KB gzip').toBeLessThanOrEqual(3 * KB);
+  const base = ['htmx.min.js', 'browser-telemetry.js', 'ui.js', 'install.js']
+    .reduce((total, file) => total + gzipSize('static/js/' + file), 0);
+  expect(base + island, 'list page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
+});
+
 function gzipSize(relPath: string): number {
   // Measure the LF source served by the Linux build even in a Windows checkout.
   const bytes = readFileSync(join(process.cwd(), relPath), 'utf8').replace(/\r\n/g, '\n');

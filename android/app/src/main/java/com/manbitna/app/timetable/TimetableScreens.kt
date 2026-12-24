@@ -1,5 +1,11 @@
 package com.manbitna.app.timetable
 
+import com.manbitna.app.followup.LocalRows
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.ui.components.MbDataViewState
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +45,6 @@ import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSegmented
 import com.manbitna.app.ui.components.MbSelect
-import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTabItem
 import com.manbitna.app.ui.components.MbTabs
@@ -56,8 +60,9 @@ import kotlinx.coroutines.launch
 
 /** US4 Timetable versions list with create / clone-as-special form. */
 @Composable
-fun TimetableVersionsScreen(
+internal fun TimetableVersionsScreen(
     vm: TimetableEditorViewModel,
+    source: QueueSource,
     onOpenVersion: (String) -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -71,6 +76,7 @@ fun TimetableVersionsScreen(
     var effectiveFrom by rememberSaveable { mutableStateOf("") }
     var effectiveTo by rememberSaveable { mutableStateOf("") }
     var cloneFromId by rememberSaveable { mutableStateOf("") }
+    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
 
     LoadEffect("timetables", vm) { if (!vm.loadVersions()) markFailed() }
 
@@ -80,11 +86,7 @@ fun TimetableVersionsScreen(
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
             actions = {
-                MbButton(
-                    text = stringResource(R.string.timetable_new),
-                    onClick = { showCreate = !showCreate },
-                    variant = MbButtonVariant.Quiet,
-                )
+                MbIconButton(R.drawable.ic_plus, stringResource(R.string.timetable_new), { showCreate = true })
             },
         )
         vm.problem?.let { p ->
@@ -96,15 +98,31 @@ fun TimetableVersionsScreen(
                 modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
             )
         }
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(space.s2),
-        ) {
-            if (showCreate) {
-                Column(
-                    modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
-                    verticalArrangement = Arrangement.spacedBy(space.s2),
-                ) {
+        LocalRows(
+            source, "/timetables/print", stringResource(R.string.timetable_title), stringResource(R.string.timetable_no_draft),
+            rows = vm.versions.map { v ->
+                MbDataRow(
+                    v.id, v.label,
+                    if (v.effectiveTo == null) stringResource(R.string.timetable_dates_open, v.effectiveFrom)
+                    else stringResource(R.string.timetable_dates_range, v.effectiveFrom, v.effectiveTo),
+                    chip = when (v.status) {
+                        "published" -> MbDataChip(MbStatusKind.Present, stringResource(R.string.timetable_status_published))
+                        "draft" -> MbDataChip(MbStatusKind.Late, stringResource(R.string.timetable_status_draft))
+                        "superseded" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.timetable_status_superseded))
+                        "discarded" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.timetable_status_discarded))
+                        else -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.timetable_status_withdrawn))
+                    },
+                )
+            },
+            modifier = Modifier.weight(1f).padding(top = space.s2),
+            state = state,
+            onState = { state = it },
+            onOpen = onOpenVersion,
+        )
+        if (showCreate) {
+            MbBottomSheet(onDismiss = { showCreate = false }, title = stringResource(R.string.timetable_new)) {
+                Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                    vm.problem?.let { MbBanner(MbBannerKind.Error, it.title) }
                     MbSegmented(
                         options = listOf(
                             MbOption("regular", stringResource(R.string.timetable_kind_regular)),
@@ -145,35 +163,6 @@ fun TimetableVersionsScreen(
                             }
                         },
                         loading = vm.loading,
-                    )
-                }
-            }
-
-            if (vm.versions.isEmpty()) {
-                MbEmptyState(text = stringResource(R.string.timetable_no_draft))
-            } else {
-                vm.versions.forEach { v ->
-                    val statusRes = when (v.status) {
-                        "published" -> R.string.timetable_status_published
-                        "draft" -> R.string.timetable_status_draft
-                        "superseded" -> R.string.timetable_status_superseded
-                        "discarded" -> R.string.timetable_status_discarded
-                        else -> R.string.timetable_status_withdrawn
-                    }
-                    val chipKind = when (v.status) {
-                        "published" -> MbStatusKind.Present
-                        "draft" -> MbStatusKind.Late
-                        else -> MbStatusKind.Neutral
-                    }
-                    MbListRow(
-                        primary = v.label,
-                        secondary = if (v.effectiveTo == null) {
-                            stringResource(R.string.timetable_dates_open, v.effectiveFrom)
-                        } else {
-                            stringResource(R.string.timetable_dates_range, v.effectiveFrom, v.effectiveTo)
-                        },
-                        trailing = { MbStatusChip(chipKind, stringResource(statusRes)) },
-                        onClick = { onOpenVersion(v.id) },
                     )
                 }
             }

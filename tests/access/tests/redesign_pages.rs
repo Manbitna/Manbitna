@@ -78,7 +78,7 @@ async fn transfer_and_end_show_a_review_before_anything_is_written() {
     let Some(site) = AttendanceSite::start().await else { return };
     let group = format!("/s/sidr/director/office/groups/{}", gid::SIDR_FIRST_A);
     let page = site.web(Who::Director, Method::GET, &group, None).await;
-    let student = page.body.split("_student_id\"").nth(1).and_then(|t| t.split("value=\"").nth(1)).and_then(|t| t.split('"').next()).expect("a transfer sheet with its student").to_string();
+    let student = page.body.split("/director/students/").nth(1).and_then(|t| t.get(..36)).expect("a pupil on the roster").to_string();
     let same = [("sec-fetch-site", "same-origin")];
     let body = format!("student_id={student}&from_group_id={}&to_group_id={}&effective_on=2040-01-01&reason=review", gid::SIDR_FIRST_A, gid::SIDR_SECOND_B);
     let path = "/s/sidr/director/office/enrolments/transfer";

@@ -66,6 +66,8 @@ interface ManbitnaApi {
         status: String? = null,
         cursor: String? = null,
     ): PeoplePage
+    /** The people of the data view (046): `view`, `q`, `show`, `role`, `cursor`. */
+    suspend fun peopleList(membershipId: String, query: Map<String, String>): PeoplePage = PeoplePage(emptyList())
     suspend fun createPerson(membershipId: String, body: PersonCreate): Person
     suspend fun updatePersonEmail(membershipId: String, personId: String, email: String?): Person
     suspend fun createInvitation(membershipId: String, body: InvitationCreate): Invitation
@@ -292,6 +294,12 @@ class KtorManbitnaApi(
         status?.takeIf { it.isNotBlank() }?.let { parameter("status", it) }
         cursor?.takeIf { it.isNotBlank() }?.let { parameter("cursor", it) }
     })
+
+    override suspend fun peopleList(membershipId: String, query: Map<String, String>): PeoplePage =
+        decode(client.get("$base/m/$membershipId/admin/people") {
+            applyHeaders(authenticated = true)
+            query.forEach { (key, value) -> parameter(key, value) }
+        })
 
     override suspend fun createPerson(membershipId: String, body: PersonCreate): Person =
         decode(client.post("$base/m/$membershipId/admin/people") {

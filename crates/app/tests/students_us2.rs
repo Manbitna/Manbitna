@@ -347,7 +347,8 @@ async fn grant(site: &Site, membership: Uuid, permission: &str) {
 }
 
 fn rows(body: &str) -> usize {
-    body.matches(r#"<li class="row""#).count()
+    // The data view's rows (046), and the guardian search's list rows.
+    body.matches(r#"data-testid="row""#).count() + body.matches(r#"<li class="row""#).count()
 }
 
 fn no_number(body: &str, what: &str) {
@@ -376,9 +377,9 @@ async fn the_directory_is_arabic_and_rtl_pages_by_25_finds_by_every_spelling_and
     assert_eq!(page.status, StatusCode::OK);
     assert!(page.body.contains(r#"dir="rtl""#));
     assert!(page.header("cache-control").contains("no-store"));
-    // A plain GET form enhanced with htmx, the status filter and (for the office) the attention filter.
-    assert!(page.body.contains(r#"hx-trigger="input changed delay:250ms"#) && page.body.contains(r#"method="get""#));
-    assert!(page.body.contains(r#"name="status""#) && page.body.contains(r#"name="attention""#));
+    // A plain GET form enhanced with htmx, the views (046 FR-003) and, for the office, the attention filter.
+    assert!(page.body.contains("input delay:250ms from:#dv-q-students") && page.body.contains(r#"method="get""#));
+    assert!(page.body.contains("view=archived") && page.body.contains(r#"name="guardian""#));
     assert_eq!(rows(&page.body), 25, "one page is 25 rows");
     assert!(page.body.contains("عرض المزيد") && page.body.contains("cursor="), "the next page is a plain link");
     no_number(&page.body, "directory");
@@ -387,14 +388,14 @@ async fn the_directory_is_arabic_and_rtl_pages_by_25_finds_by_every_spelling_and
     for query in ["ايمان", "إيمان", "إِيمَان", "محمد", "Mohamed", "mohamed"] {
         let r = site.get_fragment(&format!("{SIDR_DIRECTOR}?q={}", enc(query)), &director).await;
         assert_eq!(r.status, StatusCode::OK);
-        assert!(!r.body.contains("<html") && !r.body.contains("<form"), "{query}: a fragment");
+        assert!(!r.body.contains("<html") && r.body.contains(r#"id="dv-students""#), "{query}: a fragment");
         assert!(r.body.contains("إِيمَان") || r.body.contains("مُحَمَّد أَمِين"), "{query}: {}", r.body);
         no_number(&r.body, query);
     }
-    // The second page continues where the first stopped: 33 students in all (32 enrolled and the seeded applicant).
-    let next = page.body.split("href=\"").find(|h| h.starts_with("/s/sidr/director/students?q=")).unwrap().split('"').next().unwrap().replace("&#38;", "&");
+    // The second page continues where the first stopped: 32 enrolled; the applicant has a view of their own.
+    let next = page.body.split("href=\"").find(|h| h.starts_with("/s/sidr/director/students?") && h.contains("cursor=")).unwrap().split('"').next().unwrap().replace("&#38;", "&");
     let second = site.get(&next, &director).await;
-    assert_eq!(rows(&second.body), 8, "{next}");
+    assert_eq!(rows(&second.body), 7, "{next}");
 
     // A guardian's name: the row says through whom.
     let by_guardian = site.get(&format!("{SIDR_DIRECTOR}?q={}", enc("فاطمة بن علي")), &director).await;
@@ -419,7 +420,9 @@ async fn a_number_finds_the_children_for_the_grant_and_a_filter_lists_archived_a
     assert!(found.body.contains("عبر رقم: الأم فاطمة بن علي"), "{}", found.body);
     assert_eq!(rows(&found.body), 2, "أمين and ليلى");
     let fragment = site.get_fragment(&url, &desk).await;
-    assert!(!fragment.body.contains("0555") && !fragment.body.contains("112233"), "the number is not in the rows");
+    // The fragment echoes the search back in its own field; the rows never carry it.
+    let table = fragment.body.split("<tbody").nth(1).and_then(|t| t.split("</tbody>").next()).expect("rows");
+    assert!(!table.contains("0555") && !table.contains("112233"), "the number is not in the rows");
     // The page of the grant holder says the number may be searched; the one without the grant does not offer it.
     assert!(found.body.contains("رقم هاتفه"));
     let blind = site.get(&url, &yusuf).await;
@@ -451,8 +454,8 @@ async fn a_number_finds_the_children_for_the_grant_and_a_filter_lists_archived_a
         .await
         .unwrap();
     let flagged = site.get(&format!("{SIDR_ADMIN}?attention=no_guardian"), &yusuf).await;
-    // The seeded applicant has no guardian either (002 US5 fixtures).
-    assert_eq!(rows(&flagged.body), 2);
+    // Enrolled pupils only, as the figure always counted (046): the applicant is in their own view.
+    assert_eq!(rows(&flagged.body), 1);
     assert!(flagged.body.contains("طالب بلا ولي") && flagged.body.contains("بلا وليّ أمر") && flagged.body.contains("بلا رقم") && flagged.body.contains("بلا دافع"));
 }
 
@@ -514,7 +517,7 @@ async fn the_guardian_search_page_shows_numbers_only_with_the_grant() {
     assert_eq!(with.status, StatusCode::OK);
     assert!(with.body.contains("فاطمة بن علي") && with.body.contains("طالبان"));
     assert!(with.body.contains("0555 11 22 33"), "the number, with the grant");
-    assert!(with.body.contains(r#"<bdi class="student-number" dir="ltr">"#));
+    assert!(with.body.contains(r#"<bdi class="ltr">"#), "the number keeps its direction");
     let without = site.get(&format!("/s/sidr/administrator/guardians?q={}", enc("فاطمة")), &yusuf).await;
     assert!(without.body.contains("فاطمة بن علي") && without.body.contains("طالبان"), "{}", &without.body[without.body.find("directory-form").unwrap_or(0)..]);
     no_number(&without.body, "guardian search without the grant");

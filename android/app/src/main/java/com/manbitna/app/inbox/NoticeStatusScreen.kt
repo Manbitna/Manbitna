@@ -4,7 +4,12 @@ import com.manbitna.app.home.rememberKept
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
@@ -17,45 +22,82 @@ import com.manbitna.api.inbox.InboxApi
 import com.manbitna.api.inbox.generated.models.Call
 import com.manbitna.api.inbox.generated.models.RecipientStatus
 import com.manbitna.app.R
-import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.api.printBody
+import com.manbitna.app.home.rememberListPrint
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDataView
+import com.manbitna.app.ui.components.MbDataViewState
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.MbViewTab
+import com.manbitna.app.ui.theme.LocalMbSpacing
 
 @Composable
 internal fun NoticeStatusScreen(membership: InboxApi.Membership, id: String, modifier: Modifier, back: () -> Unit) {
     val actions = rememberInboxActions()
+    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
     var next by rememberKept("status-next/$id") { mutableStateOf<String?>(null) }
     var extra by rememberKept("status-extra/$id") { mutableStateOf<List<RecipientStatus>>(emptyList()) }
     var reminded by remember { mutableStateOf(false) }
-    InboxPage(R.string.inbox_recipient_status, modifier, back) {
-        InboxLoad("status/$id", actions, {
+    var printing by remember { mutableStateOf(MbDataViewState()) }
+    val printer = rememberListPrint(stringResource(R.string.inbox_recipient_status)) {
+        membership.printList("notices/$id/recipients", printing.printBody().toString())
+    }
+    val view = state.view ?: "unopened"
+    val space = LocalMbSpacing.current
+    Column(modifier.fillMaxSize()) {
+        MbTopBar(title = stringResource(R.string.inbox_recipient_status), onBack = back)
+        InboxLoad("status/$id/$view", actions, {
             val notice = membership.notice(id)
-            notice to membership.recipients(id).also { next = it.nextCursor }
+            notice to membership.recipients(id, view = view).also { next = it.nextCursor; extra = emptyList() }
         }) { (notice, page), _ ->
-            val rows = (page.items + extra).distinctBy { it.id }
-            if (rows.isEmpty()) InboxText(stringResource(R.string.inbox_no_recipients))
-            rows.forEach { row ->
-                val label = when (row.state) {
-                    RecipientStatus.State.NOT_OPENED -> R.string.inbox_not_opened
-                    RecipientStatus.State.OPENED -> R.string.inbox_opened
-                    RecipientStatus.State.ACKNOWLEDGED -> R.string.inbox_acknowledged
-                }
-                MbListRow(row.label, secondary = stringResource(label))
-                if (row.canCall) key(row.id) { UrgentContact(membership, id, row) }
+            val recipients = (page.items + extra).distinctBy { it.id }
+            val counts = page.views.orEmpty().associate { it.key to it.count }
+            val labels = recipients.associate { row ->
+                row.id to stringResource(
+                    when (row.state) {
+                        RecipientStatus.State.NOT_OPENED -> R.string.inbox_not_opened
+                        RecipientStatus.State.OPENED -> R.string.inbox_opened
+                        RecipientStatus.State.ACKNOWLEDGED -> R.string.inbox_acknowledged
+                    },
+                )
             }
-            next?.let { cursor ->
-                InboxButton(R.string.inbox_more, !actions.busy) {
-                    actions.run {
-                        val more = membership.recipients(id, cursor)
-                        extra = extra + more.items
-                        next = more.nextCursor
+            MbDataView(
+                state = state,
+                onStateChange = { state = it },
+                rows = recipients.map { MbDataRow(it.id, it.label, second = labels.getValue(it.id)) },
+                total = page.total ?: recipients.size,
+                emptyText = stringResource(R.string.inbox_no_recipients),
+                onPrint = { printing = state.copy(view = view); printer.print() },
+                views = listOf(
+                    MbViewTab("unopened", stringResource(R.string.inbox_not_opened), counts["unopened"] ?: 0),
+                    MbViewTab("opened", stringResource(R.string.inbox_opened), counts["opened"] ?: 0),
+                    MbViewTab("all", stringResource(R.string.dv_all), counts["all"] ?: 0),
+                ),
+                onLoadMore = {
+                    next?.let { cursor ->
+                        actions.run {
+                            val more = membership.recipients(id, cursor, view)
+                            extra = extra + more.items
+                            next = more.nextCursor
+                        }
                     }
-                }
-            }
-            if (!notice.item.archived && notice.item.flags.requestAcknowledgement) {
-                if (reminded) InboxText(stringResource(R.string.inbox_reminded))
-                InboxButton(R.string.inbox_remind, !actions.busy && !reminded) {
-                    actions.write { command -> membership.remind(id, notice.item.sequence, command); reminded = true }
-                }
-            }
+                },
+                header = {
+                    Column(Modifier.padding(vertical = space.s2), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                        InboxFeedback(actions)
+                        printer.failure?.let { MbBanner(MbBannerKind.Error, it) }
+                        recipients.filter { it.canCall }.forEach { row -> key(row.id) { UrgentContact(membership, id, row) } }
+                        if (!notice.item.archived && notice.item.flags.requestAcknowledgement) {
+                            if (reminded) InboxText(stringResource(R.string.inbox_reminded))
+                            InboxButton(R.string.inbox_remind, !actions.busy && !reminded) {
+                                actions.write { command -> membership.remind(id, notice.item.sequence, command); reminded = true }
+                            }
+                        }
+                    }
+                },
+            )
         }
     }
 }

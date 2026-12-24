@@ -21,7 +21,7 @@ use chrono::NaiveDate;
 use db::context::{Actor, Request};
 use db::timetable::reads::{Filter, SessionView};
 use domain::Action;
-use domain::calendar::{exclusive_end, inclusive_end, parse_date};
+use domain::calendar::{exclusive_end, parse_date};
 use i18n::Translator;
 use uuid::Uuid;
 
@@ -30,15 +30,18 @@ use crate::Config;
 use crate::auth::Auth;
 use crate::calendar::Refused;
 use crate::changes::{self, ChangeForm};
+use crate::data_view::{DataView, Fragment, ListDef, ListState};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
+use crate::queue::{self, Item};
 use crate::render::SchoolFormat;
-use crate::schedule::{self, Day, Row};
+use crate::schedule::{self, Row};
 use crate::timetable::Failed;
 use crate::ui::{HeaderAction, Tab};
 use crate::ui_forms::{Choice, DateCfg};
+use crate::web::office::session_list;
 use crate::web::office::staff::FormView;
 use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
@@ -56,6 +59,7 @@ pub fn routes() -> Router<Config> {
     let o = "/s/{slug}/{role}/office";
     Router::new()
         .route(&format!("{o}/sessions"), get(list))
+        .route(&format!("{o}/sessions/print"), axum::routing::post(print))
         .route(&format!("{o}/sessions/week"), get(week))
         // 039 exceptional session: the add page takes the type, the note, the optional reason and the live check.
         .route(&format!("{o}/sessions/new"), get(super::extra_sessions::new_form).post(super::extra_sessions::create))
@@ -200,142 +204,239 @@ async fn load_choices(req: &Request<'_>, today: NaiveDate, on: NaiveDate, blank:
 
 #[derive(Template)]
 #[template(path = "office/sessions.html")]
-#[allow(dead_code)]
 struct ListPage {
     layout: Layout,
     tr: Translator,
     shell: Shell,
     title: String,
-    no_actions: Vec<HeaderAction>,
+    actions: Vec<HeaderAction>,
     back_href: String,
     ops_tabs: Vec<Tab>,
     notice: Option<String>,
-    problem: Option<String>,
-    changes_href: String,
-    drafts_count: i64,
-    drafts_count_text: String,
-    drafts_count_label: String,
-    new_href: String,
-    action: String,
-    date_cfg: DateCfg,
-    from_value: String,
-    to_value: String,
-    groups: Vec<Choice>,
-    group_value: String,
-    teachers: Vec<Choice>,
-    teacher_value: String,
-    rooms: Vec<Choice>,
-    room_value: String,
-    statuses: Vec<Choice>,
-    status_value: String,
-    days: Vec<Day>,
-    /// What was typed in the live search (FR-005), and the address that resets everything to today.
-    q: String,
-    reset_href: String,
-    /// Open the room and status filters when one is set.
-    more_open: bool,
-    result_count: String,
+    banners: Vec<String>,
+    list: DataView,
 }
 
-fn uuid_param(query: &HashMap<String, String>, key: &str) -> Option<Uuid> {
-    query.get(key).and_then(|v| Uuid::parse_str(v.trim()).ok())
-}
+const SORTS: [&str; 3] = ["time", "group", "teacher"];
+const DEF: ListDef<'static> = ListDef {
+    views: &["all", "noteacher", "cancelled"],
+    filters: &["from", "from_to", "group", "teacher", "room", "status"],
+    sorts: &SORTS,
+    // 027's address asked for cancelled sessions with a status; it is the view now.
+    aliases: &[("status", "cancelled", "view", "cancelled")],
+};
+const STATUSES: [&str; 4] = ["scheduled", "changed", "cancelled", "taught"];
 
-/// Whether `needle` is in `haystack`, ignoring what Arabic spelling varies (hamza, ta marbuta, diacritics,
-/// digit forms) and case (FR-005); both sides go through `arabic::normalise`.
-fn matches_text(haystack: &str, needle: &str) -> bool {
-    arabic::normalise(haystack).to_lowercase().contains(&arabic::normalise(needle).to_lowercase())
-}
-
-async fn list(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
-    begin!(auth, db, conn, req, Action::ViewSchedule);
+/// The sessions of the state's days (today alone until the office asks for more, at most 31) as list
+/// items, one item per filter choice for the bar, and the days' holiday banners.
+async fn items(
+    req: &Request<'_>,
+    config: &Config,
+    tr: Translator,
+    state: &ListState,
+) -> db::Result<(Vec<Item>, Vec<Item>, Vec<String>)> {
     let actor = &req.actor;
-    let title = crate::page::translator_for_actor(actor).t("sessions-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let internal = |e: db::Error| auth.internal(e);
-    let today = db::timetable::today(&req).await.map_err(internal)?;
-    let from = query.get("from").and_then(|d| parse_date(d).ok()).unwrap_or(today);
-    // The form asks for the last covered day; the window is half-open and at most 31 days.
-    let to = query
-        .get("from_to")
-        .and_then(|d| parse_date(d).ok())
+    let today = db::timetable::today(req).await?;
+    let from = parse_date(state.filter("from")).ok().unwrap_or(today);
+    let to = parse_date(state.filter("from_to"))
+        .ok()
         .map(exclusive_end)
         .filter(|to| *to > from)
-        // Today only until the office asks for more (FR-005).
         .unwrap_or(from + chrono::Duration::days(1))
         .min(from + chrono::Duration::days(31));
+    let id = |name: &str| Uuid::parse_str(state.filter(name)).ok();
     let filter = Filter {
-        group_id: uuid_param(&query, "group"),
-        teacher_id: uuid_param(&query, "teacher"),
-        room_id: uuid_param(&query, "room"),
-        status: query.get("status").filter(|s| ["scheduled", "changed", "cancelled", "taught"].contains(&s.as_str())).cloned(),
+        group_id: id("group"),
+        teacher_id: id("teacher"),
+        room_id: id("room"),
+        status: Some(state.filter("status"))
+            .filter(|s| STATUSES.contains(s))
+            .map(str::to_string),
     };
-    let mut views = db::timetable::reads::office_sessions(&req.tx, from, to, &filter).await.map_err(internal)?;
-    // The group or the teacher, as the office types it (FR-005): Arabic spelling variants match.
-    let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
-    if !q.is_empty() {
-        views.retain(|v| matches_text(&v.group_label, &q) || v.teacher_name.as_deref().is_some_and(|t| matches_text(t, &q)));
-    }
-    let root = office_root(actor);
-    let role_root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
-    let now = crate::web::attendance_ui::now_utc(&config);
-    let registers = schedule::RegisterIndex::new(&db::registers::day_states(&req.tx, from, to, now).await.map_err(internal)?);
-    // This page's own address with its query: the return of every row, and what a reload restores.
-    let mut here = format!("{role_root}/office/sessions?from={from}&from_to={}", inclusive_end(to));
-    for (key, value) in [("q", q.clone()), ("group", filter.group_id.map(|g| g.to_string()).unwrap_or_default()), ("teacher", filter.teacher_id.map(|g| g.to_string()).unwrap_or_default()), ("room", filter.room_id.map(|g| g.to_string()).unwrap_or_default()), ("status", filter.status.clone().unwrap_or_default())] {
-        if !value.is_empty() {
-            here.push_str(&format!("&{key}={}", crate::forms::url_encode(&value)));
-        }
-    }
-    let mut days = schedule::days(&views, from, to, today, tr, &fmt, |_: &SessionView| String::new());
-    let by_id: HashMap<String, &SessionView> = views.iter().map(|v| (v.id.to_string(), v)).collect();
+    let views = db::timetable::reads::office_sessions(&req.tx, from, to, &filter).await?;
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
+    let now = crate::web::attendance_ui::now_utc(config);
+    let registers =
+        schedule::RegisterIndex::new(&db::registers::day_states(&req.tx, from, to, now).await?);
+    let here = state.href(&format!("{root}/office/sessions"));
+    let links = session_list::Links {
+        root: &root,
+        here: &here,
+    };
     let now_local = fmt.local(now);
-    for day in &mut days {
-        day.rows = day.rows.iter().filter_map(|r| by_id.get(&r.id)).map(|v| schedule::office_row(v, tr, &fmt, &role_root, &here, registers.of(v), now_local)).collect();
-    }
-    let session_count = views.iter().filter(|v| !v.is_holiday()).count() as i64;
-    let choices = load_choices(&req, today, from, [tr.t("sessions-all-groups"), tr.t("sessions-all-teachers"), tr.t("sessions-all-rooms")]).await.map_err(internal)?;
-    let (changes_n, exceptions_n) = db::changes::drafts::draft_counts(&req.tx).await.map_err(internal)?;
-    let drafts = changes_n + exceptions_n;
-    let statuses = with_blank(
-        tr.t("sessions-all-statuses"),
-        ["scheduled", "changed", "cancelled", "taught"].iter().map(|s| Choice::new(*s, tr.t(&format!("session-status-{s}")))).collect(),
+    let items = views
+        .iter()
+        .filter(|v| !v.is_holiday())
+        .map(|v| session_list::item(v, tr, &fmt, &links, registers.of(v), now_local, None))
+        .collect();
+    let banners = schedule::days(&views, from, to, today, tr, &fmt, |_: &SessionView| {
+        String::new()
+    })
+    .into_iter()
+    .filter_map(|d| d.banner.map(|b| format!("{} · {b}", d.label)))
+    .collect();
+    let choices = load_choices(
+        req,
+        today,
+        from,
+        [String::new(), String::new(), String::new()],
+    )
+    .await?;
+    let choice = |name: &'static str, list: Vec<Choice>| {
+        list.into_iter()
+            .filter(|c| !c.value.is_empty())
+            .map(move |c| Item {
+                filters: vec![(name, c.value, c.label)],
+                ..Item::default()
+            })
+    };
+    let choices = choice("group", choices.groups)
+        .chain(choice("teacher", choices.teachers))
+        .chain(choice("room", choices.rooms))
+        .chain(STATUSES.iter().map(|s| Item {
+            filters: vec![(
+                "status",
+                s.to_string(),
+                tr.t(&format!("session-status-{s}")),
+            )],
+            ..Item::default()
+        }))
+        .collect();
+    Ok((items, choices, banners))
+}
+
+/// The filters the SQL applied are not applied a second time over the rows.
+fn data_view(
+    tr: Translator,
+    fmt: &SchoolFormat,
+    state: &ListState,
+    base: String,
+    items: &[Item],
+    choices: &[Item],
+) -> DataView {
+    let spec = session_list::search_spec(tr, base);
+    let all = queue::kept(state, items);
+    let offset = usize::try_from(state.offset()).unwrap_or(0).min(all.len());
+    let page = all.iter().skip(offset).take(queue::PAGE).copied().collect();
+    let paged = queue::Paged {
+        offset,
+        total: all.len(),
+        counts: queue::counts(state, items, &spec.views),
+    };
+    queue::view_of(tr, fmt, state, &spec, &SORTS, page, paged, choices)
+}
+
+async fn list(
+    auth: Auth,
+    headers: HeaderMap,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    let actor = &req.actor;
+    let tr = crate::page::translator_for_actor(actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let internal = |e: db::Error| auth.internal(e);
+    let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let (items, choices, banners) = items(&req, &config, tr, &state).await.map_err(internal)?;
+    let root = office_root(actor);
+    let list = data_view(
+        tr,
+        &fmt,
+        &state,
+        format!("{root}/sessions"),
+        &items,
+        &choices,
     );
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        return Ok(no_store(render(
+            StatusCode::OK,
+            &Fragment { v: list },
+            &headers,
+        )?));
+    }
+    let (changes_n, exceptions_n) = db::changes::drafts::draft_counts(&req.tx)
+        .await
+        .map_err(internal)?;
+    let drafts = changes_n + exceptions_n;
+    let drafts_label = if drafts > 0 {
+        format!(
+            "{} ({})",
+            tr.t("changes-drafts-link"),
+            fmt.digits(&drafts.to_string())
+        )
+    } else {
+        tr.t("changes-drafts-link")
+    };
+    let title = tr.t("nav-sessions-search");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let page = ListPage {
         layout,
         tr,
         shell,
-        title: tr.t("nav-sessions-search"),
-        no_actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("changes-new-session"), href: format!("{root}/sessions/new") }],
+        title,
+        actions: vec![
+            HeaderAction {
+                icon: "plus".into(),
+                label: tr.t("changes-new-session"),
+                href: format!("{root}/sessions/new"),
+            },
+            HeaderAction {
+                icon: "calendar-days".into(),
+                label: tr.t("sessions-week-view"),
+                href: format!("{root}/sessions/week"),
+            },
+            HeaderAction {
+                icon: "clipboard-check".into(),
+                label: drafts_label,
+                href: format!("{root}/changes"),
+            },
+        ],
         back_href: String::new(),
         ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"),
-        notice: query.get("notice").and_then(|n| notice_text(tr, n)),
-        problem: None,
-        changes_href: format!("{root}/changes"),
-        drafts_count: drafts,
-        drafts_count_text: fmt.digits(&drafts.to_string()),
-        drafts_count_label: tr.t("changes-drafts-count-label"),
-        new_href: format!("{root}/sessions/new"),
-        action: format!("{root}/sessions"),
-        date_cfg: date_cfg(actor, tr),
-        from_value: from.to_string(),
-        to_value: inclusive_end(to).to_string(),
-        groups: choices.groups,
-        group_value: filter.group_id.map(|g| g.to_string()).unwrap_or_default(),
-        teachers: choices.teachers,
-        teacher_value: filter.teacher_id.map(|g| g.to_string()).unwrap_or_default(),
-        rooms: choices.rooms,
-        room_value: filter.room_id.map(|g| g.to_string()).unwrap_or_default(),
-        statuses,
-        status_value: filter.status.clone().unwrap_or_default(),
-        days,
-        more_open: filter.room_id.is_some() || filter.status.is_some(),
-        q,
-        reset_href: format!("{root}/sessions"),
-        result_count: tr.t_args("sessions-result-count", &i18n::Args::new().str("count", fmt.digits(&session_count.to_string()))),
+        notice: query
+            .iter()
+            .find(|(k, _)| k == "notice")
+            .and_then(|(_, n)| notice_text(tr, n)),
+        banners,
+        list,
     };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+async fn print(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    let form = Form::parse(&body);
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = ListState::parse(DEF, form.pairs());
+    let (items, choices, _) = items(&req, &config, tr, &state)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let spec = session_list::search_spec(tr, String::new());
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let ids = queue::selection(&form);
+    let mut rows = queue::chosen(&state, &items, ids.as_deref());
+    let truncated = rows.len() > crate::web::directory_print::MAX_ROWS;
+    rows.truncate(crate::web::directory_print::MAX_ROWS);
+    let table = queue::table_of(
+        tr,
+        &fmt,
+        &state,
+        &spec,
+        rows,
+        truncated,
+        ids.is_some(),
+        &choices,
+    );
+    crate::web::directory_print::table(req, &auth, &services, table).await
 }
 
 fn notice_text(tr: Translator, key: &str) -> Option<String> {

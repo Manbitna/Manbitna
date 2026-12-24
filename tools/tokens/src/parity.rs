@@ -146,6 +146,7 @@ fn expected_symbols(id: u32) -> Option<(&'static [&'static str], &'static [&'sta
         39 => (&["sync_state"], &["MbSyncIndicator"]),
         40 => (&["field_message"], &["MbFieldMessage"]),
         41 => (&["file_picker"], &["MbFilePicker"]),
+        42 => (&["data_view"], &["MbDataView"]),
         _ => return None,
     })
 }

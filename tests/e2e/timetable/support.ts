@@ -4,6 +4,7 @@
 // the seeded published regular timetable is never touched), publish it where they need to, and withdraw it at the
 // end, so the shared seeded data is back as it was. They take the `timetable` lock (locks.ts) for the whole
 // run, because every published special timetable of a school must not overlap another.
+import { rowAction } from '../rows';
 import { expect, type Page } from '@playwright/test';
 
 export const TIMETABLES = '/s/sidr/director/office/timetables';
@@ -99,7 +100,7 @@ export function nextWeekday(isoWeekday: number, minDaysAhead: number): string {
 /** Opens the change page of the one session of `group` on `date` (the office's list has a "تعديل" link on it). */
 export async function openChange(page: Page, date: string, group: string) {
   await page.goto(`${SESSIONS}?from=${date}&from_to=${date}&group=${group}`);
-  await page.getByTestId('session-change-link').first().click();
+  await rowAction(page.getByTestId('session-row').first(), 'تعديل');
   await expect(page.getByTestId('change-form')).toBeVisible();
 }
 

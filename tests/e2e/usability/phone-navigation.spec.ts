@@ -1,7 +1,7 @@
 // Phone destinations, home links and large text (015 FR-007, FR-009, FR-023, T008; 013 FR-041).
 //
-// FR-007: the office and inbox destinations are links that wrap in reading order, so nobody has to guess that a
-//         row scrolls sideways. FR-009: the home links of the teacher and the office are named for where they
+// FR-007 (amended by 046 FR-007): the office and inbox destinations are links on one line, the rest under
+//         «المزيد», so nobody has to guess that a row scrolls sideways. FR-009: the home links of the teacher and the office are named for where they
 //         go and are at least 44 by 44 CSS pixels on a phone. FR-023: at 200% text the bottom bar still names
 //         every tab in full and never covers the last action of a page.
 // The spec sets its own phone viewport; it runs on the desktop project only.
@@ -45,9 +45,9 @@ for (const text of ['100%', '200%']) {
       // Ordinary navigation: links with the current page marked, no tab widget to learn.
       await expect(nav.locator('[role=tab], [role=tablist]')).toHaveCount(0);
       await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
-      const links = nav.locator('a.tab');
+      const links = nav.locator('a.tab:visible');
       const all = await boxes(links);
-      expect(all.length, 'several destinations').toBeGreaterThan(2);
+      expect(await nav.locator('a.tab').count(), 'several destinations').toBeGreaterThan(2);
 
       // Nothing sits off the edge or behind a sideways swipe.
       expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth), 'the row does not scroll').toBeLessThanOrEqual(1);
@@ -77,6 +77,9 @@ test('the office staff-absences destination is found on a phone without swiping'
   await signIn(browser, baseURL!, page, DIRECTOR);
   await page.goto('/s/sidr/director/office/today');
   const absences = page.locator('main nav.tabs a.tab[href$="/absences"]');
+  // One line, the rest under «المزيد» (046 FR-007): named, not found by swiping.
+  const more = page.locator('main nav.tabs .tab-more summary');
+  if (!(await absences.isVisible())) await more.click();
   await expect(absences).toBeVisible();
   const box = (await absences.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);

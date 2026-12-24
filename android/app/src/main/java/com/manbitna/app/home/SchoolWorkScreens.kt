@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -36,7 +35,6 @@ import com.manbitna.api.students.StudentStatus
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
 import com.manbitna.app.absence.AbsenceDetailScreen
-import com.manbitna.app.absence.AbsencesScreen
 import com.manbitna.app.absence.AbsencesViewModel
 import com.manbitna.app.absence.MyAbsencesScreen
 import com.manbitna.app.absence.ReportAbsenceScreen
@@ -54,26 +52,22 @@ import com.manbitna.app.calendar.CalendarScreen
 import com.manbitna.app.calendar.CalendarViewModel
 import com.manbitna.app.changes.ChangesScreen
 import com.manbitna.app.changes.ChangesViewModel
-import com.manbitna.app.cover.CoverDeskScreen
-import com.manbitna.app.cover.CoverDeskViewModel
 import com.manbitna.app.cover.CoverHistoryScreen
 import com.manbitna.app.cover.CoverOptionsSheet
 import com.manbitna.app.cover.CoverOptionsViewModel
-import com.manbitna.app.followup.AbsentPupilsScreen
-import com.manbitna.app.followup.AbsentPupilsViewModel
+import com.manbitna.app.followup.AbsentPupilsList
+import com.manbitna.app.followup.AffectedSessionsList
+import com.manbitna.app.followup.CoverDeskList
+import com.manbitna.app.followup.TeacherAbsencesList
 import com.manbitna.app.followup.CallSheet
 import com.manbitna.app.followup.CallSheetViewModel
-import com.manbitna.app.followup.OutstandingRegistersScreen
-import com.manbitna.app.followup.OutstandingRegistersViewModel
+import com.manbitna.app.followup.LateRegistersScreen
 import com.manbitna.app.followup.PupilAttendanceScreen
 import com.manbitna.app.followup.PupilAttendanceViewModel
-import com.manbitna.app.followup.ReleaseQueueScreen
-import com.manbitna.app.followup.ReleaseQueueViewModel
+import com.manbitna.app.followup.ReleaseQueueList
 import com.manbitna.app.groups.GroupDetailScreen
 import com.manbitna.app.groups.GroupsListScreen
 import com.manbitna.app.groups.GroupsViewModel
-import com.manbitna.app.schedule.OfficeTodayScreen
-import com.manbitna.app.schedule.ScheduleViewModel
 import com.manbitna.app.schedule.SubjectHeading
 import com.manbitna.app.schedule.SubjectWeekScreen
 import com.manbitna.app.schedule.SubjectWeekViewModel
@@ -184,25 +178,18 @@ internal fun SchedulingDestination(
     zone: ZoneId = ZoneId.systemDefault(),
     monthNames: String? = null,
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null, // 040 behaviour notes
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) }, // 046
 ) {
     val outstanding: suspend (String, String) -> List<OutstandingItemDto> = { from, to ->
         requireNotNull(attendance).listOutstandingRegisters(from, to).items
     }
     when (route.page) {
-        SchoolPage.Today -> {
-            val vm = rememberKept("today", api) { ScheduleViewModel(api) }
-            OfficeTodayScreen(
-                vm, today.toString(), arabicIndic,
-                now = { LocalDateTime.now(zone) },
-                loadOutstanding = outstanding,
-                onOpenSession = { open(sessionRoute(it)) },
-                onOpenOutstanding = { open(SchoolRoute(SchoolPage.Outstanding)) },
-                onOpenCover = { open(SchoolRoute(SchoolPage.CoverDesk)) },
-                onBack = back,
-                modifier = modifier,
-                monthNames = monthNames,
-            )
-        }
+        SchoolPage.Today -> com.manbitna.app.schedule.OfficeTodayList(
+            requireNotNull(attendance),
+            onOpenSession = { open(sessionRoute(it)) },
+            onCancelSession = { open(SchoolRoute(SchoolPage.SessionCancellation, it)) },
+            modifier = modifier,
+        )
         SchoolPage.Week -> WeekAgendaScreen(
             api, now = { LocalDateTime.now(zone) }, weekendDays = weekendDays, monthNames = monthNames,
             loadOutstanding = outstanding,
@@ -216,7 +203,10 @@ internal fun SchedulingDestination(
         SchoolPage.Staff, SchoolPage.Employees -> {
             val directory = if (route.page == SchoolPage.Staff) StaffDirectory.Teachers else StaffDirectory.Employees
             val vm = rememberScreenDraft("staff-$directory") { StaffViewModel(api, directory, canInvite = access.canInvite, canCreate = access.office) }
-            StaffDirectoryScreen(vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier)
+            StaffDirectoryScreen(
+                vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier, print = print,
+                onOpenWeek = { open(subjectWeek(SubjectKind.Teacher, it)) },
+            )
         }
         SchoolPage.StaffDetail, SchoolPage.OwnStaff -> {
             val vm = rememberKept("staff-detail", api) { StaffViewModel(api) }
@@ -229,7 +219,10 @@ internal fun SchedulingDestination(
         }
         SchoolPage.Groups -> {
             val vm = rememberScreenDraft("groups") { GroupsViewModel(api) }
-            GroupsListScreen(vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier)
+            GroupsListScreen(
+                vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier, print = print,
+                onOpenWeek = { open(subjectWeek(SubjectKind.Group, it)) },
+            )
         }
         SchoolPage.GroupDetail -> {
             val vm = rememberKept("group-detail", api) { GroupsViewModel(api) }
@@ -241,6 +234,7 @@ internal fun SchedulingDestination(
                 onAddExtra = { open(com.manbitna.app.extrasessions.extraSessionAddRoute(route.requiredId)) }
                     .takeIf { access.allows(SchoolPage.ExtraSessionForm) },
                 behaviour = behaviour?.takeIf { access.role == "teacher" || access.role == "director" }, // 040 behaviour notes
+                print = print,
                 searchStudents = if (!access.office) null else { query ->
                     val result = studentRequest { students.listStudents(membershipId, q = query, statuses = listOf(StudentStatus.Enrolled), limit = 25) }
                     when (result) {
@@ -252,7 +246,7 @@ internal fun SchedulingDestination(
         }
         SchoolPage.Calendar -> {
             val vm = rememberKept("calendar", api) { CalendarViewModel(api) }
-            CalendarScreen(vm, back, modifier, onOpenRoomWeek = { open(subjectWeek(SubjectKind.Room, it)) })
+            CalendarScreen(vm, requireNotNull(attendance), back, modifier, onOpenRoomWeek = { open(subjectWeek(SubjectKind.Room, it)) })
         }
         SchoolPage.SubjectWeek -> {
             val kind = requireNotNull(SubjectKindRoute.of(route.relatedId))
@@ -283,7 +277,7 @@ internal fun SchedulingDestination(
         }
         SchoolPage.Timetables -> {
             val vm = rememberKept("timetables", api) { TimetableEditorViewModel(api) }
-            TimetableVersionsScreen(vm, { open(SchoolRoute(SchoolPage.Timetable, it)) }, back, modifier)
+            TimetableVersionsScreen(vm, requireNotNull(attendance), { open(SchoolRoute(SchoolPage.Timetable, it)) }, back, modifier)
         }
         SchoolPage.Timetable, SchoolPage.Changes -> LoadForRoute(
             key = api,
@@ -390,6 +384,18 @@ internal fun AttendanceWorkDestination(
             else SchoolRoute(SchoolPage.CoverHistory, it.session.id),
         )
     }
+    // The same decision from a row of the cover desk or of an absence (046).
+    val decideCover: (org.json.JSONObject) -> Unit = {
+        val session = it.getJSONObject("session")
+        open(
+            if (it.getString("absence_status") == "confirmed") {
+                SchoolRoute(SchoolPage.CoverOptions, session.getString("id"), it.getString("absence_id"), session.getString("session_date"))
+            } else {
+                SchoolRoute(SchoolPage.CoverHistory, session.getString("id"))
+            },
+        )
+    }
+    val coverHistory: (String) -> Unit = { open(SchoolRoute(SchoolPage.CoverHistory, it)) }
     when (route.page) {
         SchoolPage.ReportMyAbsence, SchoolPage.ReportTeacherAbsence -> {
             val vm = remember(api) { ReportAbsenceViewModel(api) }
@@ -416,28 +422,15 @@ internal fun AttendanceWorkDestination(
                 }
             }
         }
-        SchoolPage.MyAbsences -> LoadForRoute(scheduling, { scheduling.getMyStaff() }) { ownStaff ->
-            val vm = rememberKept("my-absences", api) { AbsencesViewModel(api) }
-            MyAbsencesScreen(
-                vm,
-                onOpenAbsence = { open(SchoolRoute(SchoolPage.MyAbsence, it)) },
-                onNewAbsence = { open(SchoolRoute(SchoolPage.ReportMyAbsence)) },
-                modifier = modifier,
-                staffId = ownStaff.id,
-                zone = schoolTimeZone,
-                monthNames = monthNames,
-            )
-        }
-        SchoolPage.OfficeAbsences -> {
-            val vm = rememberKept("office-absences", api) { AbsencesViewModel(api) }
-            AbsencesScreen(
-                vm, { open(SchoolRoute(SchoolPage.OfficeAbsence, it)) },
-                onEnterOnBehalf = if (access.office) ({ open(SchoolRoute(SchoolPage.PickAbsentTeacher)) }) else null,
-                modifier = modifier,
-                zone = schoolTimeZone,
-                monthNames = monthNames,
-            )
-        }
+        SchoolPage.MyAbsences -> MyAbsencesScreen(
+            api, { open(SchoolRoute(SchoolPage.MyAbsence, it)) }, { open(SchoolRoute(SchoolPage.ReportMyAbsence)) }, modifier,
+        )
+        SchoolPage.OfficeAbsences -> TeacherAbsencesList(
+            api, schoolTimeZone, monthNames,
+            { open(SchoolRoute(SchoolPage.OfficeAbsence, it)) },
+            onEnterOnBehalf = if (access.office) ({ open(SchoolRoute(SchoolPage.PickAbsentTeacher)) }) else null,
+            modifier = modifier,
+        )
         SchoolPage.PickAbsentTeacher -> {
             val vm = rememberKept("pick-teacher", scheduling) { StaffViewModel(scheduling) }
             StaffDirectoryScreen(
@@ -453,17 +446,16 @@ internal fun AttendanceWorkDestination(
                 onReviewCover = reviewCover.takeIf { access.coverDesk },
                 zone = schoolTimeZone,
                 monthNames = monthNames,
+                sessions = if (route.page == SchoolPage.OfficeAbsence && access.coverDesk) {
+                    { status, header ->
+                        AffectedSessionsList(api, route.requiredId, status, decideCover, coverHistory, header, modifier, monthNames)
+                    }
+                } else {
+                    null
+                },
             )
         }
-        SchoolPage.CoverDesk -> {
-            val vm = rememberKept("cover-desk", api) { CoverDeskViewModel(api) }
-            CoverDeskScreen(
-                vm, route.date,
-                onOpenOptions = reviewCover,
-                onOpenHistory = { open(SchoolRoute(SchoolPage.CoverHistory, it)) },
-                modifier = modifier,
-            )
-        }
+        SchoolPage.CoverDesk -> CoverDeskList(api, route.date, decideCover, coverHistory, modifier)
         SchoolPage.CoverOptions -> LoadForRoute(route, {
             api.getCoverDesk(route.date).firstOrNull {
                 it.session.id == route.id && it.absenceId == route.relatedId && it.absenceStatus == "confirmed"
@@ -473,28 +465,20 @@ internal fun AttendanceWorkDestination(
             val option = rememberKept("cover-presence", presence) { presence?.takeIf { access.office }?.let { com.manbitna.app.presence.CoverPresenceOption(it) } }
             CoverOptionsSheet(vm, item, back, modifier, option)
         }
-        SchoolPage.CoverHistory -> {
-            val vm = rememberKept("cover-history", api) { CoverOptionsViewModel(api) }
-            CoverHistoryScreen(vm, route.requiredId, modifier)
-        }
-        SchoolPage.Outstanding -> {
-            val vm = rememberScreenDraft("outstanding") { OutstandingRegistersViewModel(api) }
-            OutstandingRegistersScreen(
-                vm, LocalDate.now(ZoneId.of(schoolTimeZone)),
-                { open(SchoolRoute(SchoolPage.Register, it.id, it.group.id, it.sessionDate)) }, modifier, monthNames = monthNames,
-            )
-        }
-        SchoolPage.ReleaseQueue -> {
-            val vm = rememberKept("release-queue", api) { ReleaseQueueViewModel(api) }
-            ReleaseQueueScreen(vm, modifier, onOpenRegister = { open(SchoolRoute(SchoolPage.Register, it)) })
-        }
-        SchoolPage.AbsentPupils -> {
-            val vm = rememberKept("absent-pupils", api) { AbsentPupilsViewModel(api) }
-            AbsentPupilsScreen(vm, { student, mark ->
+        SchoolPage.CoverHistory -> CoverHistoryScreen(api, route.requiredId, modifier)
+        SchoolPage.Outstanding -> LateRegistersScreen(
+            api, { session, group, date -> open(SchoolRoute(SchoolPage.Register, session, group, date)) }, modifier,
+        )
+        SchoolPage.ReleaseQueue -> ReleaseQueueList(api, { open(SchoolRoute(SchoolPage.Register, it)) }, modifier)
+        SchoolPage.AbsentPupils -> AbsentPupilsList(
+            api,
+            { student, mark ->
                 open(if (access.allows(SchoolPage.CallGuardian)) SchoolRoute(SchoolPage.CallGuardian, student, mark)
                 else SchoolRoute(SchoolPage.PupilAttendance, student))
-            }, modifier)
-        }
+            },
+            { open(SchoolRoute(SchoolPage.PupilAttendance, it)) },
+            modifier,
+        )
         SchoolPage.CallGuardian -> {
             val androidContext = LocalContext.current
             val vm = rememberScreenDraft("call") { CallSheetViewModel(api) }

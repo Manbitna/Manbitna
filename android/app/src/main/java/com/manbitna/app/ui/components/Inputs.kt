@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -453,7 +458,7 @@ fun MbSearchField(
                     .semantics { contentDescription = label },
                 decorationBox = { field ->
                     Box(contentAlignment = Alignment.CenterStart) {
-                        if (!showsLabel && query.isEmpty()) BasicText(label, style = type.body.copy(color = colors.fg2))
+                        if (!showsLabel && query.isEmpty()) BasicText(label, style = type.body.copy(color = colors.fg2), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         field()
                     }
                 },
@@ -469,7 +474,7 @@ fun MbSearchField(
     }
 }
 
-/** #8 Select · قائمة اختيار. Opens MbBottomSheet with search when options > 10. */
+/** #8 Select · قائمة اختيار. Its options open under the field, as the date picker's month does, with search when options > 10. */
 @Composable
 fun MbSelect(
     options: List<MbOption>,
@@ -510,7 +515,7 @@ fun MbSelect(
                     },
                     shape = shape,
                 )
-                .clickable(enabled = enabled, role = Role.DropdownList) { open = true }
+                .clickable(enabled = enabled, role = Role.DropdownList) { open = !open; search = "" }
                 .semantics {
                     contentDescription = "$label: ${selectedOption?.label ?: placeholder}"
                     if (hasError) this.error(error!!)
@@ -534,65 +539,55 @@ fun MbSelect(
                 painter = painterResource(R.drawable.ic_chevron_down),
                 contentDescription = null,
                 tint = if (enabled) colors.fg2 else colors.stone,
-                modifier = Modifier.size(MbTokens.Size.iconMd),
+                modifier = Modifier.size(MbTokens.Size.iconMd).rotate(if (open) 180f else 0f),
             )
         }
-        if (hasError) {
-            MbFieldMessage(text = error!!, isError = true)
-        }
-    }
-
-    if (open) {
-        MbBottomSheet(
-            onDismiss = {
-                open = false
-                search = ""
-            },
-            title = label,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+        if (open && enabled) {
+            MbListCard {
                 if (options.size > 10) {
                     MbSearchField(
                         query = search,
                         onQueryChange = { search = it },
                         label = stringResource(R.string.action_search),
-                        modifier = Modifier.padding(horizontal = space.s4),
+                        modifier = Modifier.padding(space.s2),
+                        showsLabel = false,
                     )
                 }
-                val filtered = if (search.isBlank()) {
-                    options
-                } else {
-                    options.filter {
-                        it.label.contains(search.trim(), ignoreCase = true) ||
-                            it.detail?.contains(search.trim(), ignoreCase = true) == true
+                val found = options.filter {
+                    it.label.contains(search.trim(), ignoreCase = true) || it.detail?.contains(search.trim(), ignoreCase = true) == true
+                }
+                // Above six the list scrolls in its own box, cut mid-row so that it shows there is more.
+                val box = if (options.size > 6) Modifier.height(256.dp).verticalScroll(rememberScrollState()) else Modifier
+                Column(box) {
+                    found.forEach { option ->
+                        val selected = option.id == selectedId
+                        MbListRow(
+                            primary = option.label,
+                            secondary = option.detail,
+                            selected = selected,
+                            enabled = option.enabled,
+                            showDivider = option !== found.last(),
+                            trailing = if (!selected) null else {
+                                {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_check),
+                                        contentDescription = stringResource(R.string.android_selected),
+                                        tint = colors.mainText,
+                                        modifier = Modifier.size(MbTokens.Size.iconMd),
+                                    )
+                                }
+                            },
+                            onClick = {
+                                onSelect(option.id)
+                                open = false
+                            },
+                        )
                     }
                 }
-                filtered.forEach { option ->
-                    MbListRow(
-                        primary = option.label,
-                        secondary = option.detail,
-                        selected = option.id == selectedId,
-                        enabled = option.enabled,
-                        trailing = if (option.id == selectedId) {
-                            {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_check),
-                                    contentDescription = stringResource(R.string.android_selected),
-                                    tint = colors.mainText,
-                                    modifier = Modifier.size(MbTokens.Size.iconMd),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        onClick = {
-                            onSelect(option.id)
-                            open = false
-                            search = ""
-                        },
-                    )
-                }
             }
+        }
+        if (hasError) {
+            MbFieldMessage(text = error!!, isError = true)
         }
     }
 }

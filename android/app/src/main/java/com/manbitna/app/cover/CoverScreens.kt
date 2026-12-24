@@ -1,7 +1,5 @@
 package com.manbitna.app.cover
 
-import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.home.LoadEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +14,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,60 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.followup.RowsScreen
 import com.manbitna.app.api.CoverDecisionRequestDto
 import com.manbitna.app.api.DeskItemDto
 import com.manbitna.app.home.rememberScreenDraft
 import com.manbitna.app.presence.CoverPresenceBlock
 import com.manbitna.app.presence.CoverPresenceOption
 import com.manbitna.app.ui.components.MbDialog
-import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
-import com.manbitna.app.ui.components.MbSectionHeader
 import kotlinx.coroutines.launch
-
-/** Cover desk screen (feature 004 US2 T079). Reached by director, admin, and coordinator from teacher home. */
-@Composable
-fun CoverDeskScreen(
-    vm: CoverDeskViewModel,
-    date: String? = null,
-    onOpenOptions: (DeskItemDto) -> Unit,
-    onOpenHistory: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    LoadEffect("cover-desk", vm, date) { if (!vm.load(date)) markFailed() }
-    val groups = vm.grouped()
-
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.cover_desk_title))
-        vm.problem?.let { Text(it.title.ifBlank { stringResource(R.string.android_school_work_unavailable) }) }
-        if (vm.loading) CircularProgressIndicator()
-        if (groups.isEmpty() && !vm.loading && vm.problem == null) {
-            MbEmptyState(text = stringResource(R.string.cover_desk_empty))
-        } else {
-            groups.forEach { (state, list) ->
-                MbSectionHeader(text = stringResource(coverStateLabel(state)), count = list.size.toString())
-                list.forEach { item ->
-                    MbListRow(
-                        primary = "${item.session.group.label} · ${item.absentTeacher.name}",
-                        secondary = "\u2066${item.session.startTime}-${item.session.endTime}\u2069",
-                        trailing = {
-                            Column {
-                                if (item.absenceStatus == "confirmed") {
-                                    MbButton(stringResource(R.string.cover_options_title), onClick = { onOpenOptions(item) }, variant = MbButtonVariant.Secondary)
-                                }
-                                MbButton(stringResource(R.string.cover_action_history), onClick = { onOpenHistory(item.session.id) }, variant = MbButtonVariant.Secondary)
-                            }
-                        },
-                        onClick = { if (item.absenceStatus == "confirmed") onOpenOptions(item) else onOpenHistory(item.session.id) },
-                    )
-                }
-            }
-        }
-    }
-}
 
 /** Cover options sheet: free teachers first, override behind reason, blocked greyed, external invite & announcements (T079). */
 @Composable
@@ -227,34 +180,12 @@ fun CoverOptionsSheet(
     }
 }
 
-/** Cover decision history screen (feature 004 US2 T079). */
+/** The decisions of one session's cover (004 US2 T079) as the one data view (046). */
 @Composable
-fun CoverHistoryScreen(
-    vm: CoverOptionsViewModel,
-    sessionId: String,
-    modifier: Modifier = Modifier,
-) {
-    LoadEffect("cover-history", vm, sessionId) { if (!vm.loadHistory(sessionId)) markFailed() }
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(R.string.cover_history_title))
-        vm.problem?.let { Text(it.title.ifBlank { stringResource(R.string.android_school_work_unavailable) }) }
-        if (vm.loading) CircularProgressIndicator()
-        if (vm.history.isEmpty() && !vm.loading && vm.problem == null) {
-            MbEmptyState(text = stringResource(R.string.cover_history_empty))
-        } else {
-            vm.history.forEach { d ->
-                MbListRow(
-                    primary = listOfNotNull(stringResource(coverStateLabel(d.kind)), d.substitute?.name).joinToString(" · "),
-                    secondary = listOfNotNull(d.decidedBy, d.changeReason, d.note).joinToString(" · "),
-                )
-            }
-
-        }
-    }
-}
+internal fun CoverHistoryScreen(source: QueueSource, sessionId: String, modifier: Modifier = Modifier) = RowsScreen(
+    source, "sessions/$sessionId/cover", "/sessions/$sessionId/cover/print",
+    stringResource(R.string.cover_history_title), stringResource(R.string.cover_history_empty), modifier,
+)
 
 internal fun coverStateLabel(state: String): Int = when (state) {
     "pending_confirmation" -> R.string.desk_state_pending_confirmation

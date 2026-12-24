@@ -359,12 +359,16 @@ struct MbBottomSheetSurface<Content: View, Footer: View>: View {
     let content: Content
     let footer: Footer
     var hasFooter: Bool
+    /// The height that shows everything without scrolling.
+    var onHeight: ((CGFloat) -> Void)?
 
     @Environment(\.mbTheme) private var theme
+    @State private var heights: [String: CGFloat] = [:]
 
-    init(title: String? = nil, hasFooter: Bool = true, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+    init(title: String? = nil, hasFooter: Bool = true, onHeight: ((CGFloat) -> Void)? = nil, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
         self.title = title
         self.hasFooter = hasFooter
+        self.onHeight = onHeight
         self.content = content()
         self.footer = footer()
     }
@@ -380,26 +384,71 @@ struct MbBottomSheetSurface<Content: View, Footer: View>: View {
                     .padding(.top, Tokens.Space.s4)
                     .padding(.bottom, Tokens.Space.s2)
                     .accessibilityAddTraits(.isHeader)
+                    .modifier(measured("title"))
             }
-            ScrollView { content.frame(maxWidth: .infinity, alignment: .leading) }
+            ScrollView { content.frame(maxWidth: .infinity, alignment: .leading).modifier(measured("content")) }
+                .scrollBounceBehavior(.basedOnSize)
             if hasFooter {
                 MbHairline()
                 footer
                     .padding(Tokens.Space.s4)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .modifier(measured("footer"))
             }
         }
         .background(theme.colors.raised)
     }
+
+    private func measured(_ part: String) -> MbMeasuredHeight {
+        MbMeasuredHeight { height in
+            heights[part] = height
+            // The title has room for the grab handle above it; content alone needs some.
+            onHeight?(heights.values.reduce(0, +) + Tokens.Space.s2)
+        }
+    }
 }
 
-/// #36 Bottom sheet · لوحة سفلية. A system sheet with detents (medium to 90% of the screen), the
+private struct MbMeasuredHeight: ViewModifier {
+    let report: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { report($0) }
+    }
+}
+
+/// What a system sheet does not take from the page under it, or takes and should not: the app's direction is
+/// lost on a phone set to another language, and the page's pull to refresh comes along.
+private struct MbSheetRoot: ViewModifier {
+    @Environment(\.l10n) private var l10n
+
+    func body(content: Content) -> some View {
+        content.environment(\.layoutDirection, l10n.language.layoutDirection).mbNoPull()
+    }
+}
+
+extension View {
+    /// Put it on the content of every plain `.sheet`; `mbBottomSheet` has it.
+    func mbSheetRoot() -> some View { modifier(MbSheetRoot()) }
+
+    /// Scroll views inside do not take the pull to refresh of the page around them.
+    @ViewBuilder func mbNoPull() -> some View {
+        // SwiftUI publishes `refresh` as read-only, though its key path can be written.
+        if let key = \EnvironmentValues.refresh as? WritableKeyPath<EnvironmentValues, RefreshAction?> {
+            environment(key, nil)
+        } else {
+            self
+        }
+    }
+}
+
+/// #36 Bottom sheet · لوحة سفلية. A system sheet as tall as its content, up to 90% of the screen, with the
 /// grab handle, the style's panel corners and the `raised` fill; swipe down or back closes it.
 /// Use it through `mbBottomSheet(isPresented:…)`.
 struct MbBottomSheet<SheetContent: View, Footer: View>: ViewModifier {
     @Binding var isPresented: Bool
     var title: String?
-    var detents: Set<PresentationDetent>
+    /// Nil fits the content. Name them for a sheet whose content keeps changing height, such as a live search.
+    var detents: Set<PresentationDetent>?
     var hasFooter: Bool
     let sheetContent: SheetContent
     let footer: Footer
@@ -407,13 +456,19 @@ struct MbBottomSheet<SheetContent: View, Footer: View>: ViewModifier {
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
-    @Environment(\.layoutDirection) private var direction
+    @State private var height: CGFloat = 0
 
-    /// Up to 90% of the screen height, as the contract says.
-    static var defaultDetents: Set<PresentationDetent> { [.medium, .fraction(0.9)] }
+    /// The height of a sheet that fits its content: at most 90% of the screen, as the contract says.
+    static func fitted(_ height: CGFloat, screen: CGFloat) -> PresentationDetent {
+        height <= 0 ? .medium : height >= screen * 0.9 ? .fraction(0.9) : .height(height)
+    }
+
+    private var screen: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }.first ?? 800
+    }
 
     init(
-        isPresented: Binding<Bool>, title: String?, detents: Set<PresentationDetent>, hasFooter: Bool,
+        isPresented: Binding<Bool>, title: String?, detents: Set<PresentationDetent>?, hasFooter: Bool,
         sheetContent: SheetContent, footer: Footer
     ) {
         _isPresented = isPresented
@@ -426,15 +481,15 @@ struct MbBottomSheet<SheetContent: View, Footer: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content.sheet(isPresented: $isPresented) {
-            MbBottomSheetSurface(title: title, hasFooter: hasFooter) { sheetContent } footer: { footer }
-                .presentationDetents(detents)
+            MbBottomSheetSurface(title: title, hasFooter: hasFooter) { height = $0 } content: { sheetContent } footer: { footer }
+                .presentationDetents(detents ?? [Self.fitted(height, screen: screen)])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(theme.colors.raised)
                 .presentationCornerRadius(theme.radius.panel)
+                .mbSheetRoot()
                 .environment(\.mbTheme, theme)
                 .environment(\.l10n, l10n)
                 .environment(\.schoolDigits, digits)
-                .environment(\.layoutDirection, direction)
         }
     }
 }
@@ -442,7 +497,7 @@ struct MbBottomSheet<SheetContent: View, Footer: View>: ViewModifier {
 extension View {
     func mbBottomSheet<SheetContent: View>(
         isPresented: Binding<Bool>, title: String? = nil,
-        detents: Set<PresentationDetent> = MbBottomSheet<EmptyView, EmptyView>.defaultDetents,
+        detents: Set<PresentationDetent>? = nil,
         @ViewBuilder content: () -> SheetContent
     ) -> some View {
         modifier(MbBottomSheet(
@@ -453,7 +508,7 @@ extension View {
 
     func mbBottomSheet<SheetContent: View, Footer: View>(
         isPresented: Binding<Bool>, title: String? = nil,
-        detents: Set<PresentationDetent> = MbBottomSheet<EmptyView, EmptyView>.defaultDetents,
+        detents: Set<PresentationDetent>? = nil,
         @ViewBuilder content: () -> SheetContent, @ViewBuilder footer: () -> Footer
     ) -> some View {
         modifier(MbBottomSheet(

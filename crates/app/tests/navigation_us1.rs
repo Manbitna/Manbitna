@@ -487,7 +487,12 @@ async fn office_lists_open_with_summary_numbers() {
     // 012 FR-031 (T040): students, staff, groups and people open with their summary numbers.
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    for page in ["students", "office/staff", "office/groups", "admin/people"] {
+    // Lists on the data view show them as views with counts instead (046 FR-003).
+    for page in ["students", "office/staff", "admin/people"] {
+        let body = site.get(&format!("/s/sidr/director/{page}"), &director).await.body;
+        assert!(body.contains(r#"class="dv-views""#) && !body.contains(r#"<dl class="stats">"#), "{page}");
+    }
+    for page in ["office/groups"] {
         let body = site.get(&format!("/s/sidr/director/{page}"), &director).await.body;
         assert!(body.contains(r#"<dl class="stats">"#), "{page} has its summary numbers");
     }

@@ -1,22 +1,24 @@
 package com.manbitna.app.calendar
 
+import com.manbitna.app.followup.LocalRows
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.ui.components.MbDataViewState
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.home.LoadEffect
-import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbBottomSheet
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -28,13 +30,9 @@ import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbCheckbox
-import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldKind
-import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
-import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSegmented
-import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTabItem
 import com.manbitna.app.ui.components.MbTabs
@@ -49,6 +47,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun CalendarScreen(
     vm: CalendarViewModel,
+    source: QueueSource,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onOpenRoomWeek: ((String) -> Unit)? = null,
@@ -85,134 +84,107 @@ fun CalendarScreen(
             )
         }
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = space.s6),
-            verticalArrangement = Arrangement.spacedBy(space.s3),
-        ) {
-            when (tab) {
-                "years" -> YearsAndTermsTab(vm = vm, onLaunch = { block -> scope.launch { block() } })
-                "exceptions" -> ExceptionsTab(vm = vm, onLaunch = { block -> scope.launch { block() } })
-                "programmes" -> ProgrammesTab(vm = vm, onLaunch = { block -> scope.launch { block() } })
-                "rooms" -> RoomsTab(vm = vm, onLaunch = { block -> scope.launch { block() } }, onOpenWeek = onOpenRoomWeek)
+        val launch: (suspend () -> Unit) -> Unit = { block -> scope.launch { block() } }
+        key(tab) {
+            Column(Modifier.weight(1f)) {
+                when (tab) {
+                    "years" -> YearsAndTermsTab(vm, source, launch)
+                    "exceptions" -> ExceptionsTab(vm, source, launch)
+                    "programmes" -> ProgrammesTab(vm, source, launch)
+                    "rooms" -> RoomsTab(vm, source, launch, onOpenRoomWeek)
+                }
             }
         }
     }
 }
 
+/** One of the calendar's lists: the button above it opens [form] in a sheet. */
 @Composable
-private fun YearsAndTermsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) -> Unit) {
-    val space = LocalMbSpacing.current
-    var yearLabel by remember { mutableStateOf("") }
-    var yearStart by remember { mutableStateOf("") }
-    var yearEnd by remember { mutableStateOf("") }
-    var termLabel by remember { mutableStateOf("") }
-    var termStart by remember { mutableStateOf("") }
-    var termEnd by remember { mutableStateOf("") }
+private fun CalendarList(
+    source: QueueSource,
+    path: String,
+    title: String,
+    emptyText: String,
+    addLabel: String,
+    rows: List<MbDataRow>,
+    onAdd: () -> Unit,
+    onOpen: ((String) -> Unit)? = null,
+) {
+    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
+    LocalRows(
+        source, path, title, emptyText, rows,
+        state = state, onState = { state = it }, onOpen = onOpen,
+        header = {
+            MbButton(addLabel, onAdd, Modifier.padding(vertical = LocalMbSpacing.current.s3), variant = MbButtonVariant.Secondary, icon = R.drawable.ic_plus)
+        },
+    )
+}
+
+@Composable
+private fun FormSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    MbBottomSheet(onDismiss = onDismiss, title = title) {
+        val space = LocalMbSpacing.current
+        Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s2), content = content)
+    }
+
+@Composable
+private fun YearsAndTermsTab(vm: CalendarViewModel, source: QueueSource, onLaunch: (suspend () -> Unit) -> Unit) {
+    // The year a term is added to, or an empty id for a new year; null is closed.
+    var adding by rememberSaveable { mutableStateOf<String?>(null) }
+    var label by remember(adding) { mutableStateOf("") }
+    var first by remember(adding) { mutableStateOf("") }
+    var last by remember(adding) { mutableStateOf("") }
     val errors = vm.problem?.errors.orEmpty()
-
-    if (vm.years.isEmpty()) {
-        MbEmptyState(text = stringResource(R.string.calendar_tab_years))
-    } else {
-        vm.years.forEach { year ->
-            MbSectionHeader(
-                text = year.label,
-                count = stringResource(R.string.calendar_range, year.startsOn, year.endsOn),
+    val addTerm = stringResource(R.string.calendar_term_add)
+    val addYear = stringResource(R.string.calendar_year_add)
+    CalendarList(
+        source, "/academic-years/print", stringResource(R.string.calendar_tab_years), stringResource(R.string.sched_empty_years), addYear, onAdd = { adding = "" },
+        rows = vm.years.flatMap { year ->
+            val row = MbDataRow(
+                year.id, year.label, stringResource(R.string.calendar_range, year.startsOn, year.endsOn), day = year.label,
+                button = MbDataAction(addTerm, R.drawable.ic_plus) { adding = year.id },
             )
-            if (year.terms.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
-                year.terms.forEachIndexed { i, term ->
-                    MbListRow(
-                        primary = term.label,
-                        secondary = stringResource(R.string.calendar_range, term.startsOn, term.endsOn),
-                        icon = R.drawable.ic_calendar, showDivider = i < year.terms.lastIndex,
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier.padding(horizontal = space.s4),
-                verticalArrangement = Arrangement.spacedBy(space.s2),
-            ) {
-                MbTextField(termLabel, { termLabel = it }, label = stringResource(R.string.calendar_term_add), error = errors["label"])
-                MbTextField(termStart, { termStart = it }, label = stringResource(R.string.calendar_first_day), kind = MbFieldKind.Ltr, error = errors["starts_on"])
-                MbTextField(termEnd, { termEnd = it }, label = stringResource(R.string.calendar_last_day), kind = MbFieldKind.Ltr, error = errors["ends_on"])
-                MbButton(
-                    text = stringResource(R.string.calendar_term_add),
-                    onClick = {
-                        onLaunch {
-                            if (vm.createTerm(year.id, termLabel, termStart, termEnd)) {
-                                termLabel = ""
-                                termStart = ""
-                                termEnd = ""
-                            }
-                        }
-                    },
-                    loading = vm.loading,
-                )
-            }
+            listOf(row) + year.terms.map { MbDataRow(it.id, it.label, stringResource(R.string.calendar_range, it.startsOn, it.endsOn), day = year.label) }
+        },
+    )
+    adding?.let { year ->
+        FormSheet(if (year.isEmpty()) addYear else addTerm, { adding = null }) {
+            vm.problem?.let { MbBanner(MbBannerKind.Error, it.title) }
+            MbTextField(label, { label = it }, label = stringResource(R.string.calendar_label), error = errors["label"])
+            MbTextField(first, { first = it }, label = stringResource(R.string.calendar_first_day), kind = MbFieldKind.Ltr, error = errors["starts_on"])
+            MbTextField(last, { last = it }, label = stringResource(R.string.calendar_last_day), kind = MbFieldKind.Ltr, error = errors["ends_on"])
+            MbButton(
+                if (year.isEmpty()) addYear else addTerm,
+                { onLaunch { if (if (year.isEmpty()) vm.createYear(label, first, last) else vm.createTerm(year, label, first, last)) adding = null } },
+                loading = vm.loading,
+            )
         }
-    }
-
-    MbSectionHeader(text = stringResource(R.string.calendar_year_add))
-    Column(
-        modifier = Modifier.padding(horizontal = space.s4),
-        verticalArrangement = Arrangement.spacedBy(space.s2),
-    ) {
-        MbTextField(yearLabel, { yearLabel = it }, label = stringResource(R.string.calendar_label), error = errors["label"])
-        MbTextField(yearStart, { yearStart = it }, label = stringResource(R.string.calendar_first_day), kind = MbFieldKind.Ltr, error = errors["starts_on"])
-        MbTextField(yearEnd, { yearEnd = it }, label = stringResource(R.string.calendar_last_day), kind = MbFieldKind.Ltr, error = errors["ends_on"])
-        MbButton(
-            text = stringResource(R.string.calendar_year_add),
-            onClick = {
-                onLaunch {
-                    if (vm.createYear(yearLabel, yearStart, yearEnd)) {
-                        yearLabel = ""
-                        yearStart = ""
-                        yearEnd = ""
-                    }
-                }
-            },
-            loading = vm.loading,
-        )
     }
 }
 
 @Composable
-private fun ExceptionsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) -> Unit) {
-    val space = LocalMbSpacing.current
+private fun ExceptionsTab(vm: CalendarViewModel, source: QueueSource, onLaunch: (suspend () -> Unit) -> Unit) {
     var kind by remember { mutableStateOf("holiday") }
     var label by remember { mutableStateOf("") }
     var startsOn by remember { mutableStateOf("") }
     var endsOn by remember { mutableStateOf("") }
     val errors = vm.problem?.errors.orEmpty()
 
-    if (vm.exceptions.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
-    vm.exceptions.forEachIndexed { i, ex ->
-        val statusRes = when (ex.status) {
-            "published" -> R.string.calendar_status_published
-            "withdrawn" -> R.string.calendar_status_withdrawn
-            else -> R.string.calendar_status_draft
-        }
-        val chipKind = when (ex.status) {
-            "published" -> MbStatusKind.Present
-            "draft" -> MbStatusKind.Late
-            else -> MbStatusKind.Neutral
-        }
-        MbListRow(
-            primary = ex.label,
-            secondary = stringResource(R.string.calendar_range, ex.startsOn, ex.endsOn),
-            icon = R.drawable.ic_calendar, showDivider = i < vm.exceptions.lastIndex,
-            trailing = { MbStatusChip(kind = chipKind, label = stringResource(statusRes)) },
-        )
-    }
-    }
-
-    MbSectionHeader(text = stringResource(R.string.calendar_exception_add))
-    Column(
-        modifier = Modifier.padding(horizontal = space.s4),
-        verticalArrangement = Arrangement.spacedBy(space.s2),
-    ) {
+    var form by rememberSaveable { mutableStateOf(false) }
+    val add = stringResource(R.string.calendar_exception_add)
+    CalendarList(
+        source, "/calendar-exceptions/print", stringResource(R.string.calendar_tab_exceptions), stringResource(R.string.sched_empty_exceptions), add, onAdd = { form = true },
+        rows = vm.exceptions.map { ex ->
+            val chip = when (ex.status) {
+                "published" -> MbDataChip(MbStatusKind.Present, stringResource(R.string.calendar_status_published))
+                "withdrawn" -> MbDataChip(MbStatusKind.Neutral, stringResource(R.string.calendar_status_withdrawn))
+                else -> MbDataChip(MbStatusKind.Late, stringResource(R.string.calendar_status_draft))
+            }
+            MbDataRow(ex.id, ex.label, stringResource(R.string.calendar_range, ex.startsOn, ex.endsOn), chip = chip)
+        },
+    )
+    if (form) FormSheet(add, { form = false }) {
+        vm.problem?.let { MbBanner(MbBannerKind.Error, it.title) }
         MbSegmented(
             options = listOf(
                 MbOption("holiday", stringResource(R.string.calendar_kind_holiday)),
@@ -232,6 +204,7 @@ private fun ExceptionsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) 
                         label = ""
                         startsOn = ""
                         endsOn = ""
+                        form = false
                     }
                 }
             },
@@ -241,30 +214,25 @@ private fun ExceptionsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) 
 }
 
 @Composable
-private fun ProgrammesTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) -> Unit) {
+private fun ProgrammesTab(vm: CalendarViewModel, source: QueueSource, onLaunch: (suspend () -> Unit) -> Unit) {
     val space = LocalMbSpacing.current
     var name by remember { mutableStateOf("") }
     var selectedDays by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val errors = vm.problem?.errors.orEmpty()
 
     var form by rememberSaveable { mutableStateOf(false) }
-    MbSectionHeader(
-        text = stringResource(R.string.calendar_tab_programmes),
-        actionLabel = stringResource(R.string.calendar_programme_add), onAction = { form = true },
-    )
-    MbListCard(Modifier.padding(horizontal = space.s4)) {
-        vm.programmes.forEachIndexed { i, prog ->
-            val dayLabels = prog.effectiveTeachingDays.map { stringResource(weekdayStringRes(it)) }.joinToString("، ")
-            MbListRow(
-                primary = prog.name,
-                secondary = if (prog.teachingDays == null) stringResource(R.string.calendar_programme_default) else dayLabels,
-                icon = R.drawable.ic_book_open, showDivider = i < vm.programmes.lastIndex,
-                trailing = if (!prog.enabled) {
-                    { MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.calendar_programme_disabled)) }
-                } else null,
+    CalendarList(
+        source, "/programmes/print", stringResource(R.string.calendar_tab_programmes), stringResource(R.string.sched_empty_programmes), stringResource(R.string.calendar_programme_add),
+        onAdd = { form = true },
+        rows = vm.programmes.map { prog ->
+            MbDataRow(
+                prog.id, prog.name,
+                if (prog.teachingDays == null) stringResource(R.string.calendar_programme_default)
+                else prog.effectiveTeachingDays.map { stringResource(weekdayStringRes(it)) }.joinToString("، "),
+                chip = if (prog.enabled) null else MbDataChip(MbStatusKind.Neutral, stringResource(R.string.calendar_programme_disabled)),
             )
-        }
-    }
+        },
+    )
 
     // The separate programme form (028 M09): a name and the teaching days, none ticked meaning the school's days.
     if (form) MbBottomSheet(onDismiss = { form = false }, title = stringResource(R.string.calendar_programme_add)) {
@@ -301,49 +269,24 @@ private fun ProgrammesTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) 
 }
 
 @Composable
-private fun RoomsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) -> Unit, onOpenWeek: ((String) -> Unit)? = null) {
-    val space = LocalMbSpacing.current
-    var roomName by remember { mutableStateOf("") }
-    val errors = vm.problem?.errors.orEmpty()
-
-    if (vm.rooms.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
-    vm.rooms.forEachIndexed { i, room ->
-        MbListRow(
-            primary = room.name, icon = R.drawable.ic_school, showDivider = i < vm.rooms.lastIndex,
-            trailing = {
-                if (room.archived) {
-                    MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.calendar_room_archived))
-                } else {
-                    Row {
-                        onOpenWeek?.let { open ->
-                            MbButton(stringResource(R.string.subject_timetable_action), { open(room.id) }, variant = MbButtonVariant.Quiet)
-                        }
-                        MbButton(
-                            text = stringResource(R.string.action_archive),
-                            onClick = { onLaunch { vm.archiveRoom(room.id) } },
-                            variant = MbButtonVariant.Quiet,
-                        )
-                    }
-                }
-            },
-        )
-    }
-    }
-
-    MbSectionHeader(text = stringResource(R.string.calendar_room_add))
-    Column(
-        modifier = Modifier.padding(horizontal = space.s4),
-        verticalArrangement = Arrangement.spacedBy(space.s2),
-    ) {
-        MbTextField(roomName, { roomName = it }, label = stringResource(R.string.calendar_room_name), error = errors["name"])
-        MbButton(
-            text = stringResource(R.string.calendar_room_add),
-            onClick = {
-                onLaunch {
-                    if (vm.createRoom(roomName)) roomName = ""
-                }
-            },
-            loading = vm.loading,
-        )
+private fun RoomsTab(vm: CalendarViewModel, source: QueueSource, onLaunch: (suspend () -> Unit) -> Unit, onOpenWeek: ((String) -> Unit)? = null) {
+    var form by rememberSaveable { mutableStateOf(false) }
+    var name by remember(form) { mutableStateOf("") }
+    val add = stringResource(R.string.calendar_room_add)
+    val archive = stringResource(R.string.action_archive)
+    CalendarList(
+        source, "/rooms/print", stringResource(R.string.calendar_tab_rooms), stringResource(R.string.sched_empty_rooms), add, onAdd = { form = true }, onOpen = onOpenWeek,
+        rows = vm.rooms.map { room ->
+            MbDataRow(
+                room.id, room.name,
+                chip = if (room.archived) MbDataChip(MbStatusKind.Neutral, stringResource(R.string.calendar_room_archived)) else null,
+                menu = if (room.archived) emptyList() else listOf(MbDataAction(archive, R.drawable.ic_inbox) { onLaunch { vm.archiveRoom(room.id) } }),
+            )
+        },
+    )
+    if (form) FormSheet(add, { form = false }) {
+        vm.problem?.let { MbBanner(MbBannerKind.Error, it.title) }
+        MbTextField(name, { name = it }, label = stringResource(R.string.calendar_room_name), error = vm.problem?.errors.orEmpty()["name"])
+        MbButton(add, { onLaunch { if (vm.createRoom(name)) form = false } }, loading = vm.loading)
     }
 }

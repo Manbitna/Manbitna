@@ -33,6 +33,7 @@ pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/admin/support-grants";
     Router::new()
         .route(base, get(list).post(add))
+        .route(&format!("{base}/print"), post(print_list))
         .route(&format!("{base}/{{supportGrantId}}/revoke"), post(revoke))
 }
 
@@ -170,4 +171,11 @@ async fn revoke(
         Err(SupportFailure::Refused(refusal)) => Err(problem_of(&auth, tr, refusal)),
         Err(SupportFailure::Db(e)) => Err(auth.internal(e)),
     }
+}
+
+async fn print_list(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    crate::web::admin::support::document(req, &auth, &services, &form).await
 }

@@ -1,45 +1,33 @@
 package com.manbitna.app.guardians
 
-import com.manbitna.app.home.LoadEffect
-import com.manbitna.app.home.rememberKept
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.students.ApiResult
 import com.manbitna.api.students.GuardianSummary
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.DataList
+import com.manbitna.app.home.DataListView
+import com.manbitna.app.home.DataPage
+import com.manbitna.app.home.rememberKept
 import com.manbitna.app.home.studentRequest
-import com.manbitna.app.ui.components.MbBanner
-import com.manbitna.app.ui.components.MbBannerKind
-import com.manbitna.app.ui.components.MbButton
-import com.manbitna.app.ui.components.MbButtonSize
-import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbEmptyState
-import com.manbitna.app.ui.components.MbListRow
-import com.manbitna.app.ui.components.MbSearchField
-import com.manbitna.app.ui.components.MbStatusChip
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.MbViewTab
 import com.manbitna.app.ui.theme.LocalMbColors
-import com.manbitna.app.ui.theme.LocalMbSpacing
-import kotlinx.coroutines.launch
 
-/** Guardian search & directory screen (002 T066; FR-009, FR-012). */
+/** Guardian search & directory screen on the data view (002 T066; 046; FR-009, FR-012). */
 @Composable
 fun GuardianListScreen(
     api: StudentsApi,
@@ -48,95 +36,69 @@ fun GuardianListScreen(
     onOpenGuardian: (String) -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
 ) {
-    val colors = LocalMbColors.current
-    val space = LocalMbSpacing.current
-    val scope = rememberCoroutineScope()
-    var query by rememberKept("guardians-query") { mutableStateOf("") }
-    var items by rememberKept("guardians") { mutableStateOf<List<GuardianSummary>>(emptyList()) }
-    var nextCursor by rememberKept("guardians-next") { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var error by rememberKept("guardians-error") { mutableStateOf<String?>(null) }
-
-    suspend fun load(q: String = query, cursor: String? = null) {
-        loading = true
-        error = null
-        val r = studentRequest { api.listGuardians(membershipId, q = q.trim().ifEmpty { null }, cursor = cursor, limit = 25) }
-        if (q != query) return
-        when (r) {
-            is ApiResult.Ok -> {
-                items = if (cursor == null) r.value.items else items + r.value.items
-                nextCursor = r.value.nextCursor
-                loading = false
-            }
-            is ApiResult.Err -> {
-                error = r.problem.title
-                loading = false
+    val context = LocalContext.current
+    val data = rememberKept("guardians-list", api) {
+        DataList<GuardianSummary> { query, cursor ->
+            val asked = if (cursor == null) query else query + ("cursor" to cursor)
+            when (val res = studentRequest { api.listGuardianDirectory(membershipId, asked) }) {
+                is ApiResult.Ok -> DataPage(res.value.items, res.value.nextCursor, res.value.views, res.value.total)
+                is ApiResult.Err -> throw IllegalStateException(res.problem.title)
             }
         }
     }
-
-    LoadEffect("guardians", query, failed = { error != null }) {
-        if (query.isNotBlank()) kotlinx.coroutines.delay(300)
-        load(query)
+    val call = stringResource(R.string.students_action_call)
+    val verify = stringResource(R.string.guardians_action_verify)
+    val unverifiedNumber = stringResource(R.string.guardians_view_unverified)
+    val unverifiedIdentity = stringResource(R.string.guardians_identity_unverified)
+    val rows = data.page.items.map { g ->
+        val phone = g.phoneDisplay?.takeIf { hasContactVisibility && it.isNotEmpty() }
+        val numberUnverified = phone != null && g.phoneVerified != true
+        MbDataRow(
+            id = g.guardianId,
+            title = g.displayName,
+            // The number first: a long line is cut at its end.
+            second = listOfNotNull(
+                phone?.let { "\u2066$it\u2069" },
+                pluralStringResource(R.plurals.guardians_children_count, g.childrenCount, g.childrenCount),
+            ).joinToString(" · "),
+            chip = when {
+                numberUnverified -> MbDataChip(MbStatusKind.Late, unverifiedNumber)
+                !g.identityVerified -> MbDataChip(MbStatusKind.Neutral, unverifiedIdentity)
+                else -> null
+            },
+            menu = listOfNotNull(
+                phone?.let { number ->
+                    MbDataAction(call, R.drawable.ic_phone) {
+                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+                    }
+                },
+                if (numberUnverified) MbDataAction(verify, R.drawable.ic_shield_check) { onOpenGuardian(g.guardianId) } else null,
+            ),
+        )
     }
-
-    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
+    Column(modifier = modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
         MbTopBar(
             title = stringResource(R.string.guardians_directory_title),
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
         )
-        MbSearchField(
-            query = query,
-            onQueryChange = { query = it },
-            label = stringResource(
+        DataListView(
+            name = "guardians-list",
+            list = data,
+            rows = rows,
+            emptyText = stringResource(R.string.guardians_directory_empty),
+            print = { print("guardians/print", it) },
+            modifier = Modifier.weight(1f),
+            views = data.page.views.map { (key, count) ->
+                MbViewTab(key, stringResource(if (key == "unverified") R.string.guardians_view_unverified else R.string.guardians_view_all), count)
+            },
+            searchLabel = stringResource(
                 if (hasContactVisibility) R.string.guardians_directory_search_label_contact
                 else R.string.guardians_directory_search_label,
             ),
-            loading = loading,
-            clearLabel = stringResource(R.string.action_close),
-            modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            onOpen = { onOpenGuardian(it.id) },
         )
-        if (error != null) MbBanner(kind = MbBannerKind.Error, text = error!!, modifier = Modifier.padding(space.s4))
-        if (items.isEmpty() && !loading) {
-            MbEmptyState(text = stringResource(R.string.guardians_directory_empty))
-        } else {
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                items(items, key = { it.guardianId }) { g ->
-                    val secondaryParts = buildList {
-                        add(pluralStringResource(R.plurals.guardians_children_count, g.childrenCount, g.childrenCount))
-                        if (hasContactVisibility && !g.phoneDisplay.isNullOrEmpty()) {
-                            add("\u2066${g.phoneDisplay}\u2069")
-                        }
-                    }
-                    MbListRow(
-                        primary = g.displayName,
-                        secondary = secondaryParts.joinToString(" · "),
-                        trailing = {
-                            MbStatusChip(
-                                kind = MbStatusKind.Neutral,
-                                label = stringResource(
-                                    if (g.identityVerified) R.string.guardians_identity_verified
-                                    else R.string.guardians_identity_unverified,
-                                ),
-                            )
-                        },
-                        onClick = { onOpenGuardian(g.guardianId) },
-                    )
-                }
-                if (nextCursor != null) {
-                    item {
-                        MbButton(
-                            text = stringResource(R.string.students_more),
-                            variant = MbButtonVariant.Secondary,
-                            size = MbButtonSize.Wide,
-                            onClick = { if (!loading) scope.launch { load(query, nextCursor) } },
-                            modifier = Modifier.padding(space.s4),
-                        )
-                    }
-                }
-            }
-        }
     }
 }

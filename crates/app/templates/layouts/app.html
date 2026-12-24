@@ -36,7 +36,7 @@
     {% if layout.school_install() && shell.nav.is_some() %}{{ install::rail(shell.install_label()) }}{% endif %}
     {{ nav::rail_person(shell.person_name, shell.role_title, shell.switcher.id, shell.switch_label) }}
   </aside>
-  <div class="app-main"{% if shell.nav.is_some() %} data-nav="true"{% endif %}>
+  <div class="app-main" data-more="{{ shell.tr.t("nav-more") }}"{% if shell.nav.is_some() %} data-nav="true"{% endif %}>
     {{ nav::context_switcher(shell.switcher) }}
     {% block web_push_offer %}{% if !layout.noindex %}{% include "notifications/_web_push_offer.html" %}{% endif %}{% endblock %}
     <main id="main" class="page stack app-page" tabindex="-1">

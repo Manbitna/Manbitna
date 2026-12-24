@@ -1,8 +1,5 @@
 package com.manbitna.app.admin.people
 
-import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbButton
-import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.ui.components.MbProfilePhotoPicker
 import com.manbitna.app.ui.components.ProfilePhotoDraft
 import androidx.compose.foundation.layout.Arrangement
@@ -10,19 +7,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +38,15 @@ import com.manbitna.api.Invitation
 import com.manbitna.api.Person
 import com.manbitna.api.PersonMembership
 import com.manbitna.app.R
+import com.manbitna.app.home.DataListView
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataFilter
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbStatusKind
+import com.manbitna.app.ui.components.MbViewTab
+import com.manbitna.app.ui.components.mbLtr
 import com.manbitna.app.context.roleLabel
 import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.monthStyleOf
@@ -59,7 +61,6 @@ private val ALL_GRANTS = listOf("manage_roles", "tuition", "salary_visibility", 
 /**
  * People and invitations administration screen (feature 001 T050, T062; FR-006, FR-007, FR-025).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PeopleAdminScreen(
     viewModel: PeopleViewModel,
@@ -67,6 +68,7 @@ fun PeopleAdminScreen(
     modifier: Modifier = Modifier,
     monthNames: String? = null,
     weekendDays: List<Int> = emptyList(),
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
 ) {
     val state by viewModel.state.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -74,34 +76,70 @@ fun PeopleAdminScreen(
     var emailTarget by remember { mutableStateOf<Person?>(null) }
     var revokeTarget by remember { mutableStateOf<Invitation?>(null) }
 
-    LoadEffect("people", viewModel) { viewModel.load() }
-
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(MbTokens.Space.s4),
-        verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3),
-    ) {
-        item(key = "search-bar") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2),
-            ) {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = { viewModel.load(it) },
-                    label = { Text(stringResource(R.string.people_search_label)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                Button(onClick = { showCreateDialog = true }) {
-                    Text(stringResource(R.string.people_add))
+    val data = viewModel.data
+    val editEmail = stringResource(R.string.field_email)
+    val inviteLabel = stringResource(R.string.invite_submit)
+    val endRole = stringResource(R.string.membership_end_title)
+    val needsEmail = stringResource(R.string.person_email_needed_hint)
+    val rows = data.page.items.map { person ->
+        val roles = person.memberships.map { roleLabel(it.role) }.distinct()
+        val current = person.memberships.firstOrNull { it.status == "active" } ?: person.memberships.firstOrNull { it.status == "invited" }
+        val open = person.memberships.filter { it.status == "active" || it.status == "invited" }
+        val ends = open.map { m -> roleLabel(m.role).let { role -> (if (open.size > 1) "$endRole · $role" else endRole) to m } }
+        MbDataRow(
+            id = person.personId,
+            title = person.displayName,
+            second = (roles + listOf(person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail)).joinToString(" · "),
+            chip = (current?.status ?: person.memberships.firstOrNull()?.status)?.let { status ->
+                membershipStatusLabel(status)?.let { label ->
+                    MbDataChip(
+                        when (status) {
+                            "active" -> MbStatusKind.Present
+                            "invited" -> MbStatusKind.Late
+                            else -> MbStatusKind.Neutral
+                        },
+                        label,
+                    )
                 }
-            }
+            },
+            menu = listOf(MbDataAction(editEmail, R.drawable.ic_pencil) { emailTarget = person }) +
+                listOfNotNull(
+                    if (person.email.isNullOrBlank()) null else MbDataAction(inviteLabel, R.drawable.ic_mail) { inviteTarget = person },
+                ) +
+                ends.map { (label, m) -> MbDataAction(label, R.drawable.ic_log_out, danger = true) { onManageMembership(person, m) } },
+        )
+    }
+    val views = data.page.views.map { (key, count) ->
+        val label = when (key) {
+            "without-email" -> R.string.people_view_without_email
+            "address-unset" -> R.string.people_view_address_unset
+            "invited" -> R.string.people_view_invited
+            else -> R.string.people_view_all
         }
+        MbViewTab(key, stringResource(label), count)
+    }
+    val filters = listOf(
+        MbDataFilter(
+            "show", stringResource(R.string.people_filter_label),
+            listOf(
+                MbOption("guardians", stringResource(R.string.people_filter_guardians)),
+                MbOption("students", stringResource(R.string.people_filter_students)),
+                MbOption("all", stringResource(R.string.people_filter_all)),
+            ),
+            any = stringResource(R.string.people_filter_staff),
+        ),
+        MbDataFilter("role", stringResource(R.string.invite_role_label), ALL_ROLES.map { MbOption(it, roleLabel(it)) }),
+    )
 
-        state.noticeCode?.let { code ->
-            item(key = "notice") {
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.padding(horizontal = MbTokens.Space.s4),
+            verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2),
+        ) {
+            Button(onClick = { showCreateDialog = true }) {
+                Text(stringResource(R.string.people_add))
+            }
+            state.noticeCode?.let { code ->
                 val res = when (code) {
                     "person_created" -> R.string.person_created
                     "invite_sent" -> R.string.invite_sent
@@ -112,26 +150,15 @@ fun PeopleAdminScreen(
                 }
                 Text(text = stringResource(res), color = MaterialTheme.colorScheme.primary)
             }
-        }
-
-        if (state.errorTitle != null || state.failure != null) {
-            item(key = "error") {
+            if (state.errorTitle != null || state.failure != null) {
                 // The school's own sentence, or a translated one when it sent none; never exception text.
                 val why = state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) }.orEmpty()
-                Column {
-                    Text(text = why, color = MaterialTheme.colorScheme.error)
-                    state.fieldErrors.values.forEach { fieldErr ->
-                        Text(text = fieldErr, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                    }
+                Text(text = why, color = MaterialTheme.colorScheme.error)
+                state.fieldErrors.values.forEach { fieldErr ->
+                    Text(text = fieldErr, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        }
-
-        if (state.recentInvitations.isNotEmpty()) {
-            item(key = "recent-inv-title") {
-                Text(text = stringResource(R.string.invitations_title), style = MaterialTheme.typography.titleMedium)
-            }
-            items(state.recentInvitations, key = { it.invitationId }) { inv ->
+            state.recentInvitations.forEach { inv ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(MbTokens.Space.s3)) {
                         Text(text = "${inv.email} · ${roleLabel(inv.role)}", style = MaterialTheme.typography.bodyLarge)
@@ -152,64 +179,22 @@ fun PeopleAdminScreen(
                 }
             }
         }
-
-        if (state.loading) {
-            item(key = "loading") { CircularProgressIndicator() }
-        }
-
-        if (!state.loading && state.people.isEmpty()) {
-            item(key = "empty") { Text(stringResource(R.string.people_empty)) }
-        }
-
-        items(state.people, key = { it.personId }) { person ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(MbTokens.Space.s4)) {
-                    Text(text = person.displayName, style = MaterialTheme.typography.titleMedium)
-                    if (person.email.isNullOrBlank()) {
-                        // US3 scenario 5 / T062: office notice when the person has no email address.
-                        Text(
-                            text = stringResource(R.string.person_email_needed_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(
-                                text = person.email.orEmpty(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(MbTokens.Space.s2))
-                    person.memberships.forEach { m ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = membershipStatusLabel(m.status)?.let { "${roleLabel(m.role)} ($it)" } ?: roleLabel(m.role),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            if (m.status == "active" || m.status == "invited") {
-                                TextButton(onClick = { onManageMembership(person, m) }) {
-                                    Text(stringResource(R.string.membership_end_title))
-                                }
-                            }
-                        }
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                        MbButton(stringResource(R.string.field_email), onClick = { emailTarget = person }, variant = MbButtonVariant.Secondary)
-                        Button(
-                            onClick = { inviteTarget = person },
-                            enabled = !person.email.isNullOrBlank(),
-                        ) {
-                            Text(stringResource(R.string.invite_submit))
-                        }
-                    }
-                }
-            }
-        }
+        DataListView(
+            name = "people-list",
+            list = data,
+            rows = rows,
+            emptyText = stringResource(R.string.people_empty),
+            print = { body ->
+                val chosen = body.getJSONObject("filters")
+                if (!chosen.has("show") && !chosen.has("role")) chosen.put("show", "staff")
+                print("admin/people/print", body)
+            },
+            modifier = Modifier.weight(1f),
+            views = views,
+            searchLabel = stringResource(R.string.people_search_label),
+            filters = filters,
+            onOpen = { row -> emailTarget = data.page.items.firstOrNull { it.personId == row.id } },
+        )
     }
 
     if (showCreateDialog) {

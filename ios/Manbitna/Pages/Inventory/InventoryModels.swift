@@ -6,7 +6,9 @@ typealias InvWire = Inventory021.Components.Schemas
 /// 021 on the phone (parity I01 to I04; 017 FR-039): the numbered list, one item with its history, the add
 /// sheet and change, move, retire and restore. Office only; the school checks every write again.
 protocol InventoryService: Sendable {
-    func list(retired: Bool, number: Int?, cursor: String?) async throws(APIError) -> (items: [InvWire.Item], total: Int, next: String?)
+    /// The numbered list on the data view (046): `view`, `q` (a number), `room` (`none` or an id), `type`.
+    func list(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<InvWire.Item>
+    func printList(_ state: MbDataViewState) async throws(APIError) -> Data
     func options() async throws(APIError) -> (next: Int, types: [String], rooms: [InvWire.Room])
     func item(_ id: String) async throws(APIError) -> (item: InvWire.Item, history: [InvWire.HistoryEntry])
     func add(_ new: InvWire.NewItems) async throws(APIError) -> Int
@@ -19,12 +21,33 @@ struct LiveInventoryService: InventoryService {
     let client: Inventory021.Client
     let membershipId: String
 
-    func list(retired: Bool, number: Int?, cursor: String?) async throws(APIError) -> (items: [InvWire.Item], total: Int, next: String?) {
+    func list(_ q: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<InvWire.Item> {
         let (client, id) = (client, membershipId)
+        let room = q["room"]
         let page = try await API.run {
-            try await client.listInventory(path: .init(membershipId: id), query: .init(number: number, retired: retired, cursor: cursor)).ok.body.json
+            try await client.listInventory(
+                path: .init(membershipId: id),
+                query: .init(
+                    number: q["q"].flatMap { Int($0) }, roomId: room == "none" ? nil : room, noRoom: room == "none" ? true : nil,
+                    _type: q["type"], cursor: cursor, view: q["view"].flatMap { .init(rawValue: $0) }
+                )
+            ).ok.body.json
         }
-        return (page.items, page.total, page.nextCursor)
+        return MbDataPage(
+            items: page.items, nextCursor: page.nextCursor, views: (page.views ?? []).map { ($0.key, $0.count) }, total: page.total
+        )
+    }
+
+    func printList(_ state: MbDataViewState) async throws(APIError) -> Data {
+        let (client, id) = (client, membershipId)
+        let body = InvWire.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = try await client.printInventory(path: .init(membershipId: id), body: .json(body)).ok.body.pdf
+            return try await Data(collecting: pdf, upTo: 16 << 20)
+        }
     }
 
     func options() async throws(APIError) -> (next: Int, types: [String], rooms: [InvWire.Room]) {
@@ -84,30 +107,20 @@ enum InventoryForm {
 
 @MainActor @Observable
 final class InventoryListModel {
-    private(set) var items: [InvWire.Item] = []
-    private(set) var total = 0
-    private(set) var next: String?
-    private(set) var loading = false
-    private(set) var failure: APIError?
-    var retired = false { didSet { if oldValue != retired { Task { await reload() } } } }
-    var numberQuery = ""
+    private(set) var rooms: [InvWire.Room] = []
+    private(set) var types: [String] = []
 
+    /// The list on the data view (046).
+    @ObservationIgnored let data: MbDataList<InvWire.Item>
     let service: any InventoryService
-    init(service: any InventoryService) { self.service = service }
 
-    /// The first page replaces the list when it arrives, so a reload keeps the old rows on screen (028 FR-036).
-    func reload() async { await fetch(cursor: nil) }
-    func more() async { if let next { await fetch(cursor: next) } }
+    init(service: any InventoryService) {
+        self.service = service
+        data = MbDataList { query, cursor in try await service.list(query, cursor: cursor) }
+    }
 
-    private func fetch(cursor: String?) async {
-        loading = true
-        defer { loading = false }
-        do throws(APIError) {
-            let page = try await service.list(retired: retired, number: Int(numberQuery.trimmingCharacters(in: .whitespaces)), cursor: cursor)
-            items = cursor == nil ? page.items : items + page.items
-            total = page.total
-            next = page.next
-            failure = nil
-        } catch { failure = error }
+    /// The filter choices; without them the list still reads.
+    func loadOptions() async {
+        if let options = try? await service.options() { (rooms, types) = (options.rooms, options.types) }
     }
 }

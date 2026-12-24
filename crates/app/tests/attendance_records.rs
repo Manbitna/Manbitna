@@ -276,7 +276,7 @@ async fn office_register_states_counts_submitter_and_corrections() {
     assert!(untouched.contains("data-count=\"absent\" data-value=\"0\""));
     assert_eq!(
         untouched
-            .matches("data-testid=\"office-pupil-row\"")
+            .matches("data-testid=\"row\"")
             .count(),
         pupils.len()
     );
@@ -347,7 +347,7 @@ async fn office_register_states_counts_submitter_and_corrections() {
     assert_eq!(
         site.page(session)
             .await
-            .matches("data-testid=\"office-pupil-row\"")
+            .matches("data-testid=\"row\"")
             .count(),
         pupils.len()
     );
@@ -382,7 +382,7 @@ async fn pupil_who_left_after_a_past_session_remains_in_its_roster() {
     assert!(former_pupils > 0);
     let page = site.page(session).await;
     assert_eq!(
-        page.matches("data-testid=\"office-pupil-row\"").count(),
+        page.matches("data-testid=\"row\"").count(),
         former_pupils as usize
     );
 }
@@ -409,5 +409,5 @@ async fn empty_register_is_an_explicit_empty_table_without_absences() {
     let page = site.page(session).await;
     assert!(page.contains("data-testid=\"register-roster-empty\""));
     assert!(page.contains("data-count=\"absent\" data-value=\"0\""));
-    assert!(!page.contains("data-testid=\"office-pupil-row\""));
+    assert!(!page.contains("data-testid=\"row\""));
 }

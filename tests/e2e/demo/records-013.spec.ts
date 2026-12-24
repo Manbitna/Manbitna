@@ -58,7 +58,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   await page.goto(`${base}/director/registers/outstanding?from=${previous.toISOString().slice(0, 10)}&to=${tomorrow.toISOString().slice(0, 10)}`);
-  const outstanding = await page.getByTestId('outstanding-row').locator('a[href*="/register"]').evaluateAll(links =>
+  const outstanding = await page.locator('tbody .dv-r a.dv-id').evaluateAll(links =>
     links.map(link => ({ href: link.getAttribute('href')!, group: link.textContent!.trim() })),
   );
   let draftRegister: { href: string; group: string; pupil: string } | undefined;
@@ -99,14 +99,16 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await paired(page);
   await shot('in-progress');
 
-  const date = new Date();
-  date.setDate(date.getDate() - 7);
-  const from = date.toISOString().slice(0, 10);
-  await page.goto(`${base}/director/office/sessions?from=${from}`);
-  const sessions = await page.getByTestId('session-row').evaluateAll(rows => rows.map(row => ({
-    id: row.getAttribute('data-session')!,
-    date: row.closest('[data-date]')?.getAttribute('data-date') ?? '',
-  })));
+  // One day at a time, so each session comes with its date.
+  const sessions: { id: string; date: string }[] = [];
+  for (let back = 7; back >= 0; back--) {
+    const day = new Date();
+    day.setDate(day.getDate() - back);
+    const date = day.toISOString().slice(0, 10);
+    await page.goto(`${base}/director/office/sessions?from=${date}&from_to=${date}`);
+    const ids = await page.getByTestId('session-row').evaluateAll(rows => rows.map(row => row.querySelector<HTMLInputElement>('input[name="id"]')!.value));
+    sessions.push(...ids.map(id => ({ id, date })));
+  }
   let sent = '';
   let sentDate = '';
   const submitted: string[] = [];
@@ -123,9 +125,9 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await paired(page);
   await expect(page.getByTestId('register-submitter')).toBeVisible();
   const counts = await page.locator('[data-count]').evaluateAll(nodes => nodes.reduce((total, node) => total + Number(node.getAttribute('data-value')), 0));
-  expect(counts).toBe(await page.getByTestId('office-pupil-row').count());
+  expect(counts).toBe(await page.getByTestId('row').count());
   await shot('sent');
-  const opener = page.locator('a[data-sheet-open^="correct-"]').first();
+  const opener = page.locator('a[href^="#correct-"]:visible').first();
   await opener.focus();
   await page.keyboard.press('Enter');
   const dialog = page.locator('dialog.sheet:visible');
@@ -142,16 +144,16 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await form.locator('[name="reason"]').fill('قدّمت الأسرة عذرًا مكتوبًا');
   await form.locator('button[type="submit"]').click();
   await expect(page.getByTestId('register-history')).toContainText('قدّمت الأسرة عذرًا مكتوبًا');
-  await page.locator('a[data-sheet-open^="correct-"]').first().click();
+  await page.locator('a[href^="#correct-"]:visible').first().click();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog.sheet:visible')).toHaveCount(0);
-  await expect(page.locator('a[data-sheet-open^="correct-"]').first()).toBeFocused();
+  await expect(page.locator('a[href^="#correct-"]:visible').first()).toBeFocused();
   await paired(page);
   await shot('corrected');
   expect((await new AxeBuilder({ page }).include('main').analyze()).violations).toEqual([]);
   await page.getByTestId('register-history').scrollIntoViewIfNeeded();
   await shot('history');
-  const pupilHref = await page.getByTestId('office-pupil-row').first().locator('a[href$="/attendance"]').getAttribute('href');
+  const pupilHref = await page.getByTestId('row').first().locator('a[href$="/attendance"]').getAttribute('href');
   await page.goto(pupilHref!);
   await expect(page.getByTestId('pupil-entry-row').first()).toBeVisible();
   await paired(page);
@@ -160,19 +162,25 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await paired(page);
 
   await page.goto(`${base}/director/absences`);
-  const absences = await page.getByTestId('absence-row').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!));
-  await page.getByTestId('absence-row').first().locator('a').click();
-  await expect(page.getByTestId('affected-session-row').first()).toBeVisible();
+  await page.locator('tbody .dv-r a.dv-id').first().click();
+  await expect(page.getByTestId('affected-sessions').locator('tbody .dv-r').first()).toBeVisible();
   await paired(page);
   await shot('affected');
-  await page.goto(absences[1]);
+  await page.goto(`${base}/director/absences?view=past`);
+  await page.locator('tbody .dv-r a.dv-id').last().click();
+  await expect(page.getByTestId('affected-sessions')).toContainText('كل الحصص المتأثرة تم القرار بشأنها.');
+  await page.getByTestId('affected-sessions').locator('a[href*="view=decided"]').click();
+  await expect(page).toHaveURL(/view=decided/);
   await paired(page);
-  await page.getByTestId('affected-decide').first().click();
+  await page.getByTestId('affected-sessions').locator('tbody .dv-r a.dv-id').first().click();
   await expect(page.getByTestId('cover-options')).toBeVisible();
   await page.locator('.app-page .page-header a.hdr-btn').first().click();
-  const coverRow = page.getByTestId('cover-desk-row').first();
+  // Only a decided class has a history.
+  await page.locator('main .dv a[href*="view=decided"]').first().click();
+  await expect(page).toHaveURL(/view=decided/);
+  const coverRow = page.locator('tbody .dv-r').first();
   const historyHref = await coverRow.locator('a[href$="/history"]').getAttribute('href');
-  const optionsHref = await coverRow.getByTestId('decide-btn').getAttribute('href');
+  const optionsHref = await coverRow.locator('a.dv-id').getAttribute('href');
   await paired(page);
   await page.goto(historyHref!);
   await expect(page.getByTestId('cover-history-row').first()).toBeVisible();
@@ -181,20 +189,20 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await expect(page.getByTestId('cover-options')).toBeVisible();
   expect(await page.locator('.att-chip,.att-list').count()).toBe(0);
   await page.goto(`${base}/director/attendance/absent?date=${sentDate}`);
-  await expect(page.getByTestId('absent-pupil-row').first()).toBeVisible();
+  await expect(page.locator('tbody .dv-r').first()).toBeVisible();
   await paired(page);
   await page.goto(`${base}/director/inbox?view=sent`);
   await expect(page.getByTestId('inbox-notices')).toBeVisible();
   await paired(page);
   const noticeHref = await page.getByTestId('inbox-notices').locator('a[href*="/notices/"]').first().getAttribute('href');
-  await page.goto(`${noticeHref}/recipients`);
-  await expect(page.locator('table[data-record-layout="state"] tbody tr').first()).toBeVisible();
+  await page.goto(`${noticeHref}/recipients?view=all`);
+  await expect(page.locator('.dv tbody tr').first()).toBeVisible();
   await paired(page);
 
   await switchRole(page, 'teacher', 'ar');
   await page.goto(`${base}/teacher/absences`);
   await paired(page);
-  await page.getByTestId('my-absence-row').first().locator('a').click();
+  await page.getByTestId('my-absence-row').first().locator('a.dv-id').click();
   await paired(page);
   // The demo teacher opens only their own sessions, and which submitted register comes first changes with
   // the day the demo is built: take the first one that is this teacher's.
@@ -240,10 +248,12 @@ test('013 correction sheet opens and closes without JavaScript', async ({ browse
   await page.getByTestId('persona-director').click();
   await expect(page).toHaveURL(/\/s\/demo-[0-9a-f]{8}\/director\/$/);
   const base = new URL(page.url()).pathname.replace(/\/director\/$/, '');
-  const date = new Date();
-  date.setDate(date.getDate() - 7);
-  await page.goto(`${base}/director/office/sessions?from=${date.toISOString().slice(0, 10)}`);
-  const sessions = await page.locator('[data-session]').evaluateAll(rows => rows.map(row => row.getAttribute('data-session')!));
+  const sessions: string[] = [];
+  for (let back = 7; back >= 0; back--) {
+    const date = new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+    await page.goto(`${base}/director/office/sessions?from=${date}&from_to=${date}`);
+    sessions.push(...await page.getByTestId('session-row').evaluateAll(rows => rows.map(row => row.querySelector<HTMLInputElement>('input[name="id"]')!.value)));
+  }
   let sent = '';
   for (const session of sessions) {
     const href = `${base}/director/sessions/${session}/register`;
@@ -252,7 +262,7 @@ test('013 correction sheet opens and closes without JavaScript', async ({ browse
   }
   expect(sent).not.toBe('');
   await page.goto(sent);
-  await page.locator('a[data-sheet-open^="correct-"]').first().click();
+  await page.locator('a[href^="#correct-"]:visible').first().click();
   await expect(page.locator('dialog.sheet:visible')).toHaveCount(1);
   const form = page.locator('dialog.sheet:visible form[action$="/corrections"]');
   await expect(form.locator('select')).toHaveValue('');
@@ -260,7 +270,7 @@ test('013 correction sheet opens and closes without JavaScript', async ({ browse
   await form.locator('[name="reason"]').fill('تصحيح نموذج دون جافاسكربت');
   await form.locator('button[type="submit"]').click();
   await expect(page.getByTestId('register-history')).toContainText('تصحيح نموذج دون جافاسكربت');
-  await page.locator('a[data-sheet-open^="correct-"]').first().click();
+  await page.locator('a[href^="#correct-"]:visible').first().click();
   await page.locator('dialog.sheet:visible [data-sheet-close]').click();
   await expect(page.locator('dialog.sheet:visible')).toHaveCount(0);
   await context.close();

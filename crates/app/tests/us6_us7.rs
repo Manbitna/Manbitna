@@ -251,7 +251,7 @@ async fn the_grants_page_is_for_those_who_manage_roles_and_grants_open_only_thei
     // The page: the director opens it; the administrator (no manage_roles) and the teacher do not.
     let page = site.get("/s/sidr/director/admin/grants", &director).await;
     assert_eq!(page.status, StatusCode::OK);
-    assert!(page.body.contains("الصلاحيات الحسّاسة") && page.body.contains("role default"), "{}", page.body);
+    assert!(page.body.contains("الصلاحيات الحسّاسة") && page.body.contains("من صلاحيات الدور"), "{}", page.body);
     assert_eq!(site.get("/s/sidr/administrator/admin/grants", &yusuf).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.get("/s/sidr/teacher/admin/grants", &amina).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.get("/s/sidr/director/admin/grants", "").await.status, StatusCode::SEE_OTHER, "to sign-in");
@@ -475,11 +475,11 @@ async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_sch
         &[&ids::SIDR],
     ).await.unwrap();
     let first = site.get(&people, &operator).await;
-    assert!(first.body.contains(r#"href="?offset=50""#));
-    let second = site.get(&format!("{people}?offset=50"), &operator).await;
-    assert_eq!(second.status, StatusCode::OK);
-    assert!(second.body.contains(r#"rel="prev" href="?offset=0""#));
-    assert!(second.body.contains("Fixture 55") && !first.body.contains("Fixture 55"));
+    // 046: one data view, paged; the older `?offset=` address still answers.
+    assert!(first.body.contains("cursor=o"), "{}", first.body);
+    assert_eq!(site.get(&format!("{people}?offset=50"), &operator).await.status, StatusCode::OK);
+    let found = site.get(&format!("{people}?q=Fixture%2055"), &operator).await;
+    assert!(found.body.contains("Fixture 55") && !found.body.contains("أمينة بوزيد"));
     // The other school stays closed, and the school sees the accesses.
     assert_eq!(site.get(&format!("/ops/schools/{}/people", ids::NOUR), &operator).await.status, StatusCode::FORBIDDEN);
     let audit = site.get("/s/sidr/director/admin/audit?action=support.access", &director).await;

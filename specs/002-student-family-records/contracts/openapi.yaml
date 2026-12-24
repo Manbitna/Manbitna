@@ -32,6 +32,39 @@ tags:
 - name: family
   description: Guardian and student views.
 paths:
+  /m/{membershipId}/guardians/print:
+    post:
+      operationId: printGuardians
+      tags:
+      - guardians
+      summary: Print the selected guardians, or every result (046 FR-023)
+      parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ListPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Not signed in.
+        '403':
+          description: Not allowed.
+        '429':
+          description: The document allowance is used up; try again shortly.
   /m/{membershipId}/students:
     get:
       operationId: listStudents
@@ -61,6 +94,31 @@ paths:
         description: Office work lists (Director and Administrator).
         schema:
           $ref: '#/components/schemas/Attention'
+      - name: view
+        in: query
+        description: The view of the list (046). It chooses the statuses in place of `status`. An unknown value reads
+          as `enrolled`.
+        schema:
+          type: string
+          enum: [enrolled, attention, applicant, archived]
+      - name: group
+        in: query
+        description: Only students enrolled in this group today.
+        schema:
+          type: string
+          format: uuid
+      - name: guardian
+        in: query
+        description: Director and Administrator.
+        schema:
+          type: string
+          enum: [none, unverified]
+      - name: sort
+        in: query
+        description: By name; a leading `-` is last first. Absent, the closest matches come first.
+        schema:
+          type: string
+          enum: [name, -name]
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
@@ -107,6 +165,66 @@ paths:
           $ref: '#/components/responses/Problem'
         '409':
           $ref: '#/components/responses/ConfirmationRequired'
+  /m/{membershipId}/students/print:
+    post:
+      operationId: printStudentSelection
+      tags:
+      - students
+      summary: Print the selected students, or every result of the list's state (046 FR-023)
+      description: Every role with the list. The office gets name, birth date, guardians, number and status; a teacher and a finance officer get the columns of their own screen.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/students/print-cards:
+    post:
+      operationId: printStudentCards
+      tags:
+      - students
+      summary: Print the attendance cards of the selected pupils, 30 at most (046 FR-025)
+      description: Director and Administrator only.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentPrint'
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
   /m/{membershipId}/students/{studentId}:
     get:
       operationId: getStudent
@@ -394,6 +512,20 @@ paths:
           type: string
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
+      - name: view
+        in: query
+        required: false
+        description: The view of the list (046).
+        schema:
+          type: string
+          enum: [all, unverified]
+      - name: sort
+        in: query
+        required: false
+        description: By name.
+        schema:
+          type: string
+          enum: [name, -name]
       responses:
         '401':
           $ref: '#/components/responses/Problem'
@@ -655,6 +787,18 @@ paths:
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/student-imports/print:
+    post:
+      operationId: printStudentImports
+      tags: [imports]
+      summary: PDF of the selected finished imports, or of all of them (046)
+      parameters: [{name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/ListPrint'}}}}
+      responses:
+        '200': {description: PDF document., content: {application/pdf: {schema: {type: string, format: binary}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '429': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/student-imports/{batchId}:
     get:
       operationId: getStudentImport
@@ -1005,6 +1149,28 @@ components:
           schema:
             $ref: '#/components/schemas/ConfirmationRequired'
   schemas:
+    ListPrint:
+      type: object
+      description: The state of a list and the selection (046). Every field is optional.
+      properties:
+        view:
+          type: string
+        q:
+          type: string
+        sort:
+          type: string
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        ids:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        all:
+          type: boolean
     Problem:
       type: object
       required:
@@ -1199,6 +1365,11 @@ components:
           items:
             $ref: '#/components/schemas/Attention'
           description: Reasons the record needs office work (Director and Administrator only).
+        groups:
+          type: array
+          description: The labels of the pupil's current groups (046), for the office and teachers.
+          items:
+            type: string
     StudentPage:
       type: object
       required:
@@ -1212,6 +1383,58 @@ components:
           type:
           - string
           - 'null'
+        views:
+          type: array
+          description: The count of each view of the list (046), over everything the caller may list.
+          items:
+            type: object
+            required:
+            - key
+            - count
+            properties:
+              key:
+                type: string
+              count:
+                type: integer
+        total:
+          type: integer
+          description: The size of the current result, loaded or not.
+        group_choices:
+          type: array
+          description: The choices of the group filter (046), on the first page, for the office and teachers.
+          items:
+            type: object
+            required:
+            - id
+            - label
+            properties:
+              id:
+                type: string
+                format: uuid
+              label:
+                type: string
+    StudentPrint:
+      type: object
+      description: The state of the list and the selection (046). Every field is optional.
+      properties:
+        view:
+          type: string
+        q:
+          type: string
+        sort:
+          type: string
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+        ids:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: uuid
+        all:
+          type: boolean
     LinkSettings:
       type: object
       required:
@@ -1769,6 +1992,22 @@ components:
       required:
       - items
       properties:
+        views:
+          type: array
+          description: Each view of the list with its count (046).
+          items:
+            type: object
+            required:
+            - key
+            - count
+            properties:
+              key:
+                type: string
+              count:
+                type: integer
+        total:
+          type: integer
+          description: The size of the current result, loaded or not.
         items:
           type: array
           items:
@@ -1991,6 +2230,10 @@ components:
       required:
       - items
       properties:
+        total:
+          type: integer
+          description: Pairs waiting for review, counted up to 100 (046)
+        truncated: {type: boolean, description: "The list stopped at its row limit, so total and the view counts are lower bounds (046)."}
         items:
           type: array
           items:

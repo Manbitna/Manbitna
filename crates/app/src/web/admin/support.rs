@@ -24,7 +24,7 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDateTime;
 use db::context::{Actor, Request};
-use db::support::{SupportGrantRow, SupportState};
+use db::support::SupportState;
 use domain::Action;
 use i18n::{Args, Translator};
 use uuid::Uuid;
@@ -40,10 +40,13 @@ use crate::support::{
     DURATIONS, SupportFailure, SupportInput, SupportRefusal, create_support_grant, duration_minutes,
     revoke_support_grant,
 };
-use crate::ui::{HeaderAction, Tab};
+use crate::data_view::{Action as RowAction, DataView, DvColumn, ListDef, ListState, Row, RowActions};
+use crate::render::SchoolFormat;
+use crate::services::Services;
+use crate::ui::{Cell, HeaderAction, Tab};
+use crate::web::listing;
 use crate::ui_forms::Choice;
 use crate::web::admin::nav;
-use crate::web::admin::people::ActionDialog;
 use crate::web::{no_store, render, see_other};
 
 const LIST_LIMIT: i64 = 100;
@@ -53,15 +56,18 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(base, get(list).post(add))
         .route(&format!("{base}/{{support_id}}/revoke"), post(revoke))
+        .route(&format!("{base}/print"), post(print))
 }
 
+const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name", "date"], aliases: &[] };
+
+/// What a row's ⋯ opens: the facts of a grant, and the end of an open one.
 pub struct SupportView {
-    pub id: Uuid,
-    pub purpose: String,
-    pub state: &'static str,
-    pub state_label: String,
+    pub detail_id: String,
+    pub title: String,
     pub details: Vec<String>,
-    pub revoke: Option<ActionDialog>,
+    /// `(dialog id, post address)`.
+    pub revoke: Option<(String, String)>,
 }
 
 #[derive(Default, Clone)]
@@ -104,7 +110,7 @@ struct SupportPage {
     close_label: String,
     intro: String,
     grants: Vec<SupportView>,
-    empty_text: String,
+    list: DataView,
     audit_href: String,
     audit_label: String,
     form_title: String,
@@ -140,56 +146,120 @@ fn local_text(at: NaiveDateTime, tr: Translator) -> String {
     localise_digits(&at.format("%Y-%m-%d %H:%M").to_string(), tr.digits)
 }
 
-fn view(actor: &Actor, tr: Translator, operators: &HashMap<Uuid, String>, g: &SupportGrantRow) -> SupportView {
-    let operator = operators.get(&g.operator_account_id).cloned().unwrap_or_default();
-    let mut details = vec![
-        tr.t_args("support-detail-operator", &Args::new().str("operator", operator)),
-        tr.t_args(
-            "support-detail-window",
-            &Args::new().str("from", local_text(g.starts_local, tr)).str("to", local_text(g.ends_local, tr)),
-        ),
-        tr.t_args("support-detail-accesses", &Args::new().str("count", localise_digits(&g.accesses.to_string(), tr.digits))),
-    ];
-    if let Some(last) = g.last_access_local {
-        details.push(tr.t_args("support-detail-last", &Args::new().str("date", local_text(last, tr))));
-    } else {
-        details.push(tr.t("support-detail-unused"));
-    }
-    let by = display_name(g.granted_by_name_ar.as_deref(), g.granted_by_name_latin.as_deref());
-    if !by.is_empty() {
-        details.push(tr.t_args("grant-detail-by", &Args::new().str("name", by).str("date", local_text(g.starts_local, tr))));
-    }
-    let (state, key) = match g.state {
-        SupportState::Active => ("present", "support-status-active"),
-        SupportState::Scheduled => ("late", "support-status-scheduled"),
-        SupportState::Expired => ("neutral", "support-status-expired"),
-        SupportState::Revoked => ("absent", "support-status-revoked"),
-    };
-    let revoke = (g.state.is_open() && may(actor, Action::ManageSupportGrants)).then(|| ActionDialog {
-        dialog_id: format!("revoke-support-{}", g.id),
-        open_label: tr.t("support-revoke"),
-        title: tr.t("support-revoke"),
-        body: tr.t("support-revoke-body"),
-        confirm: tr.t("support-revoke"),
-        action: format!("{}/{}/revoke", support_path(actor), g.id),
-        cancel_label: tr.t("action-cancel"),
-        reason_label: tr.t("grant-revoke-reason-label"),
-    });
-    SupportView { id: g.id, purpose: g.purpose.clone(), state, state_label: tr.t(key), details, revoke }
-}
-
-async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<SupportPage, Problem> {
+/// The support grants as one data view (046): those of the state or of the selection.
+async fn support_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[Uuid]>) -> Result<(DataView, Vec<SupportView>), Problem> {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
-    let rows = db::support::list(&req.tx, &actor.school.timezone, LIST_LIMIT)
-        .await
-        .map_err(|e| auth.internal(e))?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let mut rows = db::support::list(&req.tx, &actor.school.timezone, LIST_LIMIT).await.map_err(|e| auth.internal(e))?;
+    let operators = db::support::operators(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let names: HashMap<Uuid, String> = operators.iter().map(|o| (o.account_id, o.email.clone())).collect();
+    rows.retain(|g| listing::chosen(ids, g.id));
+    match state.sort.as_str() {
+        "name" => rows.sort_by_key(|g| arabic::normalise(&g.purpose)),
+        "date" => rows.sort_by_key(|g| g.starts_local),
+        _ => {}
+    }
+    if state.desc {
+        rows.reverse();
+    }
+    let path = support_path(actor);
+    let mut list = listing::empty_list(tr, "support-grants", tr.t("support-title"), path.clone(), state, tr.t("support-empty"));
+    let mut status = listing::column(tr, "status", "ui-col-status", 14);
+    status.trail = true;
+    list.columns = vec![
+        listing::sortable(listing::column(tr, "name", "support-purpose-label", 26), state, &path),
+        DvColumn { optional: true, ..listing::column(tr, "operator", "support-operator-label", 20) },
+        listing::sortable(listing::column(tr, "date", "support-col-from", 16), state, &path),
+        listing::column(tr, "until", "support-col-until", 16),
+        listing::numeric(DvColumn { optional: true, ..listing::column(tr, "accesses", "support-col-accesses", 10) }),
+        status,
+    ];
+    let mut sheets = Vec::new();
+    for g in &rows {
+        let operator = names.get(&g.operator_account_id).cloned().unwrap_or_default();
+        let (from, to) = (local_text(g.starts_local, tr), local_text(g.ends_local, tr));
+        let accesses = localise_digits(&g.accesses.to_string(), tr.digits);
+        let mut details = vec![
+            tr.t_args("support-detail-operator", &Args::new().str("operator", operator.clone())),
+            tr.t_args("support-detail-window", &Args::new().str("from", from.clone()).str("to", to.clone())),
+            tr.t_args("support-detail-accesses", &Args::new().str("count", accesses.clone())),
+        ];
+        details.push(match g.last_access_local {
+            Some(last) => tr.t_args("support-detail-last", &Args::new().str("date", local_text(last, tr))),
+            None => tr.t("support-detail-unused"),
+        });
+        let by = display_name(g.granted_by_name_ar.as_deref(), g.granted_by_name_latin.as_deref());
+        if !by.is_empty() {
+            details.push(tr.t_args("grant-detail-by", &Args::new().str("name", by).str("date", from.clone())));
+        }
+        let (chip, key) = match g.state {
+            SupportState::Active => ("present", "support-status-active"),
+            SupportState::Scheduled => ("late", "support-status-scheduled"),
+            SupportState::Expired => ("neutral", "support-status-expired"),
+            SupportState::Revoked => ("absent", "support-status-revoked"),
+        };
+        let detail_id = format!("support-{}", g.id);
+        let revoke = (g.state.is_open() && may(actor, Action::ManageSupportGrants))
+            .then(|| (format!("revoke-support-{}", g.id), format!("{path}/{}/revoke", g.id)));
+        let mut items = vec![RowAction::link("file-text", tr.t("grant-details"), format!("#{detail_id}"))];
+        if let Some((dialog, _)) = &revoke {
+            items.push(RowAction { danger: true, ..RowAction::link("circle-minus", tr.t("support-revoke"), format!("#{dialog}")) });
+        }
+        list.rows.push(Row {
+            id: g.id.to_string(),
+            name: g.purpose.clone(),
+            href: format!("#{detail_id}"),
+            second: format!("{from} – {to}"),
+            cells: vec![
+                Cell::plain(g.purpose.clone()),
+                Cell::ltr_text(operator),
+                Cell::ltr_text(from),
+                Cell::ltr_text(to),
+                Cell::plain(accesses),
+                Cell::chip(chip, tr.t(key)),
+            ],
+            actions: RowActions { button: None, items },
+            testid: "support-grant".into(),
+            data_state: chip.into(),
+            ..Row::default()
+        });
+        sheets.push(SupportView { detail_id, title: g.purpose.clone(), details, revoke });
+    }
+    list.total = list.rows.len() as i64;
+    list.counted(&fmt);
+    Ok((list, sheets))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    document(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The support grants on paper; the API's print calls it too.
+pub(crate) async fn document(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    if !may(&req.actor, Action::ManageSupportGrants) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let state = ListState::parse(DEF, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(form);
+    let (list, _) = support_list(&req, auth, &state, ids.as_deref()).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
+    let table = listing::printed(&list, &state, &fmt, "support_grants", "support-title", Vec::new(), ids.is_some());
+    listing::print(req, auth, services, table).await
+}
+
+async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown, state: &ListState) -> Result<SupportPage, Problem> {
+    let actor = &req.actor;
+    let tr = translator_for_actor(actor);
+    let (list, grants) = support_list(req, auth, state, None).await?;
+    let list = listing::paged(list, state, &SchoolFormat::new(&actor.school, tr));
     let operators = db::support::operators(&req.tx).await.map_err(|e| auth.internal(e))?;
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
         .await
         .map_err(|e| auth.internal(e))?;
 
-    let names: HashMap<Uuid, String> = operators.iter().map(|o| (o.account_id, o.email.clone())).collect();
     let mut choices = vec![Choice::new("", tr.t("action-choose"))];
     choices.extend(operators.iter().filter(|o| o.active).map(|o| Choice::new(o.account_id.to_string(), o.email.clone())));
     let durations = DURATIONS.iter().map(|(v, _, key)| Choice::new(*v, tr.t(key))).collect();
@@ -205,8 +275,8 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<SupportP
         problem: shown.problem.clone(),
         close_label: tr.t("action-close"),
         intro: tr.t("support-intro"),
-        grants: rows.iter().map(|g| view(actor, tr, &names, g)).collect(),
-        empty_text: tr.t("support-empty"),
+        grants,
+        list,
         audit_href: school_path(&actor.school.slug, format_args!("/{}/admin/audit?action=support.access", actor.role.as_str())),
         audit_label: tr.t("support-audit-link"),
         form_title: tr.t("support-submit"),
@@ -229,7 +299,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<SupportP
 }
 
 async fn page_response(req: &Request<'_>, auth: &Auth, shown: &Shown, status: StatusCode) -> Result<Response, Problem> {
-    let page = build(req, auth, shown).await?;
+    let page = build(req, auth, shown, &ListState::parse(DEF, [])).await?;
     Ok(no_store(render(status, &page, &axum::http::HeaderMap::new())?))
 }
 
@@ -244,7 +314,9 @@ async fn list(
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let shown = Shown { notice: query.get("notice").and_then(|n| notice_key(n)), ..Shown::default() };
-    page_response(&req, &auth, &shown, StatusCode::OK).await
+    let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let page = build(&req, &auth, &shown, &state).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }
 
 async fn add(

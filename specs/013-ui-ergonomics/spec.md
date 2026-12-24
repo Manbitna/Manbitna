@@ -333,6 +333,7 @@ card stays visible while the navigation scrolls.
   at the end edge of the band (left in RTL, right in LTR), as existing header actions are.
 - **FR-017**: Short add forms MUST open in a side panel over the page on desktop and in a bottom
   sheet below 600 px, using the existing sheet pattern; long creation flows keep their own pages.
+  *(Amended by 046 FR-013: a centred modal replaces the side panel.)*
 - **FR-018**: When a panel form fails validation, the panel MUST stay open with the entered values,
   the error next to its field and focus on the first error.
 - **FR-019**: Without JavaScript, the add action MUST still open the same form (as a panel targeted

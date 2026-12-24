@@ -15,6 +15,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/actions.html" as actions %}
+{% import "components/data-view.html" as dv %}
 {% block page_head %}<script src="/js/import.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
@@ -74,12 +75,7 @@
 
 <section class="stack" aria-labelledby="history-h">
   <h2 class="t-heading" id="history-h">{{ tr.t("import-history-title") }}</h2>
-  {% if history.is_empty() %}
-  {{ fb::empty(tr.t("import-history-empty"), "", "", "", "file") }}
-  {% else %}
-  <ul class="rows" aria-label="{{ tr.t("import-history-title") }}">
-    {% for h in history %}{{ content::row(h.file, h.secondary, h.href, "", "", h.counts, "neutral", h.status_word, true) }}{% endfor %}
-  </ul>
-  {% endif %}
+  {# No data-view.js: with import.js the page would pass its 30 KB. Selecting, printing and more rows work without it. #}
+  {{ dv::data_view(history) }}
 </section>
 {% endblock %}

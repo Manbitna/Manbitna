@@ -265,8 +265,14 @@ struct Components2Tests {
         #expect(state.current?.actionLabel == nil)
     }
 
-    @Test func aSheetOpensToMediumAndGrowsToNinetyPercent() {
-        #expect(MbBottomSheet<EmptyView, EmptyView>.defaultDetents == [.medium, .fraction(0.9)])
+    @Test func aSheetFitsItsContentUpToNinetyPercent() {
+        #expect(MbBottomSheet<EmptyView, EmptyView>.fitted(240, screen: 800) == .height(240))
+        #expect(MbBottomSheet<EmptyView, EmptyView>.fitted(2000, screen: 800) == .fraction(0.9))
+    }
+
+    /// `mbNoPull` leans on this: without it a sheet takes the pull to refresh of the page under it.
+    @Test func theRefreshActionCanBeTakenOutOfTheEnvironment() {
+        #expect(\EnvironmentValues.refresh is WritableKeyPath<EnvironmentValues, RefreshAction?>)
     }
 
     @Test func theSyncIndicatorHasExactlyTheRegisterStates() {

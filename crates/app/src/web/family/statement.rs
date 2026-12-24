@@ -7,10 +7,13 @@
 use std::collections::HashMap;
 
 use askama::Template;
+use axum::body::Bytes;
+use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
+use chrono::Datelike;
 use db::context::Request;
 use db::tuition::{reads, receipts};
 use domain::Role;
@@ -19,6 +22,11 @@ use uuid::Uuid;
 
 use crate::Config;
 use crate::auth::Auth;
+use crate::data_view::{DataView, DvColumn, Filter, ListDef, ListState};
+use crate::forms::Form;
+use crate::services::Services;
+use crate::web::finance::payers::{Ledger, Links, ledger};
+use crate::web::listing;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, home_path, layout_for_actor, translator_for_actor};
@@ -28,7 +36,7 @@ use crate::web::finance::charges::status_chip;
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/s/{slug}/{role}/statement", get(show)).route("/s/{slug}/{role}/statement/receipts/{id}", get(receipt)).route("/s/{slug}/{role}/statement/receipts/{id}/pdf", get(receipt_pdf))
+    Router::new().route("/s/{slug}/{role}/statement", get(show)).route("/s/{slug}/{role}/statement/print", post(print_web)).route("/s/{slug}/{role}/statement/receipts/{id}", get(receipt)).route("/s/{slug}/{role}/statement/receipts/{id}/pdf", get(receipt_pdf))
 }
 
 fn show_amount(req: &Request<'_>, tr: Translator, minor: i64) -> String {
@@ -83,37 +91,115 @@ struct Page {
     back_href: String,
     back_label: String,
     totals: Vec<Detail>,
-    charge_columns: Vec<Column>,
-    charges: Vec<TableRow>,
-    payment_columns: Vec<Column>,
-    payments: Vec<TableRow>,
+    list: DataView,
 }
 
-async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = auth.begin(&mut conn).await?;
+const STATEMENT: ListDef<'static> = ListDef { views: &["outstanding", "paid", "all"], filters: &["child", "month"], sorts: &["default", "student", "amount", "outstanding", "date", "paid"], aliases: &[] };
+
+pub(crate) fn state<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
+    let mut state = ListState::parse(STATEMENT, pairs);
+    if crate::web::finance::payers::month(state.filter("month")).is_none() {
+        state.drop_filter("month");
+    }
+    if state.filter("child").parse::<Uuid>().is_err() {
+        state.drop_filter("child");
+    }
+    state
+}
+
+fn in_view(view: &str, c: &reads::Balance) -> bool {
+    match view {
+        "outstanding" => domain::directory_views::owes(c.outstanding),
+        "paid" => !domain::directory_views::owes(c.outstanding),
+        _ => true,
+    }
+}
+
+/// The statement as one data view (046), and the total lines of its document. It reads only what
+/// `tuition::statement` gives this guardian, so another child's id matches no row.
+async fn statement_list(req: &Request<'_>, auth: &Auth, found: crate::tuition::Statement, state: &ListState, ids: Option<&[Uuid]>) -> Result<(DataView, [Vec<String>; 2]), Problem> {
+    let tr = translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let path = format!("{}/statement", home_path(&req.actor.school.slug, req.actor.role).trim_end_matches('/'));
+    let crate::tuition::Statement { charges, mut payments, .. } = found;
+    let students: Vec<Uuid> = charges.iter().map(|c| c.student_id).collect();
+    let names = reads::names(&req.tx, &students, &[]).await.map_err(|e| auth.internal(e))?;
+    let charge_ids: Vec<Uuid> = charges.iter().map(|c| c.charge_id).collect();
+    let adjustments = reads::adjustments_for(&req.tx, &charge_ids).await.map_err(|e| auth.internal(e))?;
+
+    let child: Option<Uuid> = state.filter("child").parse().ok();
+    let month = crate::web::finance::payers::month(state.filter("month"));
+    let narrowed: Vec<&reads::Balance> = charges
+        .iter()
+        .filter(|c| child.is_none_or(|id| c.student_id == id) && month.is_none_or(|m| c.period_month.is_some_and(|p| (p.year(), p.month()) == (m.year(), m.month()))))
+        .collect();
+    let counts: Vec<(&str, String, usize)> = [("outstanding", "dv-view-outstanding"), ("paid", "tuition-status-paid"), ("all", "dv-all")]
+        .iter()
+        .map(|(key, label)| (*key, tr.t(label), narrowed.iter().filter(|c| in_view(key, c)).count()))
+        .collect();
+
+    let mut list = listing::empty_list(tr, "statement", tr.t("tuition-statement-title"), path.clone(), state, tr.t("tuition-charges-empty"));
+    list.views = listing::views(state, &path, &fmt, &counts);
+    let mut children: Vec<(String, String)> = names.iter().filter(|(id, _)| students.contains(id)).map(|(id, name)| (id.to_string(), name.clone())).collect();
+    children.sort_by(|a, b| a.1.cmp(&b.1));
+    if children.len() > 1 {
+        list.filters.push(Filter { name: "child".into(), label: tr.t("tuition-student"), choices: children, value: state.filter("child").to_string(), remove_href: state.without(&path, "child"), ..Filter::default() });
+    }
+    // A payment is the payer's, not one child's: a list of one child shows its charges alone.
+    if child.is_some() {
+        payments.clear();
+    }
+    let shown: Vec<Uuid> = charges.iter().filter(|c| child.is_none_or(|id| c.student_id == id) && in_view(&state.view, c)).map(|c| c.charge_id).collect();
+    let links = Links { charges: None, receipts: format!("{path}/receipts/"), reverse: None };
+    let adjusted: HashMap<String, String> = charge_ids
+        .iter()
+        .map(|charge| {
+            let text = adjustments.iter().filter(|(id, ..)| id == charge).map(|(_, kind, amount, _)| format!("{} {}", tr.t(&format!("tuition-adjustment-{kind}")), show_amount(req, tr, *amount)));
+            (charge.to_string(), text.collect::<Vec<_>>().join(" · "))
+        })
+        .collect();
+    let (mut list, mut totals) = ledger(req, list, state, Ledger { billed: charges, payments, names, links }, ids, |c| shown.contains(&c.charge_id));
+    if adjusted.values().any(|v| !v.is_empty()) {
+        list.columns.push(DvColumn { optional: true, ..listing::column(tr, "adjustments", "tuition-adjustments", 20) });
+        for row in &mut list.rows {
+            row.cells.push(Cell::plain(adjusted.get(&row.id).cloned().unwrap_or_default()));
+        }
+        totals[0].push(String::new());
+    }
+    if child.is_some() {
+        list.more.clear();
+    }
+    Ok((list, totals))
+}
+
+/// The guardian of the request and their statement; anyone else is refused.
+async fn found(req: &Request<'_>, auth: &Auth) -> Result<crate::tuition::Statement, Problem> {
     if req.actor.role != Role::Guardian {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let today = req.actor.school.today;
-    let statement = crate::tuition::statement(&req).await.map_err(|e| auth.internal(e))?;
-    let crate::tuition::Statement { guardian, charges, payments } = statement.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    crate::tuition::statement(req).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let statement = found(&req, &auth).await?;
     let tr = translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let account = reads::account(&req.tx, today, guardian).await.map_err(|e| auth.internal(e))?.unwrap_or_default();
-    let students: Vec<Uuid> = charges.iter().map(|c| c.student_id).collect();
-    let names = reads::names(&req.tx, &students, &[]).await.map_err(|e| auth.internal(e))?;
-    let ids: Vec<Uuid> = charges.iter().map(|c| c.charge_id).collect();
-    let adjustments = reads::adjustments_for(&req.tx, &ids).await.map_err(|e| auth.internal(e))?;
+    let state = state(q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    if listing::wants_list(&headers) {
+        let (list, _) = statement_list(&req, &auth, statement, &state, None).await?;
+        return listing::fragment(listing::paged(list, &state, &fmt), &headers);
+    }
+    let account = reads::account(&req.tx, req.actor.school.today, statement.guardian).await.map_err(|e| auth.internal(e))?.unwrap_or_default();
     // The balance is what they still owe on every child they pay, the credit what they hold unused.
-    let outstanding: i64 = charges.iter().map(|c| c.outstanding).sum();
-    let overdue: i64 = charges.iter().map(|c| c.overdue_amount).sum();
+    let outstanding: i64 = statement.charges.iter().map(|c| c.outstanding).sum();
+    let overdue: i64 = statement.charges.iter().map(|c| c.overdue_amount).sum();
     let totals = [("tuition-outstanding", outstanding), ("tuition-summary-overdue", overdue), ("tuition-credit", account.credit)]
         .iter()
         .map(|(k, v)| Detail { label: tr.t(k), value: show_amount(&req, tr, *v), ltr: true })
         .collect();
-    let base = format!("{}/statement", home_path(&req.actor.school.slug, req.actor.role).trim_end_matches('/'));
-    let replaced_by: HashMap<Uuid, &reads::Payment> = payments.iter().filter_map(|p| p.replaces_id.map(|r| (r, p))).collect();
+    let (list, _) = statement_list(&req, &auth, statement, &state, None).await?;
     let page = Page {
         layout: layout_for_actor(&req.actor, tr, tr.t("tuition-statement-title")),
         shell: Shell::new(&req.actor, tr, &db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?, auth.school_host.as_ref()).at(&auth.path),
@@ -123,44 +209,30 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
         back_href: home_path(&req.actor.school.slug, req.actor.role),
         back_label: tr.t("action-back"),
         totals,
-        charge_columns: columns(tr, &["tuition-student", "tuition-description", "tuition-adjusted-amount", "tuition-paid-amount", "tuition-outstanding", "tuition-filter-status"], &[2, 3, 4]),
-        charges: charges
-            .iter()
-            .map(|c| charge_row(&req, tr, c, Some(names.get(&c.student_id).cloned().unwrap_or_default()), &adjustments))
-            .collect(),
-        payment_columns: columns(tr, &["tuition-date", "tuition-kind", "tuition-method", "tuition-amount", "tuition-receipt-number"], &[3]),
-        payments: payments
-            .iter()
-            .map(|p| {
-                let mut kind = Cell { text: tr.t(&format!("tuition-payment-kind-{}", p.kind)), ..Cell::default() };
-                if p.reversed_by_id.is_some() {
-                    kind.chip_kind = "neutral".into();
-                    kind.chip_label = tr.t("tuition-reversed");
-                    if let Some(r) = replaced_by.get(&p.id) {
-                        kind.sub = format!("{} {} · {}", tr.t("tuition-replaced-by"), show_amount(&req, tr, r.amount), fmt.date(r.received_on));
-                    }
-                }
-                let receipt_href = p.receipt.map(|(id, _)| format!("{base}/receipts/{id}")).unwrap_or_default();
-                TableRow {
-                    cells: vec![
-                        Cell { text: fmt.date(p.received_on), href: receipt_href.clone(), ..Cell::default() },
-                        kind,
-                        Cell { text: tr.t(&format!("tuition-method-{}", p.method)), sub: p.reference.clone().unwrap_or_default(), ..Cell::default() },
-                        Cell { text: show_amount(&req, tr, p.amount), ltr: true, ..Cell::default() },
-                        match p.receipt {
-                            Some((_, number)) => Cell { text: arabic::digits::format_padded(number as u64, 4, tr.digits), href: receipt_href, ltr: true, ..Cell::default() },
-                            None => Cell::default(),
-                        },
-                    ],
-                    testid: format!("payment-{}", p.id),
-                    state: if p.reversed_by_id.is_some() { "reversed".into() } else { p.kind.clone() },
-                    ..TableRow::default()
-                }
-            })
-            .collect(),
+        list: listing::paged(list, &state, &fmt),
     };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn print_web(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    print_statement(auth, &db, &services, &Form::parse(&body)).await
+}
+
+/// The document of the statement, for the web form and the API.
+pub(crate) async fn print_statement(auth: Auth, db: &Db, services: &Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let statement = found(&req, &auth).await?;
+    let state = state(form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(form);
+    let (list, [charges, payments]) = statement_list(&req, &auth, statement, &state, ids.as_deref()).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
+    let mut table = listing::printed(&list, &state, &fmt, "statement", "tuition-statement-title", charges, ids.is_some());
+    if let Some(part) = table.more.first_mut() {
+        part.total = payments;
+    }
+    listing::print(req, &auth, services, table).await
 }
 
 /// One receipt, as a copy, for the payer of its payment (anyone else reads no row and gets a 404).

@@ -2,139 +2,76 @@ import Observation
 import SwiftUI
 import Students002
 
-/// State holder of the student directory (port of Android `StudentDirectoryViewModel`; FR-009, FR-010):
-/// the text goes to the school as typed (Arabic-tolerant matching is the school's), with the status and
-/// office attention filters and cursor paging.
+/// The students list of the data view (046; port of Android `StudentDirectoryList`): the rows and the
+/// group filter's choices.
 @Observable @MainActor
 final class StudentDirectoryModel {
-    struct Key: Hashable {
-        var query: String
-        var statusFilter: String
-        var attention: StudentSchemas.Attention?
-    }
+    private(set) var groups: [MbOption] = []
+    @ObservationIgnored private(set) var data: MbDataList<StudentSchemas.StudentSummary>!
 
-    var query = ""
-    var statusFilter = "current"
-    var attention: StudentSchemas.Attention?
-    private(set) var items: [StudentSchemas.StudentSummary] = []
-    private(set) var nextCursor: String?
-    private(set) var loading = false
-    private(set) var loaded = false
-    private(set) var failure: StudentFailure?
-
-    let isOffice: Bool
-    let hasContactVisibility: Bool
-    private let service: StudentsService
-    private var generation = 0
-
-    init(service: StudentsService, isOffice: Bool, hasContactVisibility: Bool) {
-        self.service = service
-        self.isOffice = isOffice
-        self.hasContactVisibility = hasContactVisibility
-    }
-
-    var key: Key { Key(query: query, statusFilter: statusFilter, attention: isOffice ? attention : nil) }
-
-    var statuses: [StudentSchemas.StudentStatus] {
-        switch statusFilter {
-        case "archived": [.withdrawn, .graduated]
-        case "all": StudentSchemas.StudentStatus.allCases
-        default: []
-        }
-    }
-
-    func refresh() async { await fetch(cursor: nil) }
-
-    func loadMore() async {
-        guard let cursor = nextCursor else { return }
-        await fetch(cursor: cursor)
-    }
-
-    private func fetch(cursor: String?) async {
-        generation += 1
-        let mine = generation
-        let requested = key
-        loading = true
-        failure = nil
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            let page = try await service.listStudents(
-                query: text.isEmpty ? nil : text, statuses: statuses, attention: isOffice ? attention : nil,
-                cursor: cursor
+    init(service: StudentsService) {
+        data = MbDataList { [weak self] query, cursor in
+            // Without `view` the API keeps its old default, applicants included, which no tab says.
+            let page = try await service.listDirectory(query.merging(["view": "enrolled"]) { asked, _ in asked }, cursor: cursor)
+            if let choices = page.groupChoices { self?.groups = choices.map { MbOption(id: $0.id, label: $0.label) } }
+            return MbDataPage(
+                items: page.items, nextCursor: page.nextCursor,
+                views: (page.views ?? []).map { ($0.key, $0.count) }, total: page.total ?? page.items.count
             )
-            guard !Task.isCancelled, mine == generation, requested == key else { return }
-            items = cursor == nil ? page.items : items + page.items
-            nextCursor = page.nextCursor
-            loading = false
-            loaded = true
-        } catch {
-            guard !Task.isCancelled, mine == generation, requested == key else { return }
-            loading = false
-            if !error.cancelled { failure = error }
         }
     }
 }
 
-/// Student directory (002 T065; US2, FR-009, FR-010): search, filters, list rows.
+/// The most cards one selection prints on a phone: one batch of the server.
+private let cardBatch = 30
+
+/// Student directory (002 T065; US2, FR-009, FR-010), on the one data view (046).
 struct StudentDirectoryPage: View {
     let page: StudentPageContext
 
     @State private var model: StudentDirectoryModel
     @State private var printing = DirectoryPrintModel()
+    @State private var callTarget: StudentSchemas.GuardianLinkView?
+    @State private var called: StudentSchemas.StudentDetail?
+    @State private var noPhone = false
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
     init(page: StudentPageContext) {
         self.page = page
-        _model = State(initialValue: StudentDirectoryModel(
-            service: page.service, isOffice: page.access.office, hasContactVisibility: page.access.contacts
-        ))
+        _model = State(initialValue: StudentDirectoryModel(service: page.service))
     }
 
+    private var data: MbDataList<StudentSchemas.StudentSummary> { model.data }
+    private var office: Bool { page.access.office }
+    private var title: String { l10n.t("students-directory-title") }
+
     var body: some View {
-        VStack(spacing: 0) {
-            controls
-            if model.items.isEmpty && !model.loading && model.failure == nil {
-                ScrollView { emptyState.frame(maxWidth: .infinity, minHeight: 320) }
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: Tokens.Space.s3) {
-                        MbListCard {
-                            ForEach(model.items, id: \.studentId) { item in row(item, last: item.studentId == model.items.last?.studentId) }
-                        }
-                        if model.nextCursor != nil {
-                            MbButton(l10n.t("students-more"), variant: .secondary, size: .wide, enabled: !model.loading) {
-                                Task { await model.loadMore() }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, Tokens.Space.s4)
-                    .padding(.vertical, Tokens.Space.s2)
-                }
+        MbDataListView(
+            list: data, rows: data.page.items.map(row), emptyText: emptyText, views: views,
+            searchLabel: l10n.t(page.access.contacts ? "students-directory-search-label-contact" : "students-directory-search-label"),
+            filters: filters, onOpen: { page.open(.StudentRecord, id: $0.id) }, bulk: bulk,
+            onFailure: { page.report(StudentFailure($0)) }, title: title,
+            document: { [service = page.service] state throws(APIError) in try await service.printSelection(state, cards: false) }
+        )
+        .background(theme.colors.bg)
+        .onChange(of: printing.failure) { _, failure in if let failure { page.report(StudentFailure(failure)) } }
+        .quickLookPreview($printing.document)
+        .studentSheet($callTarget, title: { _ in l10n.t("call-sheet-title") }) { link in
+            if let called, let contact = link.contact, let e164 = contact.phoneE164 {
+                StudentCallSheet(
+                    page: page, studentId: called.studentId, guardianId: link.guardianId, guardianName: link.displayName,
+                    relationshipLabel: StudentLabels.relationship(link.relationship, sex: called.sex, l10n),
+                    phoneE164: e164, phoneDisplay: contact.phoneDisplay ?? e164, phoneVerified: contact.phoneVerified,
+                    onClose: { callTarget = nil }
+                )
             }
         }
-        .background(theme.colors.bg)
-        .mbLoad(id: model.key, owner: model) {
-            // The first load is at once; a changed filter or a keystroke waits for the next one.
-            if model.loaded { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled else { return false }
-            await model.refresh()
-            if let failure = model.failure { page.report(failure) }
-            return model.failure == nil
-        }
-        .onChange(of: printing.failure) { _, failure in if let failure { page.report(StudentFailure(api: failure)) } }
+        .alert(l10n.t("attention-no-phone"), isPresented: $noPhone) { Button(l10n.t("action-close")) {} }
         .toolbar {
-            if model.isOffice {
+            if office {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    DirectoryPrintButton(model: printing, source: {
-                        StudentDirectoryPrint(
-                            api: page.app.api, membershipId: page.membershipId,
-                            query: model.query.trimmingCharacters(in: .whitespacesAndNewlines),
-                            status: model.statusFilter, attention: model.attention?.rawValue
-                        )
-                    }, title: l10n.t("students-directory-title"))
                     MbIconButton(icon: "plus", label: l10n.t("students-new-title")) { page.open(.Enrol) }
-                    // Three buttons and the print one made the bar overflow at large text.
                     Menu {
                         Button(l10n.t("import-action")) { page.open(.Import) }
                         Button(l10n.t("duplicates-title")) { page.open(.Duplicates) }
@@ -148,56 +85,58 @@ struct StudentDirectoryPage: View {
         }
     }
 
-    private var controls: some View {
-        VStack(spacing: Tokens.Space.s3) {
-            MbSearchField(
-                label: l10n.t(model.hasContactVisibility ? "students-directory-search-label-contact" : "students-directory-search-label"),
-                query: $model.query, loading: model.loading, clearLabel: l10n.t("action-close"), showsLabel: false
-            )
-            MbSegmented(
-                options: [
-                    MbOption(id: "current", label: l10n.t("students-filter-current")),
-                    MbOption(id: "archived", label: l10n.t("students-filter-archived")),
-                    MbOption(id: "all", label: l10n.t("students-filter-all")),
-                ],
-                selectedId: model.statusFilter
-            ) { model.statusFilter = $0 }
-            if model.isOffice {
-                MbSelect(
-                    label: l10n.t("students-filter-attention-label"),
-                    options: [MbOption(id: "", label: l10n.t("students-filter-attention-any"))]
-                        + StudentSchemas.Attention.allCases.map { MbOption(id: $0.rawValue, label: StudentLabels.attention($0, l10n)) },
-                    selectedId: model.attention?.rawValue ?? ""
-                ) { model.attention = StudentSchemas.Attention(rawValue: $0) }
+    private var views: [MbViewTab] {
+        data.page.views.map { view in
+            let key = switch view.key {
+            case "attention": "students-stat-attention"
+            case "applicant": "students-stat-applicants"
+            case "archived": "students-view-archived"
+            default: "students-stat-enrolled"
             }
-            if let failure = model.failure {
-                MbBanner(kind: .error, text: failure.message(l10n))
-            }
+            return MbViewTab(key: view.key, label: l10n.t(key), count: view.count)
         }
-        .padding(.horizontal, Tokens.Space.s4)
-        .padding(.vertical, Tokens.Space.s2)
     }
 
-    private var emptyState: some View {
-        let searching = !model.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let text: String
-        if searching {
-            text = l10n.t("students-empty-query", model.query)
-        } else if model.statusFilter != "current" || model.attention != nil {
-            text = l10n.t("students-empty-filter")
-        } else {
-            text = l10n.t(model.isOffice ? "students-empty-office" : "students-empty-teacher")
+    private var filters: [MbDataFilter] {
+        var out: [MbDataFilter] = []
+        if !model.groups.isEmpty { out.append(MbDataFilter(name: "group", label: l10n.t("students-col-group"), choices: model.groups)) }
+        if office {
+            out.append(MbDataFilter(name: "guardian", label: l10n.t("students-col-guardian"), choices: [
+                MbOption(id: "none", label: l10n.t("students-filter-guardian-none")),
+                MbOption(id: "unverified", label: l10n.t("students-filter-guardian-unverified")),
+            ]))
+            out.append(MbDataFilter(
+                name: "attention", label: l10n.t("students-filter-attention-label"),
+                choices: StudentSchemas.Attention.allCases.map { MbOption(id: $0.rawValue, label: StudentLabels.attention($0, l10n)) }
+            ))
         }
-        let offersEnrol = model.isOffice && !searching && model.statusFilter == "current"
-        return MbEmptyState(
-            text: text, detail: searching ? l10n.t("students-empty-hint") : nil, icon: "users",
-            actionLabel: offersEnrol ? l10n.t("students-new-title") : nil,
-            onAction: offersEnrol ? { page.open(.Enrol) } : nil
-        )
+        return out
     }
 
-    private func row(_ item: StudentSchemas.StudentSummary, last: Bool) -> some View {
-        var parts = [studentIsolate(item.schoolNumber)]
+    private var emptyText: String {
+        if data.state.view != nil { return l10n.t("students-empty-filter") }
+        return l10n.t(office ? "students-empty-office" : "students-empty-teacher")
+    }
+
+    private var bulk: [MbDataAction] {
+        let selected = data.state.selectedCount(total: data.page.total)
+        guard office else { return [] }
+        // Always in the bar: a button that came with the first tick would push the rows down under the next tap.
+        let state = data.state
+        return [MbDataAction(label: l10n.t("attendance-cards-print"), icon: "id-card", enabled: selected <= cardBatch) {
+            Task { [service = page.service] in
+                await printing.run(
+                    ListPrint { () async throws(APIError) -> Data in try await service.printSelection(state, cards: true) },
+                    title: title
+                )
+            }
+        }]
+    }
+
+    private func row(_ item: StudentSchemas.StudentSummary) -> MbDataRow {
+        let attention = data.state.view == "attention"
+        var parts = attention ? (item.attention ?? []).map { StudentLabels.attention($0, l10n) } : []
+        parts += item.groups ?? []
         if item.matchedVia == .guardianName, let via = item.viaGuardian {
             parts.append(l10n.t("students-via-name", relationshipWord(via.relationship), via.name))
         } else if item.matchedVia == .guardianPhone, let via = item.viaGuardian {
@@ -205,13 +144,35 @@ struct StudentDirectoryPage: View {
         } else if let guardian = item.primaryGuardian {
             parts.append(l10n.t("students-row-guardian", relationshipWord(guardian.relationship), guardian.name))
         }
-        for attention in item.attention ?? [] { parts.append(StudentLabels.attention(attention, l10n)) }
-        return MbListRow(
-            primary: item.displayName, secondary: parts.joined(separator: " · "), showDivider: !last,
-            onTap: { page.open(.StudentRecord, id: item.studentId) },
-            leading: { MbIconTile(icon: "graduation-cap") },
-            trailing: { MbStatusChip(kind: .neutral, label: StudentLabels.status(item.status, l10n)) }
+        var menu: [MbDataAction] = []
+        if page.access.contacts {
+            menu.append(MbDataAction(label: l10n.t("students-action-call"), icon: "phone") { Task { await call(item.studentId) } })
+        }
+        if page.access.allows(.PresenceCompose) {
+            menu.append(MbDataAction(label: l10n.t("students-action-presence"), icon: "bell") { page.open(.PresenceCompose, id: item.studentId) })
+        }
+        if office {
+            menu.append(MbDataAction(label: l10n.t("action-edit"), icon: "pencil") { page.open(.EditStudent, id: item.studentId) })
+        }
+        return MbDataRow(
+            id: item.studentId, title: item.displayName,
+            second: parts.isEmpty ? mbLtr(item.schoolNumber) : parts.joined(separator: " · "),
+            chip: attention ? nil : MbDataChip(
+                kind: item.status == .enrolled ? .present : .neutral, label: StudentLabels.status(item.status, l10n)
+            ),
+            menu: menu
         )
+    }
+
+    private func call(_ studentId: String) async {
+        do {
+            let detail = try await page.service.getStudent(studentId)
+            called = detail
+            callTarget = detail.guardians.first { $0.contact?.phoneE164 != nil }
+            noPhone = callTarget == nil
+        } catch {
+            page.report(error)
+        }
     }
 
     private func relationshipWord(_ relationship: StudentSchemas.Relationship?) -> String {

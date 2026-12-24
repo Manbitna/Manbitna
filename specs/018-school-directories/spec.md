@@ -77,6 +77,7 @@ view. Check the names, school identity, page continuation and right-to-left layo
   person directories, group rosters and attendance follow-up. Preserve adjacent task actions.
 - **FR-004**: Give office staff a web print action for the student, teacher and employee directories.
   Print a bounded series of matching rows with an explicit continuation for longer results.
+  *(Amended by 046 FR-023 and FR-024: every list prints, with its selection and filters.)*
 - **FR-005**: Print in the school's language and direction, with its name, a directory title,
   formatted values and no navigation, contact details, account roles or financial data.
 - **FR-006**: Recheck same-school office access when producing a print view and record one audit

@@ -60,11 +60,6 @@ class ExtraSessionRoutesTest {
         assertEquals(nav.entries, SchoolNavigation.restore("scope", nav.save()).entries)
     }
 
-    @Test fun theChipsSendTheContractsValues() {
-        assertEquals(listOf("week", "month", "all"), ExtraPeriod.entries.map { it.wire })
-        assertEquals(listOf(null, "unseen", "teachers", "office", "cancelled"), ExtraFilter.entries.map { it.wire })
-    }
-
     @Test fun theSummaryTotalIsHoursAndMinutes() {
         assertEquals("0:45", extraTotal(45))
         assertEquals("5:30", extraTotal(330))

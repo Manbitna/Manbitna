@@ -40,6 +40,7 @@ pub mod home;
 pub mod inbox;
 mod notification_center;
 pub mod inventory;
+mod lists;
 pub mod suggestions;
 pub mod registers;
 pub mod schedule;
@@ -58,6 +59,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .merge(auth::routes())
         .merge(context::routes())
+        .merge(lists::routes())
         .merge(family::routes())
         .merge(crate::profile_photos::api_routes())
         .merge(admin::routes())
@@ -153,5 +155,41 @@ mod tests {
         assert!(p["light"]["main"].as_str().unwrap().starts_with('#'));
         assert!(p["dark"]["second_ui"].is_string());
         assert_eq!(palette_json("nope")["id"], "ink");
+    }
+}
+
+/// openapi `ListPrint` (046): the state of a list and the selection, every field optional.
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct ListPrint {
+    pub view: Option<String>,
+    pub q: Option<String>,
+    pub sort: Option<String>,
+    #[serde(default)]
+    pub filters: std::collections::HashMap<String, String>,
+    #[serde(default)]
+    pub ids: Vec<uuid::Uuid>,
+    #[serde(default)]
+    pub all: bool,
+}
+
+impl ListPrint {
+    /// The same fields as the web's print form. A filter a list does not know is dropped by the list.
+    pub(crate) fn form(self) -> crate::forms::Form {
+        let mut out = form_urlencoded::Serializer::new(String::new());
+        for (name, value) in [("view", self.view), ("q", self.q), ("sort", self.sort)] {
+            if let Some(value) = value {
+                out.append_pair(name, &value);
+            }
+        }
+        for (name, value) in self.filters.iter().filter(|(name, _)| !matches!(name.as_str(), "id" | "all" | "view" | "q" | "sort")) {
+            out.append_pair(name, value);
+        }
+        for id in &self.ids {
+            out.append_pair("id", &id.to_string());
+        }
+        if self.all {
+            out.append_pair("all", "1");
+        }
+        crate::forms::Form::parse(out.finish().as_bytes())
     }
 }

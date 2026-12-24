@@ -61,6 +61,7 @@
    screens instead of hiding off the edge (015 FR-007). `tabs` is a list of ui::Tab. #}
 {% macro tabs(label, tabs, panel="") %}
 {% if panel.is_empty() %}
+<script src="/js/tabs.js" defer></script>
 <nav class="tabs" aria-label="{{ label }}">
   {% for t in tabs %}
   <a class="tab" href="{{ t.href }}"{% if t.selected %} aria-current="page" data-selected="true"{% endif %}>

@@ -11,7 +11,7 @@ const ROOT = resolve(__dirname, '../../..');
 const IMPORT_JS = join(ROOT, 'static/js/import.js');
 const MAX_IMPORT_JS_GZIP = 6 * 1024;
 const MAX_PAGE_JS_GZIP = 30 * 1024;
-const rows = (page: Page) => page.locator('#student-list table.table tbody tr:visible, #student-list li.row:visible');
+const rows = (page: Page) => page.locator('#dv-students tbody tr:visible');
 
 function walkHtml(dir: string): string[] {
   const out: string[] = [];

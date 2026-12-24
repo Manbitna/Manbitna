@@ -26,12 +26,9 @@ data class Suggestion(
     val decided: Boolean get() = state == "adopted" || state == "deferred"
 }
 
-data class SuggestionPage(val items: List<Suggestion>, val nextCursor: String?)
-
 /** The suggestion box endpoints (030 contracts/openapi.yaml). */
 interface SuggestionsApi {
     suspend fun access(): SuggestionAccess
-    suspend fun list(answered: Boolean, cursor: String?): SuggestionPage
     suspend fun send(id: String, text: String): Suggestion
     suspend fun detail(id: String): Suggestion
     suspend fun act(id: String, version: Int, state: String, explanation: String?, correctionReason: String?): Suggestion
@@ -42,11 +39,6 @@ class HttpSuggestionsApi(baseUrl: String, membershipId: String, token: String, l
     private val http = MembershipHttp(baseUrl, membershipId, token, language)
 
     override suspend fun access(): SuggestionAccess = parseAccess(http.get("/suggestions/access"))
-
-    override suspend fun list(answered: Boolean, cursor: String?): SuggestionPage =
-        http.get("/suggestions", "state" to if (answered) "answered" else "open", "cursor" to cursor).let {
-            SuggestionPage(it.list("items").mapJson(::parseSuggestion), it.str("nextCursor"))
-        }
 
     override suspend fun send(id: String, text: String): Suggestion =
         parseSuggestion(JSONObject(http.request("POST", "/suggestions", JSONObject().put("id", id).put("text", text))))

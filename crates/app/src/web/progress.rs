@@ -11,6 +11,7 @@ mod maps;
 mod office;
 mod periods;
 
+pub(crate) use office::{Standing, class_standings};
 pub(crate) use json::{absences_json, map_json, print_document, report_json};
 
 use std::collections::{BTreeMap, HashMap};
@@ -34,17 +35,19 @@ use periods::{Nav, Periods, Results};
 
 use crate::Config;
 use crate::auth::Auth;
+use crate::data_view::{DataView, Empty, Filter, ListDef, ListState, Row};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, home_path};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{Cell, Column, Stat, Tab, TableRow};
+use crate::services::Services;
+use crate::ui::{Cell, Stat, Tab, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::attendance_ui::allow_action;
 use crate::web::students::common::{chrome, date_cfg};
-use crate::web::{no_store, render, see_other};
+use crate::web::{listing, no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
     let staff = "/s/{slug}/{role}/students/{student_id}/progress";
@@ -52,6 +55,10 @@ pub fn routes() -> Router<Config> {
         .route(staff, get(staff_page))
         .route("/s/{slug}/{role}/family/progress/{student_id}", get(family_page))
         .route(&format!("{staff}/lessons"), post(save_lesson))
+        .route(&format!("{staff}/lessons/print"), post(lessons_print))
+        .route("/s/{slug}/{role}/family/progress/{student_id}/lessons/print", post(lessons_print))
+        .route(&format!("{staff}/absences/print"), post(absences_print))
+        .route("/s/{slug}/{role}/family/progress/{student_id}/absences/print", post(absences_print))
         .route(&format!("{staff}/lessons/{{lesson_id}}/void"), post(void_lesson))
         .route(&format!("{staff}/practice"), post(add_practice))
         .route(&format!("{staff}/note"), post(save_note))
@@ -363,8 +370,9 @@ struct ReportPage {
     /// `(feedback, home activity)` of the note form.
     note_typed: (String, String),
     digits_style: &'static str,
-    columns: Vec<Column>,
+    /// The newest 100, for the apps.
     rows: Vec<TableRow>,
+    list: DataView,
     can_record: bool,
     lessons_action: String,
     practice_action: String,
@@ -401,6 +409,78 @@ struct Typed {
     errors: Errors,
 }
 
+/// Two lists of a pupil's pages: the period (`period`, `on`) stays in their state, without a field.
+const LESSONS: ListDef<'static> = ListDef { views: &[], filters: &["period", "on", "date"], sorts: &[], aliases: &[] };
+const ABSENCES: ListDef<'static> = ListDef { views: &[], filters: &["period", "on"], sorts: &[], aliases: &[] };
+
+fn state_of(def: ListDef<'_>, query: &HashMap<String, String>) -> ListState {
+    ListState::parse(def, query.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+}
+
+/// The recitations of the period, or of one day of it, newest first. An assigned teacher's rows open.
+fn lesson_list(tr: Translator, base: &str, query: &HashMap<String, String>, lessons: &[(Uuid, NaiveDate, TableRow)]) -> DataView {
+    let state = state_of(LESSONS, query);
+    let day = state.filter("date").parse::<NaiveDate>().ok();
+    let clear = state.without(base, "date");
+    let mut list = listing::empty_list(tr, "lessons", tr.t("progress-lessons"), base.to_string(), &state, tr.t("progress-empty"));
+    list.print = format!("{base}/lessons/print");
+    list.empty = if day.is_some() { Empty { action_href: clear.clone(), ..list.empty } } else { Empty { title: tr.t("progress-empty"), ..Empty::default() } };
+    list.clear_href.clone_from(&clear);
+    list.filters = vec![Filter { name: "date".into(), label: tr.t("progress-date"), date: true, value: day.map(|d| d.to_string()).unwrap_or_default(), remove_href: clear, ..Filter::default() }];
+    list.columns = [("passage", "progress-passage", 0), ("date", "progress-date", 16), ("kind", "progress-kind", 14), ("mark", "progress-mark-short", 12), ("slips", "progress-slips", 18), ("repetition", "progress-repetition", 14)]
+        .map(|(key, label, width)| listing::column(tr, key, label, width))
+        .into();
+    list.rows = lessons
+        .iter()
+        .filter(|(_, on, _)| day.is_none_or(|d| d == *on))
+        .map(|(id, _, row)| {
+            let mut cells: Vec<Cell> = row.cells.iter().map(|c| Cell::plain(c.text.clone())).collect();
+            if !row.cells[0].chip_label.is_empty() {
+                cells[0].text = format!("{} · {}", cells[0].text, row.cells[0].chip_label);
+            }
+            Row {
+                id: id.to_string(),
+                name: cells[0].text.clone(),
+                href: row.cells[0].href.clone(),
+                second: format!("{} · {} · {}", cells[1].text, cells[2].text, cells[3].text),
+                cells,
+                ..Row::default()
+            }
+        })
+        .collect();
+    list
+}
+
+async fn lessons_print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path(params): Path<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
+    let student = student_of(&auth, &params)?;
+    print_lessons(auth, &db, &services, student, &Form::parse(&body)).await
+}
+
+/// The document of a pupil's recitations, for the web and the API, for whoever may read the page.
+pub(crate) async fn print_lessons(auth: Auth, db: &Db, services: &Services, student: Uuid, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let subject = subject(&req, &auth, student).await?;
+    let query: HashMap<String, String> = form.pairs().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    let (page, _) = report(&req, &auth, subject, None, None, Typed::default(), &query).await?;
+    listing::print_about(req, &auth, services, &format!("{} · {}", page.title, page.period.label), page.list, &state_of(LESSONS, &query), ("lessons", "progress-lessons"), form).await
+}
+
+async fn absences_print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path(params): Path<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
+    let student = student_of(&auth, &params)?;
+    print_absences(auth, &db, &services, student, &Form::parse(&body)).await
+}
+
+/// The document of a pupil's missed days, for the web and the API; refused as the page is.
+pub(crate) async fn print_absences(auth: Auth, db: &Db, services: &Services, student: Uuid, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let subject = subject(&req, &auth, student).await?;
+    let query: HashMap<String, String> = form.pairs().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    let page = absences_page(&req, &auth, subject, &query).await?;
+    listing::print_about(req, &auth, services, &format!("{} · {}", page.title, page.period.label), page.list, &state_of(ABSENCES, &query), ("absences", "progress-absent-days"), form).await
+}
+
 async fn respond(
     req: &Request<'_>,
     auth: &Auth,
@@ -410,7 +490,8 @@ async fn respond(
     typed: Typed,
     query: &HashMap<String, String>,
 ) -> Result<Response, Problem> {
-    let (page, status) = report(req, auth, subject, lesson, notice, typed, query).await?;
+    let (mut page, status) = report(req, auth, subject, lesson, notice, typed, query).await?;
+    page.list = listing::paged(page.list, &state_of(LESSONS, query), &SchoolFormat::new(&req.actor.school, page.tr));
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
@@ -451,11 +532,9 @@ async fn report(
     let earned_bars = section.bars.clone();
     let (subjects, owed) = homework_lines(tr, &fmt, records.homework.iter().filter(|h| shown.contains(h.due_on)), today);
     let page_href = href(&actor.school.slug, actor.role, subject.id);
-    // shortcut: the newest 100 of the period are listed; page them when a school records more.
-    let rows: Vec<TableRow> = entries
+    let all: Vec<(Uuid, NaiveDate, TableRow)> = entries
         .iter()
         .filter(|e| shown.contains(e.lesson.taught_on))
-        .take(100)
         .map(|e| {
             let l = &e.lesson;
             let passage = passage_text(tr, &fmt, l.passage);
@@ -467,7 +546,7 @@ async fn report(
                 0 => tr.t("progress-unassigned"),
                 _ => tr.t_args("progress-repeat-value", &Args::new().str("done", digits(e.done)).str("target", digits(l.target))),
             };
-            TableRow {
+            let row = TableRow {
                 cells: vec![
                     Cell {
                         chip_kind: if e.corrected { "neutral".into() } else { String::new() },
@@ -481,9 +560,12 @@ async fn report(
                     Cell::plain(repetitions),
                 ],
                 ..TableRow::default()
-            }
+            };
+            (e.root_id, l.taught_on, row)
         })
         .collect();
+    let list = lesson_list(tr, &page_href, query, &all);
+    let rows: Vec<TableRow> = all.into_iter().take(100).map(|(_, _, row)| row).collect();
 
     let selected_entry = lesson.filter(|_| can_record).and_then(|id| entries.iter().find(|e| e.root_id == id));
     let (practice_count, practice_date, practice_reason) = typed.practice.unwrap_or_else(|| (String::new(), today.to_string(), String::new()));
@@ -543,10 +625,8 @@ async fn report(
         subjects,
         owed,
         stats,
-        columns: ["progress-passage", "progress-date", "progress-kind", "progress-mark-short", "progress-slips", "progress-repetition"]
-            .map(|k| Column { label: tr.t(k), ..Column::default() })
-            .to_vec(),
         rows,
+        list,
         can_record,
         lessons_action: format!("{page_href}/lessons"),
         practice_action: format!("{page_href}/practice"),
@@ -593,11 +673,12 @@ fn homework_lines<'a>(
     (subjects, owed)
 }
 
-async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
+async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, headers: HeaderMap, family: bool) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if family != (req.actor.role == Role::Guardian) {
+    // The apps have one address for both.
+    if family != (req.actor.role == Role::Guardian) && !headers.contains_key(listing::ROWS) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let subject = subject(&req, &auth, student).await?;
@@ -617,19 +698,29 @@ async fn show(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMa
         values.passage.clone_from(p);
         values
     });
-    respond(&req, &auth, subject, lesson, notice, Typed { form, ..Typed::default() }, &query).await
+    let (mut page, status) = report(&req, &auth, subject, lesson, notice, Typed { form, ..Typed::default() }, &query).await?;
+    page.list = listing::paged(page.list, &state_of(LESSONS, &query), &SchoolFormat::new(&req.actor.school, page.tr));
+    if listing::wants_list(&headers) {
+        return listing::fragment(page.list, &headers);
+    }
+    Ok(no_store(render(status, &page, &headers)?))
 }
 
-async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, family: bool) -> Result<Response, Problem> {
+async fn absences(auth: Auth, db: Db, params: HashMap<String, String>, query: HashMap<String, String>, headers: HeaderMap, family: bool) -> Result<Response, Problem> {
     let student = student_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if family != (req.actor.role == Role::Guardian) {
+    // The apps have one address for both.
+    if family != (req.actor.role == Role::Guardian) && !headers.contains_key(listing::ROWS) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let subject = subject(&req, &auth, student).await?;
-    let page = absences_page(&req, &auth, subject, &query).await?;
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    let mut page = absences_page(&req, &auth, subject, &query).await?;
+    page.list = listing::paged(page.list, &state_of(ABSENCES, &query), &SchoolFormat::new(&req.actor.school, page.tr));
+    if listing::wants_list(&headers) {
+        return listing::fragment(page.list, &headers);
+    }
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
 async fn absences_page(req: &Request<'_>, auth: &Auth, subject: Subject, query: &HashMap<String, String>) -> Result<AbsencesPage, Problem> {
@@ -658,6 +749,21 @@ async fn absences_page(req: &Request<'_>, auth: &Auth, subject: Subject, query: 
         back_href: home_path(&actor.school.slug, actor.role),
         tabs: destinations(tr, &base, true, "absences", &periods.query(), map_links(&base)),
         period: Nav::new(&periods, tr, &format!("{base}/absences")),
+        list: {
+            let base = format!("{base}/absences");
+            let mut list = listing::empty_list(tr, "absences", tr.t("progress-absent-days"), base, &state_of(ABSENCES, query), String::new());
+            list.empty = Empty { title: tr.t("progress-no-absence"), ..Empty::default() };
+            list.columns = vec![listing::column(tr, "date", "progress-date", 0), listing::column(tr, "status", "ui-col-status", 40)];
+            list.rows = days
+                .iter()
+                .rev()
+                .map(|(day, excused)| {
+                    let (date, status) = (fmt.date(*day), tr.t(if *excused { "progress-excused" } else { "progress-unexcused" }));
+                    Row { id: listing::dated_id(*day, None, 0).to_string(), name: date.clone(), second: status.clone(), cells: vec![Cell::plain(date), Cell::plain(status)], ..Row::default() }
+                })
+                .collect();
+            list
+        },
         excused: days.iter().map(|d| d.1).rev().collect(),
         days: dated(tr, &fmt, days),
         period_json: periods.json(),
@@ -682,6 +788,7 @@ struct AbsencesPage {
     back_href: String,
     tabs: Vec<Tab>,
     period: Nav,
+    list: DataView,
     days: Vec<(String, String)>,
     /// Whether each of `days` was excused, in the same order.
     excused: Vec<bool>,
@@ -689,13 +796,14 @@ struct AbsencesPage {
     period_json: serde_json::Value,
 }
 
-async fn staff_absences(
+pub(crate) async fn staff_absences(
     auth: Auth,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    absences(auth, db, params, query, false).await
+    absences(auth, db, params, query, headers, false).await
 }
 
 async fn family_absences(
@@ -703,17 +811,19 @@ async fn family_absences(
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    absences(auth, db, params, query, true).await
+    absences(auth, db, params, query, headers, true).await
 }
 
-async fn staff_page(
+pub(crate) async fn staff_page(
     auth: Auth,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    show(auth, db, params, query, false).await
+    show(auth, db, params, query, headers, false).await
 }
 
 async fn family_page(
@@ -721,8 +831,9 @@ async fn family_page(
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    show(auth, db, params, query, true).await
+    show(auth, db, params, query, headers, true).await
 }
 
 /// A write asks `RecordProgress` again, at today's date (FR-021).

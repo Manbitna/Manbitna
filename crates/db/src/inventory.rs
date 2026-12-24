@@ -292,6 +292,7 @@ pub async fn set_retired(req: &Request<'_>, id: Uuid, retire: bool, reason: &str
 /// One entry of an item's history.
 #[derive(Clone, Debug)]
 pub struct HistoryRow {
+    pub id: Uuid,
     pub at: DateTime<Utc>,
     pub actor_name_ar: Option<String>,
     pub actor_name_latin: Option<String>,
@@ -304,7 +305,7 @@ pub struct HistoryRow {
 pub async fn history(tx: &impl GenericClient, id: Uuid) -> Result<Vec<HistoryRow>> {
     let rows = tx
         .query_typed(
-            "SELECT a.occurred_at, p.name_ar, p.name_latin, a.action, a.reason, a.changes \
+            "SELECT a.occurred_at, p.name_ar, p.name_latin, a.action, a.reason, a.changes, a.id \
                FROM audit_events a \
                LEFT JOIN memberships m ON m.school_id = a.school_id AND m.id = a.actor_membership_id \
                LEFT JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id \
@@ -316,6 +317,7 @@ pub async fn history(tx: &impl GenericClient, id: Uuid) -> Result<Vec<HistoryRow
     rows.iter()
         .map(|r| {
             Ok(HistoryRow {
+                id: r.try_get(6)?,
                 at: r.try_get(0)?,
                 actor_name_ar: r.try_get(1)?,
                 actor_name_latin: r.try_get(2)?,

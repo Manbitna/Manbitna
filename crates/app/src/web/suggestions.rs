@@ -26,7 +26,9 @@ use crate::layout::Layout;
 use crate::page::{Shell, may, role_title};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{HeaderAction, Tab};
+use crate::data_view::{Action as RowAction, DataView, ListDef, ListState, Row, RowActions};
+use crate::queue::{self, Item, Spec};
+use crate::ui::{Cell, HeaderAction};
 use crate::ui_forms::Choice;
 use crate::web::students::common::chrome;
 use crate::web::{no_store, render, see_other};
@@ -37,6 +39,7 @@ pub fn routes() -> Router<Config> {
     const BASE: &str = "/s/{slug}/{role}/suggestions";
     Router::new()
         .route(BASE, get(show).post(send))
+        .route(&format!("{BASE}/print"), post(print))
         .route(&format!("{BASE}/participation"), post(participation))
         .route(&format!("{BASE}/{{id}}"), get(detail))
         .route(&format!("{BASE}/{{id}}/review"), post(review))
@@ -80,14 +83,100 @@ fn author(tr: Translator, s: &Suggestion) -> String {
     format!("{} · {role}", s.author_name)
 }
 
-struct Row {
-    href: String,
-    text: String,
-    /// Shown to the director only.
-    author: String,
-    date: String,
-    state: String,
-    unseen: bool,
+const SORTS: [&str; 1] = ["order"];
+/// The director's queue opens on what waits for a decision; a sender's own entries open on all.
+const QUEUE: ListDef<'static> = ListDef { views: &["open", "answered", "all"], filters: &[], sorts: &SORTS, aliases: &[("state", "answered", "view", "answered")] };
+const OWN: ListDef<'static> = ListDef { views: &["all", "open", "answered"], filters: &[], sorts: &SORTS, aliases: &[] };
+
+pub(crate) fn def(director: bool) -> ListDef<'static> {
+    if director { QUEUE } else { OWN }
+}
+
+pub(crate) fn spec(tr: Translator, director: bool, base: String) -> Spec {
+    let mut views = vec![("open", tr.t("suggestions-open")), ("answered", tr.t("suggestions-answered")), ("all", tr.t("behaviour-filter-all"))];
+    if !director {
+        views.rotate_right(1);
+    }
+    let mut columns = vec![("text", tr.t("suggestions-one"), 0), ("state", tr.t("ui-col-status"), 16), ("date", tr.t("ui-col-date"), 14)];
+    if director {
+        columns.insert(1, ("sender", tr.t("suggestions-col-sender"), 24));
+    }
+    Spec { id: "suggestions", base, title_key: "suggestions-title", views, filters: Vec::new(), columns, search_label: Some(tr.t("suggestions-search")), empty: tr.t("suggestions-empty") }
+}
+
+/// The director's two queues, or the sender's own entries: never anyone else's.
+pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<Item>, Vec<Suggestion>)> {
+    let director = may(&req.actor, Action::ReviewSuggestions);
+    // shortcut: the first 200 of each; more needs paging in SQL.
+    let mut cut;
+    let list = match director {
+        true => {
+            let mut all = suggestions::queue(&req.tx, false, 201, 0).await?;
+            cut = all.len() > 200;
+            all.truncate(200);
+            let mut answered = suggestions::queue(&req.tx, true, 201, 0).await?;
+            cut |= answered.len() > 200;
+            answered.truncate(200);
+            all.extend(answered);
+            all
+        }
+        false => {
+            let mut all = suggestions::mine(req, 201, 0).await?;
+            cut = all.len() > 200;
+            all.truncate(200);
+            all
+        }
+    };
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let base = base(req);
+    let items = list
+        .iter()
+        .map(|s| {
+            let answered = matches!(s.state, Stage::Adopted | Stage::Deferred);
+            let href = format!("{base}/{}", s.id);
+            let sender = if director { author(tr, s) } else { String::new() };
+            let date = fmt.date(s.sent_on);
+            let state = tr.t(state_key(s.state));
+            let unseen = !director && s.unseen;
+            let mut cells = vec![Cell::plain(s.body.clone()), Cell::chip(if unseen { "late" } else { "neutral" }, if unseen { tr.t("suggestions-unseen") } else { state.clone() }), Cell::plain(date.clone())];
+            if director {
+                cells.insert(1, Cell::plain(sender.clone()));
+            }
+            Item {
+                cut: false,
+                id: s.id,
+                views: vec!["all", if answered { "answered" } else { "open" }],
+                filters: Vec::new(),
+                search: format!("{} {sender}", s.body),
+                sort: Vec::new(),
+                amount: 0,
+                row: Row {
+                    name: s.body.clone(),
+                    href: href.clone(),
+                    cells,
+                    second: [date, sender].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · "),
+                    actions: RowActions { button: None, items: vec![RowAction::link("eye", tr.t("suggestions-open-one"), href)] },
+                    ..Row::default()
+                },
+            }
+        })
+        .collect();
+    let mut items: Vec<Item> = items;
+    crate::queue::mark_cut(&mut items, cut);
+    Ok((items, list))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: Bytes) -> Result<Response, Problem> {
+    print_list(auth, &db, &services, &Form::parse(&body)).await
+}
+
+pub(crate) async fn print_list(auth: Auth, db: &Db, services: &crate::services::Services, form: &Form) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let director = may(&req.actor, Action::ReviewSuggestions);
+    let (items, _) = load(&req, tr).await.map_err(|e| auth.internal(e))?;
+    let state = ListState::parse(def(director), form.pairs().filter(|(k, _)| *k != "cursor"));
+    queue::print(req, &auth, services, form, &state, &spec(tr, director, String::new()), &items).await
 }
 
 struct Participation {
@@ -107,7 +196,6 @@ struct BoxPage {
     base: String,
     notice: Option<String>,
     problem: Option<String>,
-    tabs: Vec<Tab>,
     can_send: bool,
     prompt: String,
     sender: String,
@@ -117,10 +205,7 @@ struct BoxPage {
     digits_style: &'static str,
     /// Room used, shown from the start (030 FR-002).
     count: String,
-    list_title: String,
-    rows: Vec<Row>,
-    empty: String,
-    next_href: Option<String>,
+    list: DataView,
     participation: Option<Participation>,
 }
 
@@ -147,17 +232,6 @@ async fn page(
     let fmt = SchoolFormat::new(&actor.school, tr);
     let base = base(req);
     let director = may(actor, Action::ReviewSuggestions);
-    let answered = director && query.get("state").is_some_and(|s| s == "answered");
-    let offset = query.get("cursor").and_then(|c| c.parse::<i64>().ok()).filter(|o| *o > 0).unwrap_or(0);
-
-    let list = match director {
-        true => suggestions::queue(&req.tx, answered, PAGE + 1, offset).await,
-        false => suggestions::mine(req, PAGE + 1, offset).await,
-    };
-    // A queue that failed to load must not look empty (FR-005): the problem page offers the retry.
-    let mut list = list.map_err(|e| auth.internal(e))?;
-    let more = list.len() as i64 > PAGE;
-    list.truncate(PAGE as usize);
     let can_send = suggestions::access(&req.tx, actor).await.map_err(|e| auth.internal(e))?.can_send;
     let participation = match director {
         true => {
@@ -167,28 +241,13 @@ async fn page(
         false => None,
     };
 
-    let rows = list
-        .iter()
-        .map(|s| Row {
-                href: format!("{base}/{}", s.id),
-                text: s.body.clone(),
-                author: if director { author(tr, s) } else { String::new() },
-                date: fmt.date(s.sent_on),
-                state: tr.t(state_key(s.state)),
-                unseen: !director && s.unseen,
-            })
-        .collect();
-    let tabs = match director {
-        true => [(false, "suggestions-open", base.clone()), (true, "suggestions-answered", format!("{base}?state=answered"))]
-            .into_iter()
-            .map(|(is_answered, key, href)| Tab { label: tr.t(key), href, selected: is_answered == answered, badge: String::new() })
-            .collect(),
-        false => Vec::new(),
-    };
+    // A queue that failed to load must not look empty (FR-005): the problem page offers the retry.
+    let (items, _) = load(req, tr).await.map_err(|e| auth.internal(e))?;
+    let state = ListState::parse(def(director), query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let list = queue::data_view(tr, &fmt, &state, &spec(tr, director, base.clone()), &SORTS, &items);
     let gender = if actor.form_of_address.as_deref() == Some("f") { Gender::Female } else { Gender::Male };
     let person = actor.person_name_ar.clone().or_else(|| actor.person_name_latin.clone()).unwrap_or_default();
     let school = actor.school.name_ar.clone();
-    let filter = if answered { "state=answered&" } else { "" };
     let page = BoxPage {
         layout,
         tr,
@@ -197,7 +256,6 @@ async fn page(
         title,
         notice: query.contains_key("sent").then(|| tr.t("suggestions-sent")).or_else(|| query.contains_key("saved").then(|| tr.t("suggestions-who-saved"))),
         problem: None,
-        tabs,
         can_send,
         prompt: tr.t_args("suggestions-prompt", &Args::new().gender(gender)),
         sender: format!("{school} · {} · {person}", role_title(tr, actor.role, actor.form_of_address.as_deref())),
@@ -206,10 +264,7 @@ async fn page(
         body: shown.body,
         error: shown.error.map(|k| tr.t(k)).unwrap_or_default(),
         digits_style: digits_style(tr),
-        list_title: tr.t(if director { "suggestions-title" } else { "suggestions-mine" }),
-        rows,
-        empty: tr.t("suggestions-empty"),
-        next_href: more.then(|| format!("{base}?{filter}cursor={}", offset + PAGE)),
+        list,
         base,
         participation,
     };

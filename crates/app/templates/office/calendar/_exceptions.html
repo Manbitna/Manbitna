@@ -1,49 +1,21 @@
-{# Holidays and closures, as drafts (feature 003 US1; FR-001, FR-014). A draft is marked مسودة and can
-   be changed or discarded (with a reason, 009 #35). Publishing it is the drafts-to-publish page's
-   (US5), so no publish button is here; a published one can be withdrawn with a reason. #}
+{# The forms behind the holidays and closures list (feature 003 US1; FR-001, FR-014): change a draft,
+   discard it or withdraw a published one with a reason. Publishing is the drafts-to-publish page's. #}
 {% import "components/feedback.html" as fb %}
-{% import "components/content.html" as content %}
-{% import "components/actions.html" as actions %}
+{% import "components/list-sheets.html" as sheets %}
 {% import "office/calendar/_forms.html" as forms %}
-<section class="stack" aria-labelledby="exceptions-h">
-  <h2 class="t-heading" id="exceptions-h">{{ tr.t("calendar-tab-exceptions") }}</h2>
-  <p class="t-small">{{ tr.t("calendar-exceptions-help") }}</p>
-  {% if exceptions.is_empty() %}{{ fb::empty(tr.t("sched-empty-exceptions"), "", "", "", "calendar-days") }}{% endif %}
-  {% if !exceptions.is_empty() %}
-  <div class="of-panel"><div class="table-responsive-wrap"><table class="table table-responsive">
-    <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("calendar-first-day") }}</th><th scope="col">{{ tr.t("calendar-last-day") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
-    <tbody>
-    {% for e in exceptions %}
-    <tr data-testid="exception" data-status="{% if e.draft %}draft{% else %}published{% endif %}">
-      <td><span class="row-primary">{{ e.label }}</span><span class="cell-sub">{{ e.kind }} · {{ e.programme }}</span></td>
-      <td data-label="{{ tr.t("calendar-first-day") }}"><span class="sched-range">{{ e.start }}</span></td>
-      <td data-label="{{ tr.t("calendar-last-day") }}">{{ e.end }}</td>
-      <td data-label="{{ tr.t("ui-col-status") }}">{% if e.draft %}{{ content::status("neutral", e.status_label) }}{% else %}{{ content::status("present", e.status_label) }}{% endif %}</td>
-      <td data-label="{{ tr.t("ui-col-actions") }}">
-      {% if let Some(edit) = e.edit %}
-      <details class="sched-edit"{% if edit.open %} open{% endif %}>
-        <summary class="t-small">{{ tr.t("action-edit") }}</summary>
-        {% call forms::exception_form(edit, date_cfg, tr, kinds, programme_choices, tr.t("action-save")) %}{% endcall %}
-        {{ fb::dialog_open(e.discard_id, tr.t("calendar-exception-discard")) }}
-        {{ fb::dialog(e.discard_id, tr.t("calendar-exception-discard-title"), tr.t("calendar-exception-discard-body"), tr.t("calendar-exception-discard"), tr.t("action-cancel"), e.discard_action, true, tr.t("field-reason-required"), tr.t("sched-reason-hint"), true) }}
-      </details>
-      {% endif %}
-      {% if e.withdrawable %}
-      <details class="sched-edit">
-        <summary class="t-small">{{ tr.t("changes-exception-withdraw") }}</summary>
-        {{ fb::dialog_open(e.withdraw_id, tr.t("changes-exception-withdraw")) }}
-        {{ fb::dialog(e.withdraw_id, tr.t("changes-exception-withdraw-title"), tr.t("changes-exception-withdraw-body"), tr.t("changes-exception-withdraw"), tr.t("action-cancel"), e.withdraw_action, true, tr.t("field-reason-required"), tr.t("sched-reason-hint"), true) }}
-      </details>
-      {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table></div></div>
-  {% endif %}
-  {% if manage %}
-  {% call fb::sheet("new-exception", tr.t("calendar-exception-add"), tr.t("action-close"), "action", new_exception.open, sheet_close_href) %}
-    {% call forms::exception_form(new_exception, date_cfg, tr, kinds, programme_choices, tr.t("calendar-exception-draft"), true, sheet_close_href) %}{% endcall %}
-  {% endcall %}
-  {% endif %}
-</section>
+{% for e in exceptions %}
+{% if let Some(edit) = e.edit %}
+{% call fb::sheet(edit.sheet(), tr.t("action-edit"), tr.t("action-close"), "action", edit.open, sheet_close_href) %}
+  {% call forms::exception_form(edit, date_cfg, tr, kinds, programme_choices, tr.t("action-save"), true, sheet_close_href) %}{% endcall %}
+{% endcall %}
+{{ sheets::confirm(tr, e.discard_id, tr.t("calendar-exception-discard-title"), tr.t("calendar-exception-discard-body"), e.discard_action, tr.t("calendar-exception-discard"), sheet_close_href, tr.t("field-reason-required"), tr.t("sched-reason-hint")) }}
+{% endif %}
+{% if e.withdrawable %}
+{{ sheets::confirm(tr, e.withdraw_id, tr.t("changes-exception-withdraw-title"), tr.t("changes-exception-withdraw-body"), e.withdraw_action, tr.t("changes-exception-withdraw"), sheet_close_href, tr.t("field-reason-required"), tr.t("sched-reason-hint")) }}
+{% endif %}
+{% endfor %}
+{% if manage %}
+{% call fb::sheet("new-exception", tr.t("calendar-exception-add"), tr.t("action-close"), "action", new_exception.open, sheet_close_href) %}
+  {% call forms::exception_form(new_exception, date_cfg, tr, kinds, programme_choices, tr.t("calendar-exception-draft"), true, sheet_close_href) %}{% endcall %}
+{% endcall %}
+{% endif %}

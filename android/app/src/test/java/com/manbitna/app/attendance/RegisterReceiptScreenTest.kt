@@ -20,10 +20,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "ar-rDZ-w411dp-h891dp-xxhdpi")
+// Real graphics: a click inside the card is tested against its rounded corners.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RegisterReceiptScreenTest {
     @get:Rule val rule = createComposeRule()
 
@@ -40,7 +43,7 @@ class RegisterReceiptScreenTest {
         }
         rule.setContent {
             MbTheme(digitSystem = "latn", reducedMotion = true) {
-                MyRegistersScreen(vm, monday.toString(), tuesday.plusDays(1).toString(), {}, monthNames = "maghreb")
+                MyRegistersScreen(vm, api, monday.toString(), tuesday.plusDays(1).toString(), {}, monthNames = "maghreb")
             }
         }
         rule.onAllNodesWithText(context.getString(R.string.register_empty)).assertCountEquals(0)

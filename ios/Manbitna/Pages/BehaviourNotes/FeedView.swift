@@ -4,48 +4,6 @@ import SwiftUI
 // 040 behaviour notes US3/US6 (FR-019, FR-024, FR-031a): the director's feed «ملاحظات السلوك» with its summary,
 // one filter at a time and 50 notes per page; the same uniform rows serve «ملاحظاتي» and the student tab.
 
-@Observable @MainActor
-final class BehaviourFeedModel {
-    private(set) var items: [BehaviourWire.Note] = []
-    private(set) var next: String?
-    private(set) var summary: BehaviourWire.NotePage.SummaryPayload?
-    private(set) var loaded = false
-    private(set) var loading = false
-    private(set) var failure: APIError?
-    var filter = BehaviourFilter()
-
-    private let read: @MainActor (BehaviourFilter, String?) async throws(APIError) -> BehaviourWire.NotePage
-
-    init(read: @escaping @MainActor (BehaviourFilter, String?) async throws(APIError) -> BehaviourWire.NotePage) {
-        self.read = read
-    }
-
-    /// The first page for the current filter; the last answer stays when a refresh fails.
-    func reload() async {
-        await page(nil)
-    }
-
-    func more() async {
-        guard let next, !loading else { return }
-        await page(next)
-    }
-
-    private func page(_ cursor: String?) async {
-        loading = true
-        defer { loading = false }
-        do throws(APIError) {
-            let answer = try await read(filter, cursor)
-            items = cursor == nil ? answer.items : items + answer.items
-            next = answer.next
-            if cursor == nil { summary = answer.summary }
-            failure = nil
-            loaded = true
-        } catch {
-            failure = error
-        }
-    }
-}
-
 /// One note in a list: the pupil, the kind with its word, at most two motive chips (the school sends at most two),
 /// then author, date and state. Uniform rows, no text (FR-019).
 struct BehaviourNoteRow: View {
@@ -140,110 +98,35 @@ extension PageContext {
     }
 }
 
-/// The director's feed.
+/// The director's feed (FR-019), or «ملاحظاتي», the teacher's own notes (FR-024), as the one data view (046).
 struct FeedView: View {
     let context: PageContext
     let service: BehaviourService
-    /// «ملاحظاتي»: the same list of the teacher's own notes, without summary, filters or export.
     var mine = false
 
-    @State private var model: BehaviourFeedModel
     @State private var exporting = false
-    @Environment(\.mbTheme) private var theme
+    @State private var list = MbDataViewState()
     @Environment(\.l10n) private var l10n
-    @Environment(\.schoolDigits) private var digits
-
-    init(context: PageContext, service: BehaviourService, mine: Bool = false) {
-        self.context = context
-        self.service = service
-        self.mine = mine
-        _model = State(initialValue: BehaviourFeedModel { filter, cursor throws(APIError) in
-            try await service.list(filter, cursor: cursor)
-        })
-    }
-
-    private var page: SchoolPage { mine ? .MyBehaviourNotes : .BehaviourNotes }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                if !mine {
-                    summary
-                    filters
-                }
-                if let failure = model.failure {
-                    MbBanner(kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
-                             onAction: { Task { await model.reload() } })
-                        .padding(.horizontal, Tokens.Space.s4)
-                }
-                if model.loaded && model.items.isEmpty {
-                    MbEmptyState(text: l10n.t("behaviour-feed-empty"), icon: "thumbs-up").frame(maxWidth: .infinity)
-                } else if !model.loaded && model.failure == nil {
-                    MbSkeleton(rows: 5).padding(.horizontal, Tokens.Space.s4)
-                }
-                BehaviourNoteList(notes: model.items, showsAuthor: !mine) { note in
-                    context.open(SchoolRoute(page, id: note.id))
-                }
-                if model.next != nil {
-                    MbButton(l10n.t("inbox-more"), variant: .quiet, size: .wide, loading: model.loading) {
-                        Task { await model.more() }
-                    }
-                    .padding(.horizontal, Tokens.Space.s4)
-                }
-            }
-            .padding(.vertical, Tokens.Space.s3)
-        }
-        .background(theme.colors.bg)
-        .environment(\.behaviourSchool, context.behaviourSchool)
-        .mbLoad(owner: model) { await model.reload(); return model.failure == nil }
+        RowsView(
+            source: LiveQueueSource(api: context.app.api, membershipId: service.membershipId), path: "behaviour-notes",
+            printPath: "/behaviour-notes/print", title: l10n.t(mine ? "behaviour-mine-title" : "behaviour-feed-title"),
+            emptyText: l10n.t("behaviour-feed-empty"), onState: { list = $0 },
+            onOpen: { context.open(SchoolRoute(mine ? .MyBehaviourNotes : .BehaviourNotes, id: $0)) }
+        )
         .toolbar {
             if !mine {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(l10n.t("behaviour-action-export")) { exporting = true }
+                    MbIconButton(icon: "download", label: l10n.t("behaviour-action-export")) { exporting = true }
                         .accessibilityIdentifier("behaviour.export")
                 }
             }
         }
         .mbBottomSheet(isPresented: $exporting, title: l10n.t("behaviour-export-title")) {
-            BehaviourExportSheet(service: service, studentId: nil, kind: model.filter.kind)
+            BehaviourExportSheet(service: service, studentId: nil, kind: list.filters["kind"].flatMap(BehaviourWire.Kind.init(rawValue:)))
         }
         .accessibilityIdentifier(mine ? "behaviour.mine" : "behaviour.feed")
-    }
-
-    @ViewBuilder private var summary: some View {
-        if let s = model.summary {
-            let parts = [
-                (l10n.t("behaviour-feed-summary-unread"), s.unread),
-                (l10n.t("behaviour-feed-summary-incidents"), s.incidents),
-                (l10n.t("behaviour-feed-summary-follow-ups"), s.followUpsDue),
-            ].compactMap { label, count in count.map { "\(label): \(isolate(digits.format(String($0))))" } }
-            if !parts.isEmpty {
-                Text(verbatim: parts.joined(separator: " · "))
-                    .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                    .padding(.horizontal, Tokens.Space.s4)
-                    .accessibilityIdentifier("behaviour.summary")
-            }
-        }
-    }
-
-    /// One filter at a time: all, unread, follow-up, or one kind.
-    private var filters: some View {
-        let options = [
-            MbOption(id: "all", label: l10n.t("behaviour-filter-all")),
-            MbOption(id: "unread", label: l10n.t("behaviour-filter-unread")),
-            MbOption(id: "follow-up", label: l10n.t("behaviour-filter-follow-up")),
-        ] + BehaviourWire.Kind.allCases.map { MbOption(id: $0.rawValue, label: BehaviourWords.kind($0, l10n)) }
-        return MbSelect(label: l10n.t("behaviour-filter-kind"), options: options, selectedId: filterId) { id in
-            model.filter = BehaviourFilter(unread: id == "unread", followUp: id == "follow-up", kind: BehaviourWire.Kind(rawValue: id))
-            Task { await model.reload() }
-        }
-        .padding(.horizontal, Tokens.Space.s4)
-        .accessibilityIdentifier("behaviour.filter")
-    }
-
-    private var filterId: String {
-        let f = model.filter
-        return f.unread ? "unread" : f.followUp ? "follow-up" : f.kind?.rawValue ?? "all"
     }
 }
 

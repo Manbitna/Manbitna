@@ -6,6 +6,7 @@ import SwiftUI
 /// school's digits; loading, nothing published and unavailable are told apart: loading never says "no attendance".
 struct FamilyAttendanceContent: View {
     let monthNames: String?
+    private let source: any QueueSource
 
     @MbKept private var model: FamilyAttendanceModel
     @Environment(\.mbTheme) private var theme
@@ -15,6 +16,7 @@ struct FamilyAttendanceContent: View {
     init(subject: FamilySubject, context: PageContext) {
         let zone = context.app.context?.school.timezone
         monthNames = context.app.context?.school.monthNames
+        source = LiveQueueSource(api: context.app.api, membershipId: context.familyMembershipId)
         _model = MbKept(wrappedValue: FamilyAttendanceModel(
             subject: subject, reader: context.familyReader, membershipId: context.familyMembershipId,
             today: FamilyClock.today(zone: zone), weekendDays: context.app.weekendDays, onFailure: context.familyFailure
@@ -32,22 +34,28 @@ struct FamilyAttendanceContent: View {
     }
 
     var body: some View {
-        let colors = theme.colors
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                if let failure = model.failure {
-                    MbBanner(
-                        kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
-                        onAction: { Task { await model.load() } }
-                    )
-                    .padding(.horizontal, Tokens.Space.s4)
-                }
-                todayCard
-                history
-            }
-            .padding(.vertical, Tokens.Space.s3)
-        }
+        let subject = model.subject
+        RowsView(
+            source: source, path: subject.isOwn ? "my-attendance" : "children/\(subject.id)/attendance",
+            printPath: subject.isOwn ? "/me/attendance/print" : "/children/\(subject.id)/attendance/print",
+            title: l10n.t("sessions-title"), emptyText: l10n.t("family-attendance-empty"),
+            header: AnyView(header), onRefresh: { await model.load() }
+        )
         .mbLoad(owner: model) { await model.load(); return model.failure == nil }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            if let failure = model.failure {
+                MbBanner(
+                    kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
+                    onAction: { Task { await model.load() } }
+                )
+            }
+            todayCard
+            MbSectionHeader(text: l10n.t("sessions-title"))
+        }
+        .padding(.top, Tokens.Space.s3)
     }
 
     // MARK: Today and the week
@@ -72,7 +80,6 @@ struct FamilyAttendanceContent: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(model.attendance?.studentName ?? model.subject.name)
         .accessibilityIdentifier("family.attendance.child")
-        .padding(.horizontal, Tokens.Space.s4)
     }
 
     @ViewBuilder private var todayStatus: some View {
@@ -134,35 +141,5 @@ struct FamilyAttendanceContent: View {
                 mark: mark, word: word, isToday: day == model.today
             )
         }
-    }
-
-    // MARK: History
-
-    @ViewBuilder private var history: some View {
-        MbSectionHeader(text: l10n.t("sessions-title"))
-        if model.attendance == nil, model.failure == nil {
-            MbSkeleton(rows: 5).padding(.horizontal, Tokens.Space.s4)
-        } else if model.attendance != nil, model.entries.isEmpty {
-            MbEmptyState(text: l10n.t("family-attendance-empty"), icon: "clipboard-check")
-                .frame(maxWidth: .infinity, minHeight: 200)
-        } else {
-            LazyVStack(spacing: 0) {
-                ForEach(Array(model.entries.enumerated()), id: \.offset) { _, entry in row(entry) }
-            }
-        }
-    }
-
-    private func row(_ entry: FamilyDayEntry) -> some View {
-        let language = l10n.language.rawValue
-        let day = LocalDate(iso: entry.date).map {
-            formatDayDate($0, language: language, monthNames: monthNames, digits: digits)
-        } ?? entry.date
-        var parts = [day]
-        if let start = entry.start, let end = entry.end { parts.append(isolate(digits.format("\(start)–\(end)"))) }
-        if entry.corrected { parts.append(l10n.t("register-corrected-flag")) }
-        return MbListRow(
-            primary: entry.group, secondary: parts.joined(separator: " · "),
-            trailing: { MbStatusChip(kind: MbStatusKind(mark: entry.mark), label: words.label(of: entry.mark)) }
-        )
     }
 }

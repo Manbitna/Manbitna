@@ -101,6 +101,36 @@ struct StudentsService: Sendable, StudentImportService {
         }
     }
 
+    /// The list of the data view (046): `view`, `q`, `group`, `guardian`, `attention`, `sort`.
+    func listDirectory(_ q: [String: String], cursor: String?) async throws(StudentFailure) -> StudentSchemas.StudentPage {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.listStudents(
+                path: .init(membershipId: id),
+                query: .init(
+                    q: q["q"], attention: q["attention"].flatMap { .init(rawValue: $0) }, view: q["view"].flatMap { .init(rawValue: $0) },
+                    group: q["group"], guardian: q["guardian"].flatMap { .init(rawValue: $0) }, sort: q["sort"].flatMap { .init(rawValue: $0) },
+                    cursor: cursor, limit: 25
+                )
+            ).ok.body.json
+        }
+    }
+
+    /// The selection print (046 FR-023), or the cards of the selected pupils (FR-025).
+    func printSelection(_ state: MbDataViewState, cards: Bool) async throws(APIError) -> Data {
+        let (client, id) = (client, membershipId)
+        let body = StudentSchemas.StudentPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = cards
+                ? try await client.printStudentCards(path: .init(membershipId: id), body: .json(body)).ok.body.pdf
+                : try await client.printStudentSelection(path: .init(membershipId: id), body: .json(body)).ok.body.pdf
+            return try await Data(collecting: pdf, upTo: 16 << 20)
+        }
+    }
+
     func getStudent(_ studentId: String) async throws(StudentFailure) -> StudentSchemas.StudentDetail {
         let (client, id) = (client, membershipId)
         return try await call {
@@ -178,6 +208,32 @@ struct StudentsService: Sendable, StudentImportService {
         let (client, id) = (client, membershipId)
         return try await call {
             try await client.listGuardians(path: .init(membershipId: id), query: .init(q: query, cursor: cursor, limit: 25)).ok.body.json
+        }
+    }
+
+    /// The guardians of the data view (046): `view`, `q`, `sort`.
+    func listGuardianDirectory(_ q: [String: String], cursor: String?) async throws(StudentFailure) -> StudentSchemas.GuardianPage {
+        let (client, id) = (client, membershipId)
+        return try await call {
+            try await client.listGuardians(
+                path: .init(membershipId: id),
+                query: .init(
+                    q: q["q"], cursor: cursor, limit: 25,
+                    view: q["view"].flatMap { .init(rawValue: $0) }, sort: q["sort"].flatMap { .init(rawValue: $0) }
+                )
+            ).ok.body.json
+        }
+    }
+
+    func printGuardians(_ state: MbDataViewState) async throws(APIError) -> Data {
+        let (client, id) = (client, membershipId)
+        let body = StudentSchemas.ListPrint(
+            view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
+        )
+        return try await API.run {
+            let pdf = try await client.printGuardians(path: .init(membershipId: id), body: .json(body)).ok.body.pdf
+            return try await Data(collecting: pdf, upTo: 16 << 20)
         }
     }
 

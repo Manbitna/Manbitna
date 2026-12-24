@@ -7,6 +7,7 @@
 // followed by their address rather than by a click in a hidden column.
 //
 // By the lead's rule (009 research R8) no `toHaveScreenshot` on app pages: they show live dates. Fictional data only.
+import { rowAction } from '../rows';
 import { test, expect, type Page } from '@playwright/test';
 import { AMINA, DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
@@ -62,13 +63,13 @@ test('the office opens a group, a teacher, a room and a pupil week from their pa
 
   // The calendar's rooms tab links each room to its week.
   await page.goto(`${CALENDAR}?tab=rooms`);
-  await page.getByTestId('room-week').first().click();
+  await rowAction(page.getByTestId('room').first(), 'الجدول');
   await expect(page).toHaveURL(/\/office\/rooms\//);
   await expectWeek(page);
 
   // A pupil of two groups: the record's header action opens a week with both groups' sessions.
   await page.goto(`${GROUPS}/${ARABIC}`);
-  await page.getByTestId('group-roster').locator('a.cell-link').first().click();
+  await page.getByTestId('group-roster').locator('a.dv-id').first().click();
   await page.getByRole('main').getByRole('link', { name: 'الجدول' }).click();
   await expect(page).toHaveURL(/\/students\/[^/]+\/timetable/);
   await expectWeek(page);
@@ -97,7 +98,7 @@ test('a pupil whose two groups meet at the same time sees an overlap mark on tha
 
   // Every pupil of the Arabic class is also in a full-time group, whose Monday class is 08:00 to 09:00.
   await page.goto(`${GROUPS}/${ARABIC}`);
-  await page.getByTestId('group-roster').locator('a.cell-link').first().click();
+  await page.getByTestId('group-roster').locator('a.dv-id').first().click();
   await page.getByRole('main').getByRole('link', { name: 'الجدول' }).click();
   await page.goto(`${page.url().split('?')[0]}?week=${monday}&day=1`);
   await expectWeek(page);
@@ -132,7 +133,10 @@ test('the office switches a group week to a draft and back', async ({ browser, b
       await expect(page.locator('.page-sub', { hasText: 'مسودة' })).toHaveCount(0);
 
       // To the draft: the header names it, Sunday is empty and Wednesday holds the one class.
-      await page.getByTestId('version-switch').getByRole('link', { name: label }).click();
+      // A tab that does not fit a phone is under «المزيد» (046 FR-007).
+      const draft = page.getByTestId('version-switch').getByRole('link', { name: label });
+      if (!(await draft.isVisible())) await page.getByTestId('version-switch').locator('.tab-more summary').click();
+      await draft.click();
       await expect(page).toHaveURL(/version=/);
       await expectWeek(page);
       await expect(page.locator('.page-sub')).toContainText(label);
@@ -140,7 +144,9 @@ test('the office switches a group week to a draft and back', async ({ browser, b
       await expect(wednesday).toHaveCount(1);
 
       // And back to the timetable in force, on the same week.
-      await page.getByTestId('version-switch').getByRole('link', { name: 'الجدول المعتمد' }).click();
+      const inForce = page.getByTestId('version-switch').getByRole('link', { name: 'الجدول المعتمد' });
+      if (!(await inForce.isVisible())) await page.getByTestId('version-switch').locator('.tab-more summary').click();
+      await inForce.click();
       await expect(page).not.toHaveURL(/version=/);
       await expect(page.locator('.page-sub', { hasText: 'مسودة' })).toHaveCount(0);
       await expect(sunday).not.toHaveCount(0);
@@ -164,7 +170,7 @@ test('a teacher opens her group from a session and a pupil from the roster, and 
   // Teacher and room names are never links for a teacher.
   await expect(page.locator('a.wg-subject[href*="/office/"]')).toHaveCount(0);
 
-  await page.getByTestId('roster-week').first().click();
+  await page.getByTestId('roster-row').first().locator('a[href*="/students/"]:visible').first().click();
   await expect(page).toHaveURL(/\/teacher\/students\/[^/]+\/timetable/);
   await expectWeek(page);
 

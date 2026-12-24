@@ -6,81 +6,81 @@ struct GroupsListView: View {
     let teacherMode: Bool
     let monthNames: String?
     let onOpen: (String) -> Void
+    var onOpenWeek: ((String) -> Void)?
 
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
-    init(model: GroupsModel, teacherMode: Bool, monthNames: String?, onOpen: @escaping (String) -> Void) {
+    init(
+        model: GroupsModel, teacherMode: Bool, monthNames: String?, onOpenWeek: ((String) -> Void)? = nil,
+        onOpen: @escaping (String) -> Void
+    ) {
+        self.onOpenWeek = onOpenWeek
         _model = State(initialValue: model)
         self.teacherMode = teacherMode
         self.monthNames = monthNames
         self.onOpen = onOpen
     }
 
-    @State private var query = ""
-
-    /// Group and teacher names are matched the Arabic-tolerant way (FR-028).
-    private var shown: [Sched.Group] {
-        model.groups.filter { ArabicSearch.matches("\($0.label) \($0.programmeName)", query) }
-    }
-
     var body: some View {
-        PageFormatReader(monthNames: monthNames) { format in
-            SchedPage(padded: false) {
-                FailureBanner(failure: model.failure, onRetry: { Task { await model.loadGroups() } }) { model.clearProblem() }
-                    .padding(.horizontal, Tokens.Space.s4)
-                if model.groups.isEmpty {
-                    if model.answered && !model.loading {
-                        MbEmptyState(text: l10n.t(teacherMode ? "groups-teacher-empty" : "groups-title"), icon: "users")
-                    } else if model.failure == nil {
-                        MbSkeleton(rows: 4).padding(.horizontal, Tokens.Space.s4)
-                    }
-                } else {
-                    VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                        Text(verbatim: format.t("groups-totals", format.number(model.groups.count), format.number(model.groups.reduce(0) { $0 + $1.studentCount })))
-                            .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                        MbSearchField(
-                            label: l10n.t("groups-search-or-teacher"), query: $query, clearLabel: l10n.t("action-close"),
-                            showsLabel: false
-                        )
-                        if shown.isEmpty {
-                            MbEmptyState(
-                                text: l10n.t("more-no-results"), icon: "search",
-                                actionLabel: l10n.t("more-clear-search"), onAction: { query = "" }
-                            )
-                        } else {
-                            MbListCard {
-                                ForEach(shown) { group in
-                                    MbListRow(
-                                        primary: group.label, secondary: "\(group.programmeName) · \(group.periodLabel)",
-                                        showDivider: group.id != shown.last?.id, onTap: { onOpen(group.id) },
-                                        leading: { MbIconTile(icon: "users") },
-                                        trailing: {
-                                            HStack(spacing: Tokens.Space.s2) {
-                                                MbStatusChip(kind: .neutral, label: countLabel(group, format), showsIcon: false)
-                                                MbChevron()
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                            // Without .contain the label would replace every row's own label.
-                            .accessibilityElement(children: .contain)
-                            .accessibilityLabel(l10n.t("groups-list-label"))
-                        }
-                    }
-                    .padding(.horizontal, Tokens.Space.s4)
-                }
-            }
-            .mbLoad(owner: model, name: "groups") { await model.loadGroups(); return model.failure == nil }
+        // 046: a teacher's classes are one data view.
+        if teacherMode {
+            MyGroupsList(model: model, onOpen: onOpen)
+        } else {
+            office
         }
     }
 
-    private func countLabel(_ group: Sched.Group, _ format: PageFormat) -> String {
-        if let capacity = group.capacity {
-            return format.t("groups-count-of", group.studentCount, format.number(capacity))
+    private var office: some View {
+        PageFormatReader(monthNames: monthNames) { format in
+            VStack(spacing: 0) {
+                FailureBanner(failure: model.failure) { model.clearProblem() }
+                    .padding(.horizontal, Tokens.Space.s4)
+                MbDataListView(
+                    list: model.data, rows: model.data.page.items.map { row($0, format) },
+                    emptyText: l10n.t(teacherMode ? "groups-teacher-empty" : "groups-no-match"), views: views,
+                    searchLabel: l10n.t("groups-search-label"), filters: filters,
+                    onOpen: { onOpen($0.id) },
+                    onFailure: { if let failure = $0 as? APIError { model.failure = failure } },
+                    title: l10n.t(teacherMode ? "groups-teacher-title" : "groups-title"),
+                    document: { [model] state throws(APIError) in try await model.document(state) }
+                )
+            }
+            .background(theme.colors.bg)
+            .task { await model.loadFilters() }
         }
-        return format.t("groups-count-plain", group.studentCount)
+    }
+
+    private var views: [MbViewTab] {
+        model.data.page.views.map {
+            MbViewTab(key: $0.key, label: l10n.t($0.key == "archived" ? "groups-archived-chip" : "groups-view-active"), count: $0.count)
+        }
+    }
+
+    private var filters: [MbDataFilter] {
+        var out: [MbDataFilter] = []
+        if !model.programmes.isEmpty { out.append(MbDataFilter(name: "programme", label: l10n.t("groups-filter-programme"), choices: model.programmes)) }
+        if !model.years.isEmpty { out.append(MbDataFilter(name: "year", label: l10n.t("groups-field-year"), choices: model.years)) }
+        return out
+    }
+
+    private func row(_ group: Sched.Group, _ format: PageFormat) -> MbDataRow {
+        let size = group.capacity.map { "\(format.number(group.studentCount))/\(format.number($0))" } ?? format.number(group.studentCount)
+        var chip: MbDataChip?
+        if group.archived {
+            chip = MbDataChip(kind: .neutral, label: l10n.t("groups-archived-chip"))
+        } else if let capacity = group.capacity, group.studentCount >= capacity {
+            chip = MbDataChip(kind: .late, label: l10n.t("groups-full-chip"))
+        }
+        var menu: [MbDataAction] = []
+        if let onOpenWeek {
+            menu.append(MbDataAction(label: l10n.t("staff-action-timetable"), icon: "calendar") { onOpenWeek(group.id) })
+        }
+        return MbDataRow(
+            id: group.id, title: group.label,
+            second: [group.programmeName, group.teachers, size].filter { !$0.isEmpty }.joined(separator: " · "),
+            chip: chip, menu: menu
+        )
     }
 }
 
@@ -105,6 +105,10 @@ struct GroupDetailView: View {
     @State private var composing: BehaviourComposeModel? // 040 behaviour notes
     @State private var toasts = MbToastState() // 040 behaviour notes
     @State private var overrideReason = ""
+    /// The office's roster is its own list (046); the teacher's stays on this page.
+    @State private var roster: MbDataList<Sched.RosterRow>?
+    @State private var rosterOpen = false
+    @State private var transferStudent: String?
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
@@ -127,6 +131,18 @@ struct GroupDetailView: View {
     }
 
     var body: some View {
+        // 046: a teacher's class is one data view.
+        if teacherMode {
+            ClassRosterView(
+                model: model, groupId: groupId, onOpenWeek: onOpenWeek, onAddExtra: onAddExtra,
+                noteService: noteService, onOpenStudent: onOpenStudent
+            )
+        } else {
+            office
+        }
+    }
+
+    private var office: some View {
         PageFormatReader(monthNames: monthNames) { format in
             SchedPage {
                 FailureBanner(failure: model.failure, onRetry: { Task { await load() } }) { model.clearProblem() }
@@ -157,8 +173,14 @@ struct GroupDetailView: View {
                         tag: { _ in nil }
                     ) { onOpenLesson($0.route) }
                 }
-                rosterSection(format)
-                if !teacherMode { officeSections(format) }
+                if teacherMode {
+                    rosterSection(format)
+                } else {
+                    MbListRow(primary: l10n.t("groups-roster-title"), onTap: { rosterOpen = true })
+                        .padding(.horizontal, -Tokens.Space.s4)
+                        .accessibilityIdentifier("group.roster")
+                    officeSections(format)
+                }
             }
             .mbLoad(owner: model, name: "group") { await load(); return model.failure == nil }
         }
@@ -176,6 +198,23 @@ struct GroupDetailView: View {
                 }
             }
         }
+        .fullScreenCover(isPresented: $rosterOpen) {
+            if let roster {
+                GroupRosterList(
+                    model: model, list: roster, groupId: groupId, title: model.current?.label ?? l10n.t("groups-roster-title"),
+                    monthNames: monthNames, noteService: noteService, onClose: { rosterOpen = false },
+                    onOpenStudent: { id in
+                        rosterOpen = false
+                        onOpenStudent(id)
+                    },
+                    onTransfer: { id in
+                        transferStudent = id
+                        rosterOpen = false
+                    }
+                )
+            }
+        }
+        .onAppear { if roster == nil, !teacherMode { roster = model.rosterList(groupId: groupId) } }
         .overlay(alignment: .bottom) { MbToastHost(state: toasts).padding(.bottom, Tokens.Space.s6) }
     }
 
@@ -270,19 +309,122 @@ struct GroupDetailView: View {
             MbTextField(label: l10n.t("groups-override-reason"), text: $overrideReason, required: true)
         }
         AddStudentSection(model: model, groupId: groupId, format: format, overrideReason: $overrideReason)
-        TransferSection(model: model, groupId: groupId, format: format, overrideReason: $overrideReason)
-        MbSectionHeader(text: l10n.t("groups-history-title")).padding(.horizontal, -Tokens.Space.s4)
-        VStack(spacing: 0) {
-            ForEach(model.enrolments) { enrolment in
-                MbListRow(
-                    primary: namedPeriod(
-                        enrolment.studentName, enrolment.startsOn, enrolment.endsOn,
-                        openKey: "groups-membership-open", rangeKey: "groups-membership-range", format
-                    )
+        TransferSection(model: model, groupId: groupId, format: format, overrideReason: $overrideReason, preselected: transferStudent)
+    }
+}
+
+/// The office's roster of one group on the data view (046): current, joining later and left, on a chosen day.
+private struct GroupRosterList: View {
+    let model: GroupsModel
+    let list: MbDataList<Sched.RosterRow>
+    let groupId: String
+    let title: String
+    let monthNames: String?
+    let noteService: BehaviourService?
+    let onClose: () -> Void
+    let onOpenStudent: (String) -> Void
+    let onTransfer: (String) -> Void
+
+    @State private var ending: Sched.RosterRow?
+    @State private var endOn: LocalDate?
+    @State private var reason = ""
+    @State private var composing: BehaviourComposeModel?
+    @State private var toasts = MbToastState()
+    @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
+
+    private var current: Bool { (list.state.view ?? "current") == "current" }
+
+    var body: some View {
+        PageFormatReader(monthNames: monthNames) { format in
+            VStack(spacing: 0) {
+                MbTopBar(title: title, onBack: onClose)
+                FailureBanner(failure: model.failure) { model.clearProblem() }.padding(.horizontal, Tokens.Space.s4)
+                MbDataListView(
+                    list: list, rows: list.page.items.map { row($0, format) }, emptyText: l10n.t("sched-empty-roster"),
+                    views: list.page.views.map { MbViewTab(key: $0.key, label: l10n.t("groups-roster-view-\($0.key)"), count: $0.count) },
+                    searchLabel: l10n.t("groups-roster-search"),
+                    filters: [MbDataFilter(name: "on", label: l10n.t("groups-roster-on"), date: true)],
+                    onOpen: { picked in if let entry = entry(picked.id) { onOpenStudent(entry.studentId) } },
+                    bulk: bulk,
+                    onFailure: { if let failure = $0 as? APIError { model.failure = failure } },
+                    title: title,
+                    document: { [model, groupId] state throws(APIError) in try await model.rosterDocument(groupId: groupId, state) }
                 )
             }
+            .background(theme.colors.bg)
+            .mbBottomSheet(
+                isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), title: l10n.t("groups-membership-end")
+            ) {
+                if let ending {
+                    VStack(spacing: Tokens.Space.s2) {
+                        Text(verbatim: ending.name).mbText(theme.type.body).frame(maxWidth: .infinity, alignment: .leading)
+                        SchedDateField(label: l10n.t("groups-end-from"), value: $endOn, format: format, optional: true)
+                        MbTextField(label: l10n.t("groups-membership-reason"), text: $reason, required: true)
+                        MbButton(l10n.t("groups-membership-end"), variant: .danger, size: .wide) {
+                            Task {
+                                guard let id = ending.enrolmentId, let day = endOn else { return }
+                                if await model.endMembership(groupId: groupId, enrolmentId: id, on: SchedDates.iso(day), reason: reason) {
+                                    self.ending = nil
+                                    await list.load()
+                                }
+                            }
+                        }
+                        .disabled(endOn == nil || reason.trimmingCharacters(in: .whitespacesAndNewlines).count < 3)
+                    }
+                }
+            }
+            .mbBottomSheet(
+                isPresented: Binding(get: { composing != nil }, set: { if !$0 { composing = nil } }),
+                title: l10n.t("behaviour-compose-title")
+            ) {
+                if let composing {
+                    ComposeSheet(model: composing) { outcome in
+                        self.composing = nil
+                        if outcome == .sent {
+                            list.state.ids = []
+                            list.state.all = false
+                            list.state.selecting = false
+                            toasts.show(l10n.t("behaviour-compose-sent"))
+                        }
+                    }
+                }
+            }
+            .overlay(alignment: .bottom) { MbToastHost(state: toasts).padding(.bottom, Tokens.Space.s6) }
         }
-        .padding(.horizontal, -Tokens.Space.s4)
+    }
+
+    /// Current rows are one per pupil; a pupil may have left twice, so the others go by membership.
+    private func rowId(_ entry: Sched.RosterRow) -> String { current ? entry.studentId : entry.enrolmentId ?? entry.studentId }
+
+    private func entry(_ id: String) -> Sched.RosterRow? { list.page.items.first { rowId($0) == id } }
+
+    private var bulk: [MbDataAction] {
+        guard let noteService else { return [] }
+        return [MbDataAction(label: l10n.t("behaviour-note-button"), icon: "pencil") {
+            let ids = list.page.items.filter { list.state.all || list.state.ids.contains(rowId($0)) }.map(\.studentId)
+            composing = BehaviourComposeModel.live(noteService, studentIds: ids, groupId: groupId)
+        }]
+    }
+
+    private func row(_ entry: Sched.RosterRow, _ format: PageFormat) -> MbDataRow {
+        let period = entry.startsOn.map { from in
+            entry.endsOn.map { format.t("staff-dates-range", format.date(from), format.date($0)) }
+                ?? format.t("staff-dates-open", format.date(from))
+        }
+        let second = [
+            period, entry.transferred ? l10n.t("groups-membership-transferred") : nil, entry.endedReason, entry.overrideReason,
+        ].compactMap { $0 }.joined(separator: " · ")
+        var menu: [MbDataAction] = []
+        if entry.enrolmentId != nil, current || entry.endsOn == nil {
+            menu = [
+                MbDataAction(label: l10n.t("groups-transfer"), icon: "arrow-right") { onTransfer(entry.studentId) },
+                MbDataAction(label: l10n.t("groups-membership-end"), icon: "circle-minus", danger: true) {
+                    (endOn, reason, ending) = (nil, "", entry)
+                },
+            ]
+        }
+        return MbDataRow(id: rowId(entry), title: entry.name, second: second.trimmingCharacters(in: .whitespaces), menu: menu)
     }
 }
 
@@ -355,6 +497,8 @@ private struct TransferSection: View {
     let groupId: String
     let format: PageFormat
     @Binding var overrideReason: String
+    /// The pupil whose roster row asked for the transfer.
+    var preselected: String?
 
     @State private var studentId: String?
     @State private var targetId: String?
@@ -372,6 +516,7 @@ private struct TransferSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             MbSectionHeader(text: l10n.t("groups-transfer-title")).padding(.horizontal, -Tokens.Space.s4)
+                .onChange(of: preselected, initial: true) { if let preselected { studentId = preselected } }
             if !otherGroups.isEmpty && !eligible.isEmpty {
                 MbSelect(
                     label: l10n.t("groups-student-field"),

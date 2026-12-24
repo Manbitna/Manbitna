@@ -5,6 +5,7 @@
 // database; the invitation links are read from the dev mailer. The director signs in through the shared
 // sign-in cache (auth/support.ts), never on its own. Fictional data only.
 import { test, expect, type Page } from '@playwright/test';
+import { confirmRow, rowAction } from '../rows';
 import { withLock, portOf } from '../locks';
 import { DIRECTOR, inviteAndAccept, needsDatabase, sessionCookies } from '../auth/support';
 
@@ -37,7 +38,7 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
 
   // Before any grant: both areas are refused, and the refusal shows nothing of the area.
   expect((await person.page.goto(tuition))?.status()).toBe(403);
-  await expect(person.page.getByTestId('tuition-figures')).toHaveCount(0);
+  await expect(person.page.getByTestId('data-view')).toHaveCount(0);
 
   await page.context().addCookies(director);
   // A reason is required: the form answers with its Arabic message and grants nothing.
@@ -53,13 +54,14 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
   // Tuition without salary visibility: tuition opens, teacher pay stays refused.
   await grant(page, person.name, 'tuition', REASON);
   await expect(page.locator('.banner')).toContainText('مُنحت الصلاحية');
-  const row = page.locator('li.person[data-grant]', { hasText: person.name });
+  const row = page.getByTestId('grant').filter({ hasText: person.name });
   await expect(row).toContainText('التعامل مع الرسوم الدراسية');
-  await expect(row).toContainText(REASON);
-  await expect(row.locator('.chip')).toContainText('سارية');
+  await expect(row).toHaveAttribute('data-state', 'present');
+  await rowAction(row, 'التفاصيل');
+  await expect(page.locator('dialog[open]')).toContainText(REASON);
 
   expect((await person.page.goto(tuition))?.status()).toBe(200);
-  await expect(person.page.getByTestId('tuition-figures')).toBeVisible();
+  await expect(person.page.getByTestId('data-view')).toBeVisible();
   expect((await person.page.goto(pay))?.status()).toBe(403);
   await expect(person.page.getByRole('heading', { name: 'تعذّر فتح هذه الصفحة' })).toBeVisible();
   await person.page.goto('/s/sidr/administrator/');
@@ -69,14 +71,9 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
 
   // Revoking needs a reason (the confirm button waits for it) and closes the area at the next request.
   await page.goto('/s/sidr/director/admin/grants');
-  const active = page.locator('li.person[data-grant][data-state="present"]', { hasText: person.name });
-  await active.getByRole('button', { name: 'إبطال الصلاحية' }).click();
-  const dialog = active.locator('dialog');
-  await expect(dialog.locator('[data-confirm]')).toBeDisabled();
-  await dialog.locator('textarea[name="reason"]').fill('انتهت مهمة الرسوم');
-  await dialog.locator('[data-confirm]').click();
+  await confirmRow(row.and(page.locator('[data-state="present"]')), 'إبطال الصلاحية', 'انتهت مهمة الرسوم');
   await expect(page.locator('.banner')).toContainText('أُبطلت الصلاحية');
-  await expect(page.locator('li.person[data-grant]', { hasText: person.name }).locator('.chip')).toContainText('مُبطلة');
+  await expect(row).toHaveAttribute('data-state', 'absent');
   expect((await person.page.goto(tuition))?.status()).toBe(403);
 
   // Both events are in the audit trail with their reasons.
@@ -118,11 +115,8 @@ test('V12: a director never sees pay by default, and salary visibility is a sepa
       await expect(page.locator('[data-area="pay"]')).toContainText('متابعة أجور المعلّمين غير متاحة في هذا الإصدار');
     } finally {
       await page.goto('/s/nour/director/admin/grants');
-      const row = page.locator('li.person[data-grant][data-state="present"]', { hasText: 'الاطّلاع على الرواتب' });
-      await row.getByRole('button', { name: 'إبطال الصلاحية' }).click();
-      const dialog = row.locator('dialog');
-      await dialog.locator('textarea[name="reason"]').fill('انتهى إعداد الشهر');
-      await dialog.locator('[data-confirm]').click();
+      const row = page.locator('[data-testid="grant"][data-state="present"]', { hasText: 'الاطّلاع على الرواتب' });
+      await confirmRow(row, 'إبطال الصلاحية', 'انتهى إعداد الشهر');
       await expect(page.locator('.banner')).toContainText('أُبطلت الصلاحية');
     }
     expect((await page.goto('/s/nour/director/finance/pay'))?.status()).toBe(403);

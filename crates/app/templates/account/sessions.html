@@ -9,7 +9,9 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/install.html" as install %}
-{% block head %}<script src="/js/ui.js" defer></script>{% if layout.school_install() && install_school.is_some() %}{{ install::script() }}{% endif %}{% endblock %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/data-view.html" as dv %}
+{% block head %}<script src="/js/ui.js" defer></script><script src="/js/data-view.js" defer></script>{% if layout.school_install() && install_school.is_some() %}{{ install::script() }}{% endif %}{% endblock %}
 {% block content %}
 <div class="page page-reading stack" data-page="account">
   {{ nav::page_header(title, no_actions, back_href, back_label) }}
@@ -42,25 +44,14 @@
   </section>
   {% endif %}
 
-  <section class="stack" aria-labelledby="sessions-h">
-    <h2 class="t-heading" id="sessions-h">{{ sessions_title }}</h2>
+  <section class="stack">
     <p class="t-body" data-testid="sessions-count">{{ sessions_count }}</p>
-    <ul class="stack" data-testid="sessions">
-      {% for s in sessions %}
-      <li class="t-body"{% if s.current %} data-current="true"{% endif %}>
-        <bdi class="t-body-strong">{{ s.label }}</bdi>
-        {% if s.current %}{{ content::status("present", current_label) }}{% endif %}
-        <span class="t-small">{{ last_seen_label }}: <bdi class="ltr">{{ s.last_seen }}</bdi></span>
-      </li>
-      {% endfor %}
-    </ul>
     {{ fb::dialog_open("sign-out-all", sign_out_all_label, "secondary") }}
     {{ fb::dialog("sign-out-all", sign_out_all_title, sign_out_all_body, sign_out_all_label, cancel_label, sign_out_all_action, false, "", "", true) }}
   </section>
 
-  {% if !mcp_director_memberships.is_empty() || !mcp_tokens.is_empty() %}
-  <section class="stack" aria-labelledby="mcp-h" data-testid="mcp-tokens-section">
-    <h2 class="t-heading" id="mcp-h">{{ mcp_title }}</h2>
+  {% if has_mcp %}
+  <section class="stack" data-testid="mcp-tokens-section">
     <p class="t-small">{{ mcp_help }}</p>
     {% if let Some(tok) = created_mcp_token %}
     <div class="banner banner-success stack" role="status" data-testid="mcp-token-created">
@@ -69,42 +60,21 @@
     </div>
     {% endif %}
     {% if !mcp_director_memberships.is_empty() %}
-    <form method="post" action="/account/mcp-tokens" class="stack" novalidate>
-      <div class="field">
-        <label class="field-label" for="mcp-membership">{{ mcp_school_label }}</label>
-        <select class="input" id="mcp-membership" name="membership_id">
-          {% for m in mcp_director_memberships %}
-          <option value="{{ m.id }}">{{ m.label }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label class="field-label" for="mcp-label">{{ mcp_label_label }}</label>
-        <input class="input" id="mcp-label" name="label" type="text" maxlength="80" placeholder="{{ mcp_label_placeholder }}" required>
-      </div>
-      <div class="field">
-        <label class="field-label" for="mcp-days">{{ mcp_expiry_label }}</label>
-        <input class="input ltr" id="mcp-days" name="expires_in_days" type="number" min="1" max="365" value="90" required>
-      </div>
-      {% call actions::button(mcp_create_label, "secondary", "submit") %}{% endcall %}
-    </form>
-    {% endif %}
-    {% if mcp_tokens.is_empty() %}
-    <p class="t-small">{{ mcp_empty_label }}</p>
-    {% else %}
-    <ul class="stack" data-testid="mcp-tokens">
-      {% for t in mcp_tokens %}
-      <li class="t-body">
-        <bdi class="t-body-strong">{{ t.label }}</bdi>
-        <span class="t-small">· {{ t.school_name }} · {{ mcp_expires_label }}: <bdi class="ltr">{{ t.expires_at }}</bdi> · {{ last_seen_label }}: <bdi class="ltr">{{ t.last_seen }}</bdi></span>
-        <form method="post" action="{{ t.revoke_action }}" class="inline">
-          {% call actions::button(mcp_revoke_label, "ghost", "submit") %}{% endcall %}
-        </form>
-      </li>
-      {% endfor %}
-    </ul>
+    <p><a class="btn" data-variant="secondary" href="#new-token" data-sheet-open aria-haspopup="dialog" data-testid="new-token"><svg class="icon icon-md" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ mcp_create_label }}</span></a></p>
     {% endif %}
   </section>
   {% endif %}
 </div>
+<div class="page stack" data-testid="account-lists">{{ dv::data_view(list) }}</div>
+
+{% if !mcp_director_memberships.is_empty() %}
+{% call fb::sheet("new-token", mcp_create_label, close_label, "action", false, "/account") %}
+<form method="post" action="/account/mcp-tokens" class="stack form-body" novalidate>
+  {% call inputs::select("membership_id", mcp_school_label, mcp_director_memberships, "", "", "", true) %}{% endcall %}
+  {% call inputs::field("label", mcp_label_label, "text", "", mcp_label_placeholder, "", true) %}{% endcall %}
+  {% call inputs::field("expires_in_days", mcp_expiry_label, "number", "90", "", "", true) %}{% endcall %}
+  <div class="sheet-actions">{% call actions::button(mcp_create_label, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="/account" data-sheet-close>{{ cancel_label }}</a></div>
+</form>
+{% endcall %}
+{% endif %}
 {% endblock %}

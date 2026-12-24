@@ -44,6 +44,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{M}/students/{{studentId}}/behaviour-notes"), get(timeline))
         .route(&format!("{M}/behaviour-notes/preview"), post(preview))
         .route(&format!("{M}/behaviour-notes"), get(list).post(send_notes))
+        .route(&format!("{M}/behaviour-notes/print"), post(print_notes))
         .route(&format!("{M}/behaviour-notes/export"), get(export))
         .route(&format!("{M}/behaviour-notes/{{noteId}}"), get(note))
         .route(&format!("{M}/behaviour-notes/{{noteId}}/corrections"), post(correct))
@@ -474,6 +475,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<
         group: query_id(&auth, &q, "groupId")?,
         author: query_id(&auth, &q, "authorId")?,
         student: None,
+        limit: None,
         before: match q.get("cursor") {
             None => None,
             Some(c) => Some(cursor_of(c).ok_or_else(|| fail(&auth, auth.translator, ProblemCode::ValidationFailed))?),
@@ -858,4 +860,9 @@ async fn family_note(
         out["directionWord"] = json!(word);
     }
     Ok(ok(&out))
+}
+
+async fn print_notes(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::behaviour::print_notes(auth, &db, &services, &form).await
 }

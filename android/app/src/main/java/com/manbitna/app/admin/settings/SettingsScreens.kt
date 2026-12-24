@@ -1,5 +1,15 @@
 package com.manbitna.app.admin.settings
 
+import com.manbitna.app.followup.LocalRows
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.ui.components.MbDataViewState
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataPhase
+import com.manbitna.app.ui.components.MbStatusKind
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.home.LoadEffect
@@ -14,14 +24,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -33,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -413,12 +419,14 @@ private fun SettingsOutcome(state: SettingsUiState, ignoreFields: Set<String>) {
 
 /** Campuses management screen (feature 001 T058; FR-002). */
 @Composable
-fun CampusesScreen(
+internal fun CampusesScreen(
     viewModel: SettingsViewModel,
+    source: QueueSource,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
     var newName by rememberSaveable { mutableStateOf("") }
+    var list by rememberSaveable { mutableStateOf(MbDataViewState()) }
     var archiveId by rememberSaveable { mutableStateOf<String?>(null) }
     var archiveReason by rememberSaveable(archiveId) { mutableStateOf("") }
 
@@ -440,64 +448,42 @@ fun CampusesScreen(
 
     LoadEffect("campuses", viewModel) { viewModel.load() }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(MbTokens.Space.s4),
-        verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3),
-    ) {
-        item(key = "add-campus") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    label = { Text(stringResource(R.string.campus_name_label)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                Button(
-                    onClick = {
-                        viewModel.addCampus(newName)
-                        newName = ""
-                    },
-                    enabled = newName.isNotBlank() && !state.loading,
-                ) {
-                    Text(stringResource(R.string.action_add))
-                }
-            }
-        }
-        if (state.errorTitle != null || state.failure != null) {
-            item(key = "error") {
-                val why = state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) }.orEmpty()
-                Text(why, color = MaterialTheme.colorScheme.error)
-            }
-        }
-        if (state.campuses.isEmpty() && !state.loading) {
-            item(key = "empty") { Text(stringResource(R.string.campuses_empty)) }
-        }
-        items(state.campuses, key = { it.campusId }) { campus ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(MbTokens.Space.s4),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(campus.name, style = MaterialTheme.typography.titleMedium)
-                        if (campus.archivedAt != null) {
-                            Text(
-                                stringResource(R.string.campus_archived_badge),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (campus.archivedAt == null) {
-                        TextButton(onClick = { archiveId = campus.campusId }) {
-                            Text(stringResource(R.string.action_archive))
-                        }
+    val archive = stringResource(R.string.action_archive)
+    LocalRows(
+        source, "/admin/campuses/print", stringResource(R.string.campuses_title), stringResource(R.string.campuses_empty),
+        rows = state.campuses.map { campus ->
+            MbDataRow(
+                campus.campusId, campus.name,
+                chip = if (campus.archivedAt == null) null else MbDataChip(MbStatusKind.Neutral, stringResource(R.string.campus_archived_badge)),
+                menu = if (campus.archivedAt == null) listOf(MbDataAction(archive, R.drawable.ic_inbox, danger = true) { archiveId = campus.campusId }) else emptyList(),
+            )
+        },
+        modifier = modifier,
+        phase = if (state.loading && state.campuses.isEmpty()) MbDataPhase.Loading else MbDataPhase.Ready,
+        state = list,
+        onState = { list = it },
+        header = {
+            Column(Modifier.padding(vertical = MbTokens.Space.s3), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        label = { Text(stringResource(R.string.campus_name_label)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = {
+                            viewModel.addCampus(newName)
+                            newName = ""
+                        },
+                        enabled = newName.isNotBlank() && !state.loading,
+                    ) {
+                        Text(stringResource(R.string.action_add))
                     }
                 }
+                (state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) })?.let { MbBanner(MbBannerKind.Error, it) }
             }
-        }
-    }
+        },
+    )
 }

@@ -301,38 +301,6 @@
   margin: 0;
 }
 
-/* Range chips of the late registers: today, this week, a chosen period. */
-.office-range {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mb-space-2);
-}
-
-.office-range a[aria-current="true"] {
-  background-color: var(--mb-main-tint);
-  color: var(--mb-main-text);
-  border-color: var(--mb-main);
-  font-weight: 600;
-}
-
-.office-range-custom {
-  flex: 1 1 100%;
-}
-
-/* The review dialog of a reminder: who gets it and what it says. */
-.office-review dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.office-review blockquote {
-  margin: 0;
-  padding: var(--mb-space-3) var(--mb-space-4);
-  border-inline-start: 4px solid var(--mb-main);
-  background-color: var(--mb-bg);
-  border-radius: var(--mb-radius-control);
-}
 
 /* The search form is one wrapping row: from, to, the text field, the button (the mockup's `.filters`). */
 .of-page .date-fields {
@@ -349,11 +317,6 @@
   flex: 2 1 14rem;
 }
 
-.of-filter-help {
-  flex: 1 1 100%;
-  margin: 0;
-  color: var(--mb-fg2);
-}
 
 /* The base field caps its width; in this row the two dates share the line and fill it. */
 .of-page .date-fields > .field {
@@ -427,10 +390,7 @@
 .of-message{white-space:pre-wrap;margin:0;padding:var(--mb-space-3);background:var(--mb-main-tint);border-radius:var(--mb-radius-control)}
 .of-group-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(16rem,22rem);gap:var(--office-gap);align-items:start}
 @media (max-width:60rem){.of-group-page{grid-template-columns:minmax(0,1fr)}}
-.of-filter{display:flex;flex-wrap:wrap;align-items:end;gap:var(--mb-space-3);padding:0 var(--mb-space-4) var(--mb-space-4)}
-.of-filter .search{flex:1 1 14rem}
 .of-link-row{display:flex;align-items:center;gap:var(--mb-space-3);text-decoration:none;color:inherit}
-.of-year-head h3 .t-small{margin-inline-start:var(--mb-space-2);color:var(--mb-fg2)}
 .of-week{inline-size:100%;border-collapse:collapse}
 .of-week th,.of-week td{padding:4px;text-align:center;border-block-start:var(--mb-hair) solid var(--mb-line)}
 .of-lesson+.of-lesson{margin-block-start:4px}

@@ -1,5 +1,8 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -157,6 +160,7 @@ fun MbButton(
 enum class MbIconButtonVariant {
     Plain,
     OnMain,
+    Danger,
 }
 
 /** #2 Icon button · زر أيقونة. 48 dp square target; mandatory Arabic contentDescription. */
@@ -179,6 +183,7 @@ fun MbIconButton(
     val tint = when {
         !enabled -> colors.stone
         variant == MbIconButtonVariant.OnMain -> colors.onMain
+        variant == MbIconButtonVariant.Danger -> colors.absent
         else -> colors.fg
     }
     val bg = if (pressed && enabled) colors.surface else Color.Transparent
@@ -212,7 +217,11 @@ fun MbIconButton(
                     .align(Alignment.TopEnd)
                     .padding(top = 4.dp, end = 4.dp),
             ) {
-                MbBadge(count = badgeCount)
+                // The icon does not grow with the text, so neither does the badge: grown, it covers the icon.
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1f))) {
+                    MbBadge(count = badgeCount)
+                }
             }
         } else if (showBadgeDot) {
             Box(

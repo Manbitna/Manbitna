@@ -1,6 +1,12 @@
 package com.manbitna.app.attendance
 
-import com.manbitna.app.ui.components.MbNoStretch
+import com.manbitna.app.followup.LocalRows
+import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.ui.components.MbDataViewState
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataPhase
+import com.manbitna.app.ui.components.MbViewTab
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
@@ -73,14 +79,12 @@ import com.manbitna.app.ui.components.MbAttendanceWords
 import com.manbitna.app.ui.components.MbBandButton
 import com.manbitna.app.ui.components.MbBandChip
 import com.manbitna.app.ui.components.MbSkeleton
-import com.manbitna.app.ui.components.MbBandMeta
 import com.manbitna.app.ui.components.MbBandTitle
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonSize
 import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldMessage
 import com.manbitna.app.ui.components.MbHeaderBand
 import com.manbitna.app.ui.components.MbOption
@@ -114,8 +118,9 @@ private val PROGRESS_OVERLAP = 34.dp
 
 /** Teacher "My registers" tab (feature 004 US3 T109; restyled for 012 T034/T049). */
 @Composable
-fun MyRegistersScreen(
+internal fun MyRegistersScreen(
     vm: RegisterViewModel,
+    source: QueueSource,
     from: String,
     to: String,
     onOpenRegister: (String) -> Unit,
@@ -125,39 +130,43 @@ fun MyRegistersScreen(
     var attempt by rememberKept("my-registers-attempt") { mutableStateOf(0) }
     var loaded by rememberKept("my-registers", vm, from, to) { mutableStateOf<Boolean?>(null) }
     LoadEffect("my-registers", vm, from, to, attempt, failed = { loaded == false }) { loaded = vm.loadMine(from, to) }
-    // What still needs the teacher comes first; the sent ones follow (022 FR-011). The sort is stable: dates keep their order.
-    val registers = remember(vm.myRegisters) { vm.myRegisters.sortedBy { it.status == "submitted" } }
-    val colors = LocalMbColors.current
-    val space = LocalMbSpacing.current
+    var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
     val language = uiLanguage()
     val digits = LocalMbDigits.current
-    MbNoStretch { LazyColumn(modifier.fillMaxSize().background(colors.bg)) {
-        item(key = "band") {
-            MbHeaderBand { MbBandTitle(stringResource(R.string.register_my_title), Modifier.padding(top = space.s4)) }
-        }
-        when (loaded) {
-            null -> item { MbSkeleton(rows = 3, modifier = Modifier.padding(space.s4)) }
-            false -> item {
-                MbEmptyState(
-                    text = vm.problem?.let { problemText(it) } ?: stringResource(R.string.android_school_work_unavailable),
-                    actionLabel = stringResource(R.string.sync_retry),
-                    onAction = { attempt++ },
-                )
-            }
-            true -> if (registers.isEmpty()) {
-                item { MbEmptyState(text = stringResource(R.string.register_empty)) }
-            } else {
-                items(registers, key = { it.session.id }) { item ->
-                    val date = runCatching { LocalDate.parse(item.session.sessionDate) }.getOrNull()
-                    RegisterDueCard(
-                        item, { onOpenRegister(item.session.id) }, Modifier.padding(start = space.s4, end = space.s4, top = space.s3),
-                        dateLabel = date?.let { formatDayDate(it, language, monthNames, digits) }
-                            ?: stringResource(R.string.android_register_date_unavailable),
-                    )
-                }
-            }
-        }
-    } }
+    // The local model, so the list also works offline (004): the views and rows are drawn from it, as on the web.
+    val (sent, todo) = vm.myRegisters.partition { it.status == "submitted" }
+    val title = stringResource(R.string.register_my_title)
+    LocalRows(
+        source, "/registers/mine/print", title, stringResource(R.string.register_empty),
+        rows = (if (state.view == "sent") sent else todo).map { item ->
+            val day = runCatching { LocalDate.parse(item.session.sessionDate) }.getOrNull()
+            MbDataRow(
+                id = item.session.id,
+                title = item.session.group.label,
+                second = listOfNotNull(
+                    isolate(digits.format("${item.session.startTime}–${item.session.endTime}")),
+                    stringResource(R.string.cover_badge).takeIf { item.cover },
+                ).joinToString(" · "),
+                chip = MbDataChip(registerStatusKind(item.status), registerStatusLabel(item.status)),
+                day = day?.let { formatDayDate(it, language, monthNames, digits) } ?: stringResource(R.string.android_register_date_unavailable),
+            )
+        },
+        modifier = modifier,
+        phase = when (loaded) {
+            null -> MbDataPhase.Loading
+            false -> MbDataPhase.Failed
+            true -> MbDataPhase.Ready
+        },
+        onRetry = { attempt++ },
+        views = listOf(
+            MbViewTab("todo", stringResource(R.string.register_view_todo), todo.size),
+            MbViewTab("sent", stringResource(R.string.register_view_sent), sent.size),
+        ),
+        state = state,
+        onState = { state = it },
+        header = { MbHeaderBand { MbBandTitle(title, Modifier.padding(top = LocalMbSpacing.current.s4)) } },
+        onOpen = onOpenRegister,
+    )
 }
 
 /** One register waiting for the teacher: group, time, state chip; opens the register. */
@@ -237,6 +246,9 @@ fun RegisterScreen(
     behaviour: BehaviourNotesApi? = null,
     /** 044: the pupil Spotlight opened this register for, shown with "absent" suggested; nothing is recorded on open (FR-014). */
     highlight: String? = null,
+    /** 046: the office's print of the register; set for the office, which reads a sent register as a list. */
+    officePrint: (suspend (org.json.JSONObject) -> ByteArray)? = null,
+    onHistory: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val digits = LocalMbDigits.current
@@ -307,6 +319,24 @@ fun RegisterScreen(
                 room = reg.session.room?.name,
                 late = if (late.late) lateContext(reg.session.endTime, late.noAlert) else null,
             ),
+        )
+        return
+    }
+
+    if (officePrint != null && !reg.can.write) {
+        val banners = registerBanners(vm, reg, names, onRetry = { scope.launch { vm.retrySend() } }, onDiscard = { scope.launch { vm.discardUnsent() } })
+        RegisterOfficeList(
+            reg = reg,
+            title = listOfNotNull(reg.session.group.label, date?.let { formatDayDate(it, language, monthNames, digits) }).joinToString(" · "),
+            onBack = onBack,
+            print = officePrint,
+            modifier = modifier,
+            onCorrect = onCorrectPupil.takeIf { reg.can.correct },
+            onOpenStudent = onOpenStudent,
+            onHistory = onHistory,
+            banner = if (banners.isEmpty()) null else ({
+                banners.forEach { MbBanner(kind = it.kind, text = it.text, actionLabel = it.actionLabel, onAction = it.onAction) }
+            }),
         )
         return
     }

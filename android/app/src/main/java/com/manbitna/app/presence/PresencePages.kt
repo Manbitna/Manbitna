@@ -18,6 +18,8 @@ import java.time.ZoneId
 internal fun PresenceDestination(
     route: SchoolRoute,
     api: PresenceApi,
+    /** The data view calls of the group request's list (046). */
+    queue: com.manbitna.app.followup.QueueSource,
     office: Boolean,
     zone: ZoneId,
     open: (SchoolRoute) -> Unit,
@@ -33,7 +35,7 @@ internal fun PresenceDestination(
         }
         SchoolPage.PresenceGroup -> {
             val vm = rememberScreenDraft("presence-group") { GroupTrackingViewModel(api, route.requiredId) }
-            GroupTrackingScreen(vm, { open(SchoolRoute(SchoolPage.PresenceRequest, it)) }, modifier)
+            GroupTrackingScreen(vm, api, queue, { open(SchoolRoute(SchoolPage.PresenceRequest, it)) }, modifier)
         }
         SchoolPage.PresenceCompose -> {
             val vm = rememberScreenDraft("presence-compose") { OfficeComposeViewModel(api, route.requiredId, guardianId = route.relatedId) }

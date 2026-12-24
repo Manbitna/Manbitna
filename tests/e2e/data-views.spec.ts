@@ -1,0 +1,197 @@
+// The one data view (046 FR-010, FR-011, FR-029), on Students, the reference list: what each part of a
+// row does, the keyboard, a browser without JavaScript, three widths with axe, and WebKit for the
+// link stretched over a table row. It only reads the fixtures.
+import AxeBuilder from '@axe-core/playwright';
+import { test, expect, webkit, type Cookie, type Page } from '@playwright/test';
+import { needsDatabase, sessionCookies, DIRECTOR } from './auth/support';
+
+needsDatabase(test.skip);
+
+const LIST = '/s/sidr/director/students';
+const RECORD = /\/students\/[0-9a-f-]{36}$/;
+
+let director: Cookie[] = [];
+
+test.beforeAll(async ({ browser, baseURL }) => {
+  director = await sessionCookies(browser, baseURL!, DIRECTOR);
+});
+
+const rows = (page: Page) => page.locator('#dv-students [data-testid="row"]');
+
+async function open(page: Page, path = LIST) {
+  await page.context().addCookies(director);
+  await page.goto(path);
+  await expect(rows(page).first()).toBeVisible();
+}
+
+test.describe('desktop', () => {
+  test.skip(({ isMobile }) => isMobile, 'the mouse areas of the wide layout');
+
+  test('each part of a row does one thing', async ({ page }) => {
+    // The content security policy refuses inline styles, so a `style` attribute would be silently lost.
+    const refused: string[] = [];
+    page.on('console', (m) => m.type() === 'error' && refused.push(m.text()));
+    await open(page);
+    expect(refused).toEqual([]);
+    const row = rows(page).first();
+    // The select column ticks and does not navigate; the selection bar takes the bar's place.
+    await row.locator('td.dv-ckc').click({ position: { x: 6, y: 6 } });
+    await expect(row.locator('input[name="id"]')).toBeChecked();
+    await expect(page.locator('.dv-bulk')).toBeVisible();
+    await expect(page.locator('.dv-bulk b')).toContainText('1');
+    await expect(page).toHaveURL(new RegExp(`${LIST}$`));
+    await page.locator('[data-unselect]').click();
+    await expect(page.locator('.dv-bulk')).toBeHidden();
+
+    // ⋯ opens its menu, and Escape closes it.
+    await row.locator('.dv-more').click();
+    await expect(row.locator('.dv-menu')).toBeVisible();
+    const left = async (part: string) => (await row.locator(part).boundingBox())!.x;
+    await expect.poll(async () => Math.abs((await left('.dv-menu')) - (await left('.dv-more'))), 'the menu opens beside its button').toBeLessThan(2);
+    await page.keyboard.press('Escape');
+    await expect(row.locator('.dv-menu')).toBeHidden();
+
+    // A linked cell opens its own record.
+    const guardian = row.locator('a.dv-cell[href*="/guardians/"]');
+    if (await guardian.count()) {
+      await guardian.first().click();
+      await expect(page).toHaveURL(/\/guardians\//);
+      await page.goBack();
+    }
+
+    // The rest of the row opens the student.
+    const box = (await rows(page).first().boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + 4);
+    await expect(page).toHaveURL(RECORD);
+  });
+
+  test('the keyboard reaches the row, its checkbox and its menu', async ({ page }) => {
+    await open(page);
+    const row = rows(page).first();
+    await row.locator('input[name="id"]').focus();
+    await page.keyboard.press('Space');
+    await expect(row.locator('input[name="id"]')).toBeChecked();
+    await row.locator('.dv-more').focus();
+    await page.keyboard.press('Enter');
+    await expect(row.locator('.dv-menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await row.locator('a.dv-id').focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(RECORD);
+  });
+
+  test('«عرض المزيد» adds the next rows and keeps the selection', async ({ page }) => {
+    await open(page);
+    await rows(page).first().locator('input[name="id"]').check();
+    const before = await rows(page).count();
+    await page.locator('[data-next]').evaluate((a: HTMLElement) => a.click());
+    await expect.poll(() => rows(page).count()).toBeGreaterThan(before);
+    await expect(rows(page).first().locator('input[name="id"]')).toBeChecked();
+  });
+
+  test('the link stretched over a row works in WebKit too', async ({ baseURL }) => {
+    // The project's launch options carry a flag only Chromium knows.
+    const browser = await webkit.launch({ args: [] });
+    const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 900 }, locale: 'ar-DZ' });
+    await context.addCookies(director.map((c) => ({ ...c, secure: false, name: c.name })));
+    const page = await context.newPage();
+    await page.goto(LIST);
+    if (!(await rows(page).count())) {
+      await browser.close();
+      test.skip(true, 'WebKit does not send the Secure session cookie over plain http');
+    }
+    // Every row's link covers its own row and no other.
+    for (const index of [0, 3]) {
+      const row = rows(page).nth(index);
+      const box = (await row.boundingBox())!;
+      const href = await row.locator('a.dv-id').getAttribute('href');
+      const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href'), [box.x + box.width / 2, box.y + 4]);
+      expect(hit).toBe(href);
+    }
+    await browser.close();
+  });
+});
+
+test('without JavaScript: views, search, filters, more rows, ⋯ and printing a selection', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  await context.addCookies(director);
+  const page = await context.newPage();
+  await page.goto(LIST);
+  await page.locator('.dv-view[href*="view=applicant"]').click();
+  await expect(page).toHaveURL(/view=applicant/);
+  await page.locator('.dv-view').first().click();
+
+  const filters = page.locator('.dv-fbtn');
+  if (await filters.isVisible()) await filters.click();
+  await page.locator('select[name="guardian"]').selectOption('unverified');
+  await page.locator('.dv-apply').click();
+  await expect(page).toHaveURL(/guardian=unverified/);
+
+  await page.goto(LIST);
+  const first = await rows(page).first().locator('a.dv-id').textContent();
+  await page.locator('[data-next]').click();
+  await expect(page).toHaveURL(/cursor=/);
+  await expect(rows(page).first().locator('a.dv-id')).not.toHaveText(first!);
+
+  await page.goto(LIST);
+  await rows(page).first().locator('.dv-more').click();
+  await expect(rows(page).first().locator('.dv-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const id = await rows(page).first().locator('input[name="id"]').getAttribute('value');
+  // On a phone the checkboxes show after «تحديد».
+  if (await page.locator('.dv-picker').isVisible()) await page.locator('.dv-picker').click();
+  await rows(page).first().locator('input[name="id"]').check();
+  await expect(page.locator('.dv-bulk')).toBeVisible();
+  const [request] = await Promise.all([
+    context.waitForEvent('request', (r) => r.method() === 'POST' && r.url().endsWith('/students/print')),
+    page.locator('.dv-bulk button[aria-label]:not([data-unselect])').click(),
+  ]);
+  expect(request.postData()).toContain(`id=${id}`);
+  await context.close();
+});
+
+for (const width of [1280, 768, 390]) {
+  test(`at ${width} px: no sideways scroll, one row height, no axe violation`, async ({ page, isMobile }) => {
+    test.skip(isMobile && width !== 390, 'the phone project keeps its own width');
+    if (!isMobile) await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    const heights = await rows(page).evaluateAll((all) => [...new Set(all.map((r) => Math.round(r.getBoundingClientRect().height)))]);
+    expect(heights).toHaveLength(1);
+    const results = await new AxeBuilder({ page }).include('main').analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes[0]?.target})`)).toEqual([]);
+  });
+}
+
+test('letters typed as the results arrive are searched too', async ({ page }) => {
+  await open(page);
+  // `afterSwap` is the moment htmx has replaced the bar and does not listen to the new one yet.
+  await page.evaluate(() => {
+    const type = (text: string) => {
+      const q = document.querySelector<HTMLInputElement>('#dv-q-students')!;
+      q.value = text;
+      q.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    document.addEventListener('htmx:afterSwap', () => type('zzzz'), { once: true });
+    type('aaaa');
+  });
+  await expect(page).toHaveURL(/[?&]q=zzzz/);
+});
+
+test('section tabs stay on one line, with the rest under «المزيد»', async ({ page }) => {
+  await page.context().addCookies(director);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/s/sidr/director/registers/outstanding');
+  const nav = page.locator('nav.tabs');
+  await expect(nav.locator('.tab-more')).toBeVisible();
+  const box = (await nav.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  const tops = await nav.evaluate((n) => [...n.querySelectorAll(':scope > .tab, :scope > .tab-more')].map((t) => Math.round(t.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  await expect(nav.locator(':scope > .tab[aria-current="page"]')).toBeVisible();
+  await nav.locator('.tab-more summary').click();
+  await expect(nav.locator('.tab-more .tab').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});

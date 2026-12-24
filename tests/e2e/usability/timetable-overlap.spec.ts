@@ -21,7 +21,7 @@ const SECOND = 'الثانية ب';
 /** The published timetable's table, on the day asked for. */
 async function openTable(page: Page, day = SUNDAY) {
   await page.goto('/s/sidr/director/office/timetables');
-  await page.locator('[data-testid=tt-current] a').first().click();
+  await page.locator('[data-testid=tt-row][data-state=current] a.dv-id').click();
   await expect(page.locator('table.wg')).toBeVisible();
   await page.goto(`${new URL(page.url()).pathname}?day=${day}`);
 }

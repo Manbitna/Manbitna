@@ -8,7 +8,7 @@ fn repo_root() -> PathBuf {
 #[test]
 fn repository_has_full_web_and_android_component_parity() {
     let report = tokens::parity::check_parity(&repo_root()).expect("parity check should load");
-    assert_eq!(report.rows.len(), 41, "expected all 41 contract components");
+    assert_eq!(report.rows.len(), 42, "expected all 42 contract components");
     assert!(
         report.failures().is_empty(),
         "parity gaps found:\n{}",

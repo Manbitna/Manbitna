@@ -25,18 +25,4 @@
     }
     sync(false);
   }
-
-  // Group page: «ملاحظة سلوك للمحدَّدين (N)» counts the ticked pupils (FR-004).
-  for (const form of document.querySelectorAll('[data-bn-select]')) {
-    const button = form.querySelector('[data-bn-select-submit]');
-    const words = button?.querySelector('.btn-label');
-    const update = () => {
-      const n = form.querySelectorAll('input[name="students"]:checked').length;
-      if (words && form.dataset.label) words.textContent = form.dataset.label.replace('{n}', digitsLike(words.textContent, n));
-      if (button) button.disabled = n === 0;
-    };
-    form.addEventListener('change', update);
-    update();
-  }
-
 })();

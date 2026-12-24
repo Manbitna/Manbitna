@@ -41,6 +41,7 @@ struct OfficeTrackingView: View {
                     calling = nil
                     Task { await model.load() }
                 }
+                .mbSheetRoot()
                 .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
                 .presentationDetents([.medium, .large])
             }

@@ -2,6 +2,8 @@
 //! `listMyRegisters`, `getRegister`, `syncRegister`, `correctRegister`, `getRegisterHistory`,
 //! `releaseRegister`, `remindRegisterTeacher`, `listOutstandingRegisters`, `listAwaitingRelease`.
 
+use crate::web::listing::ApiPrint;
+use crate::web::office::attendance::registers as office_register;
 use crate::services::Services;
 use std::collections::HashMap;
 
@@ -38,8 +40,14 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{m}/registers/mine"), get(list_mine))
         .route(&format!("{m}/registers/outstanding"), get(list_outstanding))
+        .route(&format!("{m}/registers/outstanding/print"), post(print_outstanding))
+        .route(&format!("{m}/registers/mine/print"), post(print_mine))
+        .route(&format!("{m}/registers/outstanding/remind"), post(remind_outstanding))
         .route(&format!("{m}/registers/awaiting-release"), get(list_awaiting_release))
+        .route(&format!("{m}/registers/awaiting-release/view"), get(view_awaiting_release))
+        .route(&format!("{m}/registers/awaiting-release/print"), post(print_awaiting_release))
         .route(&format!("{m}/sessions/{{sessionId}}/register"), get(get_one))
+        .route(&format!("{m}/sessions/{{sessionId}}/register/print"), post(print_one))
         .route(&format!("{m}/sessions/{{sessionId}}/register/sync"), post(sync_one))
         .route(&format!("{m}/sessions/{{sessionId}}/register/corrections"), post(correct_one))
         .route(&format!("{m}/sessions/{{sessionId}}/register/history"), get(get_history))
@@ -389,6 +397,10 @@ async fn list_mine(
     }
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
+    // 046: with a `view`, the answer is the web's data view of the list; without one, as before.
+    if query.contains_key("view") {
+        return outstanding_view(&auth, &req, &query, now).await;
+    }
     let from = match query.get("from").filter(|s| !s.is_empty()) {
         Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today,
@@ -413,6 +425,7 @@ async fn get_one(
     auth: Auth,
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     services: Option<Extension<Services>>,
 ) -> Result<Response, Problem> {
@@ -428,7 +441,39 @@ async fn get_one(
     body["can_scan_cards"] = json!(view.can_scan_cards
         && services.as_ref().is_some_and(|s| !s.settings.check_in_secret.is_empty()));
     fill_extra_sessions(&req.tx, tr, &mut body).await.map_err(|e| auth.internal(e))?;
+    narrow(&view.roster, &query, &mut body);
     Ok(reply(StatusCode::OK, &body))
+}
+
+/// The office's list of a sent register (046): `view` and `q` narrow the roster and each view is
+/// counted. Without `view` the answer is unchanged.
+fn narrow(roster: &[RosterEntry], query: &HashMap<String, String>, body: &mut Value) {
+    let Some(view) = query.get("view") else { return };
+    let needle = query.get("q").map_or_else(String::new, |q| arabic::normalise(q));
+    let marked = |e: &RosterEntry, view: &str| view == "all" || e.mark.as_deref() == Some(view);
+    let kept: Vec<Value> =
+        roster.iter().filter(|e| marked(e, view) && (needle.is_empty() || arabic::normalise(&e.name).contains(&needle))).map(roster_entry_json).collect();
+    body["total"] = json!(kept.len());
+    body["roster"] = json!(kept);
+    body["views"] = ["all", "absent", "late"].iter().map(|v| json!({ "key": v, "count": roster.iter().filter(|e| marked(e, v)).count() })).collect();
+}
+
+async fn print_one(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = parse_uuid(&params, "sessionId", &auth)?;
+    let asked: ApiPrint = serde_json::from_slice(&body).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !req.actor.role.is_office() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    office_register::print_register(req, &auth, &services, session_id, now_utc(&config), &asked.form(&[])).await
 }
 
 async fn sync_one(
@@ -545,6 +590,10 @@ async fn list_outstanding(
     }
     let now = now_utc(&config);
     let today = school_today(&req.actor, now);
+    // 046: with a `view`, the answer is the web's data view of the list; without one, as before.
+    if query.contains_key("view") {
+        return outstanding_view(&auth, &req, &query, now).await;
+    }
     let from = match query.get("from").filter(|s| !s.is_empty()) {
         Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
         None => today,
@@ -582,6 +631,59 @@ async fn list_outstanding(
     Ok(reply(StatusCode::OK, &body))
 }
 
+/// The overdue registers of a view, searched, filtered and ordered as on the web, with the counts of
+/// every view and `total`.
+async fn outstanding_view(auth: &Auth, req: &db::context::Request<'_>, query: &HashMap<String, String>, now: DateTime<Utc>) -> Result<Response, Problem> {
+    use crate::web::office::attendance::outstanding as list;
+    let tr = translator_for_actor(&req.actor);
+    let pairs = query.iter().map(|(k, v)| (match k.as_str() { "staff_id" => "teacher", "group_id" => "group", other => other }, v.as_str()));
+    let state = crate::data_view::ListState::parse(list::DEF, pairs);
+    let (items, overdue) = list::load(req, tr, &state, now).await.map_err(|e| auth.internal(e))?;
+    let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
+    let spec = list::spec(tr, &fmt, String::new());
+    let mut body = crate::queue::answer(&state, &spec, &items, query, |id| overdue.iter().find(|o| o.session.id == id).map(outstanding_item_json));
+    fill_extra_sessions(&req.tx, tr, &mut body).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn print_outstanding(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    crate::web::office::attendance::outstanding::print_list(auth, &config, &db, &services, &crate::queue::print_form(&body)).await
+}
+
+async fn remind_outstanding(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let form = crate::queue::print_form(&body);
+    let sent = crate::web::office::attendance::outstanding::remind_chosen(&req, &auth, &config, &form).await?;
+    let Some(sent) = sent else {
+        let mut problem = auth.problem(ProblemCode::ValidationFailed);
+        problem.errors.insert("ids".to_string(), auth.translator.t("dv-nothing-selected"));
+        return Err(problem);
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({ "reminded": sent })))
+}
+
+/// 046: the release queue as a data view (the released apps keep the plain list).
+async fn view_awaiting_release(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    use crate::web::office::attendance::release as list;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !req.actor.role.is_office() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let state = crate::data_view::ListState::parse(list::DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let (items, raw) = list::load(&req, tr).await.map_err(|e| auth.internal(e))?;
+    let mut body = crate::queue::answer(&state, &list::spec(tr, String::new()), &items, &query, |id| raw.iter().find(|i| i.session.id == id).map(awaiting_item_json));
+    fill_extra_sessions(&req.tx, tr, &mut body).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn print_awaiting_release(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    crate::web::office::attendance::release::print_list(auth, &db, &services, &crate::queue::print_form(&body)).await
+}
+
 async fn list_awaiting_release(
     auth: Auth,
     Extension(db): Extension<Db>,
@@ -606,4 +708,9 @@ async fn list_awaiting_release(
     let mut body = Value::Array(items.iter().map(awaiting_item_json).collect());
     fill_extra_sessions(&req.tx, translator_for_actor(&req.actor), &mut body).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
+}
+
+async fn print_mine(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::teacher::attendance::registers::print_registers(auth, &config, &db, &services, &form).await
 }

@@ -4,6 +4,7 @@
 // The operator and the director sign in through the shared sign-in cache (auth/support.ts). The
 // operator's access to Sidr is shared state, so the test holds a lock for the whole run on this port
 // (the desktop and phone projects take turns) and ends with the grant revoked. Fictional data only.
+import { confirmRow } from '../rows';
 import { test, expect } from '@playwright/test';
 import { withLock } from '../locks';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
@@ -59,7 +60,7 @@ test('V14: refused without a grant, allowed and audited under one, refused after
     await page.locator('#operator').selectOption((await option.getAttribute('value'))!);
     await page.getByRole('button', { name: 'منح الوصول' }).click();
     await expect(page.locator('.banner')).toContainText('مُنح الوصول');
-    const row = page.locator('li.person[data-support][data-state="present"]', { hasText: PURPOSE });
+    const row = page.locator('[data-testid="support-grant"][data-state="present"]', { hasText: PURPOSE });
     await expect(row).toContainText('ساري');
 
     // Now the operator opens the records (names and roles, read only), and each request is audited.
@@ -78,7 +79,7 @@ test('V14: refused without a grant, allowed and audited under one, refused after
     expect(await page.locator('[data-testid="audit-rows"] tbody tr').count()).toBeGreaterThanOrEqual(2);
     // The grant page counts the accesses.
     await page.goto('/s/sidr/director/admin/support');
-    await expect(row).toContainText('عدد مرات الوصول');
+    await expect(row).toContainText(/[1-9١-٩]/);
 
     // The other school stays closed whatever the grant says.
     const nour = await ops.goto('/ops/');
@@ -87,11 +88,7 @@ test('V14: refused without a grant, allowed and audited under one, refused after
 
     // The director revokes (a reason is required); the operator is refused at the next request.
     await page.goto('/s/sidr/director/admin/support');
-    await row.getByRole('button', { name: 'إبطال الوصول' }).click();
-    const dialog = row.locator('dialog');
-    await expect(dialog.locator('[data-confirm]')).toBeDisabled();
-    await dialog.locator('textarea[name="reason"]').fill('اكتملت المساعدة');
-    await dialog.locator('[data-confirm]').click();
+    await confirmRow(row, 'إبطال الوصول', 'اكتملت المساعدة');
     await expect(page.locator('.banner')).toContainText('أُبطل الوصول');
     expect((await ops.goto(`/ops/schools/${SIDR_ID}/people`))?.status()).toBe(403);
     await page.goto('/s/sidr/director/admin/audit?action=support_grant.revoked');

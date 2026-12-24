@@ -29,6 +29,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(S, get(list).post(send))
         .route(&format!("{S}/access"), get(access))
+        .route(&format!("{S}/print"), post(print))
         .route(&format!("{S}/participation"), put(participation))
         .route(&format!("{S}/{{suggestionId}}"), get(show))
         .route(&format!("{S}/{{suggestionId}}/events"), post(act))
@@ -103,6 +104,11 @@ async fn find(req: &Request<'_>, auth: &Auth, id: Uuid) -> Result<Suggestion, Pr
 
 async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
+    if q.contains_key("view") {
+        let body = view_answer(&req, &auth, &q).await?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        return Ok(reply(StatusCode::OK, &body));
+    }
     let offset = q.get("cursor").and_then(|c| c.parse::<i64>().ok()).filter(|o| *o > 0).unwrap_or(0);
     let list = match director(&req) {
         true => suggestions::queue(&req.tx, q.get("state").is_some_and(|s| s == "answered"), PAGE + 1, offset).await,
@@ -114,6 +120,26 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<
     let items = items(&req, &auth, &list).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &json!({ "items": items, "nextCursor": next })))
+}
+
+/// The same entries as the data view (046 T020): one page of them, with the count of every view.
+async fn view_answer(req: &Request<'_>, auth: &Auth, q: &HashMap<String, String>) -> Result<Value, Problem> {
+    use crate::web::suggestions as list;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let (rows, all) = list::load(req, tr).await.map_err(|e| auth.internal(e))?;
+    let state = crate::data_view::ListState::parse(list::def(director(req)), q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let spec = list::spec(tr, director(req), String::new());
+    // The ids of the page first, so the events are read once for them alone.
+    let mut answer = crate::queue::answer(&state, &spec, &rows, q, |id| Some(json!(id)));
+    let ids: Vec<Uuid> = answer["items"].as_array().into_iter().flatten().filter_map(|v| v.as_str()?.parse().ok()).collect();
+    let page: Vec<Suggestion> = ids.iter().filter_map(|id| all.iter().find(|s| s.id == *id).cloned()).collect();
+    answer["items"] = json!(items(req, auth, &page).await?);
+    answer["nextCursor"] = answer["next_cursor"].clone();
+    Ok(answer)
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: axum::body::Bytes) -> Result<Response, Problem> {
+    crate::web::suggestions::print_list(auth, &db, &services, &crate::queue::print_form(&body)).await
 }
 
 async fn show(auth: Auth, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>) -> Result<Response, Problem> {

@@ -16,7 +16,7 @@ for (const [role, email, path] of [
     const page = await context.newPage();
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
-    if (role === 'office') await page.locator('[data-testid=tt-current] a').first().click();
+    if (role === 'office') await page.locator('[data-testid=tt-row][data-state=current] a.dv-id').click();
     await expect(page.locator('table.wg')).toBeVisible();
     await expect(page.locator('.wg-head[scope=col]')).toHaveCount(7);
     await expect(page.locator('.wg-head[data-weekday="5"]')).toContainText('عطلة أسبوعية');

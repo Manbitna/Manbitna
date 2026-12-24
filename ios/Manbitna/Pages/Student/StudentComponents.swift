@@ -7,28 +7,16 @@ private struct StudentSheetModifier<Value: Sendable, Sheet: View>: ViewModifier 
     let sheet: (Value) -> Sheet
 
     @State private var shown: Value?
-    @Environment(\.mbTheme) private var theme
-    @Environment(\.l10n) private var l10n
-    @Environment(\.schoolDigits) private var digits
-    @Environment(\.layoutDirection) private var direction
 
     func body(content: Content) -> some View {
         content
             .onChange(of: value != nil, initial: true) { _, present in
                 if present { shown = value }
             }
-            .sheet(isPresented: Binding(get: { value != nil }, set: { if !$0 { value = nil } })) {
-                if let shown {
-                    MbBottomSheetSurface(title: title(shown), hasFooter: false) { sheet(shown) } footer: { EmptyView() }
-                        .presentationDetents([.medium, .fraction(0.9)])
-                        .presentationDragIndicator(.visible)
-                        .presentationBackground(theme.colors.raised)
-                        .presentationCornerRadius(theme.radius.panel)
-                        .environment(\.mbTheme, theme)
-                        .environment(\.l10n, l10n)
-                        .environment(\.schoolDigits, digits)
-                        .environment(\.layoutDirection, direction)
-                }
+            .mbBottomSheet(
+                isPresented: Binding(get: { value != nil }, set: { if !$0 { value = nil } }), title: shown.map(title)
+            ) {
+                if let shown { sheet(shown) }
             }
     }
 }

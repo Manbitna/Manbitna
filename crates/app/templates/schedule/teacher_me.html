@@ -3,9 +3,10 @@
    the facts (#30), the assignments, the weekly availability and, since the record is the teacher's own,
    the phone number. Read only. No colleague's record, no directory, no pay field. #}
 {% import "components/content.html" as content %}
-{% import "components/feedback.html" as fb %}
+{% import "components/data-view.html" as dv %}
 {% import "components/navigation.html" as nav %}
 {% import "components/profile_photo.html" as portrait %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
 {{ portrait::avatar(photo_name, photo) }}
@@ -14,18 +15,7 @@
   <h2 class="t-heading" id="facts-h">{{ title }}</h2>
   {{ content::details(facts) }}
 </section>
-<section class="stack" aria-labelledby="assignments-h" data-testid="staff-assignments">
-  <h2 class="t-heading" id="assignments-h">{{ tr.t("staff-assignments") }}</h2>
-  {% if assignments.is_empty() %}{{ fb::empty(tr.t("sched-empty-assignments"), "", "", "", "users") }}{% endif %}
-  <ul class="sched-rows">
-    {% for a in assignments %}<li class="sched-row"><div class="sched-row-main"><span class="row-primary">{{ a.text }}</span></div></li>{% endfor %}
-  </ul>
-</section>
-<section class="stack" aria-labelledby="availability-h" data-testid="staff-availability">
-  <h2 class="t-heading" id="availability-h">{{ tr.t("staff-availability") }}</h2>
-  {% if window_lines.is_empty() %}<p class="t-body">{{ tr.t("staff-availability-none") }}</p>{% endif %}
-  <ul class="sched-rows">{% for line in window_lines %}<li class="sched-row"><span class="row-primary">{{ line }}</span></li>{% endfor %}</ul>
-</section>
+<div data-testid="staff-lists">{{ dv::data_view(list) }}</div>
 {% if let Some(c) = contact %}
 <section class="stack" aria-labelledby="contact-h" data-testid="staff-phone">
   <h2 class="t-heading" id="contact-h">{{ tr.t("staff-contact") }}</h2>

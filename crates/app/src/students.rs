@@ -819,28 +819,81 @@ pub struct DirectoryPage {
 /// 403. A teacher is restricted to `app.student_ids_in_reach` inside the statement; a hit never
 /// carries a number.
 pub async fn directory(req: &Request<'_>, query: &DirectoryQuery) -> db::Result<Option<DirectoryPage>> {
+    directory_narrowed(req, query, db::search::Narrow::default()).await
+}
+
+/// The views of the students list (046 lists.md), the first one the default. «يحتاج متابعة» is the
+/// office's alone.
+pub fn directory_views(role: Role) -> &'static [&'static str] {
+    if role.is_office() { &["enrolled", "attention", "applicant", "archived"] } else { &["enrolled", "applicant", "archived"] }
+}
+
+/// The statuses a view lists.
+pub fn view_statuses(view: &str) -> Vec<StudentStatus> {
+    match view {
+        "applicant" => vec![StudentStatus::Applicant],
+        "archived" => vec![StudentStatus::Withdrawn, StudentStatus::Graduated],
+        _ => vec![StudentStatus::Enrolled],
+    }
+}
+
+/// The count of one view.
+pub fn view_count(counts: &db::search::StudentCounts, view: &str) -> i64 {
+    match view {
+        "attention" => counts.attention,
+        "applicant" => counts.applicant,
+        "archived" => counts.archived,
+        _ => counts.enrolled,
+    }
+}
+
+/// The students the caller lists: a teacher's reach, or the whole school.
+pub fn directory_scope(actor: &db::context::Actor) -> db::search::Scope {
+    if actor.role == Role::Teacher { db::search::Scope::Reach { membership_id: actor.membership_id } } else { db::search::Scope::School }
+}
+
+/// The search of `query` for this caller, and the narrowing the role allows: what needs doing about
+/// guardians is the office's alone.
+fn search_of<'a>(actor: &db::context::Actor, query: &'a DirectoryQuery, mut narrow: db::search::Narrow<'a>, on: chrono::NaiveDate) -> (db::search::StudentSearch<'a>, db::search::Narrow<'a>) {
+    let office = matches!(actor.role, Role::Director | Role::Administrator);
+    if !office {
+        narrow.guardian = None;
+        narrow.flagged = false;
+    }
+    let search = db::search::StudentSearch {
+        q: &query.q,
+        statuses: &query.statuses,
+        attention: if office { query.attention } else { None },
+        cursor: query.cursor.as_ref(),
+        limit: db::search::page_size(query.limit),
+        today: on,
+        scope: directory_scope(actor),
+        through_guardians: actor.role != Role::FinanceOfficer,
+    };
+    (search, narrow)
+}
+
+/// The view counts and the size of the current result (046 FR-026). `None` as [`directory`].
+pub async fn directory_counts(req: &Request<'_>, query: &DirectoryQuery, narrow: db::search::Narrow<'_>) -> db::Result<Option<db::search::StudentCounts>> {
+    if !may(&req.actor, Action::ListStudents) {
+        return Ok(None);
+    }
+    let on = today(req).await?;
+    let (search, narrow) = search_of(&req.actor, query, narrow, on);
+    Ok(Some(db::search::student_counts(&req.tx, &search, &narrow).await?))
+}
+
+/// [`directory`] with the data view's filters, selection and order.
+pub async fn directory_narrowed(req: &Request<'_>, query: &DirectoryQuery, narrow: db::search::Narrow<'_>) -> db::Result<Option<DirectoryPage>> {
     let actor = &req.actor;
     if !may(actor, Action::ListStudents) {
         return Ok(None);
     }
     let office = matches!(actor.role, Role::Director | Role::Administrator);
     let finance = actor.role == Role::FinanceOfficer;
-    let scope = if actor.role == Role::Teacher { db::search::Scope::Reach { membership_id: actor.membership_id } } else { db::search::Scope::School };
     let on = today(req).await?;
-    let page = db::search::students(
-        &req.tx,
-        &db::search::StudentSearch {
-            q: &query.q,
-            statuses: &query.statuses,
-            attention: if office { query.attention } else { None },
-            cursor: query.cursor.as_ref(),
-            limit: db::search::page_size(query.limit),
-            today: on,
-            scope,
-            through_guardians: !finance,
-        },
-    )
-    .await?;
+    let (search, narrow) = search_of(actor, query, narrow, on);
+    let page = db::search::students_narrowed(&req.tx, &search, &narrow).await?;
     let mut hits = page.items;
     for hit in &mut hits {
         if finance {

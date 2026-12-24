@@ -163,6 +163,7 @@ struct MbButtonLook {
 enum MbIconButtonVariant: Sendable {
     case plain
     case onMain
+    case danger
 }
 
 /// #2 Icon button · زر أيقونة. A 48-point square target; the accessible name is mandatory.
@@ -198,7 +199,7 @@ struct MbIconButton: View {
 
     var body: some View {
         let colors = theme.colors
-        let tint = !isActive ? colors.stone : (variant == .onMain ? colors.onMain : colors.fg)
+        let tint = !isActive ? colors.stone : (variant == .onMain ? colors.onMain : variant == .danger ? colors.absent : colors.fg)
         Button(action: action) { EmptyView() }
             .buttonStyle(MbPressStyle { pressed in
                 ZStack {
@@ -217,7 +218,8 @@ struct MbIconButton: View {
 
     @ViewBuilder private var badge: some View {
         if let badgeCount, badgeCount > 0 {
-            MbBadge(count: badgeCount).padding(.top, 4).padding(.trailing, 4)
+            // The icon does not grow with the text, so neither does the badge: grown, it covers the icon.
+            MbBadge(count: badgeCount).dynamicTypeSize(...DynamicTypeSize.large).padding(.top, 4).padding(.trailing, 4)
         } else if showBadgeDot {
             MbBadge(count: nil).padding(.top, 8).padding(.trailing, 8)
         }

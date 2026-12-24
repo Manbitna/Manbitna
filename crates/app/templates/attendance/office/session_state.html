@@ -17,6 +17,7 @@
   <dl class="of-facts">
     <div><dt>{{ tr.t("records-teacher") }}</dt><dd><bdi>{{ teacher_name }}</bdi></dd></div>
     <div><dt>{{ tr.t("records-room") }}</dt><dd><bdi>{{ room_name }}</bdi></dd></div>
+    {% if !changed.is_empty() %}<div data-testid="session-changed"><dt>{{ tr.t("schedule-chip-changed") }}</dt><dd><bdi>{{ changed }}</bdi></dd></div>{% endif %}
   </dl>
   <p class="of-foot" data-testid="{% if cancelled %}session-cancelled{% else %}session-upcoming{% endif %}">{% if cancelled %}{{ tr.t("session-cancelled-text") }}{% if !cancel_text.is_empty() %} {{ cancel_text }}{% endif %}{% else %}{{ tr.t("session-upcoming-note") }}{% if !scan_note.is_empty() %} {{ scan_note }}{% endif %}{% endif %}</p>
 </section>

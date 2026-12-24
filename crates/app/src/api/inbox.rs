@@ -9,6 +9,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::inbox::{self, AudienceOptions, Draft, Notice, NoticeView, ReceiptEvent};
+use domain::directory_views::opened as has_opened;
 use domain::inbox::{Content, Flags, GroupRecipients, Selection};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -104,10 +105,13 @@ pub fn routes() -> Router<Config> {
             post(review_thread),
         )
         .route("/api/v1/m/{membershipId}/inbox/options", get(options))
+        .route("/api/v1/m/{membershipId}/inbox/notices/{noticeId}/recipients/print", post(print_recipients))
         .route(
             "/api/v1/m/{membershipId}/inbox/drafts",
             get(list_drafts).post(create),
         )
+        .route("/api/v1/m/{membershipId}/inbox/drafts/rows", get(draft_rows))
+        .route("/api/v1/m/{membershipId}/inbox/drafts/rows/print", post(print_drafts))
         .route(
             "/api/v1/m/{membershipId}/inbox/drafts/{draftId}",
             get(draft).put(save),
@@ -121,6 +125,8 @@ pub fn routes() -> Router<Config> {
             post(publish),
         )
         .route("/api/v1/m/{membershipId}/inbox/notices", get(list))
+        .route("/api/v1/m/{membershipId}/inbox/notices/print", post(print_notices))
+        .route("/api/v1/m/{membershipId}/inbox/threads/print", post(print_threads))
         .route(
             "/api/v1/m/{membershipId}/inbox/notices/{noticeId}",
             get(notice),
@@ -236,7 +242,7 @@ fn flags_json(flags: &Flags) -> Value {
         "discussionEnabled": flags.discussion_enabled })
 }
 
-fn draft_json(d: &Draft) -> Value {
+pub(crate) fn draft_json(d: &Draft) -> Value {
     let c = &d.content;
     let mut selection = json!({ "mode": c.selection.mode(), "groupIds": c.selection.group_ids(),
         "staffMembershipIds": c.selection.staff_ids(), "groupRecipients": c.selection.group_recipients().map(GroupRecipients::as_str) });
@@ -404,6 +410,33 @@ async fn list_drafts(
         StatusCode::OK,
         &json!({"items": rows.iter().take(limit as usize).map(draft_json).collect::<Vec<_>>(), "nextCursor": next}),
     ))
+}
+
+/// The drafts as the data view (046 T018): the same drafts, with the line each row shows.
+async fn draft_rows(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !(req.actor.role == domain::Role::Teacher || req.actor.role.is_office()) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let answer = crate::web::inbox::drafts::answer(&req, translator_for_actor(&req.actor), &q)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &answer))
+}
+
+async fn print_drafts(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    crate::web::inbox::drafts::print_list(auth, &db, &services, &crate::queue::print_form(&body)).await
 }
 
 async fn create(
@@ -581,6 +614,7 @@ async fn list(
     let child = query_uuid(&q, "childId", &auth)?;
     let view = match q.get("view").map(String::as_str) {
         None | Some("received") => NoticeView::Received,
+        Some("unread") => NoticeView::Unread,
         Some("sent") => NoticeView::Sent,
         Some("archived") => NoticeView::Archived,
         _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
@@ -944,6 +978,7 @@ async fn review_thread(
     Ok(thread_reply(&detail))
 }
 
+/// Who a notice reached. `view` (`unopened`, `opened` or `all`) narrows and counts it (046).
 async fn recipients(
     auth: Auth,
     Extension(db): Extension<Db>,
@@ -954,10 +989,19 @@ async fn recipients(
     let notice = id(&p, "noticeId", &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let rows = inbox::recipient_status(&req, notice, cursor, limit + 1)
+    let mut rows = inbox::recipient_status(&req, notice, None, crate::web::inbox::ALL)
         .await
         .map_err(|e| problem(&auth, e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    let read = rows.iter().filter(|p| has_opened(&p.state)).count();
+    let views = json!([{"key": "unopened", "count": rows.len() - read}, {"key": "opened", "count": read}, {"key": "all", "count": rows.len()}]);
+    match q.get("view").map(String::as_str) {
+        Some("unopened") => rows.retain(|p| !has_opened(&p.state)),
+        Some("opened") => rows.retain(|p| has_opened(&p.state)),
+        _ => {}
+    }
+    let total = rows.len();
+    rows.retain(|p| cursor.is_none_or(|after| p.id > after));
     let next = (rows.len() > limit as usize).then(|| rows[limit as usize - 1].id);
     let items: Vec<_> = rows
         .iter()
@@ -967,10 +1011,19 @@ async fn recipients(
         "role": p.role, "state": p.state, "active": p.active, "canCall": false, "callChildren": []})
         })
         .collect();
-    Ok(reply(
-        StatusCode::OK,
-        &json!({"items": items, "nextCursor": next}),
-    ))
+    let mut body = json!({"items": items, "nextCursor": next});
+    // Only for a client that asks for a view: the installed apps refuse keys they do not know.
+    if q.contains_key("view") {
+        body["views"] = views;
+        body["total"] = json!(total);
+    }
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn print_recipients(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(p): Path<HashMap<String, String>>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let notice = id(&p, "noticeId", &auth)?;
+    let form = read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::inbox::print_recipients(auth, &db, &services, notice, &form).await
 }
 
 #[derive(Deserialize)]
@@ -1446,4 +1499,14 @@ async fn revoke_device(
         StatusCode::NO_CONTENT,
         [(axum::http::header::CACHE_CONTROL, "no-store")],
     )))
+}
+
+async fn print_notices(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::inbox::print_notices(auth, &db, &services, &form).await
+}
+
+async fn print_threads(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Result<Response, Problem> {
+    let form = crate::api::read_json::<crate::api::ListPrint>(&headers, &body)?.form();
+    crate::web::inbox::threads::print_threads(auth, &db, &services, &form).await
 }

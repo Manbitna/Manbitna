@@ -495,12 +495,12 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
     let list = site.get(DIRECTOR, &cookie).await;
     assert_eq!(list.status, StatusCode::OK);
     assert!(list.body.contains(r#"dir="rtl""#) && list.body.contains(r#"lang="ar""#));
-    assert_eq!(list.body.matches(r#"<tr data-testid="group-row""#).count(), 5);
-    assert!(list.body.contains("الأولى أ") && list.body.contains("25 من 30") && list.body.contains("أمينة بوزيد"), "{}", list.body);
+    assert_eq!(list.body.matches(r#"data-testid="row""#).count(), 5);
+    assert!(list.body.contains("الأولى أ") && list.body.contains("25/30") && list.body.contains("أمينة بوزيد"), "{}", list.body);
     assert!(!list.body.contains("+213"));
     assert!(list.body.contains(r##"href="#new-group" data-sheet-open"##));
     let archived_filter = site.get(&format!("{DIRECTOR}?q={}", enc("القرآن")), &cookie).await;
-    assert_eq!(archived_filter.body.matches(r#"<tr data-testid="group-row""#).count(), 1);
+    assert_eq!(archived_filter.body.matches(r#"data-testid="row""#).count(), 1);
 
     // Create through the form (prefixed names, as the page posts them); a refused form comes back with its message.
     let created = site
@@ -547,11 +547,11 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
     // The roster by date over htmx: the fragment alone, names only; the full page for a plain request.
     let fragment = site.get_fragment(&format!("{DIRECTOR}/{group}?on={today}"), &cookie).await;
     assert_eq!(fragment.status, StatusCode::OK);
-    assert!(fragment.body.trim_start().starts_with("<div id=\"roster\"") && !fragment.body.contains("<html"), "{}", &fragment.body[..80.min(fragment.body.len())]);
-    assert_eq!(fragment.body.matches(r#"data-testid="roster-row""#).count(), 3);
+    assert!(fragment.body.contains(r#"data-testid="row""#) && !fragment.body.contains("<html"), "{}", &fragment.body[..80.min(fragment.body.len())]);
+    assert_eq!(fragment.body.matches(r#"data-testid="row""#).count(), 3);
     let earlier = site.get_fragment(&format!("{DIRECTOR}/{group}?on={}", iso(-3)), &cookie).await;
-    assert_eq!(earlier.body.matches(r#"data-testid="roster-row""#).count(), 0);
-    assert!(page.body.contains("hx-get=") && page.body.contains(r##"hx-target="#roster""##));
+    assert_eq!(earlier.body.matches(r#"data-testid="row""#).count(), 0);
+    assert!(page.body.contains("hx-get=") && page.body.contains(&format!("{DIRECTOR}/{group}/print")), "the roster searches, filters and prints");
 
     // Transfer: the form names the student and what stays; a past date is refused in the field; then it goes through.
     let from = group.clone();
@@ -562,7 +562,7 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
         .form(
             "/s/sidr/director/office/enrolments/transfer",
             &cookie,
-            &[("student_id", &free[0].to_string()), ("from_group_id", &from), ("to_group_id", &gid::SIDR_QURAN_CIRCLE.to_string()), ("effective_on", &iso(-1)), ("reason", "نقل")],
+            &[("student_id", &free[0].to_string()), ("from_group_id", &from), ("to_group_id", &gid::SIDR_QURAN_CIRCLE.to_string()), ("effective_on", &iso(-1)), ("reason", "نقل"), ("confirmed", "1")],
         )
         .await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -570,7 +570,7 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
         .form(
             "/s/sidr/director/office/enrolments/transfer",
             &cookie,
-            &[("student_id", &free[0].to_string()), ("from_group_id", &from), ("to_group_id", &gid::SIDR_QURAN_CIRCLE.to_string()), ("effective_on", &iso(14)), ("reason", "نقل إلى الحلقة الكبرى")],
+            &[("student_id", &free[0].to_string()), ("from_group_id", &from), ("to_group_id", &gid::SIDR_QURAN_CIRCLE.to_string()), ("effective_on", &iso(14)), ("reason", "نقل إلى الحلقة الكبرى"), ("confirmed", "1")],
         )
         .await;
     assert_eq!(moved.status, StatusCode::SEE_OTHER, "{}", moved.body);
@@ -630,6 +630,13 @@ async fn the_teacher_pages_show_the_groups_taught_today_and_the_roster_by_name_o
     assert_eq!(page.status, StatusCode::OK);
     assert_eq!(page.body.matches(r#"data-testid="roster-row""#).count(), 25);
     assert!(page.body.contains("أمين بن علي") || page.body.contains("طالب ٠١"));
+    // 046: views narrow the roster, a search finds one name, and nobody matching leaves no row.
+    for view in ["repetition", "absent"] {
+        let narrowed = site.get(&format!("{TEACHER}/{}?view={view}&sort=-name", gid::SIDR_FIRST_A), &amina).await;
+        assert_eq!(narrowed.status, StatusCode::OK, "{}", narrowed.body);
+    }
+    let none = site.get(&format!("{TEACHER}/{}?q=zzz", gid::SIDR_FIRST_A), &amina).await;
+    assert_eq!(none.body.matches(r#"data-testid="roster-row""#).count(), 0);
     assert!(!page.body.contains("+213") && !page.body.contains("data-testid=\"add-form\"") && !page.body.contains("/enrolments/transfer"), "names only: no number, nothing to change");
     // Another group, even by its exact address, is a 403 with none of its data; so is an id that does not exist.
     let other = site.get(&format!("{TEACHER}/{}", gid::SIDR_SECOND_B), &amina).await;

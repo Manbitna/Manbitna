@@ -24,6 +24,8 @@ use uuid::Uuid;
 use crate::Config;
 use crate::api::presence::{answer_input, problem, send_input};
 use crate::auth::Auth;
+use crate::data_view::{DataView, ListState};
+use crate::queue::{self, Frame};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::jobs::EventsQueue;
@@ -32,10 +34,12 @@ use crate::page::Shell;
 use crate::presence::{self as words, Viewer};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{Cell, Column, HeaderAction, TableRow};
+use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{now_utc, private_no_store};
 use crate::web::students::common::chrome;
 use crate::web::{render, see_other};
+
+pub(crate) mod lists;
 
 pub fn routes() -> Router<Config> {
     let r = "/s/{slug}/{role}";
@@ -43,8 +47,9 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{r}/students/{{studentId}}/presence/new"), get(compose))
         .route(&format!("{r}/students/{{studentId}}/presence"), post(send))
         .route(&format!("{r}/presence"), get(list))
+        .route(&format!("{r}/presence/print"), post(list_print))
         .route(&format!("{r}/presence/groups/{{groupId}}"), get(group))
-        .route(&format!("{r}/presence/groups/{{groupId}}/print"), get(print))
+        .route(&format!("{r}/presence/groups/{{groupId}}/print"), get(print).post(group_print))
         .route(&format!("{r}/presence/{{requestId}}"), get(detail))
         .route(&format!("{r}/presence/{{requestId}}/someone-else"), get(detail))
         .route(&format!("{r}/presence/{{requestId}}/answer"), post(answer))
@@ -313,13 +318,6 @@ async fn send(
 // ---------------------------------------------------------------------------------------------
 // Lists and tracking (FR-021, FR-022, FR-032)
 
-fn columns(tr: Translator) -> Vec<Column> {
-    ["ui-col-name", "presence-app-recipients", "ui-col-status", "ui-col-since"]
-        .iter()
-        .map(|k| Column { label: tr.t(k), href: String::new(), sort: String::new(), numeric: false })
-        .collect()
-}
-
 fn chip_kind(s: RowState) -> &'static str {
     match s {
         RowState::CallMe | RowState::NotReached => "absent",
@@ -329,75 +327,51 @@ fn chip_kind(s: RowState) -> &'static str {
     }
 }
 
-/// One line per pupil (FR-021).
-pub fn table_rows(tr: Translator, fmt: &SchoolFormat, root: &str, rows: &[Summary], now: DateTime<Utc>) -> Vec<TableRow> {
-    rows.iter()
-        .map(|s| {
-            let v = words::row_json(tr, fmt, s, now);
-            let label = v["answerLabel"].as_str().map_or_else(|| words::row_state_label(tr, s.state), str::to_string);
-            TableRow {
-                cells: vec![
-                    Cell::link(s.request.student_name.clone(), format!("{root}/presence/{}", s.request.id)),
-                    Cell::plain(v["firstGuardian"].as_str().unwrap_or_default()),
-                    Cell::chip(chip_kind(s.state), label),
-                    Cell::plain(v["sinceLabel"].as_str().unwrap_or_default().to_string()),
-                ],
-                testid: "presence-row".into(),
-                state: s.state.json().into(),
-                ..TableRow::default()
-            }
-        })
-        .collect()
-}
-
-#[derive(Template)]
-#[template(path = "presence/list.html")]
-struct ListPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    no_actions: Vec<HeaderAction>,
-    back_href: String,
-    open_href: String,
-    past_href: String,
-    open: bool,
-    columns: Vec<Column>,
-    rows: Vec<TableRow>,
-}
-
 async fn list(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
-    Query(q): Query<HashMap<String, String>>,
+    Query(q): Query<Vec<(String, String)>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
-    let open = q.get("state").map(String::as_str) != Some("closed");
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     office(&auth, &req)?;
-    let rows = presence::list(&req, open).await.map_err(|e| web_problem(&auth, e))?;
-    let title = crate::page::translator_for_actor(&req.actor).t("presence-web-list-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let root = root(&req.actor);
+    let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let home = crate::web::students::common::home_path(&req.actor);
-    req.commit().await.map_err(|e| auth.internal(e))?;
-    let page = ListPage {
-        layout,
-        shell,
-        title,
-        no_actions: Vec::new(),
-        back_href: home,
-        open_href: format!("{root}/presence"),
-        past_href: format!("{root}/presence?state=closed"),
-        open,
-        columns: columns(tr),
-        rows: table_rows(tr, &fmt, &root, &rows, now_utc(&config)),
-        tr,
-    };
-    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+    let state = ListState::parse(lists::LIST, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let (items, _) = lists::list_load(&req, tr, now_utc(&config)).await.map_err(|e| web_problem(&auth, e))?;
+    let list = queue::data_view(tr, &fmt, &state, &lists::list_spec(tr, format!("{}/presence", root(&req.actor))), &lists::SORTS, &items);
+    let frame = Frame { back_href: crate::web::students::common::home_path(&req.actor), ..Frame::default() };
+    queue::respond(&req, &auth, &headers, list, "presence-web-list-title", frame).await
+}
+
+async fn list_print(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, body: Bytes) -> Result<Response, Problem> {
+    print_list(auth, &config, &db, &services, &Form::parse(&body)).await
+}
+
+pub(crate) async fn print_list(auth: Auth, config: &Config, db: &Db, services: &crate::services::Services, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    office(&auth, &req)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = ListState::parse(lists::LIST, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let (items, _) = lists::list_load(&req, tr, now_utc(config)).await.map_err(|e| web_problem(&auth, e))?;
+    queue::print(req, &auth, services, form, &state, &lists::list_spec(tr, String::new()), &items).await
+}
+
+async fn group_print(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, Path(p): Path<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
+    print_group_rows(auth, &config, &db, &services, &p, &Form::parse(&body)).await
+}
+
+pub(crate) async fn print_group_rows(auth: Auth, config: &Config, db: &Db, services: &crate::services::Services, p: &HashMap<String, String>, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let g = load_group(&auth, &req, p).await?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = ListState::parse(lists::GROUP, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let items = lists::group_items(&req, tr, &g.rows, now_utc(config));
+    queue::print(req, &auth, services, form, &state, &lists::group_spec(tr, String::new()), &items).await
 }
 
 pub struct GuardianView {
@@ -661,8 +635,7 @@ struct GroupPage {
     replies: String,
     counts: Vec<String>,
     print_href: String,
-    columns: Vec<Column>,
-    rows: Vec<TableRow>,
+    list: DataView,
     excluded: Vec<String>,
 }
 
@@ -707,6 +680,7 @@ async fn group(
     State(config): State<Config>,
     Extension(db): Extension<Db>,
     Path(p): Path<HashMap<String, String>>,
+    Query(q): Query<Vec<(String, String)>>,
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -723,6 +697,12 @@ async fn group(
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let root = root(&req.actor);
+    let state = ListState::parse(lists::GROUP, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let items = lists::group_items(&req, tr, &g.rows, now_utc(&config));
+    let list = queue::data_view(tr, &fmt, &state, &lists::group_spec(tr, format!("{root}/presence/groups/{}", g.id)), &lists::SORTS, &items);
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        return Ok(private_no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: list }, &headers)?));
+    }
     req.commit().await.map_err(|e| auth.internal(e))?;
     let v = crate::api::presence::group_json(tr, &fmt, &g, now_utc(&config));
     let c = words::Counts::of(&g.rows);
@@ -737,8 +717,7 @@ async fn group(
         replies: words::replies_label(tr, c.answered, c.total),
         counts: counts_lines(tr, &c),
         print_href: format!("{root}/presence/groups/{}/print", g.id),
-        columns: columns(tr),
-        rows: table_rows(tr, &fmt, &root, &g.rows, now_utc(&config)),
+        list,
         excluded: excluded_lines(tr, &g, &names),
         tr,
     };
@@ -750,8 +729,13 @@ async fn group(
 struct PrintPage {
     head: crate::pdf::Head,
     title: String,
+    heading: String,
+    more: Vec<crate::web::directory_print::Part>,
     chips: Vec<String>,
     columns: Vec<String>,
+    numeric: Vec<usize>,
+    days: Vec<(usize, String)>,
+    total: Vec<String>,
     rows: Vec<Vec<String>>,
     empty: String,
     note: String,
@@ -788,6 +772,11 @@ async fn print(
     }
     let label = crate::api::presence::group_json(tr, &fmt, &g, now_utc(&config))["sessionLabel"].as_str().unwrap_or_default().to_string();
     let page = PrintPage {
+        heading: String::new(),
+        more: Vec::new(),
+        numeric: Vec::new(),
+        days: Vec::new(),
+        total: Vec::new(),
         head: crate::pdf::head(&req, &services).await,
         title: tr.t("presence-web-print-title"),
         chips: vec![label],
@@ -1015,11 +1004,16 @@ pub async fn record_band(req: &Request<'_>, tr: Translator, student: Uuid) -> db
 /// The Today strip (FR-023): running urgent requests, one line each, with the tracking link; the
 /// session row note «ردود الأولياء n/m»; and whether the rail shows a badge. Handlers only.
 pub struct TodayPresence {
-    pub strip: Vec<(String, String, String)>,
     pub by_session: HashMap<Uuid, (String, String)>,
 }
 
-pub async fn today(req: &Request<'_>, tr: Translator, day: NaiveDate) -> db::Result<Option<TodayPresence>> {
+/// The replies of each cancelled session's group request (038 FR-022), for the day's rows. The
+/// unanswered urgent requests are Home's and الإشعارات's (046 FR-008).
+pub async fn today(
+    req: &Request<'_>,
+    tr: Translator,
+    day: NaiveDate,
+) -> db::Result<Option<TodayPresence>> {
     if !domain::presence::is_request_handler(req.actor.role) {
         return Ok(None);
     }
@@ -1027,37 +1021,13 @@ pub async fn today(req: &Request<'_>, tr: Translator, day: NaiveDate) -> db::Res
         Refusal::Db(e) => e,
         _ => db::Error::Data("presence".into()),
     };
-    let urgent = presence::open_urgent_list(req).await.map_err(fail)?;
     let groups = presence::groups_on(req, day).await.map_err(fail)?;
     let root = root(&req.actor);
-    let mut strip = Vec::new();
-    let mut seen = Vec::new();
-    for s in &urgent {
-        match s.request.group_id {
-            Some(g) if !seen.contains(&g) => {
-                seen.push(g);
-                let rows: Vec<&Summary> = urgent.iter().filter(|x| x.request.group_id == Some(g)).collect();
-                let answered = rows.iter().filter(|x| x.answered()).count() as i64;
-                let label = presence::group(req, g).await.map_err(fail)?.group_label;
-                strip.push((
-                    tr.t_args("presence-card-group", &Args::new().str("group", label)),
-                    words::replies_label(tr, answered, rows.len() as i64),
-                    format!("{root}/presence/groups/{g}"),
-                ));
-            }
-            Some(_) => {}
-            None => strip.push((
-                s.request.student_name.clone(),
-                words::row_state_label(tr, s.state),
-                format!("{root}/presence/{}", s.request.id),
-            )),
-        }
-    }
     let by_session = groups
         .into_iter()
         .map(|(session, group, answered, total)| (session, (words::replies_label(tr, answered, total), format!("{root}/presence/groups/{group}"))))
         .collect();
-    Ok(Some(TodayPresence { strip, by_session }))
+    Ok(Some(TodayPresence { by_session }))
 }
 
 /// The group request as a confirmation shows it (FR-009 to FR-012, FR-053): counts, who is left out and

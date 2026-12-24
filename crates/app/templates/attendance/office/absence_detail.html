@@ -4,7 +4,8 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% import "components/date.html" as dates %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
@@ -41,7 +42,10 @@
   {% endif %}
 </section>
 
-{% include "attendance/office/_affected_sessions.html" %}
+<section class="stack" id="affected-sessions" data-testid="affected-sessions" aria-labelledby="affected-h">
+  <h2 class="t-heading" id="affected-h">{{ tr.t("absence-affected-title") }}</h2>
+  {{ dv::data_view(list) }}
+</section>
 
 {% if can_edit %}
 <section class="stack" aria-labelledby="edit-h">

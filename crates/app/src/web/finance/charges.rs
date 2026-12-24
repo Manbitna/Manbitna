@@ -30,12 +30,15 @@ use super::{Frame, Money, base, frame, guard, month_value, parse_month};
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
+use crate::data_view::{DataView, DvColumn, ListDef, ListState, Part, Row};
+use crate::services::Services;
+use crate::web::listing;
 use crate::http::{Db, Problem};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, may};
 use crate::render::SchoolFormat;
 use crate::tuition::{self, FieldErrors};
-use crate::ui::{Cell, Column, Detail, TableRow};
+use crate::ui::{Cell, Detail};
 use crate::ui_forms::Choice;
 use crate::web::{no_store, render, see_other};
 
@@ -43,6 +46,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/finance/tuition/charges/new", get(new_form).post(create))
         .route("/s/{slug}/{role}/finance/tuition/charges/{id}", get(show))
+        .route("/s/{slug}/{role}/finance/tuition/charges/{id}/print", post(print))
         .route("/s/{slug}/{role}/finance/tuition/charges/{id}/adjustments", post(adjust))
 }
 
@@ -242,12 +246,7 @@ struct ChargePage {
     status_kind: String,
     status_label: String,
     facts: Vec<Detail>,
-    instalment_columns: Vec<Column>,
-    instalments: Vec<TableRow>,
-    adjustment_columns: Vec<Column>,
-    adjustments: Vec<TableRow>,
-    allocation_columns: Vec<Column>,
-    allocations: Vec<TableRow>,
+    list: DataView,
     can_adjust: bool,
     payer_href: String,
     adjust_action: String,
@@ -258,16 +257,120 @@ struct ChargePage {
     open: bool,
 }
 
-fn columns(tr: Translator, keys: &[&str], numeric: usize) -> Vec<Column> {
-    keys.iter().enumerate().map(|(i, k)| Column { label: tr.t(k), numeric: i == numeric, ..Column::default() }).collect()
+const DETAIL: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "due", "amount", "adjusted", "adjusted_on", "received", "allocated"], aliases: &[] };
+
+/// The instalments, adjustments and allocations of one charge under one bar (046), with every row or
+/// those of the selection. These records are only read here, so a row's id is its place on the page.
+pub(crate) async fn charge_parts(req: &Request<'_>, auth: &Auth, charge: Uuid, state: &ListState, ids: Option<&[Uuid]>) -> Result<DataView, Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let money = Money::of(&req.actor, tr);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let path = format!("{}/charges/{charge}", base(&req.actor));
+    let detail = reads::charge_detail(&req.tx, charge).await.map_err(|e| auth.internal(e))?;
+    let key = |table: u128, i: usize| Uuid::from_u128((table << 64) | (i as u128 + 1));
+    let row = |id: Uuid, testid: &str, cells: Vec<Cell>, second: String| Row { id: id.to_string(), name: cells[0].text.clone(), cells, second, testid: testid.into(), ..Row::default() };
+
+    let mut instalments: Vec<_> = detail.instalments.iter().enumerate().filter(|(i, _)| listing::chosen(ids, key(1, *i))).collect();
+    let mut adjustments: Vec<_> = detail.adjustments.iter().enumerate().filter(|(i, _)| listing::chosen(ids, key(2, *i))).collect();
+    let mut allocations: Vec<_> = detail.allocations.iter().enumerate().filter(|(i, _)| listing::chosen(ids, key(3, *i))).collect();
+    match state.sort.as_str() {
+        "due" => instalments.sort_by_key(|(_, i)| i.due_on),
+        "amount" => instalments.sort_by_key(|(_, i)| i.amount),
+        "adjusted" => adjustments.sort_by_key(|(_, a)| a.amount),
+        "adjusted_on" => adjustments.sort_by_key(|(_, a)| a.created_at),
+        "received" => allocations.sort_by_key(|(_, a)| a.received_on),
+        "allocated" => allocations.sort_by_key(|(_, a)| a.amount),
+        _ => {}
+    }
+    if state.desc {
+        match state.sort.as_str() {
+            "due" | "amount" => instalments.reverse(),
+            "adjusted" | "adjusted_on" => adjustments.reverse(),
+            _ => allocations.reverse(),
+        }
+    }
+
+    let mut list = listing::empty_list(tr, "charge", tr.t("tuition-instalments"), path.clone(), state, tr.t("tuition-instalments-empty"));
+    list.heading = tr.t("tuition-instalments");
+    let sorted = |key: &str, label: &str, width: u8| listing::sortable(listing::column(tr, key, label, width), state, &path);
+    list.columns = vec![
+        listing::column(tr, "seq", "tuition-instalment", 30),
+        DvColumn { trail: true, ..listing::numeric(sorted("amount", "tuition-amount", 30)) },
+        sorted("due", "tuition-due-on", 34),
+    ];
+    list.rows = instalments
+        .iter()
+        .map(|(i, x)| {
+            let due = fmt.date(x.due_on);
+            row(key(1, *i), "instalment", vec![Cell::plain(fmt.digits(&x.seq.to_string())), Cell::ltr_text(money.show(x.amount)), Cell::plain(due.clone())], due)
+        })
+        .collect();
+    let adjustment_rows = adjustments
+        .iter()
+        .map(|(i, a)| {
+            let approver = format!("{} · {}", a.approver_name, tr.t(&format!("role-{}", a.approver_role.replace('_', "-"))));
+            let cells = vec![
+                Cell::plain(tr.t(&format!("tuition-adjustment-{}", a.kind))),
+                Cell::ltr_text(money.show(a.amount)),
+                Cell::plain(a.reason.clone()),
+                Cell::plain(approver),
+                Cell::plain(fmt.date(fmt.local_date(a.created_at))),
+            ];
+            row(key(2, *i), "adjustment", cells, a.reason.clone())
+        })
+        .collect();
+    let allocation_rows = allocations
+        .iter()
+        .map(|(i, a)| {
+            let day = a.received_on.map(|d| fmt.date(d)).unwrap_or_default();
+            row(key(3, *i), "allocation", vec![Cell::plain(day), Cell::ltr_text(money.show(a.amount))], String::new())
+        })
+        .collect();
+    list.more = vec![
+        Part {
+            heading: tr.t("tuition-adjustments"),
+            columns: vec![
+                listing::column(tr, "kind", "tuition-adjustment", 18),
+                DvColumn { trail: true, ..listing::numeric(sorted("adjusted", "tuition-amount", 14)) },
+                listing::column(tr, "reason", "tuition-reason", 30),
+                DvColumn { optional: true, ..listing::column(tr, "approver", "tuition-approved-by", 20) },
+                sorted("adjusted_on", "tuition-date", 16),
+            ],
+            rows: adjustment_rows,
+            empty: tr.t("tuition-adjustments-empty"),
+        },
+        Part {
+            heading: tr.t("tuition-allocations"),
+            columns: vec![sorted("received", "tuition-date", 60), DvColumn { trail: true, ..listing::numeric(sorted("allocated", "tuition-amount", 34)) }],
+            rows: allocation_rows,
+            empty: tr.t("tuition-allocations-empty"),
+        },
+    ];
+    Ok(list)
 }
 
-fn text(t: String) -> Cell {
-    Cell { text: t, ..Cell::default() }
+async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+    print_charge(auth, &db, &services, id, &Form::parse(&body)).await
 }
 
-fn amount_cell(t: String) -> Cell {
-    Cell { text: t, ltr: true, ..Cell::default() }
+/// The document of one charge, for the web form and the API.
+pub(crate) async fn print_charge(auth: Auth, db: &Db, services: &Services, id: Uuid, form: &Form) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    guard(&auth, &req.actor, Action::ViewTuition)?;
+    // A charge of another school, or none, prints nothing.
+    let today = req.actor.school.today;
+    reads::balances(&req.tx, today, reads::BalanceFilter { charge: Some(id), ..Default::default() })
+        .await
+        .map_err(|e| auth.internal(e))?
+        .pop()
+        .ok_or_else(|| auth.problem(crate::http::ProblemCode::NotFound))?;
+    let state = ListState::parse(DETAIL, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(form);
+    let list = charge_parts(&req, &auth, id, &state, ids.as_deref()).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
+    let table = listing::printed(&list, &state, &fmt, "charge", "tuition-charge-title", Vec::new(), ids.is_some());
+    listing::print(req, &auth, &services, table).await
 }
 
 pub(crate) fn status_chip(status: &str) -> &'static str {
@@ -279,7 +382,7 @@ pub(crate) fn status_chip(status: &str) -> &'static str {
     }
 }
 
-async fn respond_charge(req: &Request<'_>, auth: &Auth, id: Uuid, notice: Option<&str>, v: HashMap<String, String>, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
+async fn respond_charge(req: &Request<'_>, auth: &Auth, id: Uuid, state: &ListState, notice: Option<&str>, v: HashMap<String, String>, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
     let today = req.actor.school.today;
     let balance = reads::balances(&req.tx, today, reads::BalanceFilter { charge: Some(id), ..Default::default() })
         .await
@@ -330,34 +433,7 @@ async fn respond_charge(req: &Request<'_>, auth: &Auth, id: Uuid, notice: Option
         status_kind: status_chip(&balance.status).into(),
         status_label: tr.t(&format!("tuition-status-{}", balance.status)),
         facts,
-        instalment_columns: columns(tr, &["tuition-instalment", "tuition-amount", "tuition-due-on"], 1),
-        instalments: detail
-            .instalments
-            .iter()
-            .map(|i| TableRow { cells: vec![text(fmt.digits(&i.seq.to_string())), amount_cell(money.show(i.amount)), text(fmt.date(i.due_on))], ..TableRow::default() })
-            .collect(),
-        adjustment_columns: columns(tr, &["tuition-adjustment", "tuition-amount", "tuition-reason", "tuition-approved-by", "tuition-date"], 1),
-        adjustments: detail
-            .adjustments
-            .iter()
-            .map(|a| TableRow {
-                cells: vec![
-                    text(tr.t(&format!("tuition-adjustment-{}", a.kind))),
-                    amount_cell(money.show(a.amount)),
-                    text(a.reason.clone()),
-                    text(format!("{} · {}", a.approver_name, tr.t(&format!("role-{}", a.approver_role.replace('_', "-"))))),
-                    text(fmt.date(fmt.local_date(a.created_at))),
-                ],
-                testid: "adjustment".into(),
-                ..TableRow::default()
-            })
-            .collect(),
-        allocation_columns: columns(tr, &["tuition-date", "tuition-amount"], 1),
-        allocations: detail
-            .allocations
-            .iter()
-            .map(|a| TableRow { cells: vec![text(a.received_on.map(|d| fmt.date(d)).unwrap_or_default()), amount_cell(money.show(a.amount))], ..TableRow::default() })
-            .collect(),
+        list: listing::paged(charge_parts(req, auth, id, state, None).await?, state, &fmt),
         can_adjust,
         payer_href: format!("{b}/payers/{}", balance.payer_guardian_id),
         adjust_action: format!("{b}/charges/{id}/adjustments"),
@@ -371,7 +447,7 @@ async fn respond_charge(req: &Request<'_>, auth: &Auth, id: Uuid, notice: Option
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
-async fn show(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::ViewTuition)?;
@@ -382,7 +458,13 @@ async fn show(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(
     };
     let mut v = HashMap::new();
     v.insert("kind".to_string(), "discount".to_string());
-    respond_charge(&req, &auth, id, notice, v, FieldErrors::default(), StatusCode::OK).await
+    let state = ListState::parse(DETAIL, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    if listing::wants_list(&headers) {
+        let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
+        let list = charge_parts(&req, &auth, id, &state, None).await?;
+        return listing::fragment(listing::paged(list, &state, &fmt), &headers);
+    }
+    respond_charge(&req, &auth, id, &state, notice, v, FieldErrors::default(), StatusCode::OK).await
 }
 
 async fn adjust(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, body: Bytes) -> Result<Response, Problem> {
@@ -406,7 +488,7 @@ async fn adjust(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path
         if kind.is_none() {
             errors.put("kind", "problem-validation-failed");
         }
-        return respond_charge(&req, &auth, id, None, v, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
+        return respond_charge(&req, &auth, id, &ListState::parse(DETAIL, []), None, v, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
     };
     match writes::adjust_charge(&req, id, kind, amount, &v["reason"]).await {
         Ok(_) => {
@@ -420,7 +502,7 @@ async fn adjust(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path
                 let req = auth.begin(&mut conn).await?;
                 errors.put(if field == "form" { "amount" } else { field }, key);
                 let status = tuition::problem(&e).status();
-                respond_charge(&req, &auth, id, None, v, errors, status).await
+                respond_charge(&req, &auth, id, &ListState::parse(DETAIL, []), None, v, errors, status).await
             }
             None => Err(auth.problem(tuition::problem(&e))),
         },

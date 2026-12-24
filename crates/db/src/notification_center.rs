@@ -114,12 +114,17 @@ impl Entry {
 }
 
 pub async fn page(req: &crate::context::Request<'_>, filter: Filter, cursor: Option<Uuid>) -> crate::Result<Vec<Entry>> {
+    entries(req, filter, cursor, 26).await
+}
+
+/// The entries of `filter` older than `cursor`, newest first, at most `limit`.
+pub async fn entries(req: &crate::context::Request<'_>, filter: Filter, cursor: Option<Uuid>, limit: i64) -> crate::Result<Vec<Entry>> {
     let rows = req.tx.query_typed(&format!("{VISIBLE}
         SELECT * FROM visible v
         WHERE ($1 = 'all' OR ($1 = 'unread' AND unread) OR ($1 = 'needs_follow_up' AND pending))
           AND ($2 IS NULL OR (v.occurred_at, v.id) < (SELECT c.occurred_at, c.id FROM visible c WHERE c.id = $2))
-        ORDER BY occurred_at DESC, id DESC LIMIT 26"),
-        &[(&filter.code(), Type::TEXT), (&cursor, Type::UUID)],
+        ORDER BY occurred_at DESC, id DESC LIMIT $3"),
+        &[(&filter.code(), Type::TEXT), (&cursor, Type::UUID), (&limit, Type::INT8)],
     ).await?;
     rows.iter().map(Entry::from_row).collect()
 }

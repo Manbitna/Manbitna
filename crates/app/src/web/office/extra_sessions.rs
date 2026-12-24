@@ -26,24 +26,29 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use chrono::{Duration, NaiveDate};
+use chrono::NaiveDate;
 use db::extra_sessions::check::Input;
-use db::extra_sessions::list::{self, Filter, Row};
+use db::extra_sessions::list;
 use db::extra_sessions::{Refusal, add, edit, seen, types};
 use domain::Action;
 use domain::extra_sessions::Channel;
 use domain::extra_sessions::check::Viewer;
-use i18n::{Args, Translator};
+use i18n::Translator;
 use uuid::Uuid;
 
 use super::sessions::{begin, id_of, office_root};
 use crate::Config;
 use crate::auth::Auth;
+use crate::data_view::{Action as Button, DataView, Fragment, ListDef, ListState, Row, RowActions};
+use crate::services::Services;
+use crate::ui::Cell;
+use crate::web::listing;
 use crate::extra_sessions::{self as xs, CheckLine, HistoryLine, Period};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, may, translator_for_actor};
+use crate::queue::{self, Item, Spec};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
 use crate::ui::{Detail as Fact, HeaderAction, Tab};
@@ -60,6 +65,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(o, get(list_page))
         .route(&format!("{o}/check"), post(check))
+        .route(&format!("{o}/print"), post(print))
         .route(&format!("{o}/seen-all"), post(seen_all))
         .route(&format!("{o}/{{id}}"), get(detail).post(save_edit))
         .route(&format!("{o}/{{id}}/edit"), get(edit_form))
@@ -68,6 +74,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{t}/{{id}}"), post(type_rename))
         .route(&format!("{t}/{{id}}/hide"), post(type_hide))
         .route(&format!("{t}/{{id}}/show"), post(type_show))
+        .route(&format!("{t}/print"), post(types_print))
 }
 
 /// The page of a staff alert about an extra session (R13): the direction opens it in the list's sheet, a
@@ -93,152 +100,344 @@ fn back_to(actor: &db::context::Actor, back: &str) -> String {
 // ---------------------------------------------------------------------------------------------
 // The list
 
-struct ListRow {
-    id: String,
-    /// «الأربعاء 23 ديسمبر» (no year) and the time under it: never cut, the other cells take the "…".
-    day: String,
-    time: String,
-    group: String,
-    teacher: String,
-    type_label: String,
-    state: &'static str,
-    state_label: String,
-    added_by: String,
-    href: String,
-}
-
 #[derive(Template)]
 #[template(path = "extra_sessions/list.html")]
-#[allow(dead_code)]
 struct ListPage {
     layout: Layout,
     tr: Translator,
     shell: Shell,
     title: String,
-    no_actions: Vec<HeaderAction>,
+    actions: Vec<HeaderAction>,
     back_href: String,
     ops_tabs: Vec<Tab>,
     notice: String,
-    periods: Vec<Tab>,
-    filters: Vec<Tab>,
-    week_label: String,
-    prev_href: String,
-    next_href: String,
-    summary: String,
-    rows: Vec<ListRow>,
     unseen: bool,
     seen_all_action: String,
     here: String,
-    types_href: String,
-    close_label: String,
+    list: DataView,
 }
 
-async fn list_page(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
-    begin!(auth, db, conn, req, Action::ViewSchedule);
+const SORTS: [&str; 2] = ["date", "group"];
+pub(crate) const DEF: ListDef<'static> = ListDef {
+    views: &["upcoming", "unseen", "past"],
+    filters: &["date", "group", "filter", "period", "week"],
+    sorts: &SORTS,
+    // 039's chip for the sessions not yet seen.
+    aliases: &[("filter", "unseen", "view", "unseen")],
+};
+
+pub(crate) fn spec(tr: Translator, base: String) -> Spec {
+    Spec {
+        id: "extra",
+        base,
+        title_key: "extra-list-title",
+        views: vec![
+            ("upcoming", tr.t("extra-view-upcoming")),
+            ("unseen", tr.t("extra-filter-unseen")),
+            ("past", tr.t("extra-view-past")),
+        ],
+        filters: vec![
+            ("date", tr.t("ui-col-date")),
+            ("group", tr.t("extra-col-group")),
+            ("filter", tr.t("extra-filter-by")),
+        ],
+        columns: vec![
+            ("date", tr.t("extra-col-when"), 16),
+            ("time", tr.t("ui-col-time"), 14),
+            ("group", tr.t("extra-col-group"), 0),
+            ("teacher", tr.t("extra-col-teacher"), 18),
+            ("type", tr.t("extra-col-type"), 16),
+            ("status", tr.t("extra-col-state"), 14),
+        ],
+        search_label: None,
+        empty: tr.t("extra-empty"),
+    }
+}
+
+/// The extra sessions of the state as list items: upcoming ones first and soonest first, then the past
+/// ones, latest first. An old `period=` address still narrows to its week or month.
+pub(crate) async fn items(
+    req: &db::context::Request<'_>,
+    tr: Translator,
+    state: &ListState,
+) -> db::Result<(Vec<Item>, Vec<xs::Item>)> {
     let actor = &req.actor;
-    let title = translator_for_actor(actor).t("extra-list-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let internal = |e: db::Error| auth.internal(e);
-    let today = db::timetable::today(&req).await.map_err(internal)?;
-    let filter = query.get("filter").and_then(|f| Filter::parse(f));
-    // The «يحتاج انتباهك» card opens every unseen session, whatever its week.
-    let period = match query.get("period") {
-        Some(p) => Period::parse(p),
-        None if filter == Some(Filter::Unseen) => Period::All,
-        None => Period::Week,
+    let today = db::timetable::today(req).await?;
+    let (from, to) = match state.filter("period") {
+        "week" | "month" => {
+            let anchor =
+                NaiveDate::parse_from_str(state.filter("week"), "%Y-%m-%d").unwrap_or(today);
+            Period::parse(state.filter("period")).range(
+                anchor,
+                crate::schedule::week_start(&actor.school.weekend_days),
+            )
+        }
+        _ => (None, None),
     };
-    let anchor = query.get("week").and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).unwrap_or(today);
-    let week_start = crate::schedule::week_start(&actor.school.weekend_days);
-    let (from, to) = period.range(anchor, week_start);
-    // One read for the period: the summary counts it whole, the filter keeps its rows.
-    let rows = list::list_for(&req, &list::Query { from, to, ..list::Query::default() }).await.map_err(internal)?;
-    let sum = xs::summary(&rows);
+    let mut rows = list::list_for(
+        req,
+        &list::Query {
+            from,
+            to,
+            ..list::Query::default()
+        },
+    )
+    .await?;
+    match state.filter("filter") {
+        "teachers" => rows.retain(|r| r.added_by_role == "teacher"),
+        "office" => rows.retain(|r| r.added_by_role == "office"),
+        "cancelled" => rows.retain(|r| r.status == "cancelled"),
+        _ => {}
+    }
+    rows.sort_by_key(|r| (r.date < today, r.date, r.start));
+    let past = rows.partition_point(|r| r.date < today);
+    rows[past..].reverse();
     let base = list_base(actor);
-    let href = |p: Period, f: Option<Filter>| {
-        let mut h = format!("{base}?period={}", p.as_str());
-        if let Some(f) = f {
-            h.push_str(&format!("&filter={}", f.as_str()));
-        }
-        if p == Period::Week && anchor != today {
-            h.push_str(&format!("&week={anchor}"));
-        }
-        h
-    };
-    let here = href(period, filter);
-    let periods = [(Period::Week, "extra-period-week"), (Period::Month, "extra-period-month"), (Period::All, "extra-period-all")]
+    let manage = may(actor, Action::ManageSessionChanges);
+    let here = state.href(&base);
+    let shown: Vec<xs::Item> = rows
         .into_iter()
-        .map(|(p, key)| Tab { label: tr.t(key), href: href(p, filter), selected: p == period, badge: String::new() })
+        .map(|r| xs::item(r, tr, &fmt, true, actor.membership_id))
         .collect();
-    let filters = [(None, "extra-filter-all"), (Some(Filter::Unseen), "extra-filter-unseen"), (Some(Filter::Teachers), "extra-filter-teachers"), (Some(Filter::Office), "extra-filter-office"), (Some(Filter::Cancelled), "extra-filter-cancelled")]
-        .into_iter()
-        .map(|(f, key)| Tab { label: tr.t(key), href: href(period, f), selected: f == filter, badge: String::new() })
-        .collect();
-    let keep = |r: &Row| match filter {
-        None => true,
-        Some(Filter::Unseen) => !r.seen,
-        Some(Filter::Teachers) => r.added_by_role == "teacher",
-        Some(Filter::Office) => r.added_by_role == "office",
-        Some(Filter::Cancelled) => r.status == "cancelled",
-    };
-    let unseen = rows.iter().any(|r| !r.seen);
-    let me = actor.membership_id;
-    let list_rows = rows
-        .into_iter()
-        .filter(|r| keep(r))
-        .map(|r| {
-            let i = xs::item(r, tr, &fmt, true, me);
-            ListRow {
-                id: i.row.session_id.to_string(),
-                day: format!("{} {}", tr.t(&format!("weekday-{}", chrono::Datelike::weekday(&i.row.date).number_from_monday())), fmt.day_month(i.row.date)),
-                time: i.time.clone(),
-                group: i.row.group_label.clone(),
-                teacher: i.row.teacher_name.clone().unwrap_or_default(),
-                type_label: i.type_label.clone(),
-                state: i.state,
-                state_label: i.state_label.clone(),
-                added_by: i.added_by.clone(),
-                href: crate::page::with_return(&format!("{base}/{}", i.row.session_id), &here),
+    let items = shown
+        .iter()
+        .map(|i| {
+            let r = &i.row;
+            let id = r.session_id;
+            let day = format!(
+                "{} {}",
+                tr.t(&format!(
+                    "weekday-{}",
+                    chrono::Datelike::weekday(&r.date).number_from_monday()
+                )),
+                fmt.day_month(r.date)
+            );
+            let teacher = r
+                .teacher_name
+                .clone()
+                .unwrap_or_else(|| tr.t("ui-empty-cell"));
+            let chip = match i.state {
+                "cancelled" => "neutral",
+                "new" | "needs_decision" => "late",
+                _ => "extra",
+            };
+            let button = (!r.seen).then(|| Button {
+                icon: "circle-check".into(),
+                label: tr.t("extra-seen"),
+                post: format!("{base}/{id}/seen"),
+                fields: vec![("back".into(), here.clone())],
+                ..Button::default()
+            });
+            let mut menu = Vec::new();
+            if i.editable && manage {
+                menu.push(Button::link(
+                    "pencil",
+                    tr.t("extra-edit"),
+                    format!("{base}/{id}/edit"),
+                ));
+                let mut cancel = Button::link(
+                    "x",
+                    tr.t("session-cancel-action"),
+                    crate::page::with_return(&crate::session_cancel::cancel_href(actor, id), &here),
+                );
+                cancel.danger = true;
+                menu.push(cancel);
+            }
+            let mut views = vec![if r.date < today { "past" } else { "upcoming" }];
+            if !r.seen {
+                views.push("unseen");
+            }
+            let mut filters = vec![
+                ("date", r.date.to_string(), r.date.to_string()),
+                ("group", r.group_id.to_string(), r.group_label.clone()),
+            ];
+            filters.extend(
+                [
+                    ("teachers", "extra-filter-teachers"),
+                    ("office", "extra-filter-office"),
+                    ("cancelled", "extra-filter-cancelled"),
+                ]
+                .into_iter()
+                .filter(|(v, _)| match *v {
+                    "cancelled" => r.status == "cancelled",
+                    "teachers" => r.added_by_role == "teacher",
+                    _ => r.added_by_role == "office",
+                })
+                .map(|(v, key)| ("filter", v.to_string(), tr.t(key))),
+            );
+            Item {
+                id,
+                views,
+                filters,
+                sort: vec![
+                    ("date", format!("{} {}", r.date, r.start)),
+                    ("group", r.group_label.clone()),
+                ],
+                row: Row {
+                    name: format!("{} {day}", r.group_label),
+                    href: crate::page::with_return(&format!("{base}/{id}"), &here),
+                    cells: vec![
+                        Cell::plain(day.clone()),
+                        Cell::ltr_text(i.time.clone()),
+                        Cell::plain(r.group_label.clone()),
+                        Cell::plain(teacher.clone()),
+                        Cell::plain(i.type_label.clone()),
+                        Cell::chip(chip, i.state_label.clone()),
+                    ],
+                    second: format!("{day} · {} · {teacher}", i.time),
+                    actions: RowActions {
+                        button,
+                        items: menu,
+                    },
+                    testid: "extra-row".into(),
+                    data_state: i.state.into(),
+                    ..Row::default()
+                },
+                ..Item::default()
             }
         })
         .collect();
-    let (week_label, prev_href, next_href) = match (period, from, to) {
-        (Period::Week, Some(f), Some(t)) => (
-            tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(f)).str("to", fmt.date(t - Duration::days(1)))),
-            format!("{base}?period=week&week={}", f - Duration::days(7)),
-            format!("{base}?period=week&week={t}"),
-        ),
-        _ => Default::default(),
+    Ok((items, shown))
+}
+
+/// The choices of the bar: the dates and groups of the rows, and who added.
+fn data_view(
+    tr: Translator,
+    fmt: &SchoolFormat,
+    state: &ListState,
+    base: String,
+    items: &[Item],
+) -> DataView {
+    let mut choices: Vec<Item> = items
+        .iter()
+        .map(|i| Item {
+            filters: i
+                .filters
+                .iter()
+                .filter(|f| f.0 == "group")
+                .cloned()
+                .collect(),
+            ..Item::default()
+        })
+        .collect();
+    choices.extend(
+        [
+            ("teachers", "extra-filter-teachers"),
+            ("office", "extra-filter-office"),
+            ("cancelled", "extra-filter-cancelled"),
+        ]
+        .map(|(v, key)| Item {
+            filters: vec![("filter", v.to_string(), tr.t(key))],
+            ..Item::default()
+        }),
+    );
+    let spec = spec(tr, base);
+    let all = queue::kept(state, items);
+    let offset = usize::try_from(state.offset()).unwrap_or(0).min(all.len());
+    let page = all.iter().skip(offset).take(queue::PAGE).copied().collect();
+    let paged = queue::Paged {
+        offset,
+        total: all.len(),
+        counts: queue::counts(state, items, &spec.views),
     };
-    let summary = [
-        tr.t_args("extra-summary-count", &Args::new().num("count", sum.count)),
-        tr.t_args("extra-summary-teachers", &Args::new().str("total", fmt.digits(&sum.by_teachers.to_string()))),
-        tr.t_args("extra-summary-time", &Args::new().str("time", xs::duration(&fmt, sum.minutes))),
-    ]
-    .join(" · ");
+    queue::view_of(tr, fmt, state, &spec, &SORTS, page, paged, &choices)
+}
+
+async fn list_page(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Query(query): Query<Vec<(String, String)>>,
+) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    let actor = &req.actor;
+    let tr = translator_for_actor(actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let (items, _) = items(&req, tr, &state)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let base = list_base(actor);
+    let list = data_view(tr, &fmt, &state, base.clone(), &items);
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        return Ok(no_store(render(
+            StatusCode::OK,
+            &Fragment { v: list },
+            &headers,
+        )?));
+    }
+    let title = tr.t("extra-list-title");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let mut actions = vec![HeaderAction {
+        icon: "plus".into(),
+        label: tr.t("extra-add-action"),
+        href: format!("{}/sessions/new", office_root(actor)),
+    }];
+    if may(actor, Action::ManageSessionChanges) {
+        actions.push(HeaderAction {
+            icon: "settings".into(),
+            label: tr.t("extra-types-title"),
+            href: school_path(
+                &actor.school.slug,
+                format_args!(
+                    "/{}/admin/settings/extra-session-types",
+                    actor.role.as_str()
+                ),
+            ),
+        });
+    }
     let page = ListPage {
-        no_actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: format!("{}/sessions/new", office_root(actor)) }],
-        back_href: String::new(),
-        ops_tabs: super::daily_ops_tabs(actor, tr, "extra-sessions"),
-        notice: notice_text(tr, query.get("notice")),
-        periods,
-        filters,
-        week_label,
-        prev_href,
-        next_href,
-        summary,
-        rows: list_rows,
-        unseen,
-        seen_all_action: format!("{base}/seen-all"),
-        types_href: if may(actor, Action::ManageSessionChanges) { school_path(&actor.school.slug, format_args!("/{}/admin/settings/extra-session-types", actor.role.as_str())) } else { String::new() },
-        close_label: tr.t("extra-close"),
-        here,
-        title: tr.t("extra-list-title"),
         layout,
         tr,
         shell,
+        title,
+        actions,
+        back_href: String::new(),
+        ops_tabs: super::daily_ops_tabs(actor, tr, "extra-sessions"),
+        notice: notice_text(
+            tr,
+            query.iter().find(|(k, _)| k == "notice").map(|(_, v)| v),
+        ),
+        unseen: items.iter().any(|i| i.views.contains(&"unseen")),
+        seen_all_action: format!("{base}/seen-all"),
+        here: state.href(&base),
+        list,
     };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+async fn print(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    print_list(auth, &db, &services, &Form::parse(&body)).await
+}
+
+pub(crate) async fn print_list(
+    auth: Auth,
+    db: &Db,
+    services: &crate::services::Services,
+    form: &Form,
+) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    let tr = translator_for_actor(&req.actor);
+    let state = ListState::parse(DEF, form.pairs());
+    let (items, _) = items(&req, tr, &state)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    queue::print(
+        req,
+        &auth,
+        services,
+        form,
+        &state,
+        &spec(tr, String::new()),
+        &items,
+    )
+    .await
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -490,11 +689,9 @@ async fn save_edit(auth: Auth, State(config): State<Config>, queue: Queue, Path(
 // The session types (FR-005a)
 
 struct TypeView {
-    label: String,
-    active: bool,
+    sheet: String,
+    value: String,
     rename_action: String,
-    toggle_action: String,
-    toggle_label: String,
     error: String,
 }
 
@@ -509,6 +706,7 @@ struct TypesPage {
     no_actions: Vec<HeaderAction>,
     back_href: String,
     problem: String,
+    list: DataView,
     rows: Vec<TypeView>,
     add_action: String,
     add_value: String,
@@ -528,33 +726,95 @@ struct TypeRefused {
     typed: String,
 }
 
-async fn types_response(auth: &Auth, req: &db::context::Request<'_>, refused: Option<TypeRefused>) -> Result<Response, Problem> {
+const TYPES: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name"], aliases: &[] };
+
+/// The session types as one data view (046): those of the state or of the selection, with what their
+/// rename sheets hold.
+async fn type_list(auth: &Auth, req: &db::context::Request<'_>, state: &ListState, ids: Option<&[Uuid]>, refused: Option<&TypeRefused>) -> Result<(DataView, Vec<TypeView>), Problem> {
+    let actor = &req.actor;
+    let tr = translator_for_actor(actor);
+    let base = types_base(actor);
+    let mut all = types::list(&req.tx, true).await.map_err(|e| auth.internal(e))?;
+    all.retain(|t| listing::chosen(ids, t.id));
+    if state.sort == "name" {
+        all.sort_by_key(|t| arabic::normalise(&xs::type_row_label(tr, t)));
+        if state.desc {
+            all.reverse();
+        }
+    }
+    let mut list = listing::empty_list(tr, "extra-types", tr.t("extra-types-title"), base.clone(), state, tr.t("extra-types-empty"));
+    let mut status = listing::column(tr, "status", "ui-col-status", 20);
+    status.trail = true;
+    list.columns = vec![listing::sortable(listing::column(tr, "name", "extra-types-label", 40), state, &base), status];
+    let mut sheets = Vec::new();
+    for t in all {
+        let label = xs::type_row_label(tr, &t);
+        let mine = refused.filter(|r| r.on == Some(t.id));
+        let sheet = format!("rename-{}", t.id);
+        let toggle = Button {
+            label: tr.t(if t.active { "extra-types-hide" } else { "extra-types-show" }),
+            icon: if t.active { "eye-off" } else { "eye" }.into(),
+            post: format!("{base}/{}/{}", t.id, if t.active { "hide" } else { "show" }),
+            ..Button::default()
+        };
+        let chip = if t.active { Cell::chip("present", tr.t("calendar-room-in-use")) } else { Cell::chip("neutral", tr.t("extra-types-hidden")) };
+        list.rows.push(Row {
+            id: t.id.to_string(),
+            name: label.clone(),
+            href: format!("#{sheet}"),
+            cells: vec![Cell::plain(label.clone()), chip],
+            actions: RowActions { button: None, items: vec![Button::link("pencil", tr.t("extra-types-rename"), format!("#{sheet}")), toggle] },
+            testid: "extra-type".into(),
+            data_state: if t.active { "active" } else { "hidden" }.into(),
+            ..Row::default()
+        });
+        sheets.push(TypeView {
+            sheet,
+            value: mine.map_or(label, |r| r.typed.clone()),
+            rename_action: format!("{base}/{}", t.id),
+            error: mine.map(|r| r.error.clone()).unwrap_or_default(),
+        });
+    }
+    list.total = list.rows.len() as i64;
+    list.counted(&SchoolFormat::new(&actor.school, tr));
+    Ok((list, sheets))
+}
+
+async fn types_print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    types_document(req, &auth, &services, &Form::parse(&body)).await
+}
+
+/// The session types on paper; the API's print calls it too.
+pub(crate) async fn types_document(req: db::context::Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+    crate::web::students::common::allow(auth, &req.actor, Action::ManageSessionChanges)?;
+    let state = ListState::parse(TYPES, form.pairs().filter(|(k, _)| *k != "cursor"));
+    let ids = listing::selection(form);
+    let (list, _) = type_list(auth, &req, &state, ids.as_deref(), None).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
+    let table = listing::printed(&list, &state, &fmt, "extra_session_types", "extra-types-title", Vec::new(), ids.is_some());
+    listing::print(req, auth, services, table).await
+}
+
+async fn types_response(auth: &Auth, req: &db::context::Request<'_>, refused: Option<TypeRefused>, state: &ListState) -> Result<Response, Problem> {
     let actor = &req.actor;
     let title = translator_for_actor(actor).t("extra-types-title");
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
-    let all = types::list(&req.tx, true).await.map_err(|e| auth.internal(e))?;
     let base = types_base(actor);
     let r = refused.as_ref();
-    let rows = all
-        .iter()
-        .map(|t| TypeView {
-            label: r.filter(|r| r.on == Some(t.id)).map_or_else(|| xs::type_row_label(tr, t), |r| r.typed.clone()),
-            active: t.active,
-            rename_action: format!("{base}/{}", t.id),
-            toggle_action: format!("{base}/{}/{}", t.id, if t.active { "hide" } else { "show" }),
-            toggle_label: tr.t(if t.active { "extra-types-hide" } else { "extra-types-show" }),
-            error: r.filter(|r| r.on == Some(t.id)).map(|r| r.error.clone()).unwrap_or_default(),
-        })
-        .collect();
+    let (list, rows) = type_list(auth, req, state, None, r).await?;
+    let list = listing::paged(list, state, &SchoolFormat::new(&actor.school, tr));
     let adding = r.filter(|r| r.on.is_none());
     let page = TypesPage {
         layout,
         tr,
         shell,
         title,
-        no_actions: Vec::new(),
+        no_actions: vec![HeaderAction { href: "#new-type".into(), icon: "plus".into(), label: tr.t("extra-types-add") }],
         back_href: list_base(actor),
         problem: r.map(|r| r.problem.clone()).unwrap_or_default(),
+        list,
         rows,
         add_action: base,
         add_value: adding.map(|r| r.typed.clone()).unwrap_or_default(),
@@ -564,9 +824,10 @@ async fn types_response(auth: &Auth, req: &db::context::Request<'_>, refused: Op
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
-async fn types_page(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn types_page(auth: Auth, Extension(db): Extension<Db>, axum::extract::Query(query): axum::extract::Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ManageSessionChanges);
-    types_response(&auth, &req, None).await
+    let state = ListState::parse(TYPES, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    types_response(&auth, &req, None, &state).await
 }
 
 #[derive(Clone, Copy)]
@@ -608,7 +869,7 @@ async fn type_write(auth: Auth, db: Db, write: TypeWrite, body: Bytes) -> Result
             _ => {
                 drop(req);
                 let req = auth.begin(&mut conn).await?;
-                types_response(&auth, &req, Some(refused)).await
+                types_response(&auth, &req, Some(refused), &ListState::parse(TYPES, [])).await
             }
         },
     }

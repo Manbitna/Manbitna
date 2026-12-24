@@ -240,7 +240,7 @@ async fn group_tracking_print_and_today_strip() {
     assert_eq!(replies(&home), replies(&page), "office home card and group tracking agree");
     let (st, today) = get(&router, "/s/sidr/director/office/today", &director).await;
     assert_eq!(st, StatusCode::OK);
-    assert!(today.contains("presence-strip"), "today strip missing");
+    assert!(!today.contains("presence-strip"), "the sessions of today have no notice above them (046 FR-008)");
     let (st, _) = get(&router, &format!("/s/sidr/teacher/presence/groups/{}", sent.group_id), &teacher).await;
     assert_eq!(st, StatusCode::NOT_FOUND);
 }

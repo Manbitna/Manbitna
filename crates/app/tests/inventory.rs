@@ -228,18 +228,21 @@ async fn moves_are_filtered_and_remembered() {
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let item = site.item(1).await;
+    // A row of the data view links to its item.
+    let link = |id: &dyn std::fmt::Display| format!("href=\"{BASE}/{id}\"");
+    let (one_row, two_row) = (link(&item), link(&site.item(2).await));
     let room_1 = cal::SIDR_ROOM_1.to_string();
 
     let list = site.get(&format!("{BASE}?room={room_1}"), &director).await;
     assert_eq!(list.status, StatusCode::OK, "{}", list.body);
     assert!(list.body.contains("dir=\"rtl\""));
-    assert!(list.body.contains("item-1\"") && !list.body.contains("item-2\""));
+    assert!(list.body.contains(&one_row) && !list.body.contains(&two_row));
     let spare = site.get(&format!("{BASE}?room=none"), &director).await;
-    assert!(spare.body.contains("item-2\"") && !spare.body.contains("item-1\""));
+    assert!(spare.body.contains(&two_row) && !spare.body.contains(&one_row));
     let repair = site.get(&format!("{BASE}?state=repair"), &director).await;
-    assert!(repair.body.contains("item-2\"") && !repair.body.contains("item-1\""));
-    let one = site.get(&format!("{BASE}?number=2"), &director).await;
-    assert!(one.body.contains("item-2\"") && !one.body.contains("item-1\""));
+    assert!(repair.body.contains(&two_row) && !repair.body.contains(&one_row));
+    let found = site.get(&format!("{BASE}?number=2"), &director).await;
+    assert!(found.body.contains(&two_row) && !found.body.contains(&one_row));
 
     let room_2 = cal::SIDR_ROOM_2.to_string();
     let moved = site
@@ -271,13 +274,14 @@ async fn retiring_needs_a_reason_and_can_be_undone() {
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let item = site.item(1).await;
+    let one_row = format!("href=\"{BASE}/{item}\"");
     let at = |path: &str| format!("{BASE}/{item}{path}");
 
     assert_eq!(site.form(&at("/retire"), &director, &[("reason", " ")]).await.status, StatusCode::UNPROCESSABLE_ENTITY);
     let retired = site.form(&at("/retire"), &director, &[("reason", "انكسرت")]).await;
     assert_eq!(retired.status, StatusCode::SEE_OTHER, "{}", retired.body);
-    assert!(!site.get(BASE, &director).await.body.contains("item-1\""));
-    assert!(site.get(&format!("{BASE}?state=retired"), &director).await.body.contains("item-1\""));
+    assert!(!site.get(BASE, &director).await.body.contains(&one_row));
+    assert!(site.get(&format!("{BASE}?state=retired"), &director).await.body.contains(&one_row));
     assert!(site.get(&at(""), &director).await.body.contains("انكسرت"));
     // A retired item cannot change, and keeps its number.
     let edit = site.form(&at(""), &director, &[("number", "1"), ("type", "كرسي")]).await;
@@ -287,7 +291,7 @@ async fn retiring_needs_a_reason_and_can_be_undone() {
 
     let restored = site.form(&at("/restore"), &director, &[("reason", "أُصلحت")]).await;
     assert_eq!(restored.status, StatusCode::SEE_OTHER, "{}", restored.body);
-    assert!(site.get(BASE, &director).await.body.contains("item-1\""));
+    assert!(site.get(BASE, &director).await.body.contains(&one_row));
     assert_eq!(site.count("audit_events WHERE action IN ('inventory_item.retired', 'inventory_item.restored') AND reason IS NOT NULL").await, 2);
 }
 

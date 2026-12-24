@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
@@ -42,6 +42,10 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/groups/{{groupId}}/sessions"), get(group_sessions))
         .route(&format!("{m}/calendar/week"), get(calendar_week))
         .route(&format!("{m}/today"), get(today))
+        .route(
+            &format!("{m}/today/print"),
+            axum::routing::post(print_today),
+        )
 }
 
 macro_rules! begin {
@@ -197,6 +201,49 @@ async fn calendar_week(auth: Auth, Extension(db): Extension<Db>, Query(query): Q
     Ok(reply(StatusCode::OK, &Value::Array(days.iter().map(calendar_day_json).collect())))
 }
 
+async fn today_list(
+    req: &db::context::Request<'_>,
+    config: &Config,
+    query: &HashMap<String, String>,
+) -> db::Result<Value> {
+    use crate::web::office::{session_list, today};
+    let tr = translator_for_actor(&req.actor);
+    let state = crate::data_view::ListState::parse(
+        today::DEF,
+        query.iter().map(|(k, v)| (k.as_str(), v.as_str())),
+    );
+    let (_, _, items, views) = today::items(req, config, tr, &state).await?;
+    let raw = |id: Uuid| {
+        let item = items.iter().find(|i| i.id == id)?;
+        let view = views.iter().find(|v| v.id == id)?;
+        Some(session_list::json(item, view, tr))
+    };
+    Ok(crate::queue::answer(
+        &state,
+        &session_list::today_spec(tr, String::new()),
+        &items,
+        query,
+        raw,
+    ))
+}
+
+async fn print_today(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    body: axum::body::Bytes,
+) -> Result<Response, Problem> {
+    crate::web::office::today::print_list(
+        auth,
+        &config,
+        &db,
+        &services,
+        &crate::queue::print_form(&body),
+    )
+    .await
+}
+
 pub(crate) fn calendar_day_json(d: &reads::CalendarDay) -> Value {
     json!({
         "date": d.date.to_string(),
@@ -269,7 +316,14 @@ async fn session(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
     Ok(reply(StatusCode::OK, &session_json(&view, crate::page::translator_for_actor(&req.actor))))
 }
 
-async fn today(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+/// `GET /today`: the classes of the day. With `view` the data view's rows, counts and choices come too
+/// (046 T030); only then, because installed apps refuse keys they do not know.
+async fn today(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     allow(&auth, &req, Action::ViewSchedule)?;
     let internal = |e: db::Error| auth.internal(e);
@@ -301,8 +355,13 @@ async fn today(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Has
         .into_iter()
         .next();
     use chrono::Datelike;
-    let is_teaching_day = !req.actor.school.weekend_days.contains(&(date.weekday().number_from_monday() as i16)) && closure.is_none();
-    let body = json!({
+    let is_teaching_day = !req
+        .actor
+        .school
+        .weekend_days
+        .contains(&(date.weekday().number_from_monday() as i16))
+        && closure.is_none();
+    let mut body = json!({
         "date": date.to_string(),
         "is_teaching_day": is_teaching_day,
         "closure": closure.as_ref().map(crate::api::calendar::exception_json),
@@ -313,5 +372,13 @@ async fn today(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Has
         "needs_teacher": data.needs_teacher.iter().map(|v| session_json(v, crate::page::translator_for_actor(&req.actor))).collect::<Vec<_>>(),
         "counts": { "scheduled": data.scheduled, "changed": data.changed, "cancelled": data.cancelled },
     });
+    if query.contains_key("view")
+        && let (Some(body), Value::Object(list)) = (
+            body.as_object_mut(),
+            today_list(&req, &config, &query).await.map_err(internal)?,
+        )
+    {
+        body.extend(list);
+    }
     Ok(reply(StatusCode::OK, &body))
 }

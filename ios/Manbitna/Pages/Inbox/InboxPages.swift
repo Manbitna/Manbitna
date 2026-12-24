@@ -112,8 +112,7 @@ struct InboxView: View {
     @Environment(\.l10n) private var l10n
     // Kept with the tab, so the list comes back on the folder it was left on (028 FR-036).
     @MbKept("inbox.view") private var view = InboxNoticeView.received
-    @MbKept("inbox.child") private var child: String? = nil
-    @State private var threadView: InboxThreadView
+    private let handover: Bool
 
     init(
         env: InboxEnv, route: SchoolRoute,
@@ -122,7 +121,7 @@ struct InboxView: View {
         self.env = env
         self.route = InboxRoute(route)
         prefill = route.prefill
-        _threadView = State(initialValue: route.relatedId == "handover" ? .handover : .mine)
+        handover = route.relatedId == "handover"
         self.onOpen = onOpen
         self.onExit = onExit
     }
@@ -136,9 +135,9 @@ struct InboxView: View {
     @ViewBuilder private var screen: some View {
         switch route {
         case .list:
-            InboxListView(env: env, view: $view, child: $child) { go($0) }
+            InboxListView(env: env, view: $view) { go($0) }
         case .drafts:
-            DraftsView(env: env, onOpen: { go(.compose($0)) }, onBack: onExit)
+            DraftsView(env: env, onOpen: { go(.compose($0)) })
         case .compose(let id):
             ComposeNoticeView(env: env, routeId: id, initial: NoticeDraftContent.spotlight(prefill), onBack: onExit) { sent in
                 onExit()
@@ -154,7 +153,7 @@ struct InboxView: View {
         case .status(let id):
             NoticeStatusView(env: env, id: id, onBack: onExit)
         case .threads:
-            OfficeThreadsView(env: env, view: $threadView, onBack: onExit) { id, review, canAssign in
+            OfficeThreadsView(env: env, startView: handover ? OfficeThreadsView.handover : nil) { id, review, canAssign in
                 go(.thread(id, review: review, canAssign: canAssign))
             }
         case .thread(let id, let review, let canAssign):
@@ -207,15 +206,9 @@ extension InboxRoute {
 
 // MARK: List
 
-@Observable @MainActor
-private final class NoticeListState {
-    var unread = 0
-}
-
 private struct InboxListView: View {
     let env: InboxEnv
     @Binding var view: InboxNoticeView
-    @Binding var child: String?
     let open: (InboxRoute) -> Void
 
     @Environment(\.l10n) private var l10n
@@ -243,12 +236,12 @@ private struct InboxListView: View {
         if env.canCompose {
             all += [MbOption(id: "sent", label: l10n.t("inbox-sent")), MbOption(id: "drafts", label: l10n.t("inbox-drafts"))]
         }
-        return all + [MbOption(id: "archived", label: l10n.t("inbox-archive"))]
+        return all
     }
 
     var body: some View {
         list.sheet(item: $sheet, onDismiss: { if DataRevision.current != revisionAtOpen { refresh += 1 } }) { item in
-            InboxSheetFrame(onClose: { sheet = nil }) { sheetContent(item) }
+            InboxSheetFrame(onClose: { sheet = nil }) { sheetContent(item) }.mbSheetRoot()
         }
         .onChange(of: sheet) { old, new in if old == nil, new != nil { revisionAtOpen = DataRevision.current } }
     }
@@ -276,16 +269,17 @@ private struct InboxListView: View {
                 }
             }
             MbHairline()
-            InboxPage {
-                if env.role == "guardian" { GuardianFilter(env: env, child: $child) }
-                if showsDrafts {
-                    DraftsList(env: env, refresh: refresh) { sheet = .compose($0) }
-                } else {
-                    NoticeList(env: env, view: view, child: view == .sent ? nil : child, refresh: refresh, onReceived: { self.view = .received }) {
-                        sheet = .notice($0)
-                    }
-                    .id(NoticeListKey(view: view, child: child))
-                }
+            if showsDrafts {
+                // The data view scrolls by itself.
+                DraftsList(env: env, refresh: refresh) { sheet = .compose($0) }
+            } else {
+                // The received notices come with their own views, the archive among them (046).
+                RowsView(
+                    source: env.queue, path: "notices", printPath: "/inbox/notices/print", title: l10n.t("inbox-title"),
+                    emptyText: l10n.t("inbox-no-notices"), startView: view == .sent ? "sent" : nil, refresh: refresh,
+                    onOpen: { sheet = .notice($0) }
+                )
+                .id(view)
             }
         }
     }
@@ -305,103 +299,4 @@ private struct InboxListView: View {
         }
     }
     private var showsDrafts: Bool { drafts && env.canCompose }
-}
-
-private struct NoticeListKey: Hashable {
-    var view: InboxNoticeView
-    var child: String?
-}
-
-private struct GuardianFilter: View {
-    let env: InboxEnv
-    @Binding var child: String?
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        InboxLoad(env: env, fetch: { try await env.service.children() }) { children, _ in
-            if !children.isEmpty {
-                InboxHeading(text: l10n.t("inbox-filter-child"))
-                VStack(spacing: 0) {
-                    InboxChoice(label: l10n.t("inbox-all-children"), selected: child == nil) { child = nil }
-                    ForEach(children) { option in
-                        InboxChoice(label: option.name, selected: child == option.id) { child = option.id }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct NoticeList: View {
-    let env: InboxEnv
-    let view: InboxNoticeView
-    let refresh: Int
-    let onReceived: () -> Void
-    let open: (String) -> Void
-
-    @MbKept private var pager: InboxPager<InboxSchemas.NoticeItem>
-    @MbKept private var state: NoticeListState
-    @Environment(\.l10n) private var l10n
-    @Environment(\.schoolDigits) private var digits
-
-    init(env: InboxEnv, view: InboxNoticeView, child: String?, refresh: Int, onReceived: @escaping () -> Void, open: @escaping (String) -> Void) {
-        self.env = env
-        self.view = view
-        self.refresh = refresh
-        self.onReceived = onReceived
-        self.open = open
-        // The pager and its unread count are kept together, per folder and child.
-        let key = "notices.\(view.rawValue).\(child ?? "")"
-        let state = NoticeListState()
-        _state = MbKept(wrappedValue: state, key + ".state")
-        _pager = MbKept(wrappedValue: InboxPager(
-            actions: InboxActions(onFailure: env.onFailure), identity: { $0.id }
-        ) { cursor in
-            let page = try await env.service.notices(view: view, childId: child, cursor: cursor)
-            if cursor == nil { state.unread = page.unreadCount }
-            return (page.items, page.nextCursor)
-        }, key + ".pager")
-    }
-
-    var body: some View {
-        let clock = InboxClock(zone: env.timezone, language: l10n.language, digits: digits)
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            InboxFeedback(actions: pager.actions, fallback: pager.loaded ? nil : { Task { await pager.reload() } })
-            if pager.loaded {
-                if view == .received { InboxText(text: digits.format(l10n.t("inbox-unread", state.unread))) }
-                if pager.items.isEmpty {
-                    MbEmptyState(
-                        text: l10n.t("inbox-no-notices"),
-                        actionLabel: view == .received ? nil : l10n.t("inbox-back-to-received"),
-                        onAction: view == .received ? nil : onReceived
-                    )
-                    .frame(maxWidth: .infinity)
-                }
-                VStack(spacing: 0) {
-                    ForEach(pager.items, id: \.id) { item in
-                        MbNoticeItem(notice: noticeData(item, clock: clock), unreadLabel: l10n.t("inbox-not-opened")) {
-                            open(item.id)
-                        }
-                        .accessibilityIdentifier("inbox.notice")
-                    }
-                }
-                InboxMoreButton(pager: pager)
-            }
-        }
-        .mbLoad(id: refresh, owner: pager) { await pager.reload(); return pager.actions.error == nil }
-    }
-
-    /// The row: "Important" and "Pinned" are chips of their own in `MbNoticeItem`, so only the other
-    /// badges (corrected, reminded, archived) join the class labels.
-    private func noticeData(_ item: InboxSchemas.NoticeItem, clock: InboxClock) -> MbNoticeData {
-        var chips = item.classLabels
-        if item.correctedAt != nil { chips.append(l10n.t("inbox-corrected")) }
-        if item.lastRemindedAt != nil { chips.append(l10n.t("inbox-reminded")) }
-        if item.archived { chips.append(l10n.t("inbox-archived")) }
-        return MbNoticeData(
-            id: item.id, sender: item.attribution.label, title: item.summary, time: clock.string(item.publishedAt),
-            chips: chips, unread: view == .received && item.state == .notOpened,
-            important: item.flags.important, pinned: item.pinned == true
-        )
-    }
 }

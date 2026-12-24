@@ -9,6 +9,7 @@ struct RegistersPage: View {
     // Kept with the tab (028 FR-036).
     @MbKept private var model: RegisterModel?
     @MbKept("registers.loaded") private var loaded: Bool? = nil
+    @MbKept("registers.list") private var list = MbDataViewState()
     @MbKept("registers.attempt") private var attempt = 0
     @MbKept("registers.loads") private var loads = MbLoadAnchor()
 
@@ -38,10 +39,31 @@ struct RegistersPage: View {
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                EndedRoleNotice(offline: offline, monthNames: monthNames)
-                content
+        Group {
+            if let model {
+                let registers = model.myRegisters.toDoFirst
+                let sent = registers.filter { $0.status == "submitted" }
+                let todo = registers.filter { $0.status != "submitted" }
+                // The local model, so the list also works offline (004): the views and rows are drawn from it, as on the web.
+                LocalRowsView(
+                    source: LiveQueueSource(api: context.app.api, membershipId: context.app.context?.membershipId ?? ""),
+                    printPath: "/registers/mine/print", title: l10n.t("register-my-title"), emptyText: l10n.t("register-empty"),
+                    rows: (list.view == "sent" ? sent : todo).map { row($0, state: model.localStates[$0.session.id]) },
+                    phase: loaded == nil ? .loading : loaded == true ? .ready : .failed,
+                    onRetry: { attempt += 1 },
+                    views: [
+                        MbViewTab(key: "todo", label: l10n.t("register-view-todo"), count: loaded == true ? todo.count : nil),
+                        MbViewTab(key: "sent", label: l10n.t("register-view-sent"), count: loaded == true ? sent.count : nil),
+                    ],
+                    state: $list,
+                    onOpen: { context.open(SchoolRoute(.Register, id: $0)) },
+                    header: {
+                        EndedRoleNotice(offline: offline, monthNames: monthNames)
+                        if model.listFromSavedCopy { MbBanner(kind: .info, text: l10n.t("offline-banner")) }
+                    }
+                )
+            } else {
+                MbEmptyState(text: l10n.t("android-school-work-unavailable"))
             }
         }
         .background(theme.colors.bg)
@@ -55,37 +77,17 @@ struct RegistersPage: View {
         .task(id: offline.stateRevision) { await refreshStates() }
     }
 
-    @ViewBuilder private var content: some View {
-        if let model {
-            switch loaded {
-            case nil:
-                MbSkeleton(rows: 3).padding(Tokens.Space.s4)
-            case false?:
-                MbEmptyState(
-                    text: model.problem?.userMessage(l10n) ?? l10n.t("android-school-work-unavailable"),
-                    actionLabel: l10n.t("sync-retry"), onAction: { attempt += 1 }
-                )
-            case true?:
-                if model.listFromSavedCopy {
-                    MbBanner(kind: .info, text: l10n.t("offline-banner"))
-                        .padding(.horizontal, Tokens.Space.s4).padding(.top, Tokens.Space.s3)
-                }
-                if model.myRegisters.isEmpty {
-                    MbEmptyState(text: l10n.t("register-empty"))
-                } else {
-                    ForEach(model.myRegisters.toDoFirst, id: \.session.id) { item in
-                        RegisterDueCard(
-                            item: item, state: model.localStates[item.session.id],
-                            dateLabel: dateLabel(item.session.sessionDate)
-                        ) { context.open(SchoolRoute(.Register, id: item.session.id)) }
-                            .padding(.horizontal, Tokens.Space.s4)
-                            .padding(.top, Tokens.Space.s3)
-                    }
-                }
-            }
-        } else {
-            MbEmptyState(text: l10n.t("android-school-work-unavailable"))
-        }
+    private func row(_ item: RegisterListing, state: SyncIndicator?) -> MbDataRow {
+        MbDataRow(
+            id: item.session.id, title: item.session.group.label,
+            // Where the marks stand when they wait on this phone.
+            second: [
+                mbLtr(digits.format("\(item.session.startTime)–\(item.session.endTime)")),
+                item.cover ? l10n.t("cover-badge") : nil,
+                state.map { MbSyncState($0).label(time: nil, l10n: l10n) },
+            ].compactMap { $0 }.joined(separator: " · "),
+            chip: MbDataChip(kind: item.statusKind, label: item.statusLabel(l10n)), day: dateLabel(item.session.sessionDate)
+        )
     }
 
     private func dateLabel(_ iso: String) -> String {
@@ -135,7 +137,7 @@ struct RegisterDueCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: Tokens.Space.s1) {
                         if item.cover { MbStatusChip(kind: .excused, label: l10n.t("cover-badge")) }
-                        MbStatusChip(kind: statusKind, label: statusLabel)
+                        MbStatusChip(kind: item.statusKind, label: item.statusLabel(l10n))
                     }
                 }
                 if let state {
@@ -153,17 +155,19 @@ struct RegisterDueCard: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("register-row")
     }
+}
 
-    private var statusKind: MbStatusKind {
-        switch item.status {
+extension RegisterListing {
+    var statusKind: MbStatusKind {
+        switch status {
         case "submitted": .present
         case "untouched": .unmarked
         default: .neutral
         }
     }
 
-    private var statusLabel: String {
-        switch item.status {
+    func statusLabel(_ l10n: L10n) -> String {
+        switch status {
         case "submitted": l10n.t("register-status-submitted")
         case "untouched": l10n.t("register-status-untouched")
         default: l10n.t("register-status-in-progress")

@@ -1,5 +1,11 @@
 package com.manbitna.app.groups
 
+import com.manbitna.app.home.DataListView
+import com.manbitna.app.ui.components.MbDataAction
+import com.manbitna.app.ui.components.MbDataChip
+import com.manbitna.app.ui.components.MbDataFilter
+import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbViewTab
 import com.manbitna.app.home.LoadEffect
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalContext
@@ -19,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.manbitna.app.ui.components.MbBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,19 +61,54 @@ import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import kotlinx.coroutines.launch
 
-/** US3 Group list screen (used by office for all groups and by teachers for their assigned groups). */
+/** The groups of the school on the data view (046): active and archived, programme and year filters. */
 @Composable
-fun GroupsListScreen(
+internal fun GroupsListScreen(
     vm: GroupsViewModel,
     teacherMode: Boolean = false,
     onOpenGroup: (String) -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray,
+    onOpenWeek: ((String) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
-    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    val timetable = stringResource(R.string.staff_action_timetable)
+    val archived = stringResource(R.string.groups_archived_chip)
+    val full = stringResource(R.string.groups_full_chip)
+    val rows = vm.data.page.items.map { g ->
+        val size = digits.format(if (g.capacity != null) "${g.studentCount}/${g.capacity}" else "${g.studentCount}")
+        MbDataRow(
+            id = g.id,
+            title = g.label,
+            second = listOf(g.programmeName, g.teachers.joinToString("، ") { it.name }, size).filter { it.isNotEmpty() }.joinToString(" · "),
+            chip = when {
+                g.archived -> MbDataChip(MbStatusKind.Neutral, archived)
+                g.capacity != null && g.studentCount >= g.capacity -> MbDataChip(MbStatusKind.Late, full)
+                else -> null
+            },
+            menu = listOfNotNull(onOpenWeek?.let { open -> MbDataAction(timetable, R.drawable.ic_calendar) { open(g.id) } }),
+        )
+    }
+    val views = vm.data.page.views.map { (key, count) ->
+        MbViewTab(key, stringResource(if (key == "archived") R.string.groups_archived_chip else R.string.groups_view_active), count)
+    }
+    val filters = listOfNotNull(
+        vm.programmes.takeIf { it.isNotEmpty() }?.let { choices ->
+            MbDataFilter("programme", stringResource(R.string.groups_filter_programme), choices.map { MbOption(it.id, it.name) })
+        },
+        vm.years.takeIf { it.isNotEmpty() }?.let { choices ->
+            MbDataFilter("year", stringResource(R.string.groups_field_year), choices.map { MbOption(it.id, it.name) })
+        },
+    )
+    LaunchedEffect(vm) { vm.loadFilters() }
 
-    LoadEffect("groups", vm) { if (!vm.loadGroups()) markFailed() }
+    // 046: a teacher's classes are one data view.
+    if (teacherMode) {
+        MyGroupsScreen(vm, onOpenGroup, onBack, modifier)
+        return
+    }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
@@ -74,56 +116,18 @@ fun GroupsListScreen(
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
         )
-        vm.problem?.let { p ->
-            MbBanner(
-                kind = MbBannerKind.Error,
-                text = p.title,
-                onClose = vm::clearProblem,
-                closeLabel = stringResource(R.string.action_close),
-                modifier = Modifier.padding(space.s4),
-            )
-        }
-        if (vm.groups.isEmpty()) {
-            MbEmptyState(text = stringResource(if (teacherMode) R.string.groups_teacher_empty else R.string.groups_title))
-        } else {
-            GroupsListContent(vm.groups, onOpenGroup, Modifier.weight(1f))
-        }
-    }
-}
-
-/** M08 groups: totals, a search over group and teacher names that survives opening a group, then the cards. */
-@Composable
-internal fun GroupsListContent(groups: List<GroupSummary>, onOpenGroup: (String) -> Unit, modifier: Modifier = Modifier) {
-    val space = LocalMbSpacing.current
-    val digits = LocalMbDigits.current
-    var query by rememberSaveable { mutableStateOf("") }
-    val shown = groups.filter { g ->
-        foldedContains(g.label, query) || g.teachers.any { foldedContains(it.name, query) }
-    }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = space.s3), verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
-            BasicText(
-                stringResource(R.string.groups_totals, digits.format(groups.size.toString()), digits.format(groups.sumOf { it.studentCount }.toString())),
-                style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg),
-            )
-            MbSearchField(query, { query = it }, stringResource(R.string.groups_search_or_teacher), showsLabel = false)
-        }
-        if (shown.isEmpty()) MbEmptyState(stringResource(R.string.groups_no_match))
-        else MbListCard(Modifier.padding(horizontal = space.s4)) {
-            shown.forEachIndexed { i, g ->
-                // %d takes the device locale's digits; normalise the whole chip to the school's.
-                val count = digits.format(
-                    if (g.capacity != null) stringResource(R.string.groups_count_of, g.studentCount, g.capacity.toString())
-                    else stringResource(R.string.groups_count_plain, g.studentCount),
-                )
-                MbListRow(
-                    primary = g.label,
-                    secondary = listOfNotNull(g.teachers.joinToString("، ") { it.name }.ifEmpty { null }, g.programmeName).joinToString(" · "),
-                    trailing = { MbStatusChip(MbStatusKind.Neutral, count) },
-                    chevron = true, showDivider = i < shown.lastIndex, onClick = { onOpenGroup(g.id) },
-                )
-            }
-        }
+        DataListView(
+            name = "groups-list",
+            list = vm.data,
+            rows = rows,
+            emptyText = stringResource(if (teacherMode) R.string.groups_teacher_empty else R.string.groups_no_match),
+            print = { print("groups/print", it) },
+            modifier = Modifier.weight(1f),
+            views = views,
+            searchLabel = stringResource(R.string.groups_search_label),
+            filters = filters,
+            onOpen = { onOpenGroup(it.id) },
+        )
     }
 }
 
@@ -143,7 +147,14 @@ fun GroupDetailScreen(
     onAddExtra: (() -> Unit)? = null,
     // 040 behaviour notes: tick pupils and write one note for each (FR-004, FR-009); null hides the ticks.
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null,
+    /** The office roster's print. */
+    print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
 ) {
+    // 046: a teacher's class is one data view.
+    if (teacherMode) {
+        ClassRosterScreen(vm, groupId, onBack, modifier, onOpenStudent, onOpenWeek, onAddExtra, behaviour)
+        return
+    }
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
@@ -181,6 +192,71 @@ fun GroupDetailScreen(
     }
 
     val group = vm.currentGroup
+
+    // The office's roster is its own list (046); the teacher's stays on this page.
+    var rosterOpen by rememberSaveable(groupId) { mutableStateOf(false) }
+    var noted by remember { mutableStateOf<List<com.manbitna.app.behaviour.ComposePupil>>(emptyList()) }
+    var ending by remember { mutableStateOf<com.manbitna.app.api.RosterEntry?>(null) }
+    var endOn by rememberSaveable { mutableStateOf("") }
+    var endReason by rememberScreenDraft("group-end") { mutableStateOf("") }
+    val rosterList = remember(groupId) { vm.rosterList(groupId) }
+    val rosterTitle = stringResource(R.string.groups_roster_title)
+
+    if (rosterOpen && !teacherMode) {
+        val sentText = stringResource(R.string.behaviour_compose_sent)
+        val context = LocalContext.current
+        GroupRosterScreen(
+            list = rosterList,
+            title = group?.label ?: rosterTitle,
+            onBack = { rosterOpen = false },
+            print = { print("groups/$groupId/roster", it) },
+            modifier = modifier,
+            onOpenStudent = onOpenStudent,
+            onTransfer = {
+                transferStudentId = it.studentId
+                rosterOpen = false
+            },
+            onEnd = { ending = it; endOn = ""; endReason = "" },
+            onNote = behaviour?.let { { entries -> noted = entries.map { com.manbitna.app.behaviour.ComposePupil(it.studentId, it.name) } } },
+        )
+        androidx.activity.compose.BackHandler { rosterOpen = false }
+        if (behaviour != null && noted.isNotEmpty()) com.manbitna.app.behaviour.BehaviourComposeSheet(
+            api = behaviour,
+            pupils = noted,
+            onDismiss = { noted = emptyList() },
+            send = { com.manbitna.app.behaviour.onlineSend(behaviour, it) },
+            onDone = {
+                noted = emptyList()
+                rosterList.state = rosterList.state.copy(ids = emptySet(), all = false, selecting = false)
+                android.widget.Toast.makeText(context, sentText, android.widget.Toast.LENGTH_SHORT).show()
+            },
+            groupId = groupId,
+        )
+        ending?.let { entry ->
+            MbBottomSheet(onDismiss = { ending = null }, title = stringResource(R.string.groups_membership_end)) {
+                Column(Modifier.padding(horizontal = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                    BasicText(entry.name, style = LocalMbType.current.body.copy(color = colors.fg))
+                    MbTextField(endOn, { endOn = it }, label = stringResource(R.string.groups_end_from), kind = MbFieldKind.Ltr)
+                    MbTextField(endReason, { endReason = it }, label = stringResource(R.string.groups_membership_reason))
+                    MbButton(
+                        text = stringResource(R.string.groups_membership_end),
+                        onClick = {
+                            scope.launch {
+                                if (vm.endMembership(groupId, entry.enrolmentId.orEmpty(), endOn, endReason)) {
+                                    ending = null
+                                    rosterList.load()
+                                }
+                            }
+                        },
+                        enabled = endOn.isNotBlank() && endReason.trim().length >= 3,
+                        variant = MbButtonVariant.Danger,
+                        loading = vm.loading,
+                    )
+                }
+            }
+        }
+        return
+    }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
@@ -226,64 +302,70 @@ fun GroupDetailScreen(
                     Modifier.fillMaxWidth().padding(horizontal = space.s4), MbButtonVariant.Secondary, icon = R.drawable.ic_plus,
                 )
             }
-            // Roster by date (names only — FR-010, Constitution III). Picking a day shows its list at once; no picked day is today's.
-            MbSectionHeader(text = stringResource(R.string.groups_roster_title))
-            Column(Modifier.padding(horizontal = space.s4)) {
-                MbDatePicker(
-                    label = stringResource(R.string.groups_roster_on),
-                    value = runCatching { LocalDate.parse(onDate) }.getOrNull(),
-                    onChange = { onDate = it.toString(); scope.launch { vm.loadRoster(groupId, onDate) } },
-                    monthStyle = monthStyleOf(monthNames),
-                )
-                if (onDate.isNotBlank()) {
+            if (!teacherMode) {
+                MbListCard(Modifier.padding(horizontal = space.s4)) {
+                    MbListRow(primary = rosterTitle, chevron = true, showDivider = false, onClick = { rosterOpen = true })
+                }
+            } else {
+                // Roster by date (names only — FR-010, Constitution III). Picking a day shows its list at once; no picked day is today's.
+                MbSectionHeader(text = stringResource(R.string.groups_roster_title))
+                Column(Modifier.padding(horizontal = space.s4)) {
+                    MbDatePicker(
+                        label = stringResource(R.string.groups_roster_on),
+                        value = runCatching { LocalDate.parse(onDate) }.getOrNull(),
+                        onChange = { onDate = it.toString(); scope.launch { vm.loadRoster(groupId, onDate) } },
+                        monthStyle = monthStyleOf(monthNames),
+                    )
+                    if (onDate.isNotBlank()) {
+                        MbButton(
+                            text = stringResource(R.string.android_date_clear),
+                            onClick = { onDate = ""; scope.launch { vm.loadRoster(groupId, null) } },
+                            variant = MbButtonVariant.Quiet,
+                        )
+                    }
+                }
+                val entries = vm.roster?.entries.orEmpty()
+                // 040 behaviour notes: «ملاحظة سلوك للمحدَّدين (N)» once a pupil is ticked.
+                if (behaviour != null && ticked.isNotEmpty()) {
                     MbButton(
-                        text = stringResource(R.string.android_date_clear),
-                        onClick = { onDate = ""; scope.launch { vm.loadRoster(groupId, null) } },
-                        variant = MbButtonVariant.Quiet,
+                        text = digits.format(stringResource(R.string.behaviour_note_selected, ticked.size)),
+                        onClick = { composing = true },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),
+                        variant = MbButtonVariant.Tinted,
+                        icon = R.drawable.ic_pencil,
                     )
                 }
-            }
-            val entries = vm.roster?.entries.orEmpty()
-            // 040 behaviour notes: «ملاحظة سلوك للمحدَّدين (N)» once a pupil is ticked.
-            if (behaviour != null && ticked.isNotEmpty()) {
-                MbButton(
-                    text = digits.format(stringResource(R.string.behaviour_note_selected, ticked.size)),
-                    onClick = { composing = true },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),
-                    variant = MbButtonVariant.Tinted,
-                    icon = R.drawable.ic_pencil,
-                )
-            }
-            if (entries.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
-                entries.forEachIndexed { i, entry ->
-                    MbListRow(
-                        primary = entry.name, chevron = onOpenStudent != null, showDivider = i < entries.lastIndex,
-                        onClick = onOpenStudent?.let { open -> { open(entry.studentId) } },
-                        leading = behaviour?.let { // 040 behaviour notes
-                            {
-                                com.manbitna.app.behaviour.PupilTick(entry.studentId in ticked, entry.name) {
-                                    ticked = if (entry.studentId in ticked) ticked - entry.studentId else ticked + entry.studentId
+                if (entries.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
+                    entries.forEachIndexed { i, entry ->
+                        MbListRow(
+                            primary = entry.name, chevron = onOpenStudent != null, showDivider = i < entries.lastIndex,
+                            onClick = onOpenStudent?.let { open -> { open(entry.studentId) } },
+                            leading = behaviour?.let { // 040 behaviour notes
+                                {
+                                    com.manbitna.app.behaviour.PupilTick(entry.studentId in ticked, entry.name) {
+                                        ticked = if (entry.studentId in ticked) ticked - entry.studentId else ticked + entry.studentId
+                                    }
                                 }
-                            }
+                            },
+                        )
+                    }
+                }
+                if (behaviour != null && composing) {
+                    val sentText = stringResource(R.string.behaviour_compose_sent)
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    com.manbitna.app.behaviour.BehaviourComposeSheet(
+                        api = behaviour,
+                        pupils = entries.filter { it.studentId in ticked }.map { com.manbitna.app.behaviour.ComposePupil(it.studentId, it.name) },
+                        onDismiss = { composing = false },
+                        send = { com.manbitna.app.behaviour.onlineSend(behaviour, it) },
+                        onDone = {
+                            composing = false
+                            ticked = emptyList()
+                            android.widget.Toast.makeText(context, sentText, android.widget.Toast.LENGTH_SHORT).show()
                         },
+                        groupId = groupId,
                     )
                 }
-            }
-            if (behaviour != null && composing) {
-                val sentText = stringResource(R.string.behaviour_compose_sent)
-                val context = androidx.compose.ui.platform.LocalContext.current
-                com.manbitna.app.behaviour.BehaviourComposeSheet(
-                    api = behaviour,
-                    pupils = entries.filter { it.studentId in ticked }.map { com.manbitna.app.behaviour.ComposePupil(it.studentId, it.name) },
-                    onDismiss = { composing = false },
-                    send = { com.manbitna.app.behaviour.onlineSend(behaviour, it) },
-                    onDone = {
-                        composing = false
-                        ticked = emptyList()
-                        android.widget.Toast.makeText(context, sentText, android.widget.Toast.LENGTH_SHORT).show()
-                    },
-                    groupId = groupId,
-                )
             }
 
             if (!teacherMode) {
@@ -391,13 +473,6 @@ fun GroupDetailScreen(
                             loading = vm.loading,
                         )
                     }
-                }
-
-                // Enrolment history.
-                MbSectionHeader(text = stringResource(R.string.groups_history_title))
-                val res = LocalContext.current.resources
-                vm.enrolments.forEach { e ->
-                    MbListRow(primary = namedPeriod(res, e.studentName, e.startsOn, e.endsOn, R.string.groups_membership_open, R.string.groups_membership_range))
                 }
             }
         }
