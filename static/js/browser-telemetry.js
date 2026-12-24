@@ -16,8 +16,7 @@
   let frame;
   let ready = false;
 
-  // The sandbox gives the sender an opaque origin, even when the browser supplies an
-  // Origin header on the POST. This function runs inside the frame via its srcdoc.
+  // Runs in the sandboxed frame, so the POST has an opaque origin.
   function transport() {
     window.addEventListener("message", (e) => {
       if (e.source !== parent || !e.data?.endpoint || !Array.isArray(e.data.bodies)) return;
@@ -52,13 +51,34 @@
     }
   });
 
-  function report(kind, code, action, meta = {}, frame) {
+  // FR-039: path shape only.
+  function failure(url, method) {
+    const parts = url && new URL(url, location.href).pathname.split("/");
+    return {
+      target: parts?.map((p, i) => p && (/^(s|i|open|logos)$/.test(parts[i - 1]) || !/^[a-z-]+$/.test(p)) ? "{id}" : p).join("/"),
+      method,
+      online: navigator.onLine,
+      page: document.visibilityState,
+    };
+  }
+
+  // Field name and empty flag, never the value.
+  function fieldContext(el) {
+    if (!el.matches(".fmsg[id]")) return {};
+    const c = document.querySelector(`[aria-describedby~="${el.id}"]`);
+    const field = el.id.replace(/[0-9a-f-]{36}/g, "{id}").replace(/-(error|msg)$/, "");
+    if (!c) return { field };
+    const filled = c.matches("fieldset") ? c.querySelector(":checked") : /box|radio/.test(c.type) ? c.checked : c.value;
+    return { field, filled: filled ? "yes" : "no" };
+  }
+
+  function report(kind, code, action, meta = {}, frame, context = {}) {
     if (seen.size >= limit) return;
     const rid = requestId(meta.requestId);
     const status = validStatus(meta.status) ? meta.status : undefined;
     const fingerprint = [kind, code, screen, action];
     if (frame) fingerprint.push(frame.filename, String(frame.lineno), String(frame.colno));
-    const key = JSON.stringify(rid && kind === "visible_error" ? [kind, code, rid] : [fingerprint, status]);
+    const key = JSON.stringify(rid && kind === "visible_error" ? [kind, code, rid, context.field] : [fingerprint, status, context.target]);
     if (seen.has(key)) return;
     seen.add(key);
     const id = crypto.randomUUID().replace(/-/g, "");
@@ -67,15 +87,15 @@
       release: release ? `manbitna-web@${release}` : undefined,
       timestamp: Date.now() / 1000, level: "error",
       message: code, fingerprint,
-      tags: { kind, code, screen, action, request_id: rid, http_status: status && String(status) },
+      tags: { kind, code, screen, action, request_id: rid, http_status: status && String(status), ...context },
     };
     if (frame) event.exception = { values: [{ type: code, stacktrace: { frames: [frame] } }] };
     pending.push([JSON.stringify({ event_id: id }), '{"type":"event"}', JSON.stringify(event)].join("\n"));
     flush();
   }
 
-  function visible(code, action, meta) {
-    report("visible_error", fixedCode.test(code) ? code : "feedback_error", action, meta);
+  function visible(code, action, meta, context) {
+    report("visible_error", fixedCode.test(code) ? code : "feedback_error", action, meta, 0, context);
   }
 
   function scriptFrame(event) {
@@ -86,7 +106,6 @@
         return { filename: file.pathname, lineno: event.lineno, colno: event.colno, in_app: true };
       }
     } catch (_) {
-      // Ignore invalid locations.
     }
     return undefined;
   }
@@ -109,24 +128,24 @@
     }
   }
 
-  // Keep the original result and rejection. The transport runs in its own frame,
-  // so an unavailable telemetry endpoint cannot generate more telemetry.
+  // Keep the original result and rejection.
   window.fetch = function (input, options) {
     return originalFetch.apply(this, arguments).catch((error) => {
       const signal = options?.signal ?? (input instanceof Request ? input.signal : undefined);
       if (error?.name === "TypeError" && !signal?.aborted && isAppRequest(input)) {
         networkErrors.add(error);
-        report("network", "request_failed", "fetch");
+        report("network", "request_failed", "fetch", {}, 0, failure(input.url ?? input, (options ?? input).method ?? "GET"));
       }
       throw error;
     });
   };
-  document.addEventListener("htmx:sendError", () => report("network", "request_failed", "htmx"));
-  document.addEventListener("htmx:timeout", () => report("network", "transport_timeout", "htmx"));
+  const htmxFailure = (code) => ({ detail }) =>
+    report("network", code, "htmx", {}, 0, failure(detail.requestConfig?.path, detail.requestConfig?.verb));
+  document.addEventListener("htmx:sendError", htmxFailure("request_failed"));
+  document.addEventListener("htmx:timeout", htmxFailure("transport_timeout"));
 
-  // Explicit shared UI hooks supply a request ID for that exact response.
   window.mbReportFeedback = (code, action, meta) => {
-    try { visible(code, action, meta); } catch (_) { /* Reporting cannot interrupt the UI. */ }
+    try { visible(code, action, meta); } catch (_) {}
   };
 
   const selector = "[data-report-problem], [data-kind=error]:is(.banner, .fmsg):not(.form-failure, [data-report-managed])";
@@ -145,12 +164,12 @@
       const code = el.dataset.reportProblem || (el.classList.contains("fmsg") ? "field_error" : "banner_error");
       if (reported.get(el) === code) continue;
       reported.set(el, code);
-      visible(code, el.matches(".empty[data-report-problem]") ? "page" : "banner", owners.get(el));
+      visible(code, el.matches(".empty[data-report-problem]") ? "page" : "banner", owners.get(el), fieldContext(el));
     }
   }
   scan(document.documentElement);
 
-  // The afterSwap event runs synchronously before mutations are delivered to the observer.
+  // Runs before the observer sees the swap.
   document.addEventListener("htmx:afterSwap", (e) => {
     const { xhr, elt } = e.detail;
     if (!xhr) return;

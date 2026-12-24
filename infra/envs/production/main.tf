@@ -104,6 +104,9 @@ import {
 module "cloudflare" {
   source = "../../modules/cloudflare"
 
+  # The destinations must exist before a deploy names them.
+  depends_on = [terraform_data.grafana_destination]
+
   # 036: store reviewer sign-in, off unless store_review_email is set.
   store_review_email = var.store_review_email
   store_review_code  = var.store_review_code
@@ -122,6 +125,12 @@ module "cloudflare" {
   # 032: business steps (policy decisions, data changes) are debug lines. Set back to "info" to stop
   # them if the log volume nears the free allowance.
   log_level = "debug"
+
+  # 032 FR-041: grafana.tf makes the destinations; production only.
+  otlp_destinations = local.grafana_export ? {
+    logs   = { destinations = ["grafana-logs"] }
+    traces = { destinations = ["grafana-traces"] }
+  } : null
 
   # 014: production CI approval gates rollout; deploy validates slugs before attaching the route.
   enable_school_hosts = true

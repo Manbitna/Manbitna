@@ -41,5 +41,5 @@ else
 fi
 
 events req "$req" | jq -c '.events.events[] | select((.source.ev? // null) != null) | .source
-  | {ev, lvl, step, route, method, status, ms, outcome, code, decision, deny, check, op, table, stmts, rows, n, db_q, db_ms, operation, operation_ms, fault, sqlstate, pgsrc, fingerprint, class, rev, req, school}
+  | {ev, lvl, step, route, method, status, ms, outcome, code, decision, deny, check, op, table, stmts, rows, n, db_q, db_ms, operation, operation_ms, fault, sqlstate, pgsrc, fingerprint, class, rev, req, school, person, membership, role, path, query, headers, body, answer}
   | with_entries(select(.value != null))'

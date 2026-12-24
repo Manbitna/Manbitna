@@ -95,6 +95,11 @@ def main():
         assert config["observability"] == observability
         deploy["observability"] = observability
         assert render(deploy)["observability"] == observability
+        deploy["otlp_destinations"] = {"logs": {"destinations": ["l"]}, "traces": {"destinations": ["t"]}}
+        exported = render(deploy)["observability"]
+        assert exported["logs"] == {**observability["logs"], "destinations": ["l"]}
+        assert exported["traces"] == {**observability["traces"], "destinations": ["t"]}
+        del deploy["otlp_destinations"]
 
     deploy = fixture("staging")
     del deploy["profile_photos_bucket"]

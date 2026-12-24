@@ -61074,6 +61074,29 @@
         }
       }
     },
+    "privacy-current-link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقرأ السياسة الحالية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read the current policy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire la politique actuelle"
+          }
+        }
+      }
+    },
     "privacy-intro" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -61967,6 +61990,213 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Politique de confidentialité"
+          }
+        }
+      }
+    },
+    "privacy-unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الإصدار من السياسة غير موجود."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of the policy does not exist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de la politique n’existe pas."
+          }
+        }
+      }
+    },
+    "privacy-v1-ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد هذا الإصدار نافذًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version is no longer in effect."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version n’est plus en vigueur."
+          }
+        }
+      }
+    },
+    "privacy-v1-link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإصدار السابق: الإصدار 1"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier version: version 1"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version précédente : version 1"
+          }
+        }
+      }
+    },
+    "privacy-v2-changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما تغيّر في هذا الإصدار: يصف السجلات التقنية للخدمة، وما تحفظه عند رفض طلب، ومن يطّلع عليها، وأننا نستعين بمزوّد لمراقبة السجلات."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What changed in this version: it describes the technical logs of the service, what they keep when a request is refused, who reads them, and that a log monitoring provider helps us."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui change dans cette version : elle décrit les journaux techniques du service, ce qu’ils conservent quand une demande est refusée, qui les consulte, et le recours à un prestataire de surveillance des journaux."
+          }
+        }
+      }
+    },
+    "privacy-v2-s2-li10" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السجلات التقنية للطلبات الموجَّهة إلى الخدمة، وفيها العنوان المطلوب وعنوان IP والمتصفح أو التطبيق المستعمل. وعندما ترفض الخدمة نموذجًا أو طلبًا لعدم صحته، يحفظ السجل أيضًا ما أُرسل، بما فيه بيانات عن التلاميذ وأولياء أمورهم، والرسالة التي ظهرت ردًا عليه. ولا تُحفظ أبدًا رموز الدخول ولا ملفات تعريف ارتباط الجلسة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Technical logs of requests to the service, with the address requested, the IP address, and the browser or app used. When the service refuses a form or a request as invalid, the log also keeps what was sent, including details about pupils and guardians, and the message shown back. Sign-in codes and session cookies are never kept."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journaux techniques des requêtes adressées au service, avec l’adresse demandée, l’adresse IP et le navigateur ou l’application utilisés. Quand le service refuse un formulaire ou une requête comme non valide, le journal conserve aussi ce qui a été envoyé, y compris des informations sur les élèves et leurs responsables, et le message affiché en réponse. Les codes de connexion et les cookies de session ne sont jamais conservés."
+          }
+        }
+      }
+    },
+    "privacy-v2-s4-p1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما يراه كل شخص يتبع دوره وصلاحياته في مدرسته. لا ترى مدرسة بيانات مدرسة أخرى أبدًا. ولا ترى الأسر بيانات اتصال الأسر الأخرى. ولا يطّلع فريق منبتنا على ملفات مدرسة إلا لتقديم دعم طلبته المدرسة، ويُسجَّل هذا الاطلاع. كما يطّلع مؤسس منبتنا على السجلات التقنية المذكورة أعلاه لاكتشاف الأعطال وإصلاحها، دون طلب من المدرسة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What each person sees depends on their role and permissions in their school. One school never sees another school’s data. Families never see other families’ contact details. Manbitna’s staff access a school’s records only to give support the school asked for, and that access is recorded. Manbitna’s founder also reads the technical logs described above to find and fix faults, without a request from the school."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que chacun voit dépend de son rôle et de ses droits dans son école. Une école ne voit jamais les données d’une autre école. Les familles ne voient jamais les coordonnées des autres familles. L’équipe de Manbitna n’accède aux dossiers d’une école que pour l’assistance demandée par l’école, et cet accès est enregistré. Le fondateur de Manbitna consulte aussi les journaux techniques décrits ci-dessus pour repérer et corriger les pannes, sans demande de l’école."
+          }
+        }
+      }
+    },
+    "privacy-v2-s6-p1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لتشغيل الخدمة نستعين بمزوّدين للاستضافة وقاعدة البيانات، ولإرسال البريد الإلكتروني، وللإشعارات، ولتقارير الأعطال، ولمراقبة السجلات. يعملون فقط لتقديم الخدمة، وبعضهم يعمل خارج بلدكم."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To run the service we use providers for hosting and the database, email delivery, push notifications, crash reporting and log monitoring. They act only to provide the service. Some of them operate outside your country."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour faire fonctionner le service, nous faisons appel à des prestataires d’hébergement et de base de données, d’envoi d’e-mails, de notifications, de rapports de plantage et de surveillance des journaux. Ils agissent uniquement pour fournir le service. Certains d’entre eux opèrent hors de votre pays."
+          }
+        }
+      }
+    },
+    "privacy-v2-s7-p1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحفظ البيانات ما دامت المدرسة تستعمل منبتنا ووفق ما يُتّفق عليه معها. لا تمحو التصحيحات التاريخ أبدًا، بل تُضاف سجلات جديدة. وعندما تغادر مدرسة، تُمنح 90 يومًا لتصدير بياناتها، ثم تُحذف. أما السجلات التقنية فتُحفظ مدة قصيرة ثم تُحذف تلقائيًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data is kept as long as the school uses Manbitna and as agreed with the school. Corrections never erase history: they are added as new records. When a school leaves, it has 90 days to export its data, after which its data is deleted. Technical logs are kept for a short time and then deleted automatically."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données sont conservées tant que l’école utilise Manbitna et selon ce qui est convenu avec elle. Les corrections n’effacent jamais l’historique : elles s’ajoutent comme de nouveaux enregistrements. Quand une école part, elle dispose de 90 jours pour exporter ses données, qui sont ensuite supprimées. Les journaux techniques sont conservés peu de temps, puis supprimés automatiquement."
+          }
+        }
+      }
+    },
+    "privacy-v2-version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإصدار 2، نافذ منذ 24 ديسمبر 2026"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version 2, in effect from 24 December 2026"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version 2, en vigueur depuis le 24 décembre 2026"
           }
         }
       }

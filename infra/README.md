@@ -150,6 +150,13 @@ uses the plan-review and manual apply flow above. No dashboard change or paid up
 The free observability allowance is shared across logs and traces: 0.5 GB/day, after which ingestion
 stops until 00:00 UTC ([Cloudflare pricing](https://developers.cloudflare.com/observability/pricing/)).
 
+Production also exports logs and traces to Grafana Cloud (032 FR-041, `envs/production/grafana.tf`). The
+export is unfiltered: refused-request entries with children's and guardians' details and invitation URLs
+are included. To turn it on: give the `CLOUDFLARE_API_TOKEN` secret "Workers Observability Write", set the
+GitHub secrets `GRAFANA_OTLP_ENDPOINT` (the OTLP URL ending in `/otlp`) and `GRAFANA_OTLP_AUTHORIZATION`
+(`Basic ...`, both from Grafana's OpenTelemetry connection page), apply production, then deploy. To turn it
+off: delete the secrets, apply, deploy, then delete the two destinations with the Observability API.
+
 Every Worker log line is one JSON object with fixed keys, listed in
 [`specs/032-observability/contracts/log-fields.md`](../specs/032-observability/contracts/log-fields.md).
 Workers Logs indexes each key, so filter on a field, not on text.

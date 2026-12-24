@@ -123,6 +123,8 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 - [X] T066 Wire shared error feedback, problem pages and error toasts to the browser reporter (FR-037, SC-011).
 - [X] T067 Declare the Sentry web project and deployment wiring, verify the configured base layout and CSP, and stage and check minified shared scripts in CI so pages meet the existing budget (FR-039).
 - [ ] T068 Document provider rollout and verify a real Sentry delivery after applying infrastructure and deploying the Worker (SC-011).
+- [X] T069 Add diagnostic context to browser reports: field name and empty flag, and method, path shape, online state and visibility on transport failures; cover it in the browser fixture test (FR-039).
+- [X] T070 Write the `invalid` entry for a 422: `crates/app/src/invalid_log.rs`, the actor in the request facts, redaction, the contract, `tools/obs/request.sh`, and tests that values are captured, credentials are not and other statuses write nothing (FR-040).
 
 ## Dependencies
 
@@ -147,3 +149,7 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 2. Phase 4 adds jobs and sends.
 3. Phase 5 and Phase 6 bring both apps together, never one platform alone.
 4. Phase 7 and the polish phase close the feature.
+
+## Grafana export (FR-041)
+
+- [X] T071 [US1] Production-only OTLP destinations (`infra/envs/production/grafana.tf`), renderer, its test, CI secrets and runbook (FR-041)

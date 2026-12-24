@@ -7,7 +7,7 @@ templates. A key not in this list MUST NOT be added without changing this file a
 
 | Key | Type | Meaning |
 |---|---|---|
-| `ev` | `request`, `job`, `send`, `db_wait`, `error`, `step` | entry kind |
+| `ev` | `request`, `job`, `send`, `db_wait`, `error`, `step`, `invalid` | entry kind |
 | `lvl` | `error`, `warn`, `info`, `debug` | level; `debug` is off by default |
 | `env` | `production`, `staging`, `demo`, `dev` | deployment |
 | `rev` | text | deployed revision (short commit) |
@@ -64,7 +64,25 @@ Always `lvl=debug`, with `req` and `step`:
 
 No identifiers, values, names or SQL. A request records at most 32 distinct `access` lines and 16 distinct `write` lines.
 
+## `ev=invalid` (422 only, FR-040)
+
+The one entry that holds what people typed (constitution, Observability). Always `lvl=warn`, with `req`,
+`school` when known, and:
+
+| Key | Type | Meaning |
+|---|---|---|
+| `person`, `membership`, `role` | UUID, UUID, enum name | the signed-in actor, when known |
+| `method`, `route` | text | as in `ev=request` |
+| `path` | text | the raw path; a token segment is `[redacted]` |
+| `query` | object | query parameters |
+| `headers` | object | request headers, without `cookie`, `authorization` and `proxy-authorization` |
+| `body` | object or text | form fields, JSON, or `{bytes}` for anything else; files as name, type, size |
+| `answer` | object or list | the problem document, or the `{id, message}` of each error the page showed |
+
+A value whose name is a one-time code, token, secret, password or push key is `[redacted]`. Each string is
+cut at 2,000 characters and each of `query`, `headers`, `body` and `answer` at 32 KiB.
+
 ## Never present
 
-Names, email addresses, phone numbers, one-time codes, tokens, session values, message or suggestion text,
+The rest of this section holds for every other entry. Names, email addresses, phone numbers, one-time codes, tokens, session values, message or suggestion text,
 SQL text, bind values, request or response bodies, raw paths and query strings.
