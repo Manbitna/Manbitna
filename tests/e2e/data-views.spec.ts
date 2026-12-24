@@ -46,6 +46,8 @@ test.describe('desktop', () => {
     // ⋯ opens its menu, and Escape closes it.
     await row.locator('.dv-more').click();
     await expect(row.locator('.dv-menu')).toBeVisible();
+    const left = async (part: string) => (await row.locator(part).boundingBox())!.x;
+    await expect.poll(async () => Math.abs((await left('.dv-menu')) - (await left('.dv-more'))), 'the menu opens beside its button').toBeLessThan(2);
     await page.keyboard.press('Escape');
     await expect(row.locator('.dv-menu')).toBeHidden();
 

@@ -124,15 +124,19 @@
   });
 
   // The ⋯ menu opens beside its button where there is room for that; on a phone it is a sheet.
+  // `toggle` comes after the first paint, so the menu would flash in the middle: the frame after `beforetoggle` does not.
   document.addEventListener(
-    "toggle",
+    "beforetoggle",
     (e) => {
       const menu = e.target;
       if (!menu.matches?.(".dv-menu") || e.newState !== "open" || innerWidth < 600) return;
-      const button = document.querySelector(`[popovertarget="${menu.id}"]`).getBoundingClientRect();
-      const left = document.documentElement.dir === "rtl" ? button.left : button.right - menu.offsetWidth;
-      const below = button.bottom + menu.offsetHeight + 8 < innerHeight;
-      Object.assign(menu.style, { position: "fixed", margin: "0", left: Math.max(8, left) + "px", top: (below ? button.bottom + 4 : button.top - menu.offsetHeight - 4) + "px" });
+      requestAnimationFrame(() => {
+        const button = document.querySelector(`[popovertarget="${menu.id}"]`).getBoundingClientRect();
+        const left = document.documentElement.dir === "rtl" ? button.left : button.right - menu.offsetWidth;
+        const below = button.bottom + menu.offsetHeight + 8 < innerHeight;
+        // A popover starts with inset 0, and in RTL its right edge would win over `left`.
+        Object.assign(menu.style, { position: "fixed", margin: "0", inset: "auto", left: Math.max(8, left) + "px", top: (below ? button.bottom + 4 : button.top - menu.offsetHeight - 4) + "px" });
+      });
     },
     true,
   );
