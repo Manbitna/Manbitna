@@ -4,11 +4,24 @@
 use app::http::BoxFuture;
 use app::pdf::{PdfError, PdfRenderer, Rendered};
 use serde_json::json;
+use wasm_bindgen::prelude::wasm_bindgen;
 use worker::Env;
-use worker::js_sys::{Function, JSON, Promise, Reflect};
+use worker::js_sys::{JSON, Promise, Reflect};
 use worker::send::SendFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
 use worker::wasm_bindgen_futures::JsFuture;
+
+// The binding is an RPC stub: every property read on it is a remote method name, so
+// `quickAction.call(…)` (what `Function::call2` emits) asks for a method that does not exist. An
+// extern method compiles to `binding.quickAction(…)`, and checks no `instanceof Promise` on the
+// thenable it returns.
+#[wasm_bindgen]
+extern "C" {
+    type Binding;
+
+    #[wasm_bindgen(method, catch, js_name = quickAction)]
+    fn quick_action(this: &Binding, action: &str, options: &JsValue) -> Result<Promise, JsValue>;
+}
 
 pub struct BrowserRun {
     env: Env,
@@ -26,9 +39,8 @@ impl BrowserRun {
             "rejectRequestPattern": ["^https?://"],
             "pdfOptions": { "printBackground": true, "preferCSSPageSize": true },
         });
-        let browser = Reflect::get(self.env.as_ref(), &"BROWSER".into())?;
-        let quick: Function = Reflect::get(&browser, &"quickAction".into())?.dyn_into()?;
-        let promise: Promise = quick.call2(&browser, &"pdf".into(), &JSON::parse(&options.to_string())?)?.dyn_into()?;
+        let browser: Binding = Reflect::get(self.env.as_ref(), &"BROWSER".into())?.unchecked_into();
+        let promise = browser.quick_action("pdf", &JSON::parse(&options.to_string())?)?;
         let response: web_sys::Response = JsFuture::from(promise).await?.dyn_into()?;
         let status = response.status();
         if status == 429 {
