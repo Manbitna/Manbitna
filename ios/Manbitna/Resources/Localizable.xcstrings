@@ -66658,19 +66658,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "خريطة الحفظ"
+            "value" : "الحفظ"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Memorization map"
+            "value" : "Memorization"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carte de mémorisation"
+            "value" : "Mémorisation"
           }
         }
       }
@@ -66681,19 +66681,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "خريطة التكرار"
+            "value" : "التكرار"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Repetition map"
+            "value" : "Repetition"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Carte de répétition"
+            "value" : "Répétition"
           }
         }
       }

@@ -3247,8 +3247,8 @@
     <string name="progress_error_reason">اكتب سببًا من %1$s إلى %2$s حرف.</string>
     <string name="progress_destinations">المتابعة</string>
     <string name="progress_report">الحصيلة</string>
-    <string name="progress_map_memorization">خريطة الحفظ</string>
-    <string name="progress_map_repetition">خريطة التكرار</string>
+    <string name="progress_map_memorization">الحفظ</string>
+    <string name="progress_map_repetition">التكرار</string>
     <string name="progress_unit">وحدة التعلّم</string>
     <string name="progress_units_small">السور والآيات والصفحات</string>
     <string name="progress_unit_scope">يسري الاختيار على الحفظ والتكرار لهذا التلميذ. تبقى التكليفات السابقة بحدودها الأصلية.</string>

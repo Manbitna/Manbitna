@@ -3186,8 +3186,8 @@
     <string name="progress_error_reason">Indiquez un motif de %1$s à %2$s caractères.</string>
     <string name="progress_destinations">Suivi</string>
     <string name="progress_report">Bilan</string>
-    <string name="progress_map_memorization">Carte de mémorisation</string>
-    <string name="progress_map_repetition">Carte de répétition</string>
+    <string name="progress_map_memorization">Mémorisation</string>
+    <string name="progress_map_repetition">Répétition</string>
     <string name="progress_unit">Unité d’apprentissage</string>
     <string name="progress_units_small">Sourates, versets et pages</string>
     <string name="progress_unit_scope">Le choix vaut pour la mémorisation et la répétition de cet élève. Les devoirs déjà donnés gardent leurs limites.</string>

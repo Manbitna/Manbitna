@@ -3186,8 +3186,8 @@
     <string name="progress_error_reason">Give a reason of %1$s to %2$s characters.</string>
     <string name="progress_destinations">Progress</string>
     <string name="progress_report">Summary</string>
-    <string name="progress_map_memorization">Memorization map</string>
-    <string name="progress_map_repetition">Repetition map</string>
+    <string name="progress_map_memorization">Memorization</string>
+    <string name="progress_map_repetition">Repetition</string>
     <string name="progress_unit">Learning unit</string>
     <string name="progress_units_small">Surahs, verses and pages</string>
     <string name="progress_unit_scope">The choice applies to this pupil’s memorization and repetition. Earlier assignments keep their passages.</string>

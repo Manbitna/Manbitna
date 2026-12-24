@@ -62,8 +62,8 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
 - **FR-005** Limit access as set out in [Access](#access). Generic optional progress push notifications are
   specified by [037 FR-001, FR-004–006 and FR-012](../037-mobile-push-notifications/spec.md), including its explicit teacher-authored event and correction list; no progress email is added.
 - **FR-009** Show personal goals, milestones and printable recognition. Do not rank pupils.
-- **FR-014** Keep four main destinations: الحصيلة، الغياب، خريطة الحفظ، خريطة التكرار. Keep
-  achievements and schoolwork under الحصيلة and the recitation plan under خريطة الحفظ.
+- **FR-014** Keep four main destinations: الحصيلة، الغياب، الحفظ، التكرار (short names, so the four fit on one line of a phone). Keep
+  achievements and schoolwork under الحصيلة and the recitation plan under الحفظ.
 
 ### Apps
 

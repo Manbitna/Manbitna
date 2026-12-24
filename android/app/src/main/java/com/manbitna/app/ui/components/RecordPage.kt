@@ -71,7 +71,7 @@ fun MbRecordPage(
     // The bar, with back, takes over as soon as back starts to leave: a short page cannot scroll much further.
     // Its title waits until the name in the page has slid under it.
     val takeover = with(LocalDensity.current) { 24.dp.roundToPx() }
-    val nameGone = with(LocalDensity.current) { 90.dp.roundToPx() }
+    val nameGone = with(LocalDensity.current) { 102.dp.roundToPx() }
     val collapsed by remember(takeover) { derivedStateOf { scroll.value > takeover } }
     val named by remember(nameGone) { derivedStateOf { scroll.value > nameGone } }
     var bandHeight by remember { mutableIntStateOf(0) }
@@ -84,7 +84,7 @@ fun MbRecordPage(
             MbHeaderBand(Modifier.onSizeChanged { bandHeight = it.height }, bottomPadding = space.s4) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     Box(Modifier.defaultMinSize(minWidth = 104.dp)) { back?.let { MbBandButton(R.drawable.ic_arrow_left, androidx.compose.ui.res.stringResource(R.string.action_back), it) } }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) { portrait?.invoke() }
+                    Box(Modifier.weight(1f).padding(top = space.s3), contentAlignment = Alignment.TopCenter) { portrait?.invoke() }
                     Row(Modifier.defaultMinSize(minWidth = 104.dp), horizontalArrangement = Arrangement.spacedBy(space.s2, Alignment.End), content = actions)
                 }
                 header()
