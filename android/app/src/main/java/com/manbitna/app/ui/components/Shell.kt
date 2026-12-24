@@ -96,6 +96,8 @@ fun MbHeaderBand(
     bottomPadding: Dp = LocalMbSpacing.current.s5,
     /** The hero card of a home (028): inset and rounded, below a page header. */
     card: Boolean = false,
+    /** A bar with another band under it: its lattice rows end on its bottom edge, so the pattern runs on. */
+    latticeFromBottom: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalMbColors.current
@@ -105,7 +107,7 @@ fun MbHeaderBand(
     var underStatusBar by remember { mutableStateOf(false) }
     LightStatusBarIcons(underStatusBar)
     Box(modifier = modifier.fillMaxWidth().clip(shape).background(colors.main)) {
-        BandLattice(Modifier.matchParentSize())
+        BandLattice(Modifier.matchParentSize(), fromBottom = latticeFromBottom)
         if (!card) Box(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).onSizeChanged { underStatusBar = it.height > 0 })
         Column(
             modifier = Modifier

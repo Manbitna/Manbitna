@@ -126,7 +126,7 @@ internal fun StudentProgressScreen(
 
     Column(modifier.fillMaxSize().background(colors.bg)) {
         // Back, the period and printing: the period changes everything under it (029 FR-001).
-        MbHeaderBand(bottomPadding = 0.dp) {
+        MbHeaderBand(bottomPadding = space.s2, latticeFromBottom = true) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
                 // A page reached from the bottom bar has no back (028 M01).
                 if (onBack !== LocalMbShell.current.rootBack) MbBandButton(R.drawable.ic_arrow_left, stringResource(R.string.action_back), onBack)

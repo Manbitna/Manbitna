@@ -74,6 +74,8 @@ struct MbHeaderBand<Content: View>: View {
     /// The band opens a scroll view (028 FR-035): a pull past the top shows more green and lattice above it, never
     /// a gap, and the refresh indicator is drawn in the band's text colour. The scroll view clips what is above.
     var stretches = false
+    /// A bar with another band under it: its lattice rows end on its bottom edge, so the pattern runs on.
+    var latticeFromBottom = false
     @ViewBuilder var content: () -> Content
     @Environment(\.mbTheme) private var theme
 
@@ -90,7 +92,7 @@ struct MbHeaderBand<Content: View>: View {
             .background {
                 ZStack {
                     theme.colors.main
-                    if alpha > 0 { MbLattice(tint: theme.colors.second, alpha: alpha) }
+                    if alpha > 0 { MbLattice(tint: theme.colors.second, alpha: alpha, fromBottom: latticeFromBottom) }
                 }
                 .ignoresSafeArea(edges: card ? [] : .top)
             }

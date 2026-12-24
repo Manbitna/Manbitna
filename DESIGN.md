@@ -332,6 +332,7 @@ Rules from the founder's review of the pupil, teacher and progress screens (048)
 - **Fill the width or move to the bar.** A button never sits alone at one side with empty space beside it. A list's add action is «+» in the app bar; a tab's main action spans the page; export and print are icons.
 - **Row actions start where the name starts.** The one or two frequent ones are labelled buttons of equal width; the rest, and anything destructive, sit behind «⋮». No rows of bare icons, and no text link beside them.
 - **Short facts go side by side,** in one card of two columns. Full-width label and value rows are for long values.
+- **A bar keeps as much room under its controls as above them.** Nothing sits on the green's edge.
 - **A pull never tears the header.** A school-coloured header that scrolls stretches with the pull
   (`MbHeaderBand(stretches: true)` on iPhone). Pull every such screen down before calling it done.
 - **One way back.** A header that draws its own back hides the app bar. Creating something is its own page or a sheet, never a form that replaces the list with a return link.

@@ -96,10 +96,9 @@ struct StudentProgressPage: View {
         }
     }
 
-    /// Back, the period and printing: the period changes everything under it (029 FR-001). One lattice tile
-    /// high, so the header below carries the pattern on.
+    /// Back, the period and printing: the period changes everything under it (029 FR-001).
     private var bar: some View {
-        MbHeaderBand(bottomPadding: 0) {
+        MbHeaderBand(bottomPadding: Tokens.Space.s2, latticeFromBottom: true) {
             HStack(spacing: Tokens.Space.s2) {
                 if isPushed { MbBandButton(icon: "arrow-left", label: l10n.t("action-back")) { dismiss() } }
                 if model.periodShown != nil { ProgressStepper(model: model) } else { Spacer(minLength: 0) }
