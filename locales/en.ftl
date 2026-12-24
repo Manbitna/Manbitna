@@ -4024,6 +4024,16 @@ privacy-s12-p1 = When this policy changes, the new version is published here wit
 privacy-s13-title = Contact
 privacy-s13-p1 = For any question about your data, write to privacy@manbitna.com.
 privacy-link = Privacy policy
+privacy-v2-version = Version 2, in effect from 24 December 2026
+privacy-v2-changes = What changed in this version: it describes the technical logs of the service, what they keep when a request is refused, who reads them, and that a log monitoring provider helps us.
+privacy-v2-s2-li10 = Technical logs of requests to the service, with the address requested, the IP address, and the browser or app used. When the service refuses a form or a request as invalid, the log also keeps what was sent, including details about pupils and guardians, and the message shown back. Sign-in codes and session cookies are never kept.
+privacy-v2-s4-p1 = What each person sees depends on their role and permissions in their school. One school never sees another school’s data. Families never see other families’ contact details. Manbitna’s staff access a school’s records only to give support the school asked for, and that access is recorded. Manbitna’s founder also reads the technical logs described above to find and fix faults, without a request from the school.
+privacy-v2-s6-p1 = To run the service we use providers for hosting and the database, email delivery, push notifications, crash reporting and log monitoring. They act only to provide the service. Some of them operate outside your country.
+privacy-v2-s7-p1 = Data is kept as long as the school uses Manbitna and as agreed with the school. Corrections never erase history: they are added as new records. When a school leaves, it has 90 days to export its data, after which its data is deleted. Technical logs are kept for a short time and then deleted automatically.
+privacy-v1-link = Earlier version: version 1
+privacy-v1-ended = This version is no longer in effect.
+privacy-current-link = Read the current policy
+privacy-unknown = This version of the policy does not exist.
 
 # 037: mobile notification categories
 notification-category-essential-notices = Essential notices

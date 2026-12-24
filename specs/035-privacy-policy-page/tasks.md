@@ -10,3 +10,5 @@ Scope: spec Status line. Tests: one route test, the existing i18n key test.
 - [x] T006 [P] End each `full_description.txt` with the policy address (FR-010); keep `StoreListingTest` green
 - [x] T007 [P] `privacy@manbitna.com` forward: `cloudflare_email_routing_settings`, `_dns`, `_address`, `_rule` in `infra/modules/cloudflare`, gated on a non-empty `privacy_forward_to`, wired from secret `PRIVACY_FORWARD_TO` in production and `infra.yml`; runbook line in `infra/README.md`
 - [x] T008 (route test, i18n test, Android compile and listing test green; iPhone build not run, founder call) Verify: `cargo test -p app --test privacy`, `cargo test -p i18n-export`, Android compile + listing test, Swift build if available
+- [x] T009 [US3] Version 2 of the policy in `locales/*.ftl` (`privacy-v2-*`: the changed sentences only, so version 1 is untouched), effective 2026-12-24 (FR-005, FR-006, FR-013)
+- [x] T010 [US3] `/privacy` shows version 2 with what changed and a link to version 1, `?version=1` shows version 1 marked as no longer in effect, an unknown version is a 404 with a link back; route tests (FR-011)

@@ -6,8 +6,9 @@
     {% for l in languages %}{% if l.current %}<span class="t-small" aria-current="true">{{ l.label }}</span>{% else %}<a class="t-small" href="{{ l.href }}">{{ l.label }}</a>{% endif %}{% endfor %}
   </nav>
   <h1 class="t-title">{{ tr.t("privacy-title") }}</h1>
-  <p class="t-small">{{ tr.t("privacy-version") }}</p>
-  <p class="t-body">{{ tr.t("privacy-intro") }}</p>
+  {% if !version.is_empty() %}<p class="t-small">{{ version }}</p>{% endif %}
+  <p class="t-body">{{ note }}</p>
+  {% if !sections.is_empty() %}<p class="t-body">{{ tr.t("privacy-intro") }}</p>{% endif %}
   {% for s in sections %}
   <section class="stack">
     <h2 class="t-heading">{{ s.title }}</h2>
@@ -15,5 +16,6 @@
     {% if !s.items.is_empty() %}<ul class="t-body">{% for i in s.items %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
   </section>
   {% endfor %}
+  <p class="t-body no-print"><a href="{{ other.0 }}">{{ other.1 }}</a></p>
 </article>
 {% endblock %}

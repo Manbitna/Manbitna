@@ -99,12 +99,13 @@ The founder changes the policy. A parent who agreed to the earlier version can s
      - school equipment records (inventory);
      - device and sign-in data: sign-in codes sent by email, a session cookie, the name of the signed-in device, push notification tokens;
      - crash and error reports from the apps, which contain no personal details;
-     - emails sent to people (sign-in codes, invitations, notices when chosen).
+     - emails sent to people (sign-in codes, invitations, notices when chosen);
+     - from version 2, technical logs of requests (address requested, IP address, browser or app), and what was sent and shown back when a request is refused as invalid, including details about pupils and guardians; sign-in codes and session cookies are never kept (032 FR-040).
   3. **Why we use it**: to run the school's service (registers, notices, fees, timetables), to sign people in securely, to send the messages people or their school ask for, to keep the service working and fix faults. Nothing else.
-  4. **Who sees it**: access follows each person's role and permissions in their school; one school never sees another school's data; families never see other families' contact details; Manbitna staff access data only to provide support the school asked for, and that access is recorded.
+  4. **Who sees it**: access follows each person's role and permissions in their school; one school never sees another school's data; families never see other families' contact details; Manbitna staff access data only to provide support the school asked for, and that access is recorded. From version 2: Manbitna's founder also reads the technical logs to find and fix faults, without a request from the school.
   5. **What we never do**: no selling of data, no advertising, no advertising or analytics trackers in the apps or on the site, no use of data to profile anyone.
-  6. **Service providers**: data is stored and processed with the help of providers of hosting and database, email delivery, push notifications and crash reporting, each used only to run the service. Some of these providers operate outside the user's country. No provider names and no regions are given (Clarifications).
-  7. **How long we keep it**: as long as the school uses Manbitna and as agreed with it; corrections never erase history, they are added as new records; when a school leaves, it has 90 days to export its data, after which its data is deleted (008).
+  6. **Service providers**: data is stored and processed with the help of providers of hosting and database, email delivery, push notifications and crash reporting, each used only to run the service. Some of these providers operate outside the user's country. No provider names and no regions are given (Clarifications). From version 2: log monitoring too.
+  7. **How long we keep it**: as long as the school uses Manbitna and as agreed with it; corrections never erase history, they are added as new records; when a school leaves, it has 90 days to export its data, after which its data is deleted (008). From version 2: technical logs are kept for a short time, then deleted automatically.
   8. **Your rights**: to see, correct and ask for deletion of data about you or your child, first through your school, or by writing to privacy@manbitna.com, which answers or passes the request to the school; how to ask for an account to be deleted (a link to the account deletion path once it exists; until then, by writing to privacy@manbitna.com).
   9. **Children**: data about pupils, who are often minors, is entered by their school; children do not create accounts themselves; a pupil's guardians see only their own children.
   10. **Security**: data travels encrypted; sign-in uses one-time codes sent by email, not passwords; each school's data is kept apart and access is checked on every request; sensitive actions are recorded.
@@ -149,3 +150,4 @@ The founder changes the policy. A parent who agreed to the earlier version can s
 - Terms of service, a cookie banner and per-school privacy notices are out of scope. Schools remain free to give families their own notice.
 - The text is plain-language, not legal boilerplate. It does not cite laws.
 - Version 1 takes effect on the day the page is published.
+- Version 2 takes effect on 2026-12-24, with the refused-request log and the log export of 032 (FR-040, FR-041). Version 1 stays readable at `/privacy?version=1`. FR-012's notice of a future version is not built until a version is dated ahead.
