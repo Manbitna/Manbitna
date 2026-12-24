@@ -158,6 +158,8 @@ fun GuardianHomeScreen(
     /** 005 FR-033: opens a child-specific notice outside الرسائل. */
     onOpenChildItem: (String) -> Unit = {},
     onOpenSearch: (() -> Unit)? = null,
+    /** 047: a guardian who supervises an activity. */
+    onOpenSupervision: (String) -> Unit = {},
 ) {
     val childItems = rememberOpenChildItems(api.inbox.withSession(session).forMembership(context.membershipId), context.membershipId)
     val load = rememberFamilyData(
@@ -190,6 +192,7 @@ fun GuardianHomeScreen(
         onOpenChildItem = onOpenChildItem,
         presence = clients.presence,
         activities = clients.activities,
+        onOpenSupervision = onOpenSupervision,
         modifier = modifier,
     )
 }
@@ -399,6 +402,7 @@ fun FamilyHomeContent(
     presence: com.manbitna.app.presence.PresenceApi? = null,
     onOpenChildItem: (String) -> Unit = {},
     onSearch: (() -> Unit)? = null,
+    onOpenSupervision: (String) -> Unit = {},
     /** 047 FR-009: the invitations to come, each with its answer. */
     activities: com.manbitna.app.api.ActivitiesApi? = null,
 ) {
@@ -459,6 +463,7 @@ fun FamilyHomeContent(
         }
         if (activities != null) {
             item(key = "activities") {
+                com.manbitna.app.activities.SupervisionCards(activities, data.monthNames, onOpenSupervision, Modifier.padding(horizontal = space.s4))
                 com.manbitna.app.activities.FamilyActivityCards(activities, data.monthNames, onOpenChildItem, Modifier.padding(horizontal = space.s4))
             }
         }

@@ -828,6 +828,8 @@ private fun SignedInSchool(
                             }
                         }
                     }
+                    route.page == SchoolPage.Supervision ->
+                        com.manbitna.app.activities.SupervisionPage(clients.activities, route.requiredId, context.settings.monthNames, detailInsets, back)
                     route.page == SchoolPage.FamilyThread -> {
                         val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
                         ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
@@ -856,6 +858,7 @@ private fun SignedInSchool(
                                             InboxButton(R.string.inbox_title) { open(SchoolRoute(SchoolPage.Inbox)) }
                                         }
                                         OfficeWorkShortcuts(access, open)
+                                        com.manbitna.app.activities.SupervisionCards(clients.activities, context.settings.monthNames, { open(SchoolRoute(SchoolPage.Supervision, it)) })
                                     },
                                 )
                             }

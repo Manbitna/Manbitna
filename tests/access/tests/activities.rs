@@ -318,3 +318,88 @@ async fn a_family_is_invited_once_and_answers_only_for_its_own_child_in_time() {
     assert!(activities::invitations(&req, None, false).await.map_or(true, |l| l.iter().all(|i| i.activity_id != id)));
     assert!(matches!(activities::answer_as_guardian(&req, id, salma, &agree(Answer::Agree, None)).await, Err(Refusal::NotFound | Refusal::Forbidden)));
 }
+
+/// US4: the supervisor's row is the grant (FR-017, FR-018): asked once, pupils only once accepted,
+/// notes for staff only, and nothing after removal or the day.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_supervisor_reads_the_pupils_only_while_accepted_and_the_day_has_not_passed() {
+    let Some(db) = TestDb::start().await else { return };
+    verify_links(&db).await;
+    let mut app = db.app().await;
+    let (director, teacher, mother) =
+        (ids::MEMBERSHIP_SIDR_DIRECTOR, ids::MEMBERSHIP_SIDR_AMINA_TEACHER, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN);
+    let id = new_id();
+    let today = {
+        let req = db.act_as(&mut app, director).await;
+        let today = req.actor.school.today;
+        let chosen = People { supervisor_ids: vec![ids::PERSON_SIDR_AMINA], ..people() };
+        activities::create(&req, id, &details(today, true), &chosen).await.unwrap();
+        activities::publish(&req, id).await.unwrap();
+        let pupil = activities::pupils(&req, id, false).await.unwrap().into_iter().find(|p| !p.guardians.is_empty()).unwrap();
+        activities::record_answer(&req, id, &NewAnswer {
+            id: new_id(),
+            student_id: pupil.student_id,
+            answer: Answer::Agree,
+            note: Some("حساسية".into()),
+            guardian_id: Some(pupil.guardians[0].id),
+            channel: Channel::Phone,
+        })
+        .await
+        .unwrap();
+        req.commit().await.unwrap();
+        today
+    };
+    {
+        let req = db.act_as(&mut app, teacher).await;
+        assert!(activities::duties(&req, None).await.unwrap().is_empty(), "not asked yet");
+        assert!(matches!(activities::duty(&req, id).await, Err(Refusal::NotFound)));
+        assert!(matches!(activities::ask(&req, id).await, Err(Refusal::Forbidden)));
+    }
+    {
+        let req = db.act_as(&mut app, director).await;
+        let sent = activities::ask(&req, id).await.unwrap();
+        assert_eq!((sent.count, sent.intents.len()), (1, 1));
+        assert_eq!(activities::ask(&req, id).await.unwrap().count, 0, "nobody is asked twice");
+        req.commit().await.unwrap();
+    }
+    {
+        let req = db.act_as(&mut app, teacher).await;
+        let duty = activities::duty(&req, id).await.unwrap();
+        assert!(!duty.reads && duty.can_reply);
+        assert!(matches!(activities::duty_pupils(&req, &duty).await, Err(Refusal::NotFound)), "not accepted");
+        activities::reply(&req, id, new_id(), true).await.unwrap();
+        let duty = activities::duty(&req, id).await.unwrap();
+        let pupils = activities::duty_pupils(&req, &duty).await.unwrap();
+        assert!(pupils.iter().any(|p| p.note.as_deref() == Some("حساسية")), "a teacher reads the note");
+        req.commit().await.unwrap();
+    }
+    // The same person as a guardian is not this row's role; filed as a guardian, the note is withheld.
+    {
+        let req = db.act_as(&mut app, mother).await;
+        assert!(matches!(activities::duty(&req, id).await, Err(Refusal::NotFound)));
+    }
+    owner_exec(&db, "UPDATE activity_supervisors SET kind = 'guardian' WHERE activity_id = $1", &[&id]).await;
+    {
+        let req = db.act_as(&mut app, teacher).await;
+        assert!(matches!(activities::duty(&req, id).await, Err(Refusal::NotFound)));
+    }
+    {
+        let req = db.act_as(&mut app, mother).await;
+        let duty = activities::duty(&req, id).await.unwrap();
+        let pupils = activities::duty_pupils(&req, &duty).await.unwrap();
+        assert!(!pupils.is_empty() && pupils.iter().all(|p| p.note.is_none()));
+    }
+    owner_exec(&db, "UPDATE activity_supervisors SET removed_at = now() WHERE activity_id = $1", &[&id]).await;
+    {
+        let req = db.act_as(&mut app, mother).await;
+        assert!(matches!(activities::duty(&req, id).await, Err(Refusal::NotFound)), "removed");
+    }
+    owner_exec(&db, "UPDATE activity_supervisors SET removed_at = NULL WHERE activity_id = $1", &[&id]).await;
+    owner_exec(&db, "UPDATE activities SET day = $2, reply_by = $2 WHERE id = $1", &[&id, &(today - Duration::days(1))]).await;
+    {
+        let req = db.act_as(&mut app, mother).await;
+        assert!(matches!(activities::duty(&req, id).await, Err(Refusal::NotFound)), "the day has passed");
+    }
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert!(matches!(activities::record_reply(&req, id, Uuid::from_u128(1), new_id(), true).await, Err(Refusal::NotFound)));
+}

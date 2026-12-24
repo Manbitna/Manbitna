@@ -1,0 +1,17 @@
+{# 047 US4: the supervisor's cards on Home. Variables: `tr`, `duties` (Vec<supervisor::Card>). #}
+<ul class="stack" data-testid="activity-duty-cards">
+  {% for c in duties %}
+  <li class="card home-card">
+    <a class="home-quote" href="{{ c.href }}"><b>{{ c.title }}</b></a>
+    <p class="home-muted">{{ c.when }} · <bdi>{{ c.place }}</bdi></p>
+    <p><span class="chip" data-kind="{{ c.chip_kind }}"><span>{{ c.chip_label }}</span></span></p>
+    {% if c.ask %}
+    <form method="post" action="{{ c.href }}/reply" class="cluster">
+      <input type="hidden" name="client_id" value="{{ c.client_id }}">
+      <button class="btn" data-variant="primary" type="submit" name="accepted" value="1">{{ tr.t("activities-duty-accept") }}</button>
+      <button class="btn" data-variant="secondary" type="submit" name="accepted" value="0">{{ tr.t("activities-duty-decline") }}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>

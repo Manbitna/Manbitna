@@ -1103,7 +1103,7 @@ async fn activity_invitations_are_sent_and_reminded_over_mcp() {
     let pat = s.director_pat().await;
     let call = |id: i64, name: &str, args: Value| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": args } });
     let (_, tools) = s.mcp(&pat, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })).await;
-    for name in ["activity_invite", "activity_remind"] {
+    for name in ["activity_invite", "activity_remind", "activity_ask_supervisors"] {
         let tool = tools["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("{name} missing")).clone();
         assert_eq!(tool["annotations"]["destructiveHint"], json!(true), "{name}");
     }

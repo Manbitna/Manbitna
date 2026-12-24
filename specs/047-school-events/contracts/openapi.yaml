@@ -195,6 +195,81 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Activity'}
         default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/supervisor-requests:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: askActivitySupervisors
+      tags: [activities]
+      summary: Ask the supervisors not asked yet; safe to repeat
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/supervisor-reply:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: replyAsSupervisor
+      tags: [activities]
+      summary: A supervisor replies; the answer is their supervision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupervisorReplyInput'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Supervision'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/supervisor-record:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: recordSupervisorReply
+      tags: [activities]
+      summary: The direction records a supervisor's reply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupervisorRecordInput'}
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/supervising:
+    parameters: [{$ref: '#/components/parameters/Membership'}]
+    get:
+      operationId: listSupervisions
+      tags: [activities]
+      summary: The activities the person supervises or is asked to, until the day ends
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupervisionList'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/supervising/{activityId}:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    get:
+      operationId: getSupervision
+      tags: [activities]
+      summary: One supervision, with the pupils once accepted
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Supervision'}
+        default: {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/activities/invitations:
     parameters: [{$ref: '#/components/parameters/Membership'}]
     get:
@@ -291,6 +366,7 @@ components:
         can_record: {type: boolean}
         can_invite: {type: boolean}
         can_remind: {type: boolean}
+        can_ask: {type: boolean}
         sent: {type: integer, description: pupils reached by this invitation or reminder}
     ActivityGuardian:
       type: object
@@ -326,8 +402,52 @@ components:
         kind: {type: string}
         kind_label: {type: string}
         reply: {type: string, description: accepted declined or none}
+        asked: {type: boolean}
         clashing_sessions: {type: array, items: {type: string, format: uuid}}
         clash_labels: {type: array, items: {type: string}}
+    SupervisorReplyInput:
+      type: object
+      required: [client_id, accepted]
+      properties:
+        client_id: {type: string, format: uuid}
+        accepted: {type: boolean}
+    SupervisorRecordInput:
+      type: object
+      required: [client_id, supervisor_id, accepted]
+      properties:
+        client_id: {type: string, format: uuid}
+        supervisor_id: {type: string, format: uuid}
+        accepted: {type: boolean}
+    SupervisedStudent:
+      type: object
+      required: [name, group, answer]
+      properties:
+        name: {type: string}
+        group: {type: string}
+        answer: {type: string, description: agree decline none or not_asked}
+        note: {type: string, description: staff supervisors only}
+    Supervision:
+      type: object
+      required: [activity_id, name, place, day, starts, ends, state, consent_required, reply, can_reply]
+      properties:
+        activity_id: {type: string, format: uuid}
+        name: {type: string}
+        place: {type: string}
+        day: {type: string, format: date}
+        starts: {type: string}
+        ends: {type: string}
+        description: {type: string}
+        bring: {type: string}
+        state: {type: string, description: published or cancelled}
+        consent_required: {type: boolean}
+        reply: {type: string, description: accepted declined or none}
+        can_reply: {type: boolean}
+        students: {type: array, items: {$ref: '#/components/schemas/SupervisedStudent'}}
+    SupervisionList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Supervision'}}
     OptionGroup:
       type: object
       required: [id, label, students]

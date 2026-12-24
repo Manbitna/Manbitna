@@ -1,14 +1,14 @@
 , feature_intent AS (
-    SELECT i.school_id, i.id, i.feature_kind, i.created_at + interval '23 hours' AS deadline,
+    SELECT i.school_id, i.id, i.feature_kind, i.event, i.actor_id, i.created_at + interval '23 hours' AS deadline,
            school.school_day, school.name_ar, school.name_latin, school.default_language,
            school.enabled_languages, school.digit_system,
-           CASE i.feature_kind
+           coalesce(i.category, CASE i.feature_kind
                WHEN 'conversation' THEN 'conversations'
                WHEN 'message' THEN 'private_messages'
                WHEN 'assignment' THEN 'private_messages'
                WHEN 'progress' THEN 'student_progress'
                ELSE 'suggestions'
-           END AS category
+           END) AS category
     FROM inbox_alert_intents i JOIN job_school school ON school.id = i.school_id
     WHERE i.id = FEATURE_INTENT_ID AND i.feature_kind IS NOT NULL
       AND (NOT FEATURE_DISPATCH OR (i.feature_ready_at <= now() AND i.created_at > now() - interval '23 hours'))
@@ -113,6 +113,14 @@
     FROM feature_members m JOIN feature_sources f ON f.school_id = m.school_id
     JOIN suggestions s ON s.school_id = f.school_id AND s.id = f.source_id
     WHERE f.feature_kind = 'suggestion_submission' AND m.role = 'director' AND (NOT FEATURE_DISPATCH OR s.decided_version IS NULL)
+    UNION
+    -- 047: a supervisor still on the activity, in the role their row names; never the sender.
+    SELECT m.id, 'activity', v.activity_id, NULL::uuid
+    FROM feature_sources f
+    JOIN activity_supervisors v ON v.school_id = f.school_id AND v.id = f.source_id AND v.removed_at IS NULL
+    JOIN feature_members m ON m.school_id = v.school_id AND m.person_id = v.person_id AND (m.role = 'guardian') = (v.kind = 'guardian')
+    WHERE f.feature_kind = 'activity' AND NOT EXISTS (SELECT FROM feature_intent i JOIN memberships actor
+        ON actor.school_id = i.school_id AND actor.id = i.actor_id WHERE actor.person_id = m.person_id)
     UNION
     SELECT m.id, 'suggestions', NULL::uuid, NULL::uuid
     FROM feature_members m JOIN feature_sources f ON f.school_id = m.school_id

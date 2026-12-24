@@ -1488,6 +1488,22 @@ pub const TOOLS: &[ToolDef] = &[
         "Remind the families who have not answered an activity invitation, or one pupil's with student_id."
     ),
     write_tool!(
+        "activity_ask_supervisors",
+        Post,
+        "/activities/{activityId}/supervisor-requests",
+        ["activityId"],
+        true,
+        "Ask the supervisors of a published activity who have not been asked yet. Sends them a notification; safe to repeat."
+    ),
+    write_tool!(
+        "activity_record_supervisor_reply",
+        Post,
+        "/activities/{activityId}/supervisor-record",
+        ["activityId"],
+        false,
+        "Record a supervisor's reply taken by phone or in person. Body: client_id, supervisor_id (from activity_get), accepted (true or false)."
+    ),
+    write_tool!(
         "activity_discard",
         HttpMethod::Delete,
         "/activities/{activityId}",

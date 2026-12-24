@@ -76,16 +76,16 @@ The `supervising` list view waits for the milestone that asks supervisors.
 **Goal**: ask from the activity page, accept or decline, read the pupil list until the day ends.
 **Independent test**: ask one teacher and one guardian; both accept; check access before and after the day and after removal.
 
-- [ ] T034 [US4] Access tests in `tests/access/tests/activities.rs`: not accepted, removed, expired, guardian supervisor sees no numbers or notes, teacher not supervising refused
-- [ ] T035 [US4] Ask (only those not yet asked, set `asked_at`) and reply queries (office can reply for a person), supervisor projection, in `crates/db/src/activities/mod.rs`
-- [ ] T036 [US4] Push `supervisor_requested` in `crates/db/src/inbox/dispatch.rs` with demo mailbox assertion in `crates/app/tests/demo_mailbox.rs`
-- [ ] T037 [US4] «إشعار المشرفين» action on the supervisors tab in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
-- [ ] T038 [US4] Supervisor page and Home card for teacher, staff and guardian in `crates/app/src/web/activities/supervisor.rs` and `crates/app/src/homes.rs`
-- [ ] T039 [US4] `supervisor-requests`, `supervisor-reply` and supervising view endpoints in `crates/app/src/api/activities.rs`
-- [ ] T040 [US4] Demo seed: supervisor requests with their messages in the demo mailbox, in `tools/seed/src/demo/activities.rs`
-- [ ] T041 [P] [US4] Android ask action, home card and supervisor screens in `android/app/src/main/java/com/manbitna/app/activities/` and `home/RoleHomeScreen.kt`
-- [ ] T042 [P] [US4] iPhone ask action, home card and supervisor screens in `ios/Manbitna/Pages/Activities/` and the role home views
-- [ ] T043 [P] [US4] Director MCP tools for asking and replying for a supervisor in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
+- [X] T034 [US4] Access tests in `tests/access/tests/activities.rs`: not accepted, removed, expired, guardian supervisor sees no numbers or notes, teacher not supervising refused
+- [X] T035 [US4] Ask (only those not yet asked, set `asked_at`) and reply queries (office can reply for a person), supervisor projection, in `crates/db/src/activities/mod.rs`
+- [X] T036 [US4] Push `supervisor_requested` in `crates/db/src/inbox/dispatch.rs` with demo mailbox assertion in `crates/app/tests/demo_mailbox.rs`
+- [X] T037 [US4] «إشعار المشرفين» action on the supervisors tab in `crates/app/src/web/activities/mod.rs` and `crates/app/templates/activities/`
+- [X] T038 [US4] Supervisor page and Home card for teacher, staff and guardian in `crates/app/src/web/activities/supervisor.rs` and `crates/app/src/homes.rs`
+- [X] T039 [US4] `supervisor-requests`, `supervisor-reply` and supervising view endpoints in `crates/app/src/api/activities.rs`
+- [X] T040 [US4] Demo seed: supervisor requests with their messages in the demo mailbox, in `tools/seed/src/demo/activities.rs` (as with invitations, the seed writes no mailbox row; a request sent in a copy lands there, `demo_mailbox.rs`)
+- [X] T041 [P] [US4] Android ask action, home card and supervisor screens in `android/app/src/main/java/com/manbitna/app/activities/` and `home/RoleHomeScreen.kt`
+- [X] T042 [P] [US4] iPhone ask action, home card and supervisor screens in `ios/Manbitna/Pages/Activities/` and the role home views
+- [X] T043 [P] [US4] Director MCP tools for asking and replying for a supervisor in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
 
 ## Phase 7: US5 Next steps and group chats (P2)
 

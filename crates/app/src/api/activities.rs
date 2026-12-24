@@ -40,6 +40,11 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{A}/{{activityId}}/publish"), post(publish))
         .route(&format!("{A}/{{activityId}}/invitations"), post(invite))
         .route(&format!("{A}/{{activityId}}/reminders"), post(remind))
+        .route(&format!("{A}/{{activityId}}/supervisor-requests"), post(ask))
+        .route(&format!("{A}/{{activityId}}/supervisor-reply"), post(supervisor_reply))
+        .route(&format!("{A}/{{activityId}}/supervisor-record"), post(supervisor_record))
+        .route(&format!("{A}/supervising"), get(supervising))
+        .route(&format!("{A}/supervising/{{activityId}}"), get(supervising_one))
         .route(&format!("{A}/invitations"), get(invitations))
         .route(&format!("{A}/invitations/{{noticeId}}/answer"), post(answer_invitation))
         .route(&format!("{A}/{{activityId}}/answers"), post(answer))
@@ -104,6 +109,7 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
             })
         })
         .collect();
+    let asked_any = supervisors.iter().any(|s| !s.asked);
     let supervisors: Vec<Value> = supervisors
         .iter()
         .map(|s| {
@@ -111,7 +117,7 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
             json!({
                 "id": s.id, "person_id": s.person_id, "name": s.name, "kind": s.kind.as_str(),
                 "kind_label": crate::web::activities::kind_word(tr, s.kind),
-                "reply": match s.accepted { Some(true) => "accepted", Some(false) => "declined", None => "none" },
+                "reply": reply_word(s.accepted), "asked": s.asked,
                 "clashing_sessions": clashing.iter().map(|c| c.session_id).collect::<Vec<_>>(),
                 "clash_labels": clashing.iter()
                     .map(|c| format!("{} {}–{}", c.group, c.starts.format("%H:%M"), c.ends.format("%H:%M")))
@@ -119,6 +125,7 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
             })
         })
         .collect();
+    let open = a.state == rules::State::Published && a.day >= req.actor.school.today;
     let now = activities::now(req).await.map_err(|e| auth.internal(e))?;
     let can_answer = rules::guardian_can_answer(&a.timing(), now);
     let mut body = summary(&a, req.actor.school.today);
@@ -129,6 +136,7 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
         "can_record": rules::office_can_record(req.actor.role, &a.timing(), now),
         "can_invite": a.state == rules::State::Published && a.day >= req.actor.school.today && pupils.iter().any(activities::Pupil::invitable),
         "can_remind": can_answer && pupils.iter().any(|p| p.invited && p.answer.is_none()),
+        "can_ask": open && asked_any,
     }) else {
         return Ok(body);
     };
@@ -432,4 +440,93 @@ async fn answer_invitation(auth: Auth, Extension(db): Extension<Db>, Path((_, no
     let item = items.into_iter().find(|v| v["notice_id"] == json!(notice)).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &item))
+}
+
+fn reply_word(accepted: Option<bool>) -> &'static str {
+    match accepted {
+        Some(true) => "accepted",
+        Some(false) => "declined",
+        None => "none",
+    }
+}
+
+/// FR-017: asks every supervisor not asked yet; safe to repeat.
+async fn ask(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, id)): Path<(Uuid, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let done = activities::ask(&req, id).await.map_err(|r| problem(&auth, r))?;
+    sent(&auth, req, queue, id, done).await
+}
+
+/// openapi `Supervision`: what a supervisor reads of an activity; the pupils only once accepted.
+async fn supervision(auth: &Auth, req: &Request<'_>, d: &activities::Duty, with_students: bool) -> Result<Value, Problem> {
+    let mut body = json!({
+        "activity_id": d.activity_id, "name": d.name, "place": d.place, "day": d.day.to_string(),
+        "starts": d.starts.format("%H:%M").to_string(), "ends": d.ends.format("%H:%M").to_string(),
+        "description": d.description, "bring": d.bring, "state": d.state.as_str(), "consent_required": d.consent_required,
+        "reply": reply_word(d.accepted), "can_reply": d.can_reply,
+    });
+    if with_students && d.reads {
+        let pupils = activities::duty_pupils(req, d).await.map_err(|r| problem(auth, r))?;
+        body["students"] = json!(pupils.iter().map(|p| json!({
+            "name": p.name, "group": p.groups, "note": p.note,
+            "answer": if d.consent_required { p.answer.map_or("none", Answer::as_str) } else { "not_asked" },
+        })).collect::<Vec<_>>());
+    }
+    Ok(body)
+}
+
+/// The person's own supervisions, for any role's Home.
+async fn supervising(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let mut items = Vec::new();
+    for d in activities::duties(&req, None).await.map_err(|r| problem(&auth, r))? {
+        items.push(supervision(&auth, &req, &d, false).await?);
+    }
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({ "items": items })))
+}
+
+async fn supervising_one(auth: Auth, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let d = activities::duty(&req, id).await.map_err(|r| problem(&auth, r))?;
+    let body = supervision(&auth, &req, &d, true).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+#[derive(Deserialize)]
+struct SupervisorSaid {
+    client_id: Uuid,
+    accepted: bool,
+}
+
+/// FR-017: the supervisor's own reply.
+async fn supervisor_reply(auth: Auth, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let input: SupervisorSaid = read_json(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    activities::reply(&req, id, input.client_id, input.accepted).await.map_err(|r| problem(&auth, r))?;
+    let d = activities::duty(&req, id).await.map_err(|r| problem(&auth, r))?;
+    let body = supervision(&auth, &req, &d, true).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+#[derive(Deserialize)]
+struct SupervisorRecorded {
+    client_id: Uuid,
+    supervisor_id: Uuid,
+    accepted: bool,
+}
+
+/// The direction's record of a reply given by phone, or of a supervisor without an account.
+async fn supervisor_record(auth: Auth, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let input: SupervisorRecorded = read_json(&headers, &body)?;
+    activities::record_reply(&req, id, input.supervisor_id, input.client_id, input.accepted).await.map_err(|r| problem(&auth, r))?;
+    let body = detail(&auth, &req, id).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
 }

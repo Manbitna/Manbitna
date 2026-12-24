@@ -9,6 +9,7 @@
 {% block page %}
 {{ home::band(date, greeting, "", "", band_actions) }}
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
+{% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}
 <div class="home-grid">
 {% include "homes/_sections.html" %}
 </div>

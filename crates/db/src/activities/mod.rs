@@ -14,7 +14,10 @@ use crate::context::Request;
 use crate::{Error, Result};
 
 mod invite;
+mod supervise;
+use invite::published;
 pub use invite::{FamilyAnswer, Invitation, Sent, answer_as_guardian, invitations, invite, remind};
+pub use supervise::{Duty, SupervisedPupil, ask, duties, duty, duty_pupils, record_reply, reply};
 
 const ENTITY: &str = "activity";
 
@@ -27,6 +30,8 @@ pub mod actions {
     pub const PRINTED: &str = "activity.printed";
     pub const INVITED: &str = "activity.invited";
     pub const REMINDED: &str = "activity.reminded";
+    pub const SUPERVISORS_ASKED: &str = "activity.supervisors_asked";
+    pub const SUPERVISOR_REPLIED: &str = "activity.supervisor_replied";
 }
 
 #[derive(Debug)]

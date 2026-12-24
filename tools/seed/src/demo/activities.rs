@@ -115,8 +115,9 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         for ((row, person, kind, accepted), reply_id) in a.supervisors.iter().zip(&a.reply_ids) {
             tx.execute(
                 "INSERT INTO public.activity_supervisors (id, school_id, activity_id, person_id, kind, added_by, added_at, asked_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7::text::timestamptz, $7::text::timestamptz)",
-                &[row, &SCHOOL, &a.id, person, kind, &r.director, &made],
+                 VALUES ($1, $2, $3, $4, $5, $6, $7::text::timestamptz, CASE WHEN $8 THEN $7::text::timestamptz END)",
+                // The colleague of the one to come is not asked yet, so the direction can try it.
+                &[row, &SCHOOL, &a.id, person, kind, &r.director, &made, &(*kind == "guardian" || accepted.is_some())],
             )
             .await?;
             if let Some(accepted) = accepted {

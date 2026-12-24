@@ -37,6 +37,7 @@ use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
 
 pub mod family;
+pub mod supervisor;
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/office/activities";
@@ -51,6 +52,9 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/{{id}}/invite"), post(invite))
         .route(&format!("{base}/{{id}}/remind"), post(remind))
         .merge(family::routes())
+        .merge(supervisor::routes())
+        .route(&format!("{base}/{{id}}/ask"), post(ask))
+        .route(&format!("{base}/{{id}}/supervisors/{{supervisor}}/reply"), post(record_reply))
         .route(&format!("{base}/{{id}}/discard"), post(discard))
         .route(&format!("{base}/{{id}}/print"), post(print))
         .route(&format!("{base}/{{id}}/students/{{student}}/answer"), get(answer_form).post(answer))
@@ -623,6 +627,11 @@ async fn update(auth: Auth, State(config): State<Config>, Extension(db): Extensi
 // One activity
 
 struct SupervisorLine {
+    id: Uuid,
+    client_id: Uuid,
+    /// The office may record this reply: the other of what stands, both when nothing does.
+    accept: bool,
+    decline: bool,
     name: String,
     detail: String,
     chip_kind: &'static str,
@@ -654,6 +663,7 @@ struct ShowPage {
     can_phones: bool,
     can_invite: bool,
     can_remind: bool,
+    can_ask: bool,
 }
 
 const ANSWER_VIEWS: [&str; 4] = ["all", "agreed", "declined", "unanswered"];
@@ -747,7 +757,7 @@ fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil],
     view
 }
 
-async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, id)): Path<(String, String, Uuid)>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     let a = activities::get(&req, id).await.map_err(|r| hidden(&auth, r))?;
     let can_phones = req.actor.permissions.contains(&domain::Permission::ContactVisibility);
@@ -784,6 +794,8 @@ async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path
     let supervisors = activities::supervisors(&req, id).await.map_err(|r| hidden(&auth, r))?;
     let clashes = activities::clashes(&req, a.day, a.starts, a.ends).await.map_err(|r| hidden(&auth, r))?;
     let mut clashing = false;
+    let open = a.state == Stage::Published && a.day >= req.actor.school.today;
+    let can_ask = open && supervisors.iter().any(|s| !s.asked);
     let supervisors: Vec<SupervisorLine> = supervisors
         .into_iter()
         .map(|s| {
@@ -800,9 +812,19 @@ async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path
             let (chip_kind, key) = match s.accepted {
                 Some(true) => ("present", "activities-reply-accepted"),
                 Some(false) => ("absent", "activities-reply-declined"),
-                None => ("unmarked", "activities-reply-none"),
+                None if s.asked => ("unmarked", "activities-reply-none"),
+                None => ("neutral", "activities-reply-not-asked"),
             };
-            SupervisorLine { name: s.name, detail, chip_kind, chip_label: tr.t(key) }
+            SupervisorLine {
+                id: s.id,
+                client_id: uuid_v7((config.now_ms)()),
+                accept: open && s.accepted != Some(true),
+                decline: open && s.accepted != Some(false),
+                name: s.name,
+                detail,
+                chip_kind,
+                chip_label: tr.t(key),
+            }
         })
         .collect();
     let stat = |value: i64, key: &str, kind: &str| Stat { value: fmt.digits(&value.to_string()), label: tr.t(key), kind: kind.into() };
@@ -839,9 +861,13 @@ async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path
         Some("saved") => Some(tr.t("activities-notice-saved")),
         Some("published") => Some(tr.t("activities-notice-published")),
         Some("answered") => Some(tr.t("activities-notice-answered")),
-        Some(done @ ("invited" | "reminded")) => {
+        Some(done @ ("invited" | "reminded" | "asked")) => {
             let count = query.get("count").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0);
-            let key = if done == "invited" { "activities-notice-invited" } else { "activities-notice-reminded" };
+            let key = match done {
+                "invited" => "activities-notice-invited",
+                "asked" => "activities-notice-asked",
+                _ => "activities-notice-reminded",
+            };
             Some(tr.t_args(key, &Args::new().str("count", fmt.digits(&count.to_string()))))
         }
         _ => None,
@@ -868,6 +894,7 @@ async fn show(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path
         can_phones,
         can_invite: a.state == Stage::Published && a.day >= req.actor.school.today && pupils.iter().any(Pupil::invitable),
         can_remind: can_remind && pupils.iter().any(|p| p.invited && p.answer.is_none()),
+        can_ask,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -906,6 +933,28 @@ async fn remind(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extensio
     let to = format!("{}/{id}?notice=reminded&count={}", base(&req.actor), sent.count);
     req.commit().await.map_err(|e| auth.internal(e))?;
     crate::inbox::delivery::announce_all(queue.as_ref().map(|q| &q.0), school, sent.intents).await;
+    Ok(see_other(&to))
+}
+
+async fn ask(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, _, id)): Path<(String, String, Uuid)>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let sent = activities::ask(&req, id).await.map_err(|r| hidden(&auth, r))?;
+    let school = req.actor.school_id;
+    let to = format!("{}/{id}?tab=supervisors&notice=asked&count={}", base(&req.actor), sent.count);
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::inbox::delivery::announce_all(queue.as_ref().map(|q| &q.0), school, sent.intents).await;
+    Ok(see_other(&to))
+}
+
+async fn record_reply(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id, supervisor)): Path<(String, String, Uuid, Uuid)>, body: Bytes) -> Result<Response, Problem> {
+    let form = Form::parse(&body);
+    let (Ok(client_id), "1" | "0") = (form.text("client_id").parse::<Uuid>(), form.text("accepted").as_str()) else {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    };
+    begin!(auth, db, conn, req);
+    activities::record_reply(&req, id, supervisor, client_id, form.text("accepted") == "1").await.map_err(|r| hidden(&auth, r))?;
+    let to = format!("{}/{id}?tab=supervisors&notice=answered", base(&req.actor));
+    req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))
 }
 

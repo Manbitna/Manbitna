@@ -16,6 +16,7 @@ extension InboxSchemas.LinkTarget {
         case "handover": SchoolRoute(.Inbox, relatedId: "handover")
         case "suggestions": SchoolRoute(.Suggestions)
         case "progress": destinationId.map { SchoolRoute(.StudentProgress, id: $0) }
+        case "activity": destinationId.map { SchoolRoute(.Supervision, id: $0) }
         case nil: noticeId.map { SchoolRoute(.Inbox, id: $0) }
         default: nil
         }

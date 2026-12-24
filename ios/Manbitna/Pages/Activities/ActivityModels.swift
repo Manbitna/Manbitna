@@ -23,6 +23,14 @@ protocol ActivitiesService: Sendable {
     /// The guardian's invitations; `openOnly` keeps today and later (Home).
     func invitations(studentId: String?, openOnly: Bool) async throws(APIError) -> [ActWire.FamilyActivity]
     func answer(noticeId: String, _ answer: ActWire.FamilyAnswerInput) async throws(APIError) -> ActWire.FamilyActivity
+    /// Asks the supervisors not asked yet; returns how many.
+    func ask(_ id: String) async throws(APIError) -> Int
+    /// The direction's record of a supervisor's reply.
+    func recordReply(_ id: String, _ reply: ActWire.SupervisorRecordInput) async throws(APIError)
+    /// The person's own supervisions (047 US4).
+    func supervisions() async throws(APIError) -> [ActWire.Supervision]
+    func supervision(_ id: String) async throws(APIError) -> ActWire.Supervision
+    func reply(_ id: String, _ reply: ActWire.SupervisorReplyInput) async throws(APIError) -> ActWire.Supervision
 }
 
 struct LiveActivitiesService: ActivitiesService {
@@ -124,6 +132,37 @@ struct LiveActivitiesService: ActivitiesService {
         let (client, id) = (client, membershipId)
         return try await API.run {
             try await client.answerFamilyActivity(path: .init(membershipId: id, noticeId: noticeId), body: .json(answer)).ok.body.json
+        }
+    }
+
+    func ask(_ activityId: String) async throws(APIError) -> Int {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.askActivitySupervisors(path: .init(membershipId: id, activityId: activityId)).ok.body.json.sent ?? 0
+        }
+    }
+
+    func recordReply(_ activityId: String, _ reply: ActWire.SupervisorRecordInput) async throws(APIError) {
+        let (client, id) = (client, membershipId)
+        try await API.run {
+            _ = try await client.recordSupervisorReply(path: .init(membershipId: id, activityId: activityId), body: .json(reply)).ok
+        }
+    }
+
+    func supervisions() async throws(APIError) -> [ActWire.Supervision] {
+        let (client, id) = (client, membershipId)
+        return try await API.run { try await client.listSupervisions(path: .init(membershipId: id)).ok.body.json.items }
+    }
+
+    func supervision(_ activityId: String) async throws(APIError) -> ActWire.Supervision {
+        let (client, id) = (client, membershipId)
+        return try await API.run { try await client.getSupervision(path: .init(membershipId: id, activityId: activityId)).ok.body.json }
+    }
+
+    func reply(_ activityId: String, _ reply: ActWire.SupervisorReplyInput) async throws(APIError) -> ActWire.Supervision {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.replyAsSupervisor(path: .init(membershipId: id, activityId: activityId), body: .json(reply)).ok.body.json
         }
     }
 }

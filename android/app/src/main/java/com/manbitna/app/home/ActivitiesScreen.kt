@@ -452,6 +452,15 @@ private fun ActivityPage(
                 }
             }
             "supervisors" -> {
+                if (detail.canAsk) item {
+                    MbButton(stringResource(R.string.activities_ask), {
+                        act {
+                            val count = api.ask(a.id)
+                            Toast.makeText(context, context.getString(R.string.activities_notice_asked, count), Toast.LENGTH_LONG).show()
+                            onChanged(null)
+                        }
+                    }, Modifier.fillMaxWidth(), icon = R.drawable.ic_bell)
+                }
                 if (detail.supervisors.any { it.clashes.isNotEmpty() }) item { MbBanner(MbBannerKind.Warning, stringResource(R.string.activities_clash_banner)) }
                 if (detail.supervisors.isEmpty()) item { MbEmptyState(stringResource(R.string.activities_no_supervisors)) }
                 items(detail.supervisors, key = { it.id }) { p ->
@@ -459,9 +468,24 @@ private fun ActivityPage(
                     val (kind, label) = when (p.reply) {
                         "accepted" -> MbStatusKind.Present to R.string.activities_reply_accepted
                         "declined" -> MbStatusKind.Absent to R.string.activities_reply_declined
-                        else -> MbStatusKind.Unmarked to R.string.activities_reply_none
+                        else -> if (p.asked) MbStatusKind.Unmarked to R.string.activities_reply_none
+                        else MbStatusKind.Neutral to R.string.activities_reply_not_asked
                     }
-                    MbListRow(primary = p.name, secondary = listOfNotNull(p.kindLabel, clash).joinToString(" · "), trailing = { MbStatusChip(kind, stringResource(label)) })
+                    fun record(accepted: Boolean) = act {
+                        api.recordReply(a.id, UUID.randomUUID().toString(), p.id, accepted)
+                        onChanged(R.string.activities_notice_answered)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                        MbListRow(primary = p.name, secondary = listOfNotNull(p.kindLabel, clash).joinToString(" · "), trailing = { MbStatusChip(kind, stringResource(label)) })
+                        if (a.state == "published") {
+                            if (p.reply != "accepted") {
+                                MbButton(stringResource(R.string.activities_reply_record_accept), { record(true) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+                            }
+                            if (p.reply != "declined") {
+                                MbButton(stringResource(R.string.activities_reply_record_decline), { record(false) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+                            }
+                        }
+                    }
                 }
             }
             else -> item {

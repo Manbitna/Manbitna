@@ -29,9 +29,24 @@
 {{ dv::data_view(v) }}
 {% else if tab == "supervisors" %}
 {% if clashing %}{{ fb::banner("warning", tr.t("activities-clash-banner"), tr.t("activities-clash-action"), cover_href.clone()) }}{% endif %}
+{% if can_ask %}
+<form method="post" action="{{ action }}/ask"><button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-ask") }}</button></form>
+{% endif %}
 {% if supervisors.is_empty() %}{{ fb::empty(tr.t("activities-no-supervisors")) }}{% else %}
-<ul class="rows" data-testid="activity-supervisors">
-  {% for s in supervisors %}{{ content::row(s.name.clone(), s.detail.clone(), "", "", s.name.clone(), "", s.chip_kind, s.chip_label.clone()) }}{% endfor %}
+<ul class="stack" data-testid="activity-supervisors">
+  {% for s in supervisors %}
+  <li class="card home-card">
+    <p><b><bdi>{{ s.name }}</bdi></b> <span class="chip" data-kind="{{ s.chip_kind }}"><span>{{ s.chip_label }}</span></span></p>
+    <p class="home-muted">{{ s.detail }}</p>
+    {% if s.accept || s.decline %}
+    <form method="post" action="{{ action }}/supervisors/{{ s.id }}/reply" class="cluster">
+      <input type="hidden" name="client_id" value="{{ s.client_id }}">
+      {% if s.accept %}<button class="btn" data-variant="secondary" type="submit" name="accepted" value="1">{{ tr.t("activities-reply-record-accept") }}</button>{% endif %}
+      {% if s.decline %}<button class="btn" data-variant="secondary" type="submit" name="accepted" value="0">{{ tr.t("activities-reply-record-decline") }}</button>{% endif %}
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
 </ul>
 {% endif %}
 {% else %}

@@ -17,6 +17,7 @@ internal fun LinkTarget.schoolRoute(): SchoolRoute? = when (destination?.value) 
     "handover" -> SchoolRoute(SchoolPage.Inbox, relatedId = "handover")
     "suggestions" -> SchoolRoute(SchoolPage.Suggestions)
     "progress" -> destinationId?.let { SchoolRoute(SchoolPage.StudentProgress, it) }
+    "activity" -> destinationId?.let { SchoolRoute(SchoolPage.Supervision, it) }
     null -> noticeId?.let { id ->
         childItem?.let { com.manbitna.app.presence.childItemRoute(it.itemType, id) }
             ?: SchoolRoute(SchoolPage.Inbox, id)

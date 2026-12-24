@@ -374,6 +374,15 @@ struct ActivityPageView: View {
 
     @ViewBuilder private func supervisorList(_ a: ActWire.Activity) -> some View {
         if a.supervisors.contains(where: { !$0.clashLabels.isEmpty }) { MbBanner(kind: .warning, text: l10n.t("activities-clash-banner")) }
+        if a.canAsk == true {
+            MbButton(l10n.t("activities-ask"), icon: "bell", size: .wide) {
+                Task {
+                    await act { () async throws(APIError) in
+                        sent = digits.format(l10n.t("activities-notice-asked", try await service.ask(activityId)))
+                    }
+                }
+            }
+        }
         if a.supervisors.isEmpty { MbEmptyState(text: l10n.t("activities-no-supervisors")) }
         ForEach(a.supervisors, id: \.id) { person in
             let clash = person.clashLabels.isEmpty
@@ -381,12 +390,31 @@ struct ActivityPageView: View {
             let chip: MbDataChip = switch person.reply {
             case "accepted": MbDataChip(kind: .present, label: l10n.t("activities-reply-accepted"))
             case "declined": MbDataChip(kind: .absent, label: l10n.t("activities-reply-declined"))
-            default: MbDataChip(kind: .unmarked, label: l10n.t("activities-reply-none"))
+            default: person.asked == false
+                ? MbDataChip(kind: .neutral, label: l10n.t("activities-reply-not-asked"))
+                : MbDataChip(kind: .unmarked, label: l10n.t("activities-reply-none"))
             }
             MbListRow(
                 primary: person.name, secondary: [person.kindLabel, clash].compactMap { $0 }.joined(separator: " · "),
                 trailing: { MbStatusChip(kind: chip.kind, label: chip.label) }
             )
+            if a.state == "published" {
+                if person.reply != "accepted" {
+                    MbButton(l10n.t("activities-reply-record-accept"), variant: .secondary, size: .wide) { record(person.id, true) }
+                }
+                if person.reply != "declined" {
+                    MbButton(l10n.t("activities-reply-record-decline"), variant: .secondary, size: .wide) { record(person.id, false) }
+                }
+            }
+        }
+    }
+
+    private func record(_ supervisorId: String, _ accepted: Bool) {
+        Task {
+            await act { () async throws(APIError) in
+                try await service.recordReply(activityId, .init(clientId: UUID().uuidString.lowercased(), supervisorId: supervisorId, accepted: accepted))
+                sent = l10n.t("activities-notice-answered")
+            }
         }
     }
 
@@ -550,6 +578,9 @@ enum ActivitiesPages: PageArea {
         // The guardian's side: an invitation is a child item, so it opens on that route (005 FR-033).
         if context.route.page == .ChildItem, context.route.relatedId == ActivityInvitation.itemType, let noticeId = context.route.id {
             return AnyView(FamilyActivityPage(service: service, noticeId: noticeId, monthNames: monthNames))
+        }
+        if context.route.page == .Supervision, let activityId = context.route.id {
+            return AnyView(SupervisionPage(service: service, activityId: activityId, monthNames: monthNames))
         }
         guard context.route.page == .Activities else { return nil }
         // As Inventory: the page is the list, and with an id one activity.

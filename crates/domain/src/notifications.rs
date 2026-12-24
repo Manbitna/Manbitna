@@ -144,6 +144,8 @@ pub enum Recipients {
     DirectorAndAdministrators,
     /// The session's teacher while currently assigned.
     SessionTeacher,
+    /// 047: a supervisor still on the activity.
+    ActivitySupervisors,
 }
 
 /// Every 2026-12-20 inventory row, for the 038, 039 and 040 producers to name when they create an
@@ -171,10 +173,11 @@ pub enum Event {
     SessionChangedByOffice,
     ActivityInvitation,
     ActivityReminder,
+    SupervisorRequested,
 }
 
 impl Event {
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::UrgentRequestSent,
         Self::UrgentRequestReminded,
         Self::UrgentRequestEscalated,
@@ -196,6 +199,7 @@ impl Event {
         Self::SessionChangedByOffice,
         Self::ActivityInvitation,
         Self::ActivityReminder,
+        Self::SupervisorRequested,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -221,6 +225,7 @@ impl Event {
             Self::SessionChangedByOffice => "session_changed_by_office",
             Self::ActivityInvitation => "activity_invitation",
             Self::ActivityReminder => "activity_reminder",
+            Self::SupervisorRequested => "supervisor_requested",
         }
     }
 
@@ -241,7 +246,8 @@ impl Event {
             | Self::SessionCancelled
             | Self::SessionRestored
             | Self::ActivityInvitation
-            | Self::ActivityReminder => Category::SchoolNotices,
+            | Self::ActivityReminder
+            | Self::SupervisorRequested => Category::SchoolNotices,
             Self::NoteToGuardians | Self::NoteToDirection | Self::NoteAnsweredToAuthor | Self::AuthorAnswerToFamily => Category::TeacherNotes,
             Self::ExtraSessionByTeacher | Self::ExtraSessionForTeacher => Category::ExtraSessions,
             // 038 FR-028: mandatory, pupils may be waiting or a teacher may travel for nothing.
@@ -268,6 +274,7 @@ impl Event {
             Self::ExtraSessionCancelled | Self::SessionRestored => Recipients::FirstNoticeGuardiansStillLinked,
             Self::ExtraSessionByTeacher | Self::SessionCancelledByTeacher => Recipients::DirectorAndAdministrators,
             Self::ExtraSessionForTeacher | Self::SessionChangedByOffice => Recipients::SessionTeacher,
+            Self::SupervisorRequested => Recipients::ActivitySupervisors,
         }
     }
 
@@ -395,6 +402,7 @@ mod tests {
             (SessionChangedByOffice, Category::CoverAction, "push-neutral"),
             (ActivityInvitation, Category::SchoolNotices, "push-neutral"),
             (ActivityReminder, Category::SchoolNotices, "push-neutral"),
+            (SupervisorRequested, Category::SchoolNotices, "push-neutral"),
         ] {
             assert_eq!(event.category(), category, "{event:?}");
             assert_eq!(event.prompt_key(), prompt, "{event:?}");

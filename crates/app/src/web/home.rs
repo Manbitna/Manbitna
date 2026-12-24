@@ -157,6 +157,8 @@ macro_rules! home_page {
             date: String,
             greeting: String,
             band_actions: Vec<crate::homes::BandAction>,
+            /// 047: the person's own supervisions.
+            duties: Vec<crate::web::activities::supervisor::Card>,
         }
     };
 }
@@ -174,6 +176,7 @@ struct OfficeHomePage {
     shell: Shell,
     v: crate::homes::OfficeHomeView,
     tuition: Option<crate::web::finance::follow_up::HomeBlock>,
+    duties: Vec<crate::web::activities::supervisor::Card>,
 }
 
 /// The office home: one statement for every block (`db::homes::office`), only for office roles; a
@@ -209,6 +212,7 @@ async fn office_home(auth: &Auth, config: &Config, attention: &crate::homes::Att
     } else {
         None
     };
+    let duties = crate::web::activities::supervisor::cards(&request, tr, now.timestamp_millis() as u64).await.map_err(|e| auth.internal(e))?;
     request.commit().await.map_err(|e| auth.internal(e))?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
@@ -229,6 +233,7 @@ async fn office_home(auth: &Auth, config: &Config, attention: &crate::homes::Att
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
         shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).with_notification_badge(badge).at(&auth.path),
         tuition,
+        duties,
         tr,
         v,
     };
@@ -290,6 +295,7 @@ async fn home(
     } else {
         Vec::new()
     };
+    let duties = crate::web::activities::supervisor::cards(&request, tr, now.timestamp_millis() as u64).await.map_err(|e| auth.internal(e))?;
     request.commit().await.map_err(|e| auth.internal(e))?;
 
     let queue: Vec<QueueRow> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
@@ -371,7 +377,7 @@ async fn home(
     };
     let response = render(
         StatusCode::OK,
-        &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href, date, greeting, band_actions },
+        &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href, date, greeting, band_actions, duties },
         &headers,
     )?;
     Ok(no_store(response))

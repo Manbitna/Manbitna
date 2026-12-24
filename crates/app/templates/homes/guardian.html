@@ -21,6 +21,7 @@
 </header>
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
 {% if !presence.is_empty() %}<section aria-label="{{ tr.t("presence-app-child-title") }}" data-block="presence">{% include "presence/_guardian_cards.html" %}</section>{% endif %}
+{% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}
 {% if !activities.is_empty() %}<section aria-label="{{ tr.t("activities-family-title") }}" data-block="activities">{% include "activities/_family_cards.html" %}</section>{% endif %}
 {% if !behaviour.is_empty() %}
 {# 040 behaviour notes (FR-014): an open note's card until the family acknowledges it; praise is calmer. #}

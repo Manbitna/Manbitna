@@ -22,14 +22,24 @@ data class ActivityStudent(
     val invited: Boolean = false,
 )
 
-data class ActivitySupervisor(val id: String, val personId: String, val name: String, val kindLabel: String, val reply: String, val clashes: List<String>)
+data class ActivitySupervisor(val id: String, val personId: String, val name: String, val kindLabel: String, val reply: String, val clashes: List<String>, val asked: Boolean = true)
 
 data class ActivityDetail(
     val summary: ActivitySummary,
     val starts: String, val ends: String, val description: String?, val bring: String?,
     val consentRequired: Boolean, val replyBy: String?, val declined: Int,
     val students: List<ActivityStudent>, val supervisors: List<ActivitySupervisor>, val canRecord: Boolean,
-    val canInvite: Boolean = false, val canRemind: Boolean = false,
+    val canInvite: Boolean = false, val canRemind: Boolean = false, val canAsk: Boolean = false,
+)
+
+data class SupervisedStudent(val name: String, val group: String, val answer: String, val note: String?)
+
+/** One activity as its supervisor reads it (047 US4); [students] is empty until they accept. */
+data class Supervision(
+    val activityId: String, val name: String, val place: String, val day: String, val starts: String, val ends: String,
+    val description: String?, val bring: String?, val state: String,
+    /** accepted, declined or none. */
+    val reply: String, val canReply: Boolean, val students: List<SupervisedStudent>?,
 )
 
 /** One child's invitation as their guardian reads it (047 US2). */
@@ -72,6 +82,15 @@ interface ActivitiesApi {
     /** The guardian's invitations; [openOnly] keeps today and later (Home). */
     suspend fun invitations(studentId: String?, openOnly: Boolean): List<FamilyActivity>
     suspend fun answer(noticeId: String, clientId: String, agrees: Boolean, note: String): FamilyActivity
+
+    /** Asks the supervisors not asked yet; returns how many. */
+    suspend fun ask(id: String): Int
+    /** The direction's record of a supervisor's reply. */
+    suspend fun recordReply(id: String, clientId: String, supervisorId: String, accepted: Boolean)
+    /** The person's own supervisions (047 US4). */
+    suspend fun supervisions(): List<Supervision>
+    suspend fun supervision(id: String): Supervision
+    suspend fun reply(id: String, clientId: String, accepted: Boolean): Supervision
 }
 
 class HttpActivitiesApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : ActivitiesApi {
@@ -150,7 +169,33 @@ class HttpActivitiesApi(baseUrl: String, membershipId: String, token: String, la
             ),
         ),
     )
+
+    override suspend fun ask(id: String): Int =
+        JSONObject(http.request("POST", "/activities/$id/supervisor-requests", JSONObject())).optInt("sent")
+
+    override suspend fun recordReply(id: String, clientId: String, supervisorId: String, accepted: Boolean) {
+        http.request(
+            "POST", "/activities/$id/supervisor-record",
+            JSONObject().put("client_id", clientId).put("supervisor_id", supervisorId).put("accepted", accepted),
+        )
+    }
+
+    override suspend fun supervisions(): List<Supervision> = http.get("/activities/supervising").list("items").mapJson(::parseSupervision)
+
+    override suspend fun supervision(id: String): Supervision = parseSupervision(http.get("/activities/supervising/$id"))
+
+    override suspend fun reply(id: String, clientId: String, accepted: Boolean): Supervision = parseSupervision(
+        JSONObject(http.request("POST", "/activities/$id/supervisor-reply", JSONObject().put("client_id", clientId).put("accepted", accepted))),
+    )
 }
+
+private fun parseSupervision(o: JSONObject) = Supervision(
+    o.getString("activity_id"), o.optString("name"), o.optString("place"), o.optString("day"), o.optString("starts"), o.optString("ends"),
+    o.str("description"), o.str("bring"), o.optString("state"), o.optString("reply"), o.optBoolean("can_reply"),
+    o.optJSONArray("students")?.let {
+        o.list("students").mapJson { s -> SupervisedStudent(s.optString("name"), s.optString("group"), s.optString("answer"), s.str("note")) }
+    },
+)
 
 private fun parseInvitation(o: JSONObject) = FamilyActivity(
     o.getString("notice_id"), o.getString("student_id"), o.optString("child_name"), o.optString("title"), o.optString("name"),
@@ -175,7 +220,7 @@ internal fun parseDetail(o: JSONObject) = ActivityDetail(
         )
     },
     o.list("supervisors").mapJson { s ->
-        ActivitySupervisor(s.getString("id"), s.getString("person_id"), s.optString("name"), s.optString("kind_label"), s.optString("reply"), s.list("clash_labels").strings())
+        ActivitySupervisor(s.getString("id"), s.getString("person_id"), s.optString("name"), s.optString("kind_label"), s.optString("reply"), s.list("clash_labels").strings(), s.optBoolean("asked", true))
     },
-    o.optBoolean("can_record"), o.optBoolean("can_invite"), o.optBoolean("can_remind"),
+    o.optBoolean("can_record"), o.optBoolean("can_invite"), o.optBoolean("can_remind"), o.optBoolean("can_ask"),
 )

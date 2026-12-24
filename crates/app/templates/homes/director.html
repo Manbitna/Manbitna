@@ -22,6 +22,7 @@
 {% endif %}
 
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
+{% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}
 {% if let Some(b) = v.attention %}{{ home::attention(b) }}{% endif %}
 {% if let Some(a) = v.alert %}{{ home::alert(a) }}{% endif %}
 {% if let Some(r) = v.running %}{{ home::classes_now(r) }}{% endif %}

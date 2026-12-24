@@ -4684,4 +4684,18 @@
     <string name="activities_family_answered">Votre réponse est enregistrée.</string>
     <string name="activities_family_open">Voir l’activité</string>
     <string name="activities_family_child">Élève</string>
+    <string name="activities_ask">Prévenir les accompagnateurs</string>
+    <string name="activities_notice_asked">Accompagnateurs prévenus : %1$d.</string>
+    <string name="activities_reply_not_asked">Pas encore prévenu</string>
+    <string name="activities_reply_record_accept">Noter sa confirmation</string>
+    <string name="activities_reply_record_decline">Noter son refus</string>
+    <string name="activities_duty_title">Accompagnement : %1$s</string>
+    <string name="activities_duty_section">Activités à accompagner</string>
+    <string name="activities_duty_accept">J’accompagne</string>
+    <string name="activities_duty_decline">Je ne peux pas</string>
+    <string name="activities_duty_accepted">Vous avez confirmé</string>
+    <string name="activities_duty_declined">Vous avez décliné</string>
+    <string name="activities_duty_waiting">En attente de votre réponse</string>
+    <string name="activities_duty_replied">Votre réponse est enregistrée.</string>
+    <string name="activities_duty_after">La liste des élèves apparaît après votre confirmation.</string>
 </resources>

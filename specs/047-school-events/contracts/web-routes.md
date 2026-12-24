@@ -12,11 +12,12 @@ Office (`{role}` = director, administrator), under `/{role}/office/activities`:
 | GET/POST `/{id}/students/{student}/answer` | Record an answer |
 | POST `/{id}/invite` | Invite guardians not yet invited |
 | POST `/{id}/ask` | Ask supervisors not yet asked |
+| POST `/{id}/supervisors/{supervisor}/reply` | Record a supervisor's reply |
 | POST `/{id}/discard` | Discard a draft |
 | POST `/{id}/remind` | All unanswered, or `student=` |
 | GET/POST `/{id}/cancel` | Cancel with reason |
 | POST `/{id}/print` | PDF (045): `scope=participants\|invited`, `phones=1` |
 
-Supervisors, under `/{role}/activities/{id}` (teacher, staff roles, guardian): invitation, reply,
+Supervisors, under `/{role}/activities/supervising/{id}` (teacher, staff roles, guardian): invitation, reply,
 student list. Guardians answer on the child item's page reached from Home and the child's page.
 Refusals: unknown, other school, not permitted and expired all return 404.

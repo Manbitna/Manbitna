@@ -33,7 +33,7 @@ fn scope(intent: &str, member_filter: &str) -> String {
                    CASE WHEN route.language = ANY (i.enabled_languages) THEN route.language ELSE i.default_language END,
                    i.digit_system, i.name_ar, i.name_latin, route.email,
                    coalesce(person.name_ar, person.name_latin), false, m.push_enabled,
-                   i.category, NULL::text, m.id, a.pupil_id
+                   i.category, i.event, m.id, a.pupil_id
             FROM feature_intent i JOIN feature_members m ON m.school_id = i.school_id
             JOIN (SELECT DISTINCT membership_id, pupil_id FROM feature_audience) a ON a.membership_id = m.id
             JOIN persons person ON person.school_id = m.school_id AND person.id = m.person_id

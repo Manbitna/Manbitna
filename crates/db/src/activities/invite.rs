@@ -26,7 +26,7 @@ impl From<inbox::Refusal> for Refusal {
     }
 }
 
-async fn published(req: &Request<'_>, id: Uuid) -> Outcome<Activity> {
+pub(super) async fn published(req: &Request<'_>, id: Uuid) -> Outcome<Activity> {
     if locked(req, id).await? != State::Published {
         return Err(Refusal::Closed);
     }

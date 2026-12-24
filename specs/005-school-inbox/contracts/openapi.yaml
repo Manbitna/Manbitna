@@ -1029,7 +1029,7 @@ components:
         noticeId: {"type":"string","format":"uuid","description":"Present for every notice link. Absent for a staff alert (Foundation 038–040, 2026-12-20)."}
         childItem: {"$ref":"#/components/schemas/ChildItemRef"}
         staffAlert: {"$ref":"#/components/schemas/StaffAlertRef"}
-        destination: {"type":"string","enum":["conversation","thread","handover","suggestions","progress"]}
+        destination: {"type":"string","enum":["conversation","thread","handover","suggestions","progress","activity"]}
         destinationId: {"type":"string","format":"uuid"}
       additionalProperties: false
     StaffAlertRef:

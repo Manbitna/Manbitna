@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{# One activity as a supervisor sees it (047 US4; FR-017, FR-018). #}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), subtitle, false, true) }}
+{% if answered %}{{ fb::banner("success", tr.t("activities-duty-replied"), "", "", tr.t("action-close")) }}{% endif %}
+{{ content::details(facts) }}
+<section class="card home-card" data-testid="activity-duty">
+  <p><span class="chip" data-kind="{{ chip_kind }}"><span>{{ chip_label }}</span></span></p>
+  {% if can_reply %}
+  <form method="post" action="{{ action }}/reply" class="cluster">
+    <input type="hidden" name="client_id" value="{{ client_id }}">
+    {% if !accepted %}<button class="btn" data-variant="primary" type="submit" name="accepted" value="1">{{ tr.t("activities-duty-accept") }}</button>{% endif %}
+    {% if !declined %}<button class="btn" data-variant="secondary" type="submit" name="accepted" value="0">{{ tr.t("activities-duty-decline") }}</button>{% endif %}
+  </form>
+  {% endif %}
+</section>
+{% if reads %}
+<h2 class="home-card-title">{{ tr.t("activities-tab-students") }}</h2>
+{% if pupils.is_empty() %}{{ fb::empty(tr.t("activities-no-students")) }}{% else %}
+<ul class="rows" data-testid="activity-duty-pupils">
+  {% for p in pupils %}{{ content::row(p.name.clone(), p.detail.clone(), "", "", p.name.clone(), "", p.chip_kind, p.chip_label.clone()) }}{% endfor %}
+</ul>
+{% endif %}
+{% elif can_reply %}
+<p class="home-muted">{{ tr.t("activities-duty-after") }}</p>
+{% endif %}
+{% endblock %}

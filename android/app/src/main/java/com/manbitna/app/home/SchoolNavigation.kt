@@ -32,8 +32,8 @@ internal enum class SchoolPage {
     PresenceRequest, PresenceGroup, PresenceCompose,
     // 038: a dated session's cancel confirmation; after it, calling the guardians and restoring (id = session).
     SessionCancellation,
-    // 047: school activities.
-    Activities,
+    // 047: school activities; Supervision is one activity as its supervisor reads it (id = activity).
+    Activities, Supervision,
     // 040 behaviour notes: the director's feed «ملاحظات السلوك» and the teacher's «ملاحظاتي»; with an id, one note.
     BehaviourNotes, MyBehaviourNotes,
 }
@@ -63,7 +63,7 @@ internal data class SchoolRoute(
         SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register,
         SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge,
         SchoolPage.ConversationDetail, SchoolPage.StudentProgress, SchoolPage.ChildItem,
-        SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose, SchoolPage.SessionCancellation -> id != null
+        SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose, SchoolPage.SessionCancellation, SchoolPage.Supervision -> id != null
         SchoolPage.ReversePayment -> id != null && relatedId != null
         else -> true
     }
@@ -120,6 +120,7 @@ internal data class SchoolAccess(
         SchoolPage.Statement -> role == "guardian"
         SchoolPage.Inventory -> office
         SchoolPage.Activities -> office
+        SchoolPage.Supervision -> role != "student" && role != "operator"
         SchoolPage.Suggestions -> role != "student" && role != "operator"
         SchoolPage.Scan -> scanEntrance && (office || role == "teacher")
         SchoolPage.Conversations, SchoolPage.ConversationDetail -> role != "student" && role != "operator"

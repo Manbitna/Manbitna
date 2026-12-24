@@ -4684,4 +4684,18 @@
     <string name="activities_family_answered">Your answer is saved.</string>
     <string name="activities_family_open">View the activity</string>
     <string name="activities_family_child">Pupil</string>
+    <string name="activities_ask">Notify supervisors</string>
+    <string name="activities_notice_asked">Supervisors notified: %1$d.</string>
+    <string name="activities_reply_not_asked">Not notified yet</string>
+    <string name="activities_reply_record_accept">Record as confirmed</string>
+    <string name="activities_reply_record_decline">Record as declined</string>
+    <string name="activities_duty_title">Supervision: %1$s</string>
+    <string name="activities_duty_section">Activities to supervise</string>
+    <string name="activities_duty_accept">I will supervise</string>
+    <string name="activities_duty_decline">I cannot</string>
+    <string name="activities_duty_accepted">You confirmed</string>
+    <string name="activities_duty_declined">You declined</string>
+    <string name="activities_duty_waiting">Waiting for your reply</string>
+    <string name="activities_duty_replied">Your reply is saved.</string>
+    <string name="activities_duty_after">The pupil list appears once you confirm.</string>
 </resources>

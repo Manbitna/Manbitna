@@ -1164,6 +1164,7 @@ async fn link(
                     ("conversation", Some(id)) => format!("{school}/conversations/{id}"),
                     ("suggestions", None) => format!("{school}/suggestions"),
                     ("progress", Some(id)) => format!("{school}/family/progress/{id}"),
+                    ("activity", Some(id)) => format!("{school}/activities/supervising/{id}"),
                     _ => return Err(auth.problem(ProblemCode::NotFound)),
                 }
             } else {
