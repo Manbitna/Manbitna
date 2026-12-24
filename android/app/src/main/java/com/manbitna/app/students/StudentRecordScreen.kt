@@ -1,5 +1,12 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.components.mbCard
+import com.manbitna.app.ui.components.MbAvatar
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.clickable
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +40,6 @@ import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbIconButton
-import com.manbitna.app.ui.components.MbLink
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbProfilePortrait
 import com.manbitna.app.ui.components.MbProfilePhotoEditor
@@ -328,6 +334,11 @@ private fun GuardiansTab(
             MbEmptyState(text = stringResource(R.string.guardians_empty))
             return
         }
+        val colors = LocalMbColors.current
+        val type = LocalMbType.current
+        var menuFor by remember { mutableStateOf<Int?>(null) }
+        val moreLabel = stringResource(R.string.nav_more)
+        // One card per guardian: who they are and «⋮», then calling and asking them to come (048 FR-016).
         detail.guardians.forEachIndexed { idx, g ->
             val relLabel = stringResource(StudentLabels.relationship(g.relationship, detail.sex))
             val secondary = buildList {
@@ -338,55 +349,67 @@ private fun GuardiansTab(
             }.joinToString(" · ")
 
             val canDial = detail.permissions.canCall && g.contact?.phoneE164 != null
-            MbListRow(
-                primary = g.displayName,
-                secondary = secondary,
-                onClick = when {
-                    onOpenGuardian != null -> ({ onOpenGuardian(g.guardianId) })
-                    canDial -> ({ onCall(g) })
-                    else -> null
-                },
-                // Up to five actions: under the name, or they squeeze it to a few letters a line.
-                below = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(space.s1)) {
-                        // 038 FR-022: ask this guardian only to come.
-                        onRequestPresence?.let { request -> MbLink(stringResource(R.string.presence_web_ask), { request(g.guardianId) }) }
+            val open: (() -> Unit)? = when {
+                onOpenGuardian != null -> ({ onOpenGuardian(g.guardianId) })
+                canDial -> ({ onCall(g) })
+                else -> null
+            }
+            Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s3).fillMaxWidth().mbCard()) {
+                Row(
+                    Modifier.fillMaxWidth().then(if (open != null) Modifier.clickable(onClick = open) else Modifier).padding(space.s3),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(space.s3),
+                ) {
+                    MbAvatar(g.displayName, size = space.touchTarget)
+                    Column(Modifier.weight(1f)) {
+                        BasicText(g.displayName, style = type.bodyStrong.copy(color = colors.fg))
+                        BasicText(secondary, style = type.small.copy(color = colors.fg2))
+                    }
+                    if (detail.permissions.canEdit) {
+                        MbIconButton(icon = R.drawable.ic_ellipsis_vertical, contentDescription = moreLabel, onClick = { menuFor = idx })
+                    }
+                }
+                if (canDial || onRequestPresence != null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s3),
+                        horizontalArrangement = Arrangement.spacedBy(space.s2),
+                    ) {
                         if (canDial) {
-                            MbIconButton(
-                                icon = R.drawable.ic_phone,
-                                contentDescription = stringResource(R.string.call_action_aria, g.displayName),
-                                onClick = { onCall(g) },
+                            val callLabel = stringResource(R.string.call_action_aria, g.displayName)
+                            MbButton(
+                                stringResource(R.string.call_action), { onCall(g) },
+                                Modifier.weight(1f).semantics { contentDescription = callLabel },
+                                MbButtonVariant.Tinted, icon = R.drawable.ic_phone,
                             )
                         }
-                        if (detail.permissions.canEdit) {
-                            if (idx > 0) {
-                                MbIconButton(
-                                    icon = R.drawable.ic_arrow_up,
-                                    contentDescription = stringResource(R.string.links_move_up),
-                                    onClick = { onMove(idx, -1) },
-                                )
-                            }
-                            if (idx < detail.guardians.lastIndex) {
-                                MbIconButton(
-                                    icon = R.drawable.ic_arrow_down,
-                                    contentDescription = stringResource(R.string.links_move_down),
-                                    onClick = { onMove(idx, +1) },
-                                )
-                            }
-                            MbIconButton(
-                                icon = R.drawable.ic_pencil,
-                                contentDescription = stringResource(R.string.links_change_action),
-                                onClick = { onChangeLink(g) },
-                            )
-                            MbIconButton(
-                                icon = R.drawable.ic_x,
-                                contentDescription = stringResource(R.string.links_end_action),
-                                onClick = { onEndLink(g) },
+                        // 038 FR-022: ask this guardian only to come.
+                        onRequestPresence?.let { request ->
+                            MbButton(
+                                stringResource(R.string.presence_web_ask), { request(g.guardianId) }, Modifier.weight(1f),
+                                MbButtonVariant.Tinted, icon = R.drawable.ic_bell,
                             )
                         }
                     }
-                },
-            )
+                }
+            }
+        }
+        menuFor?.let { idx ->
+            val g = detail.guardians.getOrNull(idx) ?: return@let
+            MbBottomSheet(title = g.displayName, onDismiss = { menuFor = null }) {
+                Column(Modifier.padding(bottom = space.s4)) {
+                    if (idx > 0) {
+                        MbListRow(primary = stringResource(R.string.links_move_up), onClick = { menuFor = null; onMove(idx, -1) })
+                    }
+                    if (idx < detail.guardians.lastIndex) {
+                        MbListRow(primary = stringResource(R.string.links_move_down), onClick = { menuFor = null; onMove(idx, +1) })
+                    }
+                    MbListRow(primary = stringResource(R.string.links_change_action), onClick = { menuFor = null; onChangeLink(g) })
+                    MbListRow(
+                        primary = stringResource(R.string.links_end_action), danger = true,
+                        onClick = { menuFor = null; onEndLink(g) },
+                    )
+                }
+            }
         }
     }
 }

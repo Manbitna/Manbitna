@@ -97,6 +97,10 @@ A pupil or teacher record opens on a green header holding the photo, the name, t
 - **FR-012** Nothing is stored until Save. Unsaved changes MUST be visible, discardable, and saved as the whole week in one action.
 - **FR-013** Viewers who may not edit see the week without editing controls.
 
+**Family tab (apps)**
+
+- **FR-016** On the pupil's family tab each guardian MUST be one card: the name and link facts (opening the guardian's record for office viewers, calling otherwise), then calling and asking the guardian to come (038 FR-022) as two labelled buttons. Changing the call order, the link and ending it MUST sit in the card's overflow menu. Who may do each is unchanged.
+
 **Web layout**
 
 - **FR-014** The web teacher page MUST show title, type, phone, start date and groups in its header, edit and timetable as header buttons, and the week across the full page width.

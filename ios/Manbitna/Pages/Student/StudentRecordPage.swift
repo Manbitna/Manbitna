@@ -278,38 +278,65 @@ struct StudentRecordPage: View {
         return parts.joined(separator: " · ")
     }
 
-    @ViewBuilder private func guardianRow(_ current: StudentSchemas.StudentDetail, index: Int, link: StudentSchemas.GuardianLinkView) -> some View {
+    /// One card per guardian: who they are and «⋮», then calling and asking them to come (048 FR-016).
+    private func guardianRow(_ current: StudentSchemas.StudentDetail, index: Int, link: StudentSchemas.GuardianLinkView) -> some View {
         let canDial = current.permissions.canCall && link.contact?.phoneE164 != nil
-        let opensGuardian = page.access.office
-        MbListRow(
-            primary: link.displayName, secondary: guardianSecondary(current, link), showDivider: false,
-            onTap: opensGuardian ? { page.open(.GuardianRecord, id: link.guardianId) } : (canDial ? { callTarget = link } : nil)
-        )
-        HStack(spacing: Tokens.Space.s1) {
-            Spacer(minLength: 0)
-            // 038 FR-022: «اطلب الحضور» beside the call, with this guardian selected.
-            if page.access.allows(.PresenceCompose) {
-                MbButton(l10n.t("presence-web-ask"), variant: .quiet) {
-                    page.page.open(SchoolRoute(.PresenceCompose, id: current.studentId, relatedId: link.guardianId))
+        let canAsk = page.access.allows(.PresenceCompose)
+        let open: (() -> Void)? = page.access.office
+            ? { page.open(.GuardianRecord, id: link.guardianId) } : (canDial ? { callTarget = link } : nil)
+        return VStack(spacing: 0) {
+            HStack(spacing: Tokens.Space.s2) {
+                Button { open?() } label: {
+                    HStack(spacing: Tokens.Space.s3) {
+                        MbAvatar(name: link.displayName, size: Tokens.Size.touchTarget)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: link.displayName).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                            Text(verbatim: guardianSecondary(current, link)).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .accessibilityIdentifier("student.guardian.presence")
+                .buttonStyle(.plain)
+                .allowsHitTesting(open != nil)
+                if current.permissions.canEdit { guardianMenu(current, index: index, link: link) }
             }
-            if canDial {
-                MbIconButton(icon: "phone", label: l10n.t("call-action-aria", link.displayName)) { callTarget = link }
-            }
-            if current.permissions.canEdit {
-                if index > 0 {
-                    MbIconButton(icon: "arrow-up", label: l10n.t("links-move-up")) { Task { await move(current, index, -1) } }
+            .padding(Tokens.Space.s3)
+            if canDial || canAsk {
+                HStack(spacing: Tokens.Space.s2) {
+                    if canDial {
+                        MbButton(l10n.t("call-action"), variant: .tinted, icon: "phone", size: .wide) { callTarget = link }
+                            .accessibilityLabel(l10n.t("call-action-aria", link.displayName))
+                    }
+                    // 038 FR-022: «اطلب الحضور» beside the call, with this guardian selected.
+                    if canAsk {
+                        MbButton(l10n.t("presence-web-ask"), variant: .tinted, icon: "bell", size: .wide) {
+                            page.page.open(SchoolRoute(.PresenceCompose, id: current.studentId, relatedId: link.guardianId))
+                        }
+                        .accessibilityIdentifier("student.guardian.presence")
+                    }
                 }
-                if index < current.guardians.count - 1 {
-                    MbIconButton(icon: "arrow-down", label: l10n.t("links-move-down")) { Task { await move(current, index, 1) } }
-                }
-                MbIconButton(icon: "pencil", label: l10n.t("links-change-action")) { changeTarget = link }
-                MbIconButton(icon: "x", label: l10n.t("links-end-action")) { endTarget = link }
+                .padding([.horizontal, .bottom], Tokens.Space.s3)
             }
         }
-        .padding(.horizontal, Tokens.Space.s2)
-        MbHairline(inset: Tokens.Space.s4)
+        .mbCard()
+        .padding(.horizontal, Tokens.Space.s4)
+        .padding(.bottom, Tokens.Space.s3)
+    }
+
+    private func guardianMenu(_ current: StudentSchemas.StudentDetail, index: Int, link: StudentSchemas.GuardianLinkView) -> some View {
+        Menu {
+            if index > 0 { Button(l10n.t("links-move-up")) { Task { await move(current, index, -1) } } }
+            if index < current.guardians.count - 1 { Button(l10n.t("links-move-down")) { Task { await move(current, index, 1) } } }
+            Button(l10n.t("links-change-action")) { changeTarget = link }
+            Button(l10n.t("links-end-action"), role: .destructive) { endTarget = link }
+        } label: {
+            MbIconImage(name: "ellipsis-vertical", color: theme.colors.fg)
+                .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(l10n.t("nav-more"))
     }
 
     private func move(_ current: StudentSchemas.StudentDetail, _ index: Int, _ delta: Int) async {
