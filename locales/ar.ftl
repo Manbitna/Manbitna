@@ -5416,6 +5416,7 @@ insurance-changed = { $count ->
     [one] تغيّرت حالة شخص واحد
     [two] تغيّرت حالة شخصين
     [few] تغيّرت حالة { $count } أشخاص
+    [many] تغيّرت حالة { $count } شخصًا
    *[other] تغيّرت حالة { $count } شخصًا
 }
 audit-action-insurance-set = تعديل حالة التأمين

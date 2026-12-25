@@ -52,7 +52,7 @@ test('V16: withdraw in the dialog, the student leaves the directory, and the nam
   const name = `ريم العودة ${stamp}`;
   const record = await enrol(page, name, '2013-08-08');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.locator('.student-header-meta')).toContainText('مسجَّلة');
+  await expect(page.locator('div.student-header-meta')).toContainText('مسجَّلة');
 
   // The dialog: the title agrees with the student's sex, the confirm button waits for a reason, the date is today's.
   await page.getByRole('button', { name: 'تسجيل الانسحاب' }).click();
@@ -65,7 +65,7 @@ test('V16: withdraw in the dialog, the student leaves the directory, and the nam
   await dialog.getByRole('button', { name: 'تأكيد الانسحاب' }).click();
 
   await expect(page.locator('.banner')).toContainText('تم تغيير الحالة');
-  await expect(page.locator('.student-header-meta')).toContainText('منسحبة');
+  await expect(page.locator('div.student-header-meta')).toContainText('منسحبة');
   // The return is offered, in the feminine, and nothing current is: the group buttons of an archived record are gone.
   await expect(page.getByRole('button', { name: 'إعادة تسجيل' })).toBeVisible();
   await noHorizontalScroll(page);
@@ -87,7 +87,7 @@ test('V16: withdraw in the dialog, the student leaves the directory, and the nam
   await page.locator('textarea[name="reason"]').fill('عادت إلى المدرسة');
   await page.getByRole('button', { name: 'تأكيد إعادة التسجيل' }).click();
   await expect(page).toHaveURL(new RegExp(`${record}\\?notice=status-changed`));
-  await expect(page.locator('.student-header-meta')).toContainText('مسجَّلة');
+  await expect(page.locator('div.student-header-meta')).toContainText('مسجَّلة');
 
   // The history lists the enrolment, the withdrawal and the return, and two periods on one record.
   await page.getByRole('tab', { name: 'السجل' }).click();
@@ -112,7 +112,7 @@ test('the status page refuses a future date and a missing reason with a message'
   await noHorizontalScroll(page);
   // Nothing was written: the record is still enrolled.
   await page.goto(record);
-  await expect(page.locator('.student-header-meta')).toContainText('مسجَّلة');
+  await expect(page.locator('div.student-header-meta')).toContainText('مسجَّلة');
 });
 
 test('the Groups tab lists the memberships through 003 with its transfer link', async ({ page }, info) => {

@@ -38,7 +38,7 @@ pub(crate) fn insurance_filter(tr: Translator) -> Filter {
 }
 
 pub(crate) fn insurance_column(tr: Translator) -> DvColumn {
-    column(tr, "insurance", "insurance-col", 10)
+    column(tr, "insurance", "insurance-col", 16)
 }
 
 /// `None` is a person who cannot be insured (a guardian only, say).

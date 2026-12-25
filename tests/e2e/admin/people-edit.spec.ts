@@ -39,8 +39,11 @@ test('013 directory has one list, atomic editing, retained errors and context', 
   await dialog.getByRole('button', { name: 'حفظ التغييرات' }).click();
   await expect(page).toHaveURL(/notice=contact-saved/);
   await expect(page.locator('.dv input[type=search]')).toHaveValue(name);
-  await expect(page.getByTestId('row')).toContainText('بالمؤنث');
   await expect(page.locator('.banner')).toContainText(name);
+  // The list has no form of address column (049), so the editor shows that it was saved.
+  await page.getByTestId('row').locator('a.dv-id').click();
+  await expect(dialog.locator('[name="form_of_address"]')).toHaveValue('f');
+  await page.keyboard.press('Escape');
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
