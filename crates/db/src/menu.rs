@@ -1,4 +1,4 @@
-//! The figures of the office's daily entry (049 FR-015, R6), in one statement so that a page's counts stay within
+//! The figures of the office's daily entry (050 FR-015, R6), in one statement so that a page's counts stay within
 //! the request budget. Each shares its predicate with the list it leads to.
 
 use chrono::{DateTime, NaiveDate, Utc};

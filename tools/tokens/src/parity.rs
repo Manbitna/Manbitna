@@ -555,7 +555,7 @@ const PAGE_IDS: &[(&str, &str)] = &[
     ("Campuses", "campuses"), ("Grants", "grants"), ("Audit", "audit"), ("Support", "support"),
 ];
 /// Pages only the web has (FR-024).
-/// «إدارة المدرسة» (049) reaches the phones with their own list in the phone release.
+/// «إدارة المدرسة» (050) reaches the phones with their own list in the phone release.
 const WEB_ONLY: &[&str] = &["group-week", "sessions", "progress-settings", "pay", "admin"];
 /// Known difference: Android still lists the suggestion box on the School tab; the web has it only in Messages.
 const ANDROID_ONLY: &[&str] = &["Suggestions"];

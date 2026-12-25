@@ -228,7 +228,7 @@ const DEF: ListDef<'static> = ListDef {
 };
 const STATUSES: [&str; 4] = ["scheduled", "changed", "cancelled", "taught"];
 
-/// The list's state. The day list of 003 named its one day `date`; its links keep working (049 FR-021).
+/// The list's state. The day list of 003 named its one day `date`; its links keep working (050 FR-021).
 fn state_of<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
     ListState::parse(DEF, pairs.into_iter().map(|(k, v)| (if k == "date" { "from" } else { k }, v)))
 }
@@ -349,7 +349,7 @@ fn data_view(
     queue::view_of(tr, fmt, state, &spec, &SORTS, page, paged, choices)
 }
 
-/// «اليوم»: the day's sessions, or up to 31 days of them (049 FR-009). Served at `office/today` and at
+/// «اليوم»: the day's sessions, or up to 31 days of them (050 FR-009). Served at `office/today` and at
 /// `office/sessions`, the address of the session search it absorbed.
 pub(super) async fn list(
     auth: Auth,
@@ -367,7 +367,7 @@ pub(super) async fn list(
     let (items, days) = items(&req, &config, tr, &state).await.map_err(internal)?;
     let root = office_root(actor);
     let mut list = data_view(tr, &fmt, &state, format!("{root}/today"), &items, &days.choices);
-    // The extra sessions are a list of their own under the same tab (049 R3).
+    // The extra sessions are a list of their own under the same tab (050 R3).
     list.views.push(ViewTab { label: tr.t("ops-tab-extra-sessions"), href: format!("{root}/extra-sessions"), ..ViewTab::default() });
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return Ok(no_store(render(

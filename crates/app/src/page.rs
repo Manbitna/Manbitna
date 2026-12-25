@@ -235,13 +235,13 @@ pub struct Shell {
     member: Member,
     slug: String,
     suggestions: bool,
-    /// The tab row of the page (049 FR-014): empty without a second tab. `layouts/_place_tabs.html` prints it.
+    /// The tab row of the page (050 FR-014): empty without a second tab. `layouts/_place_tabs.html` prints it.
     pub tabs: Vec<PlaceTab>,
-    /// The note about the new menu (049 FR-022), on the home only.
+    /// The note about the new menu (050 FR-022), on the home only.
     pub menu_note: bool,
     /// The accessible name of that row.
     pub tabs_label: String,
-    /// Where the back arrow of a page under «إدارة المدرسة» leads (049); empty on every other page.
+    /// Where the back arrow of a page under «إدارة المدرسة» leads (050); empty on every other page.
     pub row_back: String,
     pub back_label: String,
     pub tr: Translator,
@@ -457,7 +457,7 @@ impl Shell {
             .into_iter()
             .map(|(t, selected)| PlaceTab { id: t.id, label: self.tr.t(t.label), href: t.href, selected })
             .collect();
-        // The counts answer only for the tabs on screen (049): each badge needs its place.
+        // The counts answer only for the tabs on screen (050): each badge needs its place.
         if let Some(nav) = &mut self.nav
             && !self.tabs.is_empty()
         {

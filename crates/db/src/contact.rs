@@ -78,7 +78,7 @@ pub struct AbsentPupilItem {
 }
 
 /// A call made about the mark `e` (of `student_attendance_effective`): the list's «للاتصال» view and the menu's
-/// count (049) are the marks without one.
+/// count (050) are the marks without one.
 pub(crate) const ATTEMPT_ON_MARK: &str = "f.school_id = e.school_id AND f.student_id = e.student_id \
     AND (f.attendance_mark_id = e.mark_id OR f.attendance_mark_id IS NULL AND f.started_at::date = e.register_date)";
 

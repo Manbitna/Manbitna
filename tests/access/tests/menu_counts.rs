@@ -1,4 +1,4 @@
-//! The menu's counts (049 FR-015, FR-016): each role gets only its figures, each figure is the count of the list
+//! The menu's counts (050 FR-015, FR-016): each role gets only its figures, each figure is the count of the list
 //! it leads to, and nothing crosses schools.
 
 use access_tests::attendance::Who;

@@ -1,4 +1,4 @@
-//! What is waiting behind each menu entry (049 FR-015, FR-016): asked for once the menu is on screen, so no page
+//! What is waiting behind each menu entry (050 FR-015, FR-016): asked for once the menu is on screen, so no page
 //! waits for it. The web gets badges swapped into the menu and the tabs; `api::menu_counts` answers the same
 //! figures as JSON. A figure the person may not have is absent, never zero.
 //!
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn a_figure_the_person_may_not_have_has_no_slot() {
-        // 049 FR-016.
+        // 050 FR-016.
         let none = slots(&Figures::default());
         assert!(!none.iter().any(|(id, _)| ["today", "students", "week", "notification-center"].contains(id)));
         let office = slots(&Figures { today: Some(db::menu::Today { late_registers: 2, uncovered: 1, absent_to_call: 3 }), ..Figures::default() });

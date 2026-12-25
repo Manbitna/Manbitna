@@ -5277,7 +5277,7 @@ activities-notice-changed = Changes saved.
 activities-notice-reasked = Changes saved and invitation sent again. Pupils: { $count }.
 activities-notice-cancelled = Activity cancelled.
 
-## Navigation: places, tabs and administration rows (049)
+## Navigation: places, tabs and administration rows (050)
 place-today = Today
 place-absent = Absent
 place-cover = Absences and cover

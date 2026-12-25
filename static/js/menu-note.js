@@ -1,7 +1,7 @@
-// The note about the new menu (049 FR-022): once per device, until its date.
+// The note about the new menu (050 FR-022): once per device, until its date.
 {
   const note = document.querySelector("[data-menu-note]");
-  const key = "manbitna:menu-note:049";
+  const key = "manbitna:menu-note:050";
   const read = () => {
     try { return localStorage.getItem(key); } catch { return null; }
   };

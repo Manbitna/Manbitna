@@ -110,7 +110,7 @@
     {% endfor %}
   </ul>
   {% endfor %}
-  {#- Asked once the rail is on screen, so a phone, which hides it, never asks (049 R6). #}
+  {#- Asked once the rail is on screen, so a phone, which hides it, never asks (050 R6). #}
   {% if !counts_src.is_empty() %}<span class="counts-ask" hx-get="{{ counts_src }}" hx-trigger="intersect once" hx-swap="none"></span>{% endif %}
 </nav>
 {% endmacro %}
@@ -170,7 +170,7 @@
 </header>
 {% endmacro %}
 
-{# A further choice inside a tab (049 FR-014): links drawn as a data view's views, never a second tab row.
+{# A further choice inside a tab (050 FR-014): links drawn as a data view's views, never a second tab row.
    `views` is a list of ui::Tab. #}
 {% macro views_row(label, views) %}
 <nav class="dv-views views-row" aria-label="{{ label }}">
@@ -178,7 +178,7 @@
 </nav>
 {% endmacro %}
 
-{# The tab row of an entry (049): page links with a slot for each tab's count. `tabs` is a list of
+{# The tab row of an entry (050): page links with a slot for each tab's count. `tabs` is a list of
    page::PlaceTab. #}
 {% macro place_tabs(label, tabs) %}
 <script src="/js/tabs.js" defer></script>

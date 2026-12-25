@@ -407,7 +407,7 @@ async fn list(
     let (items, _) = load(&req, tr, &state, now).await.map_err(|e| auth.internal(e))?;
     let base = base_for(&req.actor);
     let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, base.clone()), &SORTS, &items);
-    // The other half of the tab (049 FR-011).
+    // The other half of the tab (050 FR-011).
     list.views.insert(0, ViewTab { label: tr.t("place-cover-decide"), href: super::cover::cover_root(&req.actor), ..ViewTab::default() });
     let frame = Frame {
         actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("absence-on-behalf-title"), href: format!("{base}/new") }],

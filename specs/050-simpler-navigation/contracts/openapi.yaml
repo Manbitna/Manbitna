@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Manbitna · menu counts (049)
+  title: Manbitna · menu counts (050)
   version: 1.0.0
 paths:
   /api/v1/m/{membershipId}/menu/counts:

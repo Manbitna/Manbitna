@@ -1,7 +1,7 @@
-# 049 · Simpler navigation: mockup notes
+# 050 · Simpler navigation: mockup notes
 
 Status: round 2 reviewed ("looks fantastic"), its comment on the bell settled. Approved,
-with both phone bar changes. Spec: `specs/049-simpler-navigation/`. No product code yet.
+with both phone bar changes. Spec: `specs/050-simpler-navigation/`. No product code yet.
 
 Open `index.html` over HTTP from the repo root. The web and phone frames are clickable, with a role
 switch. `overview.png` is the whole page. Fictional school, Sunday 27 December 2026.

@@ -502,7 +502,7 @@ async fn office_lists_open_with_summary_numbers() {
     assert!(!body.contains(r#"<dl class="stats">"#));
 }
 
-/// The tab row of a page (049): the links inside `<div class="place-tabs">`.
+/// The tab row of a page (050): the links inside `<div class="place-tabs">`.
 fn tab_hrefs(body: &str) -> BTreeSet<String> {
     let Some(start) = body.find(r#"<div class="place-tabs""#) else { return BTreeSet::new() };
     let rest = &body[start..];
@@ -511,7 +511,7 @@ fn tab_hrefs(body: &str) -> BTreeSet<String> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_tab_opens_for_the_person_who_sees_it() {
-    // 049 FR-003, FR-021, FR-025: the menu leads to pages whose tabs never answer 403.
+    // 050 FR-003, FR-021, FR-025: the menu leads to pages whose tabs never answer 403.
     let Some(site) = site().await else { return };
     let mut rows = 0;
     for p in people(&site).await {
@@ -545,7 +545,7 @@ async fn every_tab_opens_for_the_person_who_sees_it() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_administration_page_lists_what_each_office_role_may_open() {
-    // 049 FR-003, FR-008, FR-025: every row opens, no group is empty, and only the office has the page.
+    // 050 FR-003, FR-008, FR-025: every row opens, no group is empty, and only the office has the page.
     let Some(site) = site().await else { return };
     for p in people(&site).await {
         let page = site.get(&format!("{}admin", p.home), &p.cookie).await;
@@ -567,7 +567,7 @@ async fn the_administration_page_lists_what_each_office_role_may_open() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_years_programmes_and_rooms_stay_two_clicks_from_the_menu() {
-    // 049 research R11: the calendar lost its tabs, so «إدارة المدرسة» must be in the old menu already.
+    // 050 research R11: the calendar lost its tabs, so «إدارة المدرسة» must be in the old menu already.
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let home = site.get("/s/sidr/director/", &director).await;

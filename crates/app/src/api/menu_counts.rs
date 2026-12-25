@@ -1,4 +1,4 @@
-//! `GET /api/v1/m/{membershipId}/menu/counts` (049; `specs/049-simpler-navigation/contracts/openapi.yaml`): the
+//! `GET /api/v1/m/{membershipId}/menu/counts` (050; `specs/050-simpler-navigation/contracts/openapi.yaml`): the
 //! figures of `web::menu_counts` for the apps.
 
 use axum::Router;

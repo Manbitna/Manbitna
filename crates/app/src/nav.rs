@@ -137,7 +137,7 @@ const DEFS: &[Def] = &[
     Def { id: "inventory", label: "inventory-title", icon: "layout-grid", path: "office/inventory", also: &[], action: Action::ManageInventory, hide_from: &[], section: Some(Admin) },
     Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
     Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
-    // 049: «إدارة المدرسة», until the new menu replaces the entries above. Both office roles open the inventory,
+    // 050: «إدارة المدرسة», until the new menu replaces the entries above. Both office roles open the inventory,
     // so both have a row.
     Def { id: "admin", label: "nav-administration", icon: "school", path: "admin", also: &[], action: Action::ManageInventory, hide_from: NOT_OFFICE, section: Some(Admin) },
 ];
@@ -356,7 +356,7 @@ pub fn school_sections(member: &Member, slug: &str, list: &[Entry], scan: bool) 
 pub struct NavGroup {
     pub label: String,
     pub items: Vec<NavItem>,
-    /// The run sits at the foot, above the person (049 FR-001).
+    /// The run sits at the foot, above the person (050 FR-001).
     pub foot: bool,
 }
 
@@ -375,7 +375,7 @@ pub fn favourite_ids(role: Role) -> &'static [&'static str] {
 pub struct NavView {
     /// Accessible name of both navigations.
     pub label: String,
-    /// The side navigation: the menu of 049 ([`crate::places::menu`]), and «إدارة المدرسة» at its foot.
+    /// The side navigation: the menu of 050 ([`crate::places::menu`]), and «إدارة المدرسة» at its foot.
     pub side: Vec<NavGroup>,
     /// Where the menu asks for its counts.
     pub counts_src: String,
@@ -417,7 +417,7 @@ pub fn view(menu: &[crate::places::Entry], bar: &[Entry], tr: Translator) -> Opt
         href: e.href.clone(),
         icon: e.icon.to_string(),
         current: e.current,
-        // The count arrives after the page (049 FR-016).
+        // The count arrives after the page (050 FR-016).
         slot: if e.id == "home" || e.id == "admin" { String::new() } else { e.id.to_string() },
         ..NavItem::default()
     };
@@ -486,7 +486,7 @@ mod tests {
         assert!(!ids(Role::Administrator, &[Permission::Tuition]).contains(&"people".to_string()));
         // Money areas need their grant, for the office and for finance.
         assert!(ids(Role::Director, &[Permission::Tuition]).contains(&"tuition".to_string()));
-        // 049 FR-010: teacher pay has no page yet, so no entry.
+        // 050 FR-010: teacher pay has no page yet, so no entry.
         assert!(!ids(Role::Administrator, &[Permission::SalaryVisibility]).contains(&"pay".to_string()));
     }
 

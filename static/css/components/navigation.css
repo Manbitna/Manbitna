@@ -507,7 +507,7 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   }
 }
 
-/* «إدارة المدرسة» (049): four groups, two abreast when there is room. */
+/* «إدارة المدرسة» (050): four groups, two abreast when there is room. */
 .admin-groups {
   display: grid;
   gap: var(--mb-space-4);
@@ -537,14 +537,14 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   }
 }
 
-/* The menu carries notifications from 600 px (049): the home's own button is the phone's. */
+/* The menu carries notifications from 600 px (050): the home's own button is the phone's. */
 @media (min-width: 600px) {
   .center-home-entry {
     display: none;
   }
 }
 
-/* The tab row of an entry (049); the Messages one is the phone's own row until the phones change. */
+/* The tab row of an entry (050); the Messages one is the phone's own row until the phones change. */
 @media (max-width: 599px) {
   .place-tabs[data-messages] {
     display: none;

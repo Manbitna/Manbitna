@@ -1,4 +1,4 @@
-//! Where every page of the school lives (feature 049; `contracts/navigation.md`): the entries of the
+//! Where every page of the school lives (feature 050; `contracts/navigation.md`): the entries of the
 //! menu, the tabs of each entry and the rows of «إدارة المدرسة». One table, so a page has one place.
 //!
 //! A tab names the [`Action`] its page checks, as `nav.rs` does, and the page checks it again. Ids are
@@ -323,7 +323,7 @@ mod tests {
 
     #[test]
     fn the_places_are_the_contract() {
-        // 049 FR-001, FR-002, FR-007, FR-013.
+        // 050 FR-001, FR-002, FR-007, FR-013.
         let director = [
             "notification-center: notification-center",
             "today: today late-registers absent cover release",
@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn a_page_has_one_place() {
-        // 049 FR-007, FR-027: among a role's tabs and rows no address is owned twice.
+        // 050 FR-007, FR-027: among a role's tabs and rows no address is owned twice.
         for role in Role::ALL {
             let mut seen: BTreeMap<&str, &str> = BTreeMap::new();
             let rows = OFFICE.contains(&role).then_some(ROWS).into_iter().flatten().map(|r| &r.tab);
@@ -384,7 +384,7 @@ mod tests {
 
     #[test]
     fn the_rows_of_the_administration_follow_the_policy() {
-        // 049 FR-003, FR-008.
+        // 050 FR-003, FR-008.
         let ids = |role: Role, grants: &[Permission]| rows(&member(role, grants)).map(|r| r.tab.id).collect::<Vec<_>>();
         let all = ids(Role::Director, &Permission::ALL);
         assert_eq!(all.len(), ROWS.len(), "a director with every grant opens every row");
@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn the_menu_of_each_role() {
-        // 049 FR-001, FR-002, FR-004, FR-010.
+        // 050 FR-001, FR-002, FR-004, FR-010.
         let ids = |role: Role, grants: &[Permission]| menu(&member(role, grants), "sidr", ALL, "", None).into_iter().map(|e| e.id).collect::<Vec<_>>();
         assert_eq!(
             ids(Role::Director, &Permission::ALL),
@@ -436,7 +436,7 @@ mod tests {
 
     #[test]
     fn a_page_finds_its_tab() {
-        // 049 FR-004: lists, records and forms.
+        // 050 FR-004: lists, records and forms.
         for (path, tab) in [
             ("office/today", "today"), ("office/sessions", "today"), ("office/extra-sessions", "today"), ("sessions/5/register", "today"),
             ("registers/outstanding", "late-registers"), ("attendance/absent", "absent"), ("cover/sessions/7", "cover"), ("absences/7", "cover"),
@@ -456,7 +456,7 @@ mod tests {
 
     #[test]
     fn the_row_holds_only_what_the_person_may_open() {
-        // 049 FR-003, FR-014.
+        // 050 FR-003, FR-014.
         let ids = |role: Role, grants: &[Permission], path: &str, facts: Facts| -> Vec<&'static str> {
             tabs(&member(role, grants), "sidr", facts, &format!("/s/sidr/{}/{path}", role.as_str()), None).into_iter().map(|(t, _)| t.id).collect()
         };

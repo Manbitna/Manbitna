@@ -1,6 +1,6 @@
 # Tasks: Simpler navigation
 
-**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/navigation.md](contracts/navigation.md) ("the contract" below), [contracts/openapi.yaml](contracts/openapi.yaml), [quickstart.md](quickstart.md), [mockups](../../design/mockups/049-simpler-navigation/)
+**Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/navigation.md](contracts/navigation.md) ("the contract" below), [contracts/openapi.yaml](contracts/openapi.yaml), [quickstart.md](quickstart.md), [mockups](../../design/mockups/050-simpler-navigation/)
 
 Tests are included: the constitution asks for access tests, and FR-020 and FR-027 are checks in themselves. Write a phase's tests first and see them fail. Tick a task only when its check passes. `[P]` means other files and no wait on an unfinished task.
 
@@ -18,8 +18,8 @@ New words go to `locales/ar.ftl`, `fr.ftl` and `en.ftl` in the task that shows t
 
 ## Phase 1: Setup
 
-- [ ] T001 Record today's reachable addresses and page ids for every role, with every grant and with none, as the fixture `crates/app/tests/fixtures/menu_addresses_049.txt`, taken from `nav::items`, `nav::school_sections`, `daily_ops_tabs`, both admin tab functions and the inbox tabs before anything moves (FR-021, SC-003)
-- [ ] T002 [P] Ask the founding school whether «الجرد» and «الأنشطة» are opened most weeks, and write the answer in `design/mockups/049-simpler-navigation/NOTES.md`. It must be known before Phase 4 merges (spec, Assumptions)
+- [ ] T001 Record today's reachable addresses and page ids for every role, with every grant and with none, as the fixture `crates/app/tests/fixtures/menu_addresses_050.txt`, taken from `nav::items`, `nav::school_sections`, `daily_ops_tabs`, both admin tab functions and the inbox tabs before anything moves (FR-021, SC-003)
+- [ ] T002 [P] Ask the founding school whether «الجرد» and «الأنشطة» are opened most weeks, and write the answer in `design/mockups/050-simpler-navigation/NOTES.md`. It must be known before Phase 4 merges (spec, Assumptions)
 
 ## Phase 2: Foundational · places and tabs on the web
 
@@ -110,7 +110,7 @@ New words go to `locales/ar.ftl`, `fr.ftl` and `en.ftl` in the task that shows t
 - [x] T039 [US5] The note on Home: a hidden block in `templates/homes/{director,teacher,guardian}.html` and the finance and student homes, shown and dismissed by `static/js/ui.js` with the key of data-model.md "On the device", until a fixed date set in this change; below the urgent items; for guardians and students from 600 px only, and for the other roles below 600 px only from Phase 7 (FR-022, research R9)
 - [x] T040 [US5] Texts that name an old entry: `return-*`, `extra-draft-banner`, `demo-try-*`, empty states and the quick tasks of `web/home.rs`, found by searching the three catalogs for each old name of `contracts/navigation.md` (FR-024)
 
-- [ ] T041 [US5] Before pull request 3 merges, an Arabic-speaking school user reviews every new name, hint and note, recorded in `specs/049-simpler-navigation/checklists/arabic-review.md` (constitution I)
+- [ ] T041 [US5] Before pull request 3 merges, an Arabic-speaking school user reviews every new name, hint and note, recorded in `specs/050-simpler-navigation/checklists/arabic-review.md` (constitution I)
 
 **Checkpoint**: quickstart "By hand", computer rows. T002 and T041 are done. Pull request 3.
 
@@ -158,9 +158,9 @@ New words go to `locales/ar.ftl`, `fr.ftl` and `en.ftl` in the task that shows t
 
 ## Phase 8: Polish and close
 
-- [ ] T061 [P] Measure `menu/counts` (CPU, round trips) and the time to usable of «اليوم» on staging against before, run `cargo run -p tokens -- budget`, and write the figures in `specs/049-simpler-navigation/quickstart.md` (SC-006)
-- [ ] T062 [P] `DESIGN.md` "Navigation" section, and an "Amended by 049" note beside each requirement of the spec's amendment table in specs 012, 018, 027, 033, 040, 041 and 047, and in `specs/033-mobile-school-hub/contracts/layouts.md`
-- [ ] T063 The moderated test with 10 school staff, recorded in `specs/049-simpler-navigation/checklists/usability.md` (SC-004), and the founding school's answer a month after release (SC-007)
+- [ ] T061 [P] Measure `menu/counts` (CPU, round trips) and the time to usable of «اليوم» on staging against before, run `cargo run -p tokens -- budget`, and write the figures in `specs/050-simpler-navigation/quickstart.md` (SC-006)
+- [ ] T062 [P] `DESIGN.md` "Navigation" section, and an "Amended by 050" note beside each requirement of the spec's amendment table in specs 012, 018, 027, 033, 040, 041 and 047, and in `specs/033-mobile-school-hub/contracts/layouts.md`
+- [ ] T063 The moderated test with 10 school staff, recorded in `specs/050-simpler-navigation/checklists/usability.md` (SC-004), and the founding school's answer a month after release (SC-007)
 - [ ] T064 Remove the note on Home from the three clients 30 days after release, and set the status in `specs/README.md`
 
 ## Dependencies
