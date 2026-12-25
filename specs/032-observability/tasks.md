@@ -153,3 +153,7 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 ## Grafana export (FR-041)
 
 - [X] T071 [US1] Production-only OTLP destinations (`infra/envs/production/grafana.tf`), renderer, its test, CI secrets and runbook (FR-041)
+
+## iPhone public key (FR-017)
+
+- [X] T072 [US3] Commit the iPhone DSN in `ios/Config/Base.xcconfig`, empty for simulator builds; `ios/scripts/archive.sh` no longer passes its own (FR-017)

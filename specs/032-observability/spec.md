@@ -115,7 +115,10 @@ diagnose a browser failure even when no response arrived.
 - **FR-014** Each report of a failed API call MUST include the client request ID the app sent and, when a response arrived, the server request ID from it (FR-004).
 - **FR-015** The apps MUST track release health: sessions per release and the share ending without a crash.
 - **FR-016** Reporting MUST NOT delay screens, block the main thread or be required for the app to work. The app size increase MUST stay inside the constitution's 15 MB limit and the home screen opening time inside its 2 second limit.
-- **FR-017** The monitoring project key MUST be supplied at build time from CI secrets, never committed. A build with no key reports nothing. Demo builds MUST never have a key, even if one is passed, and development builds have none unless one is set on purpose for a check. A test MUST prove both.
+- **FR-017** The monitoring project key MUST be supplied at build time from CI secrets, never committed,
+  except the iPhone app's public key, which MAY be committed in its build settings (it ships inside the app
+  and only allows sending); iPhone simulator builds, and so test runs, MUST have none. A build with no key reports nothing. Demo builds MUST never have a key, even if one is passed, and other development builds have none unless one is set on purpose for a check, apart from an iPhone
+  build installed on a device. A test MUST prove both.
 - **FR-018** Users MUST be told in the privacy notice that crash and error data is collected, what it contains and that it holds no personal details. v1 has no in-app switch; this is revisited with the Law 18-07 review.
 - **FR-019** Alerts: a first-seen crash or error type in a release MUST email the owner. Repeats are not re-sent within 24 hours.
 - **FR-020** Symbol and mapping files that make crash reports readable MUST be uploaded by CI per release, not by hand.
