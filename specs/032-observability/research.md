@@ -121,8 +121,9 @@ in-app switch in v1; the privacy notice says what is sent. Reconsider with the L
 ## R15. Keys, builds and demo
 
 **Decision** The DSN is a Gradle property (`manbitnaSentryDsn`) and an `xcconfig` variable
-(`MANBITNA_SENTRY_DSN`), set only by the release job from the OpenTofu-fed secret. Debug and demo builds
-leave it empty; the SDK is not started when it is empty. A unit test per app asserts the demo build type
+(`MANBITNA_SENTRY_DSN`). Android's is set only by the release job from the OpenTofu-fed secret. The iPhone's
+is public and committed in `ios/Config/Base.xcconfig`, empty for simulator builds. Android debug builds and
+demo builds leave it empty; the SDK is not started when it is empty. A unit test per app asserts the demo build type
 and scheme have no DSN and that `Telemetry` resolves to `NoTelemetry`.
 
 ## R16. Symbols

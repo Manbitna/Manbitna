@@ -19,6 +19,8 @@ CODE_SIGN_STYLE = Automatic
 // Real push and associated domains need the Apple team (infra/README.md, "Apple developer account").
 CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*] = Manbitna/Manbitna.entitlements
 MANBITNA_BUNDLE_ID = com.manbitna.app
-// 032 R15: crash reports go nowhere while this is empty. Only the release job or the git-ignored
-// Local.xcconfig sets it. Write `//` as `/$()/` (xcconfig reads `//` as a comment), e.g. https:/$()/key@host/1.
-MANBITNA_SENTRY_DSN =
+// 032 FR-017: the iPhone project's public key (it ships inside the app, so it is not a secret).
+// Write `//` as `/$()/`: xcconfig reads `//` as a comment.
+MANBITNA_SENTRY_DSN = https:/$()/9f1b12a5e8b04146e955c9238db80927@o296029.ingest.us.sentry.io/4512618815029248
+// Simulator builds, so every test run, report nothing.
+MANBITNA_SENTRY_DSN[sdk=iphonesimulator*] =

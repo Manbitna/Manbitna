@@ -548,7 +548,7 @@ Android and iPhone each have their own `MAJOR.MINOR.PATCH`. The version is the a
 
   ```bash
   git fetch --tags && git checkout ios-v<version>
-  MANBITNA_SENTRY_DSN=<iPhone project DSN, from Sentry> ios/scripts/archive.sh <TEAM_ID>
+  ios/scripts/archive.sh <TEAM_ID>
   ```
 
   Open the printed `.xcarchive` and choose Distribute App in the Organizer. For readable crash reports, run
