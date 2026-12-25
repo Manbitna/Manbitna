@@ -99,7 +99,8 @@ existing signed-in notice links; repeat in the demo mailbox.
   private records or a usable tenant context.
 - **FR-010**: Demo emails MUST use the product rendering and existing mailbox-only ports.
 - **FR-011**: Inbox emails MUST retain their existing generic content policy, without
-  pupil names, notice bodies, attendance information or attachments.
+  pupil names, notice bodies, attendance information or attachments. The store sentence of
+  [023](../023-install-school-app/spec.md) FR-015 is the one addition (2026-12-25).
 
 ### Key Entities
 
