@@ -157,3 +157,10 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 ## iPhone public key (FR-017)
 
 - [X] T072 [US3] Commit the iPhone DSN in `ios/Config/Base.xcconfig`, empty for simulator builds; `ios/scripts/archive.sh` no longer passes its own (FR-017)
+
+## Who hit it (2026-12-25)
+
+- [X] T073 Name the signed-in person on web reports: request facts, script attributes, browser reporter (FR-042)
+- [X] T074 Web trail, browser context and script frames, with the browser fixture test (FR-043, FR-044)
+- [X] T075 Name the signed-in person on Android and iPhone reports; scrubbers, tests, iOS privacy manifest (FR-042)
+- [X] T076 Privacy policy version 3 in three languages; store data forms in the runbook (FR-018, 035 FR-006)

@@ -21,8 +21,11 @@ struct TelemetryScrubTests {
             return r
         }()
         let user = User()
-        user.email = "\(Self.marker)@example.org"
-        user.userId = Self.marker
+        user.email = "someone@example.test"
+        user.userId = "account-1"
+        user.username = Self.marker
+        user.ipAddress = Self.marker
+        user.data = ["name": Self.marker]
         event.user = user
         event.extra = ["note": Self.marker]
         event.tags = ["school": "s1", "role": "teacher", "request_id": "r1", "client_request_id": "c1", "free": Self.marker]
@@ -45,7 +48,9 @@ struct TelemetryScrubTests {
         let scrubbed = try #require(TelemetryScrubber.scrub(plantedEvent()))
         #expect(scrubbed.exceptions?.first?.type == "APIProblem")
         #expect(scrubbed.exceptions?.first?.value == "")
-        #expect(scrubbed.user == nil)
+        #expect(scrubbed.user?.userId == "account-1")
+        #expect(scrubbed.user?.email == "someone@example.test")
+        #expect(scrubbed.user?.username == nil)
         #expect(scrubbed.request == nil)
         #expect(Set(scrubbed.tags?.keys ?? [:].keys) == ["school", "role", "request_id", "client_request_id"])
         #expect(scrubbed.breadcrumbs?.map(\.category) == ["action"])

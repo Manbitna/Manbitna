@@ -4051,6 +4051,11 @@ privacy-v2-s7-p1 = Les données sont conservées tant que l’école utilise Man
 privacy-v1-link = Version précédente : version 1
 privacy-v1-ended = Cette version n’est plus en vigueur.
 privacy-current-link = Lire la politique actuelle
+privacy-v3-version = Version 3, en vigueur à partir du 25 décembre 2026
+privacy-v3-changes = Ce qui change dans cette version : les rapports de panne et d’erreur indiquent désormais qui a été touché.
+privacy-v3-s2-li8 = Les rapports de panne et d’erreur des applications et du site. Quand vous êtes connecté, ils portent votre adresse e-mail, les numéros de votre compte et de votre adhésion, votre école et votre rôle, pour savoir qui a été touché. Ils indiquent aussi les derniers écrans et actions, et l’appareil ou le navigateur. Ils ne contiennent jamais ce que vous avez saisi, ni noms, ni numéros de téléphone.
+privacy-v2-link = Version précédente : version 2
+privacy-v2-ended = Cette version n’est plus en vigueur.
 privacy-unknown = Cette version de la politique n’existe pas.
 
 # 037: mobile notification categories

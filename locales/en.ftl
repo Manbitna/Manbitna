@@ -4051,6 +4051,11 @@ privacy-v2-s7-p1 = Data is kept as long as the school uses Manbitna and as agree
 privacy-v1-link = Earlier version: version 1
 privacy-v1-ended = This version is no longer in effect.
 privacy-current-link = Read the current policy
+privacy-v3-version = Version 3, in effect from 25 December 2026
+privacy-v3-changes = What changed in this version: crash and error reports now say who was affected.
+privacy-v3-s2-li8 = Crash and error reports from the apps and the website. When you are signed in, they carry your email address, your account and membership numbers, your school and your role, so we can tell who was affected. They also list the recent screens and actions, and the device or browser. They never hold what you typed, names or phone numbers.
+privacy-v2-link = Earlier version: version 2
+privacy-v2-ended = This version is no longer in effect.
 privacy-unknown = This version of the policy does not exist.
 
 # 037: mobile notification categories

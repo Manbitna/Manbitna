@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="/css/print.css" media="print">
 {% if layout.noindex %}<link rel="stylesheet" href="/css/demo.css">{% endif %}
 {% if let Some(telemetry) = crate::http::browser_page() %}
-<script src="/js/browser-telemetry.js" nonce="{{ layout.nonce }}" defer data-endpoint="{{ telemetry.endpoint }}" data-screen="{{ telemetry.screen }}" data-request-id="{{ telemetry.request_id }}" data-release="{{ telemetry.revision }}"></script>
+<script src="/js/browser-telemetry.js" nonce="{{ layout.nonce }}" defer data-endpoint="{{ telemetry.endpoint }}" data-screen="{{ telemetry.screen }}" data-request-id="{{ telemetry.request_id }}" data-release="{{ telemetry.revision }}"{% if let Some(user) = telemetry.user %} data-user="{{ user.account }}" data-email="{{ user.email }}" data-membership="{{ user.membership }}" data-school="{{ user.school }}" data-role="{{ user.role }}"{% endif %}></script>
 {% endif %}
 <script src="/js/htmx.min.js" defer></script>
 {% block head %}{% endblock %}

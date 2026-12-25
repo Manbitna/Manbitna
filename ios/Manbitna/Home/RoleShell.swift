@@ -187,7 +187,9 @@ private struct ShellContent: View {
                                 .toolbarBackground(isOffice ? theme.colors.raised : theme.colors.bg, for: .navigationBar)
                                 .toolbarBackground(.visible, for: .navigationBar)
                                 .toolbar { officeTitle(entry.route, title, menu) }
-                                .modifier(HiddenBar(hidden: entry.route.page == .Search))
+                                // Search and the register draw their own header. Hiding only inside the page left
+                                // the bar above the register's band on a phone (028 M04), so the shell hides it too.
+                                .modifier(HiddenBar(hidden: entry.route.page == .Search || entry.route.page == .Register))
                         }
                     }
             }

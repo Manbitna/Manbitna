@@ -1,7 +1,7 @@
-/* Feature 032. Only fixed diagnostic fields enter the Sentry envelope. */
+/* Feature 032. Only fixed diagnostic fields, and who is signed in (FR-042), enter the Sentry envelope. */
 (() => {
   const { dataset, nonce } = document.currentScript;
-  const { endpoint, screen, requestId: pageRequest, release } = dataset;
+  const { endpoint, screen, requestId: pageRequest, release, user, email, membership, school, role } = dataset;
   if (!endpoint || !nonce || typeof window.fetch !== "function") return;
 
   const originalFetch = window.fetch;
@@ -62,6 +62,27 @@
     };
   }
 
+  // FR-043: what came before, kept per tab and dropped when the person or school changes.
+  const store = "mb-trail";
+  const owner = membership || "";
+  let trail = [];
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(store));
+    if (saved?.owner === owner) trail = saved.trail;
+  } catch (_) {}
+  function crumb(category, data) {
+    trail.push({ timestamp: Date.now() / 1000, category, level: "info", data });
+    trail = trail.slice(-50);
+    try { sessionStorage.setItem(store, JSON.stringify({ owner, trail })); } catch (_) {}
+  }
+  // One API call, with the keys the apps use; a 5xx is also an error of its own, as on the phones.
+  const request = (url, method, status, id, stack) => {
+    const context = failure(url, method);
+    crumb("api", { method: String(context.method).toUpperCase(), route: context.target, status, request_id: requestId(id) });
+    if (status >= 500) report("network", "server_error", "request", { requestId: id, status }, script({ stack }), context);
+  };
+  crumb("screen", { screen, request_id: requestId(pageRequest) });
+
   // Field name and empty flag, never the value.
   function fieldContext(el) {
     if (!el.matches(".fmsg[id]")) return {};
@@ -72,12 +93,13 @@
     return { field, filled: filled ? "yes" : "no" };
   }
 
-  function report(kind, code, action, meta = {}, frame, context = {}) {
+  function report(kind, code, action, meta = {}, script, context = {}) {
     if (seen.size >= limit) return;
     const rid = requestId(meta.requestId);
     const status = validStatus(meta.status) ? meta.status : undefined;
     const fingerprint = [kind, code, screen, action];
-    if (frame) fingerprint.push(frame.filename, String(frame.lineno), String(frame.colno));
+    const top = script?.frames?.at(-1);
+    if (top) fingerprint.push(top.filename, String(top.lineno), String(top.colno));
     const key = JSON.stringify(rid && kind === "visible_error" ? [kind, code, rid, context.field] : [fingerprint, status, context.target]);
     if (seen.has(key)) return;
     seen.add(key);
@@ -87,35 +109,71 @@
       release: release ? `manbitna-web@${release}` : undefined,
       timestamp: Date.now() / 1000, level: "error",
       message: code, fingerprint,
-      tags: { kind, code, screen, action, request_id: rid, http_status: status && String(status), ...context },
+      tags: { kind, code, screen, action, request_id: rid, http_status: status && String(status), membership, school, role, ...context },
+      user: user ? { id: user, email } : undefined,
+      contexts: device(),
+      breadcrumbs: trail,
+      // Sentry reads the browser and operating system from this (FR-044).
+      request: { headers: { "User-Agent": navigator.userAgent } },
     };
-    if (frame) event.exception = { values: [{ type: code, stacktrace: { frames: [frame] } }] };
+    if (script) event.exception = { values: [{ type: script.type || code, stacktrace: { frames: script.frames } }] };
     pending.push([JSON.stringify({ event_id: id }), '{"type":"event"}', JSON.stringify(event)].join("\n"));
     flush();
   }
 
-  function visible(code, action, meta, context) {
-    report("visible_error", fixedCode.test(code) ? code : "feedback_error", action, meta, 0, context);
+  // FR-044: what the phones say about the device. Browser and OS come from the User-Agent above.
+  function device() {
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    return {
+      device: {
+        screen_width_pixels: window.screen.width, screen_height_pixels: window.screen.height, screen_density: devicePixelRatio,
+        orientation: window.screen.orientation?.type, online: navigator.onLine,
+        processor_count: navigator.hardwareConcurrency,
+        memory_size: navigator.deviceMemory && navigator.deviceMemory * 2 ** 30,
+        connection_type: navigator.connection?.effectiveType,
+      },
+      culture: { locale: navigator.language, timezone: timeZone },
+      viewport: { width: innerWidth, height: innerHeight },
+      app: { app_start_time: new Date(performance.timeOrigin).toISOString() },
+    };
   }
 
-  function scriptFrame(event) {
-    if (!event.filename) return undefined;
+  function visible(code, action, meta, context) {
+    const safe = fixedCode.test(code) ? code : "feedback_error";
+    report("visible_error", safe, action, meta, 0, context);
+    crumb("feedback", { code: safe });
+  }
+
+  // FR-044: the site's own frames and the error's class name. Never the message.
+  function ownFrame(url, line, col, name) {
     try {
-      const file = new URL(event.filename, location.origin);
+      const file = new URL(url, location.origin);
       if (file.origin === location.origin && /^\/js\/[a-z0-9._-]+\.js$/.test(file.pathname)) {
-        return { filename: file.pathname, lineno: event.lineno, colno: event.colno, in_app: true };
+        return { abs_path: file.href, filename: file.pathname, function: name, lineno: Number(line), colno: Number(col), in_app: true };
       }
-    } catch (_) {
+    } catch (_) {}
+  }
+
+  function script(error, event) {
+    const frames = [];
+    // Only stack lines that end in a position count, so message text cannot pose as a frame.
+    for (const line of String(error?.stack ?? "").split("\n")) {
+      const [, chrome, other, url, row, col] = /^\s*(?:at (?:([\w$.<> \[\]]+) \()?|([\w$.<>]*)@)?(https?:\/\/[^\s()]+?):(\d+):(\d+)\)?$/.exec(line) ?? [];
+      const frame = url && ownFrame(url, row, col, chrome || other || undefined);
+      if (frame) frames.unshift(frame);
     }
-    return undefined;
+    const last = !frames.length && event?.filename && ownFrame(event.filename, event.lineno, event.colno);
+    if (last) frames.push(last);
+    const type = /^[A-Za-z]{0,30}Error$/.test(error?.name) ? error.name : undefined;
+    return frames.length || type ? { type, frames: frames.slice(-20) } : undefined;
   }
 
   window.addEventListener("error", (e) => {
-    if (e instanceof ErrorEvent) report("javascript", "uncaught_exception", "script", {}, scriptFrame(e));
+    if (e instanceof ErrorEvent) report("javascript", "uncaught_exception", "script", {}, script(e.error, e));
   });
   window.addEventListener("unhandledrejection", (e) => {
     if (!networkErrors.has(e.reason) && e.reason?.name !== "AbortError") {
-      report("javascript", "unhandled_rejection", "promise");
+      report("javascript", "unhandled_rejection", "promise", {}, script(e.reason));
     }
   });
   window.addEventListener("online", flush);
@@ -130,17 +188,33 @@
 
   // Keep the original result and rejection.
   window.fetch = function (input, options) {
-    return originalFetch.apply(this, arguments).catch((error) => {
+    const method = options?.method ?? input?.method ?? "GET";
+    // Taken now: by the time the request fails, the caller is off the stack.
+    const stack = new Error().stack?.replace(/^.*browser-telemetry\.js.*$/gm, "");
+    return originalFetch.apply(this, arguments).then((response) => {
+      try {
+        if (isAppRequest(input)) request(input.url ?? input, method, response.status, response.headers.get("X-Request-ID"), stack);
+      } catch (_) {}
+      return response;
+    }, (error) => {
       const signal = options?.signal ?? (input instanceof Request ? input.signal : undefined);
       if (error?.name === "TypeError" && !signal?.aborted && isAppRequest(input)) {
         networkErrors.add(error);
-        report("network", "request_failed", "fetch", {}, 0, failure(input.url ?? input, (options ?? input).method ?? "GET"));
+        report("network", "request_failed", "fetch", {}, script({ name: error.name, stack }), failure(input.url ?? input, method));
       }
       throw error;
     });
   };
   const htmxFailure = (code) => ({ detail }) =>
     report("network", code, "htmx", {}, 0, failure(detail.requestConfig?.path, detail.requestConfig?.verb));
+  document.addEventListener("htmx:afterRequest", ({ detail }) => {
+    const { xhr, requestConfig } = detail;
+    if (xhr?.status) request(requestConfig.path, requestConfig.verb, xhr.status, xhr.getResponseHeader("X-Request-ID"));
+  });
+  document.addEventListener("submit", ({ target }) => {
+    const { target: route, method } = failure(target.getAttribute("action") || location.pathname, target.getAttribute("method") || "GET");
+    crumb("action", { method: method.toUpperCase(), route });
+  }, true);
   document.addEventListener("htmx:sendError", htmxFailure("request_failed"));
   document.addEventListener("htmx:timeout", htmxFailure("transport_timeout"));
 

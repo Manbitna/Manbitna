@@ -114,3 +114,65 @@ test('the browser reporter bounds and drains offline events when the tab reconne
   });
   await expect.poll(() => delivered).toBe(12);
 });
+
+test('a report says who hit it, on what device, and what led there', async ({ page }) => {
+  const events: any[] = [];
+  await page.route((url) => url.href === ingest, async (route) => {
+    const body = route.request().postData()!;
+    expect(body).not.toContain(marker);
+    events.push(JSON.parse(body.split('\n')[2]));
+    await route.fulfill({ status: 200 });
+  });
+  const signedIn = (membership: string) => `<!doctype html><meta charset="utf-8">
+    <script defer src="/js/browser-telemetry.js" nonce="fixture" data-endpoint="${ingest}" data-screen="/s/{slug}/{role}/students"
+      data-request-id="${documentId}" data-release="5bda712" data-user="account-1" data-email="someone@example.test"
+      data-membership="${membership}" data-school="school-1" data-role="director"></script>
+    <script defer src="/js/fixture-caller.js"></script>
+    <form action="/s/fixture-school/director/students" method="post"><input name="n" value="${marker}"><button>Save</button></form>`;
+  await page.route(`${origin}/js/*`, async (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop();
+    if (name === 'fixture-caller.js') {
+      await route.fulfill({
+        contentType: 'text/javascript',
+        body: `function saveStudent() { return fetch('/students/42?q=${marker}'); }\nfunction explode() { null.boom; }\ndocument.addEventListener('submit', (e) => e.preventDefault());`,
+      });
+    } else {
+      await route.fulfill({ path: `${assets}/js/${name}`, contentType: 'text/javascript' });
+    }
+  });
+  await page.route(`${origin}/students/**`, (route) => route.fulfill({ status: 500, headers: { 'X-Request-ID': responseId } }));
+  for (const [path, membership] of [['/first', 'member-1'], ['/second', 'member-1'], ['/other', 'member-2']]) {
+    await page.route(`${origin}${path}`, (route) => route.fulfill({
+      contentType: 'text/html', body: signedIn(membership), headers: { 'Content-Security-Policy': csp },
+    }));
+  }
+
+  await page.goto(`${origin}/first`);
+  await page.click('button');
+  await page.evaluate('saveStudent()');
+  await expect.poll(() => events.length).toBe(1);
+  expect(events[0].tags).toMatchObject({ code: 'server_error', http_status: '500', request_id: responseId, membership: 'member-1', school: 'school-1', role: 'director' });
+  expect(events[0].user).toEqual({ id: 'account-1', email: 'someone@example.test' });
+  expect(events[0].request.headers['User-Agent']).toBeTruthy();
+  expect(events[0].contexts.device.screen_width_pixels).toBeGreaterThan(0);
+  expect(events[0].contexts.culture.timezone).toBeTruthy();
+  expect(events[0].exception.values[0].stacktrace.frames.at(-1)).toMatchObject({ filename: '/js/fixture-caller.js', function: 'saveStudent' });
+
+  await page.goto(`${origin}/second`);
+  await page.evaluate('setTimeout(explode, 0)');
+  await expect.poll(() => events.length).toBe(2);
+  expect(events[1].exception.values[0].type).toBe('TypeError');
+  expect(events[1].exception.values[0].stacktrace.frames.at(-1)).toMatchObject({ function: 'explode', lineno: 2 });
+  expect(events[1].breadcrumbs.map((c: any) => [c.category, c.data.route ?? c.data.screen, c.data.status])).toEqual([
+    ['screen', '/s/{slug}/{role}/students', undefined],
+    ['action', '/s/{id}/director/students', undefined],
+    ['api', '/students/{id}', 500],
+    ['screen', '/s/{slug}/{role}/students', undefined],
+  ]);
+
+  // Another membership in the same tab starts clean (032 edge case).
+  await page.goto(`${origin}/other`);
+  await page.evaluate('setTimeout(explode, 0)');
+  await expect.poll(() => events.length).toBe(3);
+  expect(events[2].breadcrumbs).toHaveLength(1);
+});
