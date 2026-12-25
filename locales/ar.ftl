@@ -1911,6 +1911,7 @@ subject-week-in-force = الجدول المعتمد
 subject-week-draft = مسودة
 subject-week-draft-label = { $name } (يبدأ { $start })
 subject-week-overlap = تداخل
+subject-week-other = جداول أخرى
 subject-week-child = الابن
 ## 013 week tables and timetables page
 

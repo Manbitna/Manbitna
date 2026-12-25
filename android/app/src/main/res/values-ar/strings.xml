@@ -1673,6 +1673,7 @@
     <string name="subject_week_draft">مسودة</string>
     <string name="subject_week_draft_label">%1$s (يبدأ %2$s)</string>
     <string name="subject_week_overlap">تداخل</string>
+    <string name="subject_week_other">جداول أخرى</string>
     <string name="subject_week_child">الابن</string>
     <string name="wg_current_week">الأسبوع الحالي</string>
     <string name="wg_choose_day">اختر يومًا</string>

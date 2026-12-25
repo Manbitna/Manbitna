@@ -106,6 +106,11 @@ A pupil or teacher record opens on a green header holding the photo, the name, t
 - **FR-017** The pupil's overview tab MUST NOT repeat what the header shows (name, school number, status). It MUST show date of birth, age, sex, the Latin name and the date the current status started, side by side in one card, leaving out what is unknown.
 - **FR-018** Under that card the tab MUST show the first guardian in call order, with a call button for viewers who may call. Tapping the rest of the row opens the guardian's record for office viewers and calls otherwise, as on the family tab.
 
+**Teacher home and week pages (apps)**
+
+- **FR-019** The teacher home's shortcuts under the next session MUST be tinted tiles with an icon and a name, two by two, one per page the teacher may open.
+- **FR-020** On a group, teacher, room or pupil week, the links to other weeks MUST sit under a heading in one card, each row saying whether it opens a group, a teacher or a room.
+
 **Web layout**
 
 - **FR-014** The web teacher page MUST show title, type, phone, start date and groups in its header, edit and timetable as header buttons, and the week across the full page width.

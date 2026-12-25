@@ -1860,6 +1860,7 @@ subject-week-in-force = Emploi du temps en vigueur
 subject-week-draft = Brouillon
 subject-week-draft-label = { $name } (début le { $start })
 subject-week-overlap = Chevauchement
+subject-week-other = Autres emplois du temps
 subject-week-child = Enfant
 ## 013 week tables and timetables page
 

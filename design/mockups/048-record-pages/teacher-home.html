@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manbitna · 048 · Teacher home actions (mockups)</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../static/css/tokens.css">
+<link rel="stylesheet" href="../../../static/css/base.css">
+<style>
+@font-face{font-family:"Noto Kufi Arabic";src:url("../../../static/fonts/noto-kufi-arabic.woff2") format("woff2");font-weight:400 700}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600}
+body{margin:0;background:#E7E2D8;font-family:var(--mb-font-ui);color:var(--mb-fg)}
+.wrap{padding:24px;display:grid;gap:16px}
+.doc{font-family:Figtree,system-ui,sans-serif;direction:ltr;text-align:left;color:#221E18}
+.doc h1{margin:0 0 4px;font-size:22px}.doc p{margin:0;font-size:14px;line-height:1.5;max-width:820px}
+.row{direction:ltr;display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+figure{margin:0;display:grid;gap:8px}
+figcaption{direction:ltr;text-align:left;font:13px/1.45 Figtree,system-ui,sans-serif;max-width:376px}
+figcaption b{display:block;font-size:14px}
+.ph{direction:rtl;inline-size:360px;block-size:740px;overflow:hidden;background:var(--mb-bg);border:8px solid #1b1a18;border-radius:40px;display:flex;flex-direction:column}
+.st{display:flex;justify-content:space-between;padding:8px 20px 2px;background:var(--mb-surface);font:600 13px/18px var(--mb-font-ui);direction:ltr}
+.bar{display:flex;align-items:center;gap:8px;min-block-size:56px;padding:2px 12px;background:var(--mb-surface);border-block-end:1px solid var(--mb-line)}
+.bar b{font:600 17px/24px var(--mb-font-heading)}
+.body{flex:1;overflow:hidden;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+h3{margin:4px 0 -4px;font:600 16px/24px var(--mb-font-heading)}
+.seg{display:flex;gap:8px}.seg span,.step span{border:1px solid var(--mb-line);border-radius:10px;background:var(--mb-surface);padding:0 12px;font:600 13px/40px var(--mb-font-ui);white-space:nowrap}
+.seg span.on{background:var(--mb-main);color:var(--mb-on-main);border-color:var(--mb-main)}
+.step{display:flex;justify-content:space-between}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.days span{display:grid;justify-items:center;border:1px solid var(--mb-line);border-radius:10px;background:var(--mb-surface);padding:4px 0;font-size:11px}
+.days b{font-size:15px}.days span.on{background:var(--mb-main);color:var(--mb-on-main);border-color:var(--mb-main)}
+.card{background:var(--mb-surface);border:1px solid var(--mb-line);border-radius:14px;overflow:hidden}
+.ses{display:grid;gap:2px;padding:10px 12px}.ses b{font-size:15px}.ses small{color:var(--mb-fg2);font-size:13px}
+.old{display:grid}.old span{padding:14px 4px;border-block-end:1px solid var(--mb-line);font-weight:600;font-size:15px}
+.li{display:flex;align-items:center;gap:12px;min-block-size:56px;padding:6px 12px;border-block-start:1px solid var(--mb-line)}
+.li:first-child{border:0}
+.ic{display:grid;place-items:center;inline-size:36px;block-size:36px;border-radius:10px;background:var(--mb-main-tint);color:var(--mb-main-text);flex:none}
+.li div{flex:1;display:grid}.li b{font-weight:600;font-size:15px;line-height:22px}.li small{color:var(--mb-fg2);font-size:13px;line-height:18px}
+.li>svg{color:var(--mb-fg2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{display:inline-flex;align-items:center;gap:6px;min-block-size:44px;padding:0 14px;border-radius:22px;background:var(--mb-main-tint);color:var(--mb-main-text);font:600 14px var(--mb-font-ui)}
+svg{inline-size:20px;block-size:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.nav{display:flex;justify-content:space-around;padding:10px 4px 16px;background:var(--mb-surface);border-block-start:1px solid var(--mb-line);font-size:11px;color:var(--mb-fg2)}
+.nav span:last-child{color:var(--mb-main-text);font-weight:600}
+.pill{display:flex;align-items:center;justify-content:space-between;min-block-size:48px;border-radius:24px;background:var(--mb-surface);border:1px solid var(--mb-line);padding:0 6px;font:600 15px var(--mb-font-ui)}
+.pill i{display:grid;place-items:center;inline-size:40px;block-size:40px;border-radius:20px;color:var(--mb-main-text)}
+.bar div{flex:1;display:grid}.bar small{display:inline-flex;align-items:center;gap:2px;color:var(--mb-main-text);font:600 13px/18px var(--mb-font-ui)}
+.bar small svg{inline-size:14px;block-size:14px}
+.draft{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--mb-warning-bg,#F6EBD8);color:var(--mb-warning-fg,#7A4E0B);font-size:13px;line-height:18px}
+.segx{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:14px;background:var(--mb-main-tint)}
+.segx span{display:grid;justify-items:center;padding:6px 4px;border-radius:10px;font:600 14px/20px var(--mb-font-ui)}
+.segx small{font:400 11px/16px var(--mb-font-ui);color:var(--mb-fg2)}
+.segx span.on{background:var(--mb-surface);color:var(--mb-main-text)}
+.ph{position:relative}.scrim{position:absolute;inset:0;background:rgb(20 18 16/.45);display:flex;align-items:flex-end}
+.sheet{inline-size:100%;background:var(--mb-surface);border-radius:20px 20px 32px 32px;padding:10px 16px 24px;display:grid;gap:8px}
+.sheet i{justify-self:center;inline-size:40px;block-size:4px;border-radius:2px;background:var(--mb-line-strong)}
+.hero{background:var(--mb-main);color:var(--mb-on-main);padding:12px 16px 14px;display:grid;gap:12px}
+.hrow{display:flex;align-items:center;gap:8px}.hrow .who{flex:1;display:grid}.hrow small{font-size:12px;opacity:.8}.hrow b{font:700 22px/30px var(--mb-font-heading)}
+.hb{display:grid;place-items:center;inline-size:44px;block-size:44px;border-radius:12px;background:color-mix(in srgb,var(--mb-on-main) 14%,transparent)}
+.q{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.q span{display:grid;justify-items:center;align-content:start;gap:4px;padding:10px 4px;border-radius:12px;background:color-mix(in srgb,var(--mb-on-main) 12%,transparent);font:600 11px/15px var(--mb-font-ui);text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid2 span{display:flex;align-items:center;gap:10px;min-block-size:56px;padding:0 10px;border-radius:14px;background:var(--mb-main-tint);color:var(--mb-main-text);font:600 13px/18px var(--mb-font-ui)}
+.next{display:grid;gap:4px;padding:14px}.next b{font:700 19px/28px var(--mb-font-heading)}.next small{color:var(--mb-fg2);font-size:13px}
+.links{display:flex;flex-wrap:wrap;gap:4px 24px;padding:4px 0;color:var(--mb-main-text);font:600 14px/40px var(--mb-font-ui)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="doc">
+  <h1>Teacher home: the four links under the next lesson</h1>
+  <p>Report my absence, my absences, my groups and my staff file are bare green words that wrap onto two lines. The header buttons and the rest of the screen stay as they are.</p>
+</div>
+<div class="row" id="screens"></div>
+</div>
+<script>
+const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const report = svg('<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m14 14-4 4"/><path d="m10 14 4 4"/>');
+const history = svg('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>');
+const group = svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>');
+const file = svg('<path d="M16 10h2"/><path d="M16 14h2"/><path d="M6.17 15a3 3 0 0 1 5.66 0"/><circle cx="9" cy="11" r="2"/><rect x="2" y="5" width="20" height="14" rx="2"/>');
+const person = svg('<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>');
+const swap = svg('<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>');
+const plus = svg('<path d="M5 12h14"/><path d="M12 5v14"/>');
+const chevron = svg('<path d="m15 18-6-6 6-6"/>');
+const acts = [[report, 'الإبلاغ عن غيابي'], [history, 'غياباتي'], [group, 'مجموعاتي'], [file, 'ملفّي الوظيفي']];
+const hero = extra => `<div class="hero"><div class="hrow"><div class="who"><small>مدرسة النور النموذجية · المعلّمة</small><b>أمينة بوزيد</b></div><span class="hb">${plus}</span><span class="hb">${swap}</span><span class="hb">${person}</span></div>${extra}</div>`;
+const next = `<h3>الحصة القادمة</h3><div class="card next"><b>العربية للمبتدئين</b><small>السبت 26 ديسمبر · <span dir="ltr">08:00 – 09:00</span> · المكتبة</small></div>`;
+const week = `<h3>جدول الأسبوع</h3><div class="days">${['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'].map((d,i)=>`<span class="${i===5?'on':''}">${d}<b>${20+i}</b></span>`).join('')}</div><div class="card ses"><b>الجمعة</b><small>عطلة أسبوعية</small></div>`;
+const phone = (top, body) => `<div class="ph"><div class="st" style="background:var(--mb-main);color:var(--mb-on-main)"><span>9:41</span><span>●●● ▮</span></div>${top}<div class="body">${body}</div><div class="nav"><span>المدرسة</span><span>الرسائل</span><span>المسح</span><span>السجلات</span><span>الرئيسية</span></div></div>`;
+const fig = (title, note, frame) => `<figure>${frame}<figcaption><b>${title}</b>${note}</figcaption></figure>`;
+document.getElementById('screens').innerHTML =
+  fig('Today', 'Four text links on two lines. They look like labels, and the next lesson card is mostly empty space.', phone(hero(''), next + `<div class="links">${acts.map(a=>`<span>${a[1]}</span>`).join('')}</div>` + week)) +
+  fig('A · Actions in the green header (recommended)', 'The same four tiles as the top of a pupil record. Nothing is left between the lesson and the week, at about the same height as today.', phone(hero(`<div class="q">${acts.map(([i,t])=>`<span>${i}${t}</span>`).join('')}</div>`), next + week)) +
+  fig('B · Two by two under the lesson', 'Bigger targets with the labels on one line. Matches the favourites tiles on the director\'s school tab.', phone(hero(''), next + `<div class="grid2">${acts.map(([i,t])=>`<span>${i}${t}</span>`).join('')}</div>` + week)) +
+  fig('C · One card of rows', 'Clearest to read, and the tallest: the week drops below the fold.', phone(hero(''), next + `<div class="card">${acts.map(([i,t])=>`<div class="li"><span class="ic">${i}</span><div><b>${t}</b></div>${chevron}</div>`).join('')}</div>` + week));
+</script>
+</body>
+</html>

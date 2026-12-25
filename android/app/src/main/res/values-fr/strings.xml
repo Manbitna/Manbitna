@@ -1630,6 +1630,7 @@
     <string name="subject_week_draft">Brouillon</string>
     <string name="subject_week_draft_label">%1$s (début le %2$s)</string>
     <string name="subject_week_overlap">Chevauchement</string>
+    <string name="subject_week_other">Autres emplois du temps</string>
     <string name="subject_week_child">Enfant</string>
     <string name="wg_current_week">Semaine actuelle</string>
     <string name="wg_choose_day">Choisir un jour</string>

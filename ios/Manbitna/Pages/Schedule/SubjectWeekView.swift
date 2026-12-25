@@ -48,9 +48,7 @@ struct SubjectWeekView: View {
             ForEach(model.exceptions, id: \.date) { day in
                 MbListRow(primary: day.names.joined(separator: " · "), secondary: dateLabel(day.date))
             }
-            ForEach(Array(model.links.enumerated()), id: \.offset) { _, link in
-                MbListRow(primary: link.1) { onOpenSubject(link.0) }
-            }
+            otherWeeks
         }
         .mbPageTitle(title)
         .toolbar {
@@ -66,6 +64,29 @@ struct SubjectWeekView: View {
     }
 
     /// The timetable in force, then each open draft (FR-013).
+    /// The other weeks this one leads to, each said to be a group, a teacher or a room (048 FR-020).
+    @ViewBuilder private var otherWeeks: some View {
+        let links = model.links
+        if !links.isEmpty {
+            MbSectionHeader(text: l10n.t("subject-week-other"))
+            MbListCard {
+                ForEach(Array(links.enumerated()), id: \.offset) { index, link in
+                    let (kind, icon) = switch link.0.kind {
+                    case .teacher: ("timetable-field-teacher", "user")
+                    case .room: ("timetable-field-room", "school")
+                    default: ("timetable-field-group", "users")
+                    }
+                    MbListRow(
+                        primary: link.1, secondary: l10n.t(kind), showDivider: index < links.count - 1,
+                        onTap: { onOpenSubject(link.0) },
+                        leading: { MbIconTile(icon: icon) }, trailing: { MbChevron() }
+                    )
+                }
+            }
+            .padding(.horizontal, Tokens.Space.s4)
+        }
+    }
+
     private var versions: some View {
         VStack(alignment: .leading, spacing: 6) {
             MbSectionHeader(text: l10n.t("subject-week-versions"))

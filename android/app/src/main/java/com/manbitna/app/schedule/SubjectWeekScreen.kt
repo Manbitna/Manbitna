@@ -31,6 +31,7 @@ import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSkeleton
@@ -200,9 +201,24 @@ fun SubjectWeekScreen(
                     secondary = "${weekdayName(date, language)} ${formatShortDate(date, language, monthNames, digits)}",
                 )
             }
-            subjectLinks(vm.sessions, if (office) null else vm.linkableGroups, office)
-                .filter { it.first != subject }
-                .forEach { (target, name) -> MbListRow(primary = name, onClick = { onOpenSubject(target) }) }
+            // The other weeks this one leads to, each said to be a group, a teacher or a room (048 FR-020).
+            val links = subjectLinks(vm.sessions, if (office) null else vm.linkableGroups, office).filter { it.first != subject }
+            if (links.isNotEmpty()) {
+                MbSectionHeader(text = stringResource(R.string.subject_week_other))
+                MbListCard(Modifier.padding(horizontal = space.s4)) {
+                    links.forEachIndexed { i, (target, name) ->
+                        val (kind, icon) = when (target.kind) {
+                            SubjectKind.Teacher -> R.string.timetable_field_teacher to R.drawable.ic_user
+                            SubjectKind.Room -> R.string.timetable_field_room to R.drawable.ic_school
+                            else -> R.string.timetable_field_group to R.drawable.ic_users
+                        }
+                        MbListRow(
+                            primary = name, secondary = stringResource(kind), icon = icon, chevron = true,
+                            showDivider = i < links.lastIndex, onClick = { onOpenSubject(target) },
+                        )
+                    }
+                }
+            }
         }
     }
 }

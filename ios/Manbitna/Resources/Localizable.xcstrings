@@ -92409,6 +92409,29 @@
         }
       }
     },
+    "subject-week-other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جداول أخرى"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other timetables"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres emplois du temps"
+          }
+        }
+      }
+    },
     "subject-week-overlap" : {
       "extractionState" : "manual",
       "localizations" : {

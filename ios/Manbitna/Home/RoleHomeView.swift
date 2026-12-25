@@ -161,6 +161,7 @@ struct RoleHomeView: View {
     var scanEntrance: (() -> Void)?
     let open: (SchoolRoute) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.openURL) private var openURL
@@ -301,6 +302,52 @@ struct RoleHomeView: View {
     // MARK: - Shortcuts
 
     @ViewBuilder private func links(_ access: SchoolAccess) -> some View {
+        if access.role == "teacher" {
+            tiles(access)
+        } else {
+            rows(access)
+        }
+    }
+
+    /// The teacher home's shortcuts as tinted tiles, two by two (048 FR-019).
+    private func tiles(_ access: SchoolAccess) -> some View {
+        let pages = HomeLinks.groups(for: access).flatMap(\.pages)
+        let columns = typeSize.isAccessibilitySize ? 1 : 2
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Tokens.Space.s2), count: columns), spacing: Tokens.Space.s2) {
+            ForEach(pages, id: \.self) { page in
+                Button { open(SchoolRoute(page, id: linkId(for: page))) } label: {
+                    HStack(spacing: Tokens.Space.s2) {
+                        MbIconImage(name: tileIcon(page), size: 22, color: theme.colors.mainText)
+                        Text(verbatim: l10n.t(page.titleKey(role: access.role) ?? "nav-home"))
+                            .mbText(theme.type.small).fontWeight(.semibold).foregroundStyle(theme.colors.mainText)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, Tokens.Space.s3).padding(.vertical, Tokens.Space.s2)
+                    .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
+                    .background(theme.colors.mainTint, in: RoundedRectangle(cornerRadius: theme.radius.control))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, Tokens.Space.s4).padding(.bottom, Tokens.Space.s3)
+    }
+
+    private func tileIcon(_ page: SchoolPage) -> String {
+        switch page {
+        case .Inbox: "inbox"
+        case .Registers: "clipboard-check"
+        case .ReportMyAbsence: "calendar"
+        case .MyAbsences: "clock"
+        case .Groups: "users"
+        case .OwnStaff: "id-card"
+        case .CoverDesk: "arrow-up-down"
+        default: "file-text"
+        }
+    }
+
+    @ViewBuilder private func rows(_ access: SchoolAccess) -> some View {
         ForEach(Array(HomeLinks.groups(for: access).enumerated()), id: \.offset) { _, group in
             if let key = group.titleKey { MbSectionHeader(text: l10n.t(key)) }
             ForEach(group.pages, id: \.self) { page in

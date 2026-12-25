@@ -59,6 +59,14 @@ Decided by the founder:
 
 - Family tab: one card per guardian, call and ask-to-come as buttons, the rest behind ⋮.
 - Progress: variant A, one green header with the pupil and the three results, tabs below.
+- Progress header: avatar, name and unit centred, like the record pages (changed on 2026-12-25, after
+  seeing it on the Android app).
 - The month goes in the top bar, above everything it changes (rejected: beside the name, between name
   and results).
 - Overview: facts in a two-column card with age, then the first guardian.
+
+## Week links and version switch (`week-links.html`)
+
+- Decided, founder, round 1: the links under the week get a «جداول أخرى» heading, one card, and on each
+  row an icon, the type and an arrow (option A, chips rejected).
+\n## Teacher home actions (`teacher-home.html`)\n\n- Decided, founder, round 1: option B, two by two tinted tiles under the next lesson (rejected: tiles in\n  the green header, one card of rows).\n

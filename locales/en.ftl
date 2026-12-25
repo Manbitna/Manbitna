@@ -1862,6 +1862,7 @@ subject-week-in-force = Timetable in force
 subject-week-draft = Draft
 subject-week-draft-label = { $name } (starts { $start })
 subject-week-overlap = Overlap
+subject-week-other = Other timetables
 subject-week-child = Child
 ## 013 week tables and timetables page
 
