@@ -30,6 +30,7 @@ use crate::render::SchoolFormat;
 use crate::school_host::school_path;
 use crate::services::Services;
 use crate::ui::{Cell, Detail, HeaderAction, Tab};
+use crate::web::students::common::day;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::directory_print::{self, Part, Table};
 use crate::web::listing;
@@ -173,7 +174,7 @@ fn table(tr: Translator, fmt: &SchoolFormat, a: &Activity, pupils: &[Pupil], sup
     let box_ = "☐".to_string();
     let rows: Vec<Vec<String>> = listed
         .map(|p| {
-            let mut row = vec![p.name.clone(), p.groups.clone(), box_.clone(), box_.clone()];
+            let mut row = vec![p.name.clone(), day(p.born, tr), p.groups.clone(), box_.clone(), box_.clone()];
             if phones {
                 let numbers: Vec<String> = p
                     .guardians
@@ -186,7 +187,7 @@ fn table(tr: Translator, fmt: &SchoolFormat, a: &Activity, pupils: &[Pupil], sup
         })
         .collect();
     let mut columns: Vec<String> =
-        ["ui-col-name", "activities-col-group", "activities-col-departure", "activities-col-return"].map(|k| tr.t(k)).to_vec();
+        ["ui-col-name", "students-field-dob", "activities-col-group", "activities-col-departure", "activities-col-return"].map(|k| tr.t(k)).to_vec();
     if phones {
         columns.push(tr.t("activities-col-phones"));
     }
@@ -802,6 +803,7 @@ fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil],
             };
             let (chip_kind, chip_label) = answer_chip(tr, a, p.answer);
             let record = format!("{base}/students/{}/answer", p.student_id);
+            let born = day(p.born, tr);
             let mut actions: Vec<DvAction> = p
                 .guardians
                 .iter()
@@ -823,16 +825,16 @@ fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil],
                 id: p.student_id.to_string(),
                 name: p.name.clone(),
                 href: if can_record { record } else { String::new() },
-                second: joined(&p.groups, &guardian),
-                cells: vec![Cell::plain(p.name.clone()), Cell::plain(p.groups.clone()), Cell::plain(guardian), Cell::chip(chip_kind, chip_label)],
+                second: joined(&born, &joined(&p.groups, &guardian)),
+                cells: vec![Cell::plain(p.name.clone()), Cell::plain(born), Cell::plain(p.groups.clone()), Cell::plain(guardian), Cell::chip(chip_kind, chip_label)],
                 actions: RowActions { button: None, items: actions },
                 ..Default::default()
             }
         })
         .collect();
-    let mut answer_column = listing::column(tr, "answer", "activities-col-answer", 18);
+    let mut answer_column = listing::column(tr, "answer", "activities-col-answer", 14);
     answer_column.trail = true;
-    let mut guardian = listing::column(tr, "guardian", "activities-col-guardian", 26);
+    let mut guardian = listing::column(tr, "guardian", "activities-col-guardian", 20);
     guardian.optional = true;
     // A selection can be printed with the guardians' numbers (FR-016).
     let bulk = can_phones
@@ -846,7 +848,13 @@ fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil],
         search: Some(tr.t("activities-search-students")),
         views: tabs,
         filters: Vec::new(),
-        columns: vec![listing::column(tr, "name", "ui-col-name", 28), listing::column(tr, "group", "activities-col-group", 20), guardian, answer_column],
+        columns: vec![
+            listing::column(tr, "name", "ui-col-name", 23),
+            listing::column(tr, "born", "students-field-dob", 16),
+            listing::column(tr, "group", "activities-col-group", 27),
+            guardian,
+            answer_column,
+        ],
         rows,
         paged: None,
         empty: tr.t("activities-no-students"),

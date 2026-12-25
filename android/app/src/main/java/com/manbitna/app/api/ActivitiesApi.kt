@@ -20,6 +20,8 @@ data class ActivityStudent(
     val noGuardian: Boolean, val adult: Boolean, val channel: String?, val answeredAt: String?,
     /** An invitation is with the family. */
     val invited: Boolean = false,
+    /** YYYY-MM-DD. */
+    val birthDate: String? = null,
 )
 
 data class ActivitySupervisor(val id: String, val personId: String, val name: String, val kindLabel: String, val reply: String, val clashes: List<String>, val asked: Boolean = true)
@@ -263,7 +265,7 @@ internal fun parseDetail(o: JSONObject) = ActivityDetail(
         ActivityStudent(
             s.getString("student_id"), s.optString("name"), s.optString("group"), s.optString("answer"), s.str("note"), s.str("guardian"),
             s.list("guardians").mapJson { g -> ActivityGuardian(g.getString("id"), g.optString("name"), g.str("phone")) },
-            s.optBoolean("no_guardian"), s.optBoolean("adult"), s.str("channel"), s.str("answered_at"), s.optBoolean("invited"),
+            s.optBoolean("no_guardian"), s.optBoolean("adult"), s.str("channel"), s.str("answered_at"), s.optBoolean("invited"), s.str("birth_date"),
         )
     },
     o.list("supervisors").mapJson { s ->

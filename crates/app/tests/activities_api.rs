@@ -239,7 +239,7 @@ async fn every_activity_operation_answers_as_the_contract_says() {
         let page = site.call(M::GET, &at(&format!("/{id}")), &t, None).await.json();
         has(&page, ACTIVITY);
         let pupil = page["students"][0].clone();
-        has(&pupil, "student_id:s name:s group:s answer:s guardians:a no_guardian:b adult:b");
+        has(&pupil, "student_id:s name:s birth_date:s group:s answer:s guardians:a no_guardian:b adult:b");
         assert_eq!(pupil["answer"], if consent { "none" } else { "not_asked" });
 
         let mut answer = json!({"client_id": new_id(), "student_id": pupil["student_id"], "answer": "agree", "note": "", "channel": "phone"});

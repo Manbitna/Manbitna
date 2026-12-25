@@ -486,6 +486,7 @@ components:
       properties:
         student_id: {type: string, format: uuid}
         name: {type: string}
+        birth_date: {type: string, description: YYYY-MM-DD}
         group: {type: string}
         answer: {type: string, description: agree decline none or not_asked}
         note: {type: string}

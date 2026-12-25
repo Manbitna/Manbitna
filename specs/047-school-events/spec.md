@@ -160,8 +160,8 @@ The direction corrects details, adds or removes students and supervisors, or can
 
 **Following and printing**
 
-- **FR-015**: The direction MUST see counts of approved, declined and unanswered students, and a list with search and filters by answer, the recipient guardian and a call action for those holding the contact permission.
-- **FR-016**: The direction MUST be able to print the participants or all invited students, with name, group, departure and return tick boxes and the confirmed supervisors; guardian phone numbers only when chosen by someone holding the contact permission. On the web the pupil list's own print does this (046): the view on screen chooses who («وافق» is the participants, «الكل» all invited), and guardian numbers are an action on a selection.
+- **FR-015**: The direction MUST see counts of approved, declined and unanswered students, and a list with search and filters by answer, each student's birth date, the recipient guardian and a call action for those holding the contact permission.
+- **FR-016**: The direction MUST be able to print the participants or all invited students, with name, birth date, group, departure and return tick boxes and the confirmed supervisors; guardian phone numbers only when chosen by someone holding the contact permission. On the web the pupil list's own print does this (046): the view on screen chooses who («وافق» is the participants, «الكل» all invited), and guardian numbers are an action on a selection.
 
 **Supervisors**
 

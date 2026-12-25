@@ -566,7 +566,7 @@ private fun ActivityPage(
                     }
                     MbListRow(
                         primary = s.name,
-                        secondary = listOfNotNull(s.group.ifEmpty { null }, who).joinToString(" · "),
+                        secondary = listOfNotNull(s.birthDate?.let { digits.format(it) }, s.group.ifEmpty { null }, who).joinToString(" · "),
                         trailing = { answerChip(s.answer).let { MbStatusChip(it.kind, it.label) } },
                         onClick = { recording = s },
                         dataRow = true,

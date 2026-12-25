@@ -416,6 +416,8 @@ pub struct Guardian {
 pub struct Pupil {
     pub student_id: Uuid,
     pub name: String,
+    /// Direction only: a supervisor never gets it (FR-018).
+    pub born: NaiveDate,
     pub groups: String,
     /// 18 or over on the activity day: no guardian is asked.
     pub adult: bool,
@@ -476,6 +478,7 @@ pub async fn pupils(req: &Request<'_>, id: Uuid, phones: bool) -> Outcome<Vec<Pu
             Ok(Pupil {
                 student_id: r.try_get(0)?,
                 name: r.try_get(1)?,
+                born,
                 adult: domain::students::age_on(born, r.try_get(3)?) >= 18,
                 groups: r.try_get(4)?,
                 answer: r.try_get::<_, Option<&str>>(5)?.and_then(Answer::parse),

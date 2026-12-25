@@ -427,7 +427,7 @@ struct ActivityPageView: View {
             let who = student.noGuardian ? l10n.t("activities-no-guardian") : student.adult ? l10n.t("activities-adult") : student.guardian
             MbListRow(
                 primary: student.name,
-                secondary: [student.group.isEmpty ? nil : student.group, who].compactMap { $0 }.joined(separator: " · "),
+                secondary: [student.birthDate.map { isolate(digits.format($0)) }, student.group.isEmpty ? nil : student.group, who].compactMap { $0 }.joined(separator: " · "),
                 onTap: { recording = student }, trailing: { MbStatusChip(kind: chip.kind, label: chip.label) }
             )
         }

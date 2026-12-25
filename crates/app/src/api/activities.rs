@@ -104,7 +104,7 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
                 .map(|g| json!({ "id": g.id, "name": g.name, "relationship": g.relationship, "phone": g.phone }))
                 .collect();
             json!({
-                "student_id": p.student_id, "name": p.name, "group": p.groups,
+                "student_id": p.student_id, "name": p.name, "birth_date": p.born.to_string(), "group": p.groups,
                 "answer": if a.consent_required { p.answer.map_or("none", Answer::as_str) } else { "not_asked" },
                 "note": p.note, "guardian": p.answered_by.clone().or_else(|| p.guardians.first().map(|g| g.name.clone())),
                 "guardians": guardians, "no_guardian": p.no_guardian(), "adult": p.adult,
