@@ -1,9 +1,10 @@
-/* Desktop school launcher (023). Preserve manual steps when scripts are unavailable. */
+/* Desktop school launcher (023). */
 .school-install,
 .school-native {
   display: none;
   padding: var(--mb-space-4) var(--mb-space-5);
-  border-inline-start: var(--mb-space-1) solid var(--mb-main);
+  border: var(--mb-hair) solid var(--mb-line);
+  box-shadow: var(--mb-shadow-card);
   border-radius: var(--mb-radius-card);
   background: var(--mb-surface);
   color: var(--mb-fg);
@@ -22,28 +23,19 @@
   }
 }
 
-.install-row,
-.install-title,
+.school-install > * + * {
+  margin-block-start: var(--mb-space-2);
+}
+
+.school-install bdi {
+  display: block;
+}
+
 .install-actions {
   display: flex;
-  align-items: center;
-  gap: var(--mb-space-3);
-}
-
-.install-row,
-.install-actions {
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--mb-space-2);
-}
-
-.install-title {
-  flex: 1 1 18rem;
-  min-inline-size: 0;
-}
-
-.install-title .icon {
-  flex: none;
-  color: var(--mb-main);
 }
 
 /* Preserve the vendor artwork and leave clear space around each 48px badge. */
@@ -70,22 +62,4 @@
 .store-badge img {
   inline-size: auto;
   object-fit: contain;
-}
-
-.school-install summary {
-  cursor: pointer;
-  padding-block: var(--mb-space-2);
-  color: var(--mb-main-text);
-  font-weight: var(--mb-body-strong-weight);
-}
-
-.install-steps {
-  display: grid;
-  gap: var(--mb-space-2);
-  padding-block-start: var(--mb-space-3);
-  border-block-start: var(--mb-hair) solid var(--mb-line);
-}
-
-.install-steps .btn {
-  justify-self: start;
 }

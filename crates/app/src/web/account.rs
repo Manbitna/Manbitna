@@ -37,6 +37,7 @@ use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::pdf::{self, PdfError};
+use crate::page::{Shell, layout_for_actor, translator_for_actor};
 use crate::render::SchoolFormat;
 use crate::services::Services;
 use crate::ui::{Cell, HeaderAction};
@@ -59,9 +60,26 @@ const DEF: ListDef = ListDef { views: &[], filters: &[], sorts: &[], aliases: &[
 #[template(path = "account/sessions.html")]
 #[allow(dead_code)]
 struct AccountPage {
+    layout: Layout,
+    p: AccountData,
+}
+
+#[derive(Template)]
+#[template(path = "account/school.html")]
+struct SchoolAccountPage {
+    layout: Layout,
+    shell: Shell,
+    p: AccountData,
+}
+
+#[allow(dead_code)]
+struct AccountData {
+    install: bool,
+    stores: crate::layout::StoreListings,
+    appearance_saved: String,
+    school: Option<(Layout, Shell)>,
     notification_links: Vec<(String, String)>,
     install_school: Option<String>,
-    layout: Layout,
     tr: Translator,
     title: String,
     back_href: String,
@@ -249,19 +267,38 @@ async fn build(
     session: &Session,
     db: &Db,
     shown: Shown,
-) -> Result<(AccountPage, Option<Account>), Problem> {
-    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+) -> Result<(AccountData, Option<Account>), Problem> {
+    let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
     let hash = session.token.hash();
     let Some(account) = db::account::my_account(&*conn, &hash).await.map_err(|e| session.internal(e))? else {
         return Err(session.problem(ProblemCode::Unauthenticated));
     };
     let sessions = db::account::my_sessions(&*conn, &hash).await.map_err(|e| session.internal(e))?;
     let mut memberships = db::context::my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    let all_memberships = memberships.clone();
     if let Some(host) = &session.school_host { memberships.retain(|m| host.includes(m)); }
     let mcp_tokens = db::mcp::list_tokens(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    // On a school's address the page wears that school's shell, as the first role held there.
+    let actor = match (&session.school_host, memberships.iter().find_map(|m| m.membership_id)) {
+        (Some(_), Some(id)) => match db::context::begin_request_diagnosed(&mut conn, &hash, id, session.request_id).await.map_err(|e| session.internal(e))? {
+            db::context::Entry::Ready(request) => {
+                let actor = request.actor.clone();
+                request.commit().await.map_err(|e| session.internal(e))?;
+                Some(actor)
+            }
+            _ => None,
+        },
+        _ => None,
+    };
     drop(conn);
 
-    let tr = translator_for_account(account.preferred_language.as_deref(), session.translator);
+    let tr = actor.as_ref().map_or_else(|| translator_for_account(account.preferred_language.as_deref(), session.translator), translator_for_actor);
+    let school = actor.as_ref().map(|actor| {
+        let shell = Shell::new(actor, tr, &all_memberships, session.school_host.as_ref()).at("/account");
+        (layout_for_actor(actor, tr, tr.t("account-title")), shell)
+    });
+    let outer = school.as_ref().map_or_else(|| layout_for_account(&account.appearance, tr, tr.t("account-title")), |(layout, _)| layout.clone());
+    let back_href = if school.is_some() { String::new() } else { "/choose".to_string() };
     let language = shown.language.clone().unwrap_or_else(|| account.preferred_language.clone().unwrap_or_default());
     let appearance = shown.appearance.clone().unwrap_or_else(|| account.appearance.clone());
     let count = i64::try_from(sessions.len()).unwrap_or(0);
@@ -287,13 +324,16 @@ async fn build(
         let href = crate::school_host::school_path(slug, format_args!("/{}/notifications/preferences", role.as_str()));
         Some((href, label))
     }).collect();
-    let page = AccountPage {
+    let page = AccountData {
+        install: outer.school_install(),
+        appearance_saved: account.appearance.clone(),
+        stores: outer.stores(),
+        school,
         notification_links,
         // Session has already verified a current membership on this host.
         install_school: session.school_host.as_ref().and_then(|host| host.branding()).map(|s| s.name_ar.clone()),
-        layout: layout_for_account(&account.appearance, tr, tr.t("account-title")),
         title: tr.t("account-title"),
-        back_href: "/choose".to_string(),
+        back_href,
         back_label: tr.t("action-back"),
         no_actions: Vec::new(),
         notice: shown.notice.as_deref().map(|key| tr.t(key)),
@@ -336,6 +376,18 @@ async fn build(
     Ok((page, Some(account)))
 }
 
+fn respond(status: StatusCode, mut data: AccountData) -> Result<Response, Problem> {
+    let headers = axum::http::HeaderMap::new();
+    let response = match data.school.take() {
+        Some((layout, shell)) => render(status, &SchoolAccountPage { layout, shell, p: data }, &headers)?,
+        None => {
+            let layout = layout_for_account(&data.appearance_saved, data.tr, data.tr.t("account-title"));
+            render(status, &AccountPage { layout, p: data }, &headers)?
+        }
+    };
+    Ok(no_store(response))
+}
+
 async fn page(
     session: Session,
     Extension(db): Extension<Db>,
@@ -348,7 +400,7 @@ async fn page(
     };
     let shown = Shown { notice, ..Shown::default() };
     let (page, _) = build(&session, &db, shown).await?;
-    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+    respond(StatusCode::OK, page)
 }
 
 /// The preferences of a submitted form: a field that is absent is left alone.
@@ -381,7 +433,7 @@ async fn save_preferences(
             }
         }
         let (page, _) = build(&session, &db, refused).await?;
-        return Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &axum::http::HeaderMap::new())?));
+        return respond(StatusCode::UNPROCESSABLE_ENTITY, page);
     }
 
     let conn = db.lease().await.map_err(|e| session.internal(e))?;
@@ -393,12 +445,12 @@ async fn save_preferences(
         Err(PreferencesError::Language) => {
             refused.language_error = tr.t("validation-language-unavailable");
             let (page, _) = build(&session, &db, refused).await?;
-            Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &axum::http::HeaderMap::new())?))
+            respond(StatusCode::UNPROCESSABLE_ENTITY, page)
         }
         Err(PreferencesError::Appearance) => {
             refused.appearance_error = tr.t("validation-appearance-invalid");
             let (page, _) = build(&session, &db, refused).await?;
-            Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &axum::http::HeaderMap::new())?))
+            respond(StatusCode::UNPROCESSABLE_ENTITY, page)
         }
         Err(PreferencesError::Db(e)) => Err(session.internal(e)),
     }
@@ -454,7 +506,7 @@ async fn create_mcp_token_web(
 
     if let Some(msg) = err_msg {
         let (page, _) = build(&session, &db, Shown { problem: Some(msg), ..Shown::default() }).await?;
-        return Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &axum::http::HeaderMap::new())?));
+        return respond(StatusCode::UNPROCESSABLE_ENTITY, page);
     }
 
     let now = DateTime::<Utc>::from_timestamp_millis(i64::try_from((config.now_ms)()).unwrap_or(0))
@@ -485,7 +537,7 @@ async fn create_mcp_token_web(
             Shown { problem: Some(tr.t("problem-forbidden")), ..Shown::default() },
         )
         .await?;
-        return Ok(no_store(render(StatusCode::FORBIDDEN, &page, &axum::http::HeaderMap::new())?));
+        return respond(StatusCode::FORBIDDEN, page);
     }
 
     let (page, _) = build(
@@ -494,7 +546,7 @@ async fn create_mcp_token_web(
         Shown { created_mcp_token: Some(pat.encode()), ..Shown::default() },
     )
     .await?;
-    Ok(no_store(render(StatusCode::CREATED, &page, &axum::http::HeaderMap::new())?))
+    respond(StatusCode::CREATED, page)
 }
 
 async fn revoke_mcp_token_web(

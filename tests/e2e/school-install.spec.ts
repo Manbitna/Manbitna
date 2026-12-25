@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs';
 
 const offer = '[data-school-install]';
 const promptButton = '[data-install-prompt]';
-const help = '[data-install-help]';
-const openHelp = help + ' > summary';
+const safariHint = '[data-install-safari]';
 const rail = '[data-install-rail]';
 const native = '[data-native-install]';
 
@@ -119,112 +118,72 @@ test.describe('school desktop launcher', () => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'platform', { value: 'Win32' }));
   });
 
-  test('only the first eligible home introduces setup and the rail opens account help', async ({ page }) => {
-    await page.setViewportSize({ width: 500, height: 750 });
-    await open(page, 'home', 'ar', '-both');
-    await expect(page.locator(rail)).toBeHidden();
-    await expect(page.locator(native)).toBeHidden();
-    await page.setViewportSize({ width: 1120, height: 720 });
-    await expect(page.locator(offer)).toBeVisible();
-    await page.reload();
-    await expect(page.locator(offer)).toBeHidden();
-    await expect(page.locator(rail)).toBeVisible();
-    await fixture(page, 'account', 'ar', '', '/account');
-    await page.locator(rail).focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/account#school-install$/);
-    await expect(page.locator(openHelp)).toBeFocused();
-    await expect(page.locator(help)).toHaveAttribute('open', '');
-    await expect(page.locator('body')).not.toHaveAttribute('data-prompted', 'yes');
-    // Same port, separate origin, as with the two school subdomains.
-    const second = new URL('/fixture/home', page.url());
-    second.hostname = second.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
-    await page.goto(second.href);
-    await expect(page.locator(offer)).toBeVisible();
-  });
-
-  test('manual steps, keyboard focus and continued web use without an event', async ({ page }) => {
+  test('nothing is offered until the browser can install', async ({ page }) => {
     await open(page);
+    await expect(page.locator(offer)).toBeHidden();
+    await expect(page.locator(rail)).toBeHidden();
+    expect(await emit(page, 'accepted')).toBe(true);
+    await expect(page.locator(offer)).toBeVisible();
     await expect(page.locator(offer)).toHaveCSS('direction', 'rtl');
     await expect(page.locator(offer + ' bdi')).toContainText('A & B');
-    await expect(page.locator(promptButton)).toBeHidden();
-    await page.locator(openHelp).focus();
-    await page.keyboard.press('Enter');
-    const browser = await page.evaluate(() => navigator.userAgent.includes('Edg/') ? 'edge' : 'chrome');
-    await expect(page.locator('[data-browser=' + browser + '] p')).toBeVisible();
-    await page.locator('[data-browser=safari] summary').click();
-    await expect(page.locator('[data-browser=safari] p')).toBeVisible();
-    await page.locator('[data-install-close]').click();
-    await expect(page.locator(openHelp)).toBeFocused();
-    await page.locator('a[href="/design"]').click();
-    await expect(page).toHaveURL(/\/design$/);
-  });
-
-  test('late prompt is single use and cancellation allows account retry', async ({ page }) => {
-    await open(page);
-    expect(await emit(page, 'dismissed')).toBe(true);
+    await expect(page.locator(safariHint)).toBeHidden();
     await expect(page.locator('body')).not.toHaveAttribute('data-prompted', 'yes');
     await page.locator(promptButton).click();
+    await expect(page.locator('body')).toHaveAttribute('data-prompted', 'yes');
     await expect(page.locator(offer)).toBeHidden();
-    await expect(page.locator('#main')).toBeFocused();
-    await page.reload();
-    await expect(page.locator(offer)).toBeHidden();
-    await open(page, 'account', 'fr');
-    await expect(page.locator(offer)).toBeVisible();
-    await emit(page, 'dismissed');
-    await page.locator(promptButton).click();
-    await expect(page.locator(promptButton)).toBeHidden();
-    await expect(page.locator(openHelp)).toBeFocused();
-    await emit(page, 'accepted');
-    await page.locator(promptButton).click();
-    await expect(page.locator(offer)).toBeHidden();
+    await expect(page.locator(rail)).toBeHidden();
   });
 
-  test('blocked installation leaves instructions and a working page', async ({ page }) => {
-    await open(page, 'home', 'en');
-    await emit(page, 'blocked');
-    await page.locator(promptButton).click();
-    await expect(page.locator(help)).toHaveAttribute('open', '');
-    await expect(page.locator(offer)).toContainText('keep working');
-    await expect(page.locator(promptButton)).toBeHidden();
-  });
-
-  test('a blocked local preference falls back to this tab without losing the account action', async ({ page }) => {
-    await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw Error('blocked'); } }));
-    await open(page, 'home', 'en');
-    await expect(page.locator(offer)).toBeVisible();
-    await page.locator(offer + ' [data-install-later]').click();
-    await page.reload();
-    await expect(page.locator(offer)).toBeHidden();
-    await expect(page.locator(rail)).toBeVisible();
-    await fixture(page, 'account', 'en', '', '/account');
-    await page.locator(rail).click();
-    await expect(page.locator(openHelp)).toBeFocused();
-    await emit(page, 'accepted');
-    await page.locator(promptButton).click();
-    await expect(page.locator(offer)).toBeHidden();
-  });
-
-  test('dismissal survives an in-page refresh even without storage', async ({ page }) => {
-    await page.addInitScript(() => {
-      for (const key of ['localStorage', 'sessionStorage']) {
-        Object.defineProperty(window, key, { get() { throw Error('blocked'); } });
-      }
-    });
+  test('the sidebar installs in one click, also after the home card was dismissed', async ({ page }) => {
     await open(page);
+    await emit(page, 'accepted');
     await page.locator(offer + ' [data-install-later]').click();
-    await expect(page.locator(rail)).toBeVisible();
-    await page.locator(offer).evaluate(el => {
-      const replacement = el.cloneNode(true) as HTMLElement;
-      replacement.hidden = false;
-      el.replaceWith(replacement);
-      document.dispatchEvent(new Event('htmx:afterSwap'));
-    });
     await expect(page.locator(offer)).toBeHidden();
+    await page.locator(rail).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('body')).toHaveAttribute('data-prompted', 'yes');
+    await expect(page).toHaveURL(/\/fixture\/home$/);
+  });
+
+  for (const outcome of ['dismissed', 'blocked']) {
+    test('a ' + outcome + ' confirmation claims nothing and keeps the page working', async ({ page }) => {
+      await open(page);
+      await emit(page, outcome);
+      await page.locator(promptButton).click();
+      await expect(page.locator(offer)).toBeHidden();
+      await expect(page.locator('#main')).toBeFocused();
+      await page.locator('a[href="/design"]').click();
+      await expect(page).toHaveURL(/\/design$/);
+    });
+  }
+
+  test('only the first eligible home introduces setup, account keeps offering it', async ({ page }) => {
+    await open(page);
+    await emit(page, 'accepted');
+    await expect(page.locator(offer)).toBeVisible();
+    await page.reload();
+    await emit(page, 'accepted');
+    await expect(page.locator(offer)).toBeHidden();
+    await expect(page.locator(rail)).toBeVisible();
+    await open(page, 'account', 'fr');
+    await emit(page, 'accepted');
+    await expect(page.locator(offer)).toBeVisible();
+  });
+
+  test('Safari gets one sentence and the sidebar leads to it', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { value: 'Macintosh Version/18 Safari/605' }));
+    await open(page);
+    await expect(page.locator(safariHint)).toContainText('Dock');
+    await expect(page.locator(promptButton)).toBeHidden();
+    await fixture(page, 'account', 'ar', '', '/account');
+    await page.locator(rail).click();
+    await expect(page).toHaveURL(/\/account#school-install$/);
+    await expect(page.locator(safariHint)).toBeVisible();
   });
 
   test('standalone, installed and printing hide promotion', async ({ page }) => {
     await open(page);
+    await emit(page, 'accepted');
     await page.emulateMedia({ media: 'print' });
     await expect(page.locator(offer)).toBeHidden();
     await expect(page.locator(rail)).toBeHidden();
@@ -238,6 +197,7 @@ test.describe('school desktop launcher', () => {
       window.matchMedia = query => query.includes('display-mode: standalone') ? original('all') : original(query);
     });
     await open(page, 'account');
+    await emit(page, 'accepted');
     await expect(page.locator(offer)).toBeHidden();
   });
 });

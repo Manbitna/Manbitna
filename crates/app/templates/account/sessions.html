@@ -1,80 +1,9 @@
 {% extends "layouts/base.html" %}
-{# The account page (feature 001 T072, FR-010; feature 009 T073, FR-019): the email, the language
-   and appearance preferences, the live sessions and sign-out of every device. It belongs to the
-   account, not to a school, so it has no school header: a back link to the context chooser.
-   Components #21 page header, #11 radio group, #1 button, #33 banner, #35 dialog. #}
-{% import "components/actions.html" as actions %}
-{% import "components/choices.html" as choices %}
-{% import "components/content.html" as content %}
-{% import "components/feedback.html" as fb %}
-{% import "components/navigation.html" as nav %}
+{# The account page off a school's address (001 FR-010, FR-010b): no school navigation. #}
 {% import "components/install.html" as install %}
-{% import "components/inputs.html" as inputs %}
-{% import "components/data-view.html" as dv %}
-{% block head %}<script src="/js/ui.js" defer></script><script src="/js/data-view.js" defer></script>{% if layout.school_install() && install_school.is_some() %}{{ install::script() }}{% endif %}{% endblock %}
+{% block head %}<script src="/js/ui.js" defer></script><script src="/js/data-view.js" defer></script>{% if p.install && p.install_school.is_some() %}{{ install::script() }}{% endif %}{% endblock %}
 {% block content %}
-<div class="page page-reading stack" data-page="account">
-  {{ nav::page_header(title, no_actions, back_href, back_label) }}
-  {% if layout.school_install() %}{% if let Some(name) = install_school %}{{ install::offer(tr, name, false, layout.stores()) }}{% endif %}{% endif %}
-  {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
-  {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
-
-  <section class="stack" aria-labelledby="email-h">
-    <h2 class="t-heading" id="email-h">{{ email_label }}</h2>
-    <bdi class="ltr t-body" data-testid="account-email">{{ email }}</bdi>
-  </section>
-
-  <section class="stack" aria-labelledby="prefs-h">
-    <h2 class="t-heading" id="prefs-h">{{ preferences_title }}</h2>
-    <form method="post" action="{{ preferences_action }}" class="stack" novalidate>
-      {% call choices::radio_group("language", language_legend, languages, language, language_error) %}{% endcall %}
-      {% include "account/appearance.html" %}
-      {% call actions::button(save_label, "primary", "submit") %}{% endcall %}
-    </form>
-  </section>
-
-  {% if !notification_links.is_empty() %}
-  <section class="stack" aria-labelledby="notification-prefs-h">
-    <h2 class="t-heading" id="notification-prefs-h">{{ tr.t("inbox-alert-preferences") }}</h2>
-    <ul class="stack">
-      {% for (href, label) in notification_links %}
-      <li><a class="btn" data-variant="secondary" href="{{ href }}">{{ label }}</a></li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
-
-  <section class="stack">
-    <p class="t-body" data-testid="sessions-count">{{ sessions_count }}</p>
-    {{ fb::dialog_open("sign-out-all", sign_out_all_label, "secondary") }}
-    {{ fb::dialog("sign-out-all", sign_out_all_title, sign_out_all_body, sign_out_all_label, cancel_label, sign_out_all_action, false, "", "", true) }}
-  </section>
-
-  {% if has_mcp %}
-  <section class="stack" data-testid="mcp-tokens-section">
-    <p class="t-small">{{ mcp_help }}</p>
-    {% if let Some(tok) = created_mcp_token %}
-    <div class="banner banner-success stack" role="status" data-testid="mcp-token-created">
-      <p class="t-body-strong">{{ mcp_created_notice }}</p>
-      <code class="ltr t-body" data-testid="mcp-token-value">{{ tok }}</code>
-    </div>
-    {% endif %}
-    {% if !mcp_director_memberships.is_empty() %}
-    <p><a class="btn" data-variant="secondary" href="#new-token" data-sheet-open aria-haspopup="dialog" data-testid="new-token"><svg class="icon icon-md" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ mcp_create_label }}</span></a></p>
-    {% endif %}
-  </section>
-  {% endif %}
+<div class="page stack" data-page="account">
+  {% include "account/_body.html" %}
 </div>
-<div class="page stack" data-testid="account-lists">{{ dv::data_view(list) }}</div>
-
-{% if !mcp_director_memberships.is_empty() %}
-{% call fb::sheet("new-token", mcp_create_label, close_label, "action", false, "/account") %}
-<form method="post" action="/account/mcp-tokens" class="stack form-body" novalidate>
-  {% call inputs::select("membership_id", mcp_school_label, mcp_director_memberships, "", "", "", true) %}{% endcall %}
-  {% call inputs::field("label", mcp_label_label, "text", "", mcp_label_placeholder, "", true) %}{% endcall %}
-  {% call inputs::field("expires_in_days", mcp_expiry_label, "number", "90", "", "", true) %}{% endcall %}
-  <div class="sheet-actions">{% call actions::button(mcp_create_label, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="/account" data-sheet-close>{{ cancel_label }}</a></div>
-</form>
-{% endcall %}
-{% endif %}
 {% endblock %}

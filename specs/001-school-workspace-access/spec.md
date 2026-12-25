@@ -287,6 +287,10 @@ access appears in the school's audit trail and stops after expiry.
   one comes first, then the most recently used. The list belongs to the account, not to a school,
   holds only that account's sessions, and never carries a session token or its hash.
 
+- **FR-010b**: On a school's address, the web account page MUST keep that school's navigation for
+  the member and group its settings into separate cards. Elsewhere it shows the same cards with no
+  school navigation. The page's data stays account-wide as before.
+
 **Roles, homes and context**
 
 - **FR-011**: System MUST support the school roles Director (مدير المدرسة), Administrator

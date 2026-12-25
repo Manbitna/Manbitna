@@ -1,0 +1,8 @@
+{% extends "layouts/app.html" %}
+{# The account page on a school's address: the member's school navigation around the cards. #}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
+{% block page %}
+<div class="stack" data-page="account">
+  {% include "account/_body.html" %}
+</div>
+{% endblock %}
