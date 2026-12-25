@@ -7,7 +7,7 @@
    `layout` (base) and `shell` (crate::page::Shell). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/install.html" as install %}
-{% block head %}<script src="/js/ui.js" defer></script><script src="/js/forms.js" defer></script>{% block web_push_head %}{% if !layout.noindex %}<script src="/js/inbox-push.js" defer></script><script src="/js/web-push-offer.js" defer></script>{% endif %}{% endblock %}{% block page_head %}{% endblock %}{% endblock %}
+{% block head %}<script src="/js/ui.js" defer></script><script src="/js/forms.js" defer></script>{% block web_push_head %}{% if !layout.noindex %}<script src="/js/inbox-push.js" defer></script><script src="/js/web-push-offer.js" defer></script>{% endif %}{% endblock %}{% if layout.school_install() %}{{ install::script() }}{% endif %}{% block page_head %}{% endblock %}{% endblock %}
 {% block body %}
 {{ layout.banner|safe }}
 <div class="app-shell"{% block shell_attrs %}{% endblock %}>

@@ -339,13 +339,17 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
             assert!(html.contains("data-school-install") && html.contains("/js/install.js"));
             assert_eq!(html.matches(r#"id="school-install""#).count(), 1);
         }
+        // 001 FR-010b: the account page keeps the school's navigation and groups settings in cards.
+        let account = site.get(&format!("{host}/account"), &cookie).await.body;
+        assert!(account.contains("class=\"app-rail\"") && account.contains("account-card"));
+        assert_eq!(account.matches("/js/install.js").count(), 1);
         if host == sidr {
             assert!(page.body.contains(r#"href="https://nour.manbitna.com/teacher/" target="_blank" rel="noopener""#));
             assert!(page.body.contains(r#"href="/administrator/office/today""#));
             let today = site.get(&format!("{sidr}/administrator/office/today"), &cookie).await;
             assert_eq!(today.status, StatusCode::OK);
             assert!(today.body.contains("data-install-rail"));
-            assert!(!today.body.contains("/js/install.js"));
+            assert_eq!(today.body.matches("/js/install.js").count(), 1, "the sidebar button installs from any page");
             assert!(today.body.contains(r#"href="/administrator/office/today" aria-current="page""#));
             assert!(!today.body.contains("/s/sidr/"));
         }
@@ -393,6 +397,8 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
     let generic = site.get("https://manbitna.com/s/nour/teacher/", &apex).await;
     assert_eq!(generic.status, StatusCode::OK);
     assert!(!generic.body.contains("data-install-rail"));
+    let bare = site.get("https://manbitna.com/account", &apex).await.body;
+    assert!(bare.contains("account-card") && !bare.contains("app-rail"));
 }
 
 #[cfg(not(feature = "demo"))]

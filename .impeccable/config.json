@@ -59,6 +59,15 @@
         ],
         "createdAt": "2026-12-24T16:24:26.799Z",
         "reason": "product's own sand page from DESIGN.md; mockup must match the shipped product"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/mockups/049-account-page/index.html"
+        ],
+        "createdAt": "2026-12-25T15:27:25.931Z",
+        "reason": "agent: warm sand page is the shipped Manbitna palette (DESIGN.md sand-page); mockup canvas matches design/mockups/048"
       }
     ]
   }

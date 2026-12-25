@@ -97,3 +97,8 @@ for coexistence before release. Never defer tenant isolation to the two-school w
 Keep unchecked tasks open when a device, approval or pilot result is unavailable.
 
 - [X] T030 Restore the shared stylesheet gzip budget by generating a single components layer in source order. Verify the generated bundle and run the existing CSS budget test (FR-014, 011 FR-024).
+
+## Phase 9 — One-click install and account page (mockup `design/mockups/049-account-page/`)
+
+- [X] T031 [US2] Replace the guidance with one button and the Safari sentence in `crates/app/templates/components/install.html`, `static/js/install.js`, `static/css/components/install.css`, `locales/*.ftl`; update `tests/e2e/school-install.spec.ts` (FR-001, FR-004 to FR-006).
+- [X] T032 Lay the account page out as cards, inside the school shell on a school host, in `crates/app/src/web/account.rs` and `crates/app/templates/account/`; cover it in `crates/app/tests/us1.rs` (001 FR-010b).

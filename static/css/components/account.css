@@ -1,0 +1,32 @@
+/* The account page: one card per topic, two columns on a wide screen. */
+.account-grid {
+  display: grid;
+  gap: var(--mb-space-4);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .account-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.account-col {
+  display: grid;
+  gap: var(--mb-space-4);
+  min-inline-size: 0;
+}
+
+.account-card {
+  padding: var(--mb-space-4) var(--mb-space-5);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
+  background: var(--mb-surface);
+  box-shadow: var(--mb-shadow-card);
+  overflow-wrap: anywhere;
+}
+
+.account-card .seg-input:checked + .seg-text {
+  background-color: var(--mb-main-tint);
+  color: var(--mb-main-text);
+}

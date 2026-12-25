@@ -32,27 +32,19 @@ An unknown host must never fall back to another school's identity.
 
 ## Member controls
 
-- Offer a non-blocking suggestion on the first eligible role home and a persistent help action on the
-  school account page. Show the school name in isolation. Keep mobile, generic and
-  standalone views free of desktop promotion. Keep help out of printed output.
-- Place a sidebar link to `/account#school-install` before the person card. Focus
-  the available action or open and focus the instructions there. Never launch
-  confirmation on navigation. Dismissing the introduction does not hide this link.
-- In school-host invitations add a translated sentence about setup after activation
-  to both bodies, without another URL. Keep generic, demo and code emails unchanged.
-- A user gesture consumes an available install event. Otherwise show manual steps.
-  Include browser-specific paths for Chrome (Install page as app), Edge (Apps menu)
-  and Safari (Add to Dock). Provide a browser selector when detection is uncertain.
-  Describe finding the app on Start, taskbar, desktop or Dock as appropriate.
-- Use translated controls, logical focus order and visible focus. On closing guidance,
-  restore focus to the opener or a stable home control if the opener disappeared.
-  Explain what to do when blocked and how to sign out in the app and browser.
-- Allow cancellation and retry according to [InstallVisit](../data-model.md#installvisit).
-  Never manufacture confirmation or prevent ordinary navigation.
-- Preserve explicit same-school list, home, role and sign-out controls. Avoid blind
-  history navigation. External web destinations use a separate context with opener
-  isolation where possible. Retain the browser's origin indicators on scope exits.
-  A launch from a closed app and a link into an already running app are distinct cases.
+- Offer a non-blocking card on the first eligible role home and on the school account page. Keep
+  mobile, generic and standalone views free of it, and keep it out of printed output.
+- The card and the sidebar link before the person card start hidden. Show them only when the
+  browser has offered an install event, or in Safari on macOS.
+- A click consumes the install event and opens the browser's confirmation. Never open it on
+  navigation. In Safari the card shows one sentence and the sidebar link goes to
+  `/account#school-install`.
+- In school-host invitations add a translated sentence about setup after activation to both
+  bodies, without another URL. Keep generic, demo and code emails unchanged.
+- Never manufacture confirmation or prevent ordinary navigation.
+- Preserve explicit same-school list, home, role and sign-out controls. Avoid blind history
+  navigation. External web destinations use a separate context with opener isolation where
+  possible.
 
 ## Companion native offers
 

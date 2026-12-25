@@ -37,29 +37,28 @@ reopen from the icon with a live session, then sign out and repeat.
    after activation. After signing in and choosing a role if needed, the first desktop
    home offers setup without automatically asking for browser permission.
 
-### User Story 2 - Get help installing or try later (Priority: P1)
+### User Story 2 - Install with one click or try later (Priority: P1)
 
-A director on a Mac sees instructions for the controls on her computer. A colleague who
-dismissed the offer on Windows can find it again without asking for another invitation.
+A director clicks Install and confirms in the browser. A colleague who dismissed the offer finds
+it again without asking for another invitation.
 
-**Why this priority**: Setup must work even when the browser cannot show an invitation to install.
+**Why this priority**: Members who struggle with web addresses also struggle with browser menus.
 
-**Independent Test**: On a Mac use Safari's Add to Dock. On Windows cancel installation,
-continue working, then retry from account settings. Repeat with installation unavailable.
+**Independent Test**: In Chrome, cancel the browser's confirmation, then retry from account
+settings after a reload. Open the same page in Safari and in an unsupported browser.
 
 **Acceptance Scenarios**
 
-1. **Given** a supported browser without a direct prompt, **when** help opens, **then**
-   it explains the available menu steps and where to find the icon, in Arabic by default.
-2. **Given** a dismissal, **when** the member returns home in the same visit, **then**
-   the suggestion stays dismissed and the manual action remains available.
-3. **Given** a managed computer blocking installation, **when** the member seeks help,
-   **then** the guidance offers continued web use and never claims installation succeeded.
-4. **Given** an installed window, **when** the member visits home or account, **then**
-   no install invitation appears.
-5. **Given** a returning member with a desktop sidebar, **when** they choose Install
-   app above their user card from any school page, **then** the school's account setup
-   is in focus with an install action or the relevant browser instructions.
+1. **Given** a browser that can install, **when** the member clicks Install, **then** the browser's
+   confirmation opens with no other step.
+2. **Given** a dismissal, **when** the member returns home in the same visit, **then** the
+   suggestion stays dismissed.
+3. **Given** Safari on a Mac, **when** the member opens account settings, **then** one sentence
+   names the Add to Dock menu item.
+4. **Given** an installed school or a browser that cannot install, **when** the member visits any
+   page, **then** no install offer or link appears.
+5. **Given** a desktop sidebar and a browser that can install, **when** the member chooses Install
+   above their user card, **then** the browser's confirmation opens (Safari opens account settings).
 
 ### User Story 3 - Keep two schools apart (Priority: P2)
 
@@ -110,22 +109,24 @@ Check the first phone home, dismissal, repeat visits and Account on both platfor
 ### Functional Requirements
 
 - **FR-001** The first eligible school home MUST offer optional desktop installation to signed-in school
-  members of every role on supported computers. Account settings MUST allow a later retry.
-  The main site, demo, operator area and mobile journeys MUST receive no desktop promotion.
+  members of every role when the computer can install. Account settings MUST allow a later retry
+  under the same condition. The main site, demo, operator area and mobile journeys MUST receive
+  no desktop promotion.
 - **FR-002** Installation MUST propose the current school's Arabic name, logo when suitable
   or school-coloured fallback, and palette where supported. No account, role, pupil,
   invitation or private data may appear in the installation identity or saved destination.
 - **FR-003** A fresh launch MUST open that school's usual entry in a dedicated window
   without ordinary browser tabs or address bar on supported systems. It MUST never replay
   a setup link, form or last private page. The school and current role remain visible in use.
-- **FR-004** Guidance MUST use the available installation prompt on user action or explain
-  the browser menu, confirmation and how to launch afterwards. It MUST cover Windows
-  (Edge and Chrome) and Mac (Safari on macOS 14+, Chrome and Edge).
-- **FR-005** A member MUST be able to decline, cancel, retry or continue on the web.
-  Dismissal suppresses repeat suggestions for that school in the current tab's visit.
-  Installed windows MUST hide the offer. Absence of a prompt alone cannot imply success.
-- **FR-006** All new guidance MUST follow language preferences, Arabic RTL by default,
-  support keyboard navigation and visible focus, and explain sign-out on shared computers.
+- **FR-004** Installation MUST be one action on the member's click: the browser's own confirmation
+  (Edge and Chrome on Windows and Mac). Safari on macOS has no such action, so it gets one sentence
+  naming the Add to Dock menu item. When neither applies, including when already installed, no
+  offer, link or instruction MUST be shown. No browser chooser or step list.
+- **FR-005** A member MUST be able to decline, cancel or continue on the web. Dismissal suppresses
+  repeat suggestions for that school in the current tab's visit. Installed windows MUST hide the
+  offer. Absence of a prompt alone cannot imply success.
+- **FR-006** All new text MUST follow language preferences, Arabic RTL by default, and support
+  keyboard navigation and visible focus.
 - **FR-007** Existing web tasks MUST work in the installed window, including visible
   return and home navigation, role choice, sign-out, printing and downloads where offered.
   External destinations MUST be distinguishable from the school window.

@@ -1,6 +1,6 @@
 {# 023: signed-in school pages only. #}
 {% macro rail(label) %}
-<a class="side-item rail-install" data-install-rail href="/account#school-install">
+<a class="side-item rail-install" data-install-rail href="/account#school-install" hidden>
   <svg class="icon icon-md" aria-hidden="true"><use href="#i-download"/></svg>
   <span class="side-label">{{ label }}</span>
 </a>
@@ -15,43 +15,15 @@
 {% endmacro %}
 
 {% macro offer(tr, school, home, stores) %}
-<section id="school-install" class="school-install" data-school-install="{% if home %}home{% else %}account{% endif %}" aria-labelledby="install-title">
-  <div class="install-row">
-    <div class="install-title">
-      <svg class="icon icon-lg" aria-hidden="true"><use href="#i-download"/></svg>
-      <div>
-        <p id="install-title" class="t-body-strong">{{ tr.t("school-install-title") }}</p>
-        <bdi class="t-small">{{ school }}</bdi>
-        {% if home %}<p class="t-small">{{ tr.t("school-install-intro") }}</p>{% endif %}
-      </div>
-    </div>
-    <div class="install-actions">
-      <button type="button" class="btn" data-install-prompt hidden>{{ tr.t("school-install-action") }}</button>
-      {% if home %}<button type="button" class="btn" data-variant="quiet" data-install-later hidden>{{ tr.t("school-install-later") }}</button>{% endif %}
-    </div>
+<section id="school-install" class="school-install" data-school-install="{% if home %}home{% else %}account{% endif %}" aria-labelledby="install-title" hidden>
+  <h2 id="install-title" class="t-heading">{{ tr.t("school-install-title") }}</h2>
+  <bdi class="t-small">{{ school }}</bdi>
+  <p class="t-small" data-install-intro hidden>{{ tr.t("school-install-intro") }}</p>
+  <p class="t-small" data-install-safari hidden>{{ tr.t("school-install-safari-hint") }}</p>
+  <div class="install-actions">
+    <button type="button" class="btn" data-variant="tinted" data-install-prompt hidden>{{ tr.t("school-install-action") }}</button>
+    {% if home %}<button type="button" class="btn" data-variant="quiet" data-install-later>{{ tr.t("school-install-later") }}</button>{% endif %}
   </div>
-  <details data-install-help>
-    <summary class="t-small">{{ tr.t("school-install-help") }}</summary>
-    <div class="install-steps t-small">
-      <p class="t-body-strong">{{ tr.t("school-install-browser") }}</p>
-      <details name="install-browser" data-browser="edge">
-        <summary>{{ tr.t("school-install-edge") }}</summary>
-        <p>{{ tr.t("school-install-edge-steps") }}</p>
-      </details>
-      <details name="install-browser" data-browser="chrome">
-        <summary>{{ tr.t("school-install-chrome") }}</summary>
-        <p>{{ tr.t("school-install-chrome-steps") }}</p>
-      </details>
-      <details name="install-browser" data-browser="safari">
-        <summary>{{ tr.t("school-install-safari") }}</summary>
-        <p>{{ tr.t("school-install-safari-steps") }}</p>
-      </details>
-      <p>{{ tr.t("school-install-launch") }}</p>
-      <p>{{ tr.t("school-install-shared") }}</p>
-      <p>{{ tr.t("school-install-blocked") }}</p>
-      <button type="button" class="btn" data-variant="secondary" data-install-close hidden>{{ tr.t("action-close") }}</button>
-    </div>
-  </details>
 </section>
 <section class="school-native stack" data-native-install="{% if home %}home{% else %}account{% endif %}" aria-labelledby="native-title" hidden>
   <div>

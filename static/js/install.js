@@ -1,5 +1,4 @@
-// School installation (023). A missing desktop prompt can also mean policy,
-// browser choice or timing. Keep the manual steps available in all those cases.
+// School installation (023). Offered only when one click installs, or on Safari (one sentence).
 (() => {
   const standalone = matchMedia('(display-mode: standalone)');
   const desktop = document.documentElement.hasAttribute('data-install-desktop');
@@ -13,7 +12,6 @@
   let introduced = false;
   let installed = false;
   let pending;
-  let active;
   const offer = () => document.querySelector(desktop ? '[data-school-install]' : '[data-native-install]');
   const home = el => (el.dataset.schoolInstall || el.dataset.nativeInstall) === 'home';
   const eligible = () => !standalone.matches && !installed;
@@ -38,10 +36,13 @@
     if (!desktop) {
       document.querySelector('[data-school-install]')?.setAttribute('hidden', '');
     }
+    const installable = desktop && eligible() && wide.matches && (!!pending || browser === 'safari');
+    const rail = document.querySelector('[data-install-rail]');
+    if (rail) rail.hidden = !installable;
     const el = offer();
     if (!el) return;
     const store = phone && el.querySelector('[data-store="' + phone + '"]');
-    const available = eligible() && (desktop ? wide.matches : !!store);
+    const available = desktop ? installable : eligible() && !!store;
     if (available && home(el) && !dismissed) firstHome(store);
     const focused = el.contains(document.activeElement);
     el.hidden = !available || (home(el) && dismissed);
@@ -54,14 +55,9 @@
       }
       return;
     }
-    if (active !== el) {
-      active = el;
-      const matching = el.querySelector('[data-browser="' + browser + '"]');
-      if (matching) matching.open = true;
-    }
     el.querySelector('[data-install-prompt]').hidden = !pending;
-    el.querySelector('[data-install-close]').hidden = false;
-    if (home(el)) el.querySelector('[data-install-later]').hidden = false;
+    el.querySelector('[data-install-intro]').hidden = !pending;
+    el.querySelector('[data-install-safari]').hidden = !!pending;
   }
 
   function dismiss() {
@@ -69,16 +65,9 @@
     update();
   }
 
-  function help(open) {
-    const panel = offer()?.querySelector('[data-install-help]');
-    if (!panel) return;
-    panel.open = open;
-    panel.querySelector('summary').focus();
-  }
-
   window.addEventListener('beforeinstallprompt', event => {
-    const el = offer();
-    if (!desktop || !eligible() || !el || (home(el) && dismissed)) return;
+    // With nowhere to offer it, leave the browser's own affordance alone.
+    if (!desktop || !eligible() || !(offer() || document.querySelector('[data-install-rail]'))) return;
     event.preventDefault();
     pending = event;
     update();
@@ -92,43 +81,32 @@
   window.addEventListener('pageshow', event => {
     if (event.persisted && introduced) dismissed = true;
     update();
-    const el = offer();
-    if (desktop && el && !el.hidden && !home(el) && location.hash === '#school-install') {
-      if (pending) el.querySelector('[data-install-prompt]').focus();
-      else help(true);
-    }
+    if (location.hash === '#school-install') offer()?.scrollIntoView();
   });
   document.addEventListener('visibilitychange', update);
   wide.addEventListener('change', update);
   standalone.addEventListener('change', update);
   document.addEventListener('htmx:afterSwap', update);
   document.addEventListener('click', async event => {
-    const button = event.target.closest('[data-school-install] button, [data-native-install] button');
-    if (!button) return;
-    if (button.hasAttribute('data-install-later')) return dismiss();
-    if (button.hasAttribute('data-install-close')) return help(false);
-    if (!button.hasAttribute('data-install-prompt') || !pending) return;
+    const control = event.target.closest('[data-install-rail], [data-school-install] button, [data-native-install] button');
+    if (!control) return;
+    if (control.hasAttribute('data-install-later')) return dismiss();
+    if (!pending || !control.matches('[data-install-rail], [data-install-prompt]')) return;
+    event.preventDefault();
     const prompt = pending;
     pending = null;
-    button.disabled = true;
     try {
       const result = await prompt.prompt();
       const choice = result || await prompt.userChoice;
       if (choice?.outcome === 'accepted') {
         installed = true;
         document.documentElement.removeAttribute('data-install-desktop');
-      } else if (choice?.outcome === 'dismissed') {
-        dismiss();
-        if (!offer()?.hidden) help(false);
-      } else help(true);
+      } else dismiss();
     } catch {
-      help(true);
+      /* The browser refused: nothing to claim, the page keeps working. */
     } finally {
-      button.disabled = false;
       update();
-      if (document.activeElement === document.body && offer()?.hidden) {
-        document.getElementById('main')?.focus();
-      }
+      if (document.activeElement === document.body) document.getElementById('main')?.focus();
     }
   });
   update();

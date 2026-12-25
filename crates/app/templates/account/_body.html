@@ -1,0 +1,73 @@
+{# The account page's cards, inside the school shell or alone. `p` is web::account::AccountData. #}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/install.html" as install %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/data-view.html" as dv %}
+{{ nav::page_header(p.title, p.no_actions, p.back_href, p.back_label) }}
+{% if let Some(text) = p.notice %}{{ fb::banner("success", text, "", "", p.close_label) }}{% endif %}
+{% if let Some(text) = p.problem %}{{ fb::banner("error", text) }}{% endif %}
+<div class="account-grid">
+  <div class="account-col">
+    <section class="account-card stack" aria-labelledby="email-h">
+      <h2 class="t-heading" id="email-h">{{ p.email_label }}</h2>
+      <bdi class="ltr t-body" data-testid="account-email">{{ p.email }}</bdi>
+      <p class="t-body" data-testid="sessions-count">{{ p.sessions_count }}</p>
+      {{ fb::dialog_open("sign-out-all", p.sign_out_all_label, "secondary") }}
+      {{ fb::dialog("sign-out-all", p.sign_out_all_title, p.sign_out_all_body, p.sign_out_all_label, p.cancel_label, p.sign_out_all_action, false, "", "", true) }}
+    </section>
+    <section class="account-card stack" aria-labelledby="prefs-h">
+      <h2 class="t-heading" id="prefs-h">{{ p.preferences_title }}</h2>
+      <form method="post" action="{{ p.preferences_action }}" class="stack" novalidate>
+        {% call choices::segmented("language", p.language_legend, p.languages, p.language, true) %}{% endcall %}
+        {% if !p.language_error.is_empty() %}{% call inputs::field_message("language-error", "error", p.language_error) %}{% endcall %}{% endif %}
+        {% call choices::segmented("appearance", p.appearance_legend, p.appearances, p.appearance, true) %}{% endcall %}
+        {% if !p.appearance_error.is_empty() %}{% call inputs::field_message("appearance-error", "error", p.appearance_error) %}{% endcall %}{% endif %}
+        {% call actions::button(p.save_label, "primary", "submit") %}{% endcall %}
+      </form>
+    </section>
+  </div>
+  <div class="account-col">
+    {% if p.install %}{% if let Some(name) = p.install_school %}{{ install::offer(p.tr, name, false, p.stores) }}{% endif %}{% endif %}
+    {% if !p.notification_links.is_empty() %}
+    <section class="account-card stack" aria-labelledby="notification-prefs-h">
+      <h2 class="t-heading" id="notification-prefs-h">{{ p.tr.t("inbox-alert-preferences") }}</h2>
+      <ul class="stack">
+        {% for (href, label) in p.notification_links %}
+        <li><a class="btn" data-variant="secondary" href="{{ href }}">{{ label }}</a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+    {% if p.has_mcp %}
+    <section class="account-card stack" data-testid="mcp-tokens-section" aria-labelledby="mcp-h">
+      <h2 class="t-heading" id="mcp-h">{{ p.mcp_title }}</h2>
+      <p class="t-small">{{ p.mcp_help }}</p>
+      {% if let Some(tok) = p.created_mcp_token %}
+      <div class="banner banner-success stack" role="status" data-testid="mcp-token-created">
+        <p class="t-body-strong">{{ p.mcp_created_notice }}</p>
+        <code class="ltr t-body" data-testid="mcp-token-value">{{ tok }}</code>
+      </div>
+      {% endif %}
+      {% if !p.mcp_director_memberships.is_empty() %}
+      <p><a class="btn" data-variant="secondary" href="#new-token" data-sheet-open aria-haspopup="dialog" data-testid="new-token"><svg class="icon icon-md" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ p.mcp_create_label }}</span></a></p>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+<div data-testid="account-lists">{{ dv::data_view(p.list) }}</div>
+
+{% if !p.mcp_director_memberships.is_empty() %}
+{% call fb::sheet("new-token", p.mcp_create_label, p.close_label, "action", false, "/account") %}
+<form method="post" action="/account/mcp-tokens" class="stack form-body" novalidate>
+  {% call inputs::select("membership_id", p.mcp_school_label, p.mcp_director_memberships, "", "", "", true) %}{% endcall %}
+  {% call inputs::field("label", p.mcp_label_label, "text", "", p.mcp_label_placeholder, "", true) %}{% endcall %}
+  {% call inputs::field("expires_in_days", p.mcp_expiry_label, "number", "90", "", "", true) %}{% endcall %}
+  <div class="sheet-actions">{% call actions::button(p.mcp_create_label, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="/account" data-sheet-close>{{ p.cancel_label }}</a></div>
+</form>
+{% endcall %}
+{% endif %}

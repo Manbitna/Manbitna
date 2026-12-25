@@ -8,7 +8,7 @@
 {% import "components/home.html" as home %}
 {% import "components/feedback.html" as fb %}
 {% import "components/install.html" as install %}
-{% block page_head %}{% if layout.school_install() %}{{ install::script() }}{% endif %}<script nonce="{{ layout.nonce }}" src="/js/toast.js" defer></script>{% endblock %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/toast.js" defer></script>{% endblock %}
 {% block page %}
 {#- The whole home refreshes itself every few minutes while it is visible (FR-047): static/js/ui.js sends
     `mb:refresh` and htmx swaps in the same block of a fresh copy of this page. -#}
