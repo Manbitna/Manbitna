@@ -4210,16 +4210,6 @@ block-size: 1px;
 overflow: hidden;
 clip-path: inset(50%);
 }
-nav.tabs {
-flex-wrap: nowrap;
-overflow: auto hidden;
-min-inline-size: 0;
-max-inline-size: 100%;
-}
-nav.tabs .tab {
-flex: none;
-white-space: nowrap;
-}
 .app-page > *,
 .app-page > * > *,
 .app-page :has(> nav.tabs) {

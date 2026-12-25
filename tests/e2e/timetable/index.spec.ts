@@ -37,7 +37,6 @@ test('013 overview: current, preparing, folded history and labelled default copy
   await withLock(portOf(baseURL), 'timetable', async () => {
     await page.goto(TIMETABLES);
     await expect(page.locator('[data-testid=tt-row][data-state=current]')).toHaveCount(1);
-    await expect(page.getByTestId('week-overview')).toBeVisible();
     await expect(page.getByTestId('tt-history')).not.toHaveAttribute('open');
     await page.locator('.band-actions a').click();
     await expect(page.locator('#prepare-sheet')).toBeVisible();

@@ -8,7 +8,7 @@ const SALMA = '01930000-0000-7000-8000-000000090045';
 for (const [role, email, path] of [
   ['teacher', AMINA, '/s/sidr/teacher/schedule'],
   ['guardian', AMINA, `/s/sidr/guardian/child/${SALMA}/schedule`],
-  ['office', DIRECTOR, '/s/sidr/director/office/timetables'],
+  ['office', DIRECTOR, '/s/sidr/director/office/timetables/versions'],
 ] as const) {
   test(`${role}: semantic seven-day week and phone day links without JavaScript`, async ({ browser, baseURL }, info) => {
     const context = await browser.newContext({ ...info.project.use, baseURL, javaScriptEnabled: false });

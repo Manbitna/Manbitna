@@ -426,6 +426,10 @@ impl Shell {
             .into_iter()
             .map(|(t, selected)| PlaceTab { id: t.id, label: self.tr.t(t.label), href: t.href, selected })
             .collect();
+        // The row is a landmark of its own, so it must not share the side menu's name.
+        if let Some(t) = self.tabs.iter().find(|t| t.selected) {
+            self.tabs_label = t.label.clone();
+        }
         // The counts answer only for the tabs on screen (050): each badge needs its place.
         if let Some(nav) = &mut self.nav
             && !self.tabs.is_empty()

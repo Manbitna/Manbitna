@@ -53,9 +53,8 @@ test('the director: the navigation is there, marks the page, and a click reaches
     const main = (await page.locator('.app-main').boundingBox())!;
     expect(side.x + side.width, 'at the right edge').toBeGreaterThan(page.viewportSize()!.width - 2);
     expect(main.x + main.width, 'the page ends where the navigation starts').toBeLessThanOrEqual(side.x + 1);
-    // The office pages are all in it: the directories and settings behind "المزيد" (027 FR-002).
-    await shown.locator('summary').click();
-    for (const path of ['students', 'office/staff', 'office/groups', 'office/timetables', 'office/calendar', 'admin/people', 'admin/settings']) {
+    // 050: one entry per place; the set-up pages are behind «إدارة المدرسة».
+    for (const path of ['students', 'office/staff', 'office/groups', 'office/timetables', 'admin']) {
       await expect(shown.locator(`a[href="/s/sidr/director/${path}"]`)).toBeVisible();
     }
   } else {
@@ -66,7 +65,7 @@ test('the director: the navigation is there, marks the page, and a click reaches
   if (phone(info)) {
     // 033: the school messages are a segment of الرسائل on the phone.
     await shown.getByRole('link', { name: 'الرسائل' }).click();
-    await page.locator('.message-tabs a[href="/s/sidr/director/inbox"]').click();
+    await page.locator('nav.tabs a[href="/s/sidr/director/inbox"]').click();
   } else {
     await shown.locator('a[href="/s/sidr/director/inbox"]').click();
   }
@@ -87,10 +86,10 @@ for (const [name, javaScriptEnabled] of [['with', true], ['without', false]] as 
     const page = await context.newPage();
     await page.goto('/s/sidr/director/');
     await page.locator('.bottom-bar a', { hasText: 'المدرسة' }).click();
-    await page.locator('.school-section summary', { hasText: 'الإدارة' }).click();
-    await expect(page.locator('.school-section a[href="/s/sidr/director/admin/settings"]')).toBeVisible();
+    await page.locator('.school-hub a[href="/s/sidr/director/admin"]').click();
+    await expect(page.locator('.admin-groups a[href="/s/sidr/director/admin/settings"]')).toBeVisible();
     if (javaScriptEnabled) await noAxeViolations(page);
-    await page.locator('.school-section a[href="/s/sidr/director/admin/settings"]').click();
+    await page.locator('.admin-groups a[href="/s/sidr/director/admin/settings"]').click();
     await expect(page).toHaveURL(/\/s\/sidr\/director\/admin\/settings$/);
     // The page was opened from the School page, so that tab is the current one.
     await expect(page.locator('.bottom-bar [aria-current="page"]')).toContainText('المدرسة');
@@ -112,7 +111,8 @@ test('the phone bar never covers the last row of a long list, and the page still
   expect(footer.y + footer.height, 'the footer ends above the bar').toBeLessThanOrEqual(bar.y + 0.5);
   // The page keeps its own header.
   await expect(page.locator('.page-header h1')).toBeVisible();
-  await expect(page.locator('.school-header')).toBeVisible();
+  // Only a home carries the school header on a phone (050 FR-028).
+  await expect(page.locator('.school-header')).toBeHidden();
   await context.close();
 });
 
@@ -123,26 +123,19 @@ test('the teacher: only their own pages, current page marked, a click reaches th
   await expect(shown).toBeVisible();
   await expect(hidden).toBeHidden();
 
-  // Home, inbox, my week, my groups, my notes (040 FR-024), my details (012 FR-015 order), then conversations (031)
-  // and suggestions (030): nothing of the office. The phone bar is the apps' bar (033 FR-021).
+  // 050: home and the role's places, nothing of the office; the phone bar adds the scanner.
   const hrefs = await shown.locator('a[href^="/s/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  const all = ['/s/sidr/teacher/', '/s/sidr/teacher/inbox', '/s/sidr/teacher/schedule', '/s/sidr/teacher/groups', '/s/sidr/teacher/behaviour-notes', '/s/sidr/teacher/me', '/s/sidr/teacher/conversations', '/s/sidr/teacher/suggestions'];
-  const tabs = ['/s/sidr/teacher/', '/s/sidr/teacher/registers', '/s/sidr/teacher/office/scan', '/s/sidr/teacher/conversations', '/s/sidr/teacher/school'];
+  const all = ['/s/sidr/teacher/', '/s/sidr/teacher/schedule', '/s/sidr/teacher/groups', '/s/sidr/teacher/inbox'];
+  const tabs = ['/s/sidr/teacher/', '/s/sidr/teacher/schedule', '/s/sidr/teacher/office/scan', '/s/sidr/teacher/groups', '/s/sidr/teacher/conversations'];
   // الرسائل opens the announcements until the school opts in to chat (033 FR-015), which another spec does.
   const seen = phone(info) ? hrefs.map((h) => h!.replace(/\/inbox$/, '/conversations')) : hrefs;
   expect(seen).toEqual(phone(info) ? tabs : all);
   await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/teacher/');
 
-  if (phone(info)) {
-    await shown.getByRole('link', { name: 'المدرسة' }).click();
-    await page.locator('.school-section summary', { hasText: 'المجتمع المدرسي' }).click();
-    await page.locator('.school-section a[href="/s/sidr/teacher/groups"]').click();
-  } else {
-    await shown.getByRole('link', { name: 'مجموعاتي' }).click();
-  }
+  await shown.getByRole('link', { name: 'مجموعاتي' }).click();
   await expect(page).toHaveURL(/\/s\/sidr\/teacher\/groups$/);
   await expect(shown.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', phone(info) ? '/s/sidr/teacher/school' : '/s/sidr/teacher/groups');
+  await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/teacher/groups');
 
   await noAxeViolations(page);
   await context.close();

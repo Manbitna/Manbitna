@@ -7,7 +7,7 @@
 import { rowAction } from '../rows';
 import { expect, type Page } from '@playwright/test';
 
-export const TIMETABLES = '/s/sidr/director/office/timetables';
+export const TIMETABLES = '/s/sidr/director/office/timetables/versions';
 // The fixtures' ids (tools/seed): groups, staff and rooms of Sidr.
 export const FIRST_A = '01930000-0000-7000-8000-0000000c0011';
 export const THIRD_A = '01930000-0000-7000-8000-0000000c0013';
@@ -35,7 +35,7 @@ export async function createSpecial(page: Page, label: string, fromDays: number,
   await expect(page.locator('.banner')).toContainText('أُنشئت المسودة');
   const id = /\/office\/timetables\/([0-9a-f-]{36})/.exec(page.url())?.[1];
   expect(id, 'the editor opens after creating the draft').toBeTruthy();
-  return `${TIMETABLES}/${id}`;
+  return `/s/sidr/director/office/timetables/${id}`;
 }
 
 export type SlotInput = { group: string; day: string; start: string; end: string; teacher?: string; room?: string };

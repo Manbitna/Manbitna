@@ -271,7 +271,7 @@ function overlaps(a: { left: number; right: number; top: number; bottom: number 
   return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
-test('V7: a 60-character school name beside a logo stays legible in the header and on the invitation', async ({ page, baseURL }) => {
+test('V7: a 60-character school name beside a logo stays legible in the header and on the invitation', async ({ page, baseURL }, info) => {
   const port = await asDirector(page, baseURL, 'nour');
   await withLock(port, 'nour-settings', async () => {
     try {
@@ -287,7 +287,8 @@ test('V7: a 60-character school name beside a logo stays legible in the header a
       await expect(page.locator('.banner')).toContainText('تم حفظ الشعار');
       await expect(page.getByTestId('logo-preview')).toBeVisible();
 
-      for (const url of [NOUR, '/s/nour/director/']) {
+      // On a phone only a home carries the school header (050 FR-028).
+      for (const url of info.project.name === 'phone' ? ['/s/nour/director/'] : [NOUR, '/s/nour/director/']) {
         await page.goto(url);
         const header = page.locator('.school-header');
         const logo = header.locator('img.mark-logo');

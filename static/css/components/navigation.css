@@ -546,7 +546,7 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   }
 }
 
-/* ---- Phones look like the apps (050 FR-031) ---- */
+/* ---- Phones look like the apps (050 FR-028) ---- */
 @media (max-width: 599px) {
   /* Only a home carries the school and the green band; every other page opens on a plain title bar. */
   .app-shell:not(:has(.home-band, .fam-band)) .app-rail > .school-header {
@@ -602,19 +602,7 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
     clip-path: inset(50%);
   }
 
-  nav.tabs {
-    flex-wrap: nowrap;
-    overflow: auto hidden;
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
-
-  nav.tabs .tab {
-    flex: none;
-    white-space: nowrap;
-  }
-
-  /* The tabs scroll inside the page; they never widen it. */
+  /* The tabs never widen the page. */
   .app-page > *,
   .app-page > * > *,
   .app-page :has(> nav.tabs) {
