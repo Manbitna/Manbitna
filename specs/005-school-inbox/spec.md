@@ -357,6 +357,8 @@ page but not from الرسائل.
   Email is off by default. It requires the recipient's opt-in and verified sign-in address.
   Each email contains the school name, a generic prompt and a link requiring sign-in, with no
   notice text or personal details. Consent and access are checked again at dispatch.
+  *Amended 2026-12-25:* it may also carry the store sentence of
+  [023](../023-install-school-app/spec.md) FR-015.
 - **FR-027**: Every push or email the demo would send MUST appear in that visitor's own demo
   mailbox under its channel. Demo builds MUST use mailbox-backed implementations for both
   channels and MUST send neither externally (feature 010 FR-012).

@@ -92,6 +92,9 @@ Check the first phone home, dismissal, repeat visits and Account on both platfor
    Account, **then** the matching store appears as coming soon without a clickable URL.
 3. **Given** a dismissed offer, **when** the member opens Account, **then** the
    matching store remains accessible without another invitation.
+4. **Given** a published listing, **when** a member receives an inbox notification email,
+   **then** one plain sentence by the existing link names the published app or apps.
+5. **Given** no published listing, **when** that email is sent, **then** it is unchanged.
 
 ### Edge Cases
 
@@ -160,6 +163,13 @@ Check the first phone home, dismissal, repeat visits and Account on both platfor
   Arabic, French and English for the corresponding phone. Keep preview status visible
   outside the artwork, and keep the preview inactive until publication. Give each
   control an accessible name and avoid third-party requests for the artwork.
+- **FR-015** *(Added 2026-12-25.)* Inbox notification emails MUST carry one short sentence
+  naming the published app or apps, in the email's language, in HTML below the link and in plain text just before it,
+  so the link stays last. These
+  emails mostly reach people with no active push destination, and existing members get no
+  second invitation. The sentence has no link, badge or second action, and is the same for
+  every recipient: it MUST NOT depend on their device or on whether they have the app. Omit
+  it when no listing is published, in demo builds and in sign-in code emails.
 
 ### Key Entities
 

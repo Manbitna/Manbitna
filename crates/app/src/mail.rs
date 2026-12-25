@@ -396,9 +396,9 @@ pub fn render_invitation(
     let button = tr.t("invitation-accept");
     let install_hint = (content.school_install && !cfg!(feature = "demo")).then(|| {
         let mut hint = tr.t("email-invitation-install");
-        if let Some(key) = crate::layout::PUBLISHED_STORES.invitation_message() {
+        if let Some(stores) = store_sentence(crate::layout::PUBLISHED_STORES, tr) {
             hint.push(' ');
-            hint.push_str(&tr.t(key));
+            hint.push_str(&stores);
         }
         hint
     });
@@ -495,6 +495,11 @@ pub fn render_sign_in_code(
     })
 }
 
+/// 023 FR-013, FR-015: names the published apps in plain text. Never in a demo build.
+fn store_sentence(stores: crate::layout::StoreListings, tr: Translator) -> Option<String> {
+    stores.invitation_message().filter(|_| !cfg!(feature = "demo")).map(|key| tr.t(key))
+}
+
 #[derive(Template)]
 #[template(path = "email/inbox.html")]
 struct InboxMail<'a> {
@@ -502,6 +507,7 @@ struct InboxMail<'a> {
     prompt: &'a str,
     url: &'a str,
     open: String,
+    store_sentence: Option<String>,
 }
 
 pub(crate) fn render_inbox_alert(
@@ -513,17 +519,23 @@ pub(crate) fn render_inbox_alert(
     url: &str,
     idempotency_key: String,
 ) -> askama::Result<Email> {
+    let store_sentence = store_sentence(crate::layout::PUBLISHED_STORES, tr);
     let html = InboxMail {
         frame: EmailFrame::new(tr, subject, Some(school), url)?,
         prompt,
         url,
         open: tr.t("inbox-alert-open"),
+        store_sentence: store_sentence.clone(),
     }.render()?;
+    // The notice link stays last, so the store sentence goes before it.
+    let mut text = vec![subject.to_owned(), prompt.to_owned(), tr.t("provider-endorsement")];
+    text.extend(store_sentence);
+    text.push(url.to_owned());
     Ok(Email {
         to: to.to_owned(),
         subject: subject.to_owned(),
         html,
-        text: format!("{subject}\n{prompt}\n{}\n{url}", tr.t("provider-endorsement")),
+        text: text.join("\n"),
         idempotency_key: Some(idempotency_key),
     })
 }
@@ -751,6 +763,26 @@ mod tests {
         assert_eq!(email.idempotency_key.as_deref(), Some("k"));
         assert!(!email.html.contains("<script") && !email.html.contains("<svg"));
         assert!(!email.html.contains("stylesheet"), "inline styles only");
+    }
+
+    #[test]
+    fn inbox_alert_names_published_stores_without_a_second_link() {
+        let school = school();
+        for lang in i18n::Lang::ALL {
+            let tr = Translator::new(lang, arabic::DigitSystem::Latn);
+            for google_play in [false, true] {
+                let stores = crate::layout::StoreListings { google_play, apple_id: None };
+                let named = store_sentence(stores, tr).is_some_and(|s| s.contains("Google Play"));
+                assert_eq!(named, google_play && !cfg!(feature = "demo"));
+            }
+            let url = "https://manbitna.com/n/1";
+            let email = render_inbox_alert("a@example.test", &school, "s", "p", tr, url, "k".into()).unwrap();
+            let expected = store_sentence(crate::layout::PUBLISHED_STORES, tr);
+            assert_eq!(email.html.matches("Google Play").count(), usize::from(expected.is_some()));
+            assert!(expected.as_ref().is_none_or(|s| email.text.contains(s.as_str())));
+            assert!(email.text.ends_with(url));
+            assert_eq!(email.html.matches("href=").count(), 1);
+        }
     }
 
     #[test]
