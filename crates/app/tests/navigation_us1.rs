@@ -300,7 +300,7 @@ async fn the_items_of_each_role_and_the_current_page() {
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let home = site.get("/s/sidr/director/", &director).await;
     let side = nav_html(&home.body, "side-nav");
-    for page in ["office/today", "students", "office/staff", "office/groups", "office/timetables", "office/calendar", "admin/people", "admin/settings"] {
+    for page in ["notifications", "office/today", "office/timetables", "students", "office/groups", "office/staff", "admin/employees", "inbox", "admin"] {
         assert!(side.contains(&format!(r#"href="/s/sidr/director/{page}""#)), "director: {page} in {side}");
     }
     assert!(side.contains(r#"aria-current="page""#) && side.contains(r#"href="/s/sidr/director/" aria-current="page""#), "the home is the current page of the home");
@@ -314,13 +314,13 @@ async fn the_items_of_each_role_and_the_current_page() {
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let home = site.get("/s/sidr/teacher/", &teacher).await;
     let teacher_side = ids_of(&home.body);
-    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/behaviour-notes", "/s/sidr/teacher/conversations", "/s/sidr/teacher/groups", "/s/sidr/teacher/inbox", "/s/sidr/teacher/me", "/s/sidr/teacher/schedule", "/s/sidr/teacher/suggestions"]);
+    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/inbox", "/s/sidr/teacher/schedule"]);
 
     // A guardian: home, inbox, conversations and the children's timetable (019 US4, 031 FR-004); the children themselves are a switcher,
     // never entries (012 FR-017).
     let fatima = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
     let home = site.get("/s/sidr/guardian/", &fatima).await;
-    assert_eq!(ids_of(&home.body), ["/s/sidr/guardian/", "/s/sidr/guardian/conversations", "/s/sidr/guardian/inbox", "/s/sidr/guardian/schedule"]);
+    assert_eq!(ids_of(&home.body), ["/s/sidr/guardian/", "/s/sidr/guardian/attendance", "/s/sidr/guardian/inbox", "/s/sidr/guardian/schedule"]);
     assert!(!nav_html(&home.body, "side-nav").contains("/child/") && !nav_html(&home.body, "bottom-bar").contains("/child/"));
 }
 

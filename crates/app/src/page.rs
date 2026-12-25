@@ -184,6 +184,15 @@ pub fn role_title(tr: Translator, role: Role, form_of_address: Option<&str>) -> 
     tr.t_args(&format!("{}-gendered", role.message_key()), &Args::new().gender(gender))
 }
 
+/// One tab of the page's entry.
+#[derive(Clone, Debug)]
+pub struct PlaceTab {
+    pub id: &'static str,
+    pub label: String,
+    pub href: String,
+    pub selected: bool,
+}
+
 /// The header of a signed-in page: the school, the active role and the person (FR-013), and the
 /// context switcher the header opens.
 #[derive(Clone, Debug)]
@@ -227,7 +236,9 @@ pub struct Shell {
     slug: String,
     suggestions: bool,
     /// The tab row of the page (049 FR-014): empty without a second tab. `layouts/_place_tabs.html` prints it.
-    pub tabs: Vec<crate::ui::Tab>,
+    pub tabs: Vec<PlaceTab>,
+    /// The note about the new menu (049 FR-022), on the home only.
+    pub menu_note: bool,
     /// The accessible name of that row.
     pub tabs_label: String,
     /// Where the back arrow of a page under «إدارة المدرسة» leads (049); empty on every other page.
@@ -298,7 +309,7 @@ impl Shell {
         let chat = actor.group_chat || (actor.role.is_office() && actor.has_permission(domain::Permission::ManageRoles));
         let bar = nav::phone_bar(&member(actor), &actor.school.slug, &entries, crate::web::office::scan::entrance_capable(actor), chat);
         Shell {
-            nav: nav::view(&entries, &bar, tr),
+            nav: nav::view(&places::menu(&member(actor), &actor.school.slug, places::Facts::default(), "", None), &bar, tr),
             entries,
             bar,
             chat,
@@ -306,6 +317,7 @@ impl Shell {
             member: member(actor),
             slug: actor.school.slug.clone(),
             tabs: Vec::new(),
+            menu_note: false,
             tabs_label: tr.t("nav-label"),
             row_back: String::new(),
             back_label: tr.t("action-back"),
@@ -335,6 +347,16 @@ impl Shell {
                 close_label: tr.t("action-close"),
                 current_label: tr.t("context-current"),
                 memberships: rows,
+                me_label: match actor.role {
+                    Role::Teacher => tr.t("staff-me-title"),
+                    Role::Student => tr.t("family-profile-title"),
+                    _ => String::new(),
+                },
+                me_href: match actor.role {
+                    Role::Teacher => school_path(&actor.school.slug, "/teacher/me"),
+                    Role::Student => school_path(&actor.school.slug, "/student/profile"),
+                    _ => String::new(),
+                },
                 account_label: tr.t("nav-account"),
                 account_href: "/account".to_string(),
                 signout_label: tr.t("action-sign-out"),
@@ -362,7 +384,7 @@ impl Shell {
     pub fn with_notification_badge(mut self, count: i64) -> Self {
         if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == "notification-center") {
             entry.badge = u32::try_from(count).unwrap_or(u32::MAX);
-            self.nav = nav::view(&self.entries, &self.bar, self.tr);
+            self.rebuild(None);
         }
         self
     }
@@ -409,7 +431,7 @@ impl Shell {
         } else {
             String::new()
         };
-        self.nav = nav::view(&self.entries, &self.bar, self.tr);
+        self.menu_note = self.path == root.trim_end_matches('/');
         self.with_tabs(None)
     }
 
@@ -419,12 +441,29 @@ impl Shell {
         self.with_tabs(Some(tab))
     }
 
+    fn facts(&self) -> places::Facts {
+        places::Facts { chat: self.chat, suggestions: self.suggestions }
+    }
+
+    fn rebuild(&mut self, within: Option<&str>) {
+        let menu = places::menu(&self.member, &self.slug, self.facts(), &self.path, within);
+        self.nav = nav::view(&menu, &self.bar, self.tr);
+    }
+
     fn with_tabs(mut self, within: Option<&str>) -> Shell {
-        let facts = places::Facts { chat: self.chat, suggestions: self.suggestions };
+        self.rebuild(within);
+        let facts = self.facts();
         self.tabs = places::tabs(&self.member, &self.slug, facts, &self.path, within)
             .into_iter()
-            .map(|(t, selected)| crate::ui::Tab { label: self.tr.t(t.label), href: t.href, selected, badge: String::new() })
+            .map(|(t, selected)| PlaceTab { id: t.id, label: self.tr.t(t.label), href: t.href, selected })
             .collect();
+        // The counts answer only for the tabs on screen (049): each badge needs its place.
+        if let Some(nav) = &mut self.nav
+            && !self.tabs.is_empty()
+        {
+            let ids: Vec<&str> = self.tabs.iter().map(|t| t.id).collect();
+            nav.counts_src = format!("{}?tabs={}", nav.counts_src, ids.join(","));
+        }
         self
     }
 

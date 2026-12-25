@@ -136,7 +136,6 @@ const DEFS: &[Def] = &[
     Def { id: "employees", label: "employees-directory-title", icon: "users", path: "admin/employees", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Admin) },
     Def { id: "inventory", label: "inventory-title", icon: "layout-grid", path: "office/inventory", also: &[], action: Action::ManageInventory, hide_from: &[], section: Some(Admin) },
     Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
-    Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[], section: Some(Admin) },
     Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
     // 049: «إدارة المدرسة», until the new menu replaces the entries above. Both office roles open the inventory,
     // so both have a row.
@@ -307,7 +306,7 @@ const SCHOOL: &[(&str, &[Row])] = &[
         Nav("sessions"),
         Page("progress-settings", "progress-settings", "settings", "office/progress-settings", Action::ManageProgressSettings, OFFICE),
     ]),
-    ("nav-section-finance", &[Nav("tuition"), Nav("pay")]),
+    ("nav-section-finance", &[Nav("tuition")]),
     ("nav-section-admin", &[
         Nav("people"),
         Nav("employees"),
@@ -352,17 +351,13 @@ pub fn school_sections(member: &Member, slug: &str, list: &[Entry], scan: bool) 
     out
 }
 
-/// A run of the side navigation under one heading (empty for the unsectioned entries).
+/// A run of the side navigation.
 #[derive(Clone, Debug, Default)]
 pub struct NavGroup {
     pub label: String,
     pub items: Vec<NavItem>,
-    /// The office rail folds its directories and settings behind "المزيد" so it fits a 900 px window
-    /// (027 FR-002): set on the first and the last folded group.
-    pub fold_start: bool,
-    pub fold_end: bool,
-    /// On the first folded group: a folded entry is the current page, so the fold is open.
-    pub fold_open: bool,
+    /// The run sits at the foot, above the person (049 FR-001).
+    pub foot: bool,
 }
 
 /// The School page's shortcuts (033 FR-008), the same as the apps' `favourites`: up to three, and
@@ -380,10 +375,10 @@ pub fn favourite_ids(role: Role) -> &'static [&'static str] {
 pub struct NavView {
     /// Accessible name of both navigations.
     pub label: String,
-    /// The word on the rail's fold.
-    pub more_label: String,
-    /// The side navigation: every entry, grouped by section in order (FR-015).
+    /// The side navigation: the menu of 049 ([`crate::places::menu`]), and «إدارة المدرسة» at its foot.
     pub side: Vec<NavGroup>,
+    /// Where the menu asks for its counts.
+    pub counts_src: String,
     /// The phone bar ([`phone_bar`]).
     pub bar: Vec<NavItem>,
     /// Account (the side navigation's foot).
@@ -396,6 +391,7 @@ pub fn view_item(e: &Entry, tr: Translator) -> NavItem {
         href: e.href.clone(),
         icon: e.icon.to_string(),
         badge: if e.badge > 0 { crate::ui::badge_text(e.badge) } else { String::new() },
+        slot: String::new(),
         badge_label: if e.badge > 0 {
             format!("{}، {} {}", tr.t(e.label), crate::ui::badge_text(e.badge), tr.t("behaviour-feed-summary-unread"))
         } else {
@@ -412,36 +408,30 @@ pub fn view_item(e: &Entry, tr: Translator) -> NavItem {
 
 /// The words and the three lists of `list`. A person with only a home has nothing to navigate, so
 /// there is no navigation (`None`).
-pub fn view(list: &[Entry], bar: &[Entry], tr: Translator) -> Option<NavView> {
-    if list.len() < 2 {
+pub fn view(menu: &[crate::places::Entry], bar: &[Entry], tr: Translator) -> Option<NavView> {
+    if menu.len() < 2 {
         return None;
     }
-    let flat: Vec<NavItem> = list.iter().map(|e| view_item(e, tr)).collect();
-    // DEFS lists sections contiguously, so consecutive entries of one section form its group.
-    let mut side: Vec<NavGroup> = Vec::new();
-    let mut last: Option<Option<Section>> = None;
-    for (e, item) in list.iter().zip(&flat) {
-        if last != Some(e.section) {
-            side.push(NavGroup { label: e.section.filter(|s| *s != More).map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new(), ..NavGroup::default() });
-            last = Some(e.section);
-        }
-        side.last_mut().expect("pushed above").items.push(item.clone());
-    }
-    if list.iter().any(|e| e.section == Some(Section::Office)) {
-        let folded = |e: &&Entry| matches!(e.section, Some(More | Community | Admin));
-        let count = list.iter().filter(folded).filter_map(|e| e.section.map(|s| s.label_key())).collect::<std::collections::HashSet<_>>().len();
-        if count > 0 {
-            let first = side.len() - count;
-            side[first].fold_start = true;
-            side[first].fold_open = list.iter().filter(folded).any(|e| e.current);
-            side.last_mut().expect("counted above").fold_end = true;
-        }
-    }
+    let item = |e: &crate::places::Entry| NavItem {
+        label: tr.t(e.label),
+        href: e.href.clone(),
+        icon: e.icon.to_string(),
+        current: e.current,
+        // The count arrives after the page (049 FR-016).
+        slot: if e.id == "home" || e.id == "admin" { String::new() } else { e.id.to_string() },
+        ..NavItem::default()
+    };
+    let side = [false, true]
+        .into_iter()
+        .map(|foot| NavGroup { label: String::new(), items: menu.iter().filter(|e| e.foot == foot).map(item).collect(), foot })
+        .filter(|g| !g.items.is_empty())
+        .collect();
+    let counts_src = menu.first().map(|home| format!("{}menu/counts", home.href)).unwrap_or_default();
     let bar = bar.iter().map(|e| view_item(e, tr)).collect();
     Some(NavView {
         label: tr.t("nav-label"),
-        more_label: tr.t("nav-more"),
         side,
+        counts_src,
         bar,
         foot: vec![NavItem {
             label: tr.t("nav-account"),
@@ -496,8 +486,8 @@ mod tests {
         assert!(!ids(Role::Administrator, &[Permission::Tuition]).contains(&"people".to_string()));
         // Money areas need their grant, for the office and for finance.
         assert!(ids(Role::Director, &[Permission::Tuition]).contains(&"tuition".to_string()));
-        assert!(!ids(Role::Director, &[Permission::Tuition]).contains(&"pay".to_string()));
-        assert!(ids(Role::Administrator, &[Permission::SalaryVisibility]).contains(&"pay".to_string()));
+        // 049 FR-010: teacher pay has no page yet, so no entry.
+        assert!(!ids(Role::Administrator, &[Permission::SalaryVisibility]).contains(&"pay".to_string()));
     }
 
     #[test]
@@ -538,7 +528,7 @@ mod tests {
     fn a_finance_officer_sees_what_their_grants_open() {
         assert_eq!(ids(Role::FinanceOfficer, &[]), ["home", "inbox", "conversations", "suggestions"]);
         assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "inbox", "students", "conversations", "suggestions", "tuition"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["home", "inbox", "conversations", "suggestions", "pay"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["home", "inbox", "conversations", "suggestions"]);
     }
 
     #[test]
@@ -683,27 +673,6 @@ mod tests {
         assert_eq!(at("/s/sidr/director/school").as_deref(), Some("school"));
         assert_eq!(at("/s/sidr/director/office/timetables").as_deref(), Some("timetable"));
         assert_eq!(at("/s/sidr/director/").as_deref(), Some("home"));
-    }
-
-    #[test]
-    fn the_side_navigation_groups_the_directors_entries_in_three_sections() {
-        // 027 FR-001: the office, the daily follow-up, planning, communication, then the school community and administration.
-        let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
-        let list = items(&member(Role::Director, &[Permission::ManageRoles, Permission::Tuition]), "sidr");
-        let v = view(&list, &[], tr).unwrap();
-        let groups: Vec<(String, usize)> = v.side.iter().map(|g| (g.label.clone(), g.items.len())).collect();
-        assert_eq!(
-            groups,
-            [
-                (tr.t("nav-section-office"), 1),
-                (tr.t("nav-section-daily"), 2),
-                (tr.t("nav-section-planning"), 4),
-                (tr.t("nav-section-comms"), 6),
-                (String::new(), 1),
-                (tr.t("nav-section-community"), 3),
-                (tr.t("nav-section-admin"), 5),
-            ]
-        );
     }
 
     #[test]

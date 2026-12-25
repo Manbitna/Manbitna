@@ -5,6 +5,7 @@
 {% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/register.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% include "layouts/_place_tabs.html" %}
 
 <div data-mb-registers-list="{{ offline }}" data-testid="my-registers-list">{{ dv::data_view(list) }}</div>
 {% endblock %}

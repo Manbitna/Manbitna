@@ -276,7 +276,7 @@ async fn the_grants_page_is_for_those_who_manage_roles_and_grants_open_only_thei
     assert_eq!(granted.header("location"), "/s/sidr/director/admin/grants?notice=grant-created");
     let tuition = site.get(&format!("{YUSUF_AREA}/tuition"), &yusuf).await;
     assert_eq!(tuition.status, StatusCode::OK);
-    assert!(tuition.body.contains("Frais de scolarité"), "Yusuf reads French");
+    assert!(tuition.body.contains("Finances"), "Yusuf reads French");
     let forbidden = site.get(&format!("{YUSUF_AREA}/pay"), &yusuf).await;
     assert_eq!(forbidden.status, StatusCode::FORBIDDEN);
     assert!(!forbidden.body.contains("Paie des enseignants"), "a refused page shows nothing of the area");

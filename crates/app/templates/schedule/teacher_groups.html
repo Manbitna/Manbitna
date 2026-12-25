@@ -7,6 +7,7 @@
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
+{% include "layouts/_place_tabs.html" %}
 <section data-testid="teacher-groups">
   {{ dv::data_view(list) }}
 </section>

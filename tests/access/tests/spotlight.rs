@@ -613,3 +613,21 @@ async fn acting_as_another_persons_role_is_not_found() {
     let answer = spotlight(&site, Who::Amina, &format!("as={own}&task=child-progress")).await;
     assert!(!rows(&answer).is_empty() && rows(&answer).iter().all(|r| r["membershipId"] == own.to_string()), "{answer}");
 }
+
+/// 049 FR-023: the new pages answer to their old names, and an installed app keeps the ids it knows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn old_names_find_the_new_pages() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let pages = |answer: &Value| -> BTreeSet<String> {
+        answer["rows"].as_array().expect("rows").iter().filter_map(|r| r["target"]["query"]["page"].as_str().map(str::to_string)).collect()
+    };
+    for (name, id) in [("البحث في الحصص", "today"), ("جدول المجموعة", "groups"), ("التقويم والبنية", "rooms"), ("الأشخاص", "people")] {
+        let found = pages(&spotlight(&site, Who::Director, &format!("places=1&all=true&q={}", encode(name))).await);
+        assert!(found.contains(id), "{name} offers {id}: {found:?}");
+    }
+    // Without `places=1` nothing new is offered.
+    let old = pages(&spotlight(&site, Who::Director, "all=true&q=%D8%A7").await);
+    for new in ["closures", "rooms", "years", "programmes", "presence", "tuition-reconciliation", "admin"] {
+        assert!(!old.contains(new), "{new} for an installed app: {old:?}");
+    }
+}

@@ -515,6 +515,35 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   align-items: start;
 }
 
+.side-items[data-foot] {
+  margin-block-start: auto;
+  padding-block-start: var(--mb-space-2);
+  border-block-start: var(--mb-hair) solid var(--mb-line-strong);
+}
+
+.counts-ask {
+  display: block;
+  block-size: 1px;
+}
+
+.menu-note {
+  justify-content: space-between;
+}
+
+@media (max-width: 599px) {
+  .menu-note,
+  .center-home-entry ~ .menu-note {
+    display: none;
+  }
+}
+
+/* The menu carries notifications from 600 px (049): the home's own button is the phone's. */
+@media (min-width: 600px) {
+  .center-home-entry {
+    display: none;
+  }
+}
+
 /* The tab row of an entry (049); the Messages one is the phone's own row until the phones change. */
 @media (max-width: 599px) {
   .place-tabs[data-messages] {

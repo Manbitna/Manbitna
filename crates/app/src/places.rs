@@ -168,6 +168,48 @@ pub fn rows(member: &Member) -> impl Iterator<Item = &'static Row> + '_ {
     ROWS.iter().filter(|r| OFFICE.contains(&member.role) && allowed(member, r.tab.action))
 }
 
+/// One entry of the menu.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub icon: &'static str,
+    pub href: String,
+    pub current: bool,
+    /// «إدارة المدرسة», at the foot of the menu.
+    pub foot: bool,
+}
+
+/// The menu of `member` on the page at `path` (FR-001 to FR-004): the home, the entries with a tab they may
+/// open, each on its first, and «إدارة المدرسة» when a row is theirs. `within` as for [`tabs`].
+pub fn menu(member: &Member, slug: &str, facts: Facts, path: &str, within: Option<&str>) -> Vec<Entry> {
+    let root = home_path(slug, member.role);
+    let on_home = !path.is_empty() && path.trim_end_matches('/') == root.trim_end_matches('/');
+    let row = within.is_none() && is_row(member.role, &root, path);
+    let here = find(member.role, &root, path, within).map(|(place, _)| place.id);
+    let entry = |id, label, icon, href, current| Entry { id, label, icon, href, current, foot: false };
+    let mut out = vec![entry("home", "nav-home", "house", root.clone(), on_home)];
+    out.extend(PLACES.iter().filter(|p| p.roles.contains(&member.role)).filter_map(|p| {
+        let first = p.tabs.iter().find(|t| shown(t, member, facts, None))?;
+        Some(entry(p.id, p.label, p.icon, format!("{root}{}", first.path), !row && here == Some(p.id)))
+    }));
+    if rows(member).next().is_some() {
+        out.push(Entry { foot: true, ..entry("admin", "nav-administration", "settings", format!("{root}admin"), row || path.trim_end_matches('/') == format!("{root}admin")) });
+    }
+    out
+}
+
+/// Every page of a tab or a row the person may open, once: `(id, label, icon, address)`, for the search.
+pub fn openable(member: &Member, slug: &str, facts: Facts) -> Vec<(&'static str, &'static str, &'static str, String)> {
+    let root = home_path(slug, member.role);
+    let mut out: Vec<(&'static str, &'static str, &'static str, String)> = Vec::new();
+    let tabs = PLACES.iter().filter(|p| p.roles.contains(&member.role)).flat_map(|p| p.tabs.iter().filter(|t| shown(t, member, facts, None)).map(|t| (t, p.icon)));
+    for (t, icon) in tabs.chain(rows(member).map(|r| (&r.tab, r.icon))) {
+        out.push((t.id, t.label, icon, format!("{root}{}", t.path)));
+    }
+    out
+}
+
 /// One tab a person may open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Open {
@@ -353,6 +395,43 @@ mod tests {
         }
         assert!(is_row(Role::Director, "/s/sidr/director/", "/s/sidr/director/office/inventory/9"));
         assert!(!is_row(Role::Director, "/s/sidr/director/", "/s/sidr/director/office/today"));
+    }
+
+    #[test]
+    fn every_id_has_its_words() {
+        // The search reads `spotlight-alias-page-{id}` for each page; a missing one would show its key.
+        for lang in [i18n::Lang::Ar, i18n::Lang::Fr, i18n::Lang::En] {
+            let tr = i18n::Translator::new(lang, arabic::DigitSystem::Latn);
+            for t in PLACES.iter().flat_map(|p| p.tabs).chain(ROWS.iter().map(|r| &r.tab)) {
+                let key = format!("spotlight-alias-page-{}", t.id);
+                assert_ne!(tr.t(&key), key, "{lang:?} {key}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_menu_of_each_role() {
+        // 049 FR-001, FR-002, FR-004, FR-010.
+        let ids = |role: Role, grants: &[Permission]| menu(&member(role, grants), "sidr", ALL, "", None).into_iter().map(|e| e.id).collect::<Vec<_>>();
+        assert_eq!(
+            ids(Role::Director, &Permission::ALL),
+            ["home", "notification-center", "today", "week", "students", "groups", "staff", "employees", "messages", "tuition", "admin"]
+        );
+        assert!(!ids(Role::Administrator, &[]).contains(&"tuition"), "no fee entry without the grant");
+        assert_eq!(ids(Role::Teacher, &Permission::ALL), ["home", "week", "groups", "messages"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "tuition", "students", "messages"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[]), ["home", "messages"]);
+        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "attendance", "week", "messages"]);
+        assert_eq!(ids(Role::Student, &Permission::ALL), ["home", "attendance", "week", "messages"]);
+        let current = |role: Role, path: &str, within: Option<&str>| -> Vec<&'static str> {
+            menu(&member(role, &Permission::ALL), "sidr", ALL, &format!("/s/sidr/{}/{path}", role.as_str()), within).into_iter().filter(|e| e.current).map(|e| e.id).collect()
+        };
+        assert_eq!(current(Role::Director, "", None), ["home"]);
+        assert_eq!(current(Role::Director, "students/7", None), ["students"]);
+        assert_eq!(current(Role::Director, "admin", None), ["admin"]);
+        assert_eq!(current(Role::Director, "office/calendar", None), ["admin"]);
+        assert_eq!(current(Role::Director, "office/calendar", Some("closures")), ["week"]);
+        assert_eq!(current(Role::Teacher, "registers", None), ["week"]);
     }
 
     #[test]

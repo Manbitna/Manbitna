@@ -77,6 +77,11 @@ pub struct AbsentPupilItem {
     pub last_outcome: Option<String>,
 }
 
+/// A call made about the mark `e` (of `student_attendance_effective`): the list's «للاتصال» view and the menu's
+/// count (049) are the marks without one.
+pub(crate) const ATTEMPT_ON_MARK: &str = "f.school_id = e.school_id AND f.student_id = e.student_id \
+    AND (f.attendance_mark_id = e.mark_id OR f.attendance_mark_id IS NULL AND f.started_at::date = e.register_date)";
+
 /// Pupils whose effective mark on `date` is absent, late or excused (submitted registers of
 /// non-cancelled sessions only, through `student_attendance_effective`).
 pub async fn absent_pupils(
@@ -89,15 +94,12 @@ pub async fn absent_pupils(
     let limit = limit.clamp(1, 200);
     let offset = offset.max(0);
     let fetch = limit + 1;
-    let rows = tx
-        .query_typed(
+    let sql = format!(
             "SELECT e.student_id, sp.name_ar, sp.name_latin, \
                     e.group_id, g.label, e.session_id, e.register_date, s.start_time, s.end_time, \
                     s.room_id, rm.name, s.status::text, e.effective_mark::text, e.mark_id, \
                     (SELECT count(*) FROM family_contact_attempts f \
-                      WHERE f.school_id = e.school_id AND f.student_id = e.student_id \
-                        AND (f.attendance_mark_id = e.mark_id OR f.attendance_mark_id IS NULL \
-                             AND f.started_at::date = e.register_date)), \
+                      WHERE {attempt}), \
                     la.started_at, la.outcome::text \
                FROM student_attendance_effective e \
                JOIN students st ON st.school_id = e.school_id AND st.id = e.student_id \
@@ -116,6 +118,11 @@ pub async fn absent_pupils(
                 AND ($2::uuid IS NULL OR e.group_id = $2) \
               ORDER BY g.label, sp.name_ar, sp.name_latin, e.student_id \
               LIMIT $3 OFFSET $4",
+        attempt = ATTEMPT_ON_MARK
+    );
+    let rows = tx
+        .query_typed(
+            &sql,
             &[(&date, Type::DATE), (&group_id, Type::UUID), (&fetch, Type::INT8), (&offset, Type::INT8)],
         )
         .await?;

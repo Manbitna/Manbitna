@@ -91,6 +91,7 @@ fn nav_items(current: usize) -> Vec<NavItem> {
             badge: s(badge),
             badge_label: s(badge_label),
             badge_src: String::new(),
+            slot: String::new(),
             current: i == current,
         }
     };
@@ -132,6 +133,8 @@ fn switcher() -> Switcher {
                 current: false,
             },
         ],
+        me_label: String::new(),
+        me_href: String::new(),
         account_label: s("حسابي"),
         account_href: s("#account"),
         signout_label: s("تسجيل الخروج"),

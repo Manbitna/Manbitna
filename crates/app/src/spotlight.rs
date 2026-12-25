@@ -55,6 +55,9 @@ pub struct Params {
     pub all_roles: bool,
     /// `as=`: a chooser or a record's tasks under that one role.
     pub acting: Option<String>,
+    /// `places=1` (049): the client knows the page ids that are new with the shorter menu. Installed apps do
+    /// not, so they get only the ids they already open.
+    pub places: bool,
 }
 
 impl Params {
@@ -74,6 +77,7 @@ impl Params {
             all: query.get("all").is_some_and(|v| v == "true" || v == "1"),
             all_roles: query.get("roles").is_some_and(|v| v == "all"),
             acting: text("as"),
+            places: query.get("places").is_some_and(|v| v == "1"),
         }
     }
 }
@@ -259,6 +263,36 @@ fn words_key(key: &str) -> &str {
 /// The tasks that take recipients (FR-017).
 fn addressed(key: &str) -> bool {
     matches!(key, "group-notice" | "pupil-message")
+}
+
+/// A page the search offers.
+struct Page {
+    id: String,
+    label: &'static str,
+    icon: &'static str,
+    href: String,
+}
+
+/// The pages this person may open (FR-019; 049 FR-023). With `places`, the tabs and administration rows of the
+/// new menu under their new names, plus the old pages that have no place there; without it, exactly the ids the
+/// installed apps know.
+fn pages(actor: &db::context::Actor, places: bool) -> Vec<Page> {
+    let who = member(actor);
+    let old = crate::nav::items(&who, &actor.school.slug).into_iter().filter(|e| e.id != "home" && e.id != "admin");
+    let as_page = |e: crate::nav::Entry| Page { id: e.id, label: e.label, icon: e.icon, href: e.href };
+    if !places {
+        return old.map(as_page).collect();
+    }
+    let chat = actor.group_chat || (actor.role.is_office() && actor.has_permission(domain::Permission::ManageRoles));
+    let facts = crate::places::Facts { chat, suggestions: actor.suggestion_box };
+    let mut out: Vec<Page> = crate::places::openable(&who, &actor.school.slug, facts)
+        .into_iter()
+        .map(|(id, label, icon, href)| Page { id: id.to_string(), label, icon, href })
+        .collect();
+    let known: HashSet<String> = out.iter().map(|p| p.id.clone()).collect();
+    // «البحث في الحصص» and «جدول المجموعة» are names of the day list and of a group now.
+    out.extend(old.filter(|e| !known.contains(&e.id) && !matches!(e.id.as_str(), "sessions" | "group-week" | "calendar")).map(as_page));
+    out
 }
 
 /// The tasks this person may be offered, with their localised words. `cover_desk` is the cover desk
@@ -578,7 +612,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         && matches!(actor.role, Role::Director | Role::Administrator | Role::Teacher)
         && crate::web::attendance_ui::allow_action(req, Action::CoverDesk, &Resource::School(actor.school_id), today).await;
     let defs = defs(req, cover_desk);
-    let pages: Vec<crate::nav::Entry> = crate::nav::items(&member(actor), &actor.school.slug).into_iter().filter(|e| e.id != "home" && e.id != "admin").collect();
+    let pages = pages(actor, params.places);
     let text = |d: &Def| Task {
         title: tr.t(&format!("spotlight-task-{}", words_key(d.key))),
         aliases: tr.t(&format!("spotlight-alias-{}", words_key(d.key))),

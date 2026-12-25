@@ -30,6 +30,8 @@ pub struct NavItem {
     pub current: bool,
     /// Where the item fetches its count after the page shows; empty for none.
     pub badge_src: String,
+    /// The id of the count filled in after the page (`count-{slot}`, 049); empty for none.
+    pub slot: String,
 }
 
 /// One school and role a person can switch to.
@@ -52,6 +54,9 @@ pub struct Switcher {
     /// Spoken for the current row, e.g. "الحالي".
     pub current_label: String,
     pub memberships: Vec<Membership>,
+    /// «بياناتي», for those who have it (049 FR-006); empty hides it.
+    pub me_label: String,
+    pub me_href: String,
     pub account_label: String,
     pub account_href: String,
     pub signout_label: String,

@@ -70,18 +70,18 @@ New words go to `locales/ar.ftl`, `fr.ftl` and `en.ftl` in the task that shows t
 
 ### Tests
 
-- [ ] T023 [P] [US1] `tests/access/tests/menu_counts.rs`, with `mod menu_counts;` in `tests/access/tests/main.rs`: each figure equals the rows of its list (late registers, «للاتصال», sessions without a teacher today, notifications, behaviour notes, messages, a teacher's registers); second school, ended membership and withdrawn absence count for nothing; suggestions never count; an administrator gets no `behaviourNotes`, a teacher no `today` and no `notifications`, a guardian only `messages` (FR-015, FR-016)
+- [x] T023 [P] [US1] `tests/access/tests/menu_counts.rs`, with `mod menu_counts;` in `tests/access/tests/main.rs`: each figure equals the rows of its list (late registers, «للاتصال», sessions without a teacher today, notifications, behaviour notes, messages, a teacher's registers); second school, ended membership and withdrawn absence count for nothing; suggestions never count; an administrator gets no `behaviourNotes`, a teacher no `today` and no `notifications`, a guardian only `messages` (FR-015, FR-016)
 - [ ] T024 [P] [US1] In `tests/e2e/auth/navigation.spec.ts` and `tests/e2e/redesign/shell.spec.ts`: 11 entries in order without headings or fold; all visible at 1440 × 900 with the long school name of the mockup; current entry on lists and records; keyboard, 200% text, short window, no JavaScript, axe; each page of the contract opens in at most two clicks for each role (FR-001, FR-004, FR-005, FR-026, SC-001, SC-002)
 
 ### Implementation
 
-- [ ] T025 [US1] `crates/db/src/menu.rs`: one statement for data-model.md `Menu counts.today.lateRegisters`, `Menu counts.today.absentToCall`, `Menu counts.today.uncovered` and `Menu counts.myRegisters`, sharing its predicates with `homes.rs`, `contact.rs` and `registers.rs` instead of copying them (research R6)
-- [ ] T026 [US1] `crates/app/src/api/menu_counts.rs`: `GET /api/v1/m/{membershipId}/menu/counts` as `contracts/openapi.yaml`, with data-model.md `Menu counts.notifications`, `Menu counts.behaviourNotes` and `Menu counts.messages` from their existing reads; a figure the person may not have is absent
-- [ ] T027 [US1] `crates/app/src/web/menu_counts.rs`: the HTML twin at `/s/{slug}/{role}/menu/counts`, filling the badges of the menu, the bar and the tabs in one answer, each with hidden words for screen readers. It replaces `web/messages_badge.rs` and the test in `crates/app/tests/conversations.rs`. Add the `shortcut:` comment of research R6
-- [ ] T028 [US1] The web menu from `ENTRIES`: `side_nav` in `templates/components/navigation.html` without headings or fold, `templates/layouts/_app_nav.html`, the foot entry above the person, `static/css/components/navigation.css`. Search and person stay in place while the entries scroll, and the school name wraps (FR-001, FR-005)
-- [ ] T029 [US1] Take the counts of the web menu out of the page: `side_nav` no longer prints the behaviour and notification counts of `page.rs`, and the notifications button of `templates/homes/director.html` hides from 600 px. The School list, the phone home and `Shell::with_notification_badge` keep theirs until T043 and T044
-- [ ] T030 [US1] «رواتب المعلّمين» leaves every menu, tab and search result; its address keeps answering (FR-010)
-- [ ] T031 [P] [US1] The gallery at `/design/components/navigation` (`crates/app/src/design/ui_pages.rs`, `templates/design/components/navigation.html`) and `tests/e2e/design/components-navigation.spec.ts` for the new menu
+- [x] T025 [US1] `crates/db/src/menu.rs`: one statement for data-model.md `Menu counts.today.lateRegisters`, `Menu counts.today.absentToCall`, `Menu counts.today.uncovered` and `Menu counts.myRegisters`, sharing its predicates with `homes.rs`, `contact.rs` and `registers.rs` instead of copying them (research R6)
+- [x] T026 [US1] `crates/app/src/api/menu_counts.rs`: `GET /api/v1/m/{membershipId}/menu/counts` as `contracts/openapi.yaml`, with data-model.md `Menu counts.notifications`, `Menu counts.behaviourNotes` and `Menu counts.messages` from their existing reads; a figure the person may not have is absent
+- [x] T027 [US1] `crates/app/src/web/menu_counts.rs`: the HTML twin at `/s/{slug}/{role}/menu/counts`, filling the badges of the menu, the bar and the tabs in one answer, each with hidden words for screen readers. It replaces `web/messages_badge.rs` and the test in `crates/app/tests/conversations.rs`. Add the `shortcut:` comment of research R6
+- [x] T028 [US1] The web menu from `ENTRIES`: `side_nav` in `templates/components/navigation.html` without headings or fold, `templates/layouts/_app_nav.html`, the foot entry above the person, `static/css/components/navigation.css`. Search and person stay in place while the entries scroll, and the school name wraps (FR-001, FR-005)
+- [x] T029 [US1] Take the counts of the web menu out of the page: `side_nav` no longer prints the behaviour and notification counts of `page.rs`, and the notifications button of `templates/homes/director.html` hides from 600 px. The School list, the phone home and `Shell::with_notification_badge` keep theirs until T043 and T044
+- [x] T030 [US1] «رواتب المعلّمين» leaves every menu, tab and search result; its address keeps answering (FR-010)
+- [x] T031 [P] [US1] The gallery at `/design/components/navigation` (`crates/app/src/design/ui_pages.rs`, `templates/design/components/navigation.html`) and `tests/e2e/design/components-navigation.spec.ts` for the new menu
 
 **Checkpoint**: the office menu is complete. It ships with Phases 5 and 6.
 
@@ -91,11 +91,11 @@ New words go to `locales/ar.ftl`, `fr.ftl` and `en.ftl` in the task that shows t
 
 **Independent test**: sign in as each on a computer and compare with FR-002.
 
-- [ ] T032 [P] [US4] Tests in `crates/app/tests/navigation_us1.rs`: entries of each role; a teacher with and without cover coordination; a finance officer without `tuition`; a person who is both teacher and guardian sees the menu of the current role (FR-002, FR-003)
-- [ ] T033 [US4] The teacher's «جدولي»: tabs الأسبوع، السجلات، غياباتي, and التعويض for a coordinator, on `templates/schedule/week.html`, the pages of `web/teacher/attendance/` and `web/office/attendance/cover.rs`; «مجموعاتي» with «ملاحظاتي» in `web/teacher/groups.rs` and `templates/behaviour/feed.html` (FR-007)
-- [ ] T034 [US4] The guardian's and student's «الحضور» entry on computers. For a guardian it opens the selected child, with the child switcher where it is today
-- [ ] T035 [US4] «بياناتي» in the menu under the person (`context_switcher` in `templates/components/navigation.html`, `Switcher` in `page.rs`): `me` for a teacher, `profile` for a student (FR-006)
-- [ ] T036 [US4] The teacher's home still opens a due register in one click (`web/home.rs`, checked in `tests/e2e/attendance-register.spec.ts`)
+- [x] T032 [P] [US4] Tests in `crates/app/tests/navigation_us1.rs`: entries of each role; a teacher with and without cover coordination; a finance officer without `tuition`; a person who is both teacher and guardian sees the menu of the current role (FR-002, FR-003)
+- [x] T033 [US4] The teacher's «جدولي»: tabs الأسبوع، السجلات، غياباتي, and التعويض for a coordinator, on `templates/schedule/week.html`, the pages of `web/teacher/attendance/` and `web/office/attendance/cover.rs`; «مجموعاتي» with «ملاحظاتي» in `web/teacher/groups.rs` and `templates/behaviour/feed.html` (FR-007)
+- [x] T034 [US4] The guardian's and student's «الحضور» entry on computers. For a guardian it opens the selected child, with the child switcher where it is today
+- [x] T035 [US4] «بياناتي» in the menu under the person (`context_switcher` in `templates/components/navigation.html`, `Switcher` in `page.rs`): `me` for a teacher, `profile` for a student (FR-006)
+- [x] T036 [US4] The teacher's home still opens a due register in one click (`web/home.rs`, checked in `tests/e2e/attendance-register.spec.ts`)
 
 **Checkpoint**: every role has its new menu on computers.
 
@@ -105,10 +105,10 @@ New words go to `locales/ar.ftl`, `fr.ftl` and `en.ftl` in the task that shows t
 
 **Independent test**: open every address of T001 as each role; dismiss the note and reload; search the old names.
 
-- [ ] T037 [P] [US5] Tests in `tests/access/tests/spotlight.rs`: each old name of FR-009 and FR-023 offers its new page; no result answers 403; the JSON search without `places=1` returns only page ids of the T001 fixture, each for the page it had
-- [ ] T038 [US5] Search pages from the tabs and administration rows of `nav.rs` in `crates/app/src/spotlight.rs`, with the old names in the existing `spotlight-alias-page-{id}` of the three catalogs, and new page ids in the JSON answer only with `places=1`, added to `specs/044-spotlight/contracts/openapi.yaml` (FR-023, research R8)
-- [ ] T039 [US5] The note on Home: a hidden block in `templates/homes/{director,teacher,guardian}.html` and the finance and student homes, shown and dismissed by `static/js/ui.js` with the key of data-model.md "On the device", until a fixed date set in this change; below the urgent items; for guardians and students from 600 px only, and for the other roles below 600 px only from Phase 7 (FR-022, research R9)
-- [ ] T040 [US5] Texts that name an old entry: `return-*`, `extra-draft-banner`, `demo-try-*`, empty states and the quick tasks of `web/home.rs`, found by searching the three catalogs for each old name of `contracts/navigation.md` (FR-024)
+- [x] T037 [P] [US5] Tests in `tests/access/tests/spotlight.rs`: each old name of FR-009 and FR-023 offers its new page; no result answers 403; the JSON search without `places=1` returns only page ids of the T001 fixture, each for the page it had
+- [x] T038 [US5] Search pages from the tabs and administration rows of `nav.rs` in `crates/app/src/spotlight.rs`, with the old names in the existing `spotlight-alias-page-{id}` of the three catalogs, and new page ids in the JSON answer only with `places=1`, added to `specs/044-spotlight/contracts/openapi.yaml` (FR-023, research R8)
+- [x] T039 [US5] The note on Home: a hidden block in `templates/homes/{director,teacher,guardian}.html` and the finance and student homes, shown and dismissed by `static/js/ui.js` with the key of data-model.md "On the device", until a fixed date set in this change; below the urgent items; for guardians and students from 600 px only, and for the other roles below 600 px only from Phase 7 (FR-022, research R9)
+- [x] T040 [US5] Texts that name an old entry: `return-*`, `extra-draft-banner`, `demo-try-*`, empty states and the quick tasks of `web/home.rs`, found by searching the three catalogs for each old name of `contracts/navigation.md` (FR-024)
 
 - [ ] T041 [US5] Before pull request 3 merges, an Arabic-speaking school user reviews every new name, hint and note, recorded in `specs/049-simpler-navigation/checklists/arabic-review.md` (constitution I)
 

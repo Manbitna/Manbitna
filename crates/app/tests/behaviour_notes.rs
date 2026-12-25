@@ -302,9 +302,11 @@ async fn the_direction_acts_on_a_note() {
     let families: i64 = site.db.owner.query_one("SELECT count(*) FROM inbox_child_items", &[]).await.unwrap().get(0);
     assert_eq!(families, 0, "nothing to the family");
 
-    // FR-019: the director's navigation shows the unread count on «ملاحظات السلوك», the author's none.
-    let home = site.get(DIRECTOR, &site.path("director", "")).await;
-    assert!(home.body.contains(&format!("aria-label=\"{}، 1 {}\"", tr.t("behaviour-feed-title"), tr.t("behaviour-feed-summary-unread"))), "the unread badge");
+    // FR-019, 049 FR-015: the director's «الطلاب» carries the unread count, fetched after the page; the author's none.
+    let counts = site.get(DIRECTOR, &site.path("director", "menu/counts?tabs=behaviour-notes")).await;
+    assert!(counts.body.contains("id=\"count-students\"") && counts.body.contains("id=\"count-tab-behaviour-notes\""), "the unread badge: {}", counts.body);
+    let authors = site.get(TEACHER, &site.path("teacher", "menu/counts")).await;
+    assert!(!authors.body.contains("count-students"));
     let feed = site.get(DIRECTOR, &site.path("director", "behaviour-notes")).await;
     assert_rtl(&feed, "feed");
     assert_eq!(feed.body.matches("data-testid=\"bn-row\"").count(), 1);

@@ -6,6 +6,7 @@
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true, true) }}
+{% include "layouts/_place_tabs.html" %}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
 <div data-testid="my-absences-list">{{ dv::data_view(list) }}</div>
