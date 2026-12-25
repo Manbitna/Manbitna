@@ -20,7 +20,7 @@ class TelemetryScrubTest {
     private fun dirty(): SentryEvent = SentryEvent().apply {
         exceptions = listOf(SentryException().apply { type = "IllegalStateException"; value = "bad $marker" })
         message = Message().apply { formatted = marker }
-        user = User().apply { id = marker; email = "$marker@example.test" }
+        user = User().apply { id = "account-1"; email = "someone@example.test"; username = marker; ipAddress = marker; data = mapOf("name" to marker) }
         request = Request().apply { url = "https://example.test/students/$marker" }
         setExtra("note", marker)
         setTag("school", "sidr")
@@ -39,7 +39,10 @@ class TelemetryScrubTest {
     fun noFieldOfTheReportKeepsTheMarker() {
         val out = TelemetryScrub.event(dirty())
         assertFalse(out.toString().contains(marker))
-        assertNull(out.user)
+        assertEquals("account-1", out.user!!.id)
+        assertEquals("someone@example.test", out.user!!.email)
+        assertNull(out.user!!.username)
+        assertNull(out.user!!.data)
         assertNull(out.request)
         assertNull(out.message)
         assertEquals("IllegalStateException", out.exceptions!!.single().type)

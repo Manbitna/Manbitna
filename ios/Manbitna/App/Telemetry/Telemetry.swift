@@ -11,8 +11,8 @@ protocol Telemetry: Sendable {
     func action(_ name: String)
     /// One API call (breadcrumb category `api`): the generated operation id, never a URL.
     func api(operation: String, status: Int)
-    /// Tags `school` and `role`; both nil clears them (sign-out, school switch).
-    func setScope(school: String?, role: String?)
+    /// 032 FR-042: tags `school`, `role`, `membership` and the account as user; all nil clears them.
+    func setScope(school: String?, role: String?, membership: String?, account: String?, email: String?)
     /// A handled error, with the server `X-Request-ID` and the app's `X-Client-Request-ID` of the call (032 FR-014).
     func capture(_ error: any Error, requestId: String?, clientRequestId: String?)
 }
@@ -22,7 +22,7 @@ struct NoTelemetry: Telemetry {
     func screen(_ name: String) {}
     func action(_ name: String) {}
     func api(operation: String, status: Int) {}
-    func setScope(school: String?, role: String?) {}
+    func setScope(school: String?, role: String?, membership: String?, account: String?, email: String?) {}
     func capture(_ error: any Error, requestId: String?, clientRequestId: String?) {}
 }
 

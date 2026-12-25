@@ -98,7 +98,7 @@ The founder changes the policy. A parent who agreed to the earlier version can s
      - money: tuition charges, payments and reversals, teacher pay;
      - school equipment records (inventory);
      - device and sign-in data: sign-in codes sent by email, a session cookie, the name of the signed-in device, push notification tokens;
-     - crash and error reports from the apps, which contain no personal details;
+     - crash and error reports from the apps, which contain no personal details; from version 3, reports from the apps and the website, which name the signed-in person by email address (032 FR-042);
      - emails sent to people (sign-in codes, invitations, notices when chosen);
      - from version 2, technical logs of requests (address requested, IP address, browser or app), and what was sent and shown back when a request is refused as invalid, including details about pupils and guardians; sign-in codes and session cookies are never kept (032 FR-040).
   3. **Why we use it**: to run the school's service (registers, notices, fees, timetables), to sign people in securely, to send the messages people or their school ask for, to keep the service working and fix faults. Nothing else.
@@ -151,3 +151,4 @@ The founder changes the policy. A parent who agreed to the earlier version can s
 - The text is plain-language, not legal boilerplate. It does not cite laws.
 - Version 1 takes effect on the day the page is published.
 - Version 2 takes effect on 2026-12-24, with the refused-request log and the log export of 032 (FR-040, FR-041). Version 1 stays readable at `/privacy?version=1`. FR-012's notice of a future version is not built until a version is dated ahead.
+- Version 3 takes effect on 2026-12-25, with the signed-in person on error reports (032 FR-042). Versions 1 and 2 stay readable and are linked from the page.

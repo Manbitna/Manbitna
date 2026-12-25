@@ -16,6 +16,6 @@
     {% if !s.items.is_empty() %}<ul class="t-body">{% for i in s.items %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
   </section>
   {% endfor %}
-  <p class="t-body no-print"><a href="{{ other.0 }}">{{ other.1 }}</a></p>
+  {% for other in others %}<p class="t-body no-print"><a href="{{ other.0 }}">{{ other.1 }}</a></p>{% endfor %}
 </article>
 {% endblock %}

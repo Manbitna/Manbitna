@@ -960,6 +960,8 @@ struct Facts {
     route: Option<RouteTemplate>,
     /// Person, membership and role of the signed-in actor, for the `invalid` entry only.
     actor: Option<(Uuid, Uuid, &'static str)>,
+    /// Account and email of the actor, for the browser reporter only (FR-042). Never logged here.
+    account: Option<(Uuid, String)>,
 }
 
 impl RequestFacts {
@@ -977,6 +979,16 @@ impl RequestFacts {
 
     pub fn actor(&self) -> Option<(Uuid, Uuid, &'static str)> {
         self.0.lock().ok().and_then(|facts| facts.actor)
+    }
+
+    pub fn set_account(&self, account: Uuid, email: &str) {
+        if let Ok(mut facts) = self.0.lock() {
+            facts.account = Some((account, email.to_owned()));
+        }
+    }
+
+    pub fn account(&self) -> Option<(Uuid, String)> {
+        self.0.lock().ok().and_then(|facts| facts.account.clone())
     }
 
     pub fn set_client_request(&self, id: Uuid) {

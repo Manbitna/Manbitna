@@ -736,7 +736,9 @@ final class AppModel {
     private func commit() {
         credentials.update(token: session?.token, language: effectiveLanguage.rawValue)
         // 032 FR-012: tags follow the open school and role; every sign-out, expiry and switch passes here with no context.
-        TelemetryHub.current.setScope(school: context?.schoolId, role: context?.role)
+        TelemetryHub.current.setScope(
+            school: context?.schoolId, role: context?.role, membership: context?.membershipId,
+            account: account?.accountId, email: account?.email)
     }
 
     /// One account check at a time. The work is not cancelled with its caller: half a sign-in is worse

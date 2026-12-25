@@ -14,7 +14,7 @@ resource "sentry_project" "this" {
   teams        = [sentry_team.this.slug]
   platform     = lookup({ manbitna-web = "javascript", manbitna-android = "android" }, each.key, "apple-ios")
 
-  # No IP address and no data scrubbing gaps: the apps already send no person identifier (FR-013).
+  # No IP address: a report names the signed-in person only as 032 FR-042 says.
   scrub_ip_addresses     = true
   data_scrubber          = true
   data_scrubber_defaults = true

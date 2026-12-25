@@ -261,9 +261,12 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   founder, 2026-12-24). The export is whole: it includes the refused-request entry above, with
   children's and guardians' details, and request URLs, with invitation links. No other environment
   exports.
-- The apps report crashes and errors through a thin adapter to Sentry. Reports are scrubbed on the
-  phone before sending, carry no person identifier, and are never sent from a demo build. The
-  project key is supplied at build time from CI secrets and is never committed.
+- The apps and the web app report crashes and errors through a thin adapter to Sentry. Reports are
+  scrubbed on the device before sending and are never sent from a demo build. When someone is signed
+  in, a report names them by email address, account and membership numbers, school and role (decided
+  by the founder, 2026-12-25); it never holds names, phone numbers, pupil or class names, message
+  text or what was typed into a form. Project keys are supplied at build time from CI secrets and are
+  never committed, except the iPhone app's public key (032 FR-017).
 - The Sentry organisation's team, projects, alert rules and keys are declared in OpenTofu like every
   other provider resource.
 - Server and app reports meet at the request ID: the server returns its own ID on every response,
@@ -329,4 +332,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.13.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-24
+**Version**: 1.14.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-25

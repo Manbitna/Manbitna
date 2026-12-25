@@ -5,6 +5,7 @@ import io.sentry.Breadcrumb
 import io.sentry.Sentry
 import io.sentry.SentryLevel
 import io.sentry.android.core.SentryAndroid
+import io.sentry.protocol.User
 
 /** Sentry on the phone. Automatic collection is off except crashes, ANR and session health (FR-011, FR-015). */
 class SentryTelemetry(context: Context, dsn: String, release: String) : Telemetry {
@@ -46,9 +47,11 @@ class SentryTelemetry(context: Context, dsn: String, release: String) : Telemetr
         }
     }
 
-    override fun setScope(school: String, role: String) {
+    override fun setScope(school: String, role: String, membership: String, account: String?, email: String?) {
         Sentry.setTag("school", school)
         Sentry.setTag("role", role)
+        Sentry.setTag("membership", membership)
+        Sentry.setUser(User().also { it.id = account; it.email = email })
     }
 
     override fun clearScope() {
