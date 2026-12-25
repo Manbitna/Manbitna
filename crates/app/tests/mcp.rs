@@ -240,6 +240,8 @@ async fn director_mcp_end_to_end_parity_isolation_and_live_revocation() {
         ("schedule_today", json!({})),
         ("tuition_summary_get", json!({})),
         ("inventory_list", json!({})),
+        ("activity_list", json!({})),
+        ("activity_options_get", json!({})),
         ("admin_settings_get", json!({})),
         ("admin_audit_list", json!({})),
     ]
@@ -1083,4 +1085,65 @@ mod behaviour_notes_040_demo {
             .get(0);
         assert_eq!(elsewhere, template, "nothing in another copy's mailbox");
     }
+}
+
+/// 047 T033: the invite and remind tools say they send, and go through the same operations.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn activity_invitations_are_sent_and_reminded_over_mcp() {
+    let Some(s) = site().await else { return };
+    s.db
+        .owner
+        .execute(
+            "UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'id_card' \
+              WHERE school_id = $2 AND verified_at IS NULL AND ends_on IS NULL",
+            &[&ids::MEMBERSHIP_SIDR_DIRECTOR, &ids::SIDR],
+        )
+        .await
+        .unwrap();
+    // Group chat is off until the school turns it on.
+    s.db.owner
+        .execute("INSERT INTO conversation_settings (school_id, group_chat_enabled, notice_discussions_enabled) VALUES ($1, true, false)", &[&ids::SIDR])
+        .await
+        .unwrap();
+    let pat = s.director_pat().await;
+    let call = |id: i64, name: &str, args: Value| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": args } });
+    let (_, tools) = s.mcp(&pat, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })).await;
+    for name in ["activity_invite", "activity_remind", "activity_ask_supervisors", "activity_create_group", "activity_update", "activity_cancel"] {
+        let tool = tools["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("{name} missing")).clone();
+        assert_eq!(tool["annotations"]["destructiveHint"], json!(true), "{name}");
+    }
+    let day: String = s.db.owner.query_one("SELECT (current_date + 7)::text", &[]).await.unwrap().get(0);
+    let id = access_tests::new_id();
+    let input = json!({
+        "client_id": id, "name": "زيارة", "place": "الحديقة", "day": day, "starts": "09:00", "ends": "11:00",
+        "consent_required": true, "reply_by": day, "group_ids": [], "student_ids": [access_tests::seed::students::ids::STUDENT_SALMA], "supervisors": [],
+    });
+    let mut later = input.clone();
+    later["activityId"] = json!(id);
+    later["starts"] = json!("10:00");
+    for (n, name, args) in [
+        (2, "activity_create", input),
+        (3, "activity_publish", json!({ "activityId": id })),
+        (4, "activity_invite", json!({ "activityId": id })),
+        (5, "activity_remind", json!({ "activityId": id })),
+        // A second call keeps the group already there.
+        (6, "activity_create_group", json!({ "activityId": id, "kind": "supervisors" })),
+        (7, "activity_create_group", json!({ "activityId": id, "kind": "supervisors" })),
+        (8, "activity_update", later),
+        (9, "activity_cancel", json!({ "activityId": id, "reason": "مطر" })),
+    ] {
+        let (st, out) = s.mcp(&pat, call(n, name, args)).await;
+        assert_eq!(st, StatusCode::OK, "{name}: {out}");
+        assert_eq!(out["result"]["isError"], json!(false), "{name}: {out}");
+    }
+    let reminded: i64 = s.db.owner.query_one("SELECT count(*) FROM inbox_reminders", &[]).await.unwrap().get(0);
+    // The reminder asked for, and the cancellation's.
+    assert_eq!(reminded, 2);
+    let (state, round): (String, i16) = {
+        let row = s.db.owner.query_one("SELECT state, round FROM activities WHERE id = $1::text::uuid", &[&id.to_string()]).await.unwrap();
+        (row.get(0), row.get(1))
+    };
+    assert_eq!((state.as_str(), round), ("cancelled", 2));
+    let groups: i64 = s.db.owner.query_one("SELECT count(*) FROM conversation_segments WHERE activity_id = $1::text::uuid", &[&id.to_string()]).await.unwrap().get(0);
+    assert_eq!(groups, 1);
 }

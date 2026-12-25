@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{# The office records a family's answer (047 FR-012). The sheet is a bottom sheet on a phone and a
+   centred dialog from 600 px; closing returns to the activity. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/choices.html" as choices %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/content.html" as content %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name) }}
+{% call fb::sheet("activity-answer", title, tr.t("action-close"), "default", true, back_href) %}
+<form method="post" action="{{ action }}" class="stack form-body" data-testid="activity-answer" novalidate>
+  <input type="hidden" name="client_id" value="{{ client_id }}">
+  <p class="t-heading"><bdi>{{ student_name }}</bdi></p>
+  {% if let Some(text) = error %}{{ fb::banner("error", text) }}{% endif %}
+  {% if !current.is_empty() %}{{ content::details(current) }}{% endif %}
+  {% call choices::radio_group("answer", tr.t("activities-col-answer"), answers) %}{% endcall %}
+  {% if !guardians.is_empty() %}{% call choices::radio_group("guardian", tr.t("activities-col-guardian"), guardians, guardian.clone()) %}{% endcall %}{% endif %}
+  {% call choices::radio_group("channel", tr.t("activities-channel"), channels, channel) %}{% endcall %}
+  {% call inputs::textarea("note", tr.t("activities-note"), 280, "", tr.t("activities-note-help")) %}{% endcall %}
+  <div class="sheet-actions cluster">
+    <button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-save") }}</button>
+    <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-cancel") }}</a>
+  </div>
+</form>
+{% endcall %}
+{% endblock %}

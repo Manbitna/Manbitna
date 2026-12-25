@@ -1,0 +1,18 @@
+{# 047 FR-009, FR-011: the family's cards, on Home and on the child's page. Variables: `tr`,
+   `activities` (Vec<family::Card>). Never الرسائل. #}
+<ul class="stack" data-testid="activity-cards">
+  {% for c in activities %}
+  <li class="card home-card">
+    <a class="home-quote" href="{{ c.href }}"><b>{{ c.title }}</b>{% if !c.child.is_empty() %} · <bdi>{{ c.child }}</bdi>{% endif %}</a>
+    <p class="home-muted">{{ c.when }} · <bdi>{{ c.place }}</bdi></p>
+    <p><span class="chip" data-kind="{{ c.chip_kind }}"><span>{{ c.chip_label }}</span></span>{% if !c.until.is_empty() %} <span class="home-muted">{{ c.until }}</span>{% endif %}</p>
+    {% if c.ask %}
+    <form method="post" action="{{ c.href }}/answer" class="cluster">
+      <input type="hidden" name="client_id" value="{{ c.client_id }}">
+      <button class="btn" data-variant="primary" type="submit" name="answer" value="agree">{{ tr.t("activities-family-agree") }}</button>
+      <button class="btn" data-variant="secondary" type="submit" name="answer" value="decline">{{ tr.t("activities-family-decline") }}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>

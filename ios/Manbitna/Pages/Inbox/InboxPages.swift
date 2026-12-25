@@ -37,6 +37,9 @@ enum InboxPages: PageArea {
                     )
                 }
             })
+        // 047: an invitation is drawn by `ActivitiesPages`.
+        case .ChildItem where context.route.relatedId == ActivityInvitation.itemType:
+            nil
         case .ChildItem:
             // The notice detail like any notice (acknowledge, private reply), but a page of its own over Home.
             AnyView(InboxPageHost(app: context.app) { env in

@@ -35,6 +35,7 @@ extension SchoolPage {
         case .TuitionCharge, .TuitionPayer, .RecordPayment, .ReversePayment: "banknote"
         case .Statement: "wallet"
         case .Inventory: "layout-grid"
+        case .Activities: "calendar-days"
         case .Search: "search"
         case .Scan: "camera"
         case .Guardians, .FamilyProfiles: "users"

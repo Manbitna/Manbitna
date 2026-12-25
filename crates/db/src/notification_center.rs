@@ -11,6 +11,7 @@ pub enum Kind {
     BehaviourNote,
     Suggestion,
     ExtraSession,
+    ActivityReply,
 }
 
 impl Kind {
@@ -21,6 +22,7 @@ impl Kind {
             Self::BehaviourNote => "behaviour_note",
             Self::Suggestion => "suggestion_submitted",
             Self::ExtraSession => "extra_session",
+            Self::ActivityReply => "activity_reply",
         }
     }
 }
@@ -99,6 +101,7 @@ impl Entry {
             "behaviour_note" => Kind::BehaviourNote,
             "suggestion_submitted" => Kind::Suggestion,
             "extra_session" => Kind::ExtraSession,
+            "activity_reply" => Kind::ActivityReply,
             _ => return Err(crate::Error::Data("unknown notification center event".into())),
         };
         Ok(Self {

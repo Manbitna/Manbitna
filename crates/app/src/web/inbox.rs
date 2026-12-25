@@ -1141,6 +1141,15 @@ async fn link(
         {
             school_path(&req.actor.school.slug, format_args!("/{}/presence/{notice}", req.actor.role.as_str()))
         }
+        // 047: an activity invitation opens the activity's page, never الرسائل.
+        Some(notice)
+            if inbox::child_item_ref(&req, notice)
+                .await
+                .map_err(|e| crate::inbox::problem(&auth, e))?
+                .is_some_and(|(_, t)| t == domain::activities::ITEM_TYPE) =>
+        {
+            school_path(&req.actor.school.slug, format_args!("/{}/activities/{notice}", req.actor.role.as_str()))
+        }
         Some(notice) => format!("{}/notices/{notice}", base(&req.actor)),
         None => {
             if let Some((kind, id)) = inbox::dispatch::linked_feature(&req, recipient)
@@ -1155,6 +1164,7 @@ async fn link(
                     ("conversation", Some(id)) => format!("{school}/conversations/{id}"),
                     ("suggestions", None) => format!("{school}/suggestions"),
                     ("progress", Some(id)) => format!("{school}/family/progress/{id}"),
+                    ("activity", Some(id)) => format!("{school}/activities/supervising/{id}"),
                     _ => return Err(auth.problem(ProblemCode::NotFound)),
                 }
             } else {

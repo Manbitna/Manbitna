@@ -205,6 +205,8 @@ pub async fn preview_room(
     let mut group_teacher_ids = Vec::new();
     let mut group_guardian_ids = Vec::new();
     let mut committee_ids = Vec::new();
+    let mut activity_supervisors = Vec::new();
+    let mut activity_families = Vec::new();
     let mut has_all_staff = false;
     let mut has_teachers_only = false;
 
@@ -228,6 +230,15 @@ pub async fn preview_room(
                 includes_guardians = true;
                 group_guardian_ids.push(*gid);
                 segment_labels.push(format!("group_guardians:{}", g.label));
+            }
+            SegmentRule::ActivitySupervisors(id) => {
+                activity_supervisors.push(*id);
+                segment_labels.push(format!("activity_supervisors:{id}"));
+            }
+            SegmentRule::ActivityGuardians(id) => {
+                includes_guardians = true;
+                activity_families.push(*id);
+                segment_labels.push(format!("activity_guardians:{id}"));
             }
             SegmentRule::CommitteeMember(mid) => {
                 let st = opts
@@ -312,6 +323,33 @@ pub async fn preview_room(
                   AND m.id = ANY($6::uuid[])
                   AND m.status = 'active' AND m.role <> 'student'
                   AND daterange(m.starts_on, m.ends_on) @> ctx.school_day
+                UNION
+                SELECT m.id
+                FROM ctx JOIN memberships m ON m.school_id = ctx.school_id
+                JOIN activity_supervisors v ON v.school_id = m.school_id AND v.person_id = m.person_id
+                WHERE v.activity_id = ANY($7::uuid[]) AND v.removed_at IS NULL
+                  AND (v.kind = 'guardian') = (m.role = 'guardian')
+                  AND m.status = 'active' AND m.role <> 'student'
+                  AND daterange(m.starts_on, m.ends_on) @> ctx.school_day
+                UNION
+                SELECT m.id
+                FROM ctx JOIN memberships m ON m.school_id = ctx.school_id
+                JOIN guardians ga ON ga.school_id = m.school_id AND ga.person_id = m.person_id
+                JOIN guardian_links gl ON gl.school_id = ga.school_id AND gl.guardian_id = ga.id
+                JOIN students s ON s.school_id = gl.school_id AND s.id = gl.student_id AND s.status = 'enrolled'
+                JOIN activity_students x ON x.school_id = s.school_id AND x.student_id = s.id AND x.removed_at IS NULL
+                JOIN activities a ON a.school_id = x.school_id AND a.id = x.activity_id
+                WHERE x.activity_id = ANY($8::uuid[])
+                  AND m.role = 'guardian' AND m.status = 'active'
+                  AND daterange(m.starts_on, m.ends_on) @> ctx.school_day
+                  AND gl.verified_at IS NOT NULL
+                  AND daterange(gl.starts_on, gl.ends_on) @> ctx.school_day
+                  AND s.date_of_birth > a.day - interval '18 years'
+                  AND (NOT a.consent_required OR 'agree' = (
+                      SELECT y.answer FROM activity_answers y
+                      WHERE y.school_id = x.school_id AND y.activity_id = x.activity_id AND y.student_id = x.student_id
+                        AND y.round = a.round
+                      ORDER BY y.at DESC, y.id DESC LIMIT 1))
             )
             SELECT membership_id FROM resolved ORDER BY membership_id",
             &[
@@ -321,6 +359,8 @@ pub async fn preview_room(
                 (&group_teacher_ids, Type::UUID_ARRAY),
                 (&group_guardian_ids, Type::UUID_ARRAY),
                 (&committee_ids, Type::UUID_ARRAY),
+                (&activity_supervisors, Type::UUID_ARRAY),
+                (&activity_families, Type::UUID_ARRAY),
             ],
         )
         .await?;
@@ -423,10 +463,10 @@ pub async fn create_room(
         req.tx
             .query_typed(
                 "INSERT INTO conversation_segments (
-                    id, school_id, conversation_id, segment_kind, group_id, membership_id,
+                    id, school_id, conversation_id, segment_kind, group_id, membership_id, activity_id,
                     starts_on, added_by_membership_id
                  )
-                 SELECT app.uuid_v7(), s.id, $1, $2, $3, $4,
+                 SELECT app.uuid_v7(), s.id, $1, $2, $3, $4, $5,
                         (now() AT TIME ZONE s.timezone)::date, app.current_membership_id()
                  FROM schools s WHERE s.id = app.current_school_id()",
                 &[
@@ -434,6 +474,7 @@ pub async fn create_room(
                     (&s.kind_str(), Type::TEXT),
                     (&s.group_id(), Type::UUID),
                     (&s.membership_id(), Type::UUID),
+                    (&s.activity_id(), Type::UUID),
                 ],
             )
             .await?;
@@ -553,7 +594,7 @@ async fn list_inner(
                         SELECT FROM conversation_segments seg
                         JOIN conv_ctx ctx ON ctx.school_id = seg.school_id
                         WHERE seg.school_id = c.school_id AND seg.conversation_id = c.id
-                          AND seg.segment_kind = 'group_guardians'
+                          AND seg.segment_kind IN ('group_guardians', 'activity_guardians')
                           AND daterange(seg.starts_on, seg.ends_on) @> ctx.school_day
                     ))
                     OR (c.kind = 'notice_discussion' AND EXISTS (

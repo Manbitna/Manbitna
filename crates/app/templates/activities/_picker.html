@@ -1,0 +1,5 @@
+<div class="search" role="search" aria-label="{{ p.label }}">
+  <label class="visually-hidden" for="{{ p.search }}">{{ p.label }}</label>
+  <input class="search-input" id="{{ p.search }}" name="{{ p.search }}" type="search" placeholder="{{ p.label }}" dir="auto" autocomplete="off" hx-post="{{ p.url }}" hx-trigger="input changed delay:300ms, search" hx-target="#pick-{{ p.name }}" hx-swap="outerHTML" hx-sync="this:replace">
+</div>
+{% include "activities/_pick.html" %}

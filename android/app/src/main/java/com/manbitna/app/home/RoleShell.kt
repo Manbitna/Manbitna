@@ -136,6 +136,10 @@ internal fun RoleShell(
                                 .takeIf { access.allows(SchoolPage.ExtraSessionForm) },
                             onOpenSession = { open(sessionRoute(it)) },
                             registersDue = {
+                                com.manbitna.app.activities.SupervisionCards(
+                                    clients.activities, context.settings.monthNames, { open(SchoolRoute(SchoolPage.Supervision, it)) },
+                                    Modifier.padding(horizontal = LocalMbSpacing.current.s4),
+                                )
                                 val due = registers.myRegisters.filter { it.status != "submitted" }
                                 if (due.isNotEmpty()) {
                                     MbSectionHeader(
@@ -174,6 +178,7 @@ internal fun RoleShell(
                         onOpenProgress = child?.studentId?.takeIf { access.allows(SchoolPage.StudentProgress) }
                             ?.let { id -> { open(SchoolRoute(SchoolPage.StudentProgress, id)) } },
                         onOpenChildItem = { open(SchoolRoute(SchoolPage.ChildItem, it)) },
+                        onOpenSupervision = { open(SchoolRoute(SchoolPage.Supervision, it)) },
                     )
                     else -> StudentHomeScreen(
                         api = api,

@@ -765,6 +765,7 @@ fun RegisterContent(
                     pupil.name, id, marks[id], reg, words, onMark, onCorrect,
                     last = id == firstSection.last(), needsMark = id in needsMark,
                     scanned = pupil.source?.startsWith("check_in_") == true && marks[id] == pupil.mark,
+                    onActivity = pupil.activity,
                     onNote = onNote?.let { { it(id) } }, noteCount = noteCount(id), // 040 behaviour notes
                     highlighted = id == highlight,
                     suggestion = suggestion?.takeIf { id == highlight },
@@ -783,6 +784,7 @@ fun RegisterContent(
                     pupil.name, id, marks[id], reg, words, onMark, onCorrect,
                     last = id == secondSection.last(), needsMark = id in needsMark, corrected = pupil.corrected,
                     scanned = pupil.source?.startsWith("check_in_") == true && marks[id] == pupil.mark,
+                    onActivity = pupil.activity,
                     onNote = onNote?.let { { it(id) } }, noteCount = noteCount(id), // 040 behaviour notes
                     highlighted = id == highlight,
                     suggestion = suggestion?.takeIf { id == highlight },
@@ -844,6 +846,7 @@ private fun PupilRow(
     needsMark: Boolean = false,
     corrected: Boolean = false,
     scanned: Boolean = false,
+    onActivity: Boolean = false, // 047: out on a school activity, not marked by it
     onNote: (() -> Unit)? = null, // 040 behaviour notes
     noteCount: Int = 0,
     highlighted: Boolean = false,
@@ -858,6 +861,14 @@ private fun PupilRow(
     if (reg.can.write) {
         Column(rowBackground) {
             // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
+            // Above the name: below the row's divider it would read as the next pupil's.
+            if (onActivity) {
+                BasicText(
+                    stringResource(R.string.activities_register_mark),
+                    modifier = Modifier.padding(start = space.s4, end = space.s4, top = space.s2),
+                    style = type.caption.copy(color = colors.fg2),
+                )
+            }
             MbRegisterRow(
                 studentName = name,
                 mark = mark,
@@ -897,6 +908,9 @@ private fun PupilRow(
         ) {
             BasicText(name, modifier = Modifier.weight(1f).align(Alignment.CenterVertically), style = type.bodyStrong.copy(color = colors.fg))
             MbStatusChip(kind = mark.statusKind(), label = words.labelOf(mark), modifier = Modifier.align(Alignment.CenterVertically))
+            if (onActivity) {
+                MbStatusChip(kind = MbStatusKind.Neutral, label = stringResource(R.string.activities_register_mark))
+            }
             if (scanned) {
                 MbStatusChip(kind = MbStatusKind.Neutral, label = stringResource(R.string.register_scanned_flag))
             }

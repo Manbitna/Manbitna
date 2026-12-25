@@ -1,0 +1,79 @@
+{% extends "layouts/app.html" %}
+{# One activity (047 US1, US3; FR-007, FR-012, FR-015, FR-016). #}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), subtitle, false, true) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = cancelled %}{{ fb::banner("warning", text) }}{% endif %}
+{% if draft %}
+{{ fb::banner("info", tr.t("activities-draft-banner")) }}
+<div class="cluster">
+  <form method="post" action="{{ action }}/publish"><button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-publish") }}</button></form>
+  {{ fb::dialog_open("discard-activity", tr.t("activities-discard"), "secondary") }}
+</div>
+{{ fb::dialog("discard-activity", tr.t("activities-discard"), tr.t("activities-discard-effect"), tr.t("activities-discard"), tr.t("action-cancel"), action ~ "/discard", false, "", "", true) }}
+{% endif %}
+{% if can_invite %}
+<div class="cluster">
+  <form method="post" action="{{ action }}/invite"><button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-invite") }}</button></form>
+</div>
+{% endif %}
+{% if can_remind %}
+{{ fb::dialog("remind-activity", tr.t("activities-remind"), remind_effect, tr.t("activities-remind"), tr.t("action-cancel"), action ~ "/remind") }}
+{% endif %}
+{{ nav::tabs(title, tabs) }}
+{% if let Some(v) = students %}
+{{ dv::data_view(v) }}
+{% else if tab == "supervisors" %}
+{% if clashing %}{{ fb::banner("warning", tr.t("activities-clash-banner"), tr.t("activities-clash-action"), cover_href.clone()) }}{% endif %}
+{% if can_ask %}
+<form method="post" action="{{ action }}/ask"><button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-ask") }}</button></form>
+{% endif %}
+{% if supervisors.is_empty() %}{{ fb::empty(tr.t("activities-no-supervisors")) }}{% else %}
+<ul class="stack" data-testid="activity-supervisors">
+  {% for s in supervisors %}
+  <li class="card home-card">
+    <p><b><bdi>{{ s.name }}</bdi></b> <span class="chip" data-kind="{{ s.chip_kind }}"><span>{{ s.chip_label }}</span></span></p>
+    <p class="home-muted">{{ s.detail }}</p>
+    {% if s.accept || s.decline %}
+    <form method="post" action="{{ action }}/supervisors/{{ s.id }}/reply" class="cluster">
+      <input type="hidden" name="client_id" value="{{ s.client_id }}">
+      {% if s.accept %}<button class="btn" data-variant="secondary" type="submit" name="accepted" value="1">{{ tr.t("activities-reply-record-accept") }}</button>{% endif %}
+      {% if s.decline %}<button class="btn" data-variant="secondary" type="submit" name="accepted" value="0">{{ tr.t("activities-reply-record-decline") }}</button>{% endif %}
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% else if tab == "conversation" %}
+{% if chat_off %}{{ fb::banner("info", tr.t("activities-group-chat-off")) }}{% endif %}
+{% if groups.is_empty() && can_create.is_empty() && !chat_off %}{{ fb::empty(tr.t("activities-group-none")) }}{% endif %}
+<ul class="stack" data-testid="activity-groups">
+  {% for g in groups %}
+  <li class="card home-card"><p><b>{{ g.title }}</b></p><p class="home-muted">{{ g.members }}</p><p><a class="btn" data-variant="secondary" href="{{ g.href }}">{{ tr.t("activities-group-open") }}</a></p></li>
+  {% endfor %}
+</ul>
+{% if !can_create.is_empty() %}
+<form method="post" action="{{ action }}/groups" class="cluster">
+  {% for c in can_create %}<button class="btn" data-variant="secondary" type="submit" name="kind" value="{{ c.0 }}">{{ c.1 }}</button>{% endfor %}
+</form>
+{% endif %}
+{% else %}
+{{ content::details(facts) }}
+{% endif %}
+{% if open %}
+{% call fb::sheet("cancel-activity", tr.t("activities-cancel"), tr.t("action-close")) %}
+  <form method="post" action="{{ action }}/cancel" class="stack">
+    <p>{{ tr.t("activities-cancel-effect") }}</p>
+    {% call inputs::textarea("reason", tr.t("activities-cancel-reason"), 280, "", "", "", true) %}{% endcall %}
+    <div class="sheet-actions"><button class="btn" data-variant="danger" type="submit">{{ tr.t("activities-cancel") }}</button></div>
+  </form>
+{% endcall %}
+{% endif %}
+{% endblock %}

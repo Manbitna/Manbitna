@@ -152,7 +152,10 @@ private struct RegisterOfficeList: View {
         let id = pupil.studentId
         return MbDataRow(
             id: id, title: pupil.name,
-            second: model.corrected.contains(id) ? l10n.t("register-corrected-flag") : "",
+            second: [
+                pupil.activity == true ? l10n.t("activities-register-mark") : nil,
+                model.corrected.contains(id) ? l10n.t("register-corrected-flag") : nil,
+            ].compactMap { $0 }.joined(separator: " · "),
             chip: pupil.mark.map { MbDataChip(kind: MbStatusKind(mark: $0.uiMark), label: words.label(of: $0.uiMark)) },
             button: register.can.correct ? MbDataAction(label: l10n.t("register-correct-action"), icon: "pencil") {
                 context.open(SchoolRoute(.Correction, id: register.session.id, relatedId: id))
@@ -516,6 +519,10 @@ private struct RegisterContent: View {
         if register.can.write {
             VStack(alignment: .leading, spacing: 0) {
                 // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
+                // Above the name: below the row's divider it would read as the next pupil's.
+                if pupil?.activity == true {
+                    Text(verbatim: l10n.t("activities-register-mark")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2).padding(.top, Tokens.Space.s2)
+                }
                 MbRegisterRow(
                     studentName: name, mark: mark?.uiMark, words: words, showDivider: !last,
                     noteCount: notes?.counts[id], onNote: notes.map { notes in { notes.open(id) } }, // 040 behaviour notes
@@ -537,6 +544,9 @@ private struct RegisterContent: View {
             MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
                 Text(verbatim: name).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
                 MbStatusChip(kind: MbStatusKind(mark: mark?.uiMark), label: words.label(of: mark?.uiMark))
+                if pupil?.activity == true {
+                    MbStatusChip(kind: .neutral, label: l10n.t("activities-register-mark"))
+                }
                 if scanned {
                     MbStatusChip(kind: .neutral, label: l10n.t("register-scanned-flag"))
                 }

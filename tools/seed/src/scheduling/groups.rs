@@ -150,5 +150,47 @@ async fn write(tx: &Transaction<'_>, s: &School) -> Result<()> {
         )
         .await?;
     }
+
+    // One published activity per school (047), so the isolation suites have rows in every table.
+    let activity = Uuid::from_u128(s.term.as_u128() + 0x3000);
+    tx.execute(
+        "INSERT INTO public.activities (id, school_id, name, place, day, starts, ends, consent_required, reply_by, state, published_at, created_by) \
+         VALUES ($1, $2, 'زيارة المكتبة', 'المكتبة العمومية', $3, '09:00', '11:00', true, $3, 'published', now(), $4)",
+        &[&activity, &s.id, &(today + chrono::Duration::days(14)), &s.created_by],
+    )
+    .await?;
+    let going: Vec<Uuid> = others.iter().copied().take(2).collect();
+    tx.execute(
+        "INSERT INTO public.activity_students (school_id, activity_id, student_id, added_by) SELECT $1, $2, m, $3 FROM unnest($4::uuid[]) AS m",
+        &[&s.id, &activity, &s.created_by, &going],
+    )
+    .await?;
+    let supervisor: Uuid = tx
+        .query_one(
+            "INSERT INTO public.activity_supervisors (school_id, activity_id, person_id, kind, added_by) \
+             SELECT $1, $2, person_id, 'staff', id FROM public.memberships WHERE id = $3 RETURNING id",
+            &[&s.id, &activity, &s.created_by],
+        )
+        .await?
+        .get(0);
+    if let Some(first) = going.first() {
+        tx.execute(
+            "INSERT INTO public.activity_answers (id, school_id, activity_id, student_id, round, answer, recorded_by, channel) \
+             VALUES (app.uuid_v7(), $1, $2, $3, 1, 'agree', $4, 'desk')",
+            &[&s.id, &activity, first, &s.created_by],
+        )
+        .await?;
+    }
+    tx.execute(
+        "INSERT INTO public.activity_supervisor_replies (id, school_id, supervisor_id, round, accepted, recorded_by) \
+         VALUES (app.uuid_v7(), $1, $2, 1, true, $3)",
+        &[&s.id, &supervisor, &s.created_by],
+    )
+    .await?;
+    tx.execute(
+        "INSERT INTO public.activity_events (school_id, activity_id, kind, actor_id) VALUES ($1, $2, 'published', $3)",
+        &[&s.id, &activity, &s.created_by],
+    )
+    .await?;
     Ok(())
 }

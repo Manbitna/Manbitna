@@ -18,6 +18,9 @@ struct FamilyHomeView: View {
     @State private var childItems: ChildItemsModel
     /// 038: the state of each open presence request on Home.
     @State private var presence: PresenceItemStates
+    /// 047 FR-009: the invitations to come.
+    @State private var activities: FamilyActivitiesModel
+    @State private var supervisions: SupervisionsModel
     @State private var dialUnavailable = false
     @State private var showAttendanceCard = false
     @Environment(\.mbTheme) private var theme
@@ -36,6 +39,12 @@ struct FamilyHomeView: View {
         ))
         _presence = State(initialValue: PresenceItemStates(
             service: LivePresenceService(api: app.api, membershipId: context?.membershipId ?? "")
+        ))
+        _activities = State(initialValue: FamilyActivitiesModel(
+            service: LiveActivitiesService(client: app.api.activities, membershipId: context?.membershipId ?? ""), studentId: nil, openOnly: true
+        ))
+        _supervisions = State(initialValue: SupervisionsModel(
+            service: LiveActivitiesService(client: app.api.activities, membershipId: context?.membershipId ?? "")
         ))
         _model = State(initialValue: FamilyHomeModel(
             reader: FamilyService(api: app.api, membershipId: context?.membershipId ?? ""),
@@ -94,8 +103,10 @@ struct FamilyHomeView: View {
                         items: childItems.items.filter(\.isPresence), states: presence,
                         childName: { id in model.children.first { $0.id == id }?.trimmedName }, open: open
                     )
+                    SupervisionCards(model: supervisions, monthNames: monthNames, open: open)
+                    FamilyActivityCards(model: activities, monthNames: monthNames, open: open)
                     ChildItemCards(
-                        items: childItems.items.filter { !$0.isPresence },
+                        items: childItems.items.filter { !$0.isPresence && !$0.isActivity },
                         childName: { id in model.children.first { $0.id == id }?.trimmedName }, open: open
                     )
                 }
@@ -136,6 +147,8 @@ struct FamilyHomeView: View {
         if model.isGuardian {
             await childItems.load()
             await presence.load(childItems.items)
+            await activities.load()
+            await supervisions.load()
         }
     }
 

@@ -74,7 +74,7 @@ struct PendingNotice: Equatable {
         }
         if childItem {
             // 040 behaviour notes: the type rides along so the note's renderer opens.
-            let route = SchoolRoute(.ChildItem, id: noticeId, relatedId: itemType == BehaviourFamily.itemType ? itemType : nil)
+            let route = SchoolRoute(.ChildItem, id: noticeId, relatedId: [BehaviourFamily.itemType, ActivityInvitation.itemType].contains(itemType ?? "") ? itemType : nil)
             return access.allows(.ChildItem) ? SchoolNavigation(scope: navigation.scope).push(route) : nil
         }
         let route = resolvedRoute ?? SchoolRoute(.Inbox, id: noticeId)

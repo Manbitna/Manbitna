@@ -42,6 +42,7 @@
 
 pub mod absences;
 pub mod account;
+pub mod activities;
 pub mod attendance_settings;
 pub mod audit;
 pub mod audit_trail;

@@ -7,6 +7,7 @@
 
 mod common;
 mod account;
+mod activities;
 mod attendance_absence;
 mod attendance_absence_access;
 mod attendance_absent_list;

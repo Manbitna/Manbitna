@@ -157,6 +157,8 @@ pub struct RosterEntry {
     /// `teacher`, or a scan source for a card or a historical self check-in (020). `None`
     /// when the pupil has no mark row.
     pub source: Option<String>,
+    /// Takes part in an activity overlapping the session (047 FR-025). It marks nothing.
+    pub activity: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -494,6 +496,13 @@ pub(crate) fn check_session_openable(ctx: &SessionContext) -> std::result::Resul
 }
 
 /// Loads the roster + current/effective marks for a session in **one query** (research R16).
+async fn mark_activity(tx: &impl GenericClient, session: &SessionRefRow, roster: &mut [RosterEntry]) -> Result<()> {
+    let ids: Vec<Uuid> = roster.iter().map(|e| e.student_id).collect();
+    let out = crate::activities::out_on_activity(tx, session.session_date, session.start_time, session.end_time, &ids).await?;
+    roster.iter_mut().for_each(|e| e.activity = out.contains(&e.student_id));
+    Ok(())
+}
+
 async fn load_roster(
     tx: &impl GenericClient,
     group_id: Uuid,
@@ -543,6 +552,7 @@ async fn load_roster(
                 corrected: r.try_get(5)?,
                 marked_at: r.try_get(6)?,
                 source: r.try_get(7)?,
+                activity: false,
             })
         })
         .collect()
@@ -567,7 +577,8 @@ pub async fn get_register(
         return Err(if ctx.had_ended_cover { Refusal::CoverAccessEnded } else { Refusal::Forbidden });
     }
 
-    let roster = load_roster(tx, ctx.session.group_id, ctx.session.session_date, ctx.register_id).await?;
+    let mut roster = load_roster(tx, ctx.session.group_id, ctx.session.session_date, ctx.register_id).await?;
+    mark_activity(tx, &ctx.session, &mut roster).await?;
     let has_any_mark = roster.iter().any(|e| e.mark.is_some());
     let state = register_state(ctx.register_status, usize::from(has_any_mark));
     let is_submitted = ctx.register_status == Some(RegisterStatus::Submitted);
@@ -706,6 +717,7 @@ fn roster_entry_to_json(e: &RosterEntry) -> Value {
         "corrected": e.corrected,
         "marked_at": e.marked_at.map(|t| t.to_rfc3339()),
         "source": e.source,
+        "activity": e.activity,
     })
 }
 
@@ -718,6 +730,7 @@ fn roster_entry_from_json(v: &Value) -> Option<RosterEntry> {
         corrected: v["corrected"].as_bool().unwrap_or(false),
         marked_at: parse_dt_opt(&v["marked_at"]),
         source: v["source"].as_str().map(str::to_string),
+        activity: v["activity"].as_bool().unwrap_or(false),
     })
 }
 
@@ -981,7 +994,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
     if inp.submit.is_some()
         && let Err(missing) = validate_submit(&roster_ids, &post_marks)
     {
-        let roster_view = roster_ids
+        let mut roster_view: Vec<RosterEntry> = roster_ids
             .iter()
             .map(|sid| {
                 let e = &state_map[sid];
@@ -994,9 +1007,11 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     corrected: false,
                     marked_at: e.draft.map(|d| d.marked_at),
                     source: e.source(),
+                    activity: false,
                 }
             })
             .collect();
+        mark_activity(&req.tx, &ctx.session, &mut roster_view).await?;
         return Err(Refusal::RosterIncomplete { missing, roster: roster_view });
     }
 
@@ -1149,7 +1164,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
     };
 
     // Include current roster if submit sent a different set of student ids.
-    let roster_opt = inp.submit.as_ref().and_then(|s| {
+    let mut roster_opt: Option<Vec<RosterEntry>> = inp.submit.as_ref().and_then(|s| {
         let mut sent = s.student_ids.clone();
         sent.sort();
         let mut cur = roster_ids.clone();
@@ -1168,11 +1183,15 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                         corrected: false,
                         marked_at: e.draft.map(|d| d.marked_at),
                         source: e.source(),
+                        activity: false,
                     }
                 })
                 .collect()
         })
     });
+    if let Some(roster) = &mut roster_opt {
+        mark_activity(&req.tx, &ctx.session, roster).await?;
+    }
 
     let result = SyncResult {
         register: RegisterSummary {

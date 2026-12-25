@@ -306,6 +306,27 @@ pub async fn eligible_membership_ids(
                               AND ge.group_id = seg.group_id
                               AND daterange(ge.starts_on, ge.ends_on) @> ctx.school_day
                         ))
+                    OR (seg.segment_kind = 'activity_supervisors' AND EXISTS (
+                        SELECT FROM activity_supervisors v
+                        WHERE v.school_id = m.school_id AND v.activity_id = seg.activity_id
+                          AND v.person_id = m.person_id AND v.removed_at IS NULL
+                          AND (v.kind = 'guardian') = (m.role = 'guardian')
+                    ))
+                    OR (seg.segment_kind = 'activity_guardians' AND m.role = 'guardian' AND EXISTS (
+                        SELECT FROM activity_students x
+                        JOIN activities a ON a.school_id = x.school_id AND a.id = x.activity_id
+                        JOIN students s ON s.school_id = x.school_id AND s.id = x.student_id AND s.status = 'enrolled'
+                        JOIN guardian_links gl ON gl.school_id = s.school_id AND gl.student_id = s.id AND gl.verified_at IS NOT NULL
+                          AND daterange(gl.starts_on, gl.ends_on) @> ctx.school_day
+                        JOIN guardians ga ON ga.school_id = gl.school_id AND ga.id = gl.guardian_id AND ga.person_id = m.person_id
+                        WHERE x.school_id = m.school_id AND x.activity_id = seg.activity_id AND x.removed_at IS NULL
+                          AND s.date_of_birth > a.day - interval '18 years'
+                          AND (NOT a.consent_required OR 'agree' = (
+                              SELECT y.answer FROM activity_answers y
+                              WHERE y.school_id = x.school_id AND y.activity_id = x.activity_id AND y.student_id = x.student_id
+                                AND y.round = a.round
+                              ORDER BY y.at DESC, y.id DESC LIMIT 1))
+                    ))
                     OR (seg.segment_kind = 'committee_member' AND seg.membership_id = m.id)
                   )
             )

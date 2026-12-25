@@ -55,6 +55,7 @@ extension SchoolPage {
         case .ReversePayment: "tuition-reverse-title"
         case .Statement: "tuition-statement-title"
         case .Inventory: "inventory-title"
+        case .Activities, .Supervision: "activities-title"
         case .Search: "search-title"
         case .ExtraSessionForm: "extra-add-action"
         case .ExtraSessions: "extra-list-title"
@@ -167,6 +168,7 @@ struct RoleHomeView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var teacherStaffId: String?
+    @State private var supervisions: SupervisionsModel?
 
     var body: some View {
         if let role = app.context?.role, role == "guardian" || role == "student" {
@@ -213,13 +215,16 @@ struct RoleHomeView: View {
                     )
                     // Without an answer from the school the old shortcuts stay, so nobody is stranded.
                     if officeHome.summary == nil, officeHome.failure != nil, let access { links(access) }
+                    supervisionCards
                 } else if app.context?.role == "teacher" {
                     teacherLead
+                    supervisionCards
                     if let access { links(access) }
                     if let content = home.content {
                         ForEach(content.sections.filter { $0.id != "next_session" }) { section in sectionView(section) }
                     }
                 } else {
+                    supervisionCards
                     if let access { links(access) }
                     if let content = home.content {
                         ForEach(content.sections) { section in sectionView(section) }
@@ -242,6 +247,13 @@ struct RoleHomeView: View {
             }.value
         }
         .task(id: app.context?.membershipId) {
+            // 047: a supervisor of any role; a failed read shows no card.
+            guard let membershipId = app.context?.membershipId else { return }
+            let model = SupervisionsModel(service: LiveActivitiesService(client: app.api.activities, membershipId: membershipId))
+            await model.load()
+            supervisions = model
+        }
+        .task(id: app.context?.membershipId) {
             // The summary asks again every five minutes while this page is on screen (012 FR-047).
             await officeHome?.keepFresh()
         }
@@ -253,6 +265,13 @@ struct RoleHomeView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await officeHome?.load() } }
+        }
+    }
+
+    @ViewBuilder private var supervisionCards: some View {
+        if let supervisions {
+            SupervisionCards(model: supervisions, monthNames: app.context?.school.monthNames, open: open)
+                .padding(.top, Tokens.Space.s3)
         }
     }
 

@@ -226,3 +226,39 @@ pub async fn latest_notice_reach(req: &Request<'_>) -> crate::Result<Option<Noti
     let rows = req.tx.query_typed(&sql, &[]).await?;
     NoticeReach::from_row(&rows[0], 0)
 }
+
+/// One reminder alert for each of these child items, to every guardian its path still reaches, set
+/// based whatever the number of pupils. `event` names the 037 inventory row. Returns the intents.
+pub async fn remind_items(req: &Request<'_>, notices: &[Uuid], event: domain::notifications::Event) -> crate::Result<Vec<Uuid>> {
+    let rows = req
+        .tx
+        .query_typed(
+            "WITH items AS (
+                SELECT n.id AS notice_id, v.sequence, v.ack_epoch FROM unnest($1::uuid[]) AS n(id)
+                CROSS JOIN LATERAL (SELECT r.sequence, r.ack_epoch FROM inbox_notice_revisions r
+                    WHERE r.school_id = app.current_school_id() AND r.notice_id = n.id ORDER BY r.sequence DESC LIMIT 1) v
+            ), targets AS (
+                SELECT DISTINCT rc.id, rc.notice_id FROM inbox_recipients rc
+                JOIN items i ON i.notice_id = rc.notice_id
+                JOIN inbox_live_paths p ON p.school_id = rc.school_id AND p.recipient_id = rc.id
+                WHERE rc.school_id = app.current_school_id() AND rc.addressed_role = 'guardian'
+            ), reminder AS (
+                INSERT INTO inbox_reminders (id, school_id, notice_id, ack_epoch, actor_id)
+                SELECT app.uuid_v7(), app.current_school_id(), i.notice_id, i.ack_epoch, app.current_membership_id()
+                FROM items i WHERE EXISTS (SELECT FROM targets t WHERE t.notice_id = i.notice_id)
+                RETURNING id, notice_id
+            ), written AS (
+                INSERT INTO inbox_reminder_targets (id, school_id, reminder_id, recipient_id, notice_id)
+                SELECT app.uuid_v7(), app.current_school_id(), m.id, t.id, m.notice_id
+                FROM reminder m JOIN targets t ON t.notice_id = m.notice_id
+            )
+            INSERT INTO inbox_alert_intents (id, school_id, notice_id, revision, kind, reminder_id, event, category, actor_id)
+            SELECT app.uuid_v7(), app.current_school_id(), m.notice_id, i.sequence, 'reminder', m.id, $2, $3,
+                   app.current_membership_id()
+            FROM reminder m JOIN items i ON i.notice_id = m.notice_id
+            RETURNING id",
+            &[(&notices, Type::UUID_ARRAY), (&event.code(), Type::TEXT), (&event.category().code(), Type::TEXT)],
+        )
+        .await?;
+    rows.iter().map(|r| Ok(r.try_get(0)?)).collect()
+}

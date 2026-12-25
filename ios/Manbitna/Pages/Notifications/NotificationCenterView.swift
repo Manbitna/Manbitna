@@ -83,6 +83,7 @@ private struct NotificationCenterView: View {
         case "behaviour_note": target.recordId.map { SchoolRoute(.BehaviourNotes, id: $0) }
         case "suggestion_review": SchoolRoute(.Suggestions)
         case "extra_session": target.recordId.map { SchoolRoute(.ExtraSessions, id: $0) }
+        case "activity": target.recordId.map { SchoolRoute(.Activities, id: $0) }
         default: nil
         }
     }

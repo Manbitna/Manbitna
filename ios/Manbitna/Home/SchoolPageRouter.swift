@@ -25,6 +25,7 @@ enum SchoolPageRouter {
         TuitionPages.self,
         SearchPages.self,
         InventoryPages.self,
+        ActivitiesPages.self,
         SuggestionsPages.self,
         ScanPages.self,
         ConversationsPages.self,

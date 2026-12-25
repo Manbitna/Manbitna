@@ -108,6 +108,7 @@ const DEFS: &[Def] = &[
     Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[], section: Some(Planning) },
     Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
     // Without a selected group the entry asks which group before it opens its week (screens.md).
+    Def { id: "activities", label: "activities-title", icon: "calendar-days", path: "office/activities", also: &[], action: Action::ManageActivities, hide_from: &[], section: Some(Planning) },
     Def { id: "group-week", label: "nav-group-week", icon: "calendar-days", path: "office/groups?pick=week", also: &[], action: Action::ViewGroups, hide_from: &[], section: Some(Planning) },
     Def { id: "notification-center", label: "notification-center-title", icon: "bell", path: "notifications", also: &[], action: Action::ViewSchedule, hide_from: NOT_OFFICE, section: Some(Comms) },
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: NOT_OFFICE, section: Some(Comms) },
@@ -286,6 +287,7 @@ const SCHOOL: &[(&str, &[Row])] = &[
         Nav("timetable"),
         Nav("group-week"),
         Nav("calendar"),
+        Nav("activities"),
         Page("changes", "changes-title", "refresh-cw", "office/changes", Action::ManageSessionChanges, OFFICE),
         Page("extra-sessions", "extra-list-title", "plus", "office/extra-sessions", Action::ViewSchedule, OFFICE),
         Page("cover", "cover-desk-title", "users", "cover", Action::CoverDesk, OFFICE),
@@ -465,12 +467,12 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
+            ["home", "today", "sessions", "timetable", "groups", "activities", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "today", "sessions", "timetable", "groups", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
+            ["home", "today", "sessions", "timetable", "groups", "activities", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         // 040 FR-019: the behaviour feed is the Director role's alone.
@@ -507,7 +509,7 @@ mod tests {
         // FR-012: the teacher's navigation is their own.
         for grants in [&[][..], &Permission::ALL[..]] {
             let got = ids(Role::Teacher, grants);
-            for office in ["students", "staff", "groups", "timetable", "calendar", "inventory", "people", "settings", "tuition", "pay"] {
+            for office in ["students", "staff", "groups", "timetable", "calendar", "activities", "inventory", "people", "settings", "tuition", "pay"] {
                 assert!(!got.contains(&office.to_string()), "{office} for a teacher with {grants:?}");
             }
             assert_eq!(got, ["home", "inbox", "my-week", "my-groups", "my-behaviour-notes", "my-record", "conversations", "suggestions"]);
@@ -691,7 +693,7 @@ mod tests {
             [
                 (tr.t("nav-section-office"), 1),
                 (tr.t("nav-section-daily"), 2),
-                (tr.t("nav-section-planning"), 3),
+                (tr.t("nav-section-planning"), 4),
                 (tr.t("nav-section-comms"), 6),
                 (String::new(), 1),
                 (tr.t("nav-section-community"), 3),

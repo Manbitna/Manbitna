@@ -1,0 +1,4 @@
+{% import "components/choices.html" as choices %}
+<div class="stack" id="pick-{{ p.name }}">
+  {% for o in p.options %}{% call choices::checkbox(p.name, o.label.clone(), o.checked, false, false, "", o.value.clone()) %}{% endcall %}{% endfor %}
+</div>

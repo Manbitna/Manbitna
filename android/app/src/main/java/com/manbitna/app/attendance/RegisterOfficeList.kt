@@ -57,11 +57,12 @@ internal fun RegisterOfficeList(
     val correct = stringResource(R.string.register_correct_action)
     val history = stringResource(R.string.pupil_attendance_title)
     val corrected = stringResource(R.string.register_corrected_flag)
+    val onActivity = stringResource(R.string.activities_register_mark)
     val rows = list.page.items.map { pupil ->
         MbDataRow(
             id = pupil.studentId,
             title = pupil.name,
-            second = if (pupil.corrected) corrected else "",
+            second = listOfNotNull(onActivity.takeIf { pupil.activity }, corrected.takeIf { pupil.corrected }).joinToString(" · "),
             chip = when (pupil.mark) {
                 "present" -> MbDataChip(MbStatusKind.Present, reg.labels.present)
                 "absent" -> MbDataChip(MbStatusKind.Absent, reg.labels.absent)

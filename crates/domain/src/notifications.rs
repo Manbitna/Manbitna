@@ -144,6 +144,8 @@ pub enum Recipients {
     DirectorAndAdministrators,
     /// The session's teacher while currently assigned.
     SessionTeacher,
+    /// 047: a supervisor still on the activity.
+    ActivitySupervisors,
 }
 
 /// Every 2026-12-20 inventory row, for the 038, 039 and 040 producers to name when they create an
@@ -169,10 +171,16 @@ pub enum Event {
     SessionRestored,
     SessionCancelledByTeacher,
     SessionChangedByOffice,
+    ActivityInvitation,
+    ActivityReminder,
+    SupervisorRequested,
+    /// 047: a new day or time. Guardians and supervisors are told.
+    ActivityChanged,
+    ActivityCancelled,
 }
 
 impl Event {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 24] = [
         Self::UrgentRequestSent,
         Self::UrgentRequestReminded,
         Self::UrgentRequestEscalated,
@@ -192,6 +200,11 @@ impl Event {
         Self::SessionRestored,
         Self::SessionCancelledByTeacher,
         Self::SessionChangedByOffice,
+        Self::ActivityInvitation,
+        Self::ActivityReminder,
+        Self::SupervisorRequested,
+        Self::ActivityChanged,
+        Self::ActivityCancelled,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -215,6 +228,11 @@ impl Event {
             Self::SessionRestored => "session_restored",
             Self::SessionCancelledByTeacher => "session_cancelled_by_teacher",
             Self::SessionChangedByOffice => "session_changed_by_office",
+            Self::ActivityInvitation => "activity_invitation",
+            Self::ActivityReminder => "activity_reminder",
+            Self::SupervisorRequested => "supervisor_requested",
+            Self::ActivityChanged => "activity_changed",
+            Self::ActivityCancelled => "activity_cancelled",
         }
     }
 
@@ -233,7 +251,12 @@ impl Event {
             | Self::ExtraSessionChanged
             | Self::ExtraSessionCancelled
             | Self::SessionCancelled
-            | Self::SessionRestored => Category::SchoolNotices,
+            | Self::SessionRestored
+            | Self::ActivityInvitation
+            | Self::ActivityReminder
+            | Self::SupervisorRequested => Category::SchoolNotices,
+            // 047 research R6: a family may otherwise turn up on the wrong day.
+            Self::ActivityChanged | Self::ActivityCancelled => Category::EssentialNotices,
             Self::NoteToGuardians | Self::NoteToDirection | Self::NoteAnsweredToAuthor | Self::AuthorAnswerToFamily => Category::TeacherNotes,
             Self::ExtraSessionByTeacher | Self::ExtraSessionForTeacher => Category::ExtraSessions,
             // 038 FR-028: mandatory, pupils may be waiting or a teacher may travel for nothing.
@@ -248,7 +271,12 @@ impl Event {
             | Self::UrgentRequestCancelled
             | Self::RequestSent
             | Self::RequestReminded
-            | Self::NoteToGuardians => Recipients::SavedGuardiansStillLinked,
+            | Self::NoteToGuardians
+            | Self::ActivityInvitation
+            | Self::ActivityReminder
+            // Their supervisors are told too, through the feature alert.
+            | Self::ActivityChanged
+            | Self::ActivityCancelled => Recipients::SavedGuardiansStillLinked,
             Self::UrgentRequestEscalated => Recipients::UrgentFollowUpOwner,
             Self::NoteToDirection => Recipients::DirectionInRole,
             Self::NoteAnsweredToAuthor => Recipients::AuthorWhileReaching,
@@ -258,6 +286,7 @@ impl Event {
             Self::ExtraSessionCancelled | Self::SessionRestored => Recipients::FirstNoticeGuardiansStillLinked,
             Self::ExtraSessionByTeacher | Self::SessionCancelledByTeacher => Recipients::DirectorAndAdministrators,
             Self::ExtraSessionForTeacher | Self::SessionChangedByOffice => Recipients::SessionTeacher,
+            Self::SupervisorRequested => Recipients::ActivitySupervisors,
         }
     }
 
@@ -383,6 +412,11 @@ mod tests {
             (SessionRestored, Category::SchoolNotices, NOTICE_PROMPT),
             (SessionCancelledByTeacher, Category::CoverAction, "push-neutral"),
             (SessionChangedByOffice, Category::CoverAction, "push-neutral"),
+            (ActivityInvitation, Category::SchoolNotices, "push-neutral"),
+            (ActivityReminder, Category::SchoolNotices, "push-neutral"),
+            (SupervisorRequested, Category::SchoolNotices, "push-neutral"),
+            (ActivityChanged, Category::EssentialNotices, "push-neutral"),
+            (ActivityCancelled, Category::EssentialNotices, "push-neutral"),
         ] {
             assert_eq!(event.category(), category, "{event:?}");
             assert_eq!(event.prompt_key(), prompt, "{event:?}");

@@ -34,6 +34,7 @@ private val SECTIONS: List<DrawerSection> = listOf(
             e(SchoolPage.Week, R.string.week_schedule_title, R.drawable.ic_calendar_days),
             e(SchoolPage.Timetables, R.string.timetable_title, R.drawable.ic_calendar_days),
             e(SchoolPage.Calendar, R.string.calendar_title, R.drawable.ic_calendar),
+            e(SchoolPage.Activities, R.string.activities_title, R.drawable.ic_calendar_days),
             e(SchoolPage.Changes, R.string.changes_title, R.drawable.ic_refresh_cw),
             e(SchoolPage.ExtraSessions, R.string.extra_list_title, R.drawable.ic_plus),
             e(SchoolPage.CoverDesk, R.string.cover_desk_title, R.drawable.ic_users),

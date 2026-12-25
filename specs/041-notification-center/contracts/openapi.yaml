@@ -153,7 +153,7 @@ components:
         id: {type: string, format: uuid}
         kind:
           type: string
-          enum: [presence_escalation, cover_work, behaviour_note, suggestion_submitted, extra_session]
+          enum: [presence_escalation, cover_work, behaviour_note, suggestion_submitted, extra_session, activity_reply]
         title: {type: string}
         detail:
           type: string
@@ -171,9 +171,9 @@ components:
     Target:
       type: object
       required: [screen]
-      description: Internal feature route. A record ID is required for presence, cover assignment, behaviour and extra session. List destinations omit record IDs.
+      description: Internal feature route. A record ID is required for presence, cover assignment, behaviour, extra session and activity. List destinations omit record IDs.
       properties:
         screen:
           type: string
-          enum: [presence_request, cover_desk, cover_assignment, behaviour_note, suggestion_review, extra_session]
+          enum: [presence_request, cover_desk, cover_assignment, behaviour_note, suggestion_review, extra_session, activity]
         recordId: {type: string, format: uuid}

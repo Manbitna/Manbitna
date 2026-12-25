@@ -39,6 +39,12 @@ const ROUTES: &[(Method, &str)] = &[
         "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/presence-requests/0190aaaa-0000-7000-8000-000000000003/answers",
     ),
     (Method::POST, "/s/some-school/director/presence/0190aaaa-0000-7000-8000-000000000003/cancel"),
+    // 047: a family's note on an activity answer (FR-014).
+    (
+        Method::POST,
+        "/api/v1/m/0190aaaa-0000-7000-8000-000000000001/activities/invitations/0190aaaa-0000-7000-8000-000000000003/answer",
+    ),
+    (Method::POST, "/s/some-school/guardian/activities/0190aaaa-0000-7000-8000-000000000003/answer"),
     // 040 behaviour notes: note text, motives, reasons and staff messages (FR-031).
     (Method::POST, "/s/some-school/teacher/behaviour-notes"),
     (Method::POST, "/s/some-school/teacher/behaviour-notes/preview"),

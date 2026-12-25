@@ -268,6 +268,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("duration", "3")
         .str("first", "3")
         .str("second", "3")
+        // 047 activities
+        .str("agreed", "3")
+        .str("bring", "3")
         // 046 data view
         .str("sent", "3") .str("loaded", "3")
         .str("total", "3")

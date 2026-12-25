@@ -346,3 +346,14 @@
     display: none;
   }
 }
+
+/* 047 added the director's «الأنشطة»; under the strip the entries give it back. */
+@media (min-width: 600px) {
+  .demo-strip + .app-shell .side-items {
+    gap: 0;
+  }
+
+  .demo-strip + .app-shell .side-item {
+    min-block-size: calc(var(--mb-target) - 3px);
+  }
+}

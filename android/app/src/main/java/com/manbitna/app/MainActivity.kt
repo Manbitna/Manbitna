@@ -681,7 +681,12 @@ private fun SignedInSchool(
     val masterDetail = twoPane && masterOf(route.page) != null && access.allows(masterOf(route.page)!!)
     val childItemsSource = remember(api, session, membership, context.settings.timezone) {
         val inbox = api.inbox.withSession(session).forMembership(membership)
-        ChildItemsSource(context.settings.timezone, outcome = { item -> com.manbitna.app.presence.rememberPresenceOutcome(clients.presence, item, zone) }) { child ->
+        ChildItemsSource(
+            context.settings.timezone,
+            outcome = { item -> com.manbitna.app.presence.rememberPresenceOutcome(clients.presence, item, zone) },
+            activities = clients.activities.takeIf { context.role == "guardian" },
+            monthNames = context.settings.monthNames,
+        ) { child ->
             inbox.childItems(child)
         }
     }
@@ -819,10 +824,15 @@ private fun SignedInSchool(
                         }
                         // 038: the child's page opens every item by its notice; a presence request shows its own page.
                         if (route.relatedId == com.manbitna.app.presence.NOTICE_VIEW) notice()
-                        else com.manbitna.app.presence.PresenceOrNotice(clients.presence, route.requiredId, zone, open, notice) { content ->
-                            SchoolFrame(route.copy(page = SchoolPage.PresenceRequest), backAction, detailInsets) { content(it) }
+                        // 047: an activity invitation opens the activity; anything else goes on to 038 and 005.
+                        else com.manbitna.app.activities.ActivityOrNotice(clients.activities, route.requiredId, context.settings.monthNames, detailInsets, back) {
+                            com.manbitna.app.presence.PresenceOrNotice(clients.presence, route.requiredId, zone, open, notice) { content ->
+                                SchoolFrame(route.copy(page = SchoolPage.PresenceRequest), backAction, detailInsets) { content(it) }
+                            }
                         }
                     }
+                    route.page == SchoolPage.Supervision ->
+                        com.manbitna.app.activities.SupervisionPage(clients.activities, route.requiredId, context.settings.monthNames, detailInsets, back)
                     route.page == SchoolPage.FamilyThread -> {
                         val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
                         ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
@@ -841,7 +851,7 @@ private fun SignedInSchool(
                         onBack = backAction,
                         modifier = detailInsets,
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || route.page == SchoolPage.Activities || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -851,6 +861,7 @@ private fun SignedInSchool(
                                             InboxButton(R.string.inbox_title) { open(SchoolRoute(SchoolPage.Inbox)) }
                                         }
                                         OfficeWorkShortcuts(access, open)
+                                        com.manbitna.app.activities.SupervisionCards(clients.activities, context.settings.monthNames, { open(SchoolRoute(SchoolPage.Supervision, it)) })
                                     },
                                 )
                             }
@@ -885,6 +896,7 @@ private fun SignedInSchool(
                                 initialAmount = route.prefill["amount"], // 044 FR-016
                             )
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier, print = clients.directories::list)
+                            SchoolPage.Activities -> com.manbitna.app.home.ActivitiesScreen(clients.activities, access.contacts, today, context.settings.monthNames, backAction, modifier, onOpenConversation = { open(SchoolRoute(SchoolPage.ConversationDetail, id = it)) }, openId = route.id)
                             SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose ->
                                 com.manbitna.app.presence.PresenceDestination(route, clients.presence, clients.attendance, access.office, zone, open, replace, modifier)
                             SchoolPage.SessionCancellation -> {

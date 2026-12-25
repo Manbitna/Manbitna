@@ -17,7 +17,7 @@ enum SchoolSections {
             .NotificationCenter, .BehaviourNotes, .MyBehaviourNotes, // 040 behaviour notes
         ]),
         Section(titleKey: "nav-section-planning", pages: [
-            .Week, .Timetables, .Calendar, .Changes, .ExtraSessions, .CoverDesk, .OfficeAbsences, .MyAbsences,
+            .Week, .Timetables, .Calendar, .Activities, .Changes, .ExtraSessions, .CoverDesk, .OfficeAbsences, .MyAbsences,
         ]),
         Section(titleKey: "nav-section-attendance", pages: [
             .Today, .Registers, .Outstanding, .AbsentPupils, .ReleaseQueue, .Scan, .AttendanceSettings,

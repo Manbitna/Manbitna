@@ -41,6 +41,24 @@
         ],
         "createdAt": "2026-12-20T15:53:49.196Z",
         "reason": "DESIGN.md: Waha sand-page #F6F2EA is the product's documented ground; review page matches the mockups it indexes"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "mono\",ui-monospace,monospace",
+        "files": [
+          "design/mockups/047-school-events/index.html"
+        ],
+        "createdAt": "2026-12-24T16:24:26.766Z",
+        "reason": "mockup chrome URL bar and code labels; user's global CLAUDE.md keeps code and labels monospace"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/mockups/047-school-events/index.html"
+        ],
+        "createdAt": "2026-12-24T16:24:26.799Z",
+        "reason": "product's own sand page from DESIGN.md; mockup must match the shipped product"
       }
     ]
   }

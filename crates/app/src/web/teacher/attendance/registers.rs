@@ -163,6 +163,7 @@ struct PupilRow {
     mark_label: String,
     corrected: bool,
     scanned: bool,
+    activity: bool,
     // 040 behaviour notes (FR-002): the row's «ملاحظة» button and this lesson's count.
     note_href: String,
     note_label: String,
@@ -476,6 +477,7 @@ async fn render_register_page(
                 mark_label: ml,
                 corrected: e.corrected,
                 scanned: e.source.as_deref().is_some_and(|source| source.starts_with("check_in_")),
+                activity: e.activity,
                 note_href,
                 note_label,
                 note_sent,

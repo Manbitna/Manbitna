@@ -155,6 +155,11 @@ suggestion box.
 | V02 | Notice discussions and group rooms: posts, quotes, official answers, polls, votes, mute (031 FR-001 to FR-005, FR-009) | `031:getConversationChanges`, `031:createConversationPost`, `031:voteOnConversationPost`, `031:updateConversationParticipation` | `ConversationDetailScreen` | `ConversationDetailView` | built |
 | V03 | Moderation, reporting, corrections and school opt-in settings (031 FR-006, FR-011) | `031:reportConversationPost`, `031:performConversationAction`, `031:updateConversationSettings` | `ConversationDetailScreen` | `ConversationDetailView` | built |
 | N01 | Direction notification center and Home entry (041 FR-003, FR-006–008) | `041:listNotificationCenter`, `041:openNotificationCenterAlert`, `012:notificationUnreadBadge` | `NotificationCenterScreen`, `OfficeHomeContent` | `NotificationCenterView`, `OfficeHomeView` | built |
+| A01 | Activities list, new and edit, publish, discard and print (047 FR-001 to FR-008, FR-016) | `047:listActivities`, `047:createActivity`, `047:getActivityOptions`, `047:printActivities`, `047:getActivity`, `047:updateActivity`, `047:discardActivity`, `047:publishActivity`, `047:printActivity` | `ActivitiesScreen` | `ActivitiesListView`, `ActivityPageView` | built |
+| A02 | Families: invite, remind, answer for one child, office record (047 FR-009 to FR-015) | `047:inviteActivityFamilies`, `047:remindActivityFamilies`, `047:recordActivityAnswer`, `047:listFamilyActivities`, `047:answerFamilyActivity` | `ActivitiesScreen`, `FamilyActivityCards` | `ActivityAnswerView`, `FamilyActivityCards` | built |
+| A03 | Supervisors: ask, reply, record, the list once accepted (047 FR-017, FR-018) | `047:askActivitySupervisors`, `047:replyAsSupervisor`, `047:recordSupervisorReply`, `047:listSupervisions`, `047:getSupervision` | `SupervisionCards`, `SupervisionPage` | `SupervisionCards`, `SupervisionPage` | built |
+| A04 | Next steps and group chats after publishing (047 FR-019 to FR-021) | `047:getActivityNextSteps`, `047:runActivityNextSteps`, `047:createActivityGroup` | `ActivitiesScreen` | `ActivityPageView` | built |
+| A05 | Change or cancel a published activity (047 FR-022, FR-023) | `047:cancelActivity`, `047:updateActivity` | `ActivitiesScreen` | `ActivityPageView` | built |
 
 ## Shared building blocks
 

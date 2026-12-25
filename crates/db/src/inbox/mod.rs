@@ -20,13 +20,13 @@ pub use access::{
     question_children,
 };
 pub use audience::{GuardianChoice, Preview, PupilPreview, choose_guardian, preview, publish, publish_confirmed};
-pub use child_items::{ChildItemRow, child_item_ref, child_items, close_child_item};
+pub use child_items::{ChildItemRow, child_item_ref, child_items, close_child_item, close_child_items};
 pub use notices::{
     Draft, Notice, NoticeList, NoticeRef, NoticeView, create_draft, get_draft, get_notice,
     list_drafts, list_notices, save_draft,
 };
 
-pub use followup::{NoticeReach, RecipientStatus, Reminder, latest_notice_reach, recipient_status, remind};
+pub use followup::{NoticeReach, RecipientStatus, Reminder, latest_notice_reach, recipient_status, remind, remind_items};
 pub(crate) use followup::notice_reach_ctes;
 pub use receipts::{ReceiptEvent, record_receipt};
 pub use revisions::{Change, Version, change_notice, history};
