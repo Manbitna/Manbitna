@@ -417,19 +417,17 @@ private fun ProgressHead(vm: StudentProgressViewModel, name: String) {
     val type = LocalMbType.current
     val report = vm.report
     val soft = colors.onMain.copy(alpha = 0.8f)
-    Column(verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s3)) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(ProgressArt.avatar), contentAlignment = Alignment.Center) {
-                BasicText(name.trim().take(1), style = type.title.copy(color = ProgressArt.avatarText, fontWeight = FontWeight(700)))
-            }
-            Column(Modifier.weight(1f)) {
-                BasicText(
-                    name,
-                    style = type.heading.copy(color = colors.onMain, fontWeight = FontWeight(700)),
-                    modifier = Modifier.semantics { heading() },
-                )
-                report?.let { BasicText(it.unit, style = type.small.copy(color = soft)) }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(space.s3), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(ProgressArt.avatar), contentAlignment = Alignment.Center) {
+            BasicText(name.trim().take(1), style = type.title.copy(color = ProgressArt.avatarText, fontWeight = FontWeight(700)))
+        }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText(
+                name,
+                style = type.heading.copy(color = colors.onMain, fontWeight = FontWeight(700), textAlign = TextAlign.Center),
+                modifier = Modifier.semantics { heading() },
+            )
+            report?.let { BasicText(it.unit, style = type.small.copy(color = soft, textAlign = TextAlign.Center)) }
         }
         if (report != null && report.period.label != null && report.results.isNotEmpty()) {
             val shape = RoundedCornerShape(space.radiusControl)

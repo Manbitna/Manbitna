@@ -545,24 +545,23 @@ private struct ProgressHead: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            HStack(spacing: Tokens.Space.s3) {
-                Text(verbatim: MbAvatar(name: name).initial)
-                    .mbText(theme.type.title).fontWeight(.bold).foregroundStyle(ProgressArt.avatarText)
-                    .frame(width: 56, height: 56)
-                    .background(ProgressArt.avatar, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: name).mbText(theme.type.heading).fontWeight(.bold).foregroundStyle(theme.colors.onMain)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("progress.student")
-                    if let unit = model.report?.unit {
-                        Text(verbatim: unit).mbText(theme.type.small).foregroundStyle(theme.colors.onMain.opacity(0.8))
-                    }
+        VStack(spacing: Tokens.Space.s3) {
+            Text(verbatim: MbAvatar(name: name).initial)
+                .mbText(theme.type.title).fontWeight(.bold).foregroundStyle(ProgressArt.avatarText)
+                .frame(width: 56, height: 56)
+                .background(ProgressArt.avatar, in: Circle())
+                .accessibilityHidden(true)
+            VStack(spacing: 2) {
+                Text(verbatim: name).mbText(theme.type.heading).fontWeight(.bold).foregroundStyle(theme.colors.onMain)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("progress.student")
+                if let unit = model.report?.unit {
+                    Text(verbatim: unit).mbText(theme.type.small).foregroundStyle(theme.colors.onMain.opacity(0.8))
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
             if let report = model.report, report.period.label != nil, !report.results.isEmpty {
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Tokens.Space.s2))
                     : AnyLayout(HStackLayout(spacing: Tokens.Space.s2))

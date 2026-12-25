@@ -1,5 +1,6 @@
 package com.manbitna.app.staff
 
+import androidx.compose.ui.unit.dp
 import com.manbitna.app.ui.components.BidiTimeText
 import com.manbitna.app.ui.components.mbCard
 import androidx.compose.ui.text.style.TextAlign
@@ -116,11 +117,12 @@ fun StaffDirectoryScreen(
     androidx.activity.compose.BackHandler(enabled = showAdd, onBack = closeAdd)
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        MbTopBar(
+        // The teacher picker is a step of a page the shell already titles: one bar, one way back.
+        if (!selectionOnly) MbTopBar(
             title = if (showAdd) addTitle else title,
             onBack = if (showAdd) closeAdd else onBack,
             backLabel = stringResource(R.string.action_back),
-            actions = if (!showAdd && !selectionOnly && vm.canCreate) ({
+            actions = if (!showAdd && vm.canCreate) ({
                 MbIconButton(R.drawable.ic_plus, addTitle, { showAdd = true })
             }) else null,
         )
@@ -142,7 +144,9 @@ fun StaffDirectoryScreen(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                // Without its own bar the picker's search would sit against the shell's.
+                .padding(top = if (selectionOnly) space.s3 else 0.dp),
             verticalArrangement = Arrangement.spacedBy(space.s2),
         ) {
             if (showAdd) {
@@ -381,7 +385,7 @@ fun StaffDetailScreen(
             )
         }
         if (detail != null) {
-            Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s6), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            Column(Modifier.padding(start = space.s4, top = space.s4, end = space.s4, bottom = space.s6), verticalArrangement = Arrangement.spacedBy(space.s3)) {
                 // Type and phone side by side in one card and, once the work has ended, its dates under them (048 FR-002).
                 val kind = stringResource(staffKindRes(detail.kind))
                 val kindLabel = stringResource(R.string.staff_detail_kind)
