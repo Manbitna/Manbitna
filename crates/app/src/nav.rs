@@ -140,7 +140,7 @@ const DEFS: &[Def] = &[
     Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
 ];
 
-fn allowed(member: &Member, action: Action) -> bool {
+pub(crate) fn allowed(member: &Member, action: Action) -> bool {
     matches!(
         domain::can(&domain::Actor::Member(member.clone()), action, &Resource::School(member.school_id)),
         Decision::Allow

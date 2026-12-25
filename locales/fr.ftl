@@ -5276,3 +5276,26 @@ activities-edit-published-help = Un changement de jour ou d’horaire redemande 
 activities-notice-changed = Modifications enregistrées.
 activities-notice-reasked = Modifications enregistrées et invitation renvoyée. Élèves : { $count }.
 activities-notice-cancelled = Activité annulée.
+
+## Navigation: places, tabs and administration rows (049)
+place-today = Aujourd'hui
+place-absent = Absents
+place-cover = Absences et remplacements
+place-cover-decide = À décider
+place-cover-absences = Absences
+place-release = Diffusion aux familles
+place-versions = Versions et brouillons
+place-settings = Identité et réglages
+place-people = Personnes et invitations
+place-inbox-settings = Réglages des messages
+place-group-year = Année scolaire
+place-group-accounts = Comptes et permissions
+place-group-rules = Règles de fonctionnement
+place-settings-hint = Nom, logo et couleurs
+place-campuses-hint = Bâtiments et adresses
+place-inventory-hint = Mobilier, appareils et livres
+place-people-hint = Qui accède à la plateforme et avec quel rôle
+place-grants-hint = Numéros, frais et salaires
+place-attendance-hint = Délais, rappels et types de séances supplémentaires
+place-group-roster = Élèves
+place-group-progress = Suivi de mémorisation

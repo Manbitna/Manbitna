@@ -501,3 +501,44 @@ async fn office_lists_open_with_summary_numbers() {
     let body = site.get("/s/sidr/teacher/students", &teacher).await.body;
     assert!(!body.contains(r#"<dl class="stats">"#));
 }
+
+/// The tab row of a page (049): the links inside `<div class="place-tabs">`.
+fn tab_hrefs(body: &str) -> BTreeSet<String> {
+    let Some(start) = body.find(r#"<div class="place-tabs""#) else { return BTreeSet::new() };
+    let rest = &body[start..];
+    school_hrefs(&rest[..rest.find("</nav>").unwrap_or(rest.len())])
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_tab_opens_for_the_person_who_sees_it() {
+    // 049 FR-003, FR-021, FR-025: the menu leads to pages whose tabs never answer 403.
+    let Some(site) = site().await else { return };
+    let mut rows = 0;
+    for p in people(&site).await {
+        let home = site.get(p.home, &p.cookie).await;
+        let (side, _) = nav_hrefs(&home.body);
+        let mut queue: Vec<String> = side.into_iter().collect();
+        let mut seen = BTreeSet::new();
+        while let Some(href) = queue.pop() {
+            if !seen.insert(href.clone()) {
+                continue;
+            }
+            let mut page = site.get(&href, &p.cookie).await;
+            if page.status == StatusCode::SEE_OTHER {
+                page = site.get(&page.location, &p.cookie).await;
+            }
+            assert_eq!(page.status, StatusCode::OK, "{}: {href}", p.name);
+            let tabs = tab_hrefs(&page.body);
+            rows += usize::from(!tabs.is_empty());
+            queue.extend(tabs);
+        }
+    }
+    assert!(rows > 10, "the pages of the navigation show their tabs");
+    // The late registers have a tab at last, and the search of sessions is the day list.
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let today = site.get("/s/sidr/director/office/today", &director).await;
+    assert!(tab_hrefs(&today.body).contains("/s/sidr/director/registers/outstanding"));
+    let search = site.get("/s/sidr/director/office/sessions?from=2026-12-01&from_to=2026-12-05", &director).await;
+    assert_eq!(search.status, StatusCode::OK);
+    assert!(tab_hrefs(&search.body).contains("/s/sidr/director/office/today"));
+}

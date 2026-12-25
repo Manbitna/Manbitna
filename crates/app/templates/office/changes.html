@@ -8,8 +8,8 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
-{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
+{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
+{% include "layouts/_place_tabs.html" %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 

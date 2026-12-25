@@ -168,3 +168,11 @@
   </div>{% endif %}
 </header>
 {% endmacro %}
+
+{# A further choice inside a tab (049 FR-014): links drawn as a data view's views, never a second tab row.
+   `views` is a list of ui::Tab. #}
+{% macro views_row(label, views) %}
+<nav class="dv-views views-row" aria-label="{{ label }}">
+  {% for t in views %}<a class="dv-view" href="{{ t.href }}"{% if t.selected %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
+</nav>
+{% endmacro %}

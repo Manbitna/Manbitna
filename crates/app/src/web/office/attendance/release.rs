@@ -109,8 +109,6 @@ async fn show(
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let list = queue::data_view(tr, &fmt, &state, &spec(tr, format!("{root}/registers/release")), &SORTS, &items);
     let frame = Frame {
-        back_href: home_path(&req.actor),
-        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "release"),
         notice: query.iter().find(|(k, v)| k == "notice" && v.starts_with("release-")).map(|(_, v)| tr.t(v)),
         ..Frame::default()
     };

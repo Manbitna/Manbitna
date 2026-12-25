@@ -92,8 +92,6 @@ pub(crate) struct Frame {
     pub tr: Translator,
     pub title: String,
     pub actions: Vec<HeaderAction>,
-    pub tabs_label: String,
-    pub tabs: Vec<Tab>,
     pub notice: Option<String>,
     pub problem: Option<String>,
     pub close_label: String,
@@ -101,9 +99,9 @@ pub(crate) struct Frame {
     pub back_label: String,
 }
 
-/// The frame of a finance page titled `title_key`, with the sub-navigation on `tab` (empty for a
-/// page below one of them, which then gets a back link to `back`).
-pub(crate) async fn frame(req: &Request<'_>, auth: &Auth, title_key: &str, tab: &str, back: Option<String>) -> Result<(Layout, Shell, Frame), Problem> {
+/// The frame of a finance page titled `title_key`. A page below one of the entry's tabs gets a back link to `back`
+/// instead of the tab row.
+pub(crate) async fn frame(req: &Request<'_>, auth: &Auth, title_key: &str, _tab: &str, back: Option<String>) -> Result<(Layout, Shell, Frame), Problem> {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
@@ -119,17 +117,11 @@ pub(crate) async fn frame(req: &Request<'_>, auth: &Auth, title_key: &str, tab: 
         let href = school_path(&actor.school.slug, format_args!("/{}/admin/settings/tuition", actor.role.as_str()));
         actions.push(HeaderAction { icon: "settings".into(), label: tr.t("tuition-settings-title"), href });
     }
-    let tabs = SUB_NAV
-        .iter()
-        .map(|(id, path, key)| Tab { label: tr.t(key), href: format!("{b}{path}"), selected: *id == tab, badge: String::new() })
-        .collect();
     let layout = layout_for_actor(actor, tr, tr.t(title_key));
     let shell = Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
     Ok((layout, shell, Frame {
         title: tr.t(title_key),
         actions,
-        tabs_label: tr.t("finance-nav-label"),
-        tabs,
         notice: None,
         problem: None,
         close_label: tr.t("action-close"),

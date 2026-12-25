@@ -8,10 +8,7 @@
 
 use axum::Router;
 
-use crate::school_host::school_path;
 use crate::Config;
-use crate::page::may;
-use domain::{Action, Role};
 
 pub mod attendance;
 pub mod calendar;
@@ -26,43 +23,6 @@ pub mod timetable;
 pub mod today;
 // 039 exceptional session
 pub mod extra_sessions;
-
-/// Daily operations destinations, using each GET route's school-action or office-role guard. Every
-/// page that shows these tabs (the six attendance pages, today, sessions and changes) takes them
-/// from here, so a tab can never name an address its own page does not serve (015 FR-003).
-///
-/// The cover coordinator is a teacher-role membership who gets the cover desk and its absences and
-/// nothing else of the office (004 R10), so for a teacher the list is those two, under
-/// `/teacher/cover…`. `may` cannot decide the designation (a relationship, checked by the cover
-/// pages before they render), so the variant is chosen by role: no other page that shows these tabs
-/// opens for a teacher.
-pub fn daily_ops_tabs(actor: &db::context::Actor, tr: i18n::Translator, active: &str) -> Vec<crate::ui::Tab> {
-    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
-    let office = actor.role.is_office();
-    let coordinator = actor.role == Role::Teacher;
-    let cover_desk = coordinator || may(actor, Action::CoverDesk);
-    [
-        ("today", "office/today", "ops-tab-today", may(actor, Action::ViewSchedule)),
-        ("sessions", "office/sessions", "ops-tab-sessions", may(actor, Action::ViewSchedule)),
-        // 039 exceptional session: «الحصص الإضافية».
-        ("extra-sessions", "office/extra-sessions", "ops-tab-extra-sessions", may(actor, Action::ViewSchedule)),
-        ("cover", "cover", "ops-tab-cover", cover_desk),
-        ("absent", "attendance/absent", "ops-tab-absent", office),
-        // The coordinator's own reports stay at `/teacher/absences`; the desk's list is under the desk.
-        ("absences", if coordinator { "cover/absences" } else { "absences" }, "ops-tab-absences", cover_desk),
-        ("release", "registers/release", "ops-tab-release", office),
-        ("settings", "admin/attendance-settings", "ops-tab-settings", may(actor, Action::ManageAttendanceSettings)),
-    ]
-    .into_iter()
-    .filter(|(_, _, _, allowed)| *allowed)
-    .map(|(id, path, key, _)| crate::ui::Tab {
-        label: tr.t(key),
-        href: format!("{root}/{path}"),
-        selected: id == active,
-        badge: String::new(),
-    })
-    .collect()
-}
 
 /// The routes of the office pages, mounted by [`super::routes`]. `attendance` is feature 004's.
 pub fn routes() -> Router<Config> {

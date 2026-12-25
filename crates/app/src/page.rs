@@ -15,6 +15,7 @@ use crate::school_host::school_path;
 use crate::http::request_nonce;
 use crate::layout::Layout;
 use crate::nav::{self, NavView};
+use crate::places;
 use crate::ui::{FormFailure, Membership, Switcher};
 
 /// The language and digits of a signed-in person: their own language preference, else the
@@ -222,6 +223,13 @@ pub struct Shell {
     chat: bool,
     /// The address being shown ([`Shell::at`]).
     path: String,
+    member: Member,
+    slug: String,
+    suggestions: bool,
+    /// The tab row of the page (049 FR-014): empty without a second tab. `layouts/_place_tabs.html` prints it.
+    pub tabs: Vec<crate::ui::Tab>,
+    /// The accessible name of that row.
+    pub tabs_label: String,
     pub tr: Translator,
 }
 
@@ -292,6 +300,11 @@ impl Shell {
             bar,
             chat,
             path: String::new(),
+            member: member(actor),
+            slug: actor.school.slug.clone(),
+            tabs: Vec::new(),
+            tabs_label: tr.t("nav-label"),
+            suggestions: actor.suggestion_box,
             tr,
             school,
             logo_url: logo_path(actor.school.logo_object_key.as_deref()),
@@ -383,7 +396,27 @@ impl Shell {
         nav::mark(&mut self.bar, path);
         self.path = path.trim_end_matches('/').to_string();
         self.nav = nav::view(&self.entries, &self.bar, self.tr);
+        self.with_tabs(None)
+    }
+
+    /// Names the page's tab when its address belongs to several (`office/calendar?tab=`).
+    #[must_use]
+    pub fn within(self, tab: &str) -> Shell {
+        self.with_tabs(Some(tab))
+    }
+
+    fn with_tabs(mut self, within: Option<&str>) -> Shell {
+        let facts = places::Facts { chat: self.chat, suggestions: self.suggestions };
+        self.tabs = places::tabs(&self.member, &self.slug, facts, &self.path, within)
+            .into_iter()
+            .map(|(t, selected)| crate::ui::Tab { label: self.tr.t(t.label), href: t.href, selected, badge: String::new() })
+            .collect();
         self
+    }
+
+    /// Whether the row is the Messages one, which phones still draw from [`Shell::message_tabs`].
+    pub fn in_messages(&self) -> bool {
+        !self.message_tabs().is_empty()
     }
 }
 

@@ -68,7 +68,7 @@ FR-014 affects two pages. A subject's week shows its versions as tabs when a dra
 
 A group gets a page-level row (الطلاب، الجدول، متابعة الحفظ) linking its three existing pages.
 
-The office week page (`office/timetables`) holds two things today: the week and the list of timetable versions. The week stays there as the tab «الأسبوع». The versions list moves to `office/changes`, above the drafts to publish, as the tab «النسخ والمسوّدات», with the publication log as a link. Their forms keep posting to the addresses they have.
+The office week page (`office/timetables`) holds two things today: the week and the list of timetable versions. The week stays there as the tab «الأسبوع». The versions list and its «إعداد جدول» sheet move to `office/timetables/versions`, the tab «النسخ والمسوّدات», with links to the drafts to publish and the publication log. It is the same handler as the week with a flag, so a refused sheet comes back to it. Forms keep posting to the addresses they have.
 
 ## R8. Old addresses and old names
 

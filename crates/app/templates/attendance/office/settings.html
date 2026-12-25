@@ -5,7 +5,6 @@
 {% import "components/choices.html" as choices %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
-{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
 

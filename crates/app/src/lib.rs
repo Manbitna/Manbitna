@@ -68,6 +68,7 @@ pub mod nav;
 pub mod obs;
 pub mod ops;
 pub mod page;
+pub mod places;
 pub mod people;
 mod profile_photos;
 pub mod render;

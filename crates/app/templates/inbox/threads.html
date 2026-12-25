@@ -5,7 +5,8 @@
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
-{{ nav::tabs(tr.t("inbox-title"), tabs) }}
+{% include "layouts/_place_tabs.html" %}
+{{ nav::views_row(tr.t("inbox-title"), tabs) }}
 {% if teacher %}
 <a class="btn" data-variant="secondary" href="{{ action }}?contact=1">{{ tr.t("inbox-contact-guardian") }}</a>
 {% endif %}

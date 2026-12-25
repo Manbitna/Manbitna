@@ -18,7 +18,7 @@ Ids are stable. A page that has an id today keeps it, because installed apps ope
 | week | timetable | `office/timetables` | Week |
 | | activities | `office/activities` | Activities |
 | | closures | `office/calendar?tab=exceptions` | Calendar (closures) |
-| | changes | `office/changes` (`office/publications`) | Timetables, Changes; the publication log is web only |
+| | changes | `office/timetables/versions` (`office/changes`, `office/publications`) | Timetables, Changes; the publication log is web only |
 | students | students | `students` (`office/students`, `office/enrolments`) | Students |
 | | guardians | `guardians` | Guardians |
 | | behaviour-notes | `behaviour-notes`, director | BehaviourNotes |
@@ -34,7 +34,7 @@ Ids are stable. A page that has an id today keeps it, because installed apps ope
 | | tuition-schedules | `finance/tuition/schedules` | web only |
 | admin | | `admin` | Admin (new) |
 
-The list of timetable versions moves from under the week in `office/timetables` to `office/changes` (research R7). On the phones «النسخ والمسوّدات» opens Timetables, with Changes as its second view, and «الأسبوع» opens Week.
+The list of timetable versions moves from under the week in `office/timetables` to its own address, `office/timetables/versions`, which links to the drafts to publish (research R7). On the phones «النسخ والمسوّدات» opens Timetables, with Changes as its second view, and «الأسبوع» opens Week.
 
 ## Administration rows
 

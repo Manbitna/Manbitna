@@ -5276,3 +5276,26 @@ activities-edit-published-help = A new day or time asks families and supervisors
 activities-notice-changed = Changes saved.
 activities-notice-reasked = Changes saved and invitation sent again. Pupils: { $count }.
 activities-notice-cancelled = Activity cancelled.
+
+## Navigation: places, tabs and administration rows (049)
+place-today = Today
+place-absent = Absent
+place-cover = Absences and cover
+place-cover-decide = To decide
+place-cover-absences = Absences
+place-release = Release to families
+place-versions = Versions and drafts
+place-settings = Identity and settings
+place-people = People and invitations
+place-inbox-settings = Message settings
+place-group-year = School year
+place-group-accounts = Accounts and permissions
+place-group-rules = Working rules
+place-settings-hint = Name, logo and colours
+place-campuses-hint = Buildings and addresses
+place-inventory-hint = Furniture, devices and books
+place-people-hint = Who can sign in, and with which role
+place-grants-hint = Phone numbers, fees and salaries
+place-attendance-hint = Deadlines, reminders and extra session types
+place-group-roster = Students
+place-group-progress = Memorisation

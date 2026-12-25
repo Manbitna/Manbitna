@@ -11,6 +11,7 @@
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", tr.t("action-back"), "", false, true) }}
+{% include "layouts/_place_tabs.html" %}
 {% if !stats.is_empty() %}{{ content::stat_row(stats) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}

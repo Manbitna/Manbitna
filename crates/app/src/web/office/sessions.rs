@@ -30,7 +30,7 @@ use crate::Config;
 use crate::auth::Auth;
 use crate::calendar::Refused;
 use crate::changes::{self, ChangeForm};
-use crate::data_view::{DataView, Fragment, ListDef, ListState};
+use crate::data_view::{DataView, Fragment, ListDef, ListState, ViewTab};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
@@ -39,7 +39,7 @@ use crate::queue::{self, Item};
 use crate::render::SchoolFormat;
 use crate::schedule::{self, Row};
 use crate::timetable::Failed;
-use crate::ui::{HeaderAction, Tab};
+use crate::ui::HeaderAction;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::office::session_list;
 use crate::web::office::staff::FormView;
@@ -74,7 +74,7 @@ pub fn routes() -> Router<Config> {
 #[allow(dead_code)]
 struct SessionsWeekPage {
     layout: Layout, tr: Translator, shell: Shell, title: String,
-    no_actions: Vec<HeaderAction>, back_href: String, ops_tabs: Vec<Tab>, grid: crate::ui::WeekGrid,
+    no_actions: Vec<HeaderAction>, back_href: String, grid: crate::ui::WeekGrid,
 }
 
 async fn week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
@@ -90,7 +90,7 @@ async fn week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let views = db::timetable::reads::office_sessions(&req.tx, w.from, w.to, &Filter::default()).await.map_err(|e| auth.internal(e))?;
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Office, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
     let grid = schedule::week_grid_with_holidays(&views, &calendar, w.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| crate::page::with_return(&school_path(&actor.school.slug, format_args!("/{}/sessions/{}/register", actor.role.as_str(), v.id)), &format!("{base}?week={}", w.from)).into(), true);
-    let page = SessionsWeekPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions"), ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"), grid };
+    let page = SessionsWeekPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions"), grid };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
@@ -203,15 +203,16 @@ async fn load_choices(req: &Request<'_>, today: NaiveDate, on: NaiveDate, blank:
 // The list
 
 #[derive(Template)]
-#[template(path = "office/sessions.html")]
+#[template(path = "office/today.html")]
 struct ListPage {
     layout: Layout,
     tr: Translator,
     shell: Shell,
     title: String,
     actions: Vec<HeaderAction>,
-    back_href: String,
-    ops_tabs: Vec<Tab>,
+    date_label: String,
+    /// The entrances of today, when the list shows today: `None` hides them, empty means no scanner.
+    recent_href: Option<String>,
     notice: Option<String>,
     banners: Vec<String>,
     list: DataView,
@@ -219,13 +220,28 @@ struct ListPage {
 
 const SORTS: [&str; 3] = ["time", "group", "teacher"];
 const DEF: ListDef<'static> = ListDef {
-    views: &["all", "noteacher", "cancelled"],
+    views: &["all", "late", "noteacher", "cancelled"],
     filters: &["from", "from_to", "group", "teacher", "room", "status"],
     sorts: &SORTS,
     // 027's address asked for cancelled sessions with a status; it is the view now.
     aliases: &[("status", "cancelled", "view", "cancelled")],
 };
 const STATUSES: [&str; 4] = ["scheduled", "changed", "cancelled", "taught"];
+
+/// The list's state. The day list of 003 named its one day `date`; its links keep working (049 FR-021).
+fn state_of<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
+    ListState::parse(DEF, pairs.into_iter().map(|(k, v)| (if k == "date" { "from" } else { k }, v)))
+}
+
+/// What the list shows besides its rows.
+struct Days {
+    choices: Vec<Item>,
+    banners: Vec<String>,
+    from: NaiveDate,
+    today: NaiveDate,
+    /// The list shows `from` alone.
+    single: bool,
+}
 
 /// The sessions of the state's days (today alone until the office asks for more, at most 31) as list
 /// items, one item per filter choice for the bar, and the days' holiday banners.
@@ -234,7 +250,7 @@ async fn items(
     config: &Config,
     tr: Translator,
     state: &ListState,
-) -> db::Result<(Vec<Item>, Vec<Item>, Vec<String>)> {
+) -> db::Result<(Vec<Item>, Days)> {
     let actor = &req.actor;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let today = db::timetable::today(req).await?;
@@ -259,7 +275,13 @@ async fn items(
     let now = crate::web::attendance_ui::now_utc(config);
     let registers =
         schedule::RegisterIndex::new(&db::registers::day_states(&req.tx, from, to, now).await?);
-    let here = state.href(&format!("{root}/office/sessions"));
+    let here = state.href(&format!("{root}/office/today"));
+    let single = to == from + chrono::Duration::days(1);
+    // A cancelled session offers its guardians' replies (038 FR-022): read for one day.
+    let replies = match single {
+        true => crate::web::presence::today(req, tr, from).await?.map(|p| p.by_session).unwrap_or_default(),
+        false => HashMap::default(),
+    };
     let links = session_list::Links {
         root: &root,
         here: &here,
@@ -268,7 +290,7 @@ async fn items(
     let items = views
         .iter()
         .filter(|v| !v.is_holiday())
-        .map(|v| session_list::item(v, tr, &fmt, &links, registers.of(v), now_local, None))
+        .map(|v| session_list::item(v, tr, &fmt, &links, registers.of(v), now_local, replies.get(&v.id)))
         .collect();
     let banners = schedule::days(&views, from, to, today, tr, &fmt, |_: &SessionView| {
         String::new()
@@ -303,7 +325,7 @@ async fn items(
             ..Item::default()
         }))
         .collect();
-    Ok((items, choices, banners))
+    Ok((items, Days { choices, banners, from, today, single }))
 }
 
 /// The filters the SQL applied are not applied a second time over the rows.
@@ -315,7 +337,7 @@ fn data_view(
     items: &[Item],
     choices: &[Item],
 ) -> DataView {
-    let spec = session_list::search_spec(tr, base);
+    let spec = session_list::day_spec(tr, base);
     let all = queue::kept(state, items);
     let offset = usize::try_from(state.offset()).unwrap_or(0).min(all.len());
     let page = all.iter().skip(offset).take(queue::PAGE).copied().collect();
@@ -327,7 +349,9 @@ fn data_view(
     queue::view_of(tr, fmt, state, &spec, &SORTS, page, paged, choices)
 }
 
-async fn list(
+/// «اليوم»: the day's sessions, or up to 31 days of them (049 FR-009). Served at `office/today` and at
+/// `office/sessions`, the address of the session search it absorbed.
+pub(super) async fn list(
     auth: Auth,
     headers: HeaderMap,
     State(config): State<Config>,
@@ -339,17 +363,12 @@ async fn list(
     let tr = crate::page::translator_for_actor(actor);
     let fmt = SchoolFormat::new(&actor.school, tr);
     let internal = |e: db::Error| auth.internal(e);
-    let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let (items, choices, banners) = items(&req, &config, tr, &state).await.map_err(internal)?;
+    let state = state_of(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let (items, days) = items(&req, &config, tr, &state).await.map_err(internal)?;
     let root = office_root(actor);
-    let list = data_view(
-        tr,
-        &fmt,
-        &state,
-        format!("{root}/sessions"),
-        &items,
-        &choices,
-    );
+    let mut list = data_view(tr, &fmt, &state, format!("{root}/today"), &items, &days.choices);
+    // The extra sessions are a list of their own under the same tab (049 R3).
+    list.views.push(ViewTab { label: tr.t("ops-tab-extra-sessions"), href: format!("{root}/extra-sessions"), ..ViewTab::default() });
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return Ok(no_store(render(
             StatusCode::OK,
@@ -357,56 +376,39 @@ async fn list(
             &headers,
         )?));
     }
-    let (changes_n, exceptions_n) = db::changes::drafts::draft_counts(&req.tx)
-        .await
-        .map_err(internal)?;
-    let drafts = changes_n + exceptions_n;
-    let drafts_label = if drafts > 0 {
-        format!(
-            "{} ({})",
-            tr.t("changes-drafts-link"),
-            fmt.digits(&drafts.to_string())
-        )
-    } else {
-        tr.t("changes-drafts-link")
-    };
-    let title = tr.t("nav-sessions-search");
+    let title = tr.t("place-today");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let scanner = super::scan::entrance_action(actor, tr);
+    let recent_href = (days.single && days.from == days.today).then(|| match scanner {
+        Some(_) => format!("{}/recent", super::scan::entrance_href(actor)),
+        None => String::new(),
+    });
     let page = ListPage {
         layout,
         tr,
         shell,
         title,
-        actions: vec![
-            HeaderAction {
-                icon: "plus".into(),
-                label: tr.t("changes-new-session"),
-                href: format!("{root}/sessions/new"),
-            },
-            HeaderAction {
-                icon: "calendar-days".into(),
-                label: tr.t("sessions-week-view"),
-                href: format!("{root}/sessions/week"),
-            },
-            HeaderAction {
-                icon: "clipboard-check".into(),
-                label: drafts_label,
-                href: format!("{root}/changes"),
-            },
-        ],
-        back_href: String::new(),
-        ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"),
+        // The entrance scanner (027 US3, FR-014) comes first.
+        actions: scanner
+            .into_iter()
+            .chain([
+                HeaderAction { icon: "plus".into(), label: tr.t("changes-new-session"), href: format!("{root}/sessions/new") },
+                HeaderAction { icon: "calendar-days".into(), label: tr.t("sessions-week-view"), href: format!("{root}/sessions/week") },
+            ])
+            .collect(),
+        date_label: if days.single { fmt.date(days.from) } else { String::new() },
+        recent_href,
         notice: query
             .iter()
             .find(|(k, _)| k == "notice")
             .and_then(|(_, n)| notice_text(tr, n)),
-        banners,
+        banners: days.banners,
         list,
     };
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
-async fn print(
+pub(super) async fn print(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
@@ -416,11 +418,11 @@ async fn print(
     begin!(auth, db, conn, req, Action::ViewSchedule);
     let form = Form::parse(&body);
     let tr = crate::page::translator_for_actor(&req.actor);
-    let state = ListState::parse(DEF, form.pairs());
-    let (items, choices, _) = items(&req, &config, tr, &state)
+    let state = state_of(form.pairs());
+    let (items, days) = items(&req, &config, tr, &state)
         .await
         .map_err(|e| auth.internal(e))?;
-    let spec = session_list::search_spec(tr, String::new());
+    let spec = session_list::day_spec(tr, String::new());
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let ids = queue::selection(&form);
     let mut rows = queue::chosen(&state, &items, ids.as_deref());
@@ -434,7 +436,7 @@ async fn print(
         rows,
         truncated,
         ids.is_some(),
-        &choices,
+        &days.choices,
     );
     crate::web::directory_print::table(req, &auth, &services, table).await
 }

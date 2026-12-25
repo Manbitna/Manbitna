@@ -9,7 +9,8 @@
 {% import "components/data-view.html" as dv %}
 {% block page_head %}<link rel="stylesheet" href="/css/behaviour.css"><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
+{% include "layouts/_place_tabs.html" %}
 {% if let Some(n) = notice %}{{ fb::banner("success", n, "", "", tr.t("action-close")) }}{% endif %}
 {{ content::stat_row(stats) }}
 {{ dv::data_view(list) }}

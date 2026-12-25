@@ -507,6 +507,13 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   }
 }
 
+/* The tab row of an entry (049); the Messages one is the phone's own row until the phones change. */
+@media (max-width: 599px) {
+  .place-tabs[data-messages] {
+    display: none;
+  }
+}
+
 /* ---- The School page (033 FR-022) ---- */
 .school-hub {
   display: grid;

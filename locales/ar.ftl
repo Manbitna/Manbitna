@@ -5404,3 +5404,26 @@ activities-edit-published-help = تغيير اليوم أو التوقيت يط�
 activities-notice-changed = حُفظت التغييرات.
 activities-notice-reasked = حُفظت التغييرات وأُعيدت الدعوة. عدد الطلاب: { $count }.
 activities-notice-cancelled = أُلغي النشاط.
+
+## Navigation: places, tabs and administration rows (049)
+place-today = اليوم
+place-absent = الغائبون
+place-cover = الغيابات والتعويض
+place-cover-decide = تحتاج قرارًا
+place-cover-absences = الغيابات
+place-release = الإتاحة للأسر
+place-versions = النسخ والمسوّدات
+place-settings = الهوية والإعدادات
+place-people = الأشخاص والدعوات
+place-inbox-settings = إعدادات الرسائل
+place-group-year = السنة الدراسية
+place-group-accounts = الحسابات والصلاحيات
+place-group-rules = قواعد العمل
+place-settings-hint = الاسم والشعار والألوان
+place-campuses-hint = المباني والعناوين
+place-inventory-hint = الأثاث والأجهزة والكتب
+place-people-hint = من يدخل إلى المنصّة وبأي دور
+place-grants-hint = الأرقام والرسوم والرواتب
+place-attendance-hint = المهل والتذكير وأنواع الحصص الإضافية
+place-group-roster = الطلاب
+place-group-progress = متابعة الحفظ

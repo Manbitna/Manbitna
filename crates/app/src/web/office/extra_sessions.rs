@@ -109,7 +109,6 @@ struct ListPage {
     title: String,
     actions: Vec<HeaderAction>,
     back_href: String,
-    ops_tabs: Vec<Tab>,
     notice: String,
     unseen: bool,
     seen_all_action: String,
@@ -394,7 +393,6 @@ async fn list_page(
         title,
         actions,
         back_href: String::new(),
-        ops_tabs: super::daily_ops_tabs(actor, tr, "extra-sessions"),
         notice: notice_text(
             tr,
             query.iter().find(|(k, _)| k == "notice").map(|(_, v)| v),

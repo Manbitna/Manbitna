@@ -22,6 +22,7 @@ fn columns(tr: Translator) -> Vec<(&'static str, String, u8)> {
     ]
 }
 
+/// The apps' list of one day.
 pub(crate) fn today_spec(tr: Translator, base: String) -> Spec {
     Spec {
         id: "today",
@@ -44,13 +45,15 @@ pub(crate) fn today_spec(tr: Translator, base: String) -> Spec {
     }
 }
 
-pub(crate) fn search_spec(tr: Translator, base: String) -> Spec {
+/// The web's list of a day or of up to 31 days.
+pub(crate) fn day_spec(tr: Translator, base: String) -> Spec {
     Spec {
         id: "sessions",
         base,
-        title_key: "nav-sessions-search",
+        title_key: "today-title",
         views: vec![
             ("all", tr.t("dv-all")),
+            ("late", tr.t("sessions-view-late")),
             ("noteacher", tr.t("sessions-view-no-teacher")),
             ("cancelled", tr.t("sessions-view-cancelled")),
         ],

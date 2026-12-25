@@ -550,6 +550,7 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState) -
     let internal = |e: db::Error| auth.internal(e);
     let tr_title = crate::page::translator_for_actor(actor).t("calendar-title");
     let (tr, layout, shell) = chrome(req, auth, &tr_title).await?;
+    let shell = if view.tab == "exceptions" { shell.within("closures") } else { shell };
     let manage = may(actor, Action::ManageCalendar);
     let b = office(actor);
     let cal = format!("{b}/calendar");

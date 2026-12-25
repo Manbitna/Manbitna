@@ -342,7 +342,7 @@ async fn list(
     let state = ListState::parse(lists::LIST, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let (items, _) = lists::list_load(&req, tr, now_utc(&config)).await.map_err(|e| web_problem(&auth, e))?;
     let list = queue::data_view(tr, &fmt, &state, &lists::list_spec(tr, format!("{}/presence", root(&req.actor))), &lists::SORTS, &items);
-    let frame = Frame { back_href: crate::web::students::common::home_path(&req.actor), ..Frame::default() };
+    let frame = Frame::default();
     queue::respond(&req, &auth, &headers, list, "presence-web-list-title", frame).await
 }
 

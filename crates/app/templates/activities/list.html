@@ -6,6 +6,7 @@
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, actions, "", tr.t("action-back"), "", false, true) }}
+{% include "layouts/_place_tabs.html" %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {{ dv::data_view(list) }}
 {% endblock %}

@@ -17,7 +17,7 @@ use crate::http::Problem;
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::ui::{Column, HeaderAction, Tab};
+use crate::ui::{Column, HeaderAction};
 use crate::web::directory_print::{self, MAX_ROWS, Table};
 use crate::web::{listing, render};
 
@@ -289,10 +289,8 @@ pub(crate) fn table_of(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListSta
 /// What surrounds the list on its web page.
 #[derive(Default)]
 pub(crate) struct Frame {
-    pub back_href: String,
     pub actions: Vec<HeaderAction>,
     pub sub: String,
-    pub tabs: Vec<Tab>,
     pub notice: Option<String>,
     pub problem: Option<String>,
 }

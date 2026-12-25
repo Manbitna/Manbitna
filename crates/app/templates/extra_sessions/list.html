@@ -8,7 +8,7 @@
 {% block page %}
 <div class="stack" data-page="extra-sessions">
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
-{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
+{% include "layouts/_place_tabs.html" %}
 {% if !notice.is_empty() %}<div data-testid="extra-banner">{{ fb::banner("success", notice, "", "", tr.t("action-close")) }}</div>{% endif %}
 {% if unseen %}<form method="post" action="{{ seen_all_action }}"><input type="hidden" name="back" value="{{ here }}"><button class="btn" type="submit" data-variant="secondary" data-testid="extra-seen-all"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg><span class="btn-label">{{ tr.t("extra-seen-all") }}</span></button></form>{% endif %}
 {{ dv::data_view(list) }}

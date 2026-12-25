@@ -199,7 +199,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, Quer
     let line = totals(tr, &money, &state, &found.page);
     let mut data = queue::view_of(tr, &fmt, &state, &spec(tr, b), &SORTS, found.items.iter().collect(), found.paged, &found.choices);
     data.totals = line.into_iter().map(|t| (t.0, t.2)).collect();
-    let frame = queue::Frame { actions: f.actions, tabs: f.tabs, notice: f.notice, problem: f.problem, ..Default::default() };
+    let frame = queue::Frame { actions: f.actions, notice: f.notice, problem: f.problem, ..Default::default() };
     queue::respond(&req, &auth, &headers, data, "tuition-followup-title", frame).await
 }
 

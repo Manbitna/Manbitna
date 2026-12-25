@@ -1,6 +1,6 @@
 {% extends "layouts/app.html" %}
-{# The office's today (feature 003 US6 T114; 046 T030): the day's sessions as the one data view, each opening
-   its one dated page, then the recent entrances. Office only. #}
+{# «اليوم» (049 FR-009; 003 US6, 046 T030): the sessions of a day, or of up to 31 days, as the one data view,
+   each opening its one dated page. Today also shows the recent entrances. Office only. #}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/data-view.html" as dv %}
@@ -8,18 +8,21 @@
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, actions, "", tr.t("action-back"), date_label, false, true) }}
-{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
-{% if let Some(b) = banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
+{% include "layouts/_place_tabs.html" %}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% for b in banners %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endfor %}
 
 {{ dv::data_view(list) }}
 
-{% if !recent_href.is_empty() %}
-<section class="of-panel of-pad stack" aria-labelledby="scan-recent-h" id="scan-recent" data-testid="recent-entrances" hx-get="{{ recent_href }}" hx-trigger="load, every 20s" hx-swap="innerHTML"></section>
+{% if let Some(href) = recent_href %}
+{% if !href.is_empty() %}
+<section class="of-panel of-pad stack" aria-labelledby="scan-recent-h" id="scan-recent" data-testid="recent-entrances" hx-get="{{ href }}" hx-trigger="load, every 20s" hx-swap="innerHTML"></section>
 {% else %}
 <section class="of-panel" aria-labelledby="today-recent-h" data-testid="recent-entrances">
   <div class="of-panel-head"><h2 class="of-title" id="today-recent-h">{{ tr.t("today-recent-entrances") }}</h2></div>
   <p class="of-pad t-small" data-testid="recent-entrances-empty">{{ tr.t("today-recent-entrances-empty") }}</p>
 </section>
+{% endif %}
 {% endif %}
 </div>
 {% endblock %}

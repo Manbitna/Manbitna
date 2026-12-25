@@ -103,6 +103,8 @@ pub fn routes() -> Router<Config> {
     let o = "/s/{slug}/{role}/office";
     Router::new()
         .route(&format!("{o}/timetables"), get(list).post(create))
+        // «النسخ والمسوّدات» (049 FR-007): the versions, apart from the week.
+        .route(&format!("{o}/timetables/versions"), get(list_versions))
         .route(&format!("{o}/timetables/print"), post(print_now))
         .route(&format!("{o}/timetables/past/print"), post(print_past))
         .route(&format!("{o}/timetables/{{id}}"), get(editor).post(update))
@@ -220,6 +222,8 @@ fn notice_text(tr: Translator, query: &HashMap<String, String>) -> Option<String
 /// What a refused request brings back to a page.
 #[derive(Default)]
 struct View {
+    /// The versions page rather than the week.
+    versions: bool,
     /// The overview cell whose simultaneous sessions are listed (`weekday-row`).
     pick: Option<String>,
     notice: Option<String>,
@@ -468,12 +472,18 @@ struct ListPage {
     regular_draft: bool,
     can_publish: bool,
     regular_draft_href: String,
+    /// The versions and the form that prepares one, instead of the week.
+    versions_page: bool,
+    drafts_href: String,
 }
 
 async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListPage, Problem> {
     let actor = &req.actor;
-    let title = crate::page::translator_for_actor(actor).t("timetable-title");
+    // A refused «إعداد جدول» comes back to the page that holds its sheet.
+    let versions_page = view.versions || view.typed.is_some();
+    let title = crate::page::translator_for_actor(actor).t(if versions_page { "place-versions" } else { "timetable-title" });
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let shell = if versions_page { shell.within("changes") } else { shell };
     let fmt = SchoolFormat::new(&actor.school, tr);
     let today = db::timetable::today(req).await.map_err(db_problem(auth))?;
     let rows = db::timetable::versions::list(&req.tx, None, None).await.map_err(db_problem(auth))?;
@@ -505,7 +515,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         layout,
         tr,
         shell,
-        title: tr.t("timetable-title"),
+        title,
         no_actions: Vec::new(),
         back_href: String::new(),
         notice: view.notice.clone(),
@@ -518,6 +528,8 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         kinds,
         sources,
         publications_href: format!("{}/publications", office_root(actor)),
+        versions_page,
+        drafts_href: format!("{}/changes", office_root(actor)),
         overview,
         groups_href: format!("{}/groups", office_root(actor)),
         create_open: view.typed.is_some(),
@@ -526,6 +538,14 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         can_publish: may(actor, Action::PublishTimetable),
         regular_draft_href: rows.iter().find(|t| t.status == "draft" && t.kind == "regular").map(|t| tt_path(actor, t.id)).unwrap_or_default(),
     })
+}
+
+async fn list_versions(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewDraftTimetable);
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let view = View { versions: true, notice: notice_text(tr, &query), ..View::default() };
+    let page = build_list(&req, &auth, &view).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
 async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {

@@ -34,26 +34,11 @@ use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
     Router::new()
-        .route("/s/{slug}/{role}/office/today", get(today_page))
+        .route("/s/{slug}/{role}/office/today", get(super::sessions::list))
         .route(
             "/s/{slug}/{role}/office/today/print",
-            axum::routing::post(print),
+            axum::routing::post(super::sessions::print),
         )
-}
-
-#[derive(Template)]
-#[template(path = "office/today.html")]
-struct TodayPage {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    actions: Vec<HeaderAction>,
-    recent_href: String,
-    ops_tabs: Vec<Tab>,
-    date_label: String,
-    banner: Option<String>,
-    list: DataView,
 }
 
 const SORTS: [&str; 3] = ["time", "group", "teacher"];
@@ -126,72 +111,6 @@ pub(crate) async fn items(
 pub async fn load(req: &Request<'_>, date: chrono::NaiveDate) -> db::Result<Today> {
     let views = db::timetable::reads::office_today(&req.tx, date).await?;
     Ok(schedule::today_of(&views))
-}
-
-async fn today_page(
-    auth: Auth,
-    headers: HeaderMap,
-    State(config): State<Config>,
-    Extension(db): Extension<Db>,
-    Query(query): Query<Vec<(String, String)>>,
-) -> Result<Response, Problem> {
-    begin!(auth, db, conn, req, Action::ViewSchedule);
-    let actor = &req.actor;
-    let tr = crate::page::translator_for_actor(actor);
-    let fmt = SchoolFormat::new(&actor.school, tr);
-    let internal = |e: db::Error| auth.internal(e);
-    let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let (date, banner, items, _) = items(&req, &config, tr, &state).await.map_err(internal)?;
-    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
-    let list = queue::data_view(
-        tr,
-        &fmt,
-        &state,
-        &session_list::today_spec(tr, format!("{root}/office/today")),
-        &SORTS,
-        &items,
-    );
-    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        return Ok(no_store(render(
-            StatusCode::OK,
-            &Fragment { v: list },
-            &headers,
-        )?));
-    }
-    let title = tr.t("today-title");
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let scanner = super::scan::entrance_action(actor, tr);
-    let page = TodayPage {
-        layout,
-        tr,
-        shell,
-        title,
-        recent_href: if scanner.is_some() {
-            format!("{}/recent", super::scan::entrance_href(actor))
-        } else {
-            String::new()
-        },
-        // The entrance scanner (027 US3, FR-014) comes first, then the search for another day.
-        actions: scanner
-            .into_iter()
-            .chain([HeaderAction { icon: "search".into(), label: tr.t("today-search-other-day"), href: format!("{root}/office/sessions") }])
-            .collect(),
-        ops_tabs: super::daily_ops_tabs(actor, tr, "today"),
-        date_label: fmt.date(date),
-        banner,
-        list,
-    };
-    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
-}
-
-async fn print(
-    auth: Auth,
-    State(config): State<Config>,
-    Extension(db): Extension<Db>,
-    Extension(services): Extension<crate::services::Services>,
-    body: axum::body::Bytes,
-) -> Result<Response, Problem> {
-    print_list(auth, &config, &db, &services, &Form::parse(&body)).await
 }
 
 pub(crate) async fn print_list(

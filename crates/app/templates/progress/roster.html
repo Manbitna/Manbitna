@@ -7,8 +7,9 @@
 {% block page %}
 <div class="progress-page stack">
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% include "layouts/_place_tabs.html" %}
 <div class="progress-controls">
-  {{ nav::tabs(tr.t("progress-period-label"), period.tabs) }}
+  {{ nav::views_row(tr.t("progress-period-label"), period.tabs) }}
   <a class="btn" data-variant="secondary" href="{{ exercises_href }}">{{ tr.t("progress-exercises") }}</a>
 </div>
 {% include "progress/_stepper.html" %}
