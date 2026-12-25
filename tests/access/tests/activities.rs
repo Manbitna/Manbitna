@@ -565,7 +565,9 @@ async fn a_register_overlapping_an_activity_flags_its_participants_only() {
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let today = req.actor.school.today;
     let id = new_id();
-    let d = Details { day: today, reply_by: Some(today), ..details(today, true) };
+    // Ends at midnight: an answer can only be recorded until the activity ends.
+    let ends = NaiveTime::from_hms_opt(23, 59, 0).unwrap();
+    let d = Details { day: today, reply_by: Some(today), ends, ..details(today, true) };
     activities::create(&req, id, &d, &people()).await.unwrap();
     // A day register is the first session's of the day, so the class gets one session here.
     let during = new_id();
