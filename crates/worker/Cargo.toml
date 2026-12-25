@@ -20,7 +20,7 @@ app = { path = "../app" }
 db = { path = "../db" }
 # R1: `http` and `axum` for the fetch handler, `queue` for the consumer, `tokio-postgres` for the
 # Hyperdrive socket. The SDK is named `worker`, as its macros require.
-worker = { version = "0.9", features = ["http", "axum", "queue", "tokio-postgres"] }
+worker = { version = "0.10", features = ["http", "axum", "queue", "tokio-postgres"] }
 axum = { version = "0.8", default-features = false }
 chrono = { version = "0.4", default-features = false }
 serde = { version = "1", features = ["derive"] }

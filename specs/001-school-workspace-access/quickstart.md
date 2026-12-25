@@ -6,7 +6,7 @@ How to run feature 001 locally and prove it works. Data shapes are in
 ## Prerequisites
 
 - **Rust**: stable 1.97+ with the `wasm32-unknown-unknown` target, plus `worker-build`
-  (`cargo install worker-build`).
+  (`cargo install worker-build --version '^0.10' --locked`).
 - **Wrangler**: the Cloudflare CLI, run via `npx wrangler`. Only Cloudflare's own tool;
   the web app has no JS build.
 - **PostgreSQL 17** running locally, or a Neon branch.
