@@ -229,3 +229,132 @@ async fn attendance_events_become_inbox_notices_for_the_audience_at_delivery() {
         .get(0);
     assert_eq!(recipients(&site, reminder).await, vec![(amina_person, "teacher".to_string())]);
 }
+
+/// 050: what the push of this event's notice would say, read as the sender reads it. The dispatch is
+/// written by hand: who may receive it is the claim's business, tested elsewhere.
+async fn said(site: &AttendanceSite, event: Uuid) -> (db::inbox::facts::Found, String) {
+    let dispatch = new_id();
+    let written = site
+        .db
+        .owner
+        .execute(
+            "INSERT INTO inbox_dispatches (id, school_id, intent_id, recipient_id, channel) \
+             SELECT $1, i.school_id, i.id, r.id, 'email' FROM inbox_notices n \
+               JOIN inbox_alert_intents i ON i.school_id = n.school_id AND i.notice_id = n.id \
+               JOIN inbox_recipients r ON r.school_id = n.school_id AND r.notice_id = n.id \
+              WHERE n.attendance_event_id = $2 LIMIT 1",
+            &[&dispatch, &event],
+        )
+        .await
+        .unwrap();
+    assert_eq!(written, 1, "the event has a notice with a recipient");
+    let mut conn = site.db.app().await;
+    let job = db::context::begin_job(&mut conn, ids::SIDR, new_id()).await.unwrap();
+    let found = db::inbox::facts::for_dispatch(&job, dispatch, ids::MEMBERSHIP_SIDR_DIRECTOR, false)
+        .await
+        .unwrap()
+        .expect("facts");
+    job.commit().await.unwrap();
+    let tr = i18n::Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
+    let fmt = app::render::SchoolFormat::of(tr, &found.month_names, &found.calendar_display, &found.timezone);
+    let line = app::inbox::message::render(found.kind, &found.facts, tr, &fmt, fmt.local_date(Utc::now()))
+        .expect("a line, not the general one")
+        .line;
+    assert!(!line.contains(PRIVATE), "{line}");
+    (found, line)
+}
+
+const PRIVATE: &str = "سبب خاص";
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_attendance_cover_and_absence_event_says_what_happened() {
+    use domain::message::{Kind, Variant};
+
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today: NaiveDate =
+        site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let (session, _) = site.seed_amina_sessions(today).await;
+    let reg = site.api(Who::Amina, Method::GET, &format!("/sessions/{session}/register"), None).await;
+    let roster: Vec<String> =
+        reg.json()["roster"].as_array().unwrap().iter().map(|r| r["student_id"].as_str().unwrap().to_string()).collect();
+    let pupil: Uuid = roster[0].parse().unwrap();
+    guardian(&site, pupil, "وليّ مُبلَّغ", true).await;
+    let full: String = site
+        .db
+        .owner
+        .query_one("SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", &[&pupil])
+        .await
+        .unwrap()
+        .get(0);
+    let first = domain::message::first_name(&full);
+
+    let now = Utc::now();
+    let ops: Vec<_> = roster
+        .iter()
+        .enumerate()
+        .map(|(i, sid)| json!({"op_id": new_id(), "student_id": sid, "mark": if i == 0 { "late" } else { "present" }, "marked_at": now.to_rfc3339()}))
+        .collect();
+    let sub = site
+        .api(
+            Who::Amina,
+            Method::POST,
+            &format!("/sessions/{session}/register/sync"),
+            Some(json!({"batch_id": new_id(), "ops": ops, "submit": {"submitted_at": now.to_rfc3339(), "student_ids": roster}})),
+        )
+        .await;
+    assert_eq!(sub.status, StatusCode::OK, "{}", sub.body);
+    let visible = outbox_ids(&site, ids::SIDR, "attendance.visible").await;
+    project(&site, ids::SIDR, &visible).await;
+    let (found, line) = said(&site, visible[0]).await;
+    assert_eq!((found.kind, found.facts.variant), (Kind::Attendance, Variant::Published));
+    assert!(line.contains(&first) && (first == full || !line.contains(&full)), "{line}");
+
+    // The office's records behind the other events, written as their own features leave them.
+    let (absence, decision) = (new_id(), new_id());
+    site.db
+        .owner
+        .batch_execute(&format!(
+            "INSERT INTO teacher_absences (id, school_id, staff_id, starts_at, ends_at, reason, status, reported_by, on_behalf, entered_after_start) \
+             SELECT '{absence}', school_id, teacher_id, (session_date + start_time) AT TIME ZONE 'Africa/Algiers', \
+                    (session_date + end_time) AT TIME ZONE 'Africa/Algiers', '{PRIVATE}', 'reported', '{director}', false, false \
+               FROM sessions WHERE id = '{session}'; \
+             UPDATE teacher_absences SET status = 'confirmed', confirmed_by = '{director}', confirmed_at = now() WHERE id = '{absence}'; \
+             INSERT INTO cover_decisions (id, school_id, session_id, absence_id, kind, note, late, decided_by) \
+             VALUES ('{decision}', '{school}', '{session}', '{absence}', 'cancelled', '{PRIVATE}', false, '{director}');",
+            director = ids::MEMBERSHIP_SIDR_DIRECTOR,
+            school = ids::SIDR,
+        ))
+        .await
+        .unwrap();
+    let event = |kind: &'static str, payload: serde_json::Value| {
+        let site = &site;
+        async move {
+            let id = new_id();
+            site.db
+                .owner
+                .execute(
+                    "INSERT INTO attendance_outbox (id, school_id, kind, dedupe_key, payload) \
+                     VALUES ($1, $2, $3::text::outbox_kind, $3::text || ':test', $4)",
+                    &[&id, &ids::SIDR, &kind, &payload],
+                )
+                .await
+                .unwrap();
+            project(site, ids::SIDR, &[id]).await;
+            id
+        }
+    };
+    let session_text = session.to_string();
+    for (kind, payload, expected, variant) in [
+        ("attendance.arrived", json!({"student_id": pupil}), Kind::Arrival, Variant::Published),
+        ("register.reminder", json!({"session_id": session_text}), Kind::Register, Variant::Published),
+        ("cover.decided", json!({"decision_id": decision, "session_id": session_text, "absence_id": absence}), Kind::Cover, Variant::Cancelled),
+        ("absence.reported", json!({"absence_id": absence}), Kind::AbsenceReported, Variant::Published),
+        ("absence.confirmed", json!({"absence_id": absence}), Kind::Absence, Variant::Published),
+        ("absence.withdrawn", json!({"absence_id": absence}), Kind::Absence, Variant::Withdrawn),
+    ] {
+        let id = event(kind, payload).await;
+        let (found, line) = said(&site, id).await;
+        assert_eq!((found.kind, found.facts.variant), (expected, variant), "{kind}: {line}");
+        eprintln!("{kind}: {line}");
+    }
+}

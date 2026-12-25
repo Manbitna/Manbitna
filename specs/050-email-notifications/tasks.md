@@ -30,16 +30,13 @@ Blocks US1: several approved lines name a title.
 - [X] T011 [US1] Content test in `crates/app/tests/message_content.rs`: every row and version of `contracts/content.md`, line, detail labels and order, from fixed facts; also the shorter line when an optional fact is missing
 - [X] T012 [US1] Builder in `crates/app/src/inbox/message.rs` (it needs the school date formatter and Fluent): facts (`data-model.md` Message facts) to line and details, 60-character title cut (research R7)
 - [X] T013 [US1] `notify-*` and `notify-label-*` keys in `locales/{ar,fr,en}.ftl`, Arabic verbatim from `contracts/content.md`, with gender and plural selectors for every variant in its «Other forms» section
-- [ ] T014 [US1] Facts for notices and their corrections and reminders, attendance, arrival, register reminder, cover and absence in `crates/db/src/inbox/facts.rs`
-  - Done: notices, corrections, reminders (`facts.rs`). Left: attendance, arrival, register, cover, absence.
-- [ ] T015 [US1] Facts for presence requests, behaviour notes, extra sessions, session cancellations and activities (old values from their event records) in `crates/db/src/inbox/facts.rs`
-- [ ] T016 [US1] Facts for threads, conversations, suggestions, progress and every staff alert in `crates/db/src/inbox/facts.rs`
-  - Done: threads, conversations, suggestions. Left: progress and staff alerts.
-- [ ] T017 [US1] Keep the version (published, corrected, reminded, changed, cancelled, restored, call requested) distinguishable on each intent and alert where source data cannot tell, in `migrations/0105_alert_note_pupil.sql` and the producers under `crates/db/src/` (`data-model.md` `inbox_alert_intents.variant`, `staff_alerts.variant`)
-- [ ] T018 [US1] Use the builder at claim time, replacing `prompt_key`, in `crates/app/src/inbox/delivery.rs`, `crates/db/src/inbox/{dispatch,staff_dispatch}.rs`
-  - Done: inbox dispatches. Left: staff alert dispatches.
-- [ ] T019 [US1] Access tests in `tests/access/tests/notification_content.rs` (add `mod` in `tests/access/tests/main.rs`): two schools, unrelated guardian, ended link, two children, no reason, note, message text, mark or amount in any line
-  - Done: notice facts and school isolation in `notification_content.rs`; feature facts asserted in `notifications.rs`. Left: guardian, ended-link, two-children and no-private-text checks.
+- [X] T014 [US1] Facts for notices and their corrections and reminders, attendance, arrival, register reminder, cover and absence in `crates/db/src/inbox/facts.rs`
+- [X] T015 [US1] Facts for presence requests, behaviour notes, extra sessions, session cancellations and activities (old values from their event records) in `crates/db/src/inbox/facts.rs`
+- [X] T016 [US1] Facts for threads, conversations, suggestions, progress and every staff alert in `crates/db/src/inbox/facts.rs`
+- [X] T017 [US1] Keep the version (published, corrected, reminded, changed, cancelled, restored, call requested) distinguishable on each intent and alert where source data cannot tell, in `migrations/0105_alert_note_pupil.sql` and the producers under `crates/db/src/` (`data-model.md` `inbox_alert_intents.variant`, `staff_alerts.variant`)
+  - Done without a column: the variant is read from the source record.
+- [X] T018 [US1] Use the builder at claim time, replacing `prompt_key`, in `crates/app/src/inbox/delivery.rs`, `crates/db/src/inbox/{dispatch,staff_dispatch}.rs`
+- [X] T019 [US1] Access tests in `tests/access/tests/notification_content.rs` (add `mod` in `tests/access/tests/main.rs`): two schools, unrelated guardian, ended link, two children, no reason, note, message text, mark or amount in any line
 
 ## Phase 4: US2 - Choose email per category (P2)
 

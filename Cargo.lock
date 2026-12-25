@@ -7,12 +7,14 @@ name = "access-tests"
 version = "0.1.0"
 dependencies = [
  "app",
+ "arabic",
  "axum",
  "chrono",
  "db",
  "design",
  "domain",
  "http-body-util",
+ "i18n",
  "migrate",
  "seed",
  "serde_json",

@@ -433,6 +433,10 @@ async fn progress_window_coalesces_by_pupil_and_rechecks_guardianship() {
     let job = begin_job(&mut conn, ids::SIDR, new_id()).await.unwrap();
     let work = dispatch::expand(&job, intent).await.unwrap();
     assert_eq!(work.dispatches.len(), 1);
+    // 050: the push names the pupil.
+    let found = db::inbox::facts::for_dispatch(&job, work.dispatches[0], guardian, true).await.unwrap().unwrap();
+    assert_eq!(found.kind, domain::message::Kind::Progress);
+    assert!(found.facts.child.is_some());
     job.commit().await.unwrap();
     let req = db.act_as(&mut conn, guardian).await;
     assert_eq!(
