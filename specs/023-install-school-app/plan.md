@@ -83,6 +83,14 @@ Select the platform locally, reuse the introduction preference and suppress refe
 Include only available store names in school invitation copy. Test both platforms
 and missing listings using fictional fixtures. The existing constitution checks apply.
 
+## Store sentence in notification emails · FR-015
+
+`crates/app/src/mail.rs` gets one helper that returns the sentence for the published listings,
+or nothing in demo builds. Invitations and `render_inbox_alert` both use it, with the existing
+`email-invitation-*` store strings, so no new translation is needed. `email/inbox.html` prints it
+under the link, muted; the plain text puts it before the link, which stays last. No schema, queue, recipient or dependency
+change. Until a listing is published the email is unchanged.
+
 ## Delivery and release
 
 1. Establish host isolation and generate trusted fallback art. Cover negative routes before promotion.
