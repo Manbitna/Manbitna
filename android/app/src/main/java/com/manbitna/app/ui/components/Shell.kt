@@ -331,25 +331,29 @@ fun MbTaskScaffold(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        MbNoStretch { LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), state = listState) {
-            item(key = "band") {
-                MbHeaderBand(bottomPadding = bandBottomPadding) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = space.s1),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(space.s3),
-                    ) {
-                        MbBandButton(icon = R.drawable.ic_arrow_left, contentDescription = backLabel, onClick = onBack)
-                        Column(Modifier.weight(1f)) {
-                            overline?.let { MbBandMeta(it) }
-                            MbBandTitle(title)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            MbNoStretch { LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
+                item(key = "band") {
+                    MbHeaderBand(bottomPadding = bandBottomPadding) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = space.s1),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(space.s3),
+                        ) {
+                            MbBandButton(icon = R.drawable.ic_arrow_left, contentDescription = backLabel, onClick = onBack)
+                            Column(Modifier.weight(1f)) {
+                                overline?.let { MbBandMeta(it) }
+                                MbBandTitle(title)
+                            }
                         }
+                        bandExtras()
                     }
-                    bandExtras()
                 }
-            }
-            content()
-        } }
+                content()
+            } }
+            // Once the band has scrolled away, rows must not run under the status bar.
+            MbStatusBarBand()
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()

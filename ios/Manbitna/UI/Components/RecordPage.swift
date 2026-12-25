@@ -37,7 +37,7 @@ struct MbRecordPage<Actions: View, Portrait: View, Header: View, Tabs: View, Con
     /// The bar, with back, takes over as soon as back starts to leave: a short page cannot scroll much further.
     /// Its title waits until the name in the page has slid under it.
     private static var takeover: CGFloat { 24 }
-    private static var nameGone: CGFloat { 102 }
+    private static var nameGone: CGFloat { 64 }
     private static var barHeight: CGFloat { Tokens.Size.touchTarget + Tokens.Space.s2 * 2 }
     /// Back on one side and two actions on the other, so the portrait stays in the middle.
     private var side: CGFloat { Tokens.Size.touchTarget * 2 + Tokens.Space.s2 }
