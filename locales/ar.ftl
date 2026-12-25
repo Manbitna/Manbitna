@@ -5404,3 +5404,18 @@ activities-edit-published-help = تغيير اليوم أو التوقيت يط�
 activities-notice-changed = حُفظت التغييرات.
 activities-notice-reasked = حُفظت التغييرات وأُعيدت الدعوة. عدد الطلاب: { $count }.
 activities-notice-cancelled = أُلغي النشاط.
+
+# 049 insurance status
+insurance-col = التأمين
+insurance-yes = مؤمَّن
+insurance-no = غير مؤمَّن
+insurance-mark = تعيين كمؤمَّن
+insurance-unmark = إلغاء التأمين
+insurance-changed = { $count ->
+    [zero] لم تتغيّر أي حالة
+    [one] تغيّرت حالة شخص واحد
+    [two] تغيّرت حالة شخصين
+    [few] تغيّرت حالة { $count } أشخاص
+   *[other] تغيّرت حالة { $count } شخصًا
+}
+audit-action-insurance-set = تعديل حالة التأمين

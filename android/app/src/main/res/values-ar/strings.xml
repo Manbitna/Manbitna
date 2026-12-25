@@ -4870,4 +4870,9 @@
     <string name="activities_notice_changed">حُفظت التغييرات.</string>
     <string name="activities_notice_reasked">حُفظت التغييرات وأُعيدت الدعوة. عدد الطلاب: %1$d.</string>
     <string name="activities_notice_cancelled">أُلغي النشاط.</string>
+    <string name="insurance_col">التأمين</string>
+    <string name="insurance_yes">مؤمَّن</string>
+    <string name="insurance_no">غير مؤمَّن</string>
+    <string name="insurance_mark">تعيين كمؤمَّن</string>
+    <string name="insurance_unmark">إلغاء التأمين</string>
 </resources>

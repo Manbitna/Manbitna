@@ -368,8 +368,8 @@ card stays visible while the navigation scrolls.
 **People directory (US4)** — replaces 011 FR-014
 
 - **FR-031**: The people page MUST show one list of people, each once: Arabic and Latin name,
-  relation to the school, access state, email (when the viewer may see it), form of address, and an
-  edit action.
+  relation to the school, access state, email (when the viewer may see it), insurance status (students
+  and staff; 049 replaced the form of address column), and an edit action.
 - **FR-032**: Access state MUST be one of: account linked, invited (an invitation pending), or no
   account with its reason (no email, not invited, invitation expired or revoked); it MUST be derived
   from the person's actual account link and invitations, not from the presence of an email.

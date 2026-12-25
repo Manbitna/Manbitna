@@ -4758,4 +4758,9 @@
     <string name="activities_notice_changed">Changes saved.</string>
     <string name="activities_notice_reasked">Changes saved and invitation sent again. Pupils: %1$d.</string>
     <string name="activities_notice_cancelled">Activity cancelled.</string>
+    <string name="insurance_col">Insurance</string>
+    <string name="insurance_yes">Insured</string>
+    <string name="insurance_no">Not insured</string>
+    <string name="insurance_mark">Mark insured</string>
+    <string name="insurance_unmark">Mark not insured</string>
 </resources>

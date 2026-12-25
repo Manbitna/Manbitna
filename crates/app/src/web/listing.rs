@@ -11,15 +11,119 @@ use i18n::Translator;
 use uuid::Uuid;
 
 use crate::auth::Auth;
-use crate::data_view::{Bulk, DataView, DvColumn, Empty, Filter, Fragment, ListState, Row, ViewTab};
+use crate::data_view::{Action as RowAction, Bulk, DataView, DvColumn, Empty, Filter, Fragment, ListState, Row, ViewTab};
 use crate::forms::Form;
 use crate::http::Problem;
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::services::Services;
-use crate::ui::{Column, HeaderAction};
+use crate::ui::{Cell, Column, HeaderAction};
 use crate::web::{directory_print, no_store, render};
+
+// 049 insurance status: the column, filter and actions the four person lists share.
+
+/// The `insurance` filter's value.
+pub(crate) fn insured_value(value: &str) -> Option<bool> {
+    match value {
+        "insured" => Some(true),
+        "not-insured" => Some(false),
+        _ => None,
+    }
+}
+
+pub(crate) fn insurance_filter(tr: Translator) -> Filter {
+    let choices = [("insured", "insurance-yes"), ("not-insured", "insurance-no")];
+    filter("insurance", tr.t("insurance-col"), choices.map(|(v, k)| (v.to_string(), tr.t(k))).to_vec())
+}
+
+pub(crate) fn insurance_column(tr: Translator) -> DvColumn {
+    column(tr, "insurance", "insurance-col", 10)
+}
+
+/// `None` is a person who cannot be insured (a guardian only, say).
+pub(crate) fn insurance_cell(tr: Translator, insured: Option<bool>) -> Cell {
+    match insured {
+        Some(true) => Cell::chip("present", tr.t("insurance-yes")),
+        Some(false) => Cell::chip("neutral", tr.t("insurance-no")),
+        None => Cell::plain("–"),
+    }
+}
+
+fn insurance_target(base: &str, insured: bool) -> String {
+    format!("{base}/insurance?insured={insured}")
+}
+
+pub(crate) fn insurance_bulk(tr: Translator, base: &str) -> Vec<Bulk> {
+    [(true, "circle-check", "insurance-mark"), (false, "x", "insurance-unmark")]
+        .map(|(insured, icon, key)| Bulk { icon: icon.into(), label: tr.t(key), action: insurance_target(base, insured), same_tab: true })
+        .to_vec()
+}
+
+/// A record page's status and the button that flips it.
+pub struct InsuranceToggle {
+    pub id: Uuid,
+    pub insured: bool,
+    pub status: String,
+    pub button: String,
+    pub action: String,
+}
+
+pub(crate) fn insurance_toggle(tr: Translator, base: &str, id: Uuid, insured: bool) -> InsuranceToggle {
+    InsuranceToggle {
+        id,
+        insured,
+        status: tr.t(if insured { "insurance-yes" } else { "insurance-no" }),
+        button: tr.t(if insured { "insurance-unmark" } else { "insurance-mark" }),
+        action: insurance_target(base, !insured),
+    }
+}
+
+/// The one row a ⋯ entry or a record page marks, whatever the list it came from shows.
+pub(crate) fn one_of(form: &Form) -> Option<Uuid> {
+    Uuid::parse_str(&form.text("one")).ok()
+}
+
+/// The row's ⋯ entry that flips its status; `state` brings the person back to the same list.
+pub(crate) fn insurance_action(tr: Translator, base: &str, row_id: Uuid, insured: bool, state: &ListState) -> RowAction {
+    let (icon, key) = if insured { ("x", "insurance-unmark") } else { ("circle-check", "insurance-mark") };
+    RowAction {
+        icon: icon.into(),
+        label: tr.t(key),
+        post: insurance_target(base, !insured),
+        // Never `q`: it may hold a guardian's number, which no row carries (002 FR-009).
+        fields: state.pairs().into_iter().filter(|(name, _)| name != "q").chain([("one".to_string(), row_id.to_string())]).collect(),
+        ..RowAction::default()
+    }
+}
+
+/// Marks the persons behind `ids` and answers how many changed. An id that is no student or staff
+/// member of the school changes nothing.
+pub(crate) async fn mark_insured(req: &Request<'_>, rows: db::insurance::Rows, ids: &[Uuid], insured: bool) -> db::Result<usize> {
+    let persons: Vec<Uuid> = db::insurance::statuses(&req.tx, rows, ids).await?.values().map(|s| s.person_id).collect();
+    db::insurance::set(req, &persons, insured).await
+}
+
+/// The list's address after a mark, saying how many changed.
+pub(crate) fn marked_href(state: &ListState, base: &str, changed: usize) -> String {
+    let href = state.href(base);
+    let join = if href.contains('?') { '&' } else { '?' };
+    format!("{href}{join}marked={changed}")
+}
+
+/// The message of the `marked` parameter of a list's address.
+pub(crate) fn marked_notice(tr: Translator, marked: Option<&str>) -> Option<String> {
+    let count: i64 = marked?.parse().ok()?;
+    Some(tr.t_args("insurance-changed", &i18n::Args::new().num("count", count)))
+}
+
+/// The body of an API mark (openapi `InsuranceMark`): the list's state, the selection, the status.
+#[derive(Debug, Default, serde::Deserialize)]
+pub(crate) struct ApiMark {
+    #[serde(flatten)]
+    pub list: ApiPrint,
+    pub insured: bool,
+}
 
 /// Rows of one page of a list.
 pub(crate) const PAGE: usize = 25;
@@ -29,6 +133,11 @@ pub(crate) const PAGE: usize = 25;
 pub(crate) fn selection(form: &Form) -> Option<Vec<Uuid>> {
     let posted = form.all("id");
     (form.text("all") != "1" && !posted.is_empty()).then(|| posted.iter().take(directory_print::MAX_ROWS).filter_map(|id| Uuid::parse_str(id).ok()).collect())
+}
+
+/// A print with nothing ticked means every result; a change never does (049): it needs ids or `all`.
+pub(crate) fn nothing_chosen(form: &Form) -> bool {
+    form.all("id").is_empty() && form.text("all") != "1"
 }
 
 /// Whether a row with `id` is part of the document or the page.

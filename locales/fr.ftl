@@ -5276,3 +5276,15 @@ activities-edit-published-help = Un changement de jour ou d’horaire redemande 
 activities-notice-changed = Modifications enregistrées.
 activities-notice-reasked = Modifications enregistrées et invitation renvoyée. Élèves : { $count }.
 activities-notice-cancelled = Activité annulée.
+
+# 049 insurance status
+insurance-col = Assurance
+insurance-yes = Assuré
+insurance-no = Non assuré
+insurance-mark = Marquer assuré
+insurance-unmark = Retirer l’assurance
+insurance-changed = { $count ->
+    [one] { $count } personne modifiée
+   *[other] { $count } personnes modifiées
+}
+audit-action-insurance-set = Modification de l’assurance

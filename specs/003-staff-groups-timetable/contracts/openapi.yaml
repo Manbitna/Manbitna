@@ -803,6 +803,12 @@ paths:
         in: query
         schema:
           $ref: '#/components/schemas/Date'
+      - name: insurance
+        in: query
+        description: Only staff marked insured, or not (049).
+        schema:
+          type: string
+          enum: [insured, not-insured]
       - $ref: '#/components/parameters/Cursor'
       - name: view
         in: query
@@ -3208,6 +3214,9 @@ components:
       description: A directory row. There is no phone number and no pay field, by design (FR-005, FR-007).
       additionalProperties: false
       properties:
+        insured:
+          type: boolean
+          description: Insurance status (049), for the Director and Administrator only.
         id:
           type: string
           format: uuid
@@ -3303,6 +3312,9 @@ components:
       - availability
       additionalProperties: false
       properties:
+        insured:
+          type: boolean
+          description: Insurance status (049), for the Director and Administrator only.
         invitation_status:
           type: string
           enum: [submitted, held, unconfirmed, replayed]

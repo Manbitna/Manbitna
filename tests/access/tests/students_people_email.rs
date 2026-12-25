@@ -17,7 +17,7 @@ use uuid::Uuid;
 async fn find(db: &TestDb, membership: Uuid, q: &str) -> Vec<db::persons::PersonEntry> {
     let mut conn = db.app().await;
     let req = db.act_as(&mut conn, membership).await;
-    list_people(&req.tx, &PeopleQuery { q: Some(q.to_string()), role: None, status: None, audience: Audience::Guardians, limit: 50, offset: 0, filter: None }).await.unwrap()
+    list_people(&req.tx, &PeopleQuery { q: Some(q.to_string()), role: None, status: None, audience: Audience::Guardians, insured: None, limit: 50, offset: 0, filter: None }).await.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -55,7 +55,7 @@ async fn the_search_does_not_match_a_guardians_email_without_contact_visibility(
             let all = {
                 let mut conn = db.app().await;
                 let req = db.act_as(&mut conn, membership).await;
-                list_people(&req.tx, &PeopleQuery { q: Some(q.to_string()), role: None, status: None, audience: Audience::All, limit: 50, offset: 0, filter: None }).await.unwrap()
+                list_people(&req.tx, &PeopleQuery { q: Some(q.to_string()), role: None, status: None, audience: Audience::All, insured: None, limit: 50, offset: 0, filter: None }).await.unwrap()
             };
             assert_eq!(!all.is_empty(), finds, "{who} searching `{q}`");
         }
@@ -66,7 +66,7 @@ async fn the_search_does_not_match_a_guardians_email_without_contact_visibility(
     let by_staff_email = {
         let mut conn = db.app().await;
         let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_YUSUF).await;
-        list_people(&req.tx, &PeopleQuery { q: Some("director@sidr".into()), role: None, status: None, audience: Audience::All, limit: 50, offset: 0, filter: None }).await.unwrap()
+        list_people(&req.tx, &PeopleQuery { q: Some("director@sidr".into()), role: None, status: None, audience: Audience::All, insured: None, limit: 50, offset: 0, filter: None }).await.unwrap()
     };
     assert_eq!(by_staff_email.len(), 1, "the director's email (not a guardian's) still matches");
     // Names always match, with or without the grant.

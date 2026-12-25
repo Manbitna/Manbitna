@@ -73,6 +73,11 @@ fun StudentDirectoryScreen(
         }
     }
 
+    val mark = com.manbitna.app.home.rememberInsuranceMark("students") { data.load() }
+    val insuredLabel = com.manbitna.app.home.insuranceLabel(true)
+    val uninsuredLabel = com.manbitna.app.home.insuranceLabel(false)
+    val markLabel = stringResource(R.string.insurance_mark)
+    val unmarkLabel = stringResource(R.string.insurance_unmark)
     val callLabel = stringResource(R.string.students_action_call)
     val presenceLabel = stringResource(R.string.students_action_presence)
     val editLabel = stringResource(R.string.action_edit)
@@ -90,7 +95,10 @@ fun StudentDirectoryScreen(
         MbDataRow(
             id = item.studentId,
             title = item.displayName,
-            second = (missing + item.groups + listOfNotNull(guardian)).joinToString(" · ").ifEmpty { mbLtr(item.schoolNumber) },
+            second = (
+                listOfNotNull(item.insured?.let { if (it) insuredLabel else uninsuredLabel }) +
+                    (missing + item.groups + listOfNotNull(guardian)).ifEmpty { listOf(mbLtr(item.schoolNumber)) }
+                ).joinToString(" · "),
             chip = if (data.state.view == "attention") null else MbDataChip(
                 if (item.status == StudentStatus.Enrolled) MbStatusKind.Present else MbStatusKind.Neutral,
                 stringResource(StudentLabels.status(item.status)),
@@ -99,6 +107,11 @@ fun StudentDirectoryScreen(
                 if (hasContactVisibility) MbDataAction(callLabel, R.drawable.ic_phone) { call(item) } else null,
                 onRequestPresence?.let { ask -> MbDataAction(presenceLabel, R.drawable.ic_bell) { ask(item.studentId) } },
                 onEditStudent?.let { edit -> MbDataAction(editLabel, R.drawable.ic_pencil) { edit(item.studentId) } },
+                item.insured?.let { insured ->
+                    MbDataAction(if (insured) unmarkLabel else markLabel, if (insured) R.drawable.ic_circle_minus else R.drawable.ic_shield_check) {
+                        mark(com.manbitna.app.home.oneForInsurance(item.studentId), !insured)
+                    }
+                },
             ),
         )
     }
@@ -116,6 +129,7 @@ fun StudentDirectoryScreen(
             add(MbDataFilter("group", stringResource(R.string.students_col_group), list.groups.map { MbOption(it.first, it.second) }))
         }
         if (isOffice) {
+            add(com.manbitna.app.home.insuranceFilter())
             add(
                 MbDataFilter(
                     "guardian", stringResource(R.string.students_col_guardian),
@@ -147,7 +161,7 @@ fun StudentDirectoryScreen(
     // Always in the bar: a button that came with the first tick would push the rows down under the next tap.
     val bulk = if (isOffice) {
         val body = data.state.printBody()
-        listOf(
+        com.manbitna.app.home.insuranceBulk(mark) { data.state.printBody() } + listOf(
             MbDataAction(cards, R.drawable.ic_id_card, enabled = selected <= CARD_BATCH) {
                 scope.launch {
                     try {

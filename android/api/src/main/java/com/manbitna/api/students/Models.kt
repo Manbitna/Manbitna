@@ -132,6 +132,8 @@ data class GuardianBrief(
 )
 
 data class StudentSummary(
+    /** 049: office only; null for everyone else. */
+    val insured: Boolean? = null,
     val studentId: String,
     val personId: String,
     val schoolNumber: String,
@@ -289,6 +291,8 @@ data class StudentPermissions(
 )
 
 data class StudentDetail(
+    /** 049: office only; null for everyone else. */
+    val insured: Boolean? = null,
     val studentId: String,
     val personId: String,
     val schoolNumber: String,

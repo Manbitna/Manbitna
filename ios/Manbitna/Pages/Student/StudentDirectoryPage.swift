@@ -35,6 +35,7 @@ struct StudentDirectoryPage: View {
     @State private var called: StudentSchemas.StudentDetail?
     @State private var noPhone = false
     @Environment(\.l10n) private var l10n
+    @Environment(\.insuranceMarker) private var marker
     @Environment(\.mbTheme) private var theme
 
     init(page: StudentPageContext) {
@@ -101,6 +102,7 @@ struct StudentDirectoryPage: View {
         var out: [MbDataFilter] = []
         if !model.groups.isEmpty { out.append(MbDataFilter(name: "group", label: l10n.t("students-col-group"), choices: model.groups)) }
         if office {
+            out.append(l10n.insuranceFilter)
             out.append(MbDataFilter(name: "guardian", label: l10n.t("students-col-guardian"), choices: [
                 MbOption(id: "none", label: l10n.t("students-filter-guardian-none")),
                 MbOption(id: "unverified", label: l10n.t("students-filter-guardian-unverified")),
@@ -123,7 +125,7 @@ struct StudentDirectoryPage: View {
         guard office else { return [] }
         // Always in the bar: a button that came with the first tick would push the rows down under the next tap.
         let state = data.state
-        return [MbDataAction(label: l10n.t("attendance-cards-print"), icon: "id-card", enabled: selected <= cardBatch) {
+        return l10n.insuranceBulk { mark(state, $0) } + [MbDataAction(label: l10n.t("attendance-cards-print"), icon: "id-card", enabled: selected <= cardBatch) {
             Task { [service = page.service] in
                 await printing.run(
                     ListPrint { () async throws(APIError) -> Data in try await service.printSelection(state, cards: true) },
@@ -133,9 +135,21 @@ struct StudentDirectoryPage: View {
         }]
     }
 
+    private func mark(_ state: MbDataViewState, _ insured: Bool) {
+        Task {
+            do throws(APIError) {
+                try await marker.mark(.students, state, insured)
+                await data.load()
+            } catch {
+                page.report(StudentFailure(error))
+            }
+        }
+    }
+
     private func row(_ item: StudentSchemas.StudentSummary) -> MbDataRow {
         let attention = data.state.view == "attention"
-        var parts = attention ? (item.attention ?? []).map { StudentLabels.attention($0, l10n) } : []
+        var parts = item.insured.map { [l10n.insurance($0)] } ?? []
+        parts += attention ? (item.attention ?? []).map { StudentLabels.attention($0, l10n) } : []
         parts += item.groups?.compactMap { $0.value as? String } ?? []
         if item.matchedVia == .guardianName, let via = item.viaGuardian {
             parts.append(l10n.t("students-via-name", relationshipWord(via.relationship), via.name))
@@ -154,9 +168,12 @@ struct StudentDirectoryPage: View {
         if office {
             menu.append(MbDataAction(label: l10n.t("action-edit"), icon: "pencil") { page.open(.EditStudent, id: item.studentId) })
         }
+        if let insured = item.insured {
+            menu.append(l10n.insuranceAction(insured) { mark(InsuranceMarker.one(item.studentId), $0) })
+        }
         return MbDataRow(
             id: item.studentId, title: item.displayName,
-            second: parts.isEmpty ? mbLtr(item.schoolNumber) : parts.joined(separator: " · "),
+            second: parts.count == (item.insured == nil ? 0 : 1) ? (parts + [mbLtr(item.schoolNumber)]).joined(separator: " · ") : parts.joined(separator: " · "),
             chip: attention ? nil : MbDataChip(
                 kind: item.status == .enrolled ? .present : .neutral, label: StudentLabels.status(item.status, l10n)
             ),

@@ -101,6 +101,12 @@ paths:
         schema:
           type: string
           enum: [enrolled, attention, applicant, archived]
+      - name: insurance
+        in: query
+        description: Only students marked insured, or not (049). Director and Administrator only.
+        schema:
+          type: string
+          enum: [insured, not-insured]
       - name: group
         in: query
         description: Only students enrolled in this group today.
@@ -1342,6 +1348,9 @@ components:
           $ref: '#/components/schemas/StudentStatus'
         adult_learner:
           type: boolean
+        insured:
+          type: boolean
+          description: Insurance status (049). Director and Administrator only; absent for everyone else.
         date_of_birth:
           type:
           - string

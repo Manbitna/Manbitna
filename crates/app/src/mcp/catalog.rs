@@ -130,8 +130,17 @@ pub const TOOLS: &[ToolDef] = &[
         "students_list",
         "/students",
         [],
-        ["q", "view", "status", "group", "guardian", "sort", "cursor", "limit"],
-        "List or search students in the school directory with optional Arabic-tolerant query `q`. `view` is enrolled, attention, applicant or archived; `group` is a group id; `guardian` is none or unverified; `sort` is name or -name. Answers the count of each view and the total."
+        ["q", "view", "status", "group", "guardian", "sort", "cursor", "limit", "insurance"],
+        "List or search students in the school directory with optional Arabic-tolerant query `q`. `view` is enrolled, attention, applicant or archived; `group` is a group id; `guardian` is none or unverified; `sort` is name or -name; `insurance` is insured or not-insured. Answers the count of each view and the total."
+    ),
+    // 049 insurance status
+    write_tool!(
+        "students_set_insurance",
+        Post,
+        "/students/insurance",
+        [],
+        false,
+        "Mark students as insured or not insured. Pass `insured` (true or false) and either `ids` (rows of the list) or `all`: true with the list's `q`, `view` and `filters`. Answers how many changed."
     ),
     read_tool!(
         "students_get",
@@ -363,8 +372,17 @@ pub const TOOLS: &[ToolDef] = &[
         "staff_list",
         "/staff",
         [],
-        ["q", "kind", "status", "directory", "view", "sort", "cursor", "limit"],
-        "List or search teachers and employees in the school staff directory. `directory` is teachers or employees; `view` is current, ending (contract ending soon) or ended; `sort` is name or -name. Answers the count of each view and the total."
+        ["q", "kind", "status", "directory", "view", "sort", "cursor", "limit", "insurance"],
+        "List or search teachers and employees in the school staff directory. `directory` is teachers or employees; `view` is current, ending (contract ending soon) or ended; `sort` is name or -name; `insurance` is insured or not-insured. Answers the count of each view and the total."
+    ),
+    // 049 insurance status
+    write_tool!(
+        "staff_set_insurance",
+        Post,
+        "/staff/insurance?directory={directory}",
+        ["directory"],
+        false,
+        "Mark teachers or employees (`directory`) as insured or not insured. Pass `insured` (true or false) and either `ids` (rows of the list) or `all`: true with the list's `q`, `view` and `filters`. Answers how many changed."
     ),
     read_tool!(
         "staff_get",
@@ -1543,8 +1561,17 @@ pub const TOOLS: &[ToolDef] = &[
         "admin_people_list",
         "/admin/people",
         [],
-        ["q", "view", "show", "role", "status", "cursor"],
-        "List school people, active/invited/ended memberships, and pending invitations. `view`: all, without-email, address-unset or invited, with a count of each; `show`: staff, guardians, students or all."
+        ["q", "view", "show", "role", "status", "cursor", "insurance"],
+        "List school people, active/invited/ended memberships, and pending invitations. `view`: all, without-email, address-unset or invited, with a count of each; `show`: staff, guardians, students or all; `insurance` is insured or not-insured."
+    ),
+    // 049 insurance status
+    write_tool!(
+        "admin_people_set_insurance",
+        Post,
+        "/admin/people/insurance",
+        [],
+        false,
+        "Mark people who are students or staff as insured or not insured. Pass `insured` (true or false) and either `ids` (rows of the list) or `all`: true with the list's `q`, `view` and `filters`. Answers how many changed."
     ),
     write_tool!(
         "admin_person_create",

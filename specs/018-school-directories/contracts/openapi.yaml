@@ -10,6 +10,82 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /m/{membershipId}/students/insurance:
+    post:
+      operationId: markStudentInsurance
+      summary: Mark the selected rows, or every result of the list's state, insured or not (049)
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InsuranceMark'
+      responses:
+        '200':
+          description: How many people changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changed]
+                properties:
+                  changed: {type: integer}
+        '401': {description: Not signed in.}
+        '403': {description: Not the Director or an Administrator.}
+        '422': {description: The body is not valid.}
+  /m/{membershipId}/staff/insurance:
+    post:
+      operationId: markStaffInsurance
+      summary: Mark the selected rows, or every result of the list's state, insured or not (049)
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: directory, in: query, schema: {type: string, enum: [teachers, employees]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InsuranceMark'
+      responses:
+        '200':
+          description: How many people changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changed]
+                properties:
+                  changed: {type: integer}
+        '401': {description: Not signed in.}
+        '403': {description: Not the Director or an Administrator.}
+        '422': {description: The body is not valid.}
+  /m/{membershipId}/admin/people/insurance:
+    post:
+      operationId: markPeopleInsurance
+      summary: Mark the selected rows, or every result of the list's state, insured or not (049)
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InsuranceMark'
+      responses:
+        '200':
+          description: How many people changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changed]
+                properties:
+                  changed: {type: integer}
+        '401': {description: Not signed in.}
+        '403': {description: Not the Director or an Administrator.}
+        '422': {description: The body is not valid.}
   /m/{membershipId}/students/print:
     get:
       operationId: printStudentDirectory
@@ -77,6 +153,18 @@ paths:
         '429': {description: The document allowance is used up; try again shortly. Nothing is recorded.}
 components:
   schemas:
+    InsuranceMark:
+      type: object
+      required: [insured]
+      description: The new value, and the rows as for printing (`ids`, or `all` with the list's state).
+      properties:
+        insured: {type: boolean}
+        view: {type: string}
+        q: {type: string}
+        sort: {type: string}
+        filters: {type: object, additionalProperties: {type: string}}
+        ids: {type: array, maxItems: 1000, items: {type: string, format: uuid}}
+        all: {type: boolean}
     ListPrint:
       type: object
       description: The state of a list and the selection (046). Every field is optional.

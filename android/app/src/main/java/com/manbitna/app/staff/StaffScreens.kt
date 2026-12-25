@@ -334,6 +334,8 @@ fun StaffDetailScreen(
     var endReason by rememberScreenDraft("staff-end-reason") { mutableStateOf("") }
     val parsedEndDate = endDate?.let(LocalDate::parse)
 
+    val mark = com.manbitna.app.home.rememberInsuranceMark("staff") { staffId?.let { vm.loadDetail(it) } }
+
     LoadEffect("staff-detail", vm, staffId, selfView) {
         val ok = if (selfView) vm.loadMyRecord() else if (staffId != null) vm.loadDetail(staffId) else true
         if (!ok) markFailed()
@@ -406,6 +408,9 @@ fun StaffDetailScreen(
                         Box(Modifier.fillMaxWidth().height(space.hair).background(colors.line))
                         StaffFact(datesLabel, it, Modifier.fillMaxWidth())
                     }
+                }
+                detail.insured?.takeIf { !selfView }?.let { insured ->
+                    com.manbitna.app.home.InsuranceRow(insured, { mark(com.manbitna.app.home.oneForInsurance(detail.id), it) })
                 }
                 MbSectionHeader(text = stringResource(R.string.staff_availability))
                 MbWeekAvailability(vm.draftAvailability, editable = !selfView, onChange = vm::setAvailability)
