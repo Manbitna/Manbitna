@@ -5,7 +5,7 @@ use crate::assets::SPRITE;
 
 /// Enable each listing by review once it is publicly available (022 FR-012).
 /// Only store identifiers belong here, never a school URL or an invitation.
-pub const PUBLISHED_STORES: StoreListings = StoreListings { google_play: false, apple_id: None };
+pub const PUBLISHED_STORES: StoreListings = StoreListings { google_play: true, apple_id: None };
 
 #[derive(Clone, Copy, Default)]
 pub struct StoreListings {
