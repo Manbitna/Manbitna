@@ -1,5 +1,5 @@
 //! Feature 039, the exceptional extra session, in the template (FR-042): the five default types with one
-//! renamed, and three extra sessions of the anchor week, each with its history and the families' notices.
+//! renamed, and three extra sessions of the anchor week and one after it, each with its history and the families' notices.
 //!
 //! - أمينة بوزيد (the teacher persona) added a make-up session for «الأولى أ» on Wednesday afternoon from
 //!   the Android app, with a reason and a note; the direction has not seen it yet, so the office home
@@ -113,6 +113,23 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             by_teacher: true,
             channel: "web",
             cancel: Some("مرض"),
+        },
+        // The first day after the anchor week: a visitor on its Friday or Saturday still has one to come (046 FR-031).
+        Extra {
+            session: id(7),
+            change: id(8),
+            group: 0,
+            date: day(2026, 12, 6),
+            start: "18:00",
+            end: "19:00",
+            teacher: amina,
+            room: Some(1),
+            type_key: "revision",
+            note: None,
+            reason: "",
+            by_teacher: false,
+            channel: "web",
+            cancel: None,
         },
     ];
 
