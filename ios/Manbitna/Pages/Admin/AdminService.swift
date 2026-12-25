@@ -39,6 +39,7 @@ enum Admin {
         var nameLatin: String?
         var email: String?
         var memberships: [Membership]
+        var insured: Bool? = nil
 
         var displayName: String {
             if let nameAr, !nameAr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nameAr }
@@ -141,7 +142,8 @@ private extension Admin.Person {
     init(_ p: Wire.Person) {
         self.init(
             id: p.personId, nameAr: p.nameAr, nameLatin: p.nameLatin, email: p.email,
-            memberships: p.memberships.map { Admin.Membership(id: $0.membershipId, role: $0.role.rawValue, status: $0.status.rawValue) }
+            memberships: p.memberships.map { Admin.Membership(id: $0.membershipId, role: $0.role.rawValue, status: $0.status.rawValue) },
+            insured: p.insured
         )
     }
 }
@@ -179,7 +181,8 @@ struct LiveAdminService: AdminService {
                 path: path,
                 query: .init(
                     q: q["q"], role: q["role"].flatMap { .init(rawValue: $0) }, show: q["show"].flatMap { .init(rawValue: $0) },
-                    cursor: cursor, view: q["view"].flatMap { .init(rawValue: $0) }
+                    insurance: q["insurance"].flatMap { .init(rawValue: $0) }, cursor: cursor,
+                    view: q["view"].flatMap { .init(rawValue: $0) }
                 )
             ).ok.body.json
             return MbDataPage(

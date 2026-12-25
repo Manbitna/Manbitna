@@ -7,6 +7,7 @@ import com.manbitna.app.R
 import com.manbitna.app.api.StaffDirectory
 import com.manbitna.app.api.StaffSummary
 import com.manbitna.app.home.DataListView
+import com.manbitna.app.home.printBody
 import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
@@ -27,6 +28,12 @@ internal fun StaffDirectoryList(
     val data = vm.data
     val teachers = vm.directoryFilter != StaffDirectory.Employees
     val view = data.state.view ?: "current"
+    val path = "staff?directory=" + (if (teachers) "teachers" else "employees")
+    val mark = com.manbitna.app.home.rememberInsuranceMark(path) { data.load() }
+    val insuredLabel = com.manbitna.app.home.insuranceLabel(true)
+    val uninsuredLabel = com.manbitna.app.home.insuranceLabel(false)
+    val markLabel = stringResource(R.string.insurance_mark)
+    val unmarkLabel = stringResource(R.string.insurance_unmark)
     val timetable = stringResource(R.string.staff_action_timetable)
     val end = stringResource(R.string.staff_end_title)
     val leaving = stringResource(R.string.staff_leaving_chip)
@@ -36,7 +43,7 @@ internal fun StaffDirectoryList(
         MbDataRow(
             id = member.id,
             title = member.name,
-            second = listOf(stringResource(staffKindRes(member.kind)), detail).filter { it.isNotEmpty() }.joinToString(" · "),
+            second = listOf(member.insured?.let { if (it) insuredLabel else uninsuredLabel }.orEmpty(), stringResource(staffKindRes(member.kind)), detail).filter { it.isNotEmpty() }.joinToString(" · "),
             chip = when (view) {
                 "ending" -> MbDataChip(MbStatusKind.Late, leaving)
                 "ended" -> MbDataChip(MbStatusKind.Neutral, ended)
@@ -45,6 +52,11 @@ internal fun StaffDirectoryList(
             menu = listOfNotNull(
                 if (teachers && onOpenWeek != null) MbDataAction(timetable, R.drawable.ic_calendar) { onOpenWeek(member.id) } else null,
                 if (vm.canCreate && view != "ended") MbDataAction(end, R.drawable.ic_log_out, danger = true) { onOpenStaff(member.id) } else null,
+                member.insured?.let { insured ->
+                    MbDataAction(if (insured) unmarkLabel else markLabel, if (insured) R.drawable.ic_circle_minus else R.drawable.ic_shield_check) {
+                        mark(com.manbitna.app.home.oneForInsurance(member.id), !insured)
+                    }
+                },
             ),
         )
     }
@@ -65,7 +77,8 @@ internal fun StaffDirectoryList(
         modifier = modifier,
         views = views,
         searchLabel = stringResource(R.string.staff_search_label),
-        filters = listOf(
+        filters = listOfNotNull(
+            if (vm.canCreate) com.manbitna.app.home.insuranceFilter() else null,
             MbDataFilter(
                 "kind", stringResource(R.string.staff_filter_kind),
                 listOf("regular", "occasional", "external").map { MbOption(it, stringResource(staffKindRes(it))) },
@@ -73,5 +86,6 @@ internal fun StaffDirectoryList(
             MbDataFilter("on", stringResource(R.string.staff_filter_on), date = true),
         ),
         onOpen = { onOpenStaff(it.id) },
+        bulk = if (vm.canCreate) com.manbitna.app.home.insuranceBulk(mark) { data.state.printBody() } else emptyList(),
     )
 }

@@ -46,6 +46,9 @@ use Kind::{Array, Boolean, Integer, Object};
 
 /// Every tool with a non-text body field, from the request schemas of the feature contracts.
 const TABLE: &[(&str, &[(&str, Kind)])] = &[
+    ("students_set_insurance", &[("insured", Boolean), ("ids", Array), ("all", Boolean), ("filters", Object)]),
+    ("staff_set_insurance", &[("insured", Boolean), ("ids", Array), ("all", Boolean), ("filters", Object)]),
+    ("admin_people_set_insurance", &[("insured", Boolean), ("ids", Array), ("all", Boolean), ("filters", Object)]),
     ("activity_record_supervisor_reply", &[("accepted", Boolean)]),
     ("activity_create", &[("consent_required", Boolean), ("group_ids", Array), ("student_ids", Array), ("supervisors", Array)]),
     ("activity_update", &[("consent_required", Boolean), ("group_ids", Array), ("student_ids", Array), ("supervisors", Array)]),

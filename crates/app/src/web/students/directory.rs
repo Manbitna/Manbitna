@@ -33,13 +33,14 @@ use crate::layout::Layout;
 use crate::page::{Shell, display_name, may};
 use crate::students::{DirectoryPage, DirectoryQuery, directory_views, status_word, view_count, view_statuses};
 use crate::ui::{Cell, Column, HeaderAction};
-use crate::web::{directory_print, no_store, render};
+use crate::web::{directory_print, listing, no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/students", get(index))
         .route("/s/{slug}/{role}/students/print", post(print))
         .route("/s/{slug}/{role}/students/print-cards", post(print_cards))
+        .route("/s/{slug}/{role}/students/insurance", post(insurance))
 }
 
 /// One row of the directory (009 #22).
@@ -114,7 +115,7 @@ fn def(role: Role) -> ListDef<'static> {
     ListDef {
         views: directory_views(role),
         filters: match role {
-            _ if office => &["group", "guardian", "attention"],
+            _ if office => &["group", "guardian", "attention", "insurance"],
             Role::Teacher => &["group"],
             _ => &[],
         },
@@ -134,6 +135,9 @@ fn state_of<'p>(role: Role, pairs: impl IntoIterator<Item = (&'p str, &'p str)>)
     }
     if Attention::parse(state.filter("attention")).is_none() {
         state.drop_filter("attention");
+    }
+    if listing::insured_value(state.filter("insurance")).is_none() {
+        state.drop_filter("insurance");
     }
     state
 }
@@ -155,6 +159,8 @@ fn query_of(state: &ListState, limit: Option<i64>) -> (DirectoryQuery, Narrow<'s
         ids: None,
         descending: state.desc,
         offset: state.offset(),
+        // Only the office's `def` keeps the filter.
+        insured: listing::insured_value(state.filter("insurance")),
     };
     (query, narrow)
 }
@@ -180,6 +186,8 @@ async fn filters_of(req: &db::context::Request<'_>, tr: Translator, state: &List
     if role.is_office() {
         let choices = GuardianFilter::ALL.map(|g| (g.as_str().to_string(), tr.t(&format!("students-filter-guardian-{}", g.as_str()))));
         out.push(filter("guardian", tr.t("students-col-guardian"), choices.to_vec()));
+        let insurance = listing::insurance_filter(tr);
+        out.push(filter("insurance", insurance.label, insurance.choices));
         // An older link («بلا رقم هاتف») still filters, and shows what it filters by.
         if !state.filter("attention").is_empty() {
             let choices = Attention::ALL.map(|a| (a.as_str().to_string(), tr.t(a.message_key())));
@@ -264,9 +272,11 @@ async fn printed_rows(req: &db::context::Request<'_>, auth: &Auth, tr: Translato
         let rows = hits.iter().map(|hit| {
             let row = row_of(hit, tr, &req.actor, false);
             let names = guardians.get(&hit.student_id).map(|n| n.join("، ")).unwrap_or_default();
-            vec![row.name, super::common::day(hit.date_of_birth, tr), names, row.number, row.status]
+            let insurance = listing::insurance_cell(tr, Some(hit.insured));
+            let insurance = if insurance.chip_kind.is_empty() { insurance.text } else { insurance.chip_label };
+            vec![row.name, super::common::day(hit.date_of_birth, tr), names, row.number, insurance, row.status]
         }).collect();
-        return Ok((vec!["ui-col-name", "students-detail-dob", "inbox-guardians", "ui-col-id", "ui-col-status"], rows));
+        return Ok((vec!["ui-col-name", "students-detail-dob", "inbox-guardians", "ui-col-id", "insurance-col", "ui-col-status"], rows));
     }
     let guardians = role != Role::FinanceOfficer;
     let groups = if grouped(role) { db::search::student_groups(&req.tx, &ids, on).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
@@ -325,6 +335,10 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
         columns.push(column("guardian", "students-col-guardian", 26));
     }
     columns.push(DvColumn { optional: true, ..column("number", "ui-col-id", 14) });
+    let office = may(actor, domain::Action::ManageInsurance);
+    if office {
+        columns.push(listing::insurance_column(tr));
+    }
     columns.push(if missing { column("missing", "students-col-missing", 20) } else { DvColumn { trail: true, ..column("status", "ui-col-status", 16) } });
 
     let may_open_guardian = may(actor, domain::Action::SearchGuardians);
@@ -354,6 +368,12 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
                 cells.push(Cell::link(text, href));
             }
             cells.push(Cell::ltr_text(row.number.clone()));
+            if office {
+                cells.push(listing::insurance_cell(tr, Some(hit.insured)));
+                if hit.insured {
+                    second.push(tr.t("insurance-yes"));
+                }
+            }
             if missing {
                 let text = hit.attention.iter().map(|a| tr.t(a.message_key())).collect::<Vec<_>>().join(" · ");
                 second.insert(0, text.clone());
@@ -370,7 +390,13 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
                 id: hit.student_id.to_string(),
                 anchor: String::new(),
                 name: row.name,
-                actions: row_actions(tr, actor, &row.href, &root, hit.student_id),
+                actions: {
+                    let mut actions = row_actions(tr, actor, &row.href, &root, hit.student_id);
+                    if office {
+                        actions.items.push(listing::insurance_action(tr, &base, hit.student_id, hit.insured, &state));
+                    }
+                    actions
+                },
                 href: row.href,
                 cells,
                 second: second.join(" · "),
@@ -412,6 +438,10 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
     let pairs = state.pairs();
     let value = |name: &str| pairs.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()).unwrap_or_default();
     let print = format!("{base}/print");
+    let mut bulk = if view.office { vec![Bulk { icon: "graduation-cap".into(), label: tr.t("attendance-cards-print"), action: format!("{base}/print-cards"), same_tab: false }] } else { Vec::new() };
+    if office {
+        bulk.extend(listing::insurance_bulk(tr, &base));
+    }
     let mut data = DataView {
         tr,
         id: "students".into(),
@@ -434,7 +464,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
         count_text: String::new(),
         next_href,
         // Cards are the office's alone.
-        bulk: if view.office { vec![Bulk { icon: "graduation-cap".into(), label: tr.t("attendance-cards-print"), action: format!("{base}/print-cards"), same_tab: false }] } else { Vec::new() },
+        bulk,
         print,
         empty,
         failed: false,
@@ -452,6 +482,7 @@ struct IndexPage {
     shell: Shell,
     title: String,
     actions: Vec<HeaderAction>,
+    notice: Option<String>,
     list: DataView,
 }
 
@@ -481,7 +512,8 @@ async fn index(
     if req.actor.role.is_office() {
         actions.push(HeaderAction { icon: "users".into(), label: tr.t("duplicates-title"), href: format!("{base}/duplicates") });
     }
-    let page = IndexPage { layout, tr, shell, title: tr.t("students-directory-title"), actions, list };
+    let notice = listing::marked_notice(tr, query.iter().find(|(k, _)| k == "marked").map(|(_, v)| v.as_str()));
+    let page = IndexPage { layout, tr, shell, title: tr.t("students-directory-title"), actions, notice, list };
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
@@ -514,6 +546,66 @@ pub(crate) async fn print_student_cards(auth: Auth, db: &Db, services: &crate::s
     print_batch(auth, db, services, &Form::parse(fields), Some(&services.settings.check_in_secret), true).await
 }
 
+/// Every student of a state, or of its selection, up to the print's limit; and whether more exist.
+async fn every_hit(req: &db::context::Request<'_>, auth: &Auth, state: &ListState, form: &Form, ids: Option<&[Uuid]>) -> Result<(Vec<StudentHit>, bool), Problem> {
+    let (mut query, mut narrow) = query_of(state, Some(db::search::MAX_PAGE_SIZE));
+    // 018's `status=all` and `status=current` name more than one view.
+    let legacy = form.text("status");
+    if form.text("view").is_empty() && matches!(legacy.as_str(), "all" | "current") {
+        query.statuses = if legacy == "all" { StudentStatus::ALL.to_vec() } else { Vec::new() };
+    }
+    narrow.ids = ids;
+    let mut hits = Vec::new();
+    let truncated = loop {
+        let DirectoryPage { hits: page, next, .. } = crate::students::directory_narrowed(req, &query, narrow).await
+            .map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::Forbidden))?;
+        narrow.offset += page.len() as i64;
+        hits.extend(page);
+        match next {
+            Some(next) if hits.len() < directory_print::MAX_ROWS => query.cursor = Some(next),
+            next => break next.is_some(),
+        }
+        if !narrow.descending {
+            narrow.offset = 0;
+        }
+    };
+    Ok((hits, truncated))
+}
+
+/// 049: marks the selected students (or every one of the state) insured or not.
+async fn insurance(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let insured = query.get("insured").is_some_and(|v| v == "true");
+    let (href, _) = mark(req, &auth, &Form::parse(&body), insured).await?;
+    Ok(see_other(&href))
+}
+
+/// The web's and the API's mark: the list's address afterwards, and how many changed.
+pub(crate) async fn mark(req: db::context::Request<'_>, auth: &Auth, form: &Form, insured: bool) -> Result<(String, usize), Problem> {
+    if !may(&req.actor, domain::Action::ManageInsurance) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let state = state_of(req.actor.role, listing::posted(form));
+    let ids: Vec<Uuid> = match listing::one_of(form) {
+        Some(one) => vec![one],
+        None if listing::nothing_chosen(form) => Vec::new(),
+        None => {
+            let selected = listing::selection(form);
+            // shortcut: one mark reaches at most the print's MAX_ROWS (1000) rows; page through them
+            // when a school outgrows it. Filtering on the status reaches the rest meanwhile.
+            every_hit(&req, auth, &state, form, selected.as_deref()).await?.0.iter().map(|hit| hit.student_id).collect()
+        }
+    };
+    let changed = listing::mark_insured(&req, db::insurance::Rows::Students, &ids, insured).await.map_err(|e| auth.internal(e))?;
+    let href = match listing::one_of(form).filter(|_| form.text("record") == "1") {
+        Some(one) => record_path(&req.actor, one),
+        None => listing::marked_href(&state, &base_path(&req.actor), changed),
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok((href, changed))
+}
+
 /// The most ids of one selection.
 const MAX_IDS: usize = directory_print::MAX_ROWS;
 
@@ -536,27 +628,8 @@ async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, 
     let posted = form.all("id");
     let selected = form.text("all") != "1" && !posted.is_empty();
     let ids: Vec<Uuid> = posted.iter().take(MAX_IDS).filter_map(|id| Uuid::parse_str(id).ok()).collect();
-    let (mut query, mut narrow) = query_of(&state, Some(db::search::MAX_PAGE_SIZE));
-    // 018's `status=all` and `status=current` name more than one view.
-    let legacy = form.text("status");
-    if form.text("view").is_empty() && matches!(legacy.as_str(), "all" | "current") {
-        query.statuses = if legacy == "all" { StudentStatus::ALL.to_vec() } else { Vec::new() };
-    }
-    narrow.ids = selected.then_some(ids.as_slice());
-    let mut hits = Vec::new();
-    let truncated = loop {
-        let DirectoryPage { hits: page, next, .. } = crate::students::directory_narrowed(&req, &query, narrow).await
-            .map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::Forbidden))?;
-        narrow.offset += page.len() as i64;
-        hits.extend(page);
-        match next {
-            Some(next) if hits.len() < directory_print::MAX_ROWS => query.cursor = Some(next),
-            next => break next.is_some(),
-        }
-        if !narrow.descending {
-            narrow.offset = 0;
-        }
-    };
+    let (hits, truncated) = every_hit(&req, &auth, &state, form, selected.then_some(ids.as_slice())).await?;
+    let mut hits = hits;
     let tr = crate::page::translator_for_actor(&req.actor);
     let base = base_path(&req.actor);
 

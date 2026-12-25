@@ -4,6 +4,7 @@
    guardians panel. Variables: `tr`, `header` (web::students::record::HeaderView). #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
+{% import "components/insurance.html" as insure %}
 <div id="record-header" class="student-header-block">
   <div class="student-header-meta">
     <bdi class="student-id">{{ header.school_number }}</bdi>
@@ -11,6 +12,7 @@
     {% if !header.since.is_empty() %}<span>{{ header.since }}</span>{% endif %}
     {% if header.adult %}<span class="verified-chip" data-verified="false">{{ tr.t("students-adult-chip") }}</span>{% endif %}
   </div>
+  {% if let Some(i) = header.insurance %}{{ insure::toggle(i) }}{% endif %}
   {% if !header.actions.is_empty() %}
   <div class="student-header-actions" data-testid="status-actions">
     {% for a in header.actions %}{{ fb::dialog_open(a.dialog_id, a.label, a.variant) }}{% endfor %}

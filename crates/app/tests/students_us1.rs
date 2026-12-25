@@ -722,3 +722,61 @@ async fn the_api_refuses_other_roles_hides_other_schools_and_never_shows_contact
     let none = site.api(Method::GET, &format!("/api/v1/m/{m}/students/{}", sids::STUDENT_NOUR_FIRST), "not-a-token", None).await;
     assert_eq!(none.status, StatusCode::UNAUTHORIZED);
 }
+
+// ---------------------------------------------------------------------------------------------
+// 049 insurance status
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_office_marks_filters_and_alone_sees_insurance() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let salma = sids::STUDENT_SALMA.to_string();
+    let list = site.get(SIDR_DIRECTOR, &director).await;
+    assert!(list.body.contains(r#"dir="rtl""#) && list.body.contains("غير مؤمَّن") && list.body.contains("تعيين كمؤمَّن"));
+    assert_eq!(site.get(&format!("{SIDR_DIRECTOR}?insurance=insured"), &director).await.body.matches(&salma).count(), 0);
+
+    let marked = site.form(&format!("{SIDR_DIRECTOR}/insurance?insured=true"), &director, &[("id", salma.as_str())]).await;
+    assert_eq!(marked.status, StatusCode::SEE_OTHER);
+    assert!(marked.header("location").contains("marked=1"), "{}", marked.header("location"));
+    assert!(site.get(&format!("{SIDR_DIRECTOR}?insurance=insured"), &director).await.body.contains(&salma));
+    // `all` follows the list's filter: everyone not yet insured, so Salma is not counted twice.
+    let all = site.form(&format!("{SIDR_DIRECTOR}/insurance?insured=true"), &director, &[("all", "1"), ("insurance", "not-insured")]).await;
+    assert!(!all.header("location").contains("marked=0"), "{}", all.header("location"));
+
+    // Neither ids nor `all` marks nobody.
+    let none = site.form(&format!("{SIDR_DIRECTOR}/insurance?insured=false"), &director, &[]).await;
+    assert!(none.header("location").contains("marked=0"), "{}", none.header("location"));
+
+    // People: the column took the place of form of address.
+    let people = site.get("/s/sidr/director/admin/people?show=all", &director).await;
+    assert!(people.body.contains("التأمين") && !people.body.contains("<th scope=\"col\">صيغة المخاطبة"));
+    let staff = site.get("/s/sidr/director/office/staff", &director).await;
+    assert!(staff.body.contains("التأمين"));
+    assert!(site.get(&format!("{SIDR_DIRECTOR}/{salma}"), &director).await.body.contains(r#"data-testid="insurance""#));
+
+    // A teacher sees nothing of it and cannot mark.
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let page = site.get("/s/sidr/teacher/students", &teacher).await;
+    assert!(!page.body.contains("مؤمَّن") && !page.body.contains("التأمين"));
+    let refused = site.form("/s/sidr/teacher/students/insurance?insured=false", &teacher, &[("one", salma.as_str())]).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+
+    // The teacher's filter is ignored: the same rows with it and without.
+    let count = |body: &str| body.matches("<tr").count();
+    assert_eq!(count(&site.get("/s/sidr/teacher/students?insurance=insured", &teacher).await.body), count(&page.body));
+
+    // Staff: `all` under the filter, and the mark shows under it.
+    let before = site.count("insurance_marks").await;
+    let marked = site.form("/s/sidr/director/office/staff/insurance?insured=true", &director, &[("all", "1")]).await;
+    assert_eq!(marked.status, StatusCode::SEE_OTHER, "{}", marked.body);
+    assert!(site.count("insurance_marks").await > before);
+    assert_eq!(count(&site.get("/s/sidr/director/office/staff?insurance=not-insured", &director).await.body), 0);
+
+
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let api = format!("/api/v1/m/{}/students", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let changed = site.api(Method::POST, &format!("{api}/insurance"), &token, Some(json!({"insured": false, "ids": [salma]}))).await;
+    assert_eq!((changed.status, changed.json()["changed"].clone()), (StatusCode::OK, json!(1)), "{}", changed.body);
+    let rows = site.api(Method::GET, &format!("{api}?insurance=not-insured"), &token, None).await.json();
+    assert!(rows["items"].as_array().unwrap().iter().all(|i| i["insured"] == false) && rows["items"].to_string().contains(&salma));
+}

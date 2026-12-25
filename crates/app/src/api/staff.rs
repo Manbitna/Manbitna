@@ -44,6 +44,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{m}/staff"), get(list).post(create))
         .route(&format!("{m}/staff/print"), get(print).post(print_selection))
+        .route(&format!("{m}/staff/insurance"), post(mark_insurance))
         .route(&format!("{m}/staff/person-candidates"), get(person_candidates))
         .route(&format!("{m}/my/staff"), get(mine))
         .route(&format!("{m}/staff/{{staffId}}"), get(one).patch(change))
@@ -170,6 +171,7 @@ async fn detail_with_photo(req: &Request<'_>, auth: &Auth, detail: &Detail) -> R
     if let Some(revision) = db::profile_photos::current(req, detail.row.person_id).await.map_err(|e| auth.internal(e))? {
         body["photo_revision"] = json!(revision);
     }
+    crate::api::students::students::add_insured(req, detail.row.person_id, &mut body).await.map_err(|e| auth.internal(e))?;
     Ok(body)
 }
 
@@ -213,7 +215,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     };
     // The same records, views and order as the web list (046). Without `view` every stint is listed, as before.
     let mut pairs = Vec::new();
-    for name in ["q", "kind", "sort"] {
+    for name in ["q", "kind", "sort", "insurance"] {
         if let Some(value) = query.get(name) {
             pairs.push((name, value.as_str()));
         }
@@ -236,7 +238,15 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let shown: Vec<_> = all.iter().filter(|(row, _)| view.is_none_or(|v| view_of(row) == v)).collect();
     let size = staff::PAGE_SIZE as usize;
     let skip = usize::try_from(offset).unwrap_or_default();
-    let items: Vec<Value> = shown.iter().skip(skip).take(size).map(|(row, groups)| summary_json(row, Some(groups))).collect();
+    let ids: Vec<Uuid> = shown.iter().skip(skip).take(size).map(|(row, _)| row.id).collect();
+    let insured = if may(&req.actor, Action::ManageInsurance) { db::insurance::statuses(&req.tx, db::insurance::Rows::Staff, &ids).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
+    let items: Vec<Value> = shown.iter().skip(skip).take(size).map(|(row, groups)| {
+        let mut item = summary_json(row, Some(groups));
+        if let Some(status) = insured.get(&row.id) {
+            item["insured"] = json!(status.insured);
+        }
+        item
+    }).collect();
     let next = (skip + size < shown.len()).then(|| (skip + size).to_string());
     let views: Vec<Value> = STAFF_VIEWS.iter().map(|key| json!({ "key": key, "count": all.iter().filter(|(row, _)| view_of(row) == *key).count() })).collect();
     Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next, "views": views, "total": shown.len() })))
@@ -264,7 +274,19 @@ async fn print_selection(
     let directory = query.get("directory").map_or(Some(db::staff::Directory::Teachers), |v| db::staff::Directory::parse(v))
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     let body: crate::web::listing::ApiPrint = read_json(&headers, &body)?;
-    crate::web::office::staff::print_directory(auth, &db, &services, directory, &body.form(&["kind", "on"]), false).await
+    crate::web::office::staff::print_directory(auth, &db, &services, directory, &body.form(&["kind", "on", "insurance"]), false).await
+}
+
+/// `POST /staff/insurance?directory=` (049): marks the selected records, or every result of the state.
+async fn mark_insurance(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let directory = query.get("directory").map_or(Some(db::staff::Directory::Teachers), |v| db::staff::Directory::parse(v))
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let input: crate::web::listing::ApiMark = read_json(&headers, &body)?;
+    let form = input.list.form(&["kind", "on", "insurance"]);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let (_, changed) = crate::web::office::staff::mark(req, &auth, directory, &form, input.insured).await?;
+    Ok(reply(StatusCode::OK, &json!({ "changed": changed })))
 }
 
 async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>) -> Result<Response, Problem> {
@@ -290,6 +312,7 @@ async fn detail_with_inline_photo(req: &Request<'_>, auth: &Auth, services: &cra
         .await.map_err(|e| auth.internal(e))? {
         body["photo"] = json!(photo);
     }
+    crate::api::students::students::add_insured(req, detail.row.person_id, &mut body).await.map_err(|e| auth.internal(e))?;
     Ok(body)
 }
 

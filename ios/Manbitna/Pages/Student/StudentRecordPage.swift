@@ -19,6 +19,7 @@ struct StudentRecordPage: View {
     @State private var moveFailure: StudentFailure?
     @State private var photoFailure: APIError?
     @Environment(\.l10n) private var l10n
+    @Environment(\.insuranceMarker) private var marker
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
     @Environment(\.dismiss) private var dismiss
@@ -125,6 +126,15 @@ struct StudentRecordPage: View {
         } catch {
             if !error.cancelled { failure = error }
             page.report(error)
+        }
+    }
+
+    private func mark(_ insured: Bool) async {
+        do throws(APIError) {
+            try await marker.mark(.students, InsuranceMarker.one(studentId), insured)
+            await load()
+        } catch {
+            page.report(StudentFailure(error))
         }
     }
 
@@ -244,6 +254,9 @@ struct StudentRecordPage: View {
         }
         let latin = current.summary.nameLatin
         return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            if let insured = current.summary.insured {
+                InsuranceRow(insured: insured) { value in Task { await mark(value) } }
+            }
             if !facts.isEmpty || latin != nil {
                 VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                     Grid(alignment: .topLeading, horizontalSpacing: Tokens.Space.s3, verticalSpacing: Tokens.Space.s3) {

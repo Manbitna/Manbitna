@@ -986,6 +986,7 @@ private fun parseStaffSummary(o: JSONObject) = StaffSummary(
     hasAccount = o.optBoolean("has_account", false),
     roles = o.optJSONArray("roles")?.toStringList().orEmpty(),
     currentGroups = o.optJSONArray("current_groups")?.mapObjects(::parseGroupRef).orEmpty(),
+    insured = if (o.has("insured")) o.optBoolean("insured") else null,
 )
 
 private fun parseAssignment(o: JSONObject) = TeachingAssignment(
@@ -1015,6 +1016,7 @@ private fun parseStaffDetail(o: JSONObject) = StaffDetail(
     contact = if (o.has("contact") && !o.isNull("contact")) parseContact(o.getJSONObject("contact")) else null,
     invitationStatus = o.optNullableString("invitation_status"),
     photo = o.optNullableString("photo"),
+    insured = if (o.has("insured")) o.optBoolean("insured") else null,
 )
 
 private fun parseGroupSummary(o: JSONObject) = GroupSummary(

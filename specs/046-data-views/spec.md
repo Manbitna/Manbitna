@@ -129,8 +129,8 @@ A guardian opens attendance or the statement, and a teacher opens registers or a
 - **FR-021**: Every list MUST be selectable for every role that sees it. While rows are selected, a selection bar replaces the filter bar with the count, «تحديد الكل (n)», the list's own bulk action if it has one, print and clear.
 - **FR-022**: A selection MUST survive «عرض المزيد» and be cleared by a new view, search or filter.
 - **FR-023**: Every list MUST print as a server-built PDF (045) with the selected rows if there are any, otherwise with every result of the current view, search, filters and order.
-- **FR-024**: The document MUST name the view, filters, search, order and count under its title, show the columns on screen without actions, keep day headings, and add a total for money. Students keep the columns of 045. Amends 018 FR-004 and FR-005 for the filters it names.
-- **FR-025**: Bulk actions MUST be limited to: remind (late registers), publish and discard (drafts), behaviour note (class roster), print cards (students). Other actions stay on one row at a time.
+- **FR-024**: The document MUST name the view, filters, search, order and count under its title, show the columns on screen without actions, keep day headings, and add a total for money. Students keep the columns of 045, plus insurance for the office (049). Amends 018 FR-004 and FR-005 for the filters it names.
+- **FR-025**: Bulk actions MUST be limited to: remind (late registers), publish and discard (drafts), behaviour note (class roster), print cards (students), mark insured and mark not insured (students, teachers, employees, people; 049). Other actions stay on one row at a time.
 
 **Access and platform**
 

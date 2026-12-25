@@ -261,6 +261,8 @@ pub struct StudentHit {
     /// The guardian with the first priority today.
     pub primary: Option<GuardianBrief>,
     pub attention: Vec<Attention>,
+    /// 049: read with the row so the list costs no extra statement. Show it only with `ManageInsurance`.
+    pub insured: bool,
 }
 
 /// A page of hits and where the next one starts.
@@ -336,6 +338,7 @@ fn hit_of(r: &tokio_postgres::Row) -> Result<StudentHit> {
         via: None,
         primary: brief(r.try_get(9)?, r.try_get(10)?, r.try_get(11)?, r.try_get(12)?),
         attention: Attention::ALL.iter().zip(flags).filter(|(_, on)| *on).map(|(a, _)| *a).collect(),
+        insured: false,
     })
 }
 
@@ -361,6 +364,8 @@ pub struct Narrow<'a> {
     /// By name, last first; paged with `offset` instead of the cursor.
     pub descending: bool,
     pub offset: i64,
+    /// The `insurance` filter (049); set only for a caller with `ManageInsurance`.
+    pub insured: Option<bool>,
 }
 
 /// The `guardian` filter of the students list.
@@ -441,6 +446,7 @@ const IN_SCOPE: &str = "s.school_id = (SELECT app.current_school_id()) \
 
 /// The view, the search and the filters of the current result.
 fn current_result() -> String {
+    let insured = crate::insurance::insured_sql("s.school_id", "s.person_id");
     format!(
         "s.status::text = ANY ($6::text[]) \
             AND (cardinality($2::text[]) = 0 OR m.by_any OR m.by_phone) \
@@ -453,7 +459,8 @@ fn current_result() -> String {
                       AND e.starts_on <= $1 AND (e.ends_on IS NULL OR $1 < e.ends_on))) \
             AND ($15::text IS NULL OR CASE $15::text WHEN 'none' THEN a.no_guardian ELSE a.unverified_link OR a.unverified_phone END) \
             AND ($16::uuid[] IS NULL OR s.id = ANY ($16::uuid[])) \
-            AND (NOT $17::bool OR {FLAGGED})"
+            AND (NOT $17::bool OR {FLAGGED}) \
+            AND ($19::bool IS NULL OR {insured} = $19)"
     )
 }
 
@@ -493,6 +500,7 @@ async fn student_rows(tx: &impl GenericClient, sql: &str, search: &StudentSearch
                 (&narrow.ids, Type::UUID_ARRAY),
                 (&narrow.flagged, Type::BOOL),
                 (&narrow.offset, Type::INT8),
+                (&narrow.insured, Type::BOOL),
             ],
         )
         .await?)
@@ -509,13 +517,14 @@ pub async fn students_narrowed(tx: &impl GenericClient, search: &StudentSearch<'
     let order = if narrow.descending { "p.name_search COLLATE \"C\" DESC, s.id DESC" } else { "rank, p.name_search COLLATE \"C\", s.id" };
     let from = students_from();
     let result = current_result();
+    let insured = crate::insurance::insured_sql("s.school_id", "s.person_id");
     let sql = format!(
         "SELECT {COLUMNS}, \
                 CASE WHEN cardinality($2::text[]) = 0 THEN NULL \
                      WHEN m.by_student THEN 'student' WHEN m.by_any THEN 'guardian_name' ELSE 'guardian_phone' END, \
                 v.id, v.name_ar, v.name_latin, v.relationship, \
                 CASE WHEN p.name_search LIKE $5 OR lower(coalesce(p.name_latin, '')) LIKE $5 THEN 0 ELSE 1 END::int2 AS rank, \
-                p.name_search \
+                p.name_search, {insured} \
            {from} \
            LEFT JOIN LATERAL (SELECT g.id AS id, gp.name_ar AS name_ar, gp.name_latin AS name_latin, l.relationship::text AS relationship \
                                 FROM public.guardian_links l \
@@ -549,6 +558,7 @@ pub async fn students_narrowed(tx: &impl GenericClient, search: &StudentSearch<'
         let via: Option<String> = r.try_get(18)?;
         hit.matched_via = via.as_deref().and_then(MatchedVia::parse);
         hit.via = brief(r.try_get(19)?, r.try_get(20)?, r.try_get(21)?, r.try_get(22)?);
+        hit.insured = r.try_get(keys + 2)?;
         last.push(Cursor { rank: r.try_get(keys)?, name: r.try_get(keys + 1)?, id: hit.student_id });
         items.push(hit);
     }

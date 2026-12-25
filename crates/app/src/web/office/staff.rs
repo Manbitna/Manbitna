@@ -59,6 +59,8 @@ pub fn routes() -> Router<Config> {
         .route("/s/{slug}/{role}/admin/employees", get(directory).post(create))
         .route("/s/{slug}/{role}/admin/employees/new", get(new_form))
         .route("/s/{slug}/{role}/admin/employees/print", post(print))
+        .route(&format!("{staff}/insurance"), post(insurance))
+        .route("/s/{slug}/{role}/admin/employees/insurance", post(insurance))
         .route(&format!("{staff}/{{id}}"), get(detail).post(update))
         .route(&format!("{staff}/{{id}}/end"), post(end))
         .route(&format!("{staff}/{{id}}/availability"), post(availability))
@@ -143,7 +145,7 @@ pub(crate) fn directory_title(directory: Directory) -> &'static str {
 }
 
 fn directory_of(auth: &Auth) -> Directory {
-    if ["/admin/employees", "/admin/employees/new", "/admin/employees/print"].iter().any(|suffix| auth.path.ends_with(suffix))
+    if ["/admin/employees", "/admin/employees/new", "/admin/employees/print", "/admin/employees/insurance"].iter().any(|suffix| auth.path.ends_with(suffix))
     {
         Directory::Employees
     } else {
@@ -304,7 +306,7 @@ fn row_view(
 fn def() -> ListDef<'static> {
     ListDef {
         views: &STAFF_VIEWS,
-        filters: &["kind", "on"],
+        filters: &["kind", "on", "insurance"],
         sorts: &["name"],
         aliases: &[("contractsEnding", "*", "view", "ending")],
     }
@@ -318,6 +320,9 @@ pub(crate) fn state_of<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) 
     }
     if domain::calendar::parse_date(state.filter("on")).is_err() {
         state.drop_filter("on");
+    }
+    if listing::insured_value(state.filter("insurance")).is_none() {
+        state.drop_filter("insurance");
     }
     state
 }
@@ -341,6 +346,11 @@ pub(crate) async fn records(req: &db::context::Request<'_>, directory: Directory
             break;
         }
         query.offset += query.limit;
+    }
+    if let Some(wanted) = listing::insured_value(state.filter("insurance")).filter(|_| may(&req.actor, Action::ManageInsurance)) {
+        let ids: Vec<Uuid> = out.iter().map(|(row, _)| row.id).collect();
+        let found = db::insurance::statuses(&req.tx, db::insurance::Rows::Staff, &ids).await?;
+        out.retain(|(row, _)| found.get(&row.id).is_some_and(|s| s.insured == wanted));
     }
     if state.desc {
         out.reverse();
@@ -367,6 +377,9 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
         .iter()
         .map(|key| (*key, tr.t(&format!("staff-view-{key}")), all.iter().filter(|(row, _)| view_of(row, state, today) == *key).count() as i64))
         .collect();
+    let office = may(actor, Action::ManageInsurance);
+    let ids: Vec<Uuid> = all.iter().map(|(row, _)| row.id).collect();
+    let insured = if office { db::insurance::statuses(&req.tx, db::insurance::Rows::Staff, &ids).await? } else { Default::default() };
     let rows = all
         .iter()
         .filter(|(row, _)| every || view_of(row, state, today) == state.view)
@@ -381,10 +394,15 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
                 cells.push(Cell::plain(view.roles.clone()));
             }
             cells.push(Cell::plain(view.dates.clone()));
+            let mine = insured.get(&row.id).map(|s| s.insured);
+            if office {
+                cells.push(listing::insurance_cell(tr, mine));
+            }
             cells.push(if view.chip_label.is_empty() { Cell::plain("–") } else { Cell::chip(view.chip_kind, view.chip_label.clone()) });
             cells.push(Cell::plain(view.title.clone()));
             let second = [view.kind.as_str(), if teachers { &view.groups } else { &view.roles }]
                 .iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
+            let second = if mine == Some(true) { format!("{second} · {}", tr.t("insurance-yes")) } else { second };
             let mut items = Vec::new();
             if teachers {
                 items.push(DvAction::link("calendar", tr.t("staff-action-timetable"), format!("{}/timetable", view.href)));
@@ -392,13 +410,16 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             if may(actor, Action::ManageStaff) && view.state != "ended" {
                 items.push(DvAction { danger: true, ..DvAction::link("log-out", tr.t("staff-end-title"), view.href.clone()) });
             }
+            if office {
+                items.push(listing::insurance_action(tr, &base, row.id, mine == Some(true), state));
+            }
             DvRow { id: row.id.to_string(), name: view.name, href: view.href, cells, second, actions: RowActions { button: None, items }, day: None, selected: false, ..Default::default() }
         })
         .collect();
     let mut name = listing::column(tr, "name", "ui-col-name", 20);
     name.column.sort = "ascending".into();
     let second = if teachers { "ui-col-group" } else { "ui-col-roles" };
-    let columns = vec![
+    let mut columns = vec![
         name,
         listing::column(tr, "kind", "staff-kind-label", 10),
         listing::column(tr, "with", second, 16),
@@ -406,6 +427,13 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
         DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 10) },
         DvColumn { optional: true, ..listing::column(tr, "title", "staff-title-label", 10) },
     ];
+    let mut filters = Vec::new();
+    let mut bulk = Vec::new();
+    if office {
+        columns.insert(4, listing::insurance_column(tr));
+        filters.push(listing::insurance_filter(tr));
+        bulk = listing::insurance_bulk(tr, &base);
+    }
     let kind = listing::filter("kind", tr.t("staff-filter-kind"), StaffKind::ALL.iter().map(|k| (k.as_str().to_string(), tr.t(&format!("staff-kind-{}", k.as_str())))).collect());
     let on = Filter { date: true, ..listing::filter("on", tr.t("staff-filter-on"), Vec::new()) };
     Ok(listing::Listing {
@@ -414,12 +442,12 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
         base,
         search: Some(tr.t("staff-search-label")),
         views,
-        filters: vec![kind, on],
+        filters: [vec![kind, on], filters].concat(),
         columns,
         rows,
         paged: None,
         empty: tr.t("staff-empty"),
-        bulk: Vec::new(),
+        bulk,
     })
 }
 
@@ -445,8 +473,44 @@ async fn directory(
     } else {
         Vec::new()
     };
-    let notice = query.iter().any(|(k, v)| k == "notice" && v == "added").then(|| tr.t("staff-notice-added"));
+    let notice = query.iter().any(|(k, v)| k == "notice" && v == "added").then(|| tr.t("staff-notice-added"))
+        .or_else(|| listing::marked_notice(tr, query.iter().find(|(k, _)| k == "marked").map(|(_, v)| v.as_str())));
     listing::respond(&headers, tr, layout, shell, actions, String::new(), notice, data)
+}
+
+/// 049: marks the selected staff (or every one of the state) insured or not.
+async fn insurance(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Vec<(String, String)>>, body: Bytes) -> Result<Response, Problem> {
+    let directory = directory_of(&auth);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let insured = query.iter().any(|(k, v)| k == "insured" && v == "true");
+    let (href, _) = mark(req, &auth, directory, &Form::parse(&body), insured).await?;
+    Ok(see_other(&href))
+}
+
+/// The web's and the API's mark: the list's address afterwards, and how many changed.
+pub(crate) async fn mark(req: db::context::Request<'_>, auth: &Auth, directory: Directory, form: &Form, insured: bool) -> Result<(String, usize), Problem> {
+    allow(auth, &req.actor, Action::ManageInsurance)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let state = state_of(listing::posted(form));
+    let base = directory_path(&req.actor, directory);
+    let ids: Vec<Uuid> = match listing::one_of(form) {
+        Some(one) => vec![one],
+        None if listing::nothing_chosen(form) => Vec::new(),
+        None => {
+            let list = listing(&req, tr, directory, &state, false).await.map_err(|e| auth.internal(e))?;
+            let selected = listing::selection(form);
+            // The list's own rows: an id it does not hold marks nothing.
+            list.rows.iter().filter_map(|r| Uuid::parse_str(&r.id).ok()).filter(|id| listing::chosen(selected.as_deref(), *id)).collect()
+        }
+    };
+    let changed = listing::mark_insured(&req, db::insurance::Rows::Staff, &ids, insured).await.map_err(|e| auth.internal(e))?;
+    let href = match listing::one_of(form).filter(|_| form.text("record") == "1") {
+        Some(one) => format!("{}/{one}", office(&req.actor)),
+        None => listing::marked_href(&state, &base, changed),
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok((href, changed))
 }
 
 async fn print(
@@ -794,6 +858,7 @@ struct DetailPage {
     invite_recovery_href: String,
     problem: Option<String>,
     facts: Vec<Fact>,
+    insurance: Option<listing::InsuranceToggle>,
     manage: bool,
     ended: bool,
     date_cfg: DateCfg,
@@ -891,7 +956,15 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         asks_reason: c.has_number,
     });
 
+    let insurance = if may(actor, Action::ManageInsurance) {
+        db::insurance::statuses(&req.tx, db::insurance::Rows::Staff, &[id]).await.map_err(|e| auth.internal(e))?
+            .get(&id)
+            .map(|s| listing::insurance_toggle(tr, &office(actor), id, s.insured))
+    } else {
+        None
+    };
     Ok(DetailPage {
+        insurance,
         layout,
         tr,
         photo: crate::profile_photos::photo_url(req, crate::profile_photos::Subject::Staff(id), row.person_id)

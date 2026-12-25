@@ -5276,3 +5276,15 @@ activities-edit-published-help = A new day or time asks families and supervisors
 activities-notice-changed = Changes saved.
 activities-notice-reasked = Changes saved and invitation sent again. Pupils: { $count }.
 activities-notice-cancelled = Activity cancelled.
+
+# 049 insurance status
+insurance-col = Insurance
+insurance-yes = Insured
+insurance-no = Not insured
+insurance-mark = Mark insured
+insurance-unmark = Mark not insured
+insurance-changed = { $count ->
+    [one] { $count } person changed
+   *[other] { $count } people changed
+}
+audit-action-insurance-set = Insurance status changed

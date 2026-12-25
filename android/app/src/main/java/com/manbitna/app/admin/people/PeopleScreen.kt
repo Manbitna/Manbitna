@@ -39,6 +39,7 @@ import com.manbitna.api.Person
 import com.manbitna.api.PersonMembership
 import com.manbitna.app.R
 import com.manbitna.app.home.DataListView
+import com.manbitna.app.home.printBody
 import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
@@ -81,6 +82,17 @@ fun PeopleAdminScreen(
     val inviteLabel = stringResource(R.string.invite_submit)
     val endRole = stringResource(R.string.membership_end_title)
     val needsEmail = stringResource(R.string.person_email_needed_hint)
+    val mark = com.manbitna.app.home.rememberInsuranceMark("admin/people") { data.load() }
+    val insuredLabel = com.manbitna.app.home.insuranceLabel(true)
+    val uninsuredLabel = com.manbitna.app.home.insuranceLabel(false)
+    val markLabel = stringResource(R.string.insurance_mark)
+    val unmarkLabel = stringResource(R.string.insurance_unmark)
+    // The staff is the default audience, for the mark as for the print.
+    val audience = { body: org.json.JSONObject ->
+        val chosen = body.getJSONObject("filters")
+        if (!chosen.has("show") && !chosen.has("role")) chosen.put("show", "staff")
+        body
+    }
     val rows = data.page.items.map { person ->
         val roles = person.memberships.map { roleLabel(it.role) }.distinct()
         val current = person.memberships.firstOrNull { it.status == "active" } ?: person.memberships.firstOrNull { it.status == "invited" }
@@ -89,7 +101,7 @@ fun PeopleAdminScreen(
         MbDataRow(
             id = person.personId,
             title = person.displayName,
-            second = (roles + listOf(person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail)).joinToString(" · "),
+            second = (listOfNotNull(person.insured?.let { if (it) insuredLabel else uninsuredLabel }) + roles + listOf(person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail)).joinToString(" · "),
             chip = (current?.status ?: person.memberships.firstOrNull()?.status)?.let { status ->
                 membershipStatusLabel(status)?.let { label ->
                     MbDataChip(
@@ -106,7 +118,14 @@ fun PeopleAdminScreen(
                 listOfNotNull(
                     if (person.email.isNullOrBlank()) null else MbDataAction(inviteLabel, R.drawable.ic_mail) { inviteTarget = person },
                 ) +
-                ends.map { (label, m) -> MbDataAction(label, R.drawable.ic_log_out, danger = true) { onManageMembership(person, m) } },
+                ends.map { (label, m) -> MbDataAction(label, R.drawable.ic_log_out, danger = true) { onManageMembership(person, m) } } +
+                listOfNotNull(
+                    person.insured?.let { insured ->
+                        MbDataAction(if (insured) unmarkLabel else markLabel, if (insured) R.drawable.ic_circle_minus else R.drawable.ic_shield_check) {
+                            mark(audience(com.manbitna.app.home.oneForInsurance(person.personId).put("filters", org.json.JSONObject(data.state.filters))), !insured)
+                        }
+                    },
+                ),
         )
     }
     val views = data.page.views.map { (key, count) ->
@@ -129,6 +148,7 @@ fun PeopleAdminScreen(
             any = stringResource(R.string.people_filter_staff),
         ),
         MbDataFilter("role", stringResource(R.string.invite_role_label), ALL_ROLES.map { MbOption(it, roleLabel(it)) }),
+        com.manbitna.app.home.insuranceFilter(),
     )
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -184,16 +204,13 @@ fun PeopleAdminScreen(
             list = data,
             rows = rows,
             emptyText = stringResource(R.string.people_empty),
-            print = { body ->
-                val chosen = body.getJSONObject("filters")
-                if (!chosen.has("show") && !chosen.has("role")) chosen.put("show", "staff")
-                print("admin/people/print", body)
-            },
+            print = { print("admin/people/print", audience(it)) },
             modifier = Modifier.weight(1f),
             views = views,
             searchLabel = stringResource(R.string.people_search_label),
             filters = filters,
             onOpen = { row -> emailTarget = data.page.items.firstOrNull { it.personId == row.id } },
+            bulk = com.manbitna.app.home.insuranceBulk(mark) { audience(data.state.printBody()) },
         )
     }
 

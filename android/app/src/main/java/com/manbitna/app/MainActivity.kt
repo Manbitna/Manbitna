@@ -520,6 +520,15 @@ private fun ManbitnaAppRoot(
                                 errorTitle = state.errorTitle,
                             )
                             else -> key(scopeId) {
+                                // 049: every list and record below marks through this one client.
+                                androidx.compose.runtime.CompositionLocalProvider(
+                                    com.manbitna.app.home.LocalInsurance provides com.manbitna.app.home.InsuranceMarker { path, body ->
+                                        com.manbitna.app.api.HttpDirectoryPrintApi(
+                                            BuildConfig.API_BASE_URL, context.membershipId, liveSession,
+                                            { AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar" },
+                                        ).insure(path, body)
+                                    },
+                                ) {
                                 SignedInSchool(
                                     api = api,
                                     context = context,
@@ -544,6 +553,7 @@ private fun ManbitnaAppRoot(
                                     demoState = demoState,
                                     onRefreshMailbox = { reset -> demoVm.loadMailbox(reset) },
                                 )
+                                }
                             }
                         }
                         state.signOutPending?.takeIf { verifiedSession }?.let {

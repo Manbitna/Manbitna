@@ -23,6 +23,7 @@ enum Sched {
         var startsOn: String
         var endsOn: String?
         var groups: [String] = []
+        var insured: Bool? = nil
     }
 
     struct Window: Equatable, Hashable, Sendable {
@@ -44,6 +45,7 @@ enum Sched {
         var availability: [Window]
         var photo: String? = nil
         var invitationStatus: String? = nil
+        var insured: Bool? = nil
     }
 
     struct StaffPersonCandidate: Identifiable, Equatable, Sendable {

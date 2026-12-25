@@ -312,6 +312,8 @@ pub struct PeopleQuery {
     pub limit: i64,
     pub offset: i64,
     pub filter: Option<PeopleFilter>,
+    /// The `insurance` filter (049); set only for a caller with `ManageInsurance`.
+    pub insured: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -386,6 +388,10 @@ const PERSON_COLUMNS: &str = "p.id, p.name_ar, p.name_latin, p.email::text, \
     EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id), \
     EXISTS (SELECT 1 FROM staff s WHERE s.school_id = p.school_id AND s.person_id = p.id)";
 
+/// "The person can be insured" (049) over the alias `p`.
+const INSURABLE: &str = "EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id) \
+    OR EXISTS (SELECT 1 FROM staff s WHERE s.school_id = p.school_id AND s.person_id = p.id)";
+
 /// "The person is a guardian" over the alias `p`: a guardian record or a guardian membership.
 const IS_GUARDIAN: &str = "(EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id) \
     OR EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.role::text = 'guardian'))";
@@ -406,6 +412,7 @@ pub async fn list_people_with_facets(tx: &impl GenericClient, query: &PeopleQuer
     let status = query.status.as_deref();
     let audience = query.audience.as_str();
     let filter = query.filter.map(PeopleFilter::as_str);
+    let insured = crate::insurance::insured_sql("p.school_id", "p.id");
     let rows = tx
         .query_typed(
             &format!(
@@ -438,7 +445,8 @@ pub async fn list_people_with_facets(tx: &impl GenericClient, query: &PeopleQuer
                           WHEN 'students' THEN \
                             EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id) \
                             OR EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.role::text = 'student') \
-                          ELSE true END), \
+                          ELSE true END \
+                    AND ($8::bool IS NULL OR (({INSURABLE}) AND {insured} = $8))), \
                   counts AS (SELECT count(*) AS all_count, \
                     count(*) FILTER (WHERE email IS NULL AND (NOT guardian_contact OR {MAY_SEE_CONTACTS})) AS without_email, \
                     count(*) FILTER (WHERE form_of_address IS NULL) AS address_unset, \
@@ -458,6 +466,7 @@ pub async fn list_people_with_facets(tx: &impl GenericClient, query: &PeopleQuer
                 (&query.offset, Type::INT8),
                 (&audience, Type::TEXT),
                 (&filter, Type::TEXT),
+                (&query.insured, Type::BOOL),
             ],
         )
         .await?;
