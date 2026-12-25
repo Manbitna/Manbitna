@@ -5185,7 +5185,6 @@ activities-group-open = Open the conversation
 activities-group-none = No conversation for this activity.
 activities-group-chat-off = Group chat is turned off for this school.
 activities-tab-details = Details
-activities-stat-invited = Invited
 activities-answer-agreed = Approved
 activities-answer-declined = Declined
 activities-answer-none = No answer

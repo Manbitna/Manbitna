@@ -4657,7 +4657,6 @@
     <string name="activities_group_none">No conversation for this activity.</string>
     <string name="activities_group_chat_off">Group chat is turned off for this school.</string>
     <string name="activities_tab_details">Details</string>
-    <string name="activities_stat_invited">Invited</string>
     <string name="activities_answer_agreed">Approved</string>
     <string name="activities_answer_declined">Declined</string>
     <string name="activities_answer_none">No answer</string>

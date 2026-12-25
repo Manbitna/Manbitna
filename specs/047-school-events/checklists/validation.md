@@ -14,8 +14,7 @@ T055 and T059 stay open until the Android screens are seen.
 
 ## Script and style size budgets
 
-Not run locally. `tools/deploy/build-static.sh` fails here on an expired package registry token, so
-the two budget tests fail before they measure anything. CI runs them.
+Pass locally, after merging `main`.
 
 ## Differences from the plan
 

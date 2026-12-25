@@ -4769,7 +4769,6 @@
     <string name="activities_group_none">لا توجد محادثة لهذا النشاط.</string>
     <string name="activities_group_chat_off">المحادثات الجماعية متوقفة في هذه المدرسة.</string>
     <string name="activities_tab_details">التفاصيل</string>
-    <string name="activities_stat_invited">مدعوّون</string>
     <string name="activities_answer_agreed">وافق</string>
     <string name="activities_answer_declined">اعتذر</string>
     <string name="activities_answer_none">بلا ردّ</string>

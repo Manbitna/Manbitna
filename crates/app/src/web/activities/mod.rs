@@ -29,7 +29,7 @@ use crate::page::{Shell, translator_for_actor};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
 use crate::services::Services;
-use crate::ui::{Cell, Detail, HeaderAction, Stat, Tab};
+use crate::ui::{Cell, Detail, HeaderAction, Tab};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::directory_print::{self, Part, Table};
 use crate::web::listing;
@@ -745,7 +745,6 @@ struct ShowPage {
     /// Published and not over: it can still be changed or cancelled.
     open: bool,
     cancelled: Option<String>,
-    stats: Vec<Stat>,
     tabs: Vec<Tab>,
     tab: &'static str,
     students: Option<DataView>,
@@ -944,15 +943,6 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
             }
         })
         .collect();
-    let stat = |value: i64, key: &str, kind: &str| Stat { value: fmt.digits(&value.to_string()), label: tr.t(key), kind: kind.into() };
-    let mut stats = vec![stat(a.invited, "activities-stat-invited", "")];
-    if a.consent_required && a.state != Stage::Draft {
-        stats.extend([
-            stat(a.agreed, "activities-answer-agreed", "present"),
-            stat(a.declined, "activities-answer-declined", "absent"),
-            stat(a.unanswered(), "activities-answer-none", "late"),
-        ]);
-    }
     let fact = |key: &str, value: String| Detail { label: tr.t(key), value, ltr: false };
     let mut facts = vec![
         fact("activities-day", fmt.date(a.day)),
@@ -1038,7 +1028,6 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
         draft,
         open,
         cancelled,
-        stats,
         tabs,
         tab,
         students,

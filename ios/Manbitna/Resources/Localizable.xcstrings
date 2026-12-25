@@ -6110,29 +6110,6 @@
         }
       }
     },
-    "activities-stat-invited" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مدعوّون"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invited"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Invités"
-          }
-        }
-      }
-    },
     "activities-state-cancelled" : {
       "extractionState" : "manual",
       "localizations" : {

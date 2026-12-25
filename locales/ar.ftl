@@ -5313,7 +5313,6 @@ activities-group-open = فتح المحادثة
 activities-group-none = لا توجد محادثة لهذا النشاط.
 activities-group-chat-off = المحادثات الجماعية متوقفة في هذه المدرسة.
 activities-tab-details = التفاصيل
-activities-stat-invited = مدعوّون
 activities-answer-agreed = وافق
 activities-answer-declined = اعتذر
 activities-answer-none = بلا ردّ

@@ -18,7 +18,6 @@
 </div>
 {{ fb::dialog("discard-activity", tr.t("activities-discard"), tr.t("activities-discard-effect"), tr.t("activities-discard"), tr.t("action-cancel"), action ~ "/discard", false, "", "", true) }}
 {% endif %}
-{{ content::stat_row(stats) }}
 {% if can_invite %}
 <div class="cluster">
   <form method="post" action="{{ action }}/invite"><button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-invite") }}</button></form>

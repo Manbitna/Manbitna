@@ -5185,7 +5185,6 @@ activities-group-open = Ouvrir la discussion
 activities-group-none = Aucune discussion pour cette activité.
 activities-group-chat-off = Les discussions de groupe sont désactivées dans cette école.
 activities-tab-details = Détails
-activities-stat-invited = Invités
 activities-answer-agreed = Accord
 activities-answer-declined = Refus
 activities-answer-none = Sans réponse
