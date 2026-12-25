@@ -544,6 +544,7 @@ class HttpStudentsApi(
         primaryGuardian = o.optJSONObject("primary_guardian")?.let(::parseGuardianBrief),
         attention = o.optJSONArray("attention").toStringList().mapNotNull(Attention::fromWire),
         groups = o.optJSONArray("groups").toStringList(),
+        insured = if (o.has("insured")) o.optBoolean("insured") else null,
     )
 
     private fun parseStudentPage(o: JSONObject): StudentPage = StudentPage(
@@ -610,6 +611,7 @@ class HttpStudentsApi(
     )
 
     private fun parseStudentDetail(o: JSONObject): StudentDetail = StudentDetail(
+        insured = if (o.has("insured")) o.optBoolean("insured") else null,
         studentId = o.getString("student_id"),
         personId = o.getString("person_id"),
         schoolNumber = o.optString("school_number"),

@@ -47,6 +47,7 @@ pub mod school;
 pub mod timetable;
 pub mod tuition;
 pub mod activities;
+mod insurance;
 pub mod inventory;
 pub mod progress;
 pub mod suggestions;
@@ -61,7 +62,7 @@ pub mod behaviour;
 pub mod data_views;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 28;
+pub const VERSION: i32 = 29;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -581,6 +582,8 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     data_views::write(tx, r).await?;
     // Feature 047
     activities::write(tx, r).await?;
+    // Feature 049
+    insurance::write(tx, r).await?;
     tx.execute(
         "INSERT INTO notification_center_entries
           (school_id, recipient_membership_id, event_kind, occurrence_id, target_id, occurred_at)

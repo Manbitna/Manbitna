@@ -178,6 +178,7 @@ pub struct HeaderView {
     pub adult: bool,
     pub actions: Vec<StatusAction>,
     pub dialogs: Vec<StatusDialog>,
+    pub insurance: Option<crate::web::listing::InsuranceToggle>,
 }
 
 /// One membership on the groups tab.
@@ -488,6 +489,13 @@ fn status_move(tr: Translator, actor: &db::context::Actor, loaded: &Loaded, to: 
     (action, dialog)
 }
 
+/// 049: the record's insurance toggle, for the office.
+fn insurance_of(actor: &db::context::Actor, tr: Translator, loaded: &Loaded) -> Option<crate::web::listing::InsuranceToggle> {
+    let base = super::common::base_path(actor);
+    crate::page::may(actor, domain::Action::ManageInsurance)
+        .then(|| crate::web::listing::insurance_toggle(tr, &base, loaded.record.student_id, loaded.record.insured))
+}
+
 /// The header of a record: the status, its date and what it can become (office only).
 fn header_view(tr: Translator, actor: &db::context::Actor, loaded: &Loaded) -> HeaderView {
     let r = &loaded.record;
@@ -507,6 +515,7 @@ fn header_view(tr: Translator, actor: &db::context::Actor, loaded: &Loaded) -> H
         adult: r.adult_learner,
         actions,
         dialogs,
+        insurance: insurance_of(actor, tr, loaded),
     }
 }
 

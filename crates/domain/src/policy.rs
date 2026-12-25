@@ -204,6 +204,8 @@ pub enum Action {
     ViewStaffDirectory,
     /// Add, change and end staff and edit their availability (resource: School).
     ManageStaff,
+    /// See and set who is insured (049; resource: School). Office only.
+    ManageInsurance,
     /// One staff record (resource: Staff): office, and the person's own record for anyone who works
     /// at the school; a teacher never reads a colleague's.
     ViewStaffRecord,
@@ -717,7 +719,7 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
         (
             ManageCalendar | ManageProgrammes | ManageRooms | ManageInventory | ManageActivities | ManageCalendarExceptions | ManageTimetable
             | ViewDraftTimetable | PublishTimetable | ManageSessionChanges | PublishChanges
-            | ViewStaffDirectory | ManageStaff | ViewGroups | ManageGroups | ManageEnrolments | ViewSchedule,
+            | ViewStaffDirectory | ManageStaff | ManageInsurance | ViewGroups | ManageGroups | ManageEnrolments | ViewSchedule,
             Resource::School(_),
         ) => role_only(role.is_office()),
         (ViewOwnSchedule, Resource::School(_)) => role_only(role == Role::Teacher),
@@ -1602,6 +1604,7 @@ mod timetable_matrix {
             (Action::PublishChanges, OFFICE),
             (Action::ViewStaffDirectory, OFFICE),
             (Action::ManageStaff, OFFICE),
+            (Action::ManageInsurance, OFFICE),
             (Action::ViewGroups, OFFICE),
             (Action::ManageGroups, OFFICE),
             (Action::ManageEnrolments, OFFICE),

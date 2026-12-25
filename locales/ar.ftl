@@ -5456,3 +5456,18 @@ spotlight-alias-page-attendance = الحضور
 sessions-filter-from = من
 sessions-filter-to = إلى
 sessions-empty = لا توجد حصص في هذه الأيام.
+
+# 049 insurance status
+insurance-col = التأمين
+insurance-yes = مؤمَّن
+insurance-no = غير مؤمَّن
+insurance-mark = تعيين كمؤمَّن
+insurance-unmark = إلغاء التأمين
+insurance-changed = { $count ->
+    [zero] لم تتغيّر أي حالة
+    [one] تغيّرت حالة شخص واحد
+    [two] تغيّرت حالة شخصين
+    [few] تغيّرت حالة { $count } أشخاص
+   *[other] تغيّرت حالة { $count } شخصًا
+}
+audit-action-insurance-set = تعديل حالة التأمين

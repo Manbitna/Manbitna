@@ -15,6 +15,7 @@ struct PeopleAdminView: View {
     @State private var reason = ""
 
     @Environment(\.l10n) private var l10n
+    @Environment(\.insuranceMarker) private var marker
     @Environment(\.mbTheme) private var theme
 
     init(kit: AdminKit) {
@@ -35,6 +36,7 @@ struct PeopleAdminView: View {
                 list: model.data, rows: model.data.page.items.map(row), emptyText: l10n.t("people-empty"), views: views,
                 searchLabel: l10n.t("people-search-label"), filters: filters,
                 onOpen: { row in emailTarget = model.data.page.items.first { $0.id == row.id } },
+                bulk: l10n.insuranceBulk { mark(model.data.state, $0) },
                 onFailure: { if let failure = $0 as? APIError { model.failure = failure } },
                 title: l10n.t("people-title"),
                 document: { [service = kit.service] state throws(APIError) in try await service.printPeople(state) }
@@ -102,8 +104,20 @@ struct PeopleAdminView: View {
         }
     }
 
+    private func mark(_ state: MbDataViewState, _ insured: Bool) {
+        Task {
+            do throws(APIError) {
+                try await marker.mark(.people, state, insured)
+                await model.data.load()
+            } catch {
+                model.failure = error
+            }
+        }
+    }
+
     private var filters: [MbDataFilter] {
         [
+            l10n.insuranceFilter,
             MbDataFilter(
                 name: "show", label: l10n.t("people-filter-label"),
                 choices: ["guardians", "students", "all"].map { MbOption(id: $0, label: l10n.t("people-filter-\($0)")) },
@@ -139,6 +153,10 @@ struct PeopleAdminView: View {
             menu.append(MbDataAction(label: label, icon: "log-out", danger: true) {
                 kit.context.open(SchoolRoute(.MembershipManage, id: person.id, relatedId: membership.id))
             })
+        }
+        if let insured = person.insured {
+            roles.insert(l10n.insurance(insured), at: 0)
+            menu.append(l10n.insuranceAction(insured) { mark(InsuranceMarker.one(person.id, filters: model.data.state.filters), $0) })
         }
         return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip, menu: menu)
     }

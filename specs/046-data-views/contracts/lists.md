@@ -33,11 +33,11 @@ Bulk: late registers, remind. Drafts, publish and discard. Fee follow-up shows t
 
 | List | Views | Filters |
 |---|---|---|
-| Students (done in `web-core`; apps here) | enrolled, needs follow-up, awaiting enrolment, archived | group, guardian (has none, not verified) |
+| Students (done in `web-core`; apps here) | enrolled, needs follow-up, awaiting enrolment, archived | group, guardian (has none, not verified), insurance (office; 049) |
 | Guardians | all, number not verified | — |
-| Teachers | current, contract ending, ended | kind |
-| Employees | current, contract ending, ended | kind |
-| People and access | today's facets as views, five at most, the rest as a filter | role |
+| Teachers | current, contract ending, ended | kind, insurance (049) |
+| Employees | current, contract ending, ended | kind, insurance (049) |
+| People and access | today's facets as views, five at most, the rest as a filter | role, insurance (049) |
 | Groups | active, archived | programme, term |
 | Group roster (office) | current, ended | — |
 | Register, office view | all, absent, late | — |
@@ -45,7 +45,7 @@ Bulk: late registers, remind. Drafts, publish and discard. Fee follow-up shows t
 
 The office's group roster has the students list's name, birth date, guardian, school ID and status columns (FR-032).
 
-Bulk: students, print cards.
+Bulk: students, print cards; students, teachers, employees and people, mark insured or not insured (049).
 
 ## Directories, session `directories-rest`
 

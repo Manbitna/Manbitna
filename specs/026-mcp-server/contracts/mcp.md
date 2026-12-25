@@ -56,6 +56,7 @@ Every tool carries `annotations`:
 - `students_update` (`PATCH /students/{studentId}`)
 - `students_change_status` (`POST /students/{studentId}/status`) [destructive]
 - `students_get_history` (`GET /students/{studentId}/history`)
+- `students_set_insurance` (`POST /students/insurance`) (049)
 - `guardians_list` (`GET /guardians`)
 - `guardians_get` (`GET /guardians/{guardianId}`)
 - `guardians_update` (`PATCH /guardians/{guardianId}`)
@@ -89,6 +90,7 @@ Every tool carries `annotations`:
 - `staff_end` (`POST /staff/{staffId}/end`) [destructive]
 - `staff_set_availability` (`PUT /staff/{staffId}/availability`)
 - `staff_set_contact` (`PUT /staff/{staffId}/contact`)
+- `staff_set_insurance` (`POST /staff/insurance`) (049)
 - `groups_list` (`GET /groups`)
 - `groups_get` (`GET /groups/{groupId}`)
 - `groups_create` (`POST /groups`)
@@ -235,6 +237,7 @@ Every tool carries `annotations`:
 - `admin_people_list` (`GET /admin/people`)
 - `admin_person_create` (`POST /admin/people`)
 - `admin_person_set_email` (`PUT /admin/people/{personId}/email`)
+- `admin_people_set_insurance` (`POST /admin/people/insurance`) (049)
 - `admin_invitation_create` (`POST /admin/invitations`)
 - `admin_invitation_resend` (`POST /admin/invitations/{invitationId}/resend`)
 - `admin_invitation_revoke` (`POST /admin/invitations/{invitationId}/revoke`) [destructive]

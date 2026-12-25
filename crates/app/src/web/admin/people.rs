@@ -56,6 +56,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{base}/people"), get(list).post(add_person))
         .route(&format!("{base}/people/print"), post(print))
+        .route(&format!("{base}/people/insurance"), post(insurance))
         .route(&format!("{base}/people/{{person_id}}/email"), post(save_email))
         .route(&format!("{base}/people/{{person_id}}/form-of-address"), post(save_form_of_address))
         .route(&format!("{base}/people/{{person_id}}/edit"), get(edit_person))
@@ -242,6 +243,9 @@ struct State_ {
     show: Option<Audience>,
     filter: Option<PeopleFilter>,
     role: Option<Role>,
+    insured: Option<bool>,
+    /// The number a mark just changed, from the address (049).
+    marked: Option<String>,
     /// The picker's search text and audience (`None` is the staff).
     pq: String,
     pshow: Option<Audience>,
@@ -508,6 +512,8 @@ fn listed<'a>(get: impl Fn(&str) -> Option<&'a str>) -> State_ {
         filter: get("view").or_else(|| get("filter")).and_then(PeopleFilter::parse),
         // Carried as `list_role` by this page's forms: the invitation form has a `role` of its own.
         role: get("list_role").or_else(|| get("role")).and_then(Role::parse),
+        insured: get("insurance").and_then(listing::insured_value),
+        marked: get("marked").map(str::to_string),
         offset: get("cursor").and_then(|v| v.trim_start_matches("o:").parse::<i64>().ok()).unwrap_or(0).max(0),
         ..State_::default()
     }
@@ -518,7 +524,7 @@ fn edit_context(form: &Form) -> State_ {
 }
 
 fn context_fields(state: &State_) -> Vec<Choice> {
-    vec![Choice::new("q", state.q.clone()), Choice::new("show", state.show.unwrap_or(Audience::Staff).as_str()), Choice::new("filter", state.filter.map(PeopleFilter::as_str).unwrap_or_default()), Choice::new("list_role", state.role.map(Role::as_str).unwrap_or_default()), Choice::new("cursor", state.offset.to_string())]
+    vec![Choice::new("q", state.q.clone()), Choice::new("show", state.show.unwrap_or(Audience::Staff).as_str()), Choice::new("filter", state.filter.map(PeopleFilter::as_str).unwrap_or_default()), Choice::new("list_role", state.role.map(Role::as_str).unwrap_or_default()), Choice::new("cursor", state.offset.to_string()), Choice::new("insurance", insured_text(state.insured))]
 }
 
 struct PersonEdit {
@@ -718,7 +724,7 @@ async fn build(req: &Request<'_>, auth: &Auth, state: &State_) -> Result<PeopleP
         invite_open: state.invite_open,
         notice: if state.notice == Some("erg-contact-saved") {
             saved_name.as_ref().map(|name| tr.t_args("erg-contact-saved-person", &Args::new().str("name", name.clone())))
-        } else { state.notice.map(|k| tr.t(k)) },
+        } else { state.notice.map(|k| tr.t(k)).or_else(|| listing::marked_notice(tr, state.marked.as_deref())) },
         saved_href: state.saved.filter(|_| saved_name.is_some()).map(|id| format!("{base}/{id}/edit{}", context_query(state))).unwrap_or_default(),
         problem: state.problem.clone(),
         close_label: tr.t("action-close"),
@@ -794,6 +800,14 @@ const VIEWS: [(&str, Option<PeopleFilter>); 4] = [
     ("invited", Some(PeopleFilter::Invited)),
 ];
 
+fn insured_text(insured: Option<bool>) -> &'static str {
+    match insured {
+        Some(true) => "insured",
+        Some(false) => "not-insured",
+        None => "",
+    }
+}
+
 /// The state as the data view reads it: the view is the facet, the staff is the unfiltered audience.
 fn list_state(state: &State_) -> ListState {
     let cursor = format!("o:{}", state.offset);
@@ -801,11 +815,12 @@ fn list_state(state: &State_) -> ListState {
         ("view", state.filter.map(PeopleFilter::as_str).unwrap_or_default()),
         ("show", state.show.filter(|s| *s != Audience::Staff).map(Audience::as_str).unwrap_or_default()),
         ("role", state.role.map(Role::as_str).unwrap_or_default()),
+        ("insurance", insured_text(state.insured)),
         ("q", state.q.as_str()),
         ("cursor", if state.offset > 0 { cursor.as_str() } else { "" }),
     ];
     ListState::parse(
-        ListDef { views: &VIEWS.map(|(key, _)| key), filters: &["show", "role"], sorts: &[], aliases: &[] },
+        ListDef { views: &VIEWS.map(|(key, _)| key), filters: &["show", "role", "insurance"], sorts: &[], aliases: &[] },
         pairs,
     )
 }
@@ -821,6 +836,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
     let actor = &req.actor;
     // A role filter looks across audiences unless one was asked for.
     let audience = state.show.unwrap_or(if state.role.is_some() { Audience::All } else { Audience::Staff });
+    let office = may(actor, Action::ManageInsurance);
     let mut query = PeopleQuery {
         q: Some(state.q.clone()).filter(|q| !q.trim().is_empty()),
         audience,
@@ -828,6 +844,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
         limit: if page.is_some() { listing::PAGE as i64 } else { directory_print::MAX_ROWS as i64 + 1 },
         offset: page.unwrap_or(0),
         filter: state.filter,
+        insured: state.insured.filter(|_| office),
         ..PeopleQuery::default()
     };
     let (mut entries, counts) = db::persons::list_people_with_facets(&req.tx, &query).await.map_err(|e| auth.internal(e))?;
@@ -842,7 +859,30 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
         Some(PeopleFilter::AddressUnset) => counts.address_unset,
         Some(PeopleFilter::Invited) => counts.invited,
     };
-    let rows = entries.iter().map(|p| row(actor, tr, state, p)).collect();
+    let base = people_path(actor);
+    let insured = if office {
+        let ids: Vec<Uuid> = entries.iter().map(|p| p.person_id).collect();
+        db::insurance::statuses(&req.tx, db::insurance::Rows::Persons, &ids).await.map_err(|e| auth.internal(e))?
+    } else {
+        Default::default()
+    };
+    let rows = entries
+        .iter()
+        .map(|p| {
+            let mut row = row(actor, tr, state, p);
+            if office {
+                let mine = insured.get(&p.person_id).map(|s| s.insured);
+                row.cells.insert(3, listing::insurance_cell(tr, mine));
+                if let Some(mine) = mine {
+                    row.actions.items.push(listing::insurance_action(tr, &base, p.person_id, mine, &list_state(state)));
+                    if mine {
+                        row.second = [row.second.as_str(), &tr.t("insurance-yes")].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
+                    }
+                }
+            }
+            row
+        })
+        .collect();
     let views = VIEWS
         .into_iter()
         .map(|(key, filter)| (key, tr.t(&format!("people-view-{key}")), count(filter)))
@@ -857,28 +897,32 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
     let role = listing::filter("role", tr.t("invite-role-label"), choices(Role::ALL.iter().map(|r| (r.as_str(), tr.t(r.message_key()))).collect()));
     let mut email = listing::column(tr, "email", "ui-col-email", 22);
     email.optional = true;
-    let mut address = listing::column(tr, "address", "field-form-of-address", 12);
-    address.optional = true;
     let mut access = listing::column(tr, "access", "erg-person-access", 18);
     access.trail = true;
     Ok(listing::Listing {
         id: "people",
         title_key: "people-title",
-        base: people_path(actor),
+        base: base.clone(),
         search: Some(tr.t("people-search-label")),
         views,
-        filters: vec![show, role],
+        filters: if office { vec![show, role, listing::insurance_filter(tr)] } else { vec![show, role] },
         columns: vec![
             listing::column(tr, "name", "people-col-name", 24),
             listing::column(tr, "relation", "erg-person-relation", 18),
             email,
-            address,
             access,
-        ],
+        ].into_iter().enumerate().fold(Vec::new(), |mut all, (i, column)| {
+            // 049: where form of address was.
+            if i == 3 && office {
+                all.push(listing::insurance_column(tr));
+            }
+            all.push(column);
+            all
+        }),
         rows,
         paged: page.map(|_| count(state.filter)),
         empty: tr.t("people-empty"),
-        bulk: Vec::new(),
+        bulk: if office { listing::insurance_bulk(tr, &base) } else { Vec::new() },
     })
 }
 
@@ -892,11 +936,6 @@ fn row(actor: &Actor, tr: Translator, state: &State_, p: &PersonEntry) -> Row {
     } else {
         Cell { ltr: true, ..Cell::plain(person.email.clone()) }
     };
-    let address = tr.t(match person.form_of_address.as_str() {
-        "f" => "form-of-address-f",
-        "m" => "form-of-address-m",
-        _ => "erg-address-unset",
-    });
     let second = [&person.latin, &person.access_reason].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
     let edit = may(actor, Action::ManagePeople).then(|| person.edit_href.clone());
     let mut items = Vec::new();
@@ -921,7 +960,6 @@ fn row(actor: &Actor, tr: Translator, state: &State_, p: &PersonEntry) -> Row {
             Cell::plain(person.name),
             Cell::plain(person.relation),
             email,
-            Cell::plain(address),
             Cell::chip(person.access_kind, person.access_label),
         ],
         second,
@@ -930,6 +968,34 @@ fn row(actor: &Actor, tr: Translator, state: &State_, p: &PersonEntry) -> Row {
         selected: false,
         ..Default::default()
     }
+}
+
+/// 049: marks the selected people (or every one of the state) insured or not.
+async fn insurance(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let insured = query.get("insured").is_some_and(|v| v == "true");
+    let (href, _) = mark(req, &auth, &Form::parse(&body), insured).await?;
+    Ok(see_other(&href))
+}
+
+/// The web's and the API's mark: the list's address afterwards, and how many changed.
+pub(crate) async fn mark(req: Request<'_>, auth: &Auth, form: &Form, insured: bool) -> Result<(String, usize), Problem> {
+    allow(auth, &req.actor, Action::ViewPeople)?;
+    allow(auth, &req.actor, Action::ManageInsurance)?;
+    let tr = translator_for_actor(&req.actor);
+    let state = listed(|name| form.get(name));
+    let list = listing(&req, auth, tr, &state, None).await?;
+    let selected = listing::selection(form);
+    let ids: Vec<Uuid> = match listing::one_of(form) {
+        Some(one) => vec![one],
+        None if listing::nothing_chosen(form) => Vec::new(),
+        None => list.rows.iter().filter_map(|r| Uuid::parse_str(&r.id).ok()).filter(|id| listing::chosen(selected.as_deref(), *id)).collect(),
+    };
+    let changed = listing::mark_insured(&req, db::insurance::Rows::Persons, &ids, insured).await.map_err(|e| auth.internal(e))?;
+    let href = listing::marked_href(&list_state(&state), &list.base, changed);
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok((href, changed))
 }
 
 async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {

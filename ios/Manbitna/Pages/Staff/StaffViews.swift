@@ -23,6 +23,7 @@ struct StaffDirectoryView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolWeekendDays) private var weekendDays
+    @Environment(\.insuranceMarker) private var marker
 
     init(model: StaffModel, monthNames: String?, selectionOnly: Bool = false, onOpen: @escaping (String) -> Void) {
         _model = State(initialValue: model)
@@ -48,6 +49,7 @@ struct StaffDirectoryView: View {
             MbDataListView(
                 list: model.data, rows: model.data.page.items.map(row), emptyText: l10n.t("staff-empty"), views: views,
                 searchLabel: l10n.t("staff-search-label"), filters: filters, onOpen: { onOpen($0.id) },
+                bulk: model.canCreate ? l10n.insuranceBulk { mark(model.data.state, $0) } : [],
                 onFailure: onFailure, title: l10n.t(directoryTitleKey),
                 document: { [model] state throws(APIError) in try await model.document(state) }
             )
@@ -88,8 +90,19 @@ struct StaffDirectoryView: View {
         }
     }
 
+    private func mark(_ state: MbDataViewState, _ insured: Bool) {
+        Task {
+            do throws(APIError) {
+                try await marker.mark(.staff(directory: model.directoryFilter?.rawValue), state, insured)
+                await model.data.load()
+            } catch {
+                model.failure = error
+            }
+        }
+    }
+
     private var filters: [MbDataFilter] {
-        [
+        (model.canCreate ? [l10n.insuranceFilter] : []) + [
             MbDataFilter(name: "kind", label: l10n.t("staff-filter-kind"),
                          choices: ["regular", "occasional", "external"].map { MbOption(id: $0, label: l10n.t(kindKey($0))) }),
             MbDataFilter(name: "on", label: l10n.t("staff-filter-on"), date: true),
@@ -110,9 +123,12 @@ struct StaffDirectoryView: View {
         if model.canCreate && view != "ended" {
             menu.append(MbDataAction(label: l10n.t("staff-end-title"), icon: "log-out", danger: true) { onOpen(member.id) })
         }
+        if let insured = member.insured {
+            menu.append(l10n.insuranceAction(insured) { mark(InsuranceMarker.one(member.id), $0) })
+        }
         return MbDataRow(
             id: member.id, title: member.name,
-            second: [l10n.t(kindKey(member.kind)), detail].filter { !$0.isEmpty }.joined(separator: " · "),
+            second: [member.insured.map(l10n.insurance) ?? "", l10n.t(kindKey(member.kind)), detail].filter { !$0.isEmpty }.joined(separator: " · "),
             chip: chip, menu: menu
         )
     }
@@ -318,6 +334,7 @@ struct StaffDetailView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
+    @Environment(\.insuranceMarker) private var marker
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPushed
 
@@ -359,7 +376,10 @@ struct StaffDetailView: View {
                         model.failure = nil
                     }
                     NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
-                    if model.detail != nil {
+                    if let detail = model.detail {
+                        if let insured = detail.insured, !selfView {
+                            InsuranceRow(insured: insured) { value in Task { await mark(detail.id, value) } }
+                        }
                         facts(format)
                         availability(format)
                     } else if model.failure == nil {
@@ -396,6 +416,15 @@ struct StaffDetailView: View {
             .mbBottomSheet(isPresented: $endOpen, title: l10n.t("staff-end-title")) {
                 EndStaffSheet(model: model, format: format) { endOpen = false }
             }
+        }
+    }
+
+    private func mark(_ id: String, _ insured: Bool) async {
+        do throws(APIError) {
+            try await marker.mark(.staff(directory: nil), InsuranceMarker.one(id), insured)
+            await load()
+        } catch {
+            model.failure = error
         }
     }
 

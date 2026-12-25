@@ -57,6 +57,7 @@ pub mod cover;
 #[cfg(feature = "demo")]
 pub mod demo;
 pub mod groups;
+pub mod insurance;
 pub mod grants;
 pub mod guardians;
 pub mod homes;

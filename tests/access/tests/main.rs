@@ -7,6 +7,7 @@
 
 mod common;
 mod menu_counts;
+mod insurance;
 mod account;
 mod activities;
 mod attendance_absence;

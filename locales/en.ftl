@@ -5328,3 +5328,15 @@ spotlight-alias-page-attendance = attendance
 sessions-filter-from = From
 sessions-filter-to = To
 sessions-empty = No sessions on these days.
+
+# 049 insurance status
+insurance-col = Insurance
+insurance-yes = Insured
+insurance-no = Not insured
+insurance-mark = Mark insured
+insurance-unmark = Mark not insured
+insurance-changed = { $count ->
+    [one] { $count } person changed
+   *[other] { $count } people changed
+}
+audit-action-insurance-set = Insurance status changed

@@ -908,6 +908,8 @@ pub struct Record {
     pub created_at: DateTime<Utc>,
     pub account: Option<AccountState>,
     pub photo: Option<(Uuid, bool)>,
+    /// 049: read by [`get_bundle`] only; show it only with `ManageInsurance`.
+    pub insured: bool,
 }
 
 /// The student record with its current guardians, scheduled link changes and (for a teacher)
@@ -970,6 +972,7 @@ pub async fn get_bundle(
     check_reach: bool,
 ) -> Result<Option<RecordBundle>> {
     use crate::profile_photos::STUDENT_MEDIA_JOIN;
+    let insured = crate::insurance::insured_sql("s.school_id", "s.person_id");
     let rows = tx
         .query_typed(
             &format!("SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
@@ -1026,7 +1029,7 @@ pub async fn get_bundle(
                           AND (px.id IS NOT NULL OR l.ends_on IS NOT NULL) \
                     ), '[]'::jsonb) ELSE '[]'::jsonb END, \
                     ($5 AND EXISTS (SELECT 1 FROM app.student_ids_in_reach((SELECT app.current_membership_id()), $2) r WHERE r = s.id)), \
-                    photo.revision, photo.sample \
+                    photo.revision, photo.sample, {insured} \
                FROM public.students s \
                JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
                LEFT JOIN LATERAL ( \
@@ -1065,6 +1068,7 @@ pub async fn get_bundle(
             None => None,
         },
         photo: crate::profile_photos::media_columns(r, 16, 17)?,
+        insured: r.try_get(18)?,
     };
     let guardians_val: Value = r.try_get(13)?;
     let mut guardians = Vec::new();
@@ -1170,6 +1174,7 @@ pub async fn get(tx: &impl GenericClient, student_id: Uuid) -> Result<Option<Rec
     let status: String = r.try_get(8)?;
     let membership: Option<Uuid> = r.try_get(11)?;
     Ok(Some(Record {
+        insured: false,
         student_id: r.try_get(0)?,
         person_id: r.try_get(1)?,
         school_number: r.try_get(2)?,

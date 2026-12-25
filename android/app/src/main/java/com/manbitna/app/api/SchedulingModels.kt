@@ -101,6 +101,7 @@ data class StaffSummary(
     val hasAccount: Boolean,
     val roles: List<String> = emptyList(),
     val currentGroups: List<GroupRef> = emptyList(),
+    val insured: Boolean? = null,
 )
 
 data class TeachingAssignment(
@@ -131,6 +132,7 @@ data class StaffDetail(
     val contact: StaffContact? = null,
     val photo: String? = null,
     val invitationStatus: String? = null,
+    val insured: Boolean? = null,
 )
 
 data class StaffPersonCandidate(val id: String, val name: String)
