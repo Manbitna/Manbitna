@@ -14,8 +14,12 @@ esbuild=(npx --yes esbuild@0.28.2)
 if [[ -n "${ESBUILD_BIN:-}" ]]; then
   esbuild=("$ESBUILD_BIN")
 fi
+# Source maps let Sentry show real file, function and line in web stack traces (032 FR-044).
+# Vendored *.min.js files stay as shipped: minifying htmx again makes it bigger.
+scripts=()
+for script in "$repo_root"/static/js/*.js; do
+  [[ "$script" == *.min.js ]] || scripts+=("$script")
+done
 "${esbuild[@]}" \
-  "$repo_root/static/js/browser-telemetry.js" \
-  "$repo_root/static/js/forms.js" \
-  "$repo_root/static/js/ui.js" \
-  --minify --target=es2022 --outdir="$build_root/static/js" --log-level=warning
+  "${scripts[@]}" \
+  --minify --sourcemap --target=es2022 --outdir="$build_root/static/js" --log-level=warning

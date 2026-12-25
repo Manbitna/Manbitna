@@ -2,19 +2,20 @@ package com.manbitna.app.obs
 
 import android.content.Context
 
-/** App-side crash and error reporting (032 FR-011..FR-017). Nothing here may carry free text or a person id. */
+/** App-side crash and error reporting (032 FR-011..FR-017). Free text never; the person only as FR-042 says. */
 interface Telemetry {
     /** [category] is one of `screen`, `action`, `api`; [data] keys outside the scrubber's list are dropped. */
     fun breadcrumb(category: String, data: Map<String, String> = emptyMap())
     fun captureError(error: Throwable, requestId: String? = null, clientRequestId: String? = null)
-    fun setScope(school: String, role: String)
+    /** FR-042: who is signed in to which school. [account] and [email] are null on servers that never named them. */
+    fun setScope(school: String, role: String, membership: String, account: String?, email: String?)
     fun clearScope()
 }
 
 object NoTelemetry : Telemetry {
     override fun breadcrumb(category: String, data: Map<String, String>) = Unit
     override fun captureError(error: Throwable, requestId: String?, clientRequestId: String?) = Unit
-    override fun setScope(school: String, role: String) = Unit
+    override fun setScope(school: String, role: String, membership: String, account: String?, email: String?) = Unit
     override fun clearScope() = Unit
 }
 

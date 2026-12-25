@@ -22,7 +22,11 @@ class ContextViewModelTest {
         val calls = mutableListOf<String>()
         override fun breadcrumb(category: String, data: Map<String, String>) = Unit
         override fun captureError(error: Throwable, requestId: String?, clientRequestId: String?) = Unit
-        override fun setScope(school: String, role: String) { calls += "set:$role" }
+        var named: String? = null
+        override fun setScope(school: String, role: String, membership: String, account: String?, email: String?) {
+            calls += "set:$role"
+            named = email
+        }
         override fun clearScope() { calls += "clear" }
     }
 
@@ -40,6 +44,7 @@ class ContextViewModelTest {
         vm.bootstrap()
         advanceUntilIdle()
         assertEquals(listOf("set:teacher"), log.calls)
+        assertTrue(log.named!!.contains("@")) // 032 FR-042
         vm.signOut(allDevices = false)
         advanceUntilIdle()
         assertEquals(listOf("set:teacher", "clear"), log.calls)

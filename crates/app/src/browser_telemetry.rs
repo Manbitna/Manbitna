@@ -71,7 +71,21 @@ impl BrowserRequest {
                 .facts
                 .route()
                 .map_or_else(|| "unmatched".into(), |route| route.as_str().to_owned()),
+            user: self.user(),
         }
+    }
+
+    /// FR-042: only once a request has entered a school.
+    fn user(&self) -> Option<BrowserUser> {
+        let (account, email) = self.facts.account()?;
+        let (_, membership, role) = self.facts.actor()?;
+        Some(BrowserUser {
+            account,
+            email,
+            membership,
+            school: self.facts.school()?,
+            role,
+        })
     }
 }
 
@@ -80,6 +94,15 @@ pub struct BrowserPage {
     pub revision: String,
     pub request_id: String,
     pub screen: String,
+    pub user: Option<BrowserUser>,
+}
+
+pub struct BrowserUser {
+    pub account: Uuid,
+    pub email: String,
+    pub membership: Uuid,
+    pub school: Uuid,
+    pub role: &'static str,
 }
 
 #[cfg(test)]
@@ -109,6 +132,26 @@ mod tests {
         }
         #[cfg(feature = "demo")]
         assert!(BrowserTelemetry::production("production", DSN, "abcdef12").is_none());
+    }
+
+    #[test]
+    fn a_page_names_the_signed_in_person_only_inside_a_school() {
+        let config = BrowserTelemetry {
+            origin: String::new(),
+            endpoint: String::new(),
+            revision: String::new(),
+        };
+        let facts = RequestFacts::default();
+        let request = BrowserRequest::new(Arc::new(config), Uuid::nil(), facts.clone());
+        assert!(request.page().user.is_none());
+        facts.set_school(Uuid::from_u128(1));
+        facts.set_actor(Uuid::from_u128(2), Uuid::from_u128(3), "director");
+        facts.set_account(Uuid::from_u128(4), "someone@example.test");
+        let user = request.page().user.unwrap();
+        assert_eq!(
+            (user.account, user.email.as_str(), user.membership, user.school, user.role),
+            (Uuid::from_u128(4), "someone@example.test", Uuid::from_u128(3), Uuid::from_u128(1), "director")
+        );
     }
 
     #[tokio::test]

@@ -433,6 +433,9 @@ Not manageable by a provider (store metadata can later move to code with fastlan
    Google account. Complete identity verification.
 2. Create the app: name, default language Arabic, free, app or game. Package name `com.manbitna.app`.
 3. Complete the App content forms (privacy policy URL, data safety, target audience, content rating).
+   Data safety: crash logs, email address and user IDs are collected, linked to the person, for app
+   functionality, and processed by a service provider (032 FR-042). Give the App Store's privacy
+   labels the same three answers.
 4. Create an internal testing track and add testers by email. Upload the first signed bundle (feature
    work, not infrastructure). Enrol in Play App Signing.
 5. Record the listing state in `specs/001-school-workspace-access/` notes when the Android task begins.

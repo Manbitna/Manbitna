@@ -335,7 +335,7 @@ class ContextViewModel(
         val me = _state.value.me
         val identity = rememberIdentity(token) { it.copy(contexts = it.contexts + (context.membershipId to context)) }
         val accountKey = identity?.accountKey ?: me?.offlineAccountKey(tokenFingerprint(token))
-        Obs.telemetry.setScope(context.school.schoolId, context.role)
+        nameInReports(context, me)
         _state.update {
             it.copy(
                 loading = false,
@@ -370,6 +370,7 @@ class ContextViewModel(
         val current = _state.value
         if (current.authenticated && current.sessionKey == fingerprint && current.me != null) {
             val cached = preferred?.let(identity.contexts::get)
+            cached?.let { nameInReports(it, identity.me) }
             val cachedScope = cached?.let(identity::scopeFor)
             _state.update {
                 it.copy(
@@ -387,6 +388,7 @@ class ContextViewModel(
         val savedId = preferred ?: store.readActiveMembershipId()
         val context = savedId?.let { identity.contexts[it] }
             ?: identity.contexts.values.singleOrNull()?.takeIf { identity.me.memberships.size == 1 }
+        context?.let { nameInReports(it, identity.me) }
         _state.value = AppContextState(
             loading = false,
             authenticated = true,
@@ -409,6 +411,9 @@ class ContextViewModel(
         Obs.telemetry.clearScope()
         _state.value = AppContextState(loading = false, authenticated = false, sessionExpired = true)
     }
+
+    private fun nameInReports(context: MembershipContext, me: Me?) =
+        Obs.telemetry.setScope(context.school.schoolId, context.role, context.membershipId, me?.accountId, me?.email)
 
     /** Updates the verified copy of this session; null when the stored copy is another session's. */
     private suspend fun rememberIdentity(token: String, change: (VerifiedIdentity) -> VerifiedIdentity): VerifiedIdentity? {

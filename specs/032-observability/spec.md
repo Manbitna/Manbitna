@@ -111,7 +111,7 @@ diagnose a browser failure even when no response arrived.
 
 - **FR-011** Each app MUST report to one free monitoring service: crashes, hangs and not-responding events, and handled unexpected errors, each with app version, build, platform, OS version and device model.
 - **FR-012** Each report MUST include the last screens opened and the last user actions and API calls (route template and status only, never the body), up to a bounded number.
-- **FR-013** Reports MUST NOT identify a person. The only identifier is the SDK's random per-install value, and the school appears only as an opaque school identifier. Reports MUST NOT contain names, email addresses, phone numbers, pupil or class names, message or suggestion text, free-text field contents, screenshots, view hierarchies or precise location. Scrubbing runs on the phone before anything is sent, and a test MUST fail the build when a marker value typed into a form is found in any outgoing report.
+- **FR-013** Reports identify the signed-in person only as FR-042 says. Apart from that email address, reports MUST NOT contain names, email addresses, phone numbers, pupil or class names, message or suggestion text, free-text field contents, screenshots, view hierarchies or precise location. Scrubbing runs on the phone before anything is sent, and a test MUST fail the build when a marker value typed into a form is found in any outgoing report.
 - **FR-014** Each report of a failed API call MUST include the client request ID the app sent and, when a response arrived, the server request ID from it (FR-004).
 - **FR-015** The apps MUST track release health: sessions per release and the share ending without a crash.
 - **FR-016** Reporting MUST NOT delay screens, block the main thread or be required for the app to work. The app size increase MUST stay inside the constitution's 15 MB limit and the home screen opening time inside its 2 second limit.
@@ -119,7 +119,7 @@ diagnose a browser failure even when no response arrived.
   except the iPhone app's public key, which MAY be committed in its build settings (it ships inside the app
   and only allows sending); iPhone simulator builds, and so test runs, MUST have none. A build with no key reports nothing. Demo builds MUST never have a key, even if one is passed, and other development builds have none unless one is set on purpose for a check, apart from an iPhone
   build installed on a device. A test MUST prove both.
-- **FR-018** Users MUST be told in the privacy notice that crash and error data is collected, what it contains and that it holds no personal details. v1 has no in-app switch; this is revisited with the Law 18-07 review.
+- **FR-018** Users MUST be told in the privacy notice that crash and error data is collected and what it contains, including that it names the signed-in person (FR-042). v1 has no in-app switch; this is revisited with the Law 18-07 review.
 - **FR-019** Alerts: a first-seen crash or error type in a release MUST email the owner. Repeats are not re-sent within 24 hours.
 - **FR-020** Symbol and mapping files that make crash reports readable MUST be uploaded by CI per release, not by hand.
 
@@ -162,16 +162,24 @@ The summary says how a request ended, not what it did. These entries say what it
 
 - **FR-037** The web app MUST report visible error banners and error toasts using a fixed code, safe screen or action, and the server request ID when available. It MUST report feedback returned with 2xx responses and exclude success and informational feedback.
 - **FR-038** Uncaught JavaScript exceptions, unhandled promise rejections, and transport failures of app fetch and htmx requests MUST be distinguishable from visible errors. An intentional abort MUST be ignored. A failed request without a response has no server request ID.
-- **FR-039** Browser events MUST go to a dedicated project in the existing Sentry organization. Build events from approved fields only. Exclude DOM text, URL and referrer, form input, exception messages and raw stacks, identifiers of people or schools, and request and response data. The provider MUST scrub IP addresses. No demo or unconfigured build may send events. Delivery MUST be asynchronous, bounded and compatible with the web JavaScript budget. No school-facing push is needed. So a report can be diagnosed, it MUST also carry: for a field message, the field's fixed name (record identifiers replaced) and whether the field was left empty; for a transport failure, the method, the shape of the target path (every segment that is not a fixed word replaced, no query), whether the browser was online and whether the page was visible.
+- **FR-039** Browser events MUST go to a dedicated project in the existing Sentry organization. Build events from approved fields only. Exclude DOM text, URL (other than the address of the site's own scripts, FR-044) and referrer, form input, exception messages and raw stacks, identifiers of people or schools other than those of FR-042, and request and response data. The provider MUST scrub IP addresses. No demo or unconfigured build may send events. Delivery MUST be asynchronous, bounded and compatible with the web JavaScript budget. No school-facing push is needed. So a report can be diagnosed, it MUST also carry: for a field message, the field's fixed name (record identifiers replaced) and whether the field was left empty; for a transport failure, the method, the shape of the target path (every segment that is not a fixed word replaced, no query), whether the browser was online and whether the page was visible.
 - **FR-040** A request answered 422 MUST also write one `invalid` entry beside its summary, so the owner can see why the input was refused: request ID, school, the signed-in person, membership and role when known, method, route, path, query, headers, the submitted fields or body, and the problem document or the error messages the page showed. Uploaded files appear as name, type and size only. Passwords, one-time codes, tokens (also inside a path), cookies, authorization headers and push subscription keys MUST be replaced before writing. Long values are cut so one entry stays within the log line limit. No other status writes this entry, and capturing MUST NOT change what a handler receives or answers.
 - **FR-041** Production, and no other environment, MUST export the Worker's logs and traces over OTLP to the owner's Grafana Cloud, without filtering: this includes the FR-040 entry and request URLs as Cloudflare records them, invitation links too. Cloudflare keeps its own copy. The destinations are declared in code; their endpoint and credential come from CI secrets, and while either is unset nothing is exported.
+
+### Who hit it, and what led there (added 2026-12-25)
+
+A web report said `request_failed` and nothing else, so neither the person nor the path to the failure could be told. Decided by the founder.
+
+- **FR-042** While someone is signed in to a school, every report from the web app and both apps MUST carry their account ID and email address as the report's user, and the membership ID, school ID and role as tags. Nothing else about the person is sent. Signing out or switching school removes them from later reports, with the trail of FR-043.
+- **FR-043** A web report MUST carry, like an app report (FR-012), a bounded trail (at most 50 entries) of what came before it in the same tab: screens with their request ID, form submissions, requests with method, path shape and status, and visible error codes. The trail survives page loads and never holds text from the page, field values, queries or identifiers in paths.
+- **FR-044** A web report MUST carry what an app report carries about the device (FR-011): browser, operating system, screen and window size, language, time zone, connection and whether it is online. A script failure and a failed `fetch` MUST carry the error's class name and the frames of the site's own scripts (file and its address, function, line, column), and never its message; the build publishes source maps so those frames read as source. An answer of 500 or more to the page's own request MUST be reported as an error with its request ID, as the apps do.
 
 ### Key Entities
 
 - **Request ID** a unique value for one request. Created by the client or server, returned on every response, present on every log entry and every app error report about that call.
 - **Request summary entry** one per request, with the fields in FR-001.
 - **Job entry** one per start, completion, retry or failure of background work.
-- **App issue** a grouped crash or error in the monitoring service, with release, platform and breadcrumbs. Holds no personal data.
+- **App issue** a grouped crash or error in the monitoring service, with release, platform and breadcrumbs. Its only personal data is that of FR-042.
 
 ## Success Criteria
 
@@ -196,5 +204,5 @@ The summary says how a request ended, not what it did. These entries say what it
 - Cloudflare Workers Logs, enabled by 001 FR-026, remains the server log store. Its 0.5 GB per day allowance and seven-day retention are accepted. An external log store is out of scope.
 - Request IDs already exist (001 FR-026a); this feature extends them to every response, every entry and the apps.
 - Out of scope: product analytics, session replay, screenshots, user feedback widgets, a status page, uptime probes, and tracing across the database. The server failure view covers retained Worker telemetry. Browser reporting covers application code and requests observed by the loaded browser reporter. Delivery depends on connectivity and the existing Sentry quota.
-- Under Law 18-07, crash data with no personal details sent to a vendor abroad needs the same recorded review as other transfers, before any real school installs the apps.
+- Under Law 18-07, crash data, with the signed-in person's email address (FR-042), sent to a vendor abroad needs the same recorded review as other transfers, before any real school installs the apps.
 - Depends on 001 (request context, tenant), 017 (app parity), 010 (demo build) and the infrastructure rules in the constitution.
