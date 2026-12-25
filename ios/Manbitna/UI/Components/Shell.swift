@@ -110,10 +110,11 @@ struct MbHeaderBand<Content: View>: View {
                 }
                 .background(MbRefreshTint(color: UIColor(theme.colors.onMain)))
                 .mbLightStatusBar()
+        } else if card {
+            band.clipShape(RoundedRectangle(cornerRadius: theme.radius.panel))
         } else {
-            band
-                .clipShape(RoundedRectangle(cornerRadius: card ? theme.radius.panel : 0))
-                .mbLightStatusBar(!card)
+            // Not clipped: a clip would cut the colour off under the status bar.
+            band.mbLightStatusBar()
         }
     }
 }

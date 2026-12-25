@@ -15,46 +15,51 @@ struct UpcomingLessonView: View {
     @Environment(\.schoolDigits) private var digits
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                if let lesson { header(lesson) }
-                SessionCancelEntry(context: context, sessionId: sessionId) // 038 FR-052
-                // 039 FR-025: an extra session's facts, history and edit; nothing for another class.
-                ExtraSessionPanel(context: context, sessionId: sessionId)
-                if lesson?.cancelled != true {
-                    MbListCard {
-                        Text(verbatim: l10n.t("register-not-open-yet")).mbText(theme.type.body).foregroundStyle(theme.colors.mainText)
-                            .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)
-                    }
-                }
-                if let pupils {
-                    HStack {
-                        Text(verbatim: l10n.t("register-roster-title")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
-                            .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
-                        MbStatusChip(
-                            kind: .neutral, label: digits.format(l10n.t("register-pupils-count", pupils.count)), showsIcon: false
-                        )
-                    }
-                    MbListCard {
-                        ForEach(pupils) { pupil in
-                            let opens = context.app.access?.allows(.StudentRecord) == true
-                            MbListRow(
-                                primary: pupil.name, showDivider: pupil.id != pupils.last?.id,
-                                onTap: opens ? { context.open(SchoolRoute(.StudentRecord, id: pupil.id)) } : nil,
-                                leading: { MbIconTile(icon: "user") }, trailing: { if opens { MbChevron() } }
-                            )
+        VStack(spacing: 0) {
+            // The shell hides its bar on the register (028 M04), so this state brings its own back.
+            MbTopBar(title: l10n.t("register-title"), onBack: context.back)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                    if let lesson { header(lesson) }
+                    SessionCancelEntry(context: context, sessionId: sessionId) // 038 FR-052
+                    // 039 FR-025: an extra session's facts, history and edit; nothing for another class.
+                    ExtraSessionPanel(context: context, sessionId: sessionId)
+                    if lesson?.cancelled != true {
+                        MbListCard {
+                            Text(verbatim: l10n.t("register-not-open-yet")).mbText(theme.type.body).foregroundStyle(theme.colors.mainText)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)
                         }
                     }
-                } else if !loaded {
-                    MbSkeleton(rows: 4)
+                    if let pupils {
+                        HStack {
+                            Text(verbatim: l10n.t("register-roster-title")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+                                .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                            MbStatusChip(
+                                kind: .neutral, label: digits.format(l10n.t("register-pupils-count", pupils.count)), showsIcon: false
+                            )
+                        }
+                        MbListCard {
+                            ForEach(pupils) { pupil in
+                                let opens = context.app.access?.allows(.StudentRecord) == true
+                                MbListRow(
+                                    primary: pupil.name, showDivider: pupil.id != pupils.last?.id,
+                                    onTap: opens ? { context.open(SchoolRoute(.StudentRecord, id: pupil.id)) } : nil,
+                                    leading: { MbIconTile(icon: "user") }, trailing: { if opens { MbChevron() } }
+                                )
+                            }
+                        }
+                    } else if !loaded {
+                        MbSkeleton(rows: 4)
+                    }
                 }
+                .padding(Tokens.Space.s4)
             }
-            .padding(Tokens.Space.s4)
+            // The extra-session panel inside loads too: one pull runs both (028 FR-037).
+            .mbRefreshScope()
+            .mbLoad { await load() }
         }
-        // The extra-session panel inside loads too: one pull runs both (028 FR-037).
-        .mbRefreshScope()
         .background(theme.colors.bg)
-        .mbLoad { await load() }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func header(_ lesson: DatedLesson) -> some View {

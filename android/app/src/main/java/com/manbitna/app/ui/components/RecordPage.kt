@@ -71,7 +71,7 @@ fun MbRecordPage(
     // The bar, with back, takes over as soon as back starts to leave: a short page cannot scroll much further.
     // Its title waits until the name in the page has slid under it.
     val takeover = with(LocalDensity.current) { 24.dp.roundToPx() }
-    val nameGone = with(LocalDensity.current) { 102.dp.roundToPx() }
+    val nameGone = with(LocalDensity.current) { 64.dp.roundToPx() }
     val collapsed by remember(takeover) { derivedStateOf { scroll.value > takeover } }
     val named by remember(nameGone) { derivedStateOf { scroll.value > nameGone } }
     var bandHeight by remember { mutableIntStateOf(0) }
