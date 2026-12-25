@@ -132,8 +132,6 @@ data class GuardianBrief(
 )
 
 data class StudentSummary(
-    /** 049: office only; null for everyone else. */
-    val insured: Boolean? = null,
     val studentId: String,
     val personId: String,
     val schoolNumber: String,
@@ -147,6 +145,8 @@ data class StudentSummary(
     val primaryGuardian: GuardianBrief? = null,
     val attention: List<Attention> = emptyList(),
     val groups: List<String> = emptyList(),
+    /** 049: office only; null for everyone else. */
+    val insured: Boolean? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
@@ -291,8 +291,6 @@ data class StudentPermissions(
 )
 
 data class StudentDetail(
-    /** 049: office only; null for everyone else. */
-    val insured: Boolean? = null,
     val studentId: String,
     val personId: String,
     val schoolNumber: String,
@@ -310,6 +308,8 @@ data class StudentDetail(
     val warnings: List<String> = emptyList(),
     val photo: String? = null,
     val invitationStatus: String? = null,
+    /** 049: office only; null for everyone else. */
+    val insured: Boolean? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
