@@ -665,6 +665,7 @@ components:
       type: "object"
       required: ["body","selection","flags"]
       properties:
+        title: {"type":"string","maxLength":120}
         body: {"type":"string","maxLength":4000}
         selection: {"$ref":"#/components/schemas/Selection"}
         flags: {"$ref":"#/components/schemas/Flags"}
@@ -782,6 +783,7 @@ components:
       type: "object"
       required: ["id","sequence","publishedAt","summary","attribution","flags","classLabels","state","archived","correctedAt","lastRemindedAt"]
       properties:
+        title: {"type":"string","maxLength":120}
         id: {"type":"string","format":"uuid"}
         sequence: {"type":"integer","minimum":1}
         publishedAt: {"type":"string","format":"date-time"}
@@ -908,6 +910,7 @@ components:
       type: "object"
       required: ["sequence","kind","body","reason","freshAcknowledgement"]
       properties:
+        title: {"type":"string","maxLength":120}
         sequence: {"type":"integer","minimum":1}
         kind: {"type":"string","enum":["minor_correction","significant_correction"]}
         body: {"type":"string","minLength":1,"maxLength":4000,"description":"Must contain non-whitespace text."}
@@ -925,6 +928,7 @@ components:
       type: "object"
       required: ["kind","body"]
       properties:
+        title: {"type":"string","maxLength":120}
         kind: {"type":"string","enum":["notice_reply","office_enquiry","teacher_contact"]}
         noticeId: {"type":"string","format":"uuid"}
         childId: {"type":"string","format":"uuid"}
@@ -941,6 +945,7 @@ components:
       type: "object"
       required: ["id","label","state","updatedAt","canReply","canAssign","canResolve"]
       properties:
+        title: {"type":"string","maxLength":120}
         id: {"type":"string","format":"uuid"}
         label: {"type":"string","description":"Generic label without personal details for handover metadata."}
         updatedAt: {"type":"string","format":"date-time"}

@@ -159,7 +159,7 @@ async fn drafts_stay_with_their_author_and_recipients_with_the_sender() {
     let mut conn = site.db.app().await;
     let req = site.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let notice = fixtures::publish(&req, Selection::AllGuardians, Flags::default()).await;
-    let content = domain::inbox::Content { body: "مسودة المدير".into(), flags: Flags::default(), selection: Selection::AllStaff };
+    let content = domain::inbox::Content { title: None, body: "مسودة المدير".into(), flags: Flags::default(), selection: Selection::AllStaff };
     let draft = db::inbox::create_draft(&req, new_id(), &content).await.unwrap().id;
     req.commit().await.unwrap();
 

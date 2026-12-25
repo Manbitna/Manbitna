@@ -21,7 +21,7 @@ fn item(event: Event, teachers_may_send: bool) -> ChildItem {
 
 fn pupils(ids: Vec<Uuid>, item: Option<ChildItem>) -> Content {
     Content {
-        body: "طلب تجريبي من المدرسة\nتفاصيل لا تظهر في التنبيه".into(),
+        title: None, body: "طلب تجريبي من المدرسة\nتفاصيل لا تظهر في التنبيه".into(),
         selection: Selection::Pupils { ids, item },
         flags: Flags {
             request_acknowledgement: true,
@@ -377,7 +377,7 @@ async fn reminders_corrections_and_the_named_reply_participant_reuse_005() {
     let notice = send(&req, id).await;
     inbox::remind(&req, notice, 1, new_id()).await.unwrap();
     let corrected = inbox::change_notice(&req, notice, 1, new_id(), "تصحيح", Change::Correct {
-        body: "طلب مصحَّح\nتفاصيل", significant: true, fresh_acknowledgement: false,
+        title: None, body: "طلب مصحَّح\nتفاصيل", significant: true, fresh_acknowledgement: false,
     }).await.unwrap();
     assert_eq!(corrected.sequence, 2);
     req.commit().await.unwrap();
@@ -387,7 +387,7 @@ async fn reminders_corrections_and_the_named_reply_participant_reuse_005() {
     assert_eq!(rows.len(), 1);
     assert!(rows[0].last_reminded_at.is_some(), "the reminder shows on the Home card");
     assert_eq!(rows[0].title, "طلب مصحَّح");
-    let thread = inbox::start_thread(&req, NewThread::NoticeReply { notice, child: Some(family::STUDENT_LEILA) }, "شكرًا", new_id())
+    let thread = inbox::start_thread(&req, NewThread::NoticeReply { notice, child: Some(family::STUDENT_LEILA) }, "شكرًا", None, new_id())
         .await
         .unwrap();
     req.commit().await.unwrap();

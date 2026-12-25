@@ -89,7 +89,7 @@ struct SuggestionsView: View {
             row: { item, _ in
                 let moment = suggestionMoment(item.sentAt, app: app, l10n: l10n, digits: digits)
                 return (item.id, MbDataRow(
-                    id: item.id, title: isolate(item.text),
+                    id: item.id, title: isolate(item.title ?? item.text),
                     second: [moment, item.authorName.map(isolate)].compactMap { $0 }.joined(separator: " · "),
                     chip: item.unseen
                         ? MbDataChip(kind: .late, label: l10n.t("suggestions-unseen"))
@@ -120,6 +120,7 @@ struct SuggestionsView: View {
             if let failure = draft.failure, failure.fieldMessage("text") == nil {
                 MbBanner(kind: .error, text: failure.userMessage(l10n))
             }
+            InboxTitleField(text: $draft.title)
             MbTextArea(label: l10n.t("suggestions-field"), text: $draft.text, error: tooLong ?? draft.failure?.fieldMessage("text"))
                 .accessibilityIdentifier("suggestions.text")
             Text(verbatim: l10n.t("register-remaining", isolate(digits.format(String(left)))))
@@ -225,6 +226,7 @@ struct SuggestionDetailView: View {
                     item.authorName == nil ? nil : roleAndPerson(role: item.authorRole ?? "", person: "", formOfAddress: nil, l10n),
                     suggestionMoment(item.sentAt, app: app, l10n: l10n, digits: digits),
                 ].compactMap { $0 }.joined(separator: " · "))
+                if let title = item.title { typed(title) }
                 typed(item.text)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)

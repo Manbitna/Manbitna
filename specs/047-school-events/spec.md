@@ -10,6 +10,8 @@
 
 **Approved screens**: [`design/mockups/047-school-events/`](../../design/mockups/047-school-events/index.html), decisions in [`NOTES.md`](../../design/mockups/047-school-events/NOTES.md) (founder, 2026-12-24).
 
+**Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) replaces the rule that lock-screen text never names a student or activity, and adds email. Not built yet.
+
 ## Vocabulary
 
 The product says «الأنشطة» for the section and «نشاط» for one item. The folder name and mockup address say "events" for the same thing; they are internal only. A trip (رحلة), a ceremony, a competition and a sports day are all activities.

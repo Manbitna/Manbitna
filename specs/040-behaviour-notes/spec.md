@@ -20,6 +20,8 @@ review" and "Founder design rules", 2026-12-20). Where this spec and the mockups
   (005 FR-032), shown to guardians on a Home card and the child's page, never in «الرسائل» (005 FR-033).
 - **037 FR-019 and FR-021**: the optional «ملاحظات المعلّمين» category, and the push that opens the item.
 
+**Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) replaces the generic push wording of FR-035, and adds email; note text and kind still never show. Not built yet.
+
 ## Clarifications
 
 ### Session 2026-12-20

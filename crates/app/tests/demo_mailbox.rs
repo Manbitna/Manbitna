@@ -593,6 +593,7 @@ async fn the_new_categories_push_into_the_copys_mailbox_with_their_wording() {
         let item = ChildItem { item_type: "test_item".into(), urgent: event == Event::UrgentRequestSent, event,
             attendance_guardians_only: false, teachers_may_send: false, reply_to: None };
         let draft = db::inbox::create_draft(&req, new_id(), &Content {
+            title: None,
             body: "تفاصيل لا تظهر في التنبيه".into(),
             selection: Selection::Pupils { ids: vec![child], item: Some(item) },
             flags: Flags::default(),
@@ -603,6 +604,7 @@ async fn the_new_categories_push_into_the_copys_mailbox_with_their_wording() {
     }
     // 039's staff row: an alert that names its inventory row takes that row's category and line.
     let draft = db::inbox::create_draft(&req, new_id(), &Content {
+            title: None,
         body: "حصة إضافية".into(), selection: Selection::SelectedStaff(vec![teacher]), flags: Flags::default(),
     }).await.unwrap();
     let preview = db::inbox::preview(&req, draft.id).await.unwrap();

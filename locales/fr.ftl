@@ -3381,6 +3381,8 @@ groups-review-transfer-effect = Son adhésion à { $from } prend fin et celle de
 groups-review-end-effect = L’adhésion à { $group } prend fin le { $date }. L’historique reste conservé.
 
 # compose title (US4) (feature 027)
+item-title-label = Titre (facultatif)
+item-title-hint = Le titre s’affiche sur l’écran verrouillé et dans l’e-mail. N’y mettez rien de privé.
 inbox-title-hint = La première ligne du texte sert de titre à la vérification.
 
 # Receipts (006, receipts milestone). The layout is the one approved on 2026-12-15.
@@ -5276,3 +5278,143 @@ activities-edit-published-help = Un changement de jour ou d’horaire redemande 
 activities-notice-changed = Modifications enregistrées.
 activities-notice-reasked = Modifications enregistrées et invitation renvoyée. Élèves : { $count }.
 activities-notice-cancelled = Activité annulée.
+
+## 050: notification lines (specs/050-email-notifications/contracts/content.md)
+notify-urgent-request = Demande urgente : merci de venir à l’école pour { $child }
+notify-urgent-request-reminded = Rappel urgent : nous vous attendons toujours pour { $child }
+notify-urgent-cancelled = La demande concernant { $child } est annulée, inutile de venir
+notify-urgent-notice = Annonce importante : { $name }. Merci de confirmer la lecture
+notify-urgent-notice-corrected = Correction d’une annonce importante : { $name }. Merci de confirmer à nouveau
+notify-urgent-notice-reminded = Rappel : vous n’avez pas encore confirmé la lecture de « { $name } »
+notify-urgent-notice-untitled = Annonce importante de la direction. Merci de confirmer la lecture
+notify-urgent-notice-corrected-untitled = Correction d’une annonce importante de la direction. Merci de confirmer à nouveau
+notify-urgent-notice-reminded-untitled = Rappel : vous n’avez pas encore confirmé la lecture d’une annonce importante de la direction
+notify-activity-change-changed = « { $name } » est déplacé au { $date }
+notify-activity-change-cancelled = L’activité « { $name } » prévue { $date } est annulée
+notify-notice = Nouvelle annonce : { $name }
+notify-notice-corrected = Correction d’une annonce : { $name }
+notify-notice-reminded = Rappel d’une annonce : { $name }
+notify-notice-untitled = Nouvelle annonce de la direction
+notify-notice-corrected-untitled = Correction d’une annonce de la direction
+notify-notice-reminded-untitled = Rappel d’une annonce de la direction
+notify-request = L’école vous demande de venir cette semaine au sujet de { $child }
+notify-request-reminded = Rappel : l’école vous attend au sujet de { $child } avant { $date }
+notify-extra-family = Séance supplémentaire pour { $child } : { $date } à { $time }
+notify-extra-family-changed = La séance supplémentaire de { $child } est déplacée : { $date } à { $time }
+notify-extra-family-cancelled = La séance supplémentaire de { $child } du { $date } est annulée
+notify-session-family-cancelled = La séance de { $child } { $date } à { $time } est annulée
+notify-session-family-restored = La séance de { $child } { $date } à { $time } est rétablie
+notify-invitation = Invitation pour { $child } : « { $name } » { $date }
+notify-invitation-reminded = Rappel : nous attendons votre réponse à l’invitation « { $name } »
+notify-supervisor = On vous demande d’accompagner « { $name } »
+notify-supervisor-changed = « { $name } », que vous accompagnez, est déplacé au { $date }
+notify-supervisor-cancelled = L’activité « { $name } » que vous deviez accompagner est annulée
+notify-attendance = Retard de { $child } noté à la séance d’aujourd’hui
+notify-attendance-absent = Absence de { $child } notée à la séance d’aujourd’hui
+notify-arrival = { $child } est à l’école depuis { $time }
+notify-progress = Nouveau dans le suivi de { $child } : mémorisation et révision
+notify-note = Nouvelle remarque de { $teacher } sur { $child }
+notify-note-corrected = Correction de la remarque de { $teacher } sur { $child }. Merci de confirmer la lecture
+notify-note-reminded = Rappel : vous n’avez pas encore confirmé la lecture d’une remarque sur { $child }
+notify-note-answer = { $teacher } a répondu à votre message sur { $child }
+notify-thread-office = Nouvelle réponse de la direction sur « { $name } »
+notify-thread-guardian = Nouvelle réponse d’un parent sur « { $name } »
+notify-thread-office-untitled = Nouvelle réponse de la direction dans les messages privés
+notify-thread-guardian-untitled = Nouvelle réponse d’un parent dans les messages privés
+notify-conversation = Nouveau message dans la conversation « { $name } »
+notify-decision-adopted = Décision sur votre suggestion : adoptée
+notify-decision-deferred = Décision sur votre suggestion : reportée
+notify-cover = Remplacement : séance { $name } { $date } { $time }
+notify-cover-changed = Remplacement modifié : séance { $name } { $date } { $time }
+notify-cover-cancelled = Remplacement annulé : séance { $name } { $date } { $time }
+notify-absence = Votre absence du { $date } est confirmée
+notify-absence-withdrawn = Votre absence du { $date } a été retirée
+notify-office-session-cancelled = La direction a annulé votre séance avec { $name } { $date } { $time }
+notify-office-session-restored = La direction a rétabli votre séance avec { $name } { $date } { $time }
+notify-register = Rappel : la feuille de présence de { $name } n’est pas encore remplie
+notify-extra-teacher = La direction a ajouté une séance supplémentaire pour vous : { $date } { $time }
+notify-extra-teacher-changed = La direction a modifié votre séance supplémentaire : { $date } { $time }
+notify-extra-teacher-cancelled = La direction a annulé votre séance supplémentaire du { $date }
+notify-note-reply = Le parent de { $child } a répondu à votre remarque
+notify-note-reply-direction = La direction a répondu à votre remarque sur { $child }
+notify-urgent-staff-notice = Annonce importante au personnel : { $name }
+notify-urgent-staff-notice-untitled = Annonce importante de la direction au personnel
+notify-staff-notice = Nouvelle annonce au personnel : { $name }
+notify-staff-notice-untitled = Nouvelle annonce de la direction au personnel
+notify-absence-reported =
+    Absence de { $teacher } le { $date } : { $count ->
+        [one] { $count } séance à remplacer
+       *[other] { $count } séances à remplacer
+    }
+notify-teacher-cancel = { $teacher } a annulé la séance { $name } { $date } { $time }
+notify-escalation = Aucune réponse à la demande urgente pour { $child } : il faut appeler
+notify-escalation-call = Le parent de { $child } demande à être appelé au sujet de la demande urgente
+notify-extra-direction = { $teacher } a ajouté une séance supplémentaire : { $date } { $time }
+notify-extra-direction-changed = { $teacher } a modifié la séance supplémentaire : { $date } { $time }
+notify-extra-direction-cancelled = { $teacher } a annulé la séance supplémentaire du { $date }
+notify-note-direction = { $teacher } a envoyé à la direction une remarque sur { $child }
+notify-note-direction-family = Un parent a répondu à une remarque sur { $child }
+notify-new-suggestion =
+    { $count ->
+        [one] { $count } nouvelle suggestion à examiner
+       *[other] { $count } nouvelles suggestions à examiner
+    }
+notify-enquiry = Nouvelle demande d’un parent : « { $name } »
+notify-enquiry-assigned = Une demande vous est confiée : « { $name } »
+notify-enquiry-untitled = Nouvelle demande d’un parent à attribuer
+notify-enquiry-assigned-untitled = Une demande d’un parent vous est confiée
+notify-teacher = { $name }
+notify-today = aujourd’hui
+notify-tomorrow = demain
+notify-comma = ,{" "}
+notify-before = avant { $date }
+notify-sent-at = envoyé à { $time }
+notify-session-at = séance de { $time }
+notify-sessions =
+    { $count ->
+        [one] { $count } séance
+       *[other] { $count } séances
+    }
+notify-office = La direction
+notify-guardian = Le parent
+notify-a-guardian = Un parent
+notify-please-acknowledge = Merci de confirmer la lecture
+notify-status-late = En retard
+notify-status-absent =
+    { $gender ->
+        [female] Absente
+       *[male] Absent
+    }
+notify-status-confirmed = Confirmée
+notify-status-withdrawn = Retirée
+notify-label-child = Élève
+notify-label-time = Heure
+notify-label-place = Lieu
+notify-label-title = Titre
+notify-label-from = De
+notify-label-activity = Activité
+notify-label-was = Avant
+notify-label-now = Maintenant
+notify-label-group = Groupe
+notify-label-date = Date
+notify-label-room = Salle
+notify-label-status = État
+notify-label-news = Nouveau
+notify-label-teacher = Enseignant(e)
+notify-label-required = À faire
+notify-label-conversation = Conversation
+notify-label-decision = Décision
+notify-label-substitute =
+    { $gender ->
+        [female] Remplaçante
+       *[male] Remplaçant
+    }
+notify-label-absent =
+    { $gender ->
+        [female] Absente
+       *[male] Absent
+    }
+notify-label-sessions = Séances
+notify-label-count = Nombre
+notify-decision-adopted-word = Adoptée
+notify-decision-deferred-word = Reportée

@@ -12,6 +12,8 @@
 outside the weekly timetable: a make-up class, extra revision before an exam, a Qur'an recitation
 catch-up. The session is live at once, the direction is told, and the families get a notice.
 
+**Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) replaces the generic push wording of FR-028 and FR-034, and adds email. Not built yet.
+
 ## Relation to 003: a new feature that extends 003
 
 003 FR-014 already lets the office add an extra one-off session, as a draft published from

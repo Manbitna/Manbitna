@@ -80,6 +80,21 @@ impl SchoolFormat {
         }
     }
 
+    /// The settings read with a dispatch (050), where there is no request context.
+    pub fn of(tr: Translator, months: &str, calendar: &str, zone: &str) -> SchoolFormat {
+        SchoolFormat {
+            months: MonthNames::from_code(months).unwrap_or(MonthNames::Maghreb),
+            calendar: CalendarDisplay::from_code(calendar),
+            zone: zone.parse::<Tz>().unwrap_or(Tz::Africa__Algiers),
+            ..SchoolFormat::console(tr)
+        }
+    }
+
+    pub fn with_months(mut self, months: MonthNames) -> SchoolFormat {
+        self.months = months;
+        self
+    }
+
     /// The text with its digits in the school's style. Only digits change.
     pub fn digits(&self, text: &str) -> String {
         localise_digits(text, self.digits)

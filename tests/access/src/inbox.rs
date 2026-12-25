@@ -59,6 +59,7 @@ pub async fn publish(req: &Request<'_>, selection: Selection, flags: Flags) -> N
         req,
         new_id(),
         &Content {
+            title: None,
             body: "إعلان تجريبي من صندوق المدرسة".into(),
             flags,
             selection,

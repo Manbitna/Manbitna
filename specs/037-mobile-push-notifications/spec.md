@@ -6,6 +6,8 @@
 **Amended**: 2026-12-20. New categories for 038, 039 and 040: the mandatory «طلبات الحضور العاجلة» and the optional «ملاحظات المعلّمين» and «الحصص الإضافية» (FR-015–FR-022, new inventory rows). Input: `design/mockups/038-040-review/index.html`, 038 NOTES questions 1, 3, 7, 8 and 12, 040 NOTES questions 9, 12 and 14. The existing plan and tasks predate this amendment and need a `/speckit-converge` pass.
 **Input**: Mobile push delivery, mandatory and optional categories, default-on settings, and complete communication inventory; include suggestions and progress.
 
+**Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) replaces the generic wording of FR-005, FR-017 to FR-020, FR-022 and FR-024 and the email fallback of FR-013: notifications say what happened and can also be emailed. Not built yet.
+
 ## Clarifications
 
 ### Session 2026-12-20

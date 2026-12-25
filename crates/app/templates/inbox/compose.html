@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/choices.html" as choices %}
+{% import "components/item-title.html" as ti %}
 {% block page_head %}<link rel="stylesheet" href="/css/inbox-picker.css"><script src="/js/inbox-draft.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
@@ -56,6 +57,7 @@
       data-pending="{{ tr.t("inbox-pending") }}" data-conflict="{{ tr.t("problem-inbox-revision") }}">
   <input type="hidden" name="command" value="{{ command }}">
   <input type="hidden" name="revision" value="{{ draft.revision }}">
+{{ ti::field("inbox-title", draft.content.title.as_deref().unwrap_or_default(), tr.t("item-title-label"), tr.t("item-title-hint")) }}
   <div class="field">
     <label class="field-label" for="inbox-body">{{ tr.t("inbox-body") }}</label>
     <div class="field-wrap"><textarea class="field-input" id="inbox-body" name="body" dir="auto" rows="6" aria-describedby="inbox-title-hint">{{ draft.content.body }}</textarea></div>

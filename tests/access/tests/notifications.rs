@@ -209,7 +209,7 @@ async fn suggestion_windows_deduplicate_and_decisions_follow_the_author() {
     let first = new_id();
     let req = db.act_as(&mut conn, teacher).await;
     for id in [first, first, new_id()] {
-        suggestions::send(&req, id, "اقتراح خيالي").await.unwrap();
+        suggestions::send(&req, id, "اقتراح خيالي", None).await.unwrap();
     }
     let intent: uuid::Uuid = req
         .tx
@@ -258,6 +258,9 @@ async fn suggestion_windows_deduplicate_and_decisions_follow_the_author() {
         .target
         .unwrap();
     assert_eq!(target.membership_id, ids::MEMBERSHIP_SIDR_DIRECTOR);
+    // 050: the same claim says what happened.
+    let found = db::inbox::facts::for_dispatch(&job, work.dispatches[0], target.membership_id, true).await.unwrap().unwrap();
+    assert_eq!(found.kind, domain::message::Kind::NewSuggestion);
     assert_eq!(target.recipient_id, work.dispatches[0]);
     assert!(
         dispatch::expand(&job, intent)
@@ -556,6 +559,9 @@ async fn group_post_notifies_current_room_members_except_the_sender() {
         .target
         .unwrap();
     assert_eq!(target.membership_id, ids::MEMBERSHIP_SIDR_YUSUF);
+    // 050: the same claim says what happened.
+    let found = db::inbox::facts::for_dispatch(&job, work.dispatches[0], target.membership_id, true).await.unwrap().unwrap();
+    assert_eq!(found.kind, domain::message::Kind::Conversation);
     job.commit().await.unwrap();
     let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_YUSUF).await;
     assert_eq!(
@@ -601,9 +607,8 @@ async fn enquiry_reply_and_assignment_use_the_current_thread_audience() {
         NewThread::OfficeEnquiry {
             child: family::STUDENT_AMINE,
         },
-        "استفسار تجريبي",
-        new_id(),
-    )
+        "استفسار تجريبي", None,
+        new_id())
     .await
     .unwrap();
     let intents = req
@@ -632,6 +637,8 @@ async fn enquiry_reply_and_assignment_use_the_current_thread_audience() {
         .unwrap()
         .membership_id;
     assert_eq!(office, ids::MEMBERSHIP_SIDR_YUSUF);
+    let found = db::inbox::facts::for_dispatch(&job, work.dispatches[0], office, true).await.unwrap().unwrap();
+    assert_eq!(found.kind, domain::message::Kind::Enquiry);
     job.commit().await.unwrap();
 
     let req = db.act_as(&mut conn, office).await;
@@ -665,6 +672,9 @@ async fn enquiry_reply_and_assignment_use_the_current_thread_audience() {
                 .unwrap()
                 .target
                 .unwrap();
+            let found = db::inbox::facts::for_dispatch(&job, dispatch_id, target.membership_id, true).await.unwrap().unwrap();
+            let want = if event == "assignment" { domain::message::Kind::Enquiry } else { domain::message::Kind::ThreadReply };
+            assert_eq!(found.kind, want);
             targets.push((target.membership_id, target.recipient_id));
         }
         assert_eq!(targets.len(), expected.len());

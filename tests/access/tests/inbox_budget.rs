@@ -44,7 +44,7 @@ async fn fanout_is_bounded_for_41_and_500_addressed_staff() {
             &req,
             new_id(),
             &Content {
-                body: "إعلان تجريبي".into(),
+                title: None, body: "إعلان تجريبي".into(),
                 flags: Flags::default(),
                 selection: Selection::SelectedStaff(staff[..size].to_vec()),
             },

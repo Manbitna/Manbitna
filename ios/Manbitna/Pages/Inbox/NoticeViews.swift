@@ -83,6 +83,7 @@ struct NoticeView: View {
     @State private var appeared = false
     @State private var replyChild: String?
     @State private var replyBody = ""
+    @State private var replyTitle = ""
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -138,7 +139,7 @@ struct NoticeView: View {
         let item = detail.item
         let clock = InboxClock(zone: env.timezone, language: l10n.language, digits: digits)
         return MbNoticeData(
-            id: item.id, sender: item.attribution.label, title: item.summary, time: clock.string(item.publishedAt),
+            id: item.id, sender: item.attribution.label, title: item.title ?? item.summary, time: clock.string(item.publishedAt),
             body: detail.body == item.summary ? "" : detail.body, chips: item.classLabels + item.badges(l10n),
             unread: false, important: item.flags.important, pinned: item.pinned == true,
             correctionNote: nil, requiresAck: detail.canAcknowledge,
@@ -158,13 +159,14 @@ struct NoticeView: View {
                     selectedId: chosen, enabled: !model.actions.busy
                 ) { replyChild = $0 }
             }
+            InboxTitleField(text: $replyTitle, enabled: !model.actions.busy)
             MbTextArea(label: l10n.t("inbox-post"), text: $replyBody, maxChars: 4000, enabled: !model.actions.busy)
             InboxButton(
                 l10n.t("inbox-send"),
                 enabled: !model.actions.busy && !replyBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     && (chosen != nil || detail.canReplyToOfficeWithoutChild)
             ) {
-                let input = InboxSchemas.ThreadInput(kind: .noticeReply, noticeId: id, childId: chosen, body: replyBody)
+                let input = InboxSchemas.ThreadInput(title: replyTitle.isEmpty ? nil : replyTitle, kind: .noticeReply, noticeId: id, childId: chosen, body: replyBody)
                 model.actions.write { [env, onThread] key in
                     onThread(try await env.service.startThread(input, key: key).id)
                 }
@@ -383,6 +385,7 @@ private struct CorrectionForm: View {
 
     @State private var text: String
     @State private var reason = ""
+    @State private var subject = ""
     @State private var significant = false
     @State private var freshAcknowledgement = false
     @Environment(\.l10n) private var l10n
@@ -395,11 +398,13 @@ private struct CorrectionForm: View {
         self.actions = actions
         self.correct = correct
         _text = State(initialValue: detail.body)
+        _subject = State(initialValue: detail.item.title ?? "")
     }
 
     var body: some View {
         if detail.canCorrect == true {
             InboxHeading(text: l10n.t("inbox-correct"))
+            InboxTitleField(text: $subject, enabled: !actions.busy)
             MbTextArea(label: l10n.t("inbox-body"), text: $text, maxChars: 4000, enabled: !actions.busy)
             MbCheckbox(label: l10n.t("inbox-significant-correction"), isOn: $significant, enabled: !actions.busy)
             if significant && detail.item.flags.requestAcknowledgement {
@@ -411,7 +416,7 @@ private struct CorrectionForm: View {
                 enabled: !blank(text) && !blank(reason) && !actions.busy
             ) {
                 let input = InboxSchemas.Correction(
-                    sequence: detail.item.sequence, kind: significant ? .significantCorrection : .minorCorrection,
+                    title: subject, sequence: detail.item.sequence, kind: significant ? .significantCorrection : .minorCorrection,
                     body: text, reason: reason, freshAcknowledgement: significant && freshAcknowledgement
                 )
                 actions.write { [correct] key in try await correct(input, key) }

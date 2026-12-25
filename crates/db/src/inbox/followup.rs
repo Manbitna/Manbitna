@@ -176,7 +176,7 @@ pub(crate) fn notice_reach_ctes() -> String {
             ORDER BY n.published_at DESC, n.id DESC LIMIT 1
         ){followup}, notice_reach AS (
             SELECT n.id, i.published_at, n.archived,
-                   (SELECT v.body FROM inbox_notice_revisions v
+                   (SELECT coalesce(v.title, v.body) FROM inbox_notice_revisions v
                      WHERE v.school_id = n.school_id AND v.notice_id = n.id AND v.body IS NOT NULL
                      ORDER BY v.sequence DESC LIMIT 1) AS body,
                    (SELECT count(DISTINCT r.person_id) FROM followup_recipients r WHERE r.addressed_role = 'guardian') AS families,

@@ -68,6 +68,15 @@
         ],
         "createdAt": "2026-12-25T15:27:25.931Z",
         "reason": "agent: warm sand page is the shipped Manbitna palette (DESIGN.md sand-page); mockup canvas matches design/mockups/048"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/mockups/050-email-notifications/index.html"
+        ],
+        "createdAt": "2026-12-25T18:46:44.799Z",
+        "reason": "Claude: warm sand is the shipped brand page colour (DESIGN.md sand-page #F6F2EA), mockup reproduces the product"
       }
     ]
   }

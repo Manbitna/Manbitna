@@ -20,7 +20,7 @@ private class FakeSuggestionsApi : SuggestionsApi {
     var fail: ApiProblem? = null
     var current = suggestion("s1", "فكرة", version = 1)
 
-    override suspend fun send(id: String, text: String): Suggestion {
+    override suspend fun send(id: String, text: String, title: String?): Suggestion {
         sends += id to text
         fail?.let { throw ProblemException(it) }
         return suggestion(id, text)

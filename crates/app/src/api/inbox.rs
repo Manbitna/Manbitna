@@ -167,6 +167,8 @@ struct FlagsInput {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ContentInput {
+    #[serde(default)]
+    title: Option<String>,
     body: String,
     selection: SelectionInput,
     flags: FlagsInput,
@@ -224,6 +226,7 @@ impl ContentInput {
             .map(|d| domain::calendar::parse_date(d).map_err(|_| invalid()))
             .transpose()?;
         Ok(Content {
+            title: domain::inbox::title(self.title.as_deref()).map_err(|()| invalid())?,
             body: self.body,
             selection,
             flags: Flags {
@@ -250,9 +253,9 @@ pub(crate) fn draft_json(d: &Draft) -> Value {
     if matches!(c.selection, Selection::Pupils { .. }) {
         selection["studentIds"] = json!(c.selection.student_ids());
     }
-    json!({ "id": d.id, "revision": d.revision, "content": {
-        "body": c.body, "selection": selection, "flags": flags_json(&c.flags)
-    } })
+    let mut content = json!({ "body": c.body, "selection": selection, "flags": flags_json(&c.flags) });
+    titled(&mut content, c.title.as_deref());
+    json!({ "id": d.id, "revision": d.revision, "content": content })
 }
 
 fn preview_json(name: &str, p: &inbox::Preview) -> Value {
@@ -270,13 +273,22 @@ fn preview_json(name: &str, p: &inbox::Preview) -> Value {
     out
 }
 
+/// Present only when there is one, so clients generated before 050 keep decoding the rest.
+fn titled(value: &mut Value, title: Option<&str>) {
+    if let Some(title) = title {
+        value["title"] = json!(title);
+    }
+}
+
 fn notice_json(n: &Notice, tr: i18n::Translator) -> Value {
-    json!({ "id": n.reference.id, "sequence": n.reference.sequence,
+    let mut out = json!({ "id": n.reference.id, "sequence": n.reference.sequence,
         "publishedAt": n.published_at.to_rfc3339(), "summary": n.body.chars().take(160).collect::<String>(),
         "attribution": { "kind": n.attribution_kind, "label": attribution(n, tr) },
         "flags": flags_json(&n.flags), "classLabels": n.class_labels, "state": n.state,
         "archived": n.archived, "pinned": n.pinned, "correctedAt": n.corrected_at.map(|t| t.to_rfc3339()), "lastRemindedAt": n.last_reminded_at.map(|t| t.to_rfc3339())
-    })
+    });
+    titled(&mut out, n.title.as_deref());
+    out
 }
 
 fn id(params: &HashMap<String, String>, name: &str, auth: &Auth) -> Result<Uuid, Problem> {
@@ -744,6 +756,8 @@ async fn acknowledge(
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ThreadInput {
+    #[serde(default)]
+    title: Option<String>,
     kind: String,
     notice_id: Option<Uuid>,
     child_id: Option<Uuid>,
@@ -758,8 +772,10 @@ struct MessageInput {
 }
 
 fn thread_json(t: &inbox::ThreadSummary) -> Value {
-    json!({ "id": t.id, "label": t.label, "state": if t.unassigned { "unassigned" } else if t.resolved { "resolved" } else { "open" },
-        "updatedAt": t.updated_at.to_rfc3339(), "canReply": t.can_reply, "canAssign": t.can_assign, "canResolve": t.can_resolve })
+    let mut out = json!({ "id": t.id, "label": t.label, "state": if t.unassigned { "unassigned" } else if t.resolved { "resolved" } else { "open" },
+        "updatedAt": t.updated_at.to_rfc3339(), "canReply": t.can_reply, "canAssign": t.can_assign, "canResolve": t.can_resolve });
+    titled(&mut out, t.title.as_deref());
+    out
 }
 
 async fn threads(
@@ -860,7 +876,7 @@ async fn start_thread(
         inbox::NewThread::NoticeReply { notice, .. } => Some(*notice),
         _ => None,
     };
-    let id = inbox::start_thread(&req, target, &input.body, command(&headers, &auth)?)
+    let id = inbox::start_thread(&req, target, &input.body, input.title.as_deref(), command(&headers, &auth)?)
         .await
         .map_err(|e| problem(&auth, e))?;
     // 040 behaviour notes: a family's private reply alerts the note's author (040 FR-035).
@@ -1029,6 +1045,9 @@ async fn print_recipients(auth: Auth, Extension(db): Extension<Db>, Extension(se
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CorrectionInput {
+    /// Absent keeps the title, blank removes it.
+    #[serde(default)]
+    title: Option<String>,
     sequence: i32,
     kind: String,
     body: String,
@@ -1067,6 +1086,7 @@ async fn correct(
         command(&headers, &auth)?,
         &n.reason,
         inbox::Change::Correct {
+            title: n.title.as_deref(),
             body: &n.body,
             significant,
             fresh_acknowledgement: n.fresh_acknowledgement,

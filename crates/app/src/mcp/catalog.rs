@@ -1100,7 +1100,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/inbox/notices/{noticeId}/corrections",
         ["noticeId"],
         true,
-        "Publish a linked correction to a sent notice (never rewrites the original)."
+        "Publish a linked correction to a sent notice (never rewrites the original). A title replaces the current one, blank removes it, omitted keeps it."
     ),
     write_tool!(
         "inbox_notice_archive",
@@ -1131,7 +1131,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/inbox/drafts",
         [],
         false,
-        "Create a new notice draft (subject, body, audience, acknowledgement/reply flags)."
+        "Create a new notice draft (optional title of up to 120 characters, shown on lock screens and in email; body, audience, acknowledgement/reply flags)."
     ),
     read_tool!(
         "inbox_draft_get",
@@ -1146,7 +1146,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/inbox/drafts/{draftId}",
         ["draftId"],
         false,
-        "Update a saved notice draft."
+        "Update a saved notice draft, including its optional title."
     ),
     write_tool!(
         "inbox_draft_preview",

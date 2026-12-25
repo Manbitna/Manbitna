@@ -31,7 +31,7 @@ async fn student_questions_require_an_enabled_age_band_and_the_callers_own_recor
     };
     let body = "أين تقام الحصة؟";
     assert!(matches!(
-        inbox::start_thread(&req, target(), body, new_id()).await,
+        inbox::start_thread(&req, target(), body, None, new_id()).await,
         Err(Refusal::Forbidden)
     ));
     req.commit().await.unwrap();
@@ -58,10 +58,10 @@ async fn student_questions_require_an_enabled_age_band_and_the_callers_own_recor
         child: family::STUDENT_AMINE,
     };
     assert!(matches!(
-        inbox::start_thread(&req, other, body, new_id()).await,
+        inbox::start_thread(&req, other, body, None, new_id()).await,
         Err(Refusal::Forbidden)
     ));
-    let thread = inbox::start_thread(&req, target(), body, new_id())
+    let thread = inbox::start_thread(&req, target(), body, None, new_id())
         .await
         .unwrap();
     assert!(
@@ -165,9 +165,8 @@ async fn student_notices_stay_in_the_addressed_group_and_exact_student_role() {
                 child: family::STUDENT_LEILA,
                 guardian: family::GUARDIAN_FATIMA,
             },
-            "إلى طالب آخر",
-            new_id()
-        )
+            "إلى طالب آخر", None,
+            new_id())
         .await,
         Err(Refusal::Forbidden)
     ));

@@ -138,7 +138,8 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<I
             let date = fmt.date(s.sent_on);
             let state = tr.t(state_key(s.state));
             let unseen = !director && s.unseen;
-            let mut cells = vec![Cell::plain(s.body.clone()), Cell::chip(if unseen { "late" } else { "neutral" }, if unseen { tr.t("suggestions-unseen") } else { state.clone() }), Cell::plain(date.clone())];
+            let summary = s.title.clone().unwrap_or_else(|| s.body.clone());
+            let mut cells = vec![Cell::plain(summary.clone()), Cell::chip(if unseen { "late" } else { "neutral" }, if unseen { tr.t("suggestions-unseen") } else { state.clone() }), Cell::plain(date.clone())];
             if director {
                 cells.insert(1, Cell::plain(sender.clone()));
             }
@@ -147,11 +148,11 @@ pub(crate) async fn load(req: &Request<'_>, tr: Translator) -> db::Result<(Vec<I
                 id: s.id,
                 views: vec!["all", if answered { "answered" } else { "open" }],
                 filters: Vec::new(),
-                search: format!("{} {sender}", s.body),
+                search: format!("{} {} {sender}", s.title.as_deref().unwrap_or_default(), s.body),
                 sort: Vec::new(),
                 amount: 0,
                 row: Row {
-                    name: s.body.clone(),
+                    name: summary,
                     href: href.clone(),
                     cells,
                     second: [date, sender].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · "),
@@ -200,6 +201,7 @@ struct BoxPage {
     prompt: String,
     sender: String,
     send_id: Uuid,
+    typed_title: String,
     body: String,
     error: String,
     digits_style: &'static str,
@@ -213,6 +215,7 @@ struct BoxPage {
 struct Shown {
     /// The id the form carries: kept across a refused send, so a retry is the same suggestion.
     send_id: Option<Uuid>,
+    title: String,
     body: String,
     error: Option<&'static str>,
     participation_error: Option<&'static str>,
@@ -262,6 +265,7 @@ async fn page(
         count: format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{} / {}", shown.body.chars().count(), rules::MAX_TEXT))),
         send_id: shown.send_id.unwrap_or_else(|| uuid_v7((cfg.now_ms)())),
         body: shown.body,
+        typed_title: shown.title,
         error: shown.error.map(|k| tr.t(k)).unwrap_or_default(),
         digits_style: digits_style(tr),
         list,
@@ -293,14 +297,16 @@ async fn send(
     let form = Form::parse(&body);
     let id: Uuid = form.text("id").parse().map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
     let typed = form.get("body").unwrap_or_default().replace("\r\n", "\n");
+    let typed_title = form.get("title").unwrap_or_default().to_owned();
+    let title = domain::inbox::title(Some(&typed_title)).map_err(|()| auth.problem(ProblemCode::ValidationFailed))?;
     let Some(text) = rules::text(&typed) else {
-        let shown = Shown { send_id: Some(id), body: typed, error: Some("suggestions-error-text"), ..Shown::default() };
+        let shown = Shown { send_id: Some(id), title: typed_title, body: typed, error: Some("suggestions-error-text"), ..Shown::default() };
         let response = page(&req, &auth, &cfg, &auth.filters, shown, StatusCode::UNPROCESSABLE_ENTITY).await?;
         req.commit().await.map_err(|e| auth.internal(e))?;
         return Ok(response);
     };
     let to = format!("{}?sent=1", base(&req));
-    suggestions::send(&req, id, &text).await.map_err(|r| refused(&auth, r))?;
+    suggestions::send(&req, id, &text, title.as_deref()).await.map_err(|r| refused(&auth, r))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))
 }
@@ -374,6 +380,7 @@ struct DetailPage {
     problem: Option<String>,
     meta: String,
     state: String,
+    subject: Option<String>,
     text: String,
     digits_style: &'static str,
     events: Vec<EventRow>,
@@ -433,6 +440,7 @@ async fn record(req: &Request<'_>, auth: &Auth, s: Suggestion, typed: Typed, sta
         problem: typed.stale.then(|| tr.t("suggestions-stale")),
         meta: if director { format!("{} · {date}", author(tr, &s)) } else { date },
         state: tr.t(state_key(s.state)),
+        subject: s.title,
         text: s.body,
         digits_style: digits_style(tr),
         events,

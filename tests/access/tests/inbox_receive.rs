@@ -54,9 +54,8 @@ async fn child_filters_and_concurrent_receipts_use_the_current_verified_relation
             child: family::STUDENT_AMINE,
             guardian: family::GUARDIAN_FATIMA,
         },
-        "موعد تجريبي",
-        new_id(),
-    )
+        "موعد تجريبي", None,
+        new_id())
     .await
     .unwrap();
     teacher.commit().await.unwrap();

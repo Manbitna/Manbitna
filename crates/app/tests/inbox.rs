@@ -527,6 +527,66 @@ async fn going_to_a_notice_opens_it_and_acknowledging_is_one_act_that_also_recor
     assert_eq!(all_receipts(&db, notice.id).await, 4);
 }
 
+/// 050 FR-019 to FR-021: a title is optional, travels with the notice and its thread, and a
+/// correction keeps it unless it says otherwise.
+#[tokio::test]
+async fn a_notice_and_a_private_thread_can_carry_a_title() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    db.owner.execute(
+        "UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'id_card'
+         WHERE school_id = $2 AND guardian_id = $3",
+        &[&ids::MEMBERSHIP_SIDR_DIRECTOR, &ids::SIDR, &family::GUARDIAN_FATIMA],
+    ).await.unwrap();
+    let db = Arc::new(db);
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let teacher = session(&db, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let guardian = session(&db, family::MEMBERSHIP_SIDR_FATIMA).await;
+    let teacher_inbox = format!("/api/v1/m/{}/inbox", ids::MEMBERSHIP_SIDR_AMINA_TEACHER);
+    let guardian_inbox = format!("/api/v1/m/{}/inbox", family::MEMBERSHIP_SIDR_FATIMA);
+    let (status, draft) = api(&router, "POST", &format!("{teacher_inbox}/drafts"), &teacher, json!({
+        "title": " اجتماع أولياء الأمور ", "body": "يوم الخميس",
+        "selection": {"mode": "groups", "groupIds": [group::SIDR_FIRST_A], "groupRecipients": "guardians"},
+        "flags": {"important": false, "requestAcknowledgement": false, "pinUntil": null}
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{draft}");
+    assert_eq!(draft["content"]["title"], "اجتماع أولياء الأمور");
+    let path = format!("{teacher_inbox}/drafts/{}", draft["id"].as_str().unwrap());
+    let (_, preview) = api(&router, "POST", &format!("{path}/preview"), &teacher, Value::Null).await;
+    let (status, sent) = api(&router, "POST", &format!("{path}/publish"), &teacher, json!({
+        "draftRevision": preview["draftRevision"], "audienceDigest": preview["audienceDigest"]
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{sent}");
+    let notice = sent["id"].as_str().unwrap();
+    let detail = format!("{guardian_inbox}/notices/{notice}");
+    let (_, item) = api(&router, "GET", &detail, &guardian, Value::Null).await;
+    assert_eq!(item["item"]["title"], "اجتماع أولياء الأمور", "{item}");
+
+    let corrections = format!("{teacher_inbox}/notices/{notice}/corrections");
+    for (sequence, title, expected) in [(1, None, json!("اجتماع أولياء الأمور")), (2, Some(""), Value::Null)] {
+        let mut body = json!({"sequence": sequence, "kind": "minor_correction", "body": "يوم الأحد",
+            "reason": "تاريخ", "freshAcknowledgement": false});
+        if let Some(title) = title {
+            body["title"] = json!(title);
+        }
+        let (status, done) = api(&router, "POST", &corrections, &teacher, body).await;
+        assert_eq!(status, StatusCode::CREATED, "{done}");
+        let (_, item) = api(&router, "GET", &detail, &guardian, Value::Null).await;
+        assert_eq!(item["item"]["title"], expected, "{item}");
+    }
+
+    let (_, item) = api(&router, "GET", &detail, &guardian, Value::Null).await;
+    let (status, thread) = api(&router, "POST", &format!("{guardian_inbox}/threads"), &guardian, json!({
+        "kind": "notice_reply", "noticeId": notice, "childId": item["replyChildren"][0]["id"],
+        "title": "موعد الاجتماع", "body": "متى يبدأ؟"
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{thread}");
+    let path = format!("{guardian_inbox}/threads/{}", thread["id"].as_str().unwrap());
+    let (_, thread) = api(&router, "GET", &path, &guardian, Value::Null).await;
+    assert_eq!(thread["thread"]["title"], "موعد الاجتماع", "{thread}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn teacher_can_preview_and_publish_from_a_plain_html_form() {
     let Some(db) = TestDb::start().await else {

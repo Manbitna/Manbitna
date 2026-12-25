@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
+{% import "components/item-title.html" as ti %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 <article class="stack form-body" data-testid="inbox-notice">
@@ -12,6 +13,7 @@
   {% if !notice.class_labels.is_empty() %}
   <ul class="cluster">{% for label in notice.class_labels %}<li><bdi>{{ label }}</bdi></li>{% endfor %}</ul>
   {% endif %}
+  {% if let Some(subject) = notice.title %}<h2 class="t-heading" dir="auto">{{ subject }}</h2>{% endif %}
   <div dir="auto" class="inbox-message-body">{{ notice.body }}</div>
   {% if notice.is_recipient && !notice.archived %}
     {% if notice.state == "acknowledged" %}
@@ -52,6 +54,7 @@
         <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
         </div></div>
       {% endif %}
+      {{ ti::field("notice-reply-title", "", tr.t("item-title-label"), tr.t("item-title-hint")) }}
       <div class="field">
         <label class="field-label" for="notice-reply">{{ tr.t("inbox-private-reply") }}</label>
         <div class="field-wrap"><textarea class="field-input" name="body" id="notice-reply" dir="auto" rows="4" required></textarea></div>

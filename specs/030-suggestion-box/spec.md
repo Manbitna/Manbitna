@@ -6,6 +6,8 @@
 
 [Try the Arabic prototype](../../design/mockups/030-suggestion-box/index.html) locally. Send an idea, switch to the director, answer it and return to the teacher. Refresh resets the fictional school. The role switch simulates separate accounts.
 
+**Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) adds an optional title to suggestions. Not built yet.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Suggest an improvement between lessons (Priority P1)

@@ -142,6 +142,7 @@ fn every_suite_file_is_declared_in_this_target() {
     }
 }
 
+mod notification_content;
 mod notifications;
 
 // Foundation 038–040 (2026-12-20)

@@ -431,14 +431,27 @@ async fn deliver(
         "/inbox/open/{}",
         locator(target.membership_id, target.recipient_id)
     );
-    let prompt = tr.t_args(
-        if target.feature {
-            "notification-school-alert"
-        } else {
-            domain::notifications::prompt_key(target.event.as_deref())
-        },
-        &i18n::Args::new().str("school", target.school.clone()),
-    );
+    // 050 FR-019: the line that says what happened, else the general one.
+    let found = if staff {
+        db::inbox::facts::for_staff_alert(&job, id, target.membership_id).await?
+    } else {
+        db::inbox::facts::for_dispatch(&job, id, target.membership_id, target.feature).await?
+    };
+    let line = found.and_then(|found| {
+        let fmt = crate::render::SchoolFormat::of(tr, &found.month_names, &found.calendar_display, &found.timezone);
+        let today = chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(i64::MAX)).unwrap_or_default();
+        super::message::render(found.kind, &found.facts, tr, &fmt, fmt.local_date(today)).map(|message| message.line)
+    });
+    let prompt = line.unwrap_or_else(|| {
+        tr.t_args(
+            if target.feature {
+                "notification-school-alert"
+            } else {
+                domain::notifications::prompt_key(target.event.as_deref())
+            },
+            &i18n::Args::new().str("school", target.school.clone()),
+        )
+    });
     let email = if target.kind.is_none() {
         #[cfg(not(feature = "demo"))]
         {

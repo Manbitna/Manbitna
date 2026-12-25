@@ -44,6 +44,8 @@ struct NoticeDraftContent: Codable, Equatable, Sendable {
     var body: String
     var selection: NoticeDraftSelection
     var flags: NoticeDraftFlags
+    /// 050 FR-019: optional.
+    var title: String? = nil
 }
 
 /// The one durable draft (data-model.md `NoticeDraft`, research R14): `content`, the server draft id

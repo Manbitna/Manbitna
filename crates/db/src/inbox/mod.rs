@@ -6,6 +6,7 @@ mod audience;
 mod child_items;
 pub(crate) mod commands;
 pub mod dispatch;
+pub mod facts;
 // Foundation 038–040 (2026-12-20): staff alerts
 pub mod staff_dispatch;
 mod followup;

@@ -175,8 +175,8 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
     ).await?;
     tx.execute(
         "INSERT INTO inbox_notice_revisions (id, school_id, notice_id, sequence, kind, body,
-            important, request_acknowledgement, ack_epoch, actor_id, recorded_at)
-         VALUES ($1, $2, $3, 1, 'published', $4, false, true, 1, $5, $6::text::timestamptz)",
+            important, request_acknowledgement, ack_epoch, actor_id, recorded_at, title)
+         VALUES ($1, $2, $3, 1, 'published', $4, false, true, 1, $5, $6::text::timestamptz, 'بدء حصص الأربعاء')",
         &[
             &ids.revision,
             &SCHOOL,
@@ -255,8 +255,8 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
 
     tx.execute(
         "INSERT INTO inbox_threads (id, school_id, notice_id, participant_person_id, participant_role,
-            child_id, guardian_link_id, created_at)
-         VALUES ($1, $2, $3, $4, 'guardian', $5, $6, $7::text::timestamptz)",
+            child_id, guardian_link_id, created_at, title)
+         VALUES ($1, $2, $3, $4, 'guardian', $5, $6, $7::text::timestamptz, 'وقت دخول الأربعاء')",
         &[&ids.thread, &SCHOOL, &ids.notice, person, &link.student, &link.id, &when],
     ).await?;
     tx.execute(

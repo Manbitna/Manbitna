@@ -3454,6 +3454,8 @@ groups-review-transfer-effect = تنتهي عضويته في { $from } وتبد�
 groups-review-end-effect = تنتهي عضوية الطالب في { $group } في التاريخ { $date }. يبقى سجله السابق محفوظًا.
 
 # compose title (US4) (feature 027)
+item-title-label = العنوان (اختياري)
+item-title-hint = يظهر العنوان على شاشة القفل وفي البريد. لا تكتبوا فيه معلومات خاصة.
 inbox-title-hint = السطر الأول من النص هو عنوان الإعلان في المراجعة.
 
 # Receipts (006, receipts milestone). Arabic is the source; the layout is the one approved on 2026-12-15.
@@ -5404,3 +5406,187 @@ activities-edit-published-help = تغيير اليوم أو التوقيت يط�
 activities-notice-changed = حُفظت التغييرات.
 activities-notice-reasked = حُفظت التغييرات وأُعيدت الدعوة. عدد الطلاب: { $count }.
 activities-notice-cancelled = أُلغي النشاط.
+
+## 050: notification lines (specs/050-email-notifications/contracts/content.md)
+notify-urgent-request = طلب عاجل: نرجو حضوركم للمدرسة من أجل { $child }
+notify-urgent-request-reminded = تذكير عاجل: ما زلنا ننتظر حضوركم من أجل { $child }
+notify-urgent-cancelled = أُلغي طلب الحضور الخاص ب{ $child }، لا حاجة للمجيء
+notify-urgent-notice = إعلان ضروري: { $name }. يُرجى تأكيد الاطلاع
+notify-urgent-notice-corrected = تصحيح إعلان ضروري: { $name }. يُرجى تأكيد الاطلاع من جديد
+notify-urgent-notice-reminded = تذكير: لم تؤكّدوا بعد الاطلاع على «{ $name }»
+notify-urgent-notice-untitled = إعلان ضروري من الإدارة. يُرجى تأكيد الاطلاع
+notify-urgent-notice-corrected-untitled = تصحيح إعلان ضروري من الإدارة. يُرجى تأكيد الاطلاع من جديد
+notify-urgent-notice-reminded-untitled = تذكير: لم تؤكّدوا بعد الاطلاع على إعلان ضروري من الإدارة
+notify-activity-change-changed = تغيّر موعد «{ $name }» إلى { $date }
+notify-activity-change-cancelled = أُلغي نشاط «{ $name }» المقرّر { $date }
+notify-notice = إعلان جديد: { $name }
+notify-notice-corrected = تصحيح إعلان: { $name }
+notify-notice-reminded = تذكير بإعلان: { $name }
+notify-notice-untitled = إعلان جديد من الإدارة
+notify-notice-corrected-untitled = تصحيح إعلان من الإدارة
+notify-notice-reminded-untitled = تذكير بإعلان من الإدارة
+notify-request = المدرسة تطلب حضوركم هذا الأسبوع بخصوص { $child }
+notify-request-reminded = تذكير: المدرسة تطلب حضوركم بخصوص { $child } قبل { $date }
+notify-extra-family = حصة إضافية ل{ $child }: { $date } على { $time }
+notify-extra-family-changed = تغيّر موعد الحصة الإضافية ل{ $child }: { $date } على { $time }
+notify-extra-family-cancelled = أُلغيت الحصة الإضافية ل{ $child } يوم { $date }
+notify-session-family-cancelled = أُلغيت حصة { $child } { $date } على { $time }
+notify-session-family-restored = عادت حصة { $child } { $date } على { $time } إلى موعدها
+notify-invitation = دعوة ل{ $child }: «{ $name }» { $date }
+notify-invitation-reminded = تذكير: بانتظار ردّكم على دعوة «{ $name }»
+notify-supervisor = طُلب منكم المرافقة في «{ $name }»
+notify-supervisor-changed = تغيّر موعد «{ $name }» الذي ترافقون فيه إلى { $date }
+notify-supervisor-cancelled = أُلغي نشاط «{ $name }» الذي كنتم سترافقون فيه
+notify-attendance = سُجّل تأخّر { $child } عن حصة اليوم
+notify-attendance-absent = سُجّل غياب { $child } عن حصة اليوم
+notify-arrival =
+    { $gender ->
+        [female] وصلت { $child } إلى المدرسة على { $time }
+       *[male] وصل { $child } إلى المدرسة على { $time }
+    }
+notify-progress = تحديث جديد في متابعة { $child }: حفظ ومراجعة
+notify-note = ملاحظة جديدة من { $teacher } حول { $child }
+notify-note-corrected = تصحيح ملاحظة { $teacher } حول { $child }. يُرجى تأكيد الاطلاع
+notify-note-reminded = تذكير: لم تؤكّدوا بعد الاطلاع على ملاحظة حول { $child }
+notify-note-answer =
+    { $gender ->
+        [female] ردّت { $teacher } على رسالتكم حول { $child }
+       *[male] ردّ { $teacher } على رسالتكم حول { $child }
+    }
+notify-thread-office = ردّ جديد من الإدارة على «{ $name }»
+notify-thread-guardian = ردّ جديد من وليّ أمر على «{ $name }»
+notify-thread-office-untitled = ردّ جديد من الإدارة في الرسائل الخاصة
+notify-thread-guardian-untitled = ردّ جديد من وليّ أمر في الرسائل الخاصة
+notify-conversation = رسالة جديدة في محادثة «{ $name }»
+notify-decision-adopted = صدر قرار بخصوص اقتراحكم: اعتُمد
+notify-decision-deferred = صدر قرار بخصوص اقتراحكم: أُجّل
+notify-cover = تعويض: حصة { $name } { $date } { $time }
+notify-cover-changed = تغيّر التعويض: حصة { $name } { $date } { $time }
+notify-cover-cancelled = أُلغي التعويض: حصة { $name } { $date } { $time }
+notify-absence = تم تأكيد غيابكم يوم { $date }
+notify-absence-withdrawn = سُحب غيابكم المسجّل يوم { $date }
+notify-office-session-cancelled = ألغت الإدارة حصتكم مع { $name } { $date } { $time }
+notify-office-session-restored = أعادت الإدارة حصتكم مع { $name } { $date } { $time }
+notify-register = تذكير: سجل حضور { $name } لم يُملأ بعد
+notify-extra-teacher = أضافت الإدارة حصة إضافية لكم: { $date } { $time }
+notify-extra-teacher-changed = غيّرت الإدارة حصتكم الإضافية: { $date } { $time }
+notify-extra-teacher-cancelled = ألغت الإدارة حصتكم الإضافية يوم { $date }
+notify-note-reply = ردّ وليّ أمر { $child } على ملاحظتكم
+notify-note-reply-direction = ردّت الإدارة على ملاحظتكم حول { $child }
+notify-urgent-staff-notice = إعلان ضروري للطاقم: { $name }
+notify-urgent-staff-notice-untitled = إعلان ضروري للطاقم من الإدارة
+notify-staff-notice = إعلان جديد للطاقم: { $name }
+notify-staff-notice-untitled = إعلان جديد للطاقم من الإدارة
+notify-absence-reported =
+    غياب { $teacher } يوم { $date }: { $count ->
+        [zero] لا حصص تحتاج تعويضًا
+        [one] حصة واحدة تحتاج تعويضًا
+        [two] حصتان تحتاجان تعويضًا
+        [few] { $count } حصص تحتاج تعويضًا
+        [many] { $count } حصة تحتاج تعويضًا
+       *[other] { $count } حصة تحتاج تعويضًا
+    }
+notify-teacher-cancel =
+    { $gender ->
+        [female] ألغت { $teacher } حصة { $name } { $date } { $time }
+       *[male] ألغى { $teacher } حصة { $name } { $date } { $time }
+    }
+notify-escalation = لا ردّ على طلب الحضور العاجل الخاص ب{ $child }: يلزم الاتصال
+notify-escalation-call = وليّ أمر { $child } يطلب الاتصال به بخصوص طلب الحضور العاجل
+notify-extra-direction =
+    { $gender ->
+        [female] أضافت { $teacher } حصة إضافية: { $date } { $time }
+       *[male] أضاف { $teacher } حصة إضافية: { $date } { $time }
+    }
+notify-extra-direction-changed =
+    { $gender ->
+        [female] غيّرت { $teacher } الحصة الإضافية: { $date } { $time }
+       *[male] غيّر { $teacher } الحصة الإضافية: { $date } { $time }
+    }
+notify-extra-direction-cancelled =
+    { $gender ->
+        [female] ألغت { $teacher } الحصة الإضافية يوم { $date }
+       *[male] ألغى { $teacher } الحصة الإضافية يوم { $date }
+    }
+notify-note-direction =
+    { $gender ->
+        [female] أرسلت { $teacher } ملاحظة إلى الإدارة حول { $child }
+       *[male] أرسل { $teacher } ملاحظة إلى الإدارة حول { $child }
+    }
+notify-note-direction-family = ردّ وليّ أمر على ملاحظة حول { $child }
+notify-new-suggestion =
+    { $count ->
+        [zero] لا اقتراحات جديدة بانتظار المراجعة
+        [one] اقتراح جديد بانتظار المراجعة
+        [two] اقتراحان جديدان بانتظار المراجعة
+        [few] { $count } اقتراحات جديدة بانتظار المراجعة
+        [many] { $count } اقتراحًا جديدًا بانتظار المراجعة
+       *[other] { $count } اقتراح جديد بانتظار المراجعة
+    }
+notify-enquiry = استفسار جديد من وليّ أمر: «{ $name }»
+notify-enquiry-assigned = أُسند إليكم استفسار: «{ $name }»
+notify-enquiry-untitled = استفسار جديد من وليّ أمر بانتظار الإسناد
+notify-enquiry-assigned-untitled = أُسند إليكم استفسار من وليّ أمر
+notify-teacher =
+    { $gender ->
+        [female] الأستاذة { $name }
+       *[male] الأستاذ { $name }
+    }
+notify-today = اليوم
+notify-tomorrow = غدًا
+notify-comma = ،{" "}
+notify-before = قبل { $date }
+notify-sent-at = أُرسل { $time }
+notify-session-at = حصة { $time }
+notify-sessions =
+    { $count ->
+        [zero] لا حصص
+        [one] حصة واحدة
+        [two] حصتان
+        [few] { $count } حصص
+        [many] { $count } حصة
+       *[other] { $count } حصة
+    }
+notify-office = الإدارة
+notify-guardian = وليّ الأمر
+notify-a-guardian = وليّ أمر
+notify-please-acknowledge = يُرجى تأكيد الاطلاع
+notify-status-late =
+    { $gender ->
+        [female] متأخّرة
+       *[male] متأخّر
+    }
+notify-status-absent =
+    { $gender ->
+        [female] غائبة
+       *[male] غائب
+    }
+notify-status-confirmed = مؤكَّد
+notify-status-withdrawn = مسحوب
+notify-label-child = التلميذ
+notify-label-time = الوقت
+notify-label-place = المكان
+notify-label-title = العنوان
+notify-label-from = من
+notify-label-activity = النشاط
+notify-label-was = كان
+notify-label-now = صار
+notify-label-group = الفوج
+notify-label-date = التاريخ
+notify-label-room = القاعة
+notify-label-status = الحالة
+notify-label-news = الجديد
+notify-label-teacher = الأستاذ(ة)
+notify-label-required = المطلوب
+notify-label-conversation = المحادثة
+notify-label-decision = القرار
+notify-label-substitute =
+    { $gender ->
+        [female] المعوِّضة
+       *[male] المعوِّض
+    }
+notify-label-absent = الغائب
+notify-label-sessions = الحصص
+notify-label-count = العدد
+notify-decision-adopted-word = اعتُمد
+notify-decision-deferred-word = أُجّل

@@ -19,6 +19,7 @@ pub const PARTICIPATION_CHANGED: &str = "suggestion.participation_changed";
 #[derive(Clone, Debug)]
 pub struct Suggestion {
     pub id: Uuid,
+    pub title: Option<String>,
     pub body: String,
     pub sent_at: DateTime<Utc>,
     /// The day of `sent_at` in the school's timezone.
@@ -64,7 +65,7 @@ impl From<tokio_postgres::Error> for Refusal {
 }
 
 const SELECT: &str = "SELECT s.id, s.body, s.sent_at, (s.sent_at AT TIME ZONE c.timezone)::date, s.state, s.version, \
-    coalesce(s.decided_version > s.seen_version, false), s.author_role::text, coalesce(p.name_ar, p.name_latin, '') \
+    coalesce(s.decided_version > s.seen_version, false), s.author_role::text, coalesce(p.name_ar, p.name_latin, ''), s.title \
     FROM suggestions s JOIN persons p ON p.school_id = s.school_id AND p.id = s.author_person_id \
     JOIN schools c ON c.id = s.school_id";
 
@@ -86,6 +87,7 @@ fn from_row(r: &tokio_postgres::Row) -> Result<Suggestion> {
         unseen: r.try_get(6)?,
         author_role: r.try_get(7)?,
         author_name: r.try_get(8)?,
+        title: r.try_get(9)?,
     })
 }
 
@@ -171,21 +173,23 @@ pub async fn events(tx: &impl GenericClient, ids: &[Uuid]) -> Result<Vec<(Uuid, 
 
 /// Records a suggestion under the form's id. Sending the same id again returns the first receipt;
 /// eligibility is checked every time (FR-003).
-pub async fn send(req: &Request<'_>, id: Uuid, body: &str) -> std::result::Result<Suggestion, Refusal> {
+/// `title` is already in its stored form ([`domain::inbox::title`]).
+pub async fn send(req: &Request<'_>, id: Uuid, body: &str, title: Option<&str>) -> std::result::Result<Suggestion, Refusal> {
     if !access(&req.tx, &req.actor).await?.can_send {
         return Err(Refusal::NotAllowed);
     }
     let a = &req.actor;
     let inserted = req.tx
         .execute_typed(
-            "INSERT INTO suggestions (id, school_id, author_person_id, author_role, body) \
-             VALUES ($1, $2, $3, $4::role, $5) ON CONFLICT (id) DO NOTHING",
+            "INSERT INTO suggestions (id, school_id, author_person_id, author_role, body, title) \
+             VALUES ($1, $2, $3, $4::role, $5, $6) ON CONFLICT (id) DO NOTHING",
             &[
                 (&id, Type::UUID),
                 (&a.school_id, Type::UUID),
                 (&a.person_id, Type::UUID),
                 (&a.role.as_str(), Type::TEXT),
                 (&body, Type::TEXT),
+                (&title, Type::TEXT),
             ],
         )
         .await?;

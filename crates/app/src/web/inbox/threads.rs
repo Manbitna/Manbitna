@@ -90,6 +90,10 @@ async fn thread_list(req: &Request<'_>, tr: Translator, state: &ListState, now_m
         .iter()
         .map(|t| {
             let name = if handover { tr.t("inbox-office-enquiry") } else { t.label.clone() };
+            let name = match &t.title {
+                Some(title) => format!("{name} · {title}"),
+                None => name,
+            };
             let when = fmt.datetime(t.updated_at);
             let status = tr.t(if t.resolved { "inbox-thread-resolved" } else { "inbox-thread-open" });
             let href = format!("{action}/{}", t.id);
@@ -247,6 +251,7 @@ async fn start(
         &req,
         target,
         form.get("body").unwrap_or_default(),
+        form.get("title"),
         command(&form, &auth)?,
     )
     .await
@@ -285,6 +290,7 @@ struct ThreadPage {
     review_cursor: Option<Uuid>,
     requested_review: bool,
     label: Option<String>,
+    subject: Option<String>,
     entries: Vec<Entry>,
     staff: Vec<Choice>,
     can_reply: bool,
@@ -309,6 +315,7 @@ async fn page(
     let mut entries = vec![];
     let mut staff = vec![];
     let mut label = None;
+    let mut subject = None;
     let mut can_reply = false;
     let mut can_resolve = false;
     let mut next = None;
@@ -318,6 +325,7 @@ async fn page(
         can_reply = detail.thread.can_reply;
         can_resolve = detail.thread.can_resolve;
         label = Some(detail.thread.label);
+        subject = detail.thread.title;
         if detail.thread.can_assign
             && let AudienceOptions::Staff(rows) = inbox::options(req, true, None, i64::MAX)
                 .await
@@ -367,6 +375,7 @@ async fn page(
         review_cursor,
         requested_review,
         label,
+        subject,
         entries,
         staff,
         can_reply,
