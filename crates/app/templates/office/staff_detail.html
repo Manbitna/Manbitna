@@ -1,6 +1,6 @@
 {% extends "layouts/app.html" %}
 {# One staff record (feature 003 US2 T044; web-routes.md "Staff"; FR-004, FR-005, FR-007): the facts
-   (#30) beside the photo, the edit dialog (change and phone forms, start date only while it is ahead), the end dialog (#35, with the last day and a required reason), the
+   as labelled cells of one card beside the photo (048 FR-014), the edit dialog (change and phone forms, start date only while it is ahead), the end dialog (#35, with the last day and a required reason), the
    assignments, the weekly availability (#4 time fields, #8; static/js/availability.js draws the week over them, 048) and
    the phone number.
    The phone number block, `data-testid="staff-phone"`, is emitted ONLY for someone who may see numbers
@@ -17,7 +17,7 @@
 {% import "components/insurance.html" as insure %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% if manage %}<script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), job_title) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = invite_recovery %}
   {% if invite_recovery_href.is_empty() %}{{ fb::banner("warning", text) }}
@@ -25,18 +25,17 @@
 {% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
-<section class="staff-head" aria-labelledby="facts-h" data-testid="staff-facts">
+<section class="card staff-card" aria-labelledby="facts-h" data-testid="staff-facts">
+  <h2 class="visually-hidden" id="facts-h">{{ title }}</h2>
   <div>{% if manage %}{{ portrait::editable(tr, title, photo_action, photo) }}{% else %}{{ portrait::avatar(title, photo) }}{% endif %}</div>
-  <div class="staff-head-facts">
-    <h2 class="visually-hidden" id="facts-h">{{ title }}</h2>
-    {{ content::details(facts) }}
-    {% if let Some(i) = insurance %}{{ insure::toggle(i) }}{% endif %}
+  <dl class="staff-cells">
+    {% for f in facts %}<div><dt class="t-small">{{ f.label }}</dt><dd>{% if f.ltr %}<bdi class="ltr">{{ f.value }}</bdi>{% else %}{{ f.value }}{% endif %}</dd></div>{% endfor %}
     {% if let Some(c) = contact %}
-    <p class="t-body">{% if c.has_number %}<bdi class="ltr" dir="ltr" data-testid="staff-phone-number">{{ c.display }}</bdi>
-      {% if c.verified %}{{ content::status("present", tr.t("staff-contact-verified")) }}{% else %}{{ content::status("neutral", tr.t("staff-contact-unverified")) }}{% endif %}{% else %}{{ tr.t("staff-contact-none") }}{% endif %}</p>
+    <div><dt class="t-small">{{ tr.t("staff-contact") }}</dt><dd>{% if c.has_number %}<bdi class="ltr" dir="ltr" data-testid="staff-phone-number">{{ c.display }}</bdi>
+      {% if c.verified %}{{ content::status("present", tr.t("staff-contact-verified")) }}{% else %}{{ content::status("neutral", tr.t("staff-contact-unverified")) }}{% endif %}{% else %}{{ tr.t("staff-contact-none") }}{% endif %}</dd></div>
     {% endif %}
-  </div>
-  {% if manage %}{{ fb::dialog_open("edit-dialog", tr.t("staff-change")) }}{% endif %}
+    {% if let Some(i) = insurance %}<div><dt class="t-small">{{ tr.t("insurance-col") }}</dt><dd>{% if manage %}{% if i.insured %}{{ content::status("present", i.status) }}{% else %}{{ content::status("neutral", i.status) }}{% endif %}{% else %}{{ insure::toggle(i) }}{% endif %}</dd></div>{% endif %}
+  </dl>
 </section>
 
 {% if manage %}
@@ -61,6 +60,8 @@
       {% endif %}
     </section>
     {% endif %}
+    {# A rare action: it lives here, not on the page (048 FR-005; 049 FR-003). #}
+    {% if let Some(i) = insurance %}{{ insure::toggle(i) }}{% endif %}
     <div class="dialog-actions">
       <form method="dialog"><button type="submit" class="btn" data-variant="secondary">{{ tr.t("action-close") }}</button></form>
       {% if !ended %}{{ fb::dialog_open("end-dialog", tr.t("staff-end")) }}{% endif %}
@@ -90,10 +91,10 @@
 
 <section class="stack" aria-labelledby="assignments-h" data-testid="staff-assignments">
   <h2 class="t-heading" id="assignments-h">{{ tr.t("staff-assignments") }}</h2>
-  {% if assignments.is_empty() %}{{ fb::empty(tr.t("sched-empty-assignments"), "", "", "", "users") }}{% endif %}
-  <ul class="sched-rows">
-    {% for a in assignments %}<li class="sched-row"><div class="sched-row-main"><span class="row-primary">{{ a.text }}</span></div></li>{% endfor %}
-  </ul>
+  {% if assignments.is_empty() %}{{ fb::empty(tr.t("sched-empty-assignments"), "", "", "", "users") }}{% else %}
+  <ul class="rows card staff-groups">
+    {% for a in assignments %}{{ content::row(a.text, "", a.href, "users", "", "", "", "", !a.href.is_empty()) }}{% endfor %}
+  </ul>{% endif %}
 </section>
 
 <section class="stack" aria-labelledby="availability-h" data-testid="staff-availability">

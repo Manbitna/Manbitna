@@ -115,7 +115,8 @@ A pupil or teacher record opens on a green header holding the photo, the name, t
 
 **Web layout**
 
-- **FR-014** The web teacher page MUST show title, type, phone, start date and groups in its header, edit and timetable as header buttons, and the week across the full page width.
+- **FR-023** Each group assignment on the web teacher page MUST be a row that opens the group's page, for who may see groups. *Added 2026-12-25.*
+- **FR-014** The web teacher page MUST show the name and job title in its header, with timetable and edit as header icon buttons. Type, dates of work, roles, phone (only to viewers who may see it) and insurance (only to who manages it) MUST be labelled cells of one card under the header, with the group assignments listed below it; marking insured or not is in the edit dialog, not on the page. The week runs across the full page width. *Amended 2026-12-25.*
 - **FR-015** The web pupil page MUST show the timetable and memorisation as plain links without summary values, next to the pupil's details. The web has no pupil attendance page, so it gets no attendance link.
 
 ### Key Entities

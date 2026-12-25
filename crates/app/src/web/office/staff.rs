@@ -206,9 +206,11 @@ pub fn facts(tr: Translator, fmt: &SchoolFormat, row: &StaffRow) -> Vec<Fact> {
 /// One assignment of a record, for people.
 pub struct AssignmentView {
     pub text: String,
+    /// The group's page; empty for who may not open it (048 FR-023).
+    pub href: String,
 }
 
-pub fn assignment_views(tr: Translator, fmt: &SchoolFormat, detail: &Detail) -> Vec<AssignmentView> {
+pub fn assignment_views(tr: Translator, fmt: &SchoolFormat, detail: &Detail, groups: Option<&str>) -> Vec<AssignmentView> {
     detail
         .assignments
         .iter()
@@ -218,7 +220,7 @@ pub fn assignment_views(tr: Translator, fmt: &SchoolFormat, detail: &Detail) -> 
                 None => tr.t_args("staff-assignment-open", &args),
                 Some(end) => tr.t_args("staff-assignment-range", &args.str("to", fmt.date(inclusive_end(end)))),
             };
-            AssignmentView { text }
+            AssignmentView { text, href: groups.map(|base| format!("{base}/{}", a.group_id)).unwrap_or_default() }
         })
         .collect()
 }
@@ -851,7 +853,8 @@ struct DetailPage {
     photo_action: String,
     shell: Shell,
     title: String,
-    no_actions: Vec<HeaderAction>,
+    job_title: String,
+    actions: Vec<HeaderAction>,
     back_href: String,
     notice: Option<String>,
     invite_recovery: Option<String>,
@@ -972,12 +975,13 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         photo_action: crate::profile_photos::photo_path(actor, crate::profile_photos::Subject::Staff(id)),
         shell,
         title: row.name(),
-        // 019 FR-001: a teacher's week (teacher of record, cover marked), from their page.
-        no_actions: if row.teaching && may(actor, Action::ViewSchedule) {
-            vec![HeaderAction { href: format!("{base}/{id}/timetable"), icon: "calendar".into(), label: tr.t("subject-timetable-action") }]
-        } else {
-            Vec::new()
-        },
+        job_title: row.title.clone().unwrap_or_default(),
+        // 048 FR-014: the week (019 FR-001, teachers only) and the edit dialog are header buttons.
+        actions: (row.teaching && may(actor, Action::ViewSchedule))
+            .then(|| HeaderAction { href: format!("{base}/{id}/timetable"), icon: "calendar".into(), label: tr.t("subject-timetable-action") })
+            .into_iter()
+            .chain(manage.then(|| HeaderAction { href: "#edit-dialog".into(), icon: "pencil".into(), label: tr.t("staff-change") }))
+            .collect(),
         back_href: directory_href,
         notice: view.notice.clone(),
         invite_recovery: view.invite_recovery.clone(),
@@ -987,16 +991,10 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
             String::new()
         },
         problem: view.problem.clone(),
+        // The job title is the header's subtitle; the groups are the assignments list under the card.
         facts: {
-            // 048 FR-014: the groups taught today sit with the other facts.
-            let mut facts = facts(tr, &fmt, row);
-            let mut groups: Vec<&str> = detail.assignments.iter().filter(|a| a.ends_on.is_none_or(|end| end > today)).map(|a| a.group_label.as_str()).collect();
-            groups.sort_unstable();
-            groups.dedup();
-            if !groups.is_empty() {
-                facts.push(Fact { label: tr.t("groups-title"), value: groups.join("، "), ltr: false });
-            }
-            facts
+            let job = tr.t("staff-detail-title");
+            facts(tr, &fmt, row).into_iter().filter(|f| f.label != job).collect()
         },
         manage,
         ended,
@@ -1004,7 +1002,7 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         kinds: kind_choices(tr),
         change,
         end,
-        assignments: assignment_views(tr, &fmt, &detail),
+        assignments: assignment_views(tr, &fmt, &detail, may(actor, Action::ViewGroups).then(|| crate::web::office::groups::groups_path(actor)).as_deref()),
         availability_action: format!("{base}/{id}/availability"),
         availability_error: typed.filter(|t| t.key == "availability").map(|t| t.errors.get("windows").cloned().unwrap_or_default()).unwrap_or_default(),
         windows,
