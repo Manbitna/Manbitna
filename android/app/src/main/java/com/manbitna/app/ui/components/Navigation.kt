@@ -533,6 +533,8 @@ fun MbTopBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    /** Set when the subtitle is a choice: the title and subtitle then open its menu, with a chevron saying so. */
+    onSubtitle: (() -> Unit)? = null,
     home: Boolean = false,
     onBack: (() -> Unit)? = null,
     backLabel: String = stringResource(R.string.action_back),
@@ -574,7 +576,11 @@ fun MbTopBar(
                 Spacer(Modifier.width(space.s2))
                 leading?.invoke()
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f).then(
+                    if (onSubtitle != null) Modifier.clickable(role = Role.Button, onClick = onSubtitle) else Modifier,
+                ),
+            ) {
                 shell.identity?.let {
                     BasicText(
                         text = it,
@@ -590,10 +596,15 @@ fun MbTopBar(
                     modifier = Modifier.semantics { heading() },
                 )
                 if (!subtitle.isNullOrEmpty()) {
-                    BasicText(
-                        text = subtitle,
-                        style = type.small.copy(color = colors.fg2),
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s1)) {
+                        BasicText(
+                            text = subtitle,
+                            style = type.small.copy(color = if (onSubtitle != null) colors.mainText else colors.fg2),
+                        )
+                        if (onSubtitle != null) {
+                            Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(14.dp))
+                        }
+                    }
                 }
             }
             if (actions != null || shell.onMenu != null || shell.onPrint != null) {

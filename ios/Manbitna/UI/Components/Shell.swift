@@ -420,13 +420,29 @@ extension View {
     func mbPageTitle(_ text: String?) -> some View { preference(key: MbPageTitleKey.self, value: text) }
 }
 
-/// Hands the bar the name its page gave itself.
+/// A choice under the page's name in the bar: what is chosen, and how to open the others (048 FR-021).
+struct MbTitleMenu: Equatable {
+    let label: String
+    let open: () -> Void
+
+    static func == (lhs: MbTitleMenu, rhs: MbTitleMenu) -> Bool { lhs.label == rhs.label }
+}
+
+struct MbTitleMenuKey: PreferenceKey {
+    static var defaultValue: MbTitleMenu? { nil }
+    static func reduce(value: inout MbTitleMenu?, nextValue: () -> MbTitleMenu?) { value = nextValue() ?? value }
+}
+
+/// Hands the bar the name its page gave itself, and the choice under it.
 struct MbPageTitleReader<Content: View>: View {
-    @ViewBuilder let content: (String?) -> Content
+    @ViewBuilder let content: (String?, MbTitleMenu?) -> Content
     @State private var title: String?
+    @State private var menu: MbTitleMenu?
 
     var body: some View {
-        content(title).onPreferenceChange(MbPageTitleKey.self) { title = $0 }
+        content(title, menu)
+            .onPreferenceChange(MbPageTitleKey.self) { title = $0 }
+            .onPreferenceChange(MbTitleMenuKey.self) { menu = $0 }
     }
 }
 

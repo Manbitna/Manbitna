@@ -110,6 +110,8 @@ A pupil or teacher record opens on a green header holding the photo, the name, t
 
 - **FR-019** The teacher home's shortcuts under the next session MUST be tinted tiles with an icon and a name, two by two, one per page the teacher may open.
 - **FR-020** On a group, teacher, room or pupil week, the links to other weeks MUST sit under a heading in one card, each row saying whether it opens a group, a teacher or a room.
+- **FR-021** When the office has an open draft, the week page's version MUST be a menu under the title that lists the timetable in force and each draft with its start date; without a draft there is no menu (019 FR-013). While a draft is shown, a warning MUST stay on the page with the draft's start date.
+- **FR-022** The apps' week stepper MUST be one control showing the week's dates between previous and next, with the way back to this week under the dates when another week shows.
 
 **Web layout**
 

@@ -1840,6 +1840,7 @@ schedule-week-nav = Semaines
 schedule-week-prev = Semaine précédente
 schedule-week-next = Semaine suivante
 schedule-week-label = Semaine du { $from } au { $to }
+schedule-week-back = Revenir à cette semaine
 schedule-teacher-title = Mon emploi du temps
 schedule-teacher-empty = Vous n'avez aucune séance cette semaine.
 schedule-family-title = Emploi du temps des cours
@@ -1861,6 +1862,9 @@ subject-week-draft = Brouillon
 subject-week-draft-label = { $name } (début le { $start })
 subject-week-overlap = Chevauchement
 subject-week-other = Autres emplois du temps
+subject-week-in-force-now = En vigueur
+subject-week-draft-starts = Brouillon · commence le { $start }
+subject-week-draft-warning = Brouillon non publié · à partir du { $start }
 subject-week-child = Enfant
 ## 013 week tables and timetables page
 

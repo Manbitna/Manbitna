@@ -1842,6 +1842,7 @@ schedule-week-nav = Weeks
 schedule-week-prev = Previous week
 schedule-week-next = Next week
 schedule-week-label = Week of { $from } to { $to }
+schedule-week-back = Back to this week
 schedule-teacher-title = My timetable
 schedule-teacher-empty = You have no session this week.
 schedule-family-title = Class timetable
@@ -1863,6 +1864,9 @@ subject-week-draft = Draft
 subject-week-draft-label = { $name } (starts { $start })
 subject-week-overlap = Overlap
 subject-week-other = Other timetables
+subject-week-in-force-now = In use now
+subject-week-draft-starts = Draft · starts { $start }
+subject-week-draft-warning = Unpublished draft · starts { $start }
 subject-week-child = Child
 ## 013 week tables and timetables page
 

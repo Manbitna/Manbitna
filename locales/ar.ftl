@@ -1891,6 +1891,7 @@ schedule-week-nav = الأسابيع
 schedule-week-prev = الأسبوع السابق
 schedule-week-next = الأسبوع التالي
 schedule-week-label = أسبوع { $from } إلى { $to }
+schedule-week-back = العودة إلى الأسبوع الحالي
 schedule-teacher-title = جدولي
 schedule-teacher-empty = لا حصص لك هذا الأسبوع.
 schedule-family-title = جدول الحصص
@@ -1912,6 +1913,9 @@ subject-week-draft = مسودة
 subject-week-draft-label = { $name } (يبدأ { $start })
 subject-week-overlap = تداخل
 subject-week-other = جداول أخرى
+subject-week-in-force-now = المطبَّق حاليًا
+subject-week-draft-starts = مسودّة · يبدأ { $start }
+subject-week-draft-warning = مسودّة غير منشورة · تبدأ { $start }
 subject-week-child = الابن
 ## 013 week tables and timetables page
 

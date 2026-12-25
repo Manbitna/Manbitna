@@ -169,7 +169,7 @@ private struct ShellContent: View {
                     .toolbar(.hidden, for: .navigationBar)
                     .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
-                        MbPageTitleReader { title in
+                        MbPageTitleReader { title, menu in
                             destination(for: entry)
                                 // The cream ground of every page, also for one that paints none itself.
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -182,7 +182,7 @@ private struct ShellContent: View {
                                 )
                                 .toolbarBackground(isOffice ? theme.colors.raised : theme.colors.bg, for: .navigationBar)
                                 .toolbarBackground(.visible, for: .navigationBar)
-                                .toolbar { officeTitle(entry.route, title) }
+                                .toolbar { officeTitle(entry.route, title, menu) }
                                 .modifier(HiddenBar(hidden: entry.route.page == .Search))
                         }
                     }
@@ -254,24 +254,42 @@ private struct ShellContent: View {
 
     /// The office title sits at the start of the bar in the heading font (028 FR-024). A notice or thread names
     /// itself, so it keeps its own title. The empty principal item keeps the centred system title away.
-    @ToolbarContentBuilder private func officeTitle(_ route: SchoolRoute, _ title: String?) -> some ToolbarContent {
+    @ToolbarContentBuilder private func officeTitle(_ route: SchoolRoute, _ title: String?, _ menu: MbTitleMenu?) -> some ToolbarContent {
         if isOffice, !(route.page == .Inbox && (route.id != nil || route.relatedId != nil)) {
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
             if #available(iOS 26.0, *) {
-                ToolbarItem(placement: .topBarLeading) { titleText(title ?? pageTitle(route)) }.sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarLeading) { titleText(title ?? pageTitle(route), menu) }.sharedBackgroundVisibility(.hidden)
             } else {
-                ToolbarItem(placement: .topBarLeading) { titleText(title ?? pageTitle(route)) }
+                ToolbarItem(placement: .topBarLeading) { titleText(title ?? pageTitle(route), menu) }
             }
+        } else if let menu {
+            ToolbarItem(placement: .principal) { titleText(title ?? pageTitle(route), menu) }
         }
     }
 
-    private func titleText(_ title: String) -> some View {
+    private func titleText(_ title: String, _ menu: MbTitleMenu?) -> some View {
         // A long record name must not push the bar's other items out; cut by characters, as a flexible frame squeezes them.
-        Text(verbatim: title.count > 26 ? "\(title.prefix(25))…" : title).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+        let name = Text(verbatim: title.count > 26 ? "\(title.prefix(25))…" : title)
+            .mbText(menu == nil ? theme.type.heading : theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
             .lineLimit(1).fixedSize()
             .accessibilityLabel(title)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("shell.title")
+        return VStack(alignment: .leading, spacing: 0) {
+            name
+            if let menu {
+                Button(action: menu.open) {
+                    HStack(spacing: Tokens.Space.s1) {
+                        Text(verbatim: menu.label).mbText(theme.type.small).lineLimit(1)
+                        MbIconImage(name: "chevron-down", size: 14, color: theme.colors.mainText)
+                    }
+                    .foregroundStyle(theme.colors.mainText)
+                    .fixedSize()
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("shell.title.menu")
+            }
+        }
     }
 
     // MARK: - Alerts

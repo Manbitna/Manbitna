@@ -69,4 +69,6 @@ Decided by the founder:
 
 - Decided, founder, round 1: the links under the week get a «جداول أخرى» heading, one card, and on each
   row an icon, the type and an arrow (option A, chips rejected).
+- Decided, founder, round 2: top of the week screen is option C, the version as a menu under the title and the
+  week as one pill (rejected: segmented control).
 \n## Teacher home actions (`teacher-home.html`)\n\n- Decided, founder, round 1: option B, two by two tinted tiles under the next lesson (rejected: tiles in\n  the green header, one card of rows).\n

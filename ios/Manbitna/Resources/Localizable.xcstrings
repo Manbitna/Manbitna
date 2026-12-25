@@ -77152,6 +77152,29 @@
         }
       }
     },
+    "schedule-week-back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العودة إلى الأسبوع الحالي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to this week"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à cette semaine"
+          }
+        }
+      }
+    },
     "schedule-week-label" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -92317,6 +92340,52 @@
         }
       }
     },
+    "subject-week-draft-starts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسودّة · يبدأ %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft · starts %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brouillon · commence le %1$@"
+          }
+        }
+      }
+    },
+    "subject-week-draft-warning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسودّة غير منشورة · تبدأ %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unpublished draft · starts %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brouillon non publié · à partir du %1$@"
+          }
+        }
+      }
+    },
     "subject-week-empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -92359,6 +92428,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Emploi du temps en vigueur"
+          }
+        }
+      }
+    },
+    "subject-week-in-force-now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المطبَّق حاليًا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In use now"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En vigueur"
           }
         }
       }

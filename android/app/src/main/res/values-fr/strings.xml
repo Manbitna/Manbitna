@@ -1611,6 +1611,7 @@
     <string name="schedule_week_prev">Semaine précédente</string>
     <string name="schedule_week_next">Semaine suivante</string>
     <string name="schedule_week_label">Semaine du %1$s au %2$s</string>
+    <string name="schedule_week_back">Revenir à cette semaine</string>
     <string name="schedule_teacher_title">Mon emploi du temps</string>
     <string name="schedule_teacher_empty">Vous n\'avez aucune séance cette semaine.</string>
     <string name="schedule_family_title">Emploi du temps des cours</string>
@@ -1631,6 +1632,9 @@
     <string name="subject_week_draft_label">%1$s (début le %2$s)</string>
     <string name="subject_week_overlap">Chevauchement</string>
     <string name="subject_week_other">Autres emplois du temps</string>
+    <string name="subject_week_in_force_now">En vigueur</string>
+    <string name="subject_week_draft_starts">Brouillon · commence le %1$s</string>
+    <string name="subject_week_draft_warning">Brouillon non publié · à partir du %1$s</string>
     <string name="subject_week_child">Enfant</string>
     <string name="wg_current_week">Semaine actuelle</string>
     <string name="wg_choose_day">Choisir un jour</string>

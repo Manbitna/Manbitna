@@ -1,5 +1,15 @@
 package com.manbitna.app.schedule
 
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.components.MbIconButton
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -136,8 +146,7 @@ internal fun overlappingIds(sessions: List<SessionView>): Set<String> {
     }.mapTo(mutableSetOf()) { it.id }
 }
 
-/** Previous, current and next week, with the dates of the week shown (013 FR-004). */
-@OptIn(ExperimentalLayoutApi::class)
+/** One pill: previous, the week's dates, next; the dates lead back to this week when another shows (048 FR-022). */
 @Composable
 internal fun WeekNavigator(
     label: String,
@@ -147,16 +156,23 @@ internal fun WeekNavigator(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
     val type = LocalMbType.current
-    // Previous and next at the two ends; the days below carry the dates, so the week's range is only spoken.
     Row(
-        modifier.fillMaxWidth().semantics { contentDescription = label },
+        modifier.fillMaxWidth().clip(CircleShape).background(colors.raised).border(space.hair, colors.line, CircleShape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MbButton(stringResource(R.string.schedule_week_prev), onPrevious, variant = MbButtonVariant.Secondary)
-        Spacer(Modifier.weight(1f))
-        onCurrent?.let { MbButton(stringResource(R.string.wg_current_week), it, variant = MbButtonVariant.Quiet) }
-        Spacer(Modifier.weight(1f))
-        MbButton(stringResource(R.string.schedule_week_next), onNext, variant = MbButtonVariant.Secondary)
+        MbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.schedule_week_prev), onPrevious)
+        Column(
+            Modifier
+                .weight(1f)
+                .then(if (onCurrent != null) Modifier.clickable(role = Role.Button, onClick = onCurrent) else Modifier)
+                .padding(vertical = space.s1),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BasicText(label, style = type.bodyStrong.copy(color = colors.fg, textAlign = TextAlign.Center))
+            if (onCurrent != null) BasicText(stringResource(R.string.schedule_week_back), style = type.small.copy(color = colors.mainText))
+        }
+        MbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.schedule_week_next), onNext)
     }
 }
