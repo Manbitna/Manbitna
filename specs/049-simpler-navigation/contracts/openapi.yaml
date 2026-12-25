@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info:
+  title: Manbitna · menu counts (049)
+  version: 1.0.0
+paths:
+  /api/v1/m/{membershipId}/menu/counts:
+    get:
+      operationId: getMenuCounts
+      summary: What is waiting behind each menu entry, for this membership only.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: membershipId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The figures this person may have. A figure they may not have is absent, never zero.
+          headers:
+            Cache-Control: { schema: { type: string, enum: [no-store] } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MenuCounts' }
+        '401': { description: No valid session }
+        '403': { description: Not this person's membership, or it has ended }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    MenuCounts:
+      type: object
+      required: [messages]
+      properties:
+        notifications: { type: integer, minimum: 0, description: Unread direction alerts. Office. }
+        today:
+          type: object
+          description: Office.
+          required: [lateRegisters, absentToCall, uncovered]
+          properties:
+            lateRegisters: { type: integer, minimum: 0 }
+            absentToCall: { type: integer, minimum: 0 }
+            uncovered: { type: integer, minimum: 0 }
+        behaviourNotes: { type: integer, minimum: 0, description: Unread behaviour notes. Director. }
+        messages: { type: integer, minimum: 0, description: Unread announcements and chat. Never suggestions. }
+        myRegisters: { type: integer, minimum: 0, description: Own registers to submit. Teacher. }
+# The web twin, GET /s/{slug}/{role}/menu/counts, answers the same figures as HTML badges for htmx.
