@@ -4750,4 +4750,14 @@
     <string name="activities_notice_changed">Modifications enregistrées.</string>
     <string name="activities_notice_reasked">Modifications enregistrées et invitation renvoyée. Élèves : %1$d.</string>
     <string name="activities_notice_cancelled">Activité annulée.</string>
+    <string name="insurance_col">Assurance</string>
+    <string name="insurance_yes">Assuré</string>
+    <string name="insurance_no">Non assuré</string>
+    <string name="insurance_mark">Marquer assuré</string>
+    <string name="insurance_unmark">Retirer l’assurance</string>
+    <plurals name="insurance_changed">
+        <item quantity="one">%1$d personne modifiée</item>
+        <item quantity="other">%1$d personnes modifiées</item>
+    </plurals>
+    <string name="audit_action_insurance_set">Modification de l’assurance</string>
 </resources>

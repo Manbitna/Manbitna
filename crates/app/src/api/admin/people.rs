@@ -38,6 +38,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{base}/people"), get(list).post(add_person))
         .route(&format!("{base}/people/print"), post(print))
+        .route(&format!("{base}/people/insurance"), post(mark_insurance))
         .route(&format!("{base}/people/{{personId}}/email"), put(save_email))
         .route(&format!("{base}/invitations"), post(add_invitation))
         .route(&format!("{base}/invitations/{{invitationId}}/revoke"), post(revoke_invitation))
@@ -125,16 +126,25 @@ async fn list(
         offset,
         // The view of the list (046).
         filter: query.get("view").and_then(|v| PeopleFilter::parse(v)),
+        insured: query.get("insurance").and_then(|v| crate::web::listing::insured_value(v)).filter(|_| may(&req.actor, Action::ManageInsurance)),
     };
     let (mut entries, counts) = db::persons::list_people_with_facets(&req.tx, &q).await.map_err(|e| auth.internal(e))?;
     let more = entries.len() as i64 > PAGE_SIZE;
     entries.truncate(PAGE_SIZE as usize);
+    let ids: Vec<Uuid> = entries.iter().map(|p| p.person_id).collect();
+    let insured = if may(&req.actor, Action::ManageInsurance) { db::insurance::statuses(&req.tx, db::insurance::Rows::Persons, &ids).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
     let views = [("all", counts.all), ("without-email", counts.without_email), ("address-unset", counts.address_unset), ("invited", counts.invited)]
         .into_iter()
         .map(|(key, count)| json!({"key": key, "count": count}))
         .collect::<Vec<_>>();
     let body = json!({
-        "items": entries.iter().map(|p| person_json(&req.actor, p)).collect::<Vec<_>>(),
+        "items": entries.iter().map(|p| {
+            let mut item = person_json(&req.actor, p);
+            if let Some(status) = insured.get(&p.person_id) {
+                item["insured"] = json!(status.insured);
+            }
+            item
+        }).collect::<Vec<_>>(),
         "next_cursor": more.then(|| (offset + PAGE_SIZE).to_string()),
         "views": views,
         "total": match q.filter {
@@ -162,7 +172,18 @@ async fn print(
     let mut input: ApiPrint = read_json(&headers, &body)?;
     // The API's list is about everyone unless asked otherwise.
     input.filters.entry("show".to_string()).or_insert_with(|| "all".to_string());
-    crate::web::admin::people::print_people(req, &auth, &services, &input.form(&["show", "role"])).await
+    crate::web::admin::people::print_people(req, &auth, &services, &input.form(&["show", "role", "insurance"])).await
+}
+
+/// 049: marks the selected people, or every result of the state.
+async fn mark_insurance(auth: Auth, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let mut input: crate::web::listing::ApiMark = read_json(&headers, &body)?;
+    input.list.filters.entry("show".to_string()).or_insert_with(|| "all".to_string());
+    let form = input.list.form(&["show", "role", "insurance"]);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let (_, changed) = crate::web::admin::people::mark(req, &auth, &form, input.insured).await?;
+    Ok(reply(StatusCode::OK, &json!({ "changed": changed })))
 }
 
 #[derive(Deserialize)]

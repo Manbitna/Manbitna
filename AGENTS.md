@@ -57,6 +57,29 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
   hand in a provider's console; exceptions and runbooks are in `infra/README.md`.
   The pilot runs on free tiers: every request fits 10 ms of CPU and 50 subrequests.
 
+## Running tests
+
+Run the tests that cover what you changed. Do not run the whole workspace, the whole access suite or
+every app test as a routine check: each takes several minutes, and CI runs them all on the pull request.
+
+| You changed | Run |
+|---|---|
+| A rule in `crates/domain` | `cargo test -p domain <name>` |
+| SQL, a migration or `crates/db` | `cargo test -p access-tests --test access -- <module>:: <module>::` for the modules that use it |
+| A page, API or delivery path in `crates/app` | `cargo test -p app --test <file>` for its test files (add `--features demo` for `demo` and `demo_mailbox`) |
+| A new SQL function | the access modules `request_context::` and `demo_functions::` |
+| New school data | the access module `demo_template::` |
+| `locales/*.ftl` | `cargo run -p i18n-export`, then `cargo test -p i18n` |
+| A screen on Android or iPhone | that app's test class, then `cargo run -p tokens -- parity` |
+
+- Find the files by searching the tests for the function, route, table or string you touched.
+- Database tests return early and pass when there is no database. Set `DATABASE_URL_OWNER` and
+  `MANBITNA_REQUIRE_DB=1` so a pass means something.
+- If a test fails that looks unrelated, run that one test on a clean copy of `HEAD`, not the suite.
+- Do not rerun what already passed unless you have changed something it covers.
+- Run a wider set only when a change cuts across features (request context, shared migrations,
+  dispatch scope) or when asked. Say in the pull request what you ran and what you left to CI.
+
 ## Screens
 
 Before adding or changing a screen, read `DESIGN.md`; phone screens are checked against its

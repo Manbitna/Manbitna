@@ -114,6 +114,13 @@ fun StudentRecordScreen(
     val linkVm = remember(api, membershipId) { LinkSheetsViewModel(api, membershipId) }
     val statusVm = remember(api, membershipId) { StatusSheetViewModel(api, membershipId) }
 
+    val mark = com.manbitna.app.home.rememberInsuranceMark("students") {
+        when (val r = studentRequest { api.getStudent(membershipId, studentId) }) {
+            is ApiResult.Ok -> { detail = r.value }
+            is ApiResult.Err -> { error = r.problem.title }
+        }
+    }
+
     LoadEffect("student", studentId, failed = { error != null }) {
         when (val r = studentRequest { api.getStudent(membershipId, studentId) }) {
             is ApiResult.Ok -> { detail = r.value; error = null }
@@ -202,7 +209,16 @@ fun StudentRecordScreen(
         if (current != null) {
             presenceBanner?.invoke()
             when (selectedTab) {
-                "overview" -> OverviewTab(current, onCall = { callTarget = it }, onOpenGuardian = onOpenGuardian)
+                "overview" -> {
+                    current.insured?.let { insured ->
+                        com.manbitna.app.home.InsuranceRow(
+                            insured,
+                            { mark(com.manbitna.app.home.oneForInsurance(studentId), it) },
+                            Modifier.padding(start = space.s4, top = space.s4, end = space.s4),
+                        )
+                    }
+                    OverviewTab(current, onCall = { callTarget = it }, onOpenGuardian = onOpenGuardian)
+                }
                 "guardians" -> GuardiansTab(
                     detail = current,
                     onCall = { callTarget = it },

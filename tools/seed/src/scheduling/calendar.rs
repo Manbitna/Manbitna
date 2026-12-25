@@ -160,6 +160,13 @@ async fn write(tx: &Transaction<'_>, c: &Calendar) -> Result<()> {
         )
         .await?;
     }
+    // One insurance mark per school (049), so the isolation suites have rows in every table.
+    tx.execute(
+        "INSERT INTO public.insurance_marks (id, school_id, person_id, insured, set_by) \
+         SELECT $1, $2, m.person_id, true, m.id FROM public.memberships m WHERE m.id = $3",
+        &[&Uuid::from_u128(c.year.0.as_u128() + 0x3000), &c.school, &c.created_by],
+    )
+    .await?;
     // One answered suggestion per school (030), so the isolation suites have rows in every table.
     let suggestion = Uuid::from_u128(c.year.0.as_u128() + 0x2000);
     tx.execute("INSERT INTO public.suggestion_participation (school_id) VALUES ($1)", &[&c.school]).await?;

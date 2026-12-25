@@ -1,0 +1,9 @@
+{# 049: a record's insurance status and the button that flips it. `i` (web::listing::InsuranceToggle). #}
+{% import "components/content.html" as content %}
+{% macro toggle(i) %}
+<form method="post" action="{{ i.action }}" class="student-header-meta" data-testid="insurance">
+  <input type="hidden" name="one" value="{{ i.id }}"><input type="hidden" name="record" value="1">
+  {% if i.insured %}{{ content::status("present", i.status) }}{% else %}{{ content::status("neutral", i.status) }}{% endif %}
+  <button type="submit" class="btn" data-variant="secondary">{{ i.button }}</button>
+</form>
+{% endmacro %}

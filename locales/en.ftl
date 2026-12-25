@@ -5406,3 +5406,15 @@ notify-label-sessions = Sessions
 notify-label-count = Count
 notify-decision-adopted-word = Adopted
 notify-decision-deferred-word = Deferred
+
+# 049 insurance status
+insurance-col = Insurance
+insurance-yes = Insured
+insurance-no = Not insured
+insurance-mark = Mark insured
+insurance-unmark = Mark not insured
+insurance-changed = { $count ->
+    [one] { $count } person changed
+   *[other] { $count } people changed
+}
+audit-action-insurance-set = Insurance status changed

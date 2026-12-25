@@ -5590,3 +5590,19 @@ notify-label-sessions = الحصص
 notify-label-count = العدد
 notify-decision-adopted-word = اعتُمد
 notify-decision-deferred-word = أُجّل
+
+# 049 insurance status
+insurance-col = التأمين
+insurance-yes = مؤمَّن
+insurance-no = غير مؤمَّن
+insurance-mark = تعيين كمؤمَّن
+insurance-unmark = إلغاء التأمين
+insurance-changed = { $count ->
+    [zero] لم تتغيّر أي حالة
+    [one] تغيّرت حالة شخص واحد
+    [two] تغيّرت حالة شخصين
+    [few] تغيّرت حالة { $count } أشخاص
+    [many] تغيّرت حالة { $count } شخصًا
+   *[other] تغيّرت حالة { $count } شخصًا
+}
+audit-action-insurance-set = تعديل حالة التأمين

@@ -102,3 +102,8 @@ Keep unchecked tasks open when a device, approval or pilot result is unavailable
 
 - [X] T031 [US2] Replace the guidance with one button and the Safari sentence in `crates/app/templates/components/install.html`, `static/js/install.js`, `static/css/components/install.css`, `locales/*.ftl`; update `tests/e2e/school-install.spec.ts` (FR-001, FR-004 to FR-006).
 - [X] T032 Lay the account page out as cards, inside the school shell on a school host, in `crates/app/src/web/account.rs` and `crates/app/templates/account/`; cover it in `crates/app/tests/us1.rs` (001 FR-010b).
+
+## Phase 10 — Store sentence in notification emails
+
+- [X] T033 [US4] Test in `crates/app/src/mail.rs` that the sentence follows the published listings in all three languages and that the inbox email carries it in HTML and text without a second link (FR-015).
+- [X] T034 [US4] Share the sentence between invitations and inbox alerts in `crates/app/src/mail.rs` and print it in `crates/app/templates/email/inbox.html` (FR-015).

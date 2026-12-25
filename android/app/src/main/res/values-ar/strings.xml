@@ -4862,4 +4862,18 @@
     <string name="activities_notice_changed">حُفظت التغييرات.</string>
     <string name="activities_notice_reasked">حُفظت التغييرات وأُعيدت الدعوة. عدد الطلاب: %1$d.</string>
     <string name="activities_notice_cancelled">أُلغي النشاط.</string>
+    <string name="insurance_col">التأمين</string>
+    <string name="insurance_yes">مؤمَّن</string>
+    <string name="insurance_no">غير مؤمَّن</string>
+    <string name="insurance_mark">تعيين كمؤمَّن</string>
+    <string name="insurance_unmark">إلغاء التأمين</string>
+    <plurals name="insurance_changed">
+        <item quantity="zero">لم تتغيّر أي حالة</item>
+        <item quantity="one">تغيّرت حالة شخص واحد</item>
+        <item quantity="two">تغيّرت حالة شخصين</item>
+        <item quantity="few">تغيّرت حالة %1$d أشخاص</item>
+        <item quantity="many">تغيّرت حالة %1$d شخصًا</item>
+        <item quantity="other">تغيّرت حالة %1$d شخصًا</item>
+    </plurals>
+    <string name="audit_action_insurance_set">تعديل حالة التأمين</string>
 </resources>

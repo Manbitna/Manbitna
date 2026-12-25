@@ -40,6 +40,7 @@ pub fn routes() -> Router<Config> {
         .route(base, get(list).post(create))
         .route(&format!("{base}/print"), get(print).post(print_selection))
         .route(&format!("{base}/print-cards"), axum::routing::post(print_cards))
+        .route(&format!("{base}/insurance"), axum::routing::post(mark_insurance))
         .route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
         .route(&format!("{base}/{{studentId}}/status"), axum::routing::post(status))
         .route(&format!("{base}/{{studentId}}/history"), get(history))
@@ -306,6 +307,16 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
     Ok(detail_json_with_groups(req, loaded, warnings, groups))
 }
 
+/// 049: a record's status, for the office; anyone else gets no field.
+pub(crate) async fn add_insured(req: &db::context::Request<'_>, person: Uuid, body: &mut Value) -> db::Result<()> {
+    if may(&req.actor, domain::Action::ManageInsurance)
+        && let Some(status) = db::insurance::statuses(&req.tx, db::insurance::Rows::Persons, &[person]).await?.get(&person)
+    {
+        body["insured"] = json!(status.insured);
+    }
+    Ok(())
+}
+
 /// Same as [`detail_json`] when the caller already knows the groups (e.g. `[]` for a newly enrolled student).
 pub fn detail_json_with_groups(req: &db::context::Request<'_>, loaded: &Loaded, warnings: &[&str], groups: Value) -> Value {
     let r = &loaded.record;
@@ -328,6 +339,10 @@ pub fn detail_json_with_groups(req: &db::context::Request<'_>, loaded: &Loaded, 
             "can_call": loaded.perms.contact,
         },
     });
+    // 049: for the office only.
+    if may(&req.actor, domain::Action::ManageInsurance) {
+        out["insured"] = json!(r.insured);
+    }
     if loaded.perms.birth_sex {
         out["date_of_birth"] = json!(r.date_of_birth.to_string());
         out["sex"] = json!(r.sex.as_str());
@@ -482,6 +497,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         ids: None,
         descending,
         offset: offset.unwrap_or(0),
+        insured: query.get("insurance").and_then(|v| crate::web::listing::insured_value(v)).filter(|_| may(&req.actor, domain::Action::ManageInsurance)),
     };
     let dq = DirectoryQuery { q: query.get("q").map(|q| q.trim().to_string()).unwrap_or_default(), statuses, attention, cursor, limit };
     let forbidden = || auth.problem(ProblemCode::Forbidden);
@@ -494,8 +510,12 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let ids: Vec<Uuid> = hits.iter().map(|h| h.student_id).collect();
     let on = req.actor.school.today;
     let groups = if grouped { db::search::student_groups(&req.tx, &ids, on).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
+    let office = may(&req.actor, domain::Action::ManageInsurance);
     let items: Vec<Value> = hits.iter().map(|h| {
         let mut item = hit_json(h, &view);
+        if office {
+            item["insured"] = json!(h.insured);
+        }
         if let Some(mine) = groups.get(&h.student_id) {
             item["groups"] = json!(mine.iter().map(|(_, label)| label).collect::<Vec<_>>());
         }
@@ -536,7 +556,7 @@ fn print_fields(body: ApiPrint) -> String {
             out.append_pair(name, &value);
         }
     }
-    for name in ["group", "guardian", "attention"] {
+    for name in ["group", "guardian", "attention", "insurance"] {
         if let Some(value) = body.filters.get(name) {
             out.append_pair(name, value);
         }
@@ -560,6 +580,17 @@ async fn print_selection(
 ) -> Result<Response, Problem> {
     let fields = print_fields(read_json(&headers, &body)?);
     crate::web::students::directory::print_directory(auth, &db, &services, fields.as_bytes(), false).await
+}
+
+/// `POST /students/insurance` (049): marks the selected students, or every result of the state.
+async fn mark_insurance(auth: Auth, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let input: crate::web::listing::ApiMark = read_json(&headers, &body)?;
+    let list = input.list;
+    let fields = print_fields(ApiPrint { view: list.view, q: list.q, sort: list.sort, filters: list.filters, ids: list.ids, all: list.all });
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let (_, changed) = crate::web::students::directory::mark(req, &auth, &crate::forms::Form::parse(fields.as_bytes()), input.insured).await?;
+    Ok(reply(StatusCode::OK, &json!({ "changed": changed })))
 }
 
 /// `POST /students/print-cards` (046 FR-025): the cards of the selection, one batch (30) at most; the

@@ -284,6 +284,7 @@ data class Person(
     @SerialName("name_latin") val nameLatin: String? = null,
     val email: String? = null,
     val memberships: List<PersonMembership> = emptyList(),
+    val insured: Boolean? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
