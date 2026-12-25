@@ -67,6 +67,8 @@ async function addStaff(page: Page, s: NewStaff): Promise<string> {
 /** Sets one weekly window in the grid's first free row and saves. */
 async function setWindow(page: Page, row: number, weekday: string, from: string, to: string) {
   const rows = page.locator('details[data-week-rows]');
+  // The grid's script folds the rows away when it starts: opening them before that is undone.
+  await expect(page.locator('.freeweek')).toBeVisible();
   if (!(await rows.evaluate((d: HTMLDetailsElement) => d.open))) await rows.locator('summary').click();
   await page.locator(`[name="win-${row}_day"]`).selectOption(weekday);
   await page.locator(`[name="win-${row}_from"]`).fill(from);

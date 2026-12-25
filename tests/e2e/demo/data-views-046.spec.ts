@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { needsDatabase } from '../auth/support';
+import { SIDR_WEEKEND } from '../week';
 
 // Every list of the demo school in one walk (feature 046): each view has a row (FR-031), every row has the one
 // height (SC-002), and the first row is on screen without scrolling (SC-003).
@@ -18,6 +19,8 @@ const EMPTY: Record<string, string> = {
   'students/import': 'a copy starts with no import (FR-013 of 010)',
   'admin/people address-unset': 'every adult of the demo has a form of address (a seed test holds it)',
   'admin/support': 'an operator asks for access to a real school only',
+  // The demo school keeps Sidr's Friday and Saturday weekend.
+  ...(SIDR_WEEKEND ? { 'office/today ': 'no lesson on a weekend' } : {}),
 };
 /** Lists that follow something else on their page (tasks.md, deviations). */
 const LOWER = ['office/timetables', 'me'];
