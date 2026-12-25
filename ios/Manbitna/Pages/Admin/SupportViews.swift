@@ -44,16 +44,12 @@ struct SupportView: View {
             state: $list,
             header: {
                 SchedBody(text: l10n.t("support-intro"))
-                MbButton(l10n.t("support-submit"), variant: .secondary, icon: "plus") {
-                    model.clearNotice()
-                    model.clearCreateFailure()
-                    creating = true
-                }
                 NoticeBanner(text: AdminWords.grantsNotice(model.notice, l10n), onClose: model.clearNotice)
                 AdminFailure(failure: model.failure, onClose: { model.failure = nil })
             }
         )
         .mbLoad(owner: model) { await model.load(); return model.failure == nil }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("support-submit")) { model.clearNotice(); model.clearCreateFailure(); creating = true } } }
         .mbDialog(
             isPresented: $revoking, title: l10n.t("support-revoke"), message: revokeTarget?.operatorName ?? "",
             confirmLabel: l10n.t("action-confirm"), destructive: true, reasonRequired: true, reason: $reason

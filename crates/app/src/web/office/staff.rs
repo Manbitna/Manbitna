@@ -805,6 +805,11 @@ struct DetailPage {
     availability_error: String,
     windows: Vec<WindowRowView>,
     window_lines: Vec<String>,
+    /// `arab` when the school writes Arabic-Indic digits, for the week drawn by availability.js.
+    digits: &'static str,
+    /// The start date has not taken effect, so it may still change (048 FR-006).
+    upcoming: bool,
+    contact_refused: bool,
     day_choices: Vec<Choice>,
     contact: Option<ContactView>,
     contact_form: Option<ContactForm>,
@@ -846,7 +851,7 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     let change = FormView::new(
         "change",
         format!("{base}/{id}"),
-        &[("title", row.title.clone().unwrap_or_default()), ("kind", row.kind.clone())],
+        &[("title", row.title.clone().unwrap_or_default()), ("kind", row.kind.clone()), ("starts_on", row.starts_on.to_string())],
     )
     .overlay(typed);
     let end = FormView::new(
@@ -909,7 +914,17 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
             String::new()
         },
         problem: view.problem.clone(),
-        facts: facts(tr, &fmt, row),
+        facts: {
+            // 048 FR-014: the groups taught today sit with the other facts.
+            let mut facts = facts(tr, &fmt, row);
+            let mut groups: Vec<&str> = detail.assignments.iter().filter(|a| a.ends_on.is_none_or(|end| end > today)).map(|a| a.group_label.as_str()).collect();
+            groups.sort_unstable();
+            groups.dedup();
+            if !groups.is_empty() {
+                facts.push(Fact { label: tr.t("groups-title"), value: groups.join("، "), ltr: false });
+            }
+            facts
+        },
         manage,
         ended,
         date_cfg: date_cfg(actor, tr),
@@ -921,6 +936,9 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         availability_error: typed.filter(|t| t.key == "availability").map(|t| t.errors.get("windows").cloned().unwrap_or_default()).unwrap_or_default(),
         windows,
         window_lines: window_lines(tr, &fmt, &detail.availability, &order),
+        digits: if fmt.digits("0") == "0" { "" } else { "arab" },
+        upcoming: row.starts_on > today,
+        contact_refused: typed.is_some_and(|t| t.key == "contact"),
         day_choices,
         contact,
         contact_form,
@@ -1020,7 +1038,8 @@ async fn update(
     begin!(auth, db, conn, req, Action::ManageStaff);
     let all = Form::parse(&body);
     let form = all.scoped("change_");
-    let input = UpdateForm { title: Some(form.text("title")), kind: Some(form.text("kind")), ..UpdateForm::default() };
+    let starts_on = Some(form.text("starts_on")).filter(|date| !date.is_empty());
+    let input = UpdateForm { title: Some(form.text("title")), kind: Some(form.text("kind")), starts_on, ..UpdateForm::default() };
     match staff::update(&req, id, &input).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;

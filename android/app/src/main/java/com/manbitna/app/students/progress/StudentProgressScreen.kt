@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,7 +52,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
 import com.manbitna.app.R
 import com.manbitna.app.followup.QueueSource
 import com.manbitna.app.followup.RowsScreen
@@ -66,7 +74,9 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSkeleton
-import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.MbBandButton
+import com.manbitna.app.ui.components.MbHeaderBand
+import com.manbitna.app.ui.components.LocalMbShell
 import com.manbitna.app.ui.components.mbCard
 import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -115,13 +125,28 @@ internal fun StudentProgressScreen(
     }
 
     Column(modifier.fillMaxSize().background(colors.bg)) {
-        MbTopBar(
-            title = vm.studentName ?: stringResource(R.string.progress_destinations),
-            subtitle = vm.studentName?.let { stringResource(R.string.progress_destinations) },
-            onBack = onBack,
-        )
+        // Back, the period and printing: the period changes everything under it (029 FR-001).
+        MbHeaderBand(bottomPadding = space.s2, latticeFromBottom = true) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                // A page reached from the bottom bar has no back (028 M01).
+                if (onBack !== LocalMbShell.current.rootBack) MbBandButton(R.drawable.ic_arrow_left, stringResource(R.string.action_back), onBack)
+                val period = vm.report?.period
+                if (period != null) PeriodControls(vm, period, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                if (vm.tab == ProgressTab.Report && period?.label != null) {
+                    MbBandButton(R.drawable.ic_printer, printTitle, print)
+                } else {
+                    Spacer(Modifier.size(48.dp))
+                }
+            }
+        }
         key(vm.tab) {
             val scroll = rememberScrollState()
+            // The pupil and the period's results, out to the page's edges and under the bar, which took the status inset.
+            val head: @Composable () -> Unit = {
+                vm.studentName?.let { name ->
+                    MbHeaderBand(Modifier.consumeWindowInsets(WindowInsets.statusBars), bottomPadding = space.s4) { ProgressHead(vm, name) }
+                }
+            }
             val page: @Composable ColumnScope.() -> Unit = {
                 TrackTabs(
                     options = buildList {
@@ -140,8 +165,8 @@ internal fun StudentProgressScreen(
                         MbBannerKind.Error, failureText(c.error),
                         actionLabel = stringResource(R.string.sync_retry), onAction = { vm.retries++ },
                     )
-                    is ProgressLoad.Report -> ReportBody(vm, c.value, print)
-                    is ProgressLoad.Absences -> AbsencesBody(vm, c.value)
+                    is ProgressLoad.Report -> ReportBody(c.value)
+                    is ProgressLoad.Absences -> AbsencesBody(c.value)
                     is ProgressLoad.Map -> MapBody(vm, c.value, scroll)
                 }
             }
@@ -158,17 +183,19 @@ internal fun StudentProgressScreen(
                     Modifier.weight(1f),
                     fixed = buildMap { put("period", vm.kind); vm.on?.let { put("on", it) } },
                     header = {
-                        Column(Modifier.padding(vertical = space.s4), verticalArrangement = Arrangement.spacedBy(space.s4)) {
+                        Column(Modifier.padding(bottom = space.s4), verticalArrangement = Arrangement.spacedBy(space.s4)) {
+                            // Out past the list's own padding, so the green runs on from the bar.
+                            Box(Modifier.bleed(space.s3)) { head() }
                             page()
                             MbSectionHeader(stringResource(title))
                         }
                     },
                 )
             } else {
-                Column(
-                    Modifier.weight(1f).verticalScroll(scroll).padding(space.s4),
-                    verticalArrangement = Arrangement.spacedBy(space.s4), content = page,
-                )
+                Column(Modifier.weight(1f).verticalScroll(scroll)) {
+                    head()
+                    Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s4), content = page)
+                }
             }
         }
     }
@@ -318,86 +345,126 @@ internal fun Line(text: String, modifier: Modifier = Modifier, strong: Boolean =
     )
 }
 
-/** The period switch, on the report the print button, then the earlier and later arrows (029 FR-004). */
+/** Widens past the [by] padding on the sides and top of the list around it. */
+private fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
+    val extra = by.roundToPx()
+    val width = constraints.maxWidth + 2 * extra
+    val placed = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, (placed.height - extra).coerceAtLeast(0)) { placed.place(-extra, -extra) }
+}
+
+/**
+ * The earlier and later arrows around the school's label for the period, on the header's green. The label opens the
+ * choice of month, term or year (029 FR-001, FR-004).
+ */
 @Composable
-internal fun PeriodControls(vm: StudentProgressViewModel, period: ProgressPeriod, print: (() -> Unit)? = null) {
+private fun PeriodControls(vm: StudentProgressViewModel, period: ProgressPeriod, modifier: Modifier = Modifier) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    Column(verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        TrackTabs(
-            options = listOf(
-                MbOption("month", stringResource(R.string.progress_period_month)),
-                MbOption("term", stringResource(R.string.progress_period_term)),
-                MbOption("year", stringResource(R.string.progress_period_year)),
-            ),
-            selectedId = vm.kind,
-            onSelect = vm::setPeriod,
-        )
-        if (print != null && period.label != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                MbButton(
-                    text = stringResource(R.string.progress_print), onClick = print, variant = MbButtonVariant.Secondary,
-                    icon = R.drawable.ic_printer,
+    val type = LocalMbType.current
+    var open by remember { mutableStateOf(false) }
+    val kindLabel = stringResource(R.string.progress_period_label)
+    Row(modifier.clip(CircleShape).background(colors.onMain.copy(alpha = 0.14f)), verticalAlignment = Alignment.CenterVertically) {
+        BandStep(R.drawable.ic_chevron_left, stringResource(R.string.progress_period_earlier), period.earlierOn != null) { vm.on = period.earlierOn }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Row(
+                Modifier.fillMaxWidth().defaultMinSize(minHeight = space.control)
+                    .clickable(role = Role.DropdownList, onClickLabel = kindLabel) { open = true },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(space.s1, Alignment.CenterHorizontally),
+            ) {
+                BasicText(
+                    text = period.label ?: stringResource(R.string.progress_no_period),
+                    modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                    style = type.bodyStrong.copy(color = colors.onMain, textAlign = TextAlign.Center),
                 )
+                Icon(painterResource(R.drawable.ic_chevron_down), null, tint = colors.onMain, modifier = Modifier.size(16.dp))
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = colors.raised) {
+                listOf("month" to R.string.progress_period_month, "term" to R.string.progress_period_term, "year" to R.string.progress_period_year)
+                    .forEach { (kind, label) ->
+                        DropdownMenuItem(
+                            modifier = Modifier.semantics { selected = kind == vm.kind },
+                            text = { BasicText(stringResource(label), style = type.body.copy(color = colors.fg)) },
+                            trailingIcon = if (kind != vm.kind) null else {
+                                { Icon(painterResource(R.drawable.ic_check), null, tint = colors.mainText, modifier = Modifier.size(18.dp)) }
+                            },
+                            onClick = { open = false; vm.setPeriod(kind) },
+                        )
+                    }
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s4)) {
-            RoundStep(R.drawable.ic_chevron_left, stringResource(R.string.progress_period_earlier), period.earlierOn != null) { vm.on = period.earlierOn }
-            BasicText(
-                text = period.label ?: stringResource(R.string.progress_no_period),
-                modifier = Modifier.weight(1f).semantics { heading() },
-                style = LocalMbType.current.heading.copy(color = colors.fg, textAlign = TextAlign.Center),
-            )
-            RoundStep(R.drawable.ic_chevron_right, stringResource(R.string.progress_period_later), period.laterOn != null) { vm.on = period.laterOn }
-        }
+        BandStep(R.drawable.ic_chevron_right, stringResource(R.string.progress_period_later), period.laterOn != null) { vm.on = period.laterOn }
     }
 }
 
-/** الحصيلة as the web's report page: the dark hero with the three results, then the cards in the web's order. */
 @Composable
-private fun ReportBody(vm: StudentProgressViewModel, report: ProgressReport, print: () -> Unit) {
+private fun BandStep(@DrawableRes icon: Int, label: String, enabled: Boolean, onClick: () -> Unit) {
     val space = LocalMbSpacing.current
-    val colors = LocalMbColors.current
-    val type = LocalMbType.current
-    PeriodControls(vm, report.period, print)
+    Box(
+        Modifier.size(space.control).alpha(if (enabled) 1f else 0.35f).clip(CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { Icon(painterResource(icon), null, tint = LocalMbColors.current.onMain, modifier = Modifier.size(16.dp)) }
+}
 
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(space.radiusPanel)).background(ProgressArt.hero).padding(space.s4),
-        verticalArrangement = Arrangement.spacedBy(space.s5),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s4)) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(ProgressArt.avatar), contentAlignment = Alignment.Center) {
-                BasicText(
-                    report.studentName.trim().take(1),
-                    style = type.title.copy(color = ProgressArt.avatarText, fontWeight = FontWeight(700)),
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                BasicText(
-                    report.studentName,
-                    style = type.heading.copy(color = ProgressArt.heroText, fontWeight = FontWeight(700)),
-                    modifier = Modifier.semantics { heading() },
-                )
-                BasicText(report.unit, style = type.small.copy(color = ProgressArt.heroSoft))
-            }
+/** Who the progress is about and the three results of the period, each a way into its own tab (029 FR-001). */
+@Composable
+private fun ProgressHead(vm: StudentProgressViewModel, name: String) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val type = LocalMbType.current
+    val report = vm.report
+    val soft = colors.onMain.copy(alpha = 0.8f)
+    Column(verticalArrangement = Arrangement.spacedBy(space.s3), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(56.dp).clip(CircleShape).background(ProgressArt.avatar), contentAlignment = Alignment.Center) {
+            BasicText(name.trim().take(1), style = type.title.copy(color = ProgressArt.avatarText, fontWeight = FontWeight(700)))
         }
-        if (report.period.label != null && report.results.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                report.results.forEachIndexed { i, r ->
-                    if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(ProgressArt.heroRule))
-                    // As progress.css: of three results, the first column takes twice the room.
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText(
+                name,
+                style = type.heading.copy(color = colors.onMain, fontWeight = FontWeight(700), textAlign = TextAlign.Center),
+                modifier = Modifier.semantics { heading() },
+            )
+            report?.let { BasicText(it.unit, style = type.small.copy(color = soft, textAlign = TextAlign.Center)) }
+        }
+        if (report != null && report.period.label != null && report.results.isNotEmpty()) {
+            val shape = RoundedCornerShape(space.radiusControl)
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min).alpha(if (vm.content == ProgressLoad.Loading) 0.5f else 1f),
+                horizontalArrangement = Arrangement.spacedBy(space.s2),
+            ) {
+                report.results.forEach { r ->
+                    val tab = when (r.key) {
+                        "absence" -> ProgressTab.Absences.takeIf { vm.attendance }
+                        "memorization" -> ProgressTab.Memorization
+                        "repetition" -> ProgressTab.Repetition
+                        else -> null
+                    }
                     Column(
-                        Modifier.weight(if (i == 0 && report.results.size == 3) 2f else 1f)
-                            .padding(start = if (i == 0) 0.dp else space.s2, end = space.s2),
+                        Modifier.weight(1f).fillMaxHeight().defaultMinSize(minHeight = space.control).clip(shape)
+                            .background(colors.onMain.copy(alpha = 0.12f))
+                            .clickable(enabled = tab != null, role = Role.Button) { tab?.let(vm::select) }
+                            .padding(space.s2),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(space.s1),
                     ) {
-                        BasicText(r.label, style = type.small.copy(color = ProgressArt.heroSoft))
-                        BasicText(r.value, style = type.bodyStrong.copy(color = ProgressArt.heroAccent, fontWeight = FontWeight(700)))
+                        BasicText(r.label, style = type.small.copy(color = soft, textAlign = TextAlign.Center))
+                        BasicText(r.value, style = type.bodyStrong.copy(color = ProgressArt.heroAccent, fontWeight = FontWeight(700), textAlign = TextAlign.Center))
                     }
                 }
             }
         }
     }
+}
+
+/** الحصيلة: the cards in the web's order; the results are in the header. */
+@Composable
+private fun ReportBody(report: ProgressReport) {
+    val space = LocalMbSpacing.current
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
 
     ProgressCard(stringResource(R.string.progress_goals)) {
         if (report.goals.isEmpty()) CardEmpty(stringResource(R.string.progress_goals_empty))
@@ -493,11 +560,10 @@ internal fun Meter(done: Int, target: Int, modifier: Modifier = Modifier, fill: 
 }
 
 @Composable
-private fun AbsencesBody(vm: StudentProgressViewModel, absences: ProgressAbsences) {
+private fun AbsencesBody(absences: ProgressAbsences) {
     val space = LocalMbSpacing.current
     val colors = LocalMbColors.current
     val type = LocalMbType.current
-    PeriodControls(vm, absences.period)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
         absences.counts.forEach {
             Column(

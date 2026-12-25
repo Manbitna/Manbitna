@@ -105,4 +105,13 @@ struct HomeContentTests {
             }
         }
     }
+
+    /// 028 FR-038: these pages print no heading of their own, so the bar must have a name for them.
+    @Test func pagesWithAStandingNameTitleTheirBar() {
+        let pages: [SchoolPage] = [
+            .Enrol, .EditStudent, .Duplicates, .Import, .ImportHistory, .MyAbsence, .OfficeAbsence, .PickAbsentTeacher,
+            .ReportTeacherAbsence, .CoverOptions, .CoverHistory, .CallGuardian, .PupilAttendance, .Correction,
+        ]
+        for page in pages { #expect(page.titleKey(role: "director") != nil, "\(page.rawValue)") }
+    }
 }

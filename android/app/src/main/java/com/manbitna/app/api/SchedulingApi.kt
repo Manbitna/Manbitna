@@ -45,6 +45,8 @@ interface SchedulingApi : com.manbitna.app.followup.QueueSource {
     suspend fun getStaff(id: String): StaffDetail
     suspend fun getMyStaff(): StaffDetail
     suspend fun updateStaffPhoto(id: String, photo: String?) { error("Unavailable") }
+    /** 048 FR-006: `starts_on` only while it is ahead (null leaves it). */
+    suspend fun updateStaff(id: String, kind: String, title: String, startsOn: String?): StaffDetail = error("Unavailable")
     suspend fun findStaffPersonCandidates(query: String): List<StaffPersonCandidate> = emptyList()
     suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean = false, photo: String? = null, options: StaffCreationOptions = StaffCreationOptions()): StaffDetail
     suspend fun endStaff(id: String, effectiveOn: String, reason: String): StaffEndResult
@@ -334,6 +336,12 @@ class HttpSchedulingApi(
 
     override suspend fun getMyStaff(): StaffDetail =
         parseStaffDetail(JSONObject(request("GET", "/my/staff")))
+
+    override suspend fun updateStaff(id: String, kind: String, title: String, startsOn: String?): StaffDetail {
+        val body = JSONObject().put("kind", kind).put("title", title)
+        startsOn?.let { body.put("starts_on", it) }
+        return parseStaffDetail(JSONObject(request("PATCH", "/staff/$id", body)))
+    }
 
     override suspend fun updateStaffPhoto(id: String, photo: String?) {
         val path = "/profile-photos/staff/${URLEncoder.encode(id, "UTF-8")}"

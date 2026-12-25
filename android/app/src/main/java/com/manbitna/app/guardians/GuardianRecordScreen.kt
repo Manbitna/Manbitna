@@ -87,7 +87,7 @@ fun GuardianRecordScreen(
 
         if (current != null) {
             Column(
-                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = space.s3),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
                 MbSectionHeader(text = stringResource(R.string.guardians_section_details))

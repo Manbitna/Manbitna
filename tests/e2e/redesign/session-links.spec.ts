@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { withOneOffRegister } from '../attendance-support';
+import { SIDR_WEEKEND, toNextWeek } from '../week';
 import type { Page } from '@playwright/test';
 
 const ROOT = '/s/sidr/director';
@@ -25,19 +26,27 @@ test.describe('027: session links from the office pages', () => {
 
     await page.goto(`${ROOT}/office/timetables`);
     await collect('overview', '[data-testid=overview-lesson]');
-    await page.getByTestId('overview-many').first().click();
-    await collect('overview pick', '[data-testid=overview-pick-row] a.of-link');
+    // The overview shows the current week only: nothing is simultaneous in it on a weekend.
+    if (!SIDR_WEEKEND) {
+      await page.getByTestId('overview-many').first().click();
+      await collect('overview pick', '[data-testid=overview-pick-row] a.of-link');
+    }
 
     await page.goto(`${ROOT}/office/groups`);
     const group = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));
     await page.goto(`${group}/timetable`);
+    await toNextWeek(page);
     await collect('group week', '[data-testid=session-row] a[href*="/register"]');
 
     await page.goto(`${ROOT}/office/today`);
-    await collect('today', '[data-testid=session-row] a.dv-id');
-    await page.goto(`${ROOT}/office/sessions`);
+    // Today has no lesson on a weekend (Friday and Saturday at Sidr).
+    if (await page.locator('[data-testid=session-row] a.dv-id').count()) await collect('today', '[data-testid=session-row] a.dv-id');
+    // A week from today: today alone has no lesson on a weekend.
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    await page.goto(`${ROOT}/office/sessions?from=${day(0)}&from_to=${day(7)}`);
     await collect('search', '[data-testid=session-row] a.dv-id');
     await page.goto(`${ROOT}/office/sessions/week`);
+    await toNextWeek(page);
     await collect('sessions week', '.wg-wrap a[href*="/sessions/"]');
     await page.goto(`${ROOT}/registers/outstanding?view=week`);
     if (await page.locator('tbody .dv-r a.dv-id').count()) await collect('late list', 'tbody .dv-r a.dv-id');
@@ -87,8 +96,10 @@ test.describe('027: no internal link or form action on the office pages is dead'
       await crawl(page, label);
     }
     await page.goto(`${ROOT}/office/timetables`);
-    await page.getByTestId('overview-many').first().click();
-    await crawl(page, 'overview pick');
+    if (!SIDR_WEEKEND) {
+      await page.getByTestId('overview-many').first().click();
+      await crawl(page, 'overview pick');
+    }
     await page.goto(`${ROOT}/office/groups`);
     const group = await page.locator('a[href*="/office/groups/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!).find((h) => /groups\/[0-9a-f-]{36}$/.test(h)));
     await page.goto(`${group}/timetable`);

@@ -205,7 +205,7 @@ struct MbWeekTable: View {
             } else {
                 HStack(alignment: .top, spacing: 0) {
                     timeAxis(hours: hours)
-                    dayBody(dayIndex: shown, placed: dayLessons, hours: hours, shaded: day.restDay, today: day.isToday)
+                    dayBody(dayIndex: shown, placed: dayLessons, hours: hours, shaded: day.restDay)
                 }
             }
         }
@@ -328,7 +328,7 @@ struct MbWeekTable: View {
             HStack(alignment: .top, spacing: 0) {
                 timeAxis(hours: hours)
                 ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                    dayBody(dayIndex: index, placed: placed[index] ?? [], hours: hours, shaded: day.restDay, today: day.isToday)
+                    dayBody(dayIndex: index, placed: placed[index] ?? [], hours: hours, shaded: day.restDay)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -336,7 +336,7 @@ struct MbWeekTable: View {
     }
 
     /// One day's lessons on the shared axis: hour lines, then each lesson in its lane or its overflow cell.
-    private func dayBody(dayIndex: Int, placed: [PlacedLesson], hours: ClosedRange<Int>, shaded: Bool, today: Bool) -> some View {
+    private func dayBody(dayIndex: Int, placed: [PlacedLesson], hours: ClosedRange<Int>, shaded: Bool) -> some View {
         let colors = theme.colors
         let totalHeight = hourHeight * CGFloat(hours.upperBound - hours.lowerBound)
         let perMinute = hourHeight / 60
@@ -375,7 +375,7 @@ struct MbWeekTable: View {
         }
         .frame(height: totalHeight)
         .background(shaded ? colors.surface : colors.bg)
-        .overlay(Rectangle().strokeBorder(today ? colors.main : colors.line, lineWidth: today ? 1.5 : Tokens.Size.hair))
+        .overlay(Rectangle().strokeBorder(colors.line, lineWidth: Tokens.Size.hair))
     }
 
     private func lessonBlock(_ placed: PlacedLesson) -> some View {

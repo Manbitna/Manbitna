@@ -100,12 +100,27 @@ class StaffViewModel(
         return created
     }
 
-    fun addAvailabilityWindow(window: AvailabilityWindow) {
-        draftAvailability = draftAvailability + window
+    /** The week as edited on the page; nothing is sent until [saveAvailability] (048 FR-012). */
+    fun setAvailability(windows: List<AvailabilityWindow>) {
+        draftAvailability = windows
     }
 
-    fun removeAvailabilityWindow(index: Int) {
-        draftAvailability = draftAvailability.filterIndexed { i, _ -> i != index }
+    fun discardAvailability() {
+        draftAvailability = detail?.availability.orEmpty()
+    }
+
+    /** Type, title and start date, then the number when [phone] is one to replace (048 FR-006, FR-007). */
+    suspend fun updateRecord(kind: String, title: String, startsOn: String?, phone: String?, reason: String): Boolean {
+        val before = detail ?: return false
+        return runCatchingProblem {
+            val saved = api.updateStaff(before.id, kind, title, startsOn)
+            // The update answers with the photo's revision only, not its bytes.
+            detail = saved.copy(contact = saved.contact ?: before.contact, availability = before.availability, photo = saved.photo ?: before.photo)
+            if (phone != null) {
+                val contact = api.setStaffContact(before.id, phone, reason)
+                detail = detail?.copy(contact = contact)
+            }
+        }
     }
 
     /** Sends the full weekly availability set to `PUT /staff/{id}/availability`. */
@@ -115,14 +130,6 @@ class StaffViewModel(
             val saved = api.replaceAvailability(id, draftAvailability)
             draftAvailability = saved
             detail = detail?.copy(availability = saved)
-        }
-    }
-
-    suspend fun updateContact(phone: String, reason: String): Boolean {
-        val id = detail?.id ?: return false
-        return runCatchingProblem {
-            val contact = api.setStaffContact(id, phone, reason)
-            detail = detail?.copy(contact = contact)
         }
     }
 

@@ -1,5 +1,25 @@
 package com.manbitna.app.home
 
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbColors
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import java.time.ZoneId
 import java.time.LocalDateTime
 import com.manbitna.app.schedule.WeekAgendaScreen
@@ -130,17 +150,49 @@ internal fun OfficeWorkShortcuts(access: SchoolAccess, open: (SchoolRoute) -> Un
 
 @Composable
 internal fun TeacherWorkShortcuts(access: SchoolAccess, open: (SchoolRoute) -> Unit) {
-    WorkLinks(
+    WorkTiles(
         listOf(
-            SchoolPage.ReportMyAbsence to R.string.android_report_my_absence,
-            SchoolPage.MyAbsences to R.string.absence_my_title,
-            SchoolPage.Groups to R.string.groups_teacher_title,
-            SchoolPage.OwnStaff to R.string.android_own_staff_record,
-            SchoolPage.CoverDesk to R.string.cover_desk_title,
-            SchoolPage.OfficeAbsences to R.string.absence_office_title,
+            Triple(SchoolPage.ReportMyAbsence, R.string.android_report_my_absence, R.drawable.ic_calendar),
+            Triple(SchoolPage.MyAbsences, R.string.absence_my_title, R.drawable.ic_clock),
+            Triple(SchoolPage.Groups, R.string.groups_teacher_title, R.drawable.ic_users),
+            Triple(SchoolPage.OwnStaff, R.string.android_own_staff_record, R.drawable.ic_id_card),
+            Triple(SchoolPage.CoverDesk, R.string.cover_desk_title, R.drawable.ic_arrow_up_down),
+            Triple(SchoolPage.OfficeAbsences, R.string.absence_office_title, R.drawable.ic_file_text),
         ).filter { access.allows(it.first) },
         open,
     )
+}
+
+/** The teacher home's shortcuts as tinted tiles, two by two (048 FR-019). */
+@Composable
+private fun WorkTiles(entries: List<Triple<SchoolPage, Int, Int>>, open: (SchoolRoute) -> Unit) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val type = LocalMbType.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+        entries.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                pair.forEach { (page, name, icon) ->
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(space.radiusControl))
+                            .background(colors.mainTint)
+                            .defaultMinSize(minHeight = 56.dp)
+                            .clickable(role = Role.Button) { open(SchoolRoute(page)) }
+                            .padding(horizontal = space.s3, vertical = space.s2),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(space.s2),
+                    ) {
+                        Icon(painterResource(icon), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(22.dp))
+                        BasicText(stringResource(name), Modifier.weight(1f), style = type.small.copy(color = colors.mainText, fontWeight = FontWeight.SemiBold))
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
 }
 
 @Composable

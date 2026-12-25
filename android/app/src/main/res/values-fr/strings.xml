@@ -560,6 +560,12 @@
     <string name="students_edit_title">Modifier les informations de l\'élève</string>
     <string name="students_tabs_label">Sections de la fiche de l\'élève</string>
     <string name="students_tab_overview">Vue d\'ensemble</string>
+    <string name="students_follow_up">Suivi</string>
+    <string name="students_record_data">Informations</string>
+    <string name="students_tile_attendance">Présence</string>
+    <string name="students_tile_timetable">Horaire</string>
+    <string name="students_tile_progress">Hifz</string>
+    <string name="students_tile_presence">Convoquer</string>
     <string name="students_tab_guardians">Responsables</string>
     <string name="students_search_before_add">Chercher avant d\'ajouter</string>
     <string name="students_search_label">Chercher par nom ou numéro scolaire</string>
@@ -583,6 +589,13 @@
     <string name="students_detail_latin">Nom en lettres latines</string>
     <string name="students_detail_sex">Sexe</string>
     <string name="students_detail_dob">Date de naissance</string>
+    <string name="students_detail_age">Âge</string>
+    <plurals name="students_detail_age_years">
+        <item quantity="one">%2$s an</item>
+        <item quantity="other">%2$s ans</item>
+    </plurals>
+    <string name="students_detail_since">%1$s depuis le</string>
+    <string name="guardians_first">Premier responsable</string>
     <string name="students_detail_status">Statut</string>
     <string name="students_detail_account">Compte de connexion</string>
     <string name="students_account_none">Aucun compte</string>
@@ -1080,6 +1093,15 @@
     <string name="staff_availability_to">À</string>
     <string name="staff_availability_none">Disponibilités non déclarées.</string>
     <string name="staff_availability_save">Enregistrer les disponibilités</string>
+    <string name="staff_availability_drag">Glissez sur des heures libres pour ajouter un créneau. Sélectionnez un créneau pour le modifier.</string>
+    <string name="staff_availability_times">Horaires en chiffres</string>
+    <string name="staff_availability_copy">Copier vers d’autres jours</string>
+    <string name="staff_availability_delete">Supprimer</string>
+    <string name="staff_availability_unsaved">Modifications non enregistrées</string>
+    <string name="staff_availability_discard">Annuler</string>
+    <string name="staff_availability_hold">Appuyez longuement puis glissez pour ajouter un créneau. Touchez un créneau pour le modifier.</string>
+    <string name="staff_availability_add">Ajouter un créneau</string>
+    <string name="staff_availability_edit">Modifier le créneau</string>
     <string name="staff_contact">Numéro de téléphone</string>
     <string name="staff_contact_none">Aucun numéro enregistré.</string>
     <string name="staff_contact_verified">Vérifié</string>
@@ -1589,6 +1611,7 @@
     <string name="schedule_week_prev">Semaine précédente</string>
     <string name="schedule_week_next">Semaine suivante</string>
     <string name="schedule_week_label">Semaine du %1$s au %2$s</string>
+    <string name="schedule_week_back">Revenir à cette semaine</string>
     <string name="schedule_teacher_title">Mon emploi du temps</string>
     <string name="schedule_teacher_empty">Vous n\'avez aucune séance cette semaine.</string>
     <string name="schedule_family_title">Emploi du temps des cours</string>
@@ -1608,6 +1631,10 @@
     <string name="subject_week_draft">Brouillon</string>
     <string name="subject_week_draft_label">%1$s (début le %2$s)</string>
     <string name="subject_week_overlap">Chevauchement</string>
+    <string name="subject_week_other">Autres emplois du temps</string>
+    <string name="subject_week_in_force_now">En vigueur</string>
+    <string name="subject_week_draft_starts">Brouillon · commence le %1$s</string>
+    <string name="subject_week_draft_warning">Brouillon non publié · à partir du %1$s</string>
     <string name="subject_week_child">Enfant</string>
     <string name="wg_current_week">Semaine actuelle</string>
     <string name="wg_choose_day">Choisir un jour</string>
@@ -3171,8 +3198,8 @@
     <string name="progress_error_reason">Indiquez un motif de %1$s à %2$s caractères.</string>
     <string name="progress_destinations">Suivi</string>
     <string name="progress_report">Bilan</string>
-    <string name="progress_map_memorization">Carte de mémorisation</string>
-    <string name="progress_map_repetition">Carte de répétition</string>
+    <string name="progress_map_memorization">Mémorisation</string>
+    <string name="progress_map_repetition">Répétition</string>
     <string name="progress_unit">Unité d’apprentissage</string>
     <string name="progress_units_small">Sourates, versets et pages</string>
     <string name="progress_unit_scope">Le choix vaut pour la mémorisation et la répétition de cet élève. Les devoirs déjà donnés gardent leurs limites.</string>

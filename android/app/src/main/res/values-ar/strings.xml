@@ -590,6 +590,12 @@
     <string name="students_edit_title">تعديل بيانات الطالب</string>
     <string name="students_tabs_label">أقسام سجل الطالب</string>
     <string name="students_tab_overview">نظرة عامة</string>
+    <string name="students_follow_up">المتابعة</string>
+    <string name="students_record_data">البيانات</string>
+    <string name="students_tile_attendance">الحضور</string>
+    <string name="students_tile_timetable">الجدول</string>
+    <string name="students_tile_progress">الحفظ</string>
+    <string name="students_tile_presence">استدعاء</string>
     <string name="students_tab_guardians">أولياء الأمور</string>
     <string name="students_search_before_add">ابحث قبل الإضافة</string>
     <string name="students_search_label">ابحث بالاسم أو الرقم المدرسي</string>
@@ -613,6 +619,17 @@
     <string name="students_detail_latin">الاسم بالحروف اللاتينية</string>
     <string name="students_detail_sex">الجنس</string>
     <string name="students_detail_dob">تاريخ الميلاد</string>
+    <string name="students_detail_age">العمر</string>
+    <plurals name="students_detail_age_years">
+        <item quantity="zero">%2$s سنة</item>
+        <item quantity="one">سنة واحدة</item>
+        <item quantity="two">سنتان</item>
+        <item quantity="few">%2$s سنوات</item>
+        <item quantity="many">%2$s سنة</item>
+        <item quantity="other">%2$s سنة</item>
+    </plurals>
+    <string name="students_detail_since">%1$s منذ</string>
+    <string name="guardians_first">وليّ الأمر الأول</string>
     <string name="students_detail_status">الحالة</string>
     <string name="students_detail_account">حساب الدخول</string>
     <string name="students_account_none">لا يوجد حساب</string>
@@ -1119,6 +1136,15 @@
     <string name="staff_availability_to">إلى</string>
     <string name="staff_availability_none">لم تُحدَّد أوقات التفرّغ.</string>
     <string name="staff_availability_save">حفظ أوقات التفرّغ</string>
+    <string name="staff_availability_drag">اسحب فوق ساعات فارغة لإضافة وقت. المس وقتًا لتعديله.</string>
+    <string name="staff_availability_times">أوقات بالأرقام</string>
+    <string name="staff_availability_copy">نسخ إلى أيام أخرى</string>
+    <string name="staff_availability_delete">حذف</string>
+    <string name="staff_availability_unsaved">تغييرات غير محفوظة</string>
+    <string name="staff_availability_discard">تراجع</string>
+    <string name="staff_availability_hold">اضغط مطولًا ثم اسحب لإضافة وقت. المس وقتًا لتعديله.</string>
+    <string name="staff_availability_add">إضافة وقت</string>
+    <string name="staff_availability_edit">تعديل الوقت</string>
     <string name="staff_contact">رقم الهاتف</string>
     <string name="staff_contact_none">لا يوجد رقم مسجّل.</string>
     <string name="staff_contact_verified">موثّق</string>
@@ -1628,6 +1654,7 @@
     <string name="schedule_week_prev">الأسبوع السابق</string>
     <string name="schedule_week_next">الأسبوع التالي</string>
     <string name="schedule_week_label">أسبوع %1$s إلى %2$s</string>
+    <string name="schedule_week_back">العودة إلى الأسبوع الحالي</string>
     <string name="schedule_teacher_title">جدولي</string>
     <string name="schedule_teacher_empty">لا حصص لك هذا الأسبوع.</string>
     <string name="schedule_family_title">جدول الحصص</string>
@@ -1647,6 +1674,10 @@
     <string name="subject_week_draft">مسودة</string>
     <string name="subject_week_draft_label">%1$s (يبدأ %2$s)</string>
     <string name="subject_week_overlap">تداخل</string>
+    <string name="subject_week_other">جداول أخرى</string>
+    <string name="subject_week_in_force_now">المطبَّق حاليًا</string>
+    <string name="subject_week_draft_starts">مسودّة · يبدأ %1$s</string>
+    <string name="subject_week_draft_warning">مسودّة غير منشورة · تبدأ %1$s</string>
     <string name="subject_week_child">الابن</string>
     <string name="wg_current_week">الأسبوع الحالي</string>
     <string name="wg_choose_day">اختر يومًا</string>
@@ -3232,8 +3263,8 @@
     <string name="progress_error_reason">اكتب سببًا من %1$s إلى %2$s حرف.</string>
     <string name="progress_destinations">المتابعة</string>
     <string name="progress_report">الحصيلة</string>
-    <string name="progress_map_memorization">خريطة الحفظ</string>
-    <string name="progress_map_repetition">خريطة التكرار</string>
+    <string name="progress_map_memorization">الحفظ</string>
+    <string name="progress_map_repetition">التكرار</string>
     <string name="progress_unit">وحدة التعلّم</string>
     <string name="progress_units_small">السور والآيات والصفحات</string>
     <string name="progress_unit_scope">يسري الاختيار على الحفظ والتكرار لهذا التلميذ. تبقى التكليفات السابقة بحدودها الأصلية.</string>

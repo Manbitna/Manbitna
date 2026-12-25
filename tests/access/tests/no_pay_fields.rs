@@ -132,15 +132,29 @@ fn no_page_of_feature_003_has_a_pay_field_and_the_number_stays_in_its_gated_bloc
         "the number appears in these pages only"
     );
     for (rel, source) in &with_number {
-        let gate = source.find("{% if let Some(c) = contact %}").unwrap_or_else(|| panic!("{rel}: no gate"));
-        // (The header comment of a template may name the block; the block itself comes after the gate.)
-        source[gate..].find("<section class=\"stack\" aria-labelledby=\"contact-h\" data-testid=\"staff-phone\"").unwrap_or_else(|| panic!("{rel}: the block is not inside the gate"));
-        let end = source[gate..].find("{% endif %}\n{% endblock %}").map(|i| gate + i).unwrap_or_else(|| panic!("{rel}: the gate is not closed at the end"));
-        for marker in ["e164", ".display", "staff-phone-number"] {
-            for (i, _) in source.match_indices(marker) {
-                assert!((gate..end).contains(&i), "{rel}: `{marker}` outside the gated block");
+        // The byte ranges of every `if let Some(c) = contact` block, following the nesting of `if` and `endif`.
+        let mut open: Vec<Option<usize>> = Vec::new();
+        let mut gates: Vec<(usize, usize)> = Vec::new();
+        for (at, _) in source.match_indices("{% ") {
+            let tag = &source[at + 3..];
+            if tag.starts_with("if ") {
+                open.push(tag.starts_with("if let Some(c) = contact %}").then_some(at));
+            } else if tag.starts_with("endif ")
+                && let Some(Some(start)) = open.pop()
+            {
+                gates.push((start, at));
             }
         }
+        assert!(!gates.is_empty(), "{rel}: no gate");
+        let gated = |i: usize| gates.iter().any(|(start, end)| (*start..*end).contains(&i));
+        for marker in ["e164", ".display", "staff-phone\"", "staff-phone-number"] {
+            for (i, _) in source.match_indices(marker) {
+                // The header comment of a template may name the block.
+                let in_comment = source[..i].rfind("{#").is_some_and(|c| !source[c..i].contains("#}"));
+                assert!(in_comment || gated(i), "{rel}: `{marker}` outside a gated block");
+            }
+        }
+        assert!(source.contains("data-testid=\"staff-phone\""), "{rel}: the number's block is gone");
     }
     // No other page names a phone at all (the directory rows and the lists carry none).
     for path in &pages {

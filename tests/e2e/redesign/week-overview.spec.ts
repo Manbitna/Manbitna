@@ -2,9 +2,12 @@
 // (feature 027 T022; FR-006, FR-007).
 import { expect, test } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
+import { SIDR_WEEKEND } from '../week';
 
 test.describe('027 US2: weekly overview', () => {
   test.beforeEach(({}, info) => needsDatabase(info.skip));
+
+  test.skip(SIDR_WEEKEND, 'the overview shows the current week only: no weekday lesson is left on a weekend');
 
   test('simultaneous lessons show a count and the pick lists each one with its own page', async ({ browser, baseURL }) => {
     const url = baseURL ?? 'http://localhost:8787';

@@ -50,10 +50,10 @@ struct TimetablesView: View {
                 onRetry: { Task { await model.loadVersions() } },
                 state: $list, onOpen: onOpen,
                 header: {
-                    MbButton(l10n.t("timetable-new"), variant: .secondary, icon: "plus") { showCreate = true }
                     FailureBanner(failure: model.failure) { model.clearFailure() }
                 }
             )
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("timetable-new")) { showCreate = true } } }
             .mbBottomSheet(isPresented: $showCreate, title: l10n.t("timetable-new")) {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                     FailureBanner(failure: model.failure) { model.clearFailure() }
@@ -153,6 +153,7 @@ struct TimetableEditorView: View {
                     MbSkeleton(rows: 4)
                 }
             }
+            .mbPageTitle(model.detail?.summary.id == timetableId ? model.detail?.summary.label : nil)
             .mbLoad(id: timetableId, owner: model, name: "timetable") { await reload(); return model.failure == nil }
             .task(id: model.publication?.id) { await model.watchPublication() }
             .mbBottomSheet(
@@ -173,7 +174,6 @@ struct TimetableEditorView: View {
 
     @ViewBuilder private func header(_ format: PageFormat) -> some View {
         if let summary = model.detail?.summary, summary.id == timetableId {
-            SchedHeading(text: summary.label)
             HStack(spacing: Tokens.Space.s2) {
                 MbStatusChip(
                     kind: summary.status == "published" ? .present : summary.status == "draft" ? .late : .neutral,

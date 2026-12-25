@@ -42,7 +42,6 @@ struct ChangesView: View {
     var body: some View {
         PageFormatReader(monthNames: monthNames) { format in
             SchedPage {
-                MbButton(l10n.t("changes-new-session"), variant: .secondary, icon: "plus") { target = .new }
                 FailureBanner(failure: model.failure, onRetry: { Task { await load() } }) { model.clearFailure() }
                 NoticeBanner(text: noticeText, onClose: model.clearNotice)
                 sessionsSection(format)
@@ -50,6 +49,7 @@ struct ChangesView: View {
                 previewSection(format)
             }
             .mbLoad(id: "\(from)/\(to)", owner: model) { await load(); return model.failure == nil }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("changes-new-session")) { target = .new } } }
             .mbBottomSheet(
                 isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }),
                 title: l10n.t(session == nil ? "changes-new-title" : "changes-change-title")

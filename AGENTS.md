@@ -57,6 +57,11 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
   hand in a provider's console; exceptions and runbooks are in `infra/README.md`.
   The pilot runs on free tiers: every request fits 10 ms of CPU and 50 subrequests.
 
+## Screens
+
+Before adding or changing a screen, read `DESIGN.md`; phone screens are checked against its
+«Phone screens» rules.
+
 ## Repository map
 
 - `.specify/`: Spec Kit constitution, templates and scripts

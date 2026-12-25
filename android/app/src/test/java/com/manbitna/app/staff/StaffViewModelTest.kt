@@ -71,7 +71,7 @@ class StaffViewModelTest {
         vm.loadDetail("st-1")
 
         val added = AvailabilityWindow(weekday = 1, startTime = "08:00", endTime = "12:00")
-        vm.addAvailabilityWindow(added)
+        vm.setAvailability(listOf(existing, added))
         assertTrue(vm.saveAvailability())
         assertEquals(listOf(existing, added), api.lastAvailabilitySent)
     }

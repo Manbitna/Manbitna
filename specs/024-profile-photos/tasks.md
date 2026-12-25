@@ -36,3 +36,8 @@
 ## Dependencies
 
 T001–T005 form the foundation. The profile, creation and card stories may be exercised independently after it. T012 and T013 cover the combined result.
+
+## Phase 7 — The portrait is the control (FR-010, added 2026-12-24)
+
+- [x] T014 Make the portrait open the picker, or offer change and remove, in `android/app/src/main/java/com/manbitna/app/ui/components/ProfilePhoto.kt` and `ios/Manbitna/UI/Components/ProfilePhoto.swift`, on student and staff records and in the enrolment, staff and invitation forms. (FR-010)
+- [ ] T015 Check picking, saving and removing on both apps, records and forms. (FR-003, FR-010)

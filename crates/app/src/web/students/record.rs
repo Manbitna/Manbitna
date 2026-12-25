@@ -63,6 +63,8 @@ pub struct OverviewView {
     pub details: Vec<Detail>,
     /// Empty for a caller who may not edit.
     pub edit_href: String,
+    /// 048 FR-015: the pupil's other pages this caller may open, as (label, icon, href).
+    pub links: Vec<(String, &'static str, String)>,
 }
 
 pub struct FlagView {
@@ -309,7 +311,7 @@ fn overview_view(tr: Translator, loaded: &Loaded, edit_href: String) -> Overview
         };
         details.push(Detail { label: tr.t("students-detail-account"), value: account, ltr: false });
     }
-    OverviewView { details, edit_href }
+    OverviewView { details, edit_href, links: Vec::new() }
 }
 
 /// What the guardian rows need beyond the loaded record: the actor (links and dialogs), the school's
@@ -619,7 +621,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     let record_href = record_path(actor, student_id);
     let edit_href = if loaded.perms.write { format!("{record_href}/edit") } else { String::new() };
     let add_href = if loaded.perms.write { format!("{record_href}/guardians/add") } else { String::new() };
-    let overview = overview_view(tr, &loaded, edit_href);
+    let mut overview = overview_view(tr, &loaded, edit_href);
     let mut guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region, &RowContext { actor, fmt: &fmt, scheduled: &loaded.scheduled });
     if !loaded.record.status.is_archived() {
         guardians.presence = crate::web::presence::record_band(&req, tr, student_id).await.map_err(|e| auth.internal(e))?;
@@ -655,9 +657,16 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     // 029: a teacher on this page may reach the pupil through cover, which gives no progress.
     let can_progress = match actor.role {
         domain::Role::Director | domain::Role::Administrator => true,
-        domain::Role::Teacher => !panel_only && crate::web::attendance_ui::allow_action(&req, Action::ViewProgress, &domain::Resource::Student { school_id: actor.school_id, student_id }, actor.school.today).await,
+        domain::Role::Teacher => (!panel_only || tab == "overview") && crate::web::attendance_ui::allow_action(&req, Action::ViewProgress, &domain::Resource::Student { school_id: actor.school_id, student_id }, actor.school.today).await,
         _ => false,
     };
+    // 019 FR-001: the student's week; a teacher on this page already reaches the student.
+    if matches!(actor.role, domain::Role::Director | domain::Role::Administrator | domain::Role::Teacher) {
+        overview.links.push((tr.t("subject-timetable-action"), "calendar", format!("{record_href}/timetable")));
+    }
+    if can_progress {
+        overview.links.push((tr.t("progress-open"), "book-open", crate::web::progress::href(&actor.school.slug, actor.role, student_id)));
+    }
     if panel_only {
         let response = match tab {
             "guardians" => render(StatusCode::OK, &GuardiansPanel { tr, guardians }, &headers)?,

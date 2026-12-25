@@ -47,12 +47,6 @@ struct OfficeHomeView: View {
 
     @ViewBuilder private func blocks(_ summary: HomeWire.HomeSummary) -> some View {
         if let cards = summary.attention?.cards, !cards.isEmpty { attentionBlock(cards) }
-        if let count = summary.notificationUnreadBadge {
-            let title = l10n.t("notification-center-title")
-            MbButton(count > 0 ? "\(title) · \(number(count))" : title, variant: .secondary, icon: "bell") {
-                open(SchoolRoute(.NotificationCenter))
-            }
-        }
         if let decisions = summary.decisions { decisionsBlock(decisions) }
         if let timeline = summary.timeline { currentBlock(timeline) }
         summaryBlock(summary)
@@ -88,20 +82,28 @@ struct OfficeHomeView: View {
                     }
                 }
                 MbBandTitle(text: greeting)
-                if let lesson = heroLesson {
+                HStack(alignment: .bottom, spacing: Tokens.Space.s2) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(verbatim: lesson.title).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.onMain)
-                        if let detail = lesson.detail { MbBandMeta(text: detail) }
+                        if let lesson = heroLesson {
+                            Text(verbatim: lesson.title).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.onMain)
+                            if let detail = lesson.detail { MbBandMeta(text: detail) }
+                        }
                     }
-                    .padding(.top, Tokens.Space.s2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("home.lesson")
+                    if let scanEntrance {
+                        MbBandButton(icon: "camera", label: l10n.t("scan-attendance"), action: scanEntrance)
+                            .accessibilityIdentifier("home.scan")
+                    }
+                    if let count = model.summary?.notificationUnreadBadge {
+                        MbBandButton(icon: "bell", label: l10n.t("notification-center-title"), count: count) {
+                            open(SchoolRoute(.NotificationCenter))
+                        }
+                        .accessibilityIdentifier("home.notifications")
+                    }
                 }
-                if let scanEntrance {
-                    MbButton(l10n.t("scan-attendance"), variant: .secondary, icon: "camera", action: scanEntrance)
-                        .padding(.top, Tokens.Space.s3)
-                        .accessibilityIdentifier("home.scan")
-                }
+                .padding(.top, Tokens.Space.s2)
             }
             .padding(.top, Tokens.Space.s2)
         }

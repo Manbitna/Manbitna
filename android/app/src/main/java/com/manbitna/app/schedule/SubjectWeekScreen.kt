@@ -1,12 +1,15 @@
 package com.manbitna.app.schedule
 
+import com.manbitna.app.ui.components.MbBottomSheet
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -28,9 +31,8 @@ import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.MbDigits
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
-import com.manbitna.app.ui.components.MbButton
-import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSkeleton
@@ -50,7 +52,6 @@ import kotlinx.coroutines.CancellationException
  * open; overlapping sessions carry the overlap word; holidays and closures are listed under the
  * table. A refused or unknown subject reads as unavailable, never as an empty week.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SubjectWeekScreen(
     vm: SubjectWeekViewModel,
@@ -102,11 +103,22 @@ fun SubjectWeekScreen(
         }
     } ?: stringResource(R.string.subject_timetable_action)
     val draft = vm.drafts.firstOrNull { it.id == draftId }
+    // The office's version switch is offered only when a draft is open (019 FR-013, 048 FR-021).
+    val versions = office && vm.drafts.isNotEmpty()
+    var choosing by remember { mutableStateOf(false) }
+    fun startOf(effectiveFrom: String) = runCatching { LocalDate.parse(effectiveFrom) }.getOrNull()
+    @Composable fun dateOf(effectiveFrom: String) =
+        startOf(effectiveFrom)?.let { formatShortDate(it, language, monthNames, digits) } ?: effectiveFrom
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
             title = title,
-            subtitle = draft?.let { stringResource(R.string.subject_week_draft) + " · " + it.label },
+            subtitle = when {
+                draft != null -> stringResource(R.string.subject_week_draft) + " · " + draft.label
+                versions -> stringResource(R.string.subject_week_in_force)
+                else -> null
+            },
+            onSubtitle = { choosing = true }.takeIf { versions },
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
         )
@@ -130,38 +142,12 @@ fun SubjectWeekScreen(
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
             }
-            // The office's version switch: the timetable in force, then each open draft (FR-013).
-            if (office && vm.drafts.isNotEmpty()) {
-                MbSectionHeader(text = stringResource(R.string.subject_week_versions))
-                FlowRow(
+            draft?.let {
+                MbBanner(
+                    kind = MbBannerKind.Warning,
+                    text = stringResource(R.string.subject_week_draft_warning, dateOf(it.effectiveFrom)),
                     modifier = Modifier.padding(horizontal = space.s4),
-                    horizontalArrangement = Arrangement.spacedBy(space.s2),
-                    verticalArrangement = Arrangement.spacedBy(space.s2),
-                ) {
-                    MbButton(
-                        stringResource(R.string.subject_week_in_force),
-                        { draftId = null },
-                        variant = if (draftId == null) MbButtonVariant.Primary else MbButtonVariant.Secondary,
-                    )
-                    vm.drafts.forEach { d ->
-                        val start = runCatching { LocalDate.parse(d.effectiveFrom) }.getOrNull()
-                        MbButton(
-                            stringResource(
-                                R.string.subject_week_draft_label,
-                                d.label,
-                                start?.let { formatShortDate(it, language, monthNames, digits) } ?: d.effectiveFrom,
-                            ),
-                            {
-                                // A draft that starts after the week shown opens on its own first week.
-                                if (start != null && start > weekDays.last()) {
-                                    weekOffset += ((start.toEpochDay() - weekDays.first().toEpochDay()) / 7).toInt()
-                                }
-                                draftId = d.id
-                            },
-                            variant = if (draftId == d.id) MbButtonVariant.Primary else MbButtonVariant.Secondary,
-                        )
-                    }
-                }
+                )
             }
             WeekNavigator(
                 label = stringResource(
@@ -200,9 +186,62 @@ fun SubjectWeekScreen(
                     secondary = "${weekdayName(date, language)} ${formatShortDate(date, language, monthNames, digits)}",
                 )
             }
-            subjectLinks(vm.sessions, if (office) null else vm.linkableGroups, office)
-                .filter { it.first != subject }
-                .forEach { (target, name) -> MbListRow(primary = name, onClick = { onOpenSubject(target) }) }
+            // The other weeks this one leads to, each said to be a group, a teacher or a room (048 FR-020).
+            val links = subjectLinks(vm.sessions, if (office) null else vm.linkableGroups, office).filter { it.first != subject }
+            if (links.isNotEmpty()) {
+                MbSectionHeader(text = stringResource(R.string.subject_week_other))
+                MbListCard(Modifier.padding(horizontal = space.s4)) {
+                    links.forEachIndexed { i, (target, name) ->
+                        val (kind, icon) = when (target.kind) {
+                            SubjectKind.Teacher -> R.string.timetable_field_teacher to R.drawable.ic_user
+                            SubjectKind.Room -> R.string.timetable_field_room to R.drawable.ic_school
+                            else -> R.string.timetable_field_group to R.drawable.ic_users
+                        }
+                        MbListRow(
+                            primary = name, secondary = stringResource(kind), icon = icon, chevron = true,
+                            showDivider = i < links.lastIndex, onClick = { onOpenSubject(target) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (choosing) {
+        MbBottomSheet(onDismiss = { choosing = false }, title = stringResource(R.string.subject_week_versions)) {
+            val check: @Composable () -> Unit = {
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(20.dp))
+            }
+            MbListCard(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s4)) {
+                MbListRow(
+                    primary = stringResource(R.string.subject_week_in_force),
+                    secondary = stringResource(R.string.subject_week_in_force_now),
+                    selected = draftId == null,
+                    trailing = check.takeIf { draftId == null },
+                    onClick = {
+                        draftId = null
+                        choosing = false
+                    },
+                )
+                vm.drafts.forEachIndexed { i, d ->
+                    MbListRow(
+                        primary = d.label,
+                        secondary = stringResource(R.string.subject_week_draft_starts, dateOf(d.effectiveFrom)),
+                        selected = draftId == d.id,
+                        trailing = check.takeIf { draftId == d.id },
+                        showDivider = i < vm.drafts.lastIndex,
+                        onClick = {
+                            // A draft that starts after the week shown opens on its own first week.
+                            val start = startOf(d.effectiveFrom)
+                            if (start != null && start > weekDays.last()) {
+                                weekOffset += ((start.toEpochDay() - weekDays.first().toEpochDay()) / 7).toInt()
+                            }
+                            draftId = d.id
+                            choosing = false
+                        },
+                    )
+                }
+            }
         }
     }
 }

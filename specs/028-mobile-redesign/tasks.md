@@ -167,3 +167,10 @@ MVP is S0 plus US1: the office finds any dated lesson and submits its register o
 - [x] T071 [P] Android: pull to refresh on every data screen (FR-037)
 - [x] T072 [P] iPhone: the same (FR-037)
 - [x] T073 Check both apps on emulator and simulator: pull each hero, open a child and go back, switch tabs. Checked: office home on both; iPhone child-then-back and the other hero pages were not opened
+
+## Phase: one title, in the top bar (FR-038)
+
+- [x] T074 [P] Android: drop body headings that repeat the top bar; on-behalf title for a named teacher (FR-038)
+- [x] T075 [P] iPhone: standing names in the bar, record names through `mbPageTitle`, body headings removed (FR-038)
+- [ ] T076 Check both apps on emulator and simulator: group, guardian, pupil, teacher, absence and import pages
+- [x] T077 [P] Both apps: scan and notifications as icon buttons in the office home band (FR-025)

@@ -278,6 +278,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("incident", "3")
         .str("author", "3")
         .str("time", "3")
+        // 048 pupil overview
+        .str("years", "3")
+        .str("status", "3")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

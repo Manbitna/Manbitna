@@ -106,6 +106,10 @@ test('V1 and V2: a name with diacritics survives the round trip and the record s
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('.student-id')).toHaveCSS('direction', 'ltr');
+  // 048 FR-015: the pupil's other pages, as plain links beside the details.
+  const followUp = page.locator('[data-testid=student-follow-up]');
+  await expect(followUp.locator('a[href$="/timetable"]')).toBeVisible();
+  await expect(followUp.getByRole('link')).not.toHaveCount(0);
   await page.getByRole('tab', { name: 'أولياء الأمور' }).click();
   const rows = page.locator('.guardian-row');
   await expect(rows).toHaveCount(2);

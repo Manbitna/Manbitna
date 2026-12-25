@@ -61,7 +61,6 @@ fun CoverOptionsSheet(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(stringResource(R.string.cover_options_title))
         Text("${item.session.group.label} · \u2066${item.session.startTime}–${item.session.endTime}\u2069")
         vm.problem?.let { p -> Text(p.title.ifBlank { stringResource(R.string.server_error_title) }) }
         if (originalDecisionId != item.decision?.id || vm.conflictDetected) {

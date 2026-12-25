@@ -323,6 +323,26 @@ The teacher's register is the most used screen. Each pupil row has four joined r
 ### Decision rows (signature)
 Director homes open on decisions: a 50px rounded count tile (main tint with main text, or late and ok tones), a title and detail, and an action that drops under the text on phones.
 
+## Phone screens
+
+Rules from the founder's review of the pupil, teacher and progress screens (048). Check every new or changed Android and iPhone screen against them.
+
+- **Say each thing once.** The page title is in the app bar, never a heading in the body. A header carries who or what the page is about; facts below do not repeat its name, number or status.
+- **One school-coloured block.** A record's header holds identity, its main actions or figures. Do not stack a name band and a card of the same colour.
+- **Fill the width or move to the bar.** A button never sits alone at one side with empty space beside it. A list's add action is «+» in the app bar; a tab's main action spans the page; export and print are icons.
+- **Row actions start where the name starts.** The one or two frequent ones are labelled buttons of equal width; the rest, and anything destructive, sit behind «⋮». No rows of bare icons, and no text link beside them.
+- **Short facts go side by side,** in one card of two columns. Full-width label and value rows are for long values.
+- **A bar keeps as much room under its controls as above them.** Nothing sits on the green's edge.
+- **A pull never tears the header.** A school-coloured header that scrolls stretches with the pull
+  (`MbHeaderBand(stretches: true)` on iPhone). Pull every such screen down before calling it done.
+- **One way back.** A header that draws its own back hides the app bar. Creating something is its own page or a sheet, never a form that replaces the list with a return link.
+- **A control sits above everything it changes.** The progress month is in the top bar because it changes the figures and every tab.
+- **One row of tabs.** A second choice is a menu on the title it changes.
+- **Links look like links.** A row that opens something else has a heading or a chevron that says so.
+- **One mark per state.** If the day switcher shows today, the grid below needs no outline too.
+- **Every page sits on the page ground,** pushed pages included.
+- **Look before calling it done,** in Arabic on a phone, with a short page, an empty one and a long name. A design that is not obvious is mocked up first (`/speckit-mockup`).
+
 ## Do's and Don'ts
 
 ### Do:

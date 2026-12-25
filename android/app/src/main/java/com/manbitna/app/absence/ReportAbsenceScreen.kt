@@ -18,8 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
 import com.manbitna.app.api.ApiProblem
@@ -157,11 +155,6 @@ fun ReportAbsenceScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BasicText(
-            stringResource(if (onBehalf) R.string.absence_on_behalf_title else R.string.absence_new_title),
-            modifier = Modifier.semantics { heading() },
-            style = type.heading.copy(color = colors.fg),
-        )
         if (!staffName.isNullOrBlank()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicText(stringResource(R.string.absence_field_teacher), style = type.body.copy(color = colors.fg2))

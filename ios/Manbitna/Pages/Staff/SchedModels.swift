@@ -300,6 +300,9 @@ protocol StaffService: Sendable {
     func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool, photo: String?, options: Sched.StaffCreationOptions) async throws -> Sched.StaffRecord
     func endStaff(id: String, effectiveOn: String, reason: String) async throws -> Sched.StaffEnd
     func replaceAvailability(id: String, windows: [Sched.Window]) async throws -> [Sched.Window]
+    func updateStaff(id: String, kind: String, title: String, startsOn: String?) async throws -> Sched.StaffRecord
+    /// The number as the school now shows it.
+    func setStaffContact(id: String, phone: String, reason: String) async throws -> String
 }
 
 extension StaffService {
@@ -308,6 +311,12 @@ extension StaffService {
         MbDataPage()
     }
     func printStaff(_ state: MbDataViewState, directory: Sched.StaffDirectory?) async throws(APIError) -> Data { Data() }
+    func updateStaff(id: String, kind: String, title: String, startsOn: String?) async throws -> Sched.StaffRecord {
+        throw APIError.transport(.unrecognized)
+    }
+    func setStaffContact(id: String, phone: String, reason: String) async throws -> String {
+        throw APIError.transport(.unrecognized)
+    }
 }
 
 /// 003 US3: groups, their teachers, rosters and enrolments, and the students an office may add.

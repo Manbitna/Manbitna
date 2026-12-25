@@ -562,6 +562,12 @@
     <string name="students_edit_title">Edit the student\'s details</string>
     <string name="students_tabs_label">Sections of the student record</string>
     <string name="students_tab_overview">Overview</string>
+    <string name="students_follow_up">Follow-up</string>
+    <string name="students_record_data">Details</string>
+    <string name="students_tile_attendance">Attendance</string>
+    <string name="students_tile_timetable">Timetable</string>
+    <string name="students_tile_progress">Hifz</string>
+    <string name="students_tile_presence">Summon</string>
     <string name="students_tab_guardians">Guardians</string>
     <string name="students_search_before_add">Search before adding</string>
     <string name="students_search_label">Search by name or school ID</string>
@@ -585,6 +591,13 @@
     <string name="students_detail_latin">Name in Latin letters</string>
     <string name="students_detail_sex">Sex</string>
     <string name="students_detail_dob">Date of birth</string>
+    <string name="students_detail_age">Age</string>
+    <plurals name="students_detail_age_years">
+        <item quantity="one">%2$s year</item>
+        <item quantity="other">%2$s years</item>
+    </plurals>
+    <string name="students_detail_since">%1$s since</string>
+    <string name="guardians_first">First guardian</string>
     <string name="students_detail_status">Status</string>
     <string name="students_detail_account">Sign-in account</string>
     <string name="students_account_none">No account</string>
@@ -1082,6 +1095,15 @@
     <string name="staff_availability_to">To</string>
     <string name="staff_availability_none">Availability is not declared.</string>
     <string name="staff_availability_save">Save availability</string>
+    <string name="staff_availability_drag">Drag over empty hours to add a time. Select a time to change it.</string>
+    <string name="staff_availability_times">Times as numbers</string>
+    <string name="staff_availability_copy">Copy to other days</string>
+    <string name="staff_availability_delete">Delete</string>
+    <string name="staff_availability_unsaved">Unsaved changes</string>
+    <string name="staff_availability_discard">Discard</string>
+    <string name="staff_availability_hold">Press and hold, then drag to add a time. Tap a time to change it.</string>
+    <string name="staff_availability_add">Add a time</string>
+    <string name="staff_availability_edit">Change the time</string>
     <string name="staff_contact">Phone number</string>
     <string name="staff_contact_none">No number is registered.</string>
     <string name="staff_contact_verified">Verified</string>
@@ -1591,6 +1613,7 @@
     <string name="schedule_week_prev">Previous week</string>
     <string name="schedule_week_next">Next week</string>
     <string name="schedule_week_label">Week of %1$s to %2$s</string>
+    <string name="schedule_week_back">Back to this week</string>
     <string name="schedule_teacher_title">My timetable</string>
     <string name="schedule_teacher_empty">You have no session this week.</string>
     <string name="schedule_family_title">Class timetable</string>
@@ -1610,6 +1633,10 @@
     <string name="subject_week_draft">Draft</string>
     <string name="subject_week_draft_label">%1$s (starts %2$s)</string>
     <string name="subject_week_overlap">Overlap</string>
+    <string name="subject_week_other">Other timetables</string>
+    <string name="subject_week_in_force_now">In use now</string>
+    <string name="subject_week_draft_starts">Draft · starts %1$s</string>
+    <string name="subject_week_draft_warning">Unpublished draft · starts %1$s</string>
     <string name="subject_week_child">Child</string>
     <string name="wg_current_week">Current week</string>
     <string name="wg_choose_day">Choose a day</string>
@@ -3171,8 +3198,8 @@
     <string name="progress_error_reason">Give a reason of %1$s to %2$s characters.</string>
     <string name="progress_destinations">Progress</string>
     <string name="progress_report">Summary</string>
-    <string name="progress_map_memorization">Memorization map</string>
-    <string name="progress_map_repetition">Repetition map</string>
+    <string name="progress_map_memorization">Memorization</string>
+    <string name="progress_map_repetition">Repetition</string>
     <string name="progress_unit">Learning unit</string>
     <string name="progress_units_small">Surahs, verses and pages</string>
     <string name="progress_unit_scope">The choice applies to this pupil’s memorization and repetition. Earlier assignments keep their passages.</string>

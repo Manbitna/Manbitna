@@ -3,6 +3,7 @@
 import { rowAction } from '../rows';
 import { expect, test } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
+import { toNextWeek } from '../week';
 
 const ROOT = '/s/sidr/director';
 
@@ -120,9 +121,8 @@ test.describe('027: group roster, messages and calendar', () => {
     await expect(page.getByTestId('week-label')).toContainText(/[0-9٠-٩]/);
     for (const [id, name] of [['week-prev', 'الأسبوع السابق'], ['week-current', 'هذا الأسبوع'], ['week-next', 'الأسبوع التالي']]) await expect(page.getByTestId(id)).toContainText(name);
     await expect(page.locator('.page-sub')).toContainText('·');
+    await toNextWeek(page);
     await expect(page.getByTestId('session-row').first()).toBeVisible();
-    await page.getByTestId('week-next').click();
-    await expect(page).toHaveURL(/week=/);
   });
 
   test('the calendar header names the selected tab and adding a school year is a separate control', async ({ browser, baseURL }) => {
