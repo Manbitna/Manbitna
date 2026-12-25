@@ -106,7 +106,7 @@ jobs:
         if: steps.code.outputs.worker == 'true'
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo install worker-build --locked
+          cargo install worker-build --version '^0.10' --locked
           cd crates/worker
           worker-build --release
 
@@ -233,7 +233,7 @@ jobs:
       - name: Build the demo Worker (worker-build --features demo)
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo install worker-build --locked
+          cargo install worker-build --version '^0.10' --locked
           cd crates/worker
           worker-build --release -- --features demo
 
