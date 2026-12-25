@@ -5472,3 +5472,11 @@ insurance-changed = { $count ->
    *[other] تغيّرت حالة { $count } شخصًا
 }
 audit-action-insurance-set = تعديل حالة التأمين
+school-line-week = الأسبوع والأنشطة والعطل
+school-line-students = أولياء الأمور، السلوك، طلبات الحضور
+school-line-students-admin = أولياء الأمور، طلبات الحضور
+school-line-groups = القوائم وجدول كل مجموعة
+school-line-staff = المجموعات وأوقات الفراغ والعقود
+school-line-employees = الإدارة والخدمات
+school-line-tuition = الرسوم والدفعات
+school-line-admin = السنة والقاعات والصلاحيات والجرد

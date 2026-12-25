@@ -4,7 +4,7 @@
 //! A tab names the [`Action`] its page checks, as `nav.rs` does, and the page checks it again. Ids are
 //! stable: installed apps open search results by them, so an id never moves to another page.
 //!
-//! The rail and the phone bar still come from `nav.rs` until the new menu replaces them.
+//! The menu of computers, the phone bar and «المدرسة» are all drawn from it.
 
 use domain::{Action, Member, Role};
 
@@ -197,6 +197,70 @@ pub fn menu(member: &Member, slug: &str, facts: Facts, path: &str, within: Optio
         out.push(Entry { foot: true, ..entry("admin", "nav-administration", "settings", format!("{root}admin"), row || path.trim_end_matches('/') == format!("{root}admin")) });
     }
     out
+}
+
+/// The phone's bottom bar (050 FR-017), the apps' `RoleLayout`. `scan` says whether the person may use the
+/// entrance scanner. The office ends with «المدرسة», which lists what the bar has no room for.
+pub fn bar(member: &Member, slug: &str, facts: Facts, scan: bool, path: &str) -> Vec<Entry> {
+    let root = home_path(slug, member.role);
+    let path = path.trim_end_matches('/');
+    let menu = menu(member, slug, facts, path, None);
+    let ids: &[&str] = match member.role {
+        Role::Director | Role::Administrator => &["home", "today", "scan", "messages"],
+        Role::Teacher => &["home", "week", "scan", "groups", "messages"],
+        Role::FinanceOfficer => &["home", "tuition", "students", "messages"],
+        _ => &["home", "attendance", "week", "messages"],
+    };
+    let entry = |id, label, icon, href, current| Entry { id, label, icon, href, current, foot: false };
+    let scan_path = format!("{root}office/scan");
+    let scanning = ids.contains(&"scan") && scan && path == scan_path;
+    let mut out: Vec<Entry> = ids
+        .iter()
+        .filter_map(|id| match *id {
+            "scan" => scan.then(|| entry("scan", "nav-scan", "camera", scan_path.clone(), scanning)),
+            _ => menu.iter().find(|e| e.id == *id).cloned(),
+        })
+        .collect();
+    for e in &mut out {
+        if scanning && e.id != "scan" {
+            e.current = false;
+        }
+        if e.id == "messages" && facts.chat && allowed(member, CHAT.action) {
+            e.href = format!("{root}{}", CHAT.path);
+        }
+        // The notifications are a bell on the home (FR-019).
+        if e.id == "home" {
+            e.current |= menu.iter().any(|m| m.current && m.id == "notification-center");
+        }
+    }
+    if OFFICE.contains(&member.role) {
+        // Marked on its own page and on every page reached from it.
+        let current = path == format!("{root}school") || (!out.iter().any(|e| e.current) && menu.iter().any(|m| m.current));
+        out.push(entry("school", "nav-school", "layout-grid", format!("{root}school"), current));
+    }
+    out
+}
+
+/// The office's «المدرسة» (FR-018): the entries the bar has no room for, in the menu's order, then
+/// «إدارة المدرسة», each with the Fluent key of the line naming what is inside.
+pub fn school(member: &Member, slug: &str, facts: Facts) -> Vec<(Entry, &'static str)> {
+    menu(member, slug, facts, "", None)
+        .into_iter()
+        .filter_map(|e| {
+            let line = match e.id {
+                "week" => "school-line-week",
+                "students" if member.role == Role::Director => "school-line-students",
+                "students" => "school-line-students-admin",
+                "groups" => "school-line-groups",
+                "staff" => "school-line-staff",
+                "employees" => "school-line-employees",
+                "tuition" => "school-line-tuition",
+                "admin" => "school-line-admin",
+                _ => return None,
+            };
+            Some((e, line))
+        })
+        .collect()
 }
 
 /// Every page of a tab or a row the person may open, once: `(id, label, icon, address)`, for the search.

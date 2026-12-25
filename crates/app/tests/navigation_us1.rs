@@ -223,8 +223,8 @@ async fn every_role_sees_a_navigation_whose_addresses_all_open_for_it() {
         assert!(home.body.contains("href=\"/account/sign-out\""), "{}", p.name);
         assert!(home.body.contains(&format!("href=\"{}\"", p.home)), "{}", p.name);
         assert!(!home.body.contains("data-school-install"), "legacy main-site paths do not promote installation");
-        // 033 FR-023: on a phone every page of the side navigation is a bar destination, a row of the
-        // School page or, for the simple layout, a link on the home.
+        // 050 FR-017, FR-018: on a phone every entry of the menu is in the bar, on «المدرسة», the home's bell
+        // or, for the simple layout, a link on the home.
         let school = format!("{}school", p.home);
         let mut reach = phone.clone();
         if phone.contains(&school) {
@@ -238,13 +238,20 @@ async fn every_role_sees_a_navigation_whose_addresses_all_open_for_it() {
                 reach.insert(href);
             }
         } else {
-            assert_eq!(site.get(&school, &p.cookie).await.status, StatusCode::FORBIDDEN, "{}: no School page", p.name);
+            // 303 to the home for a teacher and a finance officer, 403 for everyone else.
+            let answer = if p.home.contains("/teacher/") || p.home.contains("/finance_officer/") { StatusCode::SEE_OTHER } else { StatusCode::FORBIDDEN };
+            assert_eq!(site.get(&school, &p.cookie).await.status, answer, "{}: no School page", p.name);
             reach.extend(school_hrefs(&home.body[home.body.find("<main").unwrap_or(0)..]));
         }
-        // The Messages destination also reaches its segments (FR-025).
+        // 050 FR-019: the notifications are a bell on the home.
+        if let Some(at) = home.body.find("home-bell") {
+            let from = home.body[..at].rfind('<').unwrap_or(0);
+            reach.extend(school_hrefs(&home.body[from..at + 300.min(home.body.len() - at)]));
+        }
+        // The Messages destination also reaches the other tabs of the entry.
         if let Some(messages) = phone.iter().find(|h| h.ends_with("/conversations") || h.ends_with("/inbox")) {
             let page = site.get(messages, &p.cookie).await;
-            if let Some(at) = page.body.find(r#"class="message-tabs""#) {
+            if let Some(at) = page.body.find(r#"class="place-tabs""#) {
                 reach.extend(school_hrefs(&page.body[at..at + page.body[at..].find("</nav>").unwrap_or(0)]));
             }
         }

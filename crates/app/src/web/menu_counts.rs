@@ -80,6 +80,29 @@ fn slots(f: &Figures) -> Vec<(&'static str, i64)> {
     out
 }
 
+/// The element ids to fill. A rail asks without `place` and gets its entries and the page's tabs; the bar
+/// and «المدرسة» name their slots (`place=bar:today,bar:messages`), so nothing is sent for an element the
+/// page does not have.
+fn wanted(f: &Figures, tabs: &[&str], place: Option<&str>) -> Vec<(String, i64)> {
+    let all = slots(f);
+    let figure = |name: &str| all.iter().find(|(id, _)| *id == name).map_or(0, |(_, n)| *n);
+    let tab_slots = tabs.iter().map(|t| format!("tab-{t}"));
+    let ids: Vec<(String, i64)> = match place {
+        Some(place) => place
+            .split(',')
+            .filter_map(|p| p.split_once(':'))
+            .map(|(at, id)| (format!("{at}-{id}"), figure(id)))
+            .chain(tab_slots.map(|id| (id.clone(), figure(&id))))
+            .collect(),
+        None => all
+            .iter()
+            .filter(|(id, _)| id.strip_prefix("tab-").is_none_or(|tab| tabs.contains(&tab)))
+            .map(|(id, n)| ((*id).to_string(), *n))
+            .collect(),
+    };
+    ids.into_iter().filter(|(_, n)| *n > 0).collect()
+}
+
 async fn show(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     let tabs: Vec<&str> = query.get("tabs").map(|t| t.split(',').collect()).unwrap_or_default();
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -88,9 +111,8 @@ async fn show(auth: Auth, State(config): State<Config>, Extension(db): Extension
     let tr = crate::page::translator_for_actor(&req.actor);
     req.commit().await.map_err(|e| auth.internal(e))?;
 
-    let body: String = slots(&found)
+    let body: String = wanted(&found, &tabs, query.get("place").map(String::as_str))
         .into_iter()
-        .filter(|(id, n)| *n > 0 && id.strip_prefix("tab-").is_none_or(|tab| tabs.contains(&tab)))
         .map(|(id, n)| {
             let text = crate::ui::badge_text(u32::try_from(n).unwrap_or(u32::MAX));
             format!(
@@ -113,5 +135,12 @@ mod tests {
         assert!(!none.iter().any(|(id, _)| ["today", "students", "week", "notification-center"].contains(id)));
         let office = slots(&Figures { today: Some(db::menu::Today { late_registers: 2, uncovered: 1, absent_to_call: 3 }), ..Figures::default() });
         assert!(office.contains(&("today", 6)) && office.contains(&("tab-cover", 1)));
+    }
+
+    #[test]
+    fn the_bar_is_sent_only_the_slots_it_names() {
+        let f = Figures { announcements: 2, chat: 1, notifications: Some(4), ..Figures::default() };
+        let got = wanted(&f, &["inbox"], Some("bar:messages,bar:today"));
+        assert_eq!(got, [("bar-messages".to_string(), 3), ("tab-inbox".to_string(), 2)]);
     }
 }

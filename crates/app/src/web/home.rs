@@ -231,7 +231,7 @@ async fn office_home(auth: &Auth, config: &Config, attention: &crate::homes::Att
         notification_badge_label: fmt.digits(&badge.to_string()),
         notification_href: actor.role.is_office().then(|| crate::notification_center::base(&actor)),
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
-        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).with_notification_badge(badge).at(&auth.path),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         tuition,
         duties,
         tr,

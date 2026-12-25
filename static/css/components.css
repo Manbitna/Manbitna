@@ -4132,11 +4132,6 @@ border-radius: 50%;
 background-color: var(--mb-main);
 color: var(--mb-bg);
 }
-@media (min-width: 600px) {
-.message-tabs {
-display: none;
-}
-}
 .admin-groups {
 display: grid;
 gap: var(--mb-space-4);
@@ -4156,59 +4151,26 @@ block-size: 1px;
 justify-content: space-between;
 }
 @media (max-width: 599px) {
-.menu-note,
-.center-home-entry ~ .menu-note {
+.menu-note[data-family] {
 display: none;
 }
+}
+.home-greet {
+position: relative;
+}
+.home-bell {
+position: absolute;
+inset-block-start: var(--mb-space-3);
+inset-inline-end: var(--mb-space-3);
 }
 @media (min-width: 600px) {
-.center-home-entry {
-display: none;
-}
-}
-@media (max-width: 599px) {
-.place-tabs[data-messages] {
+.home-bell {
 display: none;
 }
 }
 .school-hub {
 display: grid;
 gap: var(--mb-space-3);
-}
-.school-filter[hidden],
-.school-section [data-key][hidden] {
-display: none;
-}
-.school-favourites {
-display: grid;
-grid-auto-flow: column;
-grid-auto-columns: 1fr;
-gap: var(--mb-space-2);
-padding: 0;
-list-style: none;
-}
-.school-favourites .school-favourite {
-display: grid;
-justify-items: center;
-gap: var(--mb-space-1);
-padding: var(--mb-space-3) var(--mb-space-1);
-border: var(--mb-hair) solid var(--mb-line);
-border-radius: var(--mb-space-3);
-color: var(--mb-fg);
-text-align: center;
-text-decoration: none;
-}
-.school-section summary {
-display: flex;
-align-items: center;
-justify-content: space-between;
-min-block-size: 48px;
-cursor: pointer;
-list-style: none;
-font-weight: 600;
-}
-.school-section[open] summary .icon {
-transform: rotate(180deg);
 }
 @media (min-width: 600px) {
 .bottom-bar {

@@ -1,35 +1,34 @@
-//! The School page of a phone (033 US7, FR-022): people search, shortcuts, then the role's pages in
-//! sections. The same content as the apps' School tab; the side navigation serves wider windows.
-//! It reads no school data beyond what the shell reads.
+//! The office's «المدرسة» on a phone (050 FR-018): the school search, then what the bar has no room for. The
+//! same list as the apps' School tab; wider windows have the menu. It reads no school data beyond the shell's.
 
 use askama::Template;
+use axum::Router;
 use axum::extract::Extension;
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::Response;
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
-use axum::Router;
+use domain::Role;
 use i18n::Translator;
 
+use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
-use crate::nav;
-use crate::page::Shell;
+use crate::page::{Shell, home_path};
+use crate::places;
 use crate::web::students::common::chrome;
 use crate::web::{no_store, render};
-use crate::Config;
 
 pub(super) fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/school", get(show))
 }
 
-/// One page of the list. `key` is the label as the filter compares it.
 struct Row {
+    id: &'static str,
     label: String,
-    key: String,
+    line: String,
     href: String,
     icon: &'static str,
-    badge: u32,
 }
 
 #[derive(Template)]
@@ -39,8 +38,8 @@ struct SchoolPage {
     layout: Layout,
     tr: Translator,
     shell: Shell,
-    favourites: Vec<Row>,
-    sections: Vec<(String, Vec<Row>)>,
+    rows: Vec<Row>,
+    counts_src: String,
     no_actions: Vec<crate::ui::HeaderAction>,
 }
 
@@ -48,30 +47,22 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();
-    if !nav::HUB.contains(&actor.role) {
+    // A teacher and a finance officer have everything in their bar.
+    if matches!(actor.role, Role::Teacher | Role::FinanceOfficer) {
+        return Ok(Redirect::to(&home_path(&actor.school.slug, actor.role)).into_response());
+    }
+    if !actor.role.is_office() {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let title = crate::page::translator_for_actor(&actor).t("nav-school");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
-    let row = |e: &nav::Entry| {
-        let label = tr.t(e.label);
-        Row { key: arabic::normalise(&label), label, href: e.href.clone(), icon: e.icon, badge: e.badge }
-    };
-    let sections = shell.school_sections(&actor);
-    let favourites = nav::favourite_ids(actor.role)
-        .iter()
-        .filter_map(|id| {
-            if *id == "search" {
-                let label = tr.t("search-label");
-                return (!shell.search_href.is_empty())
-                    .then(|| Row { key: String::new(), label, href: shell.search_href.clone(), icon: "search", badge: 0 });
-            }
-            sections.iter().flat_map(|(_, rows)| rows).find(|e| e.id == *id).map(&row)
-        })
+    let rows = places::school(&crate::page::member(&actor), &actor.school.slug, places::Facts::default())
+        .into_iter()
+        .map(|(e, line)| Row { id: e.id, label: tr.t(e.label), line: tr.t(line), href: e.href, icon: e.icon })
         .collect();
-    let sections = sections.iter().map(|(title, rows)| (title.clone(), rows.iter().map(&row).collect())).collect();
-    let page = SchoolPage { layout, tr, shell, favourites, sections, no_actions: Vec::new() };
+    let counts_src = format!("{}menu/counts", home_path(&actor.school.slug, actor.role));
+    let page = SchoolPage { layout, tr, shell, rows, counts_src, no_actions: Vec::new() };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

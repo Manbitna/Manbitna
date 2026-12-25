@@ -5340,3 +5340,11 @@ insurance-changed = { $count ->
    *[other] { $count } people changed
 }
 audit-action-insurance-set = Insurance status changed
+school-line-week = Week, activities and closures
+school-line-students = Guardians, behaviour, presence requests
+school-line-students-admin = Guardians, presence requests
+school-line-groups = Rosters and each group's timetable
+school-line-staff = Groups, free time and contracts
+school-line-employees = Office and services
+school-line-tuition = Fees and payments
+school-line-admin = Year, rooms, permissions and inventory

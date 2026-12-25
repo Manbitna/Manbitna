@@ -1,41 +1,25 @@
 {% extends "layouts/app.html" %}
-{# The School page (033 FR-022). Sections are <details>, so they open without JavaScript; the filter
-   needs it and stays hidden until static/js/school.js runs. #}
+{# The office's «المدرسة» on a phone (050 FR-018): the school search, then the entries the bar has no room
+   for and «إدارة المدرسة», each with a line naming what is inside. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
-{% import "components/inputs.html" as inputs %}
-{% block page_head %}<script src="/js/school.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(tr.t("nav-school"), no_actions, "", "", "", false) }}
 <div class="school-hub">
   {% if !shell.search_href.is_empty() %}
   <ul class="rows">{{ content::row(tr.t("school-search-people"), tr.t("school-search-people-detail"), shell.search_href, "search", chevron=true) }}</ul>
   {% endif %}
-  <div class="school-filter" hidden>{{ inputs::search("school-filter", tr.t("school-search-services")) }}</div>
-  {% if !favourites.is_empty() %}
-  <section data-school-favourites>
-    {{ content::section_header(tr.t("school-favourites")) }}
-    <ul class="school-favourites">
-      {% for f in favourites %}<li><a class="school-favourite" href="{{ f.href }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ f.icon }}"/></svg><span class="t-caption">{{ f.label }}</span></a></li>{% endfor %}
-    </ul>
-  </section>
-  {% endif %}
-  {% for (title, rows) in sections %}
-  <details class="school-section">
-    <summary><span>{{ title }}</span><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
-    <ul class="rows">
-      {% for r in rows %}
-      <li class="row" data-lead="true" data-key="{{ r.key }}">
-        <a class="row-main" href="{{ r.href }}">
-          <svg class="icon icon-lg row-lead" aria-hidden="true"><use href="#i-{{ r.icon }}"/></svg>
-          <span class="row-text"><span class="row-primary">{{ r.label }}</span></span>
-          <span class="row-trail">{% if r.badge > 0 %}<span class="badge">{{ r.badge }}</span>{% endif %}<svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></span>
-        </a>
-      </li>
-      {% endfor %}
-    </ul>
-  </details>
-  {% endfor %}
-  <p class="school-none" hidden role="status">{{ tr.t("school-search-none") }}</p>
+  <ul class="rows">
+    {% for r in rows %}
+    <li class="row" data-lead="true">
+      <a class="row-main" href="{{ r.href }}">
+        <svg class="icon icon-lg row-lead" aria-hidden="true"><use href="#i-{{ r.icon }}"/></svg>
+        <span class="row-text"><span class="row-primary">{{ r.label }}</span><span class="row-secondary">{{ r.line }}</span></span>
+        <span class="row-trail"><span id="count-school-{{ r.id }}"></span><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if !counts_src.is_empty() %}<span class="counts-ask" hx-get="{{ counts_src }}?place=school:students" hx-trigger="intersect once" hx-swap="none"></span>{% endif %}
 </div>
 {% endblock %}

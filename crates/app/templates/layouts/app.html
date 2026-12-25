@@ -40,11 +40,10 @@
     {{ nav::context_switcher(shell.switcher) }}
     {% block web_push_offer %}{% if !layout.noindex %}{% include "notifications/_web_push_offer.html" %}{% endif %}{% endblock %}
     <main id="main" class="page stack app-page" tabindex="-1">
-      {% if !shell.message_tabs().is_empty() %}<div class="message-tabs">{{ nav::tabs(shell.messages_label(), shell.message_tabs()) }}</div>{% endif %}
       {% block page %}{% endblock %}
       {# 050 FR-022: the menu changed. Below the urgent items, until it is dismissed or the date passes. Phones
-         keep their menu until the next release, so the note hides there. #}
-      {% if shell.menu_note %}<div class="banner menu-note" data-menu-note data-until="2027-01-31" hidden>
+         the menu of a guardian or a student did not change on a phone, so the note hides there. #}
+      {% if shell.menu_note %}<div class="banner menu-note"{% if shell.family() %} data-family{% endif %} data-menu-note data-until="2027-01-31" hidden>
         <p class="banner-text">{{ shell.tr.t("menu-note") }}</p>
         <button type="button" class="btn" data-variant="secondary" data-size="small" data-menu-note-close>{{ shell.tr.t("action-close") }}</button>
       </div>{% endif %}
@@ -53,7 +52,7 @@
   </div>
   {#- The phone bar follows the page in the flow and sticks to the bottom edge, so the page always
       reserves the bar's real height, whatever the text size (015 FR-023). -#}
-  {% if let Some(n) = shell.nav %}{{ nav::bottom_bar(n.label, &n.bar) }}{% endif %}
+  {% if let Some(n) = shell.nav %}{{ nav::bottom_bar(n.label, &n.bar, n.counts_src, n.tabs) }}{% endif %}
 </div>
 {#- The notice static/js/ui.js shows when an enhanced form's write fails (015 FR-002): inert until cloned. -#}
 <template id="form-failure">

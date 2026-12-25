@@ -13,13 +13,15 @@
 {#- The whole home refreshes itself every few minutes while it is visible (FR-047): static/js/ui.js sends
     `mb:refresh` and htmx swaps in the same block of a fresh copy of this page. -#}
 <div id="home-live" class="of-page" data-refresh hx-get="{{ v.refresh_href }}" hx-trigger="mb:refresh" hx-select="#home-live" hx-swap="outerHTML" hx-disinherit="*">
+<div class="home-greet">
 {{ home::band("", v.greeting, v.sub, "", v.actions) }}
+{#- 050 FR-019: on phones the notifications are a bell in the greeting; the menu has them from 600 px. #}
 {% if let Some(href) = notification_href %}
-<a class="btn center-home-entry" data-variant="secondary" href="{{ href }}">
-  <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>
-  {{ tr.t("notification-center-title") }}{% if notification_badge > 0 %} · <bdi>{{ notification_badge_label }}</bdi>{% endif %}
+<a class="icon-btn home-bell" data-variant="on_main" href="{{ href }}" aria-label="{{ tr.t("notification-center-title") }}{% if notification_badge > 0 %}، {{ notification_badge_label }}{% endif %}">
+  <svg class="icon icon-lg" aria-hidden="true"><use href="#i-bell"/></svg>{% if notification_badge > 0 %}<span class="badge" aria-hidden="true">{{ notification_badge_label }}</span>{% endif %}
 </a>
 {% endif %}
+</div>
 
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
 {% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}

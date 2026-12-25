@@ -227,8 +227,8 @@ pub struct Shell {
     pub settings_href: String,
     /// The side navigation and the phone tab bar (FR-012); `None` when the role has only a home.
     pub nav: Option<NavView>,
-    entries: Vec<nav::Entry>,
-    bar: Vec<nav::Entry>,
+    bar: Vec<places::Entry>,
+    scan: bool,
     chat: bool,
     /// The address being shown ([`Shell::at`]).
     path: String,
@@ -298,20 +298,16 @@ impl Shell {
         } else {
             String::new()
         };
-        let mut entries = nav::items(&member(actor), &actor.school.slug);
-        entries.retain(|e| e.id != "suggestions" || actor.suggestion_box);
-        // 040 behaviour notes: the director's unread count on «ملاحظات السلوك» (FR-019).
-        if let Some(e) = entries.iter_mut().find(|e| e.id == "behaviour-notes") {
-            e.badge = u32::try_from(actor.behaviour_unread).unwrap_or(u32::MAX);
-        }
         // 033 FR-015: without the school's opt-in the chat segment is absent. Whoever turns it on does so
         // on that page, so they keep it.
         let chat = actor.group_chat || (actor.role.is_office() && actor.has_permission(domain::Permission::ManageRoles));
-        let bar = nav::phone_bar(&member(actor), &actor.school.slug, &entries, crate::web::office::scan::entrance_capable(actor), chat);
+        let scan = crate::web::office::scan::entrance_capable(actor);
+        let facts = places::Facts { chat, suggestions: actor.suggestion_box };
+        let bar = places::bar(&member(actor), &actor.school.slug, facts, scan, "");
         Shell {
-            nav: nav::view(&places::menu(&member(actor), &actor.school.slug, places::Facts::default(), "", None), &bar, tr),
-            entries,
+            nav: nav::view(&places::menu(&member(actor), &actor.school.slug, facts, "", None), &bar, tr),
             bar,
+            scan,
             chat,
             path: String::new(),
             member: member(actor),
@@ -381,35 +377,9 @@ impl Shell {
 }
 
 impl Shell {
-    pub fn with_notification_badge(mut self, count: i64) -> Self {
-        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == "notification-center") {
-            entry.badge = u32::try_from(count).unwrap_or(u32::MAX);
-            self.rebuild(None);
-        }
-        self
-    }
-
-    /// The School page's sections (033 FR-022): each title with its rows, badges included.
-    pub fn school_sections(&self, actor: &Actor) -> Vec<(String, Vec<nav::Entry>)> {
-        let scan = crate::web::office::scan::entrance_capable(actor);
-        nav::school_sections(&member(actor), &actor.school.slug, &self.entries, scan)
-            .into_iter()
-            .map(|(key, rows)| (self.tr.t(key), rows))
-            .collect()
-    }
-
-    /// The Messages segments of a phone (033 FR-025): one row on the announcements, conversations
-    /// and suggestion box list pages, empty elsewhere (a thread or a draft has its back arrow) or when the role has only one of them.
-    pub fn message_tabs(&self) -> Vec<crate::ui::Tab> {
-        let rows: Vec<crate::ui::Tab> = nav::message_segments(&self.entries, self.chat)
-            .into_iter()
-            .map(|(key, e)| crate::ui::Tab { label: self.tr.t(key), href: e.href.clone(), selected: e.href == self.path, badge: String::new() })
-            .collect();
-        if rows.len() > 1 && rows.iter().any(|t| t.selected) { rows } else { Vec::new() }
-    }
-
-    pub fn messages_label(&self) -> String {
-        self.tr.t("nav-messages")
+    /// A guardian or a student, whose phone menu did not change with 050.
+    pub fn family(&self) -> bool {
+        matches!(self.member.role, Role::Guardian | Role::Student)
     }
 
     pub fn install_label(&self) -> String {
@@ -419,8 +389,6 @@ impl Shell {
     /// Marks the navigation entry of the page at `path` (the request's path).
     #[must_use]
     pub fn at(mut self, path: &str) -> Shell {
-        nav::mark(&mut self.entries, path);
-        nav::mark(&mut self.bar, path);
         self.path = path.trim_end_matches('/').to_string();
         let root = home_path(&self.slug, self.member.role);
         self.row_back = if places::is_row(self.member.role, &root, &self.path) {
@@ -447,6 +415,7 @@ impl Shell {
 
     fn rebuild(&mut self, within: Option<&str>) {
         let menu = places::menu(&self.member, &self.slug, self.facts(), &self.path, within);
+        self.bar = places::bar(&self.member, &self.slug, self.facts(), self.scan, &self.path);
         self.nav = nav::view(&menu, &self.bar, self.tr);
     }
 
@@ -462,14 +431,9 @@ impl Shell {
             && !self.tabs.is_empty()
         {
             let ids: Vec<&str> = self.tabs.iter().map(|t| t.id).collect();
-            nav.counts_src = format!("{}?tabs={}", nav.counts_src, ids.join(","));
+            nav.tabs = ids.join(",");
         }
         self
-    }
-
-    /// Whether the row is the Messages one, which phones still draw from [`Shell::message_tabs`].
-    pub fn in_messages(&self) -> bool {
-        !self.message_tabs().is_empty()
     }
 }
 

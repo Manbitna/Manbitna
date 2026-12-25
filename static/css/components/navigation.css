@@ -500,13 +500,6 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   color: var(--mb-bg);
 }
 
-/* The Messages segments are the phone's; the rail lists the three pages from 600 px (033 FR-025). */
-@media (min-width: 600px) {
-  .message-tabs {
-    display: none;
-  }
-}
-
 /* «إدارة المدرسة» (050): four groups, two abreast when there is room. */
 .admin-groups {
   display: grid;
@@ -531,70 +524,32 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
 }
 
 @media (max-width: 599px) {
-  .menu-note,
-  .center-home-entry ~ .menu-note {
+  .menu-note[data-family] {
     display: none;
   }
 }
 
-/* The menu carries notifications from 600 px (050): the home's own button is the phone's. */
+/* The menu carries notifications from 600 px (050): the home's bell is the phone's. */
+.home-greet {
+  position: relative;
+}
+
+.home-bell {
+  position: absolute;
+  inset-block-start: var(--mb-space-3);
+  inset-inline-end: var(--mb-space-3);
+}
+
 @media (min-width: 600px) {
-  .center-home-entry {
+  .home-bell {
     display: none;
   }
 }
 
-/* The tab row of an entry (050); the Messages one is the phone's own row until the phones change. */
-@media (max-width: 599px) {
-  .place-tabs[data-messages] {
-    display: none;
-  }
-}
-
-/* ---- The School page (033 FR-022) ---- */
+/* ---- «المدرسة», the office's phone list (050 FR-018) ---- */
 .school-hub {
   display: grid;
   gap: var(--mb-space-3);
-}
-
-.school-filter[hidden],
-.school-section [data-key][hidden] {
-  display: none;
-}
-
-.school-favourites {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: var(--mb-space-2);
-  padding: 0;
-  list-style: none;
-}
-
-.school-favourites .school-favourite {
-  display: grid;
-  justify-items: center;
-  gap: var(--mb-space-1);
-  padding: var(--mb-space-3) var(--mb-space-1);
-  border: var(--mb-hair) solid var(--mb-line);
-  border-radius: var(--mb-space-3);
-  color: var(--mb-fg);
-  text-align: center;
-  text-decoration: none;
-}
-
-.school-section summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-block-size: 48px;
-  cursor: pointer;
-  list-style: none;
-  font-weight: 600;
-}
-
-.school-section[open] summary .icon {
-  transform: rotate(180deg);
 }
 
 @media (min-width: 600px) {
