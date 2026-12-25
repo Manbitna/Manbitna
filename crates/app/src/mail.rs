@@ -16,7 +16,10 @@
 //! (research R4). It is the one place the raw token waits, which is why the queue is private to the
 //! Worker.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicU32, Ordering},
+};
 
 use arabic::DigitSystem;
 use askama::Template;
@@ -504,36 +507,70 @@ fn store_sentence(stores: crate::layout::StoreListings, tr: Translator) -> Optio
 #[template(path = "email/inbox.html")]
 struct InboxMail<'a> {
     frame: EmailFrame,
-    prompt: &'a str,
+    line: &'a str,
+    details: &'a [(String, String)],
     url: &'a str,
     open: String,
+    reason: Option<String>,
+    preferences: String,
+    preferences_url: &'a str,
     store_sentence: Option<String>,
+}
+
+/// One notification, as its email says it (050 `contracts/content.md`).
+pub(crate) struct InboxAlert<'a> {
+    /// Subject, heading and the push line.
+    pub line: &'a str,
+    pub details: &'a [(String, String)],
+    /// Database code of the 037 category; empty leaves the category line out.
+    pub category: &'a str,
+    pub url: &'a str,
+    pub preferences_url: &'a str,
 }
 
 pub(crate) fn render_inbox_alert(
     to: &str,
     school: &SchoolIdentity,
-    subject: &str,
-    prompt: &str,
+    alert: &InboxAlert<'_>,
     tr: Translator,
-    url: &str,
     idempotency_key: String,
 ) -> askama::Result<Email> {
+    let &InboxAlert { line, details, category, url, preferences_url } = alert;
     let store_sentence = store_sentence(crate::layout::PUBLISHED_STORES, tr);
-    let html = InboxMail {
-        frame: EmailFrame::new(tr, subject, Some(school), url)?,
-        prompt,
-        url,
-        open: tr.t("inbox-alert-open"),
-        store_sentence: store_sentence.clone(),
-    }.render()?;
-    // The notice link stays last, so the store sentence goes before it.
-    let mut text = vec![subject.to_owned(), prompt.to_owned(), tr.t("provider-endorsement")];
-    text.extend(store_sentence);
+    let open = tr.t("notify-email-open");
+    let preferences = tr.t("notify-email-preferences");
+    let reason = (!category.is_empty()).then(|| {
+        let name = tr.t(&format!("notification-category-{}", category.replace('_', "-")));
+        tr.t_args("notify-email-reason", &Args::new().str("category", name))
+    });
+    let mut frame = EmailFrame::new(tr, line, Some(school), url)?;
+    frame.endorsement = tr.t("notify-email-powered");
+
+    let mut text = vec![school.name_ar.clone(), line.to_owned()];
+    text.extend(details.iter().map(|(label, value)| format!("{label}: {value}")));
+    text.extend(reason.clone());
+    text.push(format!("{preferences}: {preferences_url}"));
+    text.push(frame.endorsement.clone());
+    text.extend(store_sentence.clone());
+    // The notice link stays last.
+    text.push(format!("{open}:"));
     text.push(url.to_owned());
+
+    let html = InboxMail {
+        frame,
+        line,
+        details,
+        url,
+        open,
+        reason,
+        preferences,
+        preferences_url,
+        store_sentence,
+    }
+    .render()?;
     Ok(Email {
         to: to.to_owned(),
-        subject: subject.to_owned(),
+        subject: line.to_owned(),
         html,
         text: text.join("\n"),
         idempotency_key: Some(idempotency_key),
@@ -543,8 +580,24 @@ pub(crate) fn render_inbox_alert(
 // ---------------------------------------------------------------------------------------------
 // Quota and queue
 
-/// Resend's free plan: 100 emails a day (research R5).
+/// Resend's free plan: 100 emails a day (research R5). The default of `EMAIL_DAILY_LIMIT`.
 pub const DAILY_LIMIT: u32 = 100;
+static CONFIGURED_LIMIT: AtomicU32 = AtomicU32::new(DAILY_LIMIT);
+
+/// Applies the Worker's `EMAIL_DAILY_LIMIT` variable (OpenTofu `email_daily_limit`). Process-wide:
+/// a Worker's variables are the same for every request of an isolate.
+pub fn set_daily_limit(variable: Option<&str>) {
+    CONFIGURED_LIMIT.store(parse_daily_limit(variable), Ordering::Relaxed);
+}
+
+fn parse_daily_limit(variable: Option<&str>) -> u32 {
+    variable.and_then(|v| v.trim().parse().ok()).unwrap_or(DAILY_LIMIT)
+}
+
+/// Emails a day, sign-in codes included.
+pub fn daily_limit() -> u32 {
+    CONFIGURED_LIMIT.load(Ordering::Relaxed)
+}
 /// Emails of the day kept for sign-in codes, which are sent at once and never queued.
 pub const CODE_RESERVE: u32 = 20;
 /// Cloudflare Queues accepts a delay of at most 12 hours.
@@ -561,7 +614,7 @@ pub struct Quota {
 impl Default for Quota {
     fn default() -> Self {
         Quota {
-            daily_limit: DAILY_LIMIT,
+            daily_limit: daily_limit(),
             reserved_for_codes: CODE_RESERVE,
         }
     }
@@ -715,7 +768,6 @@ pub fn decide(now_ms: u64, not_before_ms: u64, sent_today: u32, quota: &Quota) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicU32, Ordering};
 
     fn school() -> SchoolIdentity {
         SchoolIdentity {
@@ -765,6 +817,37 @@ mod tests {
         assert!(!email.html.contains("stylesheet"), "inline styles only");
     }
 
+    fn alert<'a>(line: &'a str, details: &'a [(String, String)], category: &'a str, url: &'a str) -> InboxAlert<'a> {
+        InboxAlert { line, details, category, url, preferences_url: "https://manbitna.com/p" }
+    }
+
+    #[test]
+    fn inbox_alert_shows_the_line_details_category_and_preferences_right_to_left() {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let details = [("التلميذ".to_string(), "سلمى بن علي".to_string()), ("الوقت".to_string(), "16:00 – 17:00".to_string())];
+        let line = "حصة إضافية لسلمى: الأربعاء 13 يناير على 16:00";
+        let url = "https://manbitna.com/inbox/open/x";
+        let email = render_inbox_alert("a@example.test", &school(), &alert(line, &details, "extra_sessions", url), tr, "k".into()).unwrap();
+        assert_eq!(email.subject, line);
+        assert!(email.html.contains(r#"<html lang="ar" dir="rtl">"#));
+        let at = |needle: &str| email.html.find(needle).unwrap_or_else(|| panic!("{needle}: {}", email.html));
+        let order = [at("<h1"), at("التلميذ"), at("الوقت"), at("فتح في منبتنا"), at("وصلك هذا البريد"), at("تفضيلات التنبيهات"), at("بدعم من منبتنا")];
+        assert!(order.is_sorted(), "{order:?}");
+        for part in [&email.html, &email.text] {
+            assert!(part.contains(line) && part.contains("سلمى بن علي") && part.contains("مدرسة السدر"));
+            assert!(part.contains(&tr.t("notification-category-extra-sessions")));
+            assert!(part.contains("https://manbitna.com/p") && part.contains(url));
+        }
+        assert!(email.text.contains("التلميذ: سلمى بن علي"));
+    }
+
+    #[test]
+    fn daily_limit_reads_the_variable_and_defaults_to_the_free_plan() {
+        assert_eq!(parse_daily_limit(None), DAILY_LIMIT);
+        assert_eq!(parse_daily_limit(Some(" 3000 ")), 3000);
+        assert_eq!(parse_daily_limit(Some("many")), DAILY_LIMIT);
+    }
+
     #[test]
     fn inbox_alert_names_published_stores_without_a_second_link() {
         let school = school();
@@ -776,12 +859,12 @@ mod tests {
                 assert_eq!(named, google_play && !cfg!(feature = "demo"));
             }
             let url = "https://manbitna.com/n/1";
-            let email = render_inbox_alert("a@example.test", &school, "s", "p", tr, url, "k".into()).unwrap();
+            let email = render_inbox_alert("a@example.test", &school, &alert("s", &[], "", url), tr, "k".into()).unwrap();
             let expected = store_sentence(crate::layout::PUBLISHED_STORES, tr);
             assert_eq!(email.html.matches("Google Play").count(), usize::from(expected.is_some()));
             assert!(expected.as_ref().is_none_or(|s| email.text.contains(s.as_str())));
             assert!(email.text.ends_with(url));
-            assert_eq!(email.html.matches("href=").count(), 1);
+            assert_eq!(email.html.matches("href=").count(), 2, "the button and the preferences");
         }
     }
 
@@ -922,7 +1005,7 @@ mod tests {
         school.palette_id = "nour".into();
         let prompt = tr.t("inbox-alert-prompt");
         let url = "https://nour.example.test/inbox/open/locator";
-        let email = render_inbox_alert("a@example.test", &school, "École Nour", &prompt, tr, url, "inbox/fictional".into()).unwrap();
+        let email = render_inbox_alert("a@example.test", &school, &alert(&prompt, &[], "", url), tr, "inbox/fictional".into()).unwrap();
         assert!(email.html.contains(r#"<html lang="fr" dir="ltr">"#));
         assert!(email.html.contains("/brand/mark-nour.png"));
         assert!(email.html.contains(design::palette("nour").unwrap().light.main));
@@ -930,7 +1013,7 @@ mod tests {
         assert!(email.html.contains(&format!(r#"href="{url}""#)) && email.text.contains(url));
         assert!(!email.html.contains("office@sidr.example") && !email.text.contains("office@sidr.example"));
         assert!(email.html.contains(&school.name_ar));
-        assert_eq!(email.subject, "École Nour");
+        assert_eq!(email.subject, prompt);
         assert!(email.text.ends_with(url), "the existing notice locator stays at the end of the plain-text message");
         assert_eq!(email.idempotency_key.as_deref(), Some("inbox/fictional"));
     }

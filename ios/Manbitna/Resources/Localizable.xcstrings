@@ -57780,6 +57780,29 @@
         }
       }
     },
+    "ops-metric-emails-skipped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رسائل تنبيه أُسقطت لنفاد الحصة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert emails dropped, allowance used up"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mails d’alerte abandonnés, quota épuisé"
+          }
+        }
+      }
+    },
     "ops-metric-hyperdrive-queries" : {
       "extractionState" : "manual",
       "localizations" : {

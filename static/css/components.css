@@ -884,6 +884,42 @@ cursor: not-allowed;
 .switch-input:disabled:checked {
 background-color: var(--mb-stone);
 }
+/* A switch that submits its own form is a button, so it works without script (050). */
+button.switch-input {
+padding: 0;
+border: 0;
+}
+.switch-input[aria-checked="true"] {
+background-color: var(--mb-main);
+}
+.switch-input[aria-checked="true"]::before {
+inset-inline-start: 22px;
+}
+.switch-input[aria-checked="true"]:disabled {
+background-color: var(--mb-stone);
+}
+.channel-row {
+display: grid;
+grid-template-columns: minmax(0, 1fr) 64px 64px;
+align-items: center;
+justify-items: center;
+gap: var(--mb-space-2);
+min-block-size: var(--mb-target);
+padding-block: var(--mb-space-2);
+}
+.channel-row > :first-child {
+justify-self: start;
+}
+.channel-row .t-small {
+display: block;
+color: var(--mb-fg2);
+}
+.channel-row + .channel-row {
+border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+.channel-head {
+color: var(--mb-fg2);
+}
 .seg {
 min-inline-size: 0;
 margin: 0;

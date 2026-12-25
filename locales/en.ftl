@@ -4893,6 +4893,7 @@ spotlight-register-submitted = This register is submitted. A correction needs a 
 # Feature 045: printable documents.
 ops-metric-browser-ms = Browser time (ms)
 ops-metric-pdf-refused = Documents refused, allowance used up
+ops-metric-emails-skipped = Alert emails dropped, allowance used up
 pdf-busy = The document could not be prepared just now. Try again shortly.
 pdf-footer = Internal document · printed by { $name } · { $at }
 pdf-page = Page

@@ -1334,20 +1334,30 @@ async fn preferences(
     ))
 }
 
+/// Demo workspaces mail to their mailbox; elsewhere email needs a sign-in address (050 FR-006).
+pub(crate) fn email_available(actor: &db::context::Actor) -> bool {
+    cfg!(feature = "demo") || !actor.account_email.is_empty()
+}
+
 /// The categories the role's settings list (a category appears once its delivery exists, 037
-/// FR-002), with the effective value. Mandatory ones are always on.
-fn category_list(
-    role: domain::Role,
-    saved: &[(domain::notifications::Category, bool)],
-) -> Vec<Value> {
-    domain::notifications::Category::ALL
+/// FR-002), with the effective push and email values. Mandatory push is always on.
+async fn category_list(req: &db::context::Request<'_>, auth: &Auth) -> Result<Value, Problem> {
+    let push = db::notifications::preferences(req)
+        .await
+        .map_err(|e| problem(auth, e))?;
+    let email = db::notifications::email_preferences(req)
+        .await
+        .map_err(|e| problem(auth, e))?;
+    let categories: Vec<Value> = domain::notifications::Category::ALL
         .into_iter()
-        .filter(|category| category.in_settings(role))
+        .filter(|category| category.in_settings(req.actor.role))
         .map(|category| {
-            let value = saved.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
-            json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value)})
+            let value = push.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
+            json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value),
+                "emailEnabled": email.contains(&(category, true))})
         })
-        .collect()
+        .collect();
+    Ok(json!({"categories": categories, "emailAvailable": email_available(&req.actor)}))
 }
 
 async fn notification_categories(
@@ -1356,12 +1366,17 @@ async fn notification_categories(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let saved = db::notifications::preferences(&req)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    let categories = category_list(req.actor.role, &saved);
+    let body = category_list(&req, &auth).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &json!({"categories": categories})))
+    Ok(reply(StatusCode::OK, &body))
+}
+
+#[derive(Clone, Copy, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Channel {
+    #[default]
+    Push,
+    Email,
 }
 
 #[derive(Deserialize)]
@@ -1369,6 +1384,8 @@ async fn notification_categories(
 struct NotificationCategoryInput {
     category: String,
     enabled: bool,
+    #[serde(default)]
+    channel: Channel,
 }
 
 async fn set_notification_category(
@@ -1378,32 +1395,36 @@ async fn set_notification_category(
     body: Bytes,
 ) -> Result<Response, Problem> {
     let input: NotificationCategoryInput = read_json(&headers, &body)?;
-    let Some(category) =
-        domain::notifications::Category::parse(&input.category).filter(|c| !c.mandatory())
-    else {
-        return Ok(reply(
+    let invalid = || {
+        reply(
             StatusCode::BAD_REQUEST,
             &json!({"code": "invalid_notification_category"}),
-        ));
+        )
+    };
+    // Only push is locked for a mandatory category (050 FR-004).
+    let Some(category) = domain::notifications::Category::parse(&input.category)
+        .filter(|c| input.channel == Channel::Email || !c.mandatory())
+    else {
+        return Ok(invalid());
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     // A category the settings do not list for this role cannot be changed either (037 FR-002).
     if !category.in_settings(req.actor.role) {
-        return Ok(reply(
-            StatusCode::BAD_REQUEST,
-            &json!({"code": "invalid_notification_category"}),
-        ));
+        return Ok(invalid());
     }
-    db::notifications::set_preference(&req, category, input.enabled)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    let saved = db::notifications::preferences(&req)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    let categories = category_list(req.actor.role, &saved);
+    match input.channel {
+        Channel::Push => db::notifications::set_preference(&req, category, input.enabled).await,
+        // Turning email off always works.
+        Channel::Email if input.enabled && !email_available(&req.actor) => {
+            return Ok(reply(StatusCode::CONFLICT, &json!({"code": "email_unavailable"})));
+        }
+        Channel::Email => db::notifications::set_email_preference(&req, category, input.enabled).await,
+    }
+    .map_err(|e| problem(&auth, e))?;
+    let body = category_list(&req, &auth).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &json!({"categories": categories})))
+    Ok(reply(StatusCode::OK, &body))
 }
 
 #[derive(Deserialize)]

@@ -80,6 +80,7 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" --arg revision "$revisio
         ENVIRONMENT: $d.environment,
         APP_ORIGIN: $d.app_origin
       } + (if $revision != "" then { GIT_REVISION: $revision } else {} end)
+        + (if $d.email_daily_limit != null then { EMAIL_DAILY_LIMIT: ($d.email_daily_limit | tostring) } else {} end)
         + (if $d.log_level != null then { LOG_LEVEL: $d.log_level } else {} end) + (if $d.school_host_route != null then { SCHOOL_HOSTS_ENABLED: "true" } else {} end)
         + (if ($d.chat_live != null and $d.chat_live.enabled == true) then { CONVERSATIONS_LIVE_ENABLED: "true" } else {} end)),
       durable_objects: {

@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -56,7 +57,7 @@ class InboxFlowTest {
                     enabled.set(false)
                     writes.incrementAndGet()
                 }
-                """{"categories":[{"category":"essential_notices","mandatory":true,"enabled":true},{"category":"school_notices","mandatory":false,"enabled":${enabled.get()}}]}"""
+                """{"categories":[{"category":"essential_notices","mandatory":true,"enabled":true,"emailEnabled":false},{"category":"school_notices","mandatory":false,"enabled":${enabled.get()},"emailEnabled":false}],"emailAvailable":true}"""
             } else {
                 """{"emailEnabled":false,"pushRegistered":false,"webPushPublicKey":null,"demo":${BuildConfig.INBOX_DEMO}}"""
             }
@@ -79,8 +80,10 @@ class InboxFlowTest {
         }
         awaitText(optional)
         compose.onNodeWithText(required).assertIsDisplayed()
-        compose.onNodeWithContentDescription(required).assertDoesNotExist()
-        compose.onNodeWithContentDescription(optional).performScrollTo().performClick()
+        val push = arabic.getString(R.string.notification_channel_push)
+        val requiredMark = arabic.getString(R.string.notification_category_required)
+        compose.onNodeWithContentDescription("$push, $required, $requiredMark").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("$push, $optional").performScrollTo().performClick()
         compose.waitUntil(5_000) { writes.get() == 1 }
         assertEquals(false, enabled.get())
     }

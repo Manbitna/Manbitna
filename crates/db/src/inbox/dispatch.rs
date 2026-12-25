@@ -354,6 +354,8 @@ pub struct Target {
     pub digit_system: String,
     pub school: String,
     pub school_slug: String,
+    /// Database code of the recipient's role, for the email's preference link (050).
+    pub role: String,
     pub school_name_ar: String,
     pub school_name_latin: Option<String>,
     pub palette_id: String,
@@ -416,7 +418,8 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
                (SELECT palette_id FROM job_school) AS palette_id,
                (SELECT logo_object_key FROM job_school) AS logo_object_key,
                p.push_category, p.push_event,
-               p.feature_membership_id IS NOT NULL AS feature
+               p.feature_membership_id IS NOT NULL AS feature,
+               (SELECT m.role::text FROM memberships m WHERE m.school_id = app.current_school_id() AND m.id = p.membership_id) AS role
         FROM assessed p JOIN updated u ON u.id = p.id");
     let rows = job
         .tx
@@ -437,6 +440,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         digit_system: r.get(5),
         school: r.get(6),
         school_slug: r.get("school_slug"),
+        role: r.get::<_, Option<String>>("role").unwrap_or_default(),
         school_name_ar: r.get("school_name_ar"),
         school_name_latin: r.get("school_name_latin"),
         palette_id: r.get("palette_id"),

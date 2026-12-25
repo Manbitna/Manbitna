@@ -58,7 +58,6 @@ struct ComposeModelTests {
         func assign(_ thread: String, _ assignment: InboxSchemas.Assignment, key: String) async throws(APIError) -> InboxSchemas.ThreadRef { throw .unauthenticated }
         func resolve(_ thread: String, key: String) async throws(APIError) -> InboxSchemas.ThreadRef { throw .unauthenticated }
         func preferences() async throws(APIError) -> InboxSchemas.NotificationPreferences { throw .unauthenticated }
-        func setEmail(enabled: Bool, key: String) async throws(APIError) { throw .unauthenticated }
         func settings() async throws(APIError) -> InboxSchemas.Settings { throw .unauthenticated }
         func setSettings(_ settings: InboxSchemas.Settings, key: String) async throws(APIError) -> InboxSchemas.Settings { throw .unauthenticated }
         func children() async throws(APIError) -> [InboxChild] { throw .unauthenticated }

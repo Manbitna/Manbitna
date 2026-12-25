@@ -36,7 +36,7 @@ paths:
           name: Idempotency-Key
           required: true
           schema: { type: string, format: uuid }
-      summary: Change one optional category for the authenticated membership
+      summary: Change one category's push or email choice for the authenticated membership
       requestBody:
         required: true
         content:
@@ -48,8 +48,9 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Preferences' }
-        '400': { description: 'Unknown, mandatory, or not listed for this role: {"code": "invalid_notification_category"}' }
+        '400': { description: 'invalid_notification_category (unknown, not for this role, or push of a mandatory one)' }
         '403': { description: Membership not accessible }
+        '409': { description: 'email_unavailable: no verified sign-in address' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }
@@ -61,9 +62,10 @@ components:
       properties:
         category: { type: string }
         enabled: { type: boolean }
+        channel: { type: string, enum: [push, email], default: push }
     Category:
       type: object
-      required: [category, mandatory, enabled]
+      required: [category, mandatory, enabled, emailEnabled]
       properties:
         category:
           type: string
@@ -72,11 +74,13 @@ components:
             teacher_notes, extra_sessions. Push payloads carry the same code (FCM data and APNs
             key "category").
         mandatory: { type: boolean }
-        enabled: { type: boolean }
+        enabled: { type: boolean, description: push }
+        emailEnabled: { type: boolean }
     Preferences:
       type: object
-      required: [categories]
+      required: [categories, emailAvailable]
       properties:
+        emailAvailable: { type: boolean }
         categories:
           type: array
           items: { $ref: '#/components/schemas/Category' }

@@ -4486,6 +4486,7 @@
     <string name="spotlight_register_submitted">هذا السجل مُرسَل. التصحيح يحتاج سببًا.</string>
     <string name="ops_metric_browser_ms">ساعة المتصفح (ملّي ثانية)</string>
     <string name="ops_metric_pdf_refused">مستندات رُفضت لنفاد الحصة</string>
+    <string name="ops_metric_emails_skipped">رسائل تنبيه أُسقطت لنفاد الحصة</string>
     <string name="pdf_busy">تعذّر تجهيز المستند الآن. أعد المحاولة بعد قليل.</string>
     <string name="pdf_footer">وثيقة داخلية · طبعها: %1$s · %2$s</string>
     <string name="pdf_page">صفحة</string>

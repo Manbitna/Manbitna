@@ -4378,6 +4378,7 @@
     <string name="spotlight_register_submitted">This register is submitted. A correction needs a reason.</string>
     <string name="ops_metric_browser_ms">Browser time (ms)</string>
     <string name="ops_metric_pdf_refused">Documents refused, allowance used up</string>
+    <string name="ops_metric_emails_skipped">Alert emails dropped, allowance used up</string>
     <string name="pdf_busy">The document could not be prepared just now. Try again shortly.</string>
     <string name="pdf_footer">Internal document · printed by %1$s · %2$s</string>
     <string name="pdf_page">Page</string>

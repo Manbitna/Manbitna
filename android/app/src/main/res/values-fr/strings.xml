@@ -4378,6 +4378,7 @@
     <string name="spotlight_register_submitted">Cet appel est envoyé. Une correction demande un motif.</string>
     <string name="ops_metric_browser_ms">Temps navigateur (ms)</string>
     <string name="ops_metric_pdf_refused">Documents refusés, quota épuisé</string>
+    <string name="ops_metric_emails_skipped">E-mails d’alerte abandonnés, quota épuisé</string>
     <string name="pdf_busy">Impossible de préparer le document pour le moment. Réessayez dans un instant.</string>
     <string name="pdf_footer">Document interne · imprimé par : %1$s · %2$s</string>
     <string name="pdf_page">Page</string>

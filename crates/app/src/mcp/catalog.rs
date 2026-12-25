@@ -123,6 +123,22 @@ pub const TOOLS: &[ToolDef] = &[
         idempotent: true,
     },
 
+    read_tool!(
+        "notification_preferences_get",
+        "/notification-preferences",
+        [],
+        [],
+        "The director's notification categories with the push (`enabled`) and email (`emailEnabled`) switch of each, and `emailAvailable` (the account has a sign-in address)."
+    ),
+    write_tool!(
+        "notification_preferences_set",
+        Put,
+        "/notification-preferences",
+        [],
+        false,
+        "Switch one of the director's own categories: `category`, `enabled`, `channel` (`push`, the default, or `email`). Push of a mandatory category cannot be changed."
+    ),
+
     // -------------------------------------------------------------------------
     // Domain 2: Students, Guardians, Family Links, Duplicates, Imports & QR (FR-007)
     // -------------------------------------------------------------------------

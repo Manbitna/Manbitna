@@ -49,7 +49,7 @@ pub async fn expand(job: &Job<'_>, alert: Uuid) -> Result<Vec<Uuid>> {
 pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<Target>> {
     let sql = format!("{SCOPE},
         pending AS MATERIALIZED (
-            SELECT d.*, a.membership_id, a.category, a.event, a.created_at + interval '23 hours' AS deadline,
+            SELECT d.*, m.role::text AS role, a.membership_id, a.category, a.event, a.created_at + interval '23 hours' AS deadline,
                    CASE WHEN lower(route.language) = ANY (s.enabled_languages) THEN lower(route.language)
                         ELSE s.default_language END AS language,
                    s.digit_system::text AS digit_system, s.name_ar, s.name_latin, s.slug, s.palette_id, s.logo_object_key,
@@ -95,7 +95,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<
                CASE WHEN p.language = 'ar' THEN p.name_ar ELSE coalesce(p.name_latin, p.name_ar) END AS school_name,
                p.demo_label, p.kind, p.destination, p.p256dh, p.auth_key, p.registration_id,
                floor(extract(epoch FROM (p.deadline - now())))::integer AS ttl,
-               p.slug, p.name_ar, p.name_latin, p.palette_id, p.logo_object_key, p.category, p.event, p.email
+               p.slug, p.name_ar, p.name_latin, p.palette_id, p.logo_object_key, p.category, p.event, p.email, p.role
         FROM assessed p JOIN updated u ON u.id = p.id");
     let rows = job
         .tx
@@ -117,6 +117,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<
         digit_system: r.get(5),
         school: r.get(6),
         school_slug: r.get(14),
+        role: r.get::<_, Option<String>>("role").unwrap_or_default(),
         school_name_ar: r.get(15),
         school_name_latin: r.get(16),
         palette_id: r.get(17),

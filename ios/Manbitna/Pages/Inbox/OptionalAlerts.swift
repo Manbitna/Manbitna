@@ -9,18 +9,31 @@ import Observation
 struct NotificationCategory: Equatable, Sendable, Identifiable {
     var id: String
     var mandatory: Bool
+    /// Push.
     var enabled: Bool
+    var emailEnabled = false
+}
+
+enum NotificationChannel: String, Sendable {
+    case push, email
+}
+
+struct NotificationCategories: Equatable, Sendable {
+    var categories: [NotificationCategory]
+    /// False without a verified sign-in address: no email can be turned on (050 FR-006).
+    var emailAvailable = false
 }
 
 protocol NotificationCategoryService: Sendable {
-    func categories() async throws(APIError) -> [NotificationCategory]
-    /// One optional category; the school refuses a mandatory one.
-    func set(category: String, enabled: Bool, key: String) async throws(APIError)
+    func categories() async throws(APIError) -> NotificationCategories
+    /// One category on one channel; the school refuses push of a mandatory one.
+    func set(category: String, channel: NotificationChannel, enabled: Bool, key: String) async throws(APIError)
 }
 
 @Observable @MainActor
 final class OptionalAlertsModel {
     private(set) var categories: [NotificationCategory]?
+    private(set) var emailAvailable = false
     private(set) var busy = false
 
     private let service: any NotificationCategoryService
@@ -35,11 +48,13 @@ final class OptionalAlertsModel {
     var allOff: Bool { offered && optional.allSatisfy { !$0.enabled } }
 
     func load() async throws(APIError) {
-        categories = try await service.categories()
+        let loaded = try await service.categories()
+        categories = loaded.categories
+        emailAvailable = loaded.emailAvailable
     }
 
-    func set(category: String, enabled: Bool, key: String) async throws(APIError) {
-        try await service.set(category: category, enabled: enabled, key: key)
+    func set(category: String, channel: NotificationChannel = .push, enabled: Bool, key: String) async throws(APIError) {
+        try await service.set(category: category, channel: channel, enabled: enabled, key: key)
         try await load()
     }
 
@@ -51,10 +66,10 @@ final class OptionalAlertsModel {
         defer { busy = false }
         do throws(APIError) {
             for category in optional where category.enabled == turnOn ? false : true {
-                try await service.set(category: category.id, enabled: turnOn, key: UUID().uuidString.lowercased())
+                try await service.set(category: category.id, channel: .push, enabled: turnOn, key: UUID().uuidString.lowercased())
             }
         } catch {
-            categories = try? await service.categories()
+            categories = (try? await service.categories())?.categories
             throw error
         }
         try await load()
@@ -65,11 +80,11 @@ struct LiveNotificationCategories: NotificationCategoryService {
     let api: API
     let membershipId: String
 
-    func categories() async throws(APIError) -> [NotificationCategory] {
+    func categories() async throws(APIError) -> NotificationCategories {
         try await api.notificationCategories(membershipId: membershipId)
     }
 
-    func set(category: String, enabled: Bool, key: String) async throws(APIError) {
-        _ = try await api.notificationCategories(membershipId: membershipId, change: (category, enabled, key))
+    func set(category: String, channel: NotificationChannel, enabled: Bool, key: String) async throws(APIError) {
+        _ = try await api.notificationCategories(membershipId: membershipId, change: (category, channel, enabled, key))
     }
 }

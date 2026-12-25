@@ -5017,6 +5017,7 @@ spotlight-register-submitted = هذا السجل مُرسَل. التصحيح ي
 # Feature 045: printable documents.
 ops-metric-browser-ms = ساعة المتصفح (ملّي ثانية)
 ops-metric-pdf-refused = مستندات رُفضت لنفاد الحصة
+ops-metric-emails-skipped = رسائل تنبيه أُسقطت لنفاد الحصة
 pdf-busy = تعذّر تجهيز المستند الآن. أعد المحاولة بعد قليل.
 pdf-footer = وثيقة داخلية · طبعها: { $name } · { $at }
 pdf-page = صفحة

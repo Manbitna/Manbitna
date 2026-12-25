@@ -4893,6 +4893,7 @@ spotlight-register-submitted = Cet appel est envoyé. Une correction demande un 
 # Feature 045: printable documents.
 ops-metric-browser-ms = Temps navigateur (ms)
 ops-metric-pdf-refused = Documents refusés, quota épuisé
+ops-metric-emails-skipped = E-mails d’alerte abandonnés, quota épuisé
 pdf-busy = Impossible de préparer le document pour le moment. Réessayez dans un instant.
 pdf-footer = Document interne · imprimé par : { $name } · { $at }
 pdf-page = Page
