@@ -77,7 +77,7 @@ async function setWindow(page: Page, row: number, weekday: string, from: string,
 
 /** The change and phone forms and the end of a stint live in the edit dialog (048). */
 async function openEdit(page: Page) {
-  await page.getByRole('button', { name: 'تعديل البيانات' }).click();
+  await page.getByRole('link', { name: 'تعديل البيانات' }).click();
   await expect(page.locator('#edit-dialog')).toBeVisible();
 }
 
@@ -305,7 +305,7 @@ test('048 the week of free times is drawn, changed and discarded on the grid; th
     await openEdit(page);
     await page.locator('#change_title').fill('معلّمة التجويد');
     await page.locator('#edit-dialog').getByRole('button', { name: 'حفظ', exact: true }).click();
-    await expect(page.locator('[data-testid=staff-facts]')).toContainText('معلّمة التجويد');
+    await expect(page.locator('.page-header .page-sub')).toHaveText('معلّمة التجويد');
     await noHorizontalScroll(page);
   });
 });
