@@ -1,5 +1,8 @@
 package com.manbitna.app.ui.components
 
+import com.manbitna.app.ui.LocalMbDigits
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.ContextWrapper
@@ -93,6 +96,8 @@ fun MbHeaderBand(
     bottomPadding: Dp = LocalMbSpacing.current.s5,
     /** The hero card of a home (028): inset and rounded, below a page header. */
     card: Boolean = false,
+    /** A bar with another band under it: its lattice rows end on its bottom edge, so the pattern runs on. */
+    latticeFromBottom: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalMbColors.current
@@ -102,7 +107,7 @@ fun MbHeaderBand(
     var underStatusBar by remember { mutableStateOf(false) }
     LightStatusBarIcons(underStatusBar)
     Box(modifier = modifier.fillMaxWidth().clip(shape).background(colors.main)) {
-        BandLattice(Modifier.matchParentSize())
+        BandLattice(Modifier.matchParentSize(), fromBottom = latticeFromBottom)
         if (!card) Box(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).onSizeChanged { underStatusBar = it.height > 0 })
         Column(
             modifier = Modifier
@@ -176,18 +181,36 @@ fun MbBandButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Unread items, shown on the button's corner when positive. */
+    count: Int = 0,
 ) {
     val colors = LocalMbColors.current
-    Box(
-        modifier = modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.onMain.copy(alpha = BAND_FILL_ALPHA))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(21.dp))
+    val digits = LocalMbDigits.current
+    val label = if (count > 0) "$contentDescription · ${digits.format(count.toString())}" else contentDescription
+    Box(modifier.size(48.dp)) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.onMain.copy(alpha = BAND_FILL_ALPHA))
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { this.contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(21.dp))
+        }
+        // Inverted: the usual `main` pill would disappear into the band.
+        if (count > 0) {
+            BasicText(
+                digits.format(if (count > 99) "99+" else count.toString()),
+                style = LocalMbType.current.caption.copy(color = colors.mainText, textAlign = TextAlign.Center),
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp)
+                    .defaultMinSize(minWidth = 18.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.raised)
+                    .padding(horizontal = 5.dp),
+            )
+        }
     }
 }
 

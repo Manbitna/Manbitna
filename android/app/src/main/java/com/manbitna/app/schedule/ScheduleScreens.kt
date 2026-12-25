@@ -181,7 +181,7 @@ fun TeacherHomeScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = space.s6),
+                    .padding(top = space.s3, bottom = space.s6),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
                 // Next session FIRST (FR-018, SC-005).

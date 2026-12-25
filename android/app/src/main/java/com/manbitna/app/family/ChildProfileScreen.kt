@@ -95,7 +95,7 @@ fun ChildProfileScreen(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
-                MbProfilePortrait(current.displayName, current.photo, Modifier.padding(horizontal = space.s4))
+                MbProfilePortrait(current.displayName, current.photo, Modifier.padding(start = space.s4, top = space.s3, end = space.s4))
                 if (current.status.isArchived) {
                     MbBanner(
                         kind = MbBannerKind.Info,

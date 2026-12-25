@@ -21,7 +21,6 @@ struct ProgressMapView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-            if repetition { ProgressStepper(model: model) }
             ProgressArtView(web: art.web(repetition: repetition), repetition: repetition)
                 .task(id: map.artHtml) {
                     art.web(repetition: repetition).onHizb = { hizb in Task { await model.jump(toHizb: hizb) } }

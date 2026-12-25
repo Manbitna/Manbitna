@@ -96,7 +96,7 @@ class SchoolWorkNavigationTest {
 
         compose.onNodeWithText(text(R.string.cover_desk_title)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.android_report_my_absence)).performClick()
-        compose.onNodeWithText(text(R.string.absence_new_title)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.android_report_my_absence)).assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("Fixture draft")
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Fixture draft").assertExists()

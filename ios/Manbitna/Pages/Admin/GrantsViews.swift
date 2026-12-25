@@ -42,12 +42,12 @@ struct GrantsView: View {
             onRetry: { Task { await model.load() } },
             state: $list,
             header: {
-                MbButton(l10n.t("grant-add"), variant: .secondary, icon: "plus") { creating = true }
                 NoticeBanner(text: AdminWords.grantsNotice(model.notice, l10n), onClose: model.clearNotice)
                 AdminFailure(failure: model.failure, onClose: { model.failure = nil })
             }
         )
         .mbLoad(owner: model) { await model.load(); return model.failure == nil }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t("grant-add")) { creating = true } } }
         .mbBottomSheet(isPresented: $creating, title: l10n.t("grant-add")) {
             CreateGrantSheet(model: model) { creating = false }
         }

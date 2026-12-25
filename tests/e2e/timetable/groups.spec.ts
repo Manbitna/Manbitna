@@ -247,8 +247,9 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await expect(rosterRow(page, student)).toBeVisible();
       await page.goto(`${GROUPS}/${a}?on=${nextMonth}`);
       await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(0);
+      // The ended view shows the pupil as the students list does (046 FR-032): the reason is in their history.
       await page.goto(`${GROUPS}/${a}?view=ended&on=${nextMonth}`);
-      await expect(page.locator('[data-testid=group-roster]')).toContainText('انتقل إلى الفوج المسائي');
+      await expect(rosterRow(page, student)).toBeVisible();
       // The Qur'an circle is untouched by the transfer.
       await page.goto(`${GROUPS}/${q}?on=${nextMonth}`);
       await expect(rosterRow(page, student)).toBeVisible();
@@ -256,7 +257,7 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       const studentId = /students\/([0-9a-f-]{36})/.exec((await rosterRow(page, student).locator('a.dv-id').getAttribute('href'))!)?.[1];
       expect(studentId).toBeTruthy();
       await page.goto(`/s/sidr/director/office/students/${studentId}/groups`);
-      await expect(page.locator('[data-testid=student-group-row]', { hasText: arabicA })).toContainText('انتقل');
+      await expect(page.locator('[data-testid=student-group-row]', { hasText: arabicA })).toContainText('انتقل إلى الفوج المسائي');
       await expect(page.locator('[data-testid=student-group-row]', { hasText: arabicB })).toContainText('من');
       await expect(page.locator('[data-testid=student-group-row]', { hasText: quran })).toBeVisible();
       await page.goto(`/s/sidr/director/students/${studentId}`);
@@ -286,7 +287,6 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await expect(page.locator('.banner')).toContainText('أُضيف الطالب إلى المجموعة');
       await page.goto(`${GROUPS}/${s}`);
       await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(2);
-      await expect(page.locator('[data-testid=group-roster]')).toContainText('طلب من ولي الأمر');
       await expect(page.locator('[data-testid=group-facts]')).toContainText('2 من 1');
 
       // Teachers: assign a teacher from today and end the assignment from next week with a reason.

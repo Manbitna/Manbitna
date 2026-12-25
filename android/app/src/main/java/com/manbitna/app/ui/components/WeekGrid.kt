@@ -1,5 +1,6 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,13 +59,13 @@ fun BidiTimeText(
     text: String,
     modifier: Modifier = Modifier,
     arabicIndic: Boolean = LocalMbDigits.current.arabicIndic,
+    color: Color = LocalMbColors.current.fg2,
 ) {
-    val colors = LocalMbColors.current
     val type = LocalMbType.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BasicText(
             text = formatDigits(text, arabicIndic),
-            style = type.small.copy(color = colors.fg2, fontFeatureSettings = "tnum"),
+            style = type.small.copy(color = color, fontFeatureSettings = "tnum"),
             modifier = modifier,
         )
     }

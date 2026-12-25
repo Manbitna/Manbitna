@@ -8,9 +8,11 @@ extension View {
     func mbLightStatusBar(_ active: Bool = true) -> some View {
         background {
             GeometryReader { proxy in
-                // The top inset is the status bar's alone only when nothing else sits above this view.
+                // The top inset is the status bar's alone only when nothing else sits above this view. A hidden
+                // navigation bar under the demo bar still reports that inset, so the view's place counts too.
                 let inset = proxy.safeAreaInsets.top
                 let reaches = active && inset > 0 && inset <= LightStatusBar.statusBarHeight + 1
+                    && proxy.frame(in: .global).minY <= LightStatusBar.statusBarHeight + 1
                 Color.clear.task(id: reaches) {
                     guard reaches else { return }
                     LightStatusBar.requests += 1

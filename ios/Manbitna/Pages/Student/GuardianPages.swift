@@ -93,16 +93,13 @@ struct GuardianRecordPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                Text(verbatim: detail?.displayName ?? l10n.t("guardians-directory-title"))
-                    .mbText(theme.type.title).foregroundStyle(theme.colors.fg)
-                    .padding(.horizontal, Tokens.Space.s4).padding(.top, Tokens.Space.s2)
-                    .accessibilityAddTraits(.isHeader)
                 if let failure, detail == nil { MbBanner(kind: .error, text: failure.message(l10n)).padding(Tokens.Space.s4) }
                 if failure == nil && detail == nil { MbSkeleton().padding(Tokens.Space.s4) }
                 if let current = detail { content(current) }
             }
         }
         .background(theme.colors.bg)
+        .mbPageTitle(detail?.displayName ?? l10n.t("guardians-directory-title"))
         // Back from a child's page reloads only after a change the app sent (028 FR-036).
         .mbLoad(id: guardianId) { await load(); return failure == nil }
         .studentSheet($numberSheet, title: { _ in l10n.t("guardians-number-change") }) { _ in

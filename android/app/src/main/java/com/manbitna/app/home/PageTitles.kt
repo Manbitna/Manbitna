@@ -23,7 +23,7 @@ internal fun framedPageTitle(route: SchoolRoute): Int = when (route.page) {
     SchoolPage.Support -> R.string.admin_nav_support
     SchoolPage.Correction -> R.string.register_correct_action
     SchoolPage.ReportMyAbsence -> R.string.android_report_my_absence
-    SchoolPage.ReportTeacherAbsence -> R.string.absence_new_title
+    SchoolPage.ReportTeacherAbsence -> R.string.absence_on_behalf_title
     SchoolPage.MyAbsences -> R.string.absence_my_title
     SchoolPage.OfficeAbsences -> R.string.absence_office_title
     SchoolPage.PickAbsentTeacher -> R.string.absence_on_behalf_title

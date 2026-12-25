@@ -13,6 +13,8 @@ struct StudentProgressPage: View {
     @State private var art: ProgressArtStore
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPushed
 
     init(page: StudentPageContext, studentId: String) {
         self.page = page
@@ -27,7 +29,7 @@ struct StudentProgressPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let name = model.studentName { band(name) }
+            bar
             if let (path, title, empty) = rows {
                 RowsView(
                     source: LiveQueueSource(api: page.app.api, membershipId: page.membershipId), path: "students/\(studentId)/\(path)",
@@ -35,11 +37,12 @@ struct StudentProgressPage: View {
                     fixed: ["period": model.period.rawValue].merging(model.on.map { ["on": $0] } ?? [:]) { $1 },
                     header: AnyView(
                         VStack(alignment: .leading, spacing: Tokens.Space.s4) {
+                            // Out past the list's own padding, so the green runs on from the bar.
+                            identity.padding(.horizontal, -Tokens.Space.s3).padding(.top, -Tokens.Space.s3)
                             top
                             content { _ in }
                             MbSectionHeader(text: l10n.t(title))
                         }
-                        .padding(.top, Tokens.Space.s4)
                     ),
                     onRefresh: { await model.load() }
                 )
@@ -47,22 +50,25 @@ struct StudentProgressPage: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-                            top
-                            if model.hasContent {
-                                content { proxy.scrollTo($0, anchor: .top) }
-                            } else if model.failure == nil {
-                                MbSkeleton(rows: 4)
+                        VStack(spacing: 0) {
+                            identity
+                            VStack(alignment: .leading, spacing: Tokens.Space.s4) {
+                                top
+                                if model.hasContent {
+                                    content { proxy.scrollTo($0, anchor: .top) }
+                                } else if model.failure == nil {
+                                    MbSkeleton(rows: 4)
+                                }
                             }
+                            .padding(Tokens.Space.s4)
                         }
-                        .padding(.horizontal, Tokens.Space.s4)
-                        .padding(.vertical, Tokens.Space.s4)
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.bg)
+        .toolbar(.hidden, for: .navigationBar)
         .mbLoad(id: studentId, owner: model) {
             art.prewarm()
             await model.load()
@@ -90,13 +96,34 @@ struct StudentProgressPage: View {
         }
     }
 
-    private func band(_ name: String) -> some View {
-        MbHeaderBand(bottomPadding: Tokens.Space.s4) {
-            Text(verbatim: name)
-                .mbText(theme.type.heading).foregroundStyle(theme.colors.onMain)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("progress.student")
+    /// Back, the period and printing: the period changes everything under it (029 FR-001).
+    private var bar: some View {
+        MbHeaderBand(bottomPadding: Tokens.Space.s2, latticeFromBottom: true) {
+            HStack(spacing: Tokens.Space.s2) {
+                if isPushed { MbBandButton(icon: "arrow-left", label: l10n.t("action-back")) { dismiss() } }
+                if model.periodShown != nil { ProgressStepper(model: model) } else { Spacer(minLength: 0) }
+                printButton
+            }
+        }
+    }
+
+    @ViewBuilder private var printButton: some View {
+        @Bindable var model = model
+        if model.tab == .report, let report = model.report, report.period.label != nil {
+            MbBandButton(icon: "printer", label: l10n.t("progress-print")) {
+                Task { await model.printReport(jobName: [report.student.name, report.period.label].compactMap { $0 }.joined(separator: " · ")) }
+            }
+            .disabled(model.printing)
+            .quickLookPreview($model.document)
+            .accessibilityIdentifier("progress.print")
+        } else {
+            Color.clear.frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
+        }
+    }
+
+    @ViewBuilder private var identity: some View {
+        if let name = model.studentName {
+            MbHeaderBand(bottomPadding: Tokens.Space.s4, stretches: true) { ProgressHead(model: model, name: name) }
         }
     }
 
@@ -109,21 +136,8 @@ struct StudentProgressPage: View {
         }
     }
 
-    /// The web's controls: on a map, its period (repetition only) and unit above the four destinations.
+    /// The four destinations.
     @ViewBuilder private var controls: some View {
-        if model.tab == .repetition { ProgressPeriodTabs(model: model) }
-        if model.tab.isMap, let unit = model.map?.unit {
-            HStack(spacing: Tokens.Space.s2) {
-                MbIconImage(name: "book-open", color: theme.colors.mainText)
-                Text(verbatim: unit).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.mainText)
-            }
-            .padding(.horizontal, Tokens.Space.s4)
-            .frame(maxWidth: .infinity, minHeight: Tokens.Size.control)
-            .background(theme.colors.mainTint, in: RoundedRectangle(cornerRadius: theme.radius.control))
-            .overlay(RoundedRectangle(cornerRadius: theme.radius.control).strokeBorder(theme.colors.neutrals.lineStrong, lineWidth: Tokens.Size.hair))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("progress.unit")
-        }
         ProgressTabs(options: model.tabs.map { MbOption(id: $0.rawValue, label: label($0)) }, selectedId: model.tab.rawValue) { id in
             if let next = ProgressTab(rawValue: id) { Task { await model.select(next) } }
         }
@@ -137,9 +151,9 @@ struct StudentProgressPage: View {
     @ViewBuilder private func tabContent(_ scrollTo: @escaping (String) -> Void) -> some View {
         switch model.tab {
         case .report:
-            if let report = model.report { ProgressReportView(model: model, report: report) }
+            if let report = model.report { ProgressReportView(report: report) }
         case .absence:
-            if let absences = model.absences { ProgressAbsencesView(model: model, absences: absences) }
+            if let absences = model.absences { ProgressAbsencesView(absences: absences) }
         case .memorization, .repetition:
             if let map = model.map { ProgressMapView(model: model, map: map, art: art) { scrollTo($0) } }
         }
@@ -309,49 +323,57 @@ struct ProgressLine: View {
     }
 }
 
-/// The month, term and year tabs.
-struct ProgressPeriodTabs: View {
-    let model: StudentProgressModel
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        ProgressTabs(
-            options: [
-                MbOption(id: ProgressPeriod.month.rawValue, label: l10n.t("progress-period-month")),
-                MbOption(id: ProgressPeriod.term.rawValue, label: l10n.t("progress-period-term")),
-                MbOption(id: ProgressPeriod.year.rawValue, label: l10n.t("progress-period-year")),
-            ],
-            selectedId: model.period.rawValue
-        ) { id in
-            if let next = ProgressPeriod(rawValue: id) { Task { await model.setPeriod(next) } }
-        }
-        .accessibilityLabel(l10n.t("progress-period-label"))
-    }
-}
-
-/// The school's own label for the period shown, between the arrows to its neighbours (web `_stepper.html`).
+/// The school's own label for the period shown, between the arrows to its neighbours, on the header's green. The
+/// label opens the choice of month, term or year (029 FR-001).
 struct ProgressStepper: View {
     let model: StudentProgressModel
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        let period = model.shownPeriod
-        HStack(spacing: Tokens.Space.s4) {
-            ProgressStepButton(icon: "chevron-left", label: l10n.t("progress-period-earlier"), enabled: period?.earlierOn != nil) {
-                if let on = period?.earlierOn { Task { await model.open(on: on) } }
+        let period = model.periodShown
+        HStack(spacing: 0) {
+            step("chevron-left", "progress-period-earlier", on: period?.earlierOn)
+            Menu {
+                Picker(l10n.t("progress-period-label"), selection: Binding(
+                    get: { model.period }, set: { next in Task { await model.setPeriod(next) } }
+                )) {
+                    Text(verbatim: l10n.t("progress-period-month")).tag(ProgressPeriod.month)
+                    Text(verbatim: l10n.t("progress-period-term")).tag(ProgressPeriod.term)
+                    Text(verbatim: l10n.t("progress-period-year")).tag(ProgressPeriod.year)
+                }
+            } label: {
+                HStack(spacing: Tokens.Space.s1) {
+                    Text(verbatim: period?.label ?? l10n.t("progress-no-period"))
+                        .mbText(theme.type.bodyStrong)
+                        .lineLimit(2).minimumScaleFactor(0.8)
+                        .multilineTextAlignment(.center)
+                    MbIconImage(name: "chevron-down", size: Tokens.Size.iconSm, color: theme.colors.onMain)
+                }
+                .foregroundStyle(theme.colors.onMain)
+                .frame(maxWidth: .infinity, minHeight: Tokens.Size.touchTarget)
+                .contentShape(Rectangle())
             }
-            Text(verbatim: period?.label ?? l10n.t("progress-no-period"))
-                .mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
-                .multilineTextAlignment(.center)
-                .frame(minWidth: 160)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("progress.period")
-            ProgressStepButton(icon: "chevron-right", label: l10n.t("progress-period-later"), enabled: period?.laterOn != nil) {
-                if let on = period?.laterOn { Task { await model.open(on: on) } }
-            }
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("progress.period")
+            step("chevron-right", "progress-period-later", on: period?.laterOn)
         }
+        .background(theme.colors.onMain.opacity(0.14), in: Capsule())
         .frame(maxWidth: .infinity)
+    }
+
+    private func step(_ icon: String, _ label: String, on: String?) -> some View {
+        Button {
+            if let on { Task { await model.open(on: on) } }
+        } label: {
+            MbIconImage(name: icon, size: Tokens.Size.iconSm, color: theme.colors.onMain)
+                .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .opacity(on == nil ? 0.35 : 1)
+        .disabled(on == nil)
+        .accessibilityLabel(l10n.t(label))
     }
 }
 
@@ -378,29 +400,13 @@ struct ProgressMeter: View {
 // MARK: - الحصيلة
 
 private struct ProgressReportView: View {
-    let model: StudentProgressModel
     let report: ProgressWire.Report
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        @Bindable var model = model
-        let hasPeriod = report.period.label != nil
         return VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-            VStack(alignment: .trailing, spacing: Tokens.Space.s3) {
-                ProgressPeriodTabs(model: model)
-                if hasPeriod {
-                    MbButton(l10n.t("progress-print"), variant: .secondary, icon: "printer", loading: model.printing) {
-                        Task { await model.printReport(jobName: [report.student.name, report.period.label].compactMap { $0 }.joined(separator: " · ")) }
-                    }
-                    .quickLookPreview($model.document)
-                    .accessibilityIdentifier("progress.print")
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            ProgressStepper(model: model)
-            ProgressHero(model: model, report: report, showsResults: hasPeriod)
             goals
             note
             comparison
@@ -530,103 +536,70 @@ private struct ProgressReportView: View {
 
 }
 
-/// The dark green hero of the web's report (`.progress-hero`): the pupil and the unit, then the three results side
-/// by side between thin rules, each a way into its own tab.
-private struct ProgressHero: View {
+/// Who the progress is about and the three results of the period, each a way into its own tab (029 FR-001).
+private struct ProgressHead: View {
     let model: StudentProgressModel
-    let report: ProgressWire.Report
-    let showsResults: Bool
+    let name: String
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s5) {
-            HStack(spacing: Tokens.Space.s4) {
-                Text(verbatim: MbAvatar(name: report.student.name).initial)
-                    .mbText(theme.type.title).fontWeight(.bold).foregroundStyle(ProgressArt.avatarText)
-                    .frame(width: 56, height: 56)
-                    .background(ProgressArt.avatar, in: Circle())
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: report.student.name).mbText(theme.type.heading).fontWeight(.bold).foregroundStyle(ProgressArt.heroText)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(verbatim: report.unit).mbText(theme.type.small).foregroundStyle(ProgressArt.heroSoft)
+        VStack(spacing: Tokens.Space.s3) {
+            Text(verbatim: MbAvatar(name: name).initial)
+                .mbText(theme.type.title).fontWeight(.bold).foregroundStyle(ProgressArt.avatarText)
+                .frame(width: 56, height: 56)
+                .background(ProgressArt.avatar, in: Circle())
+                .accessibilityHidden(true)
+            VStack(spacing: 2) {
+                Text(verbatim: name).mbText(theme.type.heading).fontWeight(.bold).foregroundStyle(theme.colors.onMain)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("progress.student")
+                if let unit = model.report?.unit {
+                    Text(verbatim: unit).mbText(theme.type.small).foregroundStyle(theme.colors.onMain.opacity(0.8))
+                }
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            if let report = model.report, report.period.label != nil, !report.results.isEmpty {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Tokens.Space.s2))
+                    : AnyLayout(HStackLayout(spacing: Tokens.Space.s2))
+                layout {
+                    ForEach(report.results, id: \.key) { resultView($0) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if showsResults && !report.results.isEmpty {
-                let stacked = typeSize.isAccessibilitySize
-                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Space.s3)) : AnyLayout(ProgressResultsRow())
-                layout {
-                    ForEach(Array(report.results.enumerated()), id: \.element.key) { index, result in
-                        resultView(result, first: index == 0, stacked: stacked)
-                    }
-                }
+                .opacity(model.loading ? 0.5 : 1)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("progress.summary")
             }
         }
-        .padding(Tokens.Space.s4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ProgressArt.hero, in: RoundedRectangle(cornerRadius: theme.radius.panel))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("progress.summary")
     }
 
-    private func resultView(_ result: ProgressWire.Result, first: Bool, stacked: Bool) -> some View {
+    private func resultView(_ result: ProgressWire.Result) -> some View {
         let tab = ProgressTab(rawValue: result.key.rawValue)
+        let shape = RoundedRectangle(cornerRadius: theme.radius.control)
         return Button {
             if let tab, model.tabs.contains(tab) { Task { await model.select(tab) } }
         } label: {
-            VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                Text(verbatim: result.label).mbText(theme.type.small).foregroundStyle(ProgressArt.heroSoft)
-                Text(verbatim: result.value)
-                    .font(theme.style.headingFamily.font(size: Tokens.TypeScale.body.size, weight: 700))
-                    .foregroundStyle(ProgressArt.heroAccent)
+            VStack(spacing: Tokens.Space.s1) {
+                Text(verbatim: result.label).mbText(theme.type.small).foregroundStyle(theme.colors.onMain.opacity(0.8))
+                Text(verbatim: result.value).mbText(theme.type.bodyStrong).foregroundStyle(ProgressArt.heroAccent)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.leading, first || stacked ? 0 : Tokens.Space.s2)
-            .padding(.trailing, stacked ? 0 : Tokens.Space.s2)
-            .frame(maxWidth: .infinity, minHeight: Tokens.Size.control, alignment: .topLeading)
-            .overlay(alignment: .leading) {
-                if !first && !stacked { Rectangle().fill(ProgressArt.heroRule).frame(width: Tokens.Size.hair) }
-            }
-            .contentShape(Rectangle())
+            .multilineTextAlignment(.center)
+            .padding(Tokens.Space.s2)
+            .frame(maxWidth: .infinity, minHeight: Tokens.Size.control, maxHeight: .infinity, alignment: .top)
+            .background(theme.colors.onMain.opacity(0.12), in: shape)
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// The hero's results in one row, as the web's flex row: with three, the first (the absences, the longest words)
-/// takes twice the share of the others (`progress.css`, `li:first-child:nth-last-child(3)`).
-private struct ProgressResultsRow: Layout {
-    private func widths(_ total: CGFloat, count: Int) -> [CGFloat] {
-        let weights: [CGFloat] = (0..<count).map { $0 == 0 && count == 3 ? 2 : 1 }
-        let sum = weights.reduce(0, +)
-        return weights.map { total * $0 / sum }
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let total = proposal.width ?? 320
-        let height = zip(subviews, widths(total, count: subviews.count))
-            .map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }.max() ?? 0
-        return CGSize(width: total, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        for (subview, width) in zip(subviews, widths(bounds.width, count: subviews.count)) {
-            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
-            x += width
-        }
-    }
-}
-
 // MARK: - الغياب
 
 private struct ProgressAbsencesView: View {
-    let model: StudentProgressModel
     let absences: ProgressWire.Absences
 
     @Environment(\.mbTheme) private var theme
@@ -634,8 +607,6 @@ private struct ProgressAbsencesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-            ProgressPeriodTabs(model: model)
-            ProgressStepper(model: model)
             if absences.period.label != nil {
                 ProgressCard(title: l10n.t("progress-absence")) {
                     VStack(spacing: 0) {

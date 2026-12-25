@@ -170,17 +170,22 @@ private struct ShellContent: View {
                     .toolbar(.hidden, for: .navigationBar)
                     .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
-                        destination(for: entry)
-                            .environment(\.mbKeptScreen, keptScreen(entry))
-                            .navigationTitle(entry.route.page == .ConversationDetail ? "" : pageTitle(entry.route))
-                            .navigationBarTitleDisplayMode(.inline)
-                            .navigationBarBackButtonHidden(
-                                isOffice && entry.key == navigation.path.first?.key && Self.officeTabs.contains(entry.route.page)
-                            )
-                            .toolbarBackground(isOffice ? theme.colors.raised : theme.colors.bg, for: .navigationBar)
-                            .toolbarBackground(.visible, for: .navigationBar)
-                            .toolbar { officeTitle(entry.route) }
-                            .toolbar(entry.route.page == .Search ? .hidden : .automatic, for: .navigationBar)
+                        MbPageTitleReader { title, menu in
+                            destination(for: entry)
+                                // The cream ground of every page, also for one that paints none itself.
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(theme.colors.bg)
+                                .environment(\.mbKeptScreen, keptScreen(entry))
+                                .navigationTitle(entry.route.page == .ConversationDetail ? "" : title ?? pageTitle(entry.route))
+                                .navigationBarTitleDisplayMode(.inline)
+                                .navigationBarBackButtonHidden(
+                                    isOffice && entry.key == navigation.path.first?.key && Self.officeTabs.contains(entry.route.page)
+                                )
+                                .toolbarBackground(isOffice ? theme.colors.raised : theme.colors.bg, for: .navigationBar)
+                                .toolbarBackground(.visible, for: .navigationBar)
+                                .toolbar { officeTitle(entry.route, title, menu) }
+                                .modifier(HiddenBar(hidden: entry.route.page == .Search))
+                        }
                     }
             }
             .accessibilityHidden(gateBlocksShell)
@@ -250,22 +255,42 @@ private struct ShellContent: View {
 
     /// The office title sits at the start of the bar in the heading font (028 FR-024). A notice or thread names
     /// itself, so it keeps its own title. The empty principal item keeps the centred system title away.
-    @ToolbarContentBuilder private func officeTitle(_ route: SchoolRoute) -> some ToolbarContent {
+    @ToolbarContentBuilder private func officeTitle(_ route: SchoolRoute, _ title: String?, _ menu: MbTitleMenu?) -> some ToolbarContent {
         if isOffice, !(route.page == .Inbox && (route.id != nil || route.relatedId != nil)) {
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
             if #available(iOS 26.0, *) {
-                ToolbarItem(placement: .topBarLeading) { titleText(route) }.sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarLeading) { titleText(title ?? pageTitle(route), menu) }.sharedBackgroundVisibility(.hidden)
             } else {
-                ToolbarItem(placement: .topBarLeading) { titleText(route) }
+                ToolbarItem(placement: .topBarLeading) { titleText(title ?? pageTitle(route), menu) }
             }
+        } else if let menu {
+            ToolbarItem(placement: .principal) { titleText(title ?? pageTitle(route), menu) }
         }
     }
 
-    private func titleText(_ route: SchoolRoute) -> some View {
-        Text(verbatim: pageTitle(route)).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
+    private func titleText(_ title: String, _ menu: MbTitleMenu?) -> some View {
+        // A long record name must not push the bar's other items out; cut by characters, as a flexible frame squeezes them.
+        let name = Text(verbatim: title.count > 26 ? "\(title.prefix(25))…" : title)
+            .mbText(menu == nil ? theme.type.heading : theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
             .lineLimit(1).fixedSize()
+            .accessibilityLabel(title)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("shell.title")
+        return VStack(alignment: .leading, spacing: 0) {
+            name
+            if let menu {
+                Button(action: menu.open) {
+                    HStack(spacing: Tokens.Space.s1) {
+                        Text(verbatim: menu.label).mbText(theme.type.small).lineLimit(1)
+                        MbIconImage(name: "chevron-down", size: 14, color: theme.colors.mainText)
+                    }
+                    .foregroundStyle(theme.colors.mainText)
+                    .fixedSize()
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("shell.title.menu")
+            }
+        }
     }
 
     // MARK: - Alerts
@@ -532,5 +557,15 @@ private struct ShellContent: View {
             id: page.rawValue, label: l10n.t(label ?? page.titleKey(role: access.role) ?? "nav-home"), icon: page.icon,
             badgeCount: badge
         )
+    }
+}
+
+/// Hides the bar only when asked. Saying `.automatic` otherwise would overrule a page that hides it to draw its own
+/// header and back, as the register does (028 M04): two back buttons.
+private struct HiddenBar: ViewModifier {
+    let hidden: Bool
+
+    func body(content: Content) -> some View {
+        if hidden { content.toolbar(.hidden, for: .navigationBar) } else { content }
     }
 }

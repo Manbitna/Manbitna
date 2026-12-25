@@ -102,6 +102,8 @@ final class StudentProgressModel {
     private(set) var attendanceRefused = false
     private var hizb: [ProgressTab: Int] = [:]
     private var generation = 0
+    /// The period changed since the report was read: the header's results are of the old one.
+    private var reportStale = false
 
     init(studentId: String, service: StudentProgressService, onFailure: @escaping (StudentFailure) -> Void) {
         self.studentId = studentId
@@ -135,6 +137,9 @@ final class StudentProgressModel {
         }
     }
 
+    /// The period the header and its arrows speak of: the report's, which every tab's header needs.
+    var periodShown: ProgressWire.Period? { report?.period ?? shownPeriod }
+
     var hasContent: Bool {
         switch tab {
         case .report: report != nil
@@ -148,7 +153,7 @@ final class StudentProgressModel {
         guard tab != next else { return }
         tab = next
         failure = nil
-        if !hasContent { await load() }
+        if !hasContent || (next == .report && reportStale) { await load() }
     }
 
     func setPeriod(_ next: ProgressPeriod) async {
@@ -173,7 +178,7 @@ final class StudentProgressModel {
     /// A new period makes the other tabs stale; only the one on screen is fetched now. The memorization map
     /// covers the whole history, so it keeps its answer.
     private func reloadAll() async {
-        report = nil
+        reportStale = true
         absences = nil
         repetition = nil
         await load()
@@ -187,11 +192,15 @@ final class StudentProgressModel {
         failure = nil
         defer { if token == generation { loading = false } }
         do {
-            switch current {
-            case .report:
+            // Every tab has the report's results in its header.
+            if current == .report || report == nil || reportStale {
                 let value = try await service.report(studentId, period: kind, on: date)
                 guard token == generation else { return }
                 report = value
+                reportStale = false
+            }
+            switch current {
+            case .report: break
             case .absence:
                 let value = try await service.absences(studentId, period: kind, on: date)
                 guard token == generation else { return }

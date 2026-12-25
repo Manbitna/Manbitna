@@ -70,6 +70,7 @@ The office can print attendance cards with portraits, and a pupil can show their
 - **FR-007**: Portrait data MUST belong to one school, remain private and follow the school's agreed retention and exit process. Successful adds, replacements and removals MUST append actor, timestamp and reason to the portrait history.
 - **FR-008**: Web, Android and iPhone MUST offer equivalent school profile and form behaviour where those flows exist. Copy MUST be localised and controls MUST work in Arabic RTL.
 - **FR-009**: The demo MUST include fictional portraits and unpictured people.
+- **FR-010** (added 2026-12-24): In the Android and iPhone apps the portrait itself MUST be the control that adds, changes or removes a photo, with a camera mark and an accessible name. No separate button opens the photo picker. When there is a photo, tapping it MUST offer changing or removing it. Saving a newly picked photo stays an explicit action.
 
 ### Key Entities
 

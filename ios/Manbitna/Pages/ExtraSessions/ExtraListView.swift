@@ -29,15 +29,17 @@ struct ExtraListView: View {
     var body: some View {
         PageFormatReader(monthNames: monthNames) { format in
             VStack(spacing: Tokens.Space.s2) {
-                HStack(spacing: Tokens.Space.s2) {
-                    MbButton(l10n.t("extra-add-action"), variant: .secondary, icon: "plus") { open(SchoolRoute(.ExtraSessionForm)) }
+                FailureBanner(failure: model.failure, onRetry: { model.clearFailure() }) { model.clearFailure() }
+                NoticeBanner(text: model.notice.map { l10n.t($0) }, onClose: model.clearNotice)
+                list
+            }
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    MbIconButton(icon: "plus", label: l10n.t("extra-add-action")) { open(SchoolRoute(.ExtraSessionForm)) }
                     MbIconButton(icon: "settings", label: l10n.t("extra-types-title")) { open(SchoolRoute(.ExtraSessionTypes)) }
                     MbIconButton(icon: "circle-check", label: l10n.t("extra-seen-all")) { Task { await model.markAllSeen() } }
                         .accessibilityIdentifier("extra.seen-all")
                 }
-                FailureBanner(failure: model.failure, onRetry: { model.clearFailure() }) { model.clearFailure() }
-                NoticeBanner(text: model.notice.map { l10n.t($0) }, onClose: model.clearNotice)
-                list
             }
             // The session the route names opens once, not on every return.
             .mbLoad(owner: model, name: "open", refreshable: false) { () async -> Void in

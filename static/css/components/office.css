@@ -37,6 +37,28 @@
 .sched-edit {
   flex: 1 1 100%;
 }
+/* 048: the teacher record header and the free-times week. */
+.staff-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--mb-space-4)}
+.staff-head-facts{flex:1 1 16rem;min-inline-size:0}
+.staff-head .details{display:flex;flex-wrap:wrap;column-gap:var(--mb-space-5)}
+.staff-head .details-row{display:flex;gap:var(--mb-space-2);border:0;padding-block:var(--mb-space-1)}
+.record-split{display:grid;gap:var(--mb-space-5);align-items:start}
+@media (min-width:900px){.record-split:has(>:nth-child(2)){grid-template-columns:minmax(0,18rem) minmax(0,1fr)}}
+.freeweek-save{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--mb-space-3)}
+.freeweek{--freeweek-h:2.25rem;align-self:stretch;inline-size:100%;background:var(--mb-surface);border:var(--mb-hair) solid var(--mb-line);border-radius:var(--mb-radius-card)}
+.freeweek-grid{display:grid;grid-template-columns:3rem repeat(7,minmax(0,1fr));direction:inherit}
+.freeweek-day{padding-block:var(--mb-space-2);text-align:center;border-block-end:var(--mb-hair) solid var(--mb-line);overflow:hidden;white-space:nowrap}
+.freeweek-full{display:none}
+@media (min-width:600px){.freeweek-full{display:inline}.freeweek-narrow{display:none}}
+.freeweek-hours span{display:block;block-size:var(--freeweek-h);text-align:center;direction:ltr}
+.freeweek-col{position:relative;border-inline-start:var(--mb-hair) solid var(--mb-line);background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--freeweek-h) - 1px),var(--mb-line) 0 var(--freeweek-h));touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.freeweek-block{position:absolute;inset-inline-start:2px;inline-size:calc(100% - 4px);min-block-size:0;padding:0;border:1px solid var(--mb-main);border-radius:6px;background:var(--mb-main-tint);cursor:pointer}
+.freeweek-block[aria-pressed=true]{background:var(--mb-main);z-index:1}
+.freeweek-handle{position:absolute;inset-inline:calc(50% - 12px);block-size:14px;border:2px solid var(--mb-main);border-radius:7px;background:var(--mb-surface);box-sizing:border-box;cursor:ns-resize;touch-action:none}
+.freeweek-handle[data-edge=s]{inset-block-start:-7px}
+.freeweek-handle[data-edge=e]{inset-block-end:-7px}
+.freeweek-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--mb-space-2);padding:var(--mb-space-2) var(--mb-space-3);border-block-start:var(--mb-hair) solid var(--mb-line)}
+.freeweek-bar strong{flex:1;white-space:nowrap}
 
 .sched-edit > summary {
   min-block-size: var(--mb-target);

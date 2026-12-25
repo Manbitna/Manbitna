@@ -31,7 +31,6 @@ struct ImportWizardPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s4) {
-                StudentPageTitle(text: l10n.t("import-title"))
                 if !model.withPhone { MbBanner(kind: .info, text: l10n.t("import-phone-ignored")) }
                 if let error = model.error { MbBanner(kind: .error, text: error.message(l10n)) }
                 stepContent

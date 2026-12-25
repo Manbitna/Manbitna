@@ -2,6 +2,7 @@ package com.manbitna.app.extrasessions
 
 import com.manbitna.app.followup.LocalRows
 import com.manbitna.app.followup.QueueSource
+import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbDataViewState
 import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbDataChip
@@ -102,7 +103,10 @@ internal fun ExtraSessionTypesScreen(api: SchedulingApi, source: QueueSource, on
     }
 
     Column(modifier.fillMaxSize().background(colors.bg)) {
-        MbTopBar(title = stringResource(R.string.extra_types_title), onBack = onBack)
+        MbTopBar(
+            title = stringResource(R.string.extra_types_title), onBack = onBack,
+            actions = { MbIconButton(R.drawable.ic_plus, stringResource(R.string.extra_types_add), { label = ""; problem = null; editing = "" }) },
+        )
         val hidden = stringResource(R.string.extra_types_hidden)
         val hide = stringResource(R.string.extra_types_hide)
         val show = stringResource(R.string.extra_types_show)
@@ -130,10 +134,6 @@ internal fun ExtraSessionTypesScreen(api: SchedulingApi, source: QueueSource, on
                 Column(Modifier.padding(vertical = space.s3), verticalArrangement = Arrangement.spacedBy(space.s3)) {
                     BasicText(stringResource(R.string.extra_types_lead), style = type.body.copy(color = colors.fg2))
                     problem?.takeIf { editing == null }?.let { MbBanner(MbBannerKind.Error, problemText(it), onClose = { problem = null }) }
-                    MbButton(
-                        stringResource(R.string.extra_types_add), { label = ""; problem = null; editing = "" },
-                        variant = MbButtonVariant.Secondary, icon = R.drawable.ic_plus,
-                    )
                 }
             },
             onOpen = { id -> label = types?.firstOrNull { it.id == id }?.label.orEmpty(); problem = null; editing = id },

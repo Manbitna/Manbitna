@@ -84,8 +84,6 @@ internal fun MapBody(vm: StudentProgressViewModel, map: ProgressMap, scroll: Scr
     val juz = (map.hizb + 1) / 2
     val pale = if (colors.isDark) colors.neutrals.sunken else ProgressArt.pale(map.memorization)
 
-    if (!map.memorization) PeriodControls(vm, map.period)
-    UnitPill(map.unit)
     if (map.artHtml.isNotBlank()) ProgressArtView(vm.artPages.getValue(map.memorization), map, onSelect = { vm.hizb = it })
 
     val leaves = RoundedCornerShape(space.radiusPanel)
@@ -239,23 +237,6 @@ internal fun MapBody(vm: StudentProgressViewModel, map: ProgressMap, scroll: Scr
                 if (unit.detail.isNotBlank()) Line(unit.detail)
             }
         }
-    }
-}
-
-/** The unit of learning the school counts in, as the web's tinted button with the open book. */
-@Composable
-private fun UnitPill(text: String) {
-    val colors = LocalMbColors.current
-    val space = LocalMbSpacing.current
-    val shape = RoundedCornerShape(space.radiusControl)
-    Row(
-        Modifier.fillMaxWidth().defaultMinSize(minHeight = space.control).clip(shape).background(colors.mainTint)
-            .border(space.hair, colors.neutrals.lineStrong, shape).padding(horizontal = space.s4),
-        horizontalArrangement = Arrangement.spacedBy(space.s2, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(R.drawable.ic_book_open), null, tint = colors.mainText, modifier = Modifier.size(18.dp))
-        BasicText(text, style = LocalMbType.current.bodyStrong.copy(color = colors.mainText))
     }
 }
 

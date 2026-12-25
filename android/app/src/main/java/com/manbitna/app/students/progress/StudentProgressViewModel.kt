@@ -38,8 +38,10 @@ internal class StudentProgressViewModel(private val api: ProgressApi, private va
         private set
     var studentName by mutableStateOf<String?>(null)
         private set
-    var unit by mutableStateOf<String?>(null)
+    /** The report of the period shown, whose results head every tab (029 FR-001). */
+    var report by mutableStateOf<ProgressReport?>(null)
         private set
+    private var reportOf: Pair<String, String?>? = null
     var retries by mutableIntStateOf(0)
     /** One artwork page per map, alive as long as the screen, so a new hizb or period redraws in place. */
     val artPages = mapOf(true to ArtPage(), false to ArtPage())
@@ -62,19 +64,22 @@ internal class StudentProgressViewModel(private val api: ProgressApi, private va
             else -> ProgressMapCache.get(studentId, memorization)?.let(ProgressLoad::Map) ?: ProgressLoad.Loading
         }
         try {
-            content = when (tab) {
-                ProgressTab.Report -> api.report(studentId, kind, on).also {
+            val period = kind to on
+            val shownReport = report?.takeIf { tab != ProgressTab.Report && reportOf == period }
+                ?: api.report(studentId, kind, on).also {
+                    report = it
+                    reportOf = period
                     attendance = it.attendance
                     studentName = it.studentName
-                    unit = it.unit
-                }.let(ProgressLoad::Report)
+                }
+            content = when (tab) {
+                ProgressTab.Report -> ProgressLoad.Report(shownReport)
                 ProgressTab.Absences -> ProgressLoad.Absences(api.absences(studentId, kind, on))
                 ProgressTab.Memorization, ProgressTab.Repetition ->
                     api.map(studentId, tab == ProgressTab.Memorization, hizb, kind, on).also {
                         ProgressMapCache.put(studentId, it)
                         attendance = it.attendance
                         studentName = it.studentName
-                        unit = it.unit
                     }.let(ProgressLoad::Map)
             }
         } catch (c: CancellationException) {

@@ -8,6 +8,24 @@ import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.theme.MbTokens
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -40,11 +58,21 @@ class ProfilePhotoDraft {
         internal set
 }
 
+/** The portrait is the control: tap to pick a photo, or to change or remove the one there is (024 FR-010). */
 @Composable
-fun MbProfilePhotoPicker(draft: ProfilePhotoDraft) {
+fun MbProfilePhotoPicker(
+    draft: ProfilePhotoDraft,
+    name: String = "",
+    photo: String? = null,
+    saving: Boolean = false,
+    onRemove: (() -> Unit)? = null,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     var invalid by remember { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             draft.loading = true
@@ -59,56 +87,97 @@ fun MbProfilePhotoPicker(draft: ProfilePhotoDraft) {
             }
         }
     }
-    Column {
-        MbButton(
-            text = stringResource(R.string.profile_photo_optional),
-            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            variant = MbButtonVariant.Secondary,
-            loading = draft.loading,
-        )
-        if (draft.jpeg != null && !draft.loading) {
-            MbProfilePortrait("", draft.jpeg)
-            MbButton(
-                text = stringResource(R.string.profile_photo_remove),
-                onClick = { draft.jpeg = null; invalid = false },
-                variant = MbButtonVariant.Quiet,
-            )
+    fun pick() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+    val shown = draft.jpeg ?: photo
+    val removable = draft.jpeg != null || (photo != null && onRemove != null)
+    val label = stringResource(if (shown != null) R.string.profile_photo_change else R.string.profile_photo_optional)
+    val busy = draft.loading || saving
+    Row(
+        modifier = Modifier
+            .clickable(enabled = !busy, role = Role.Button) { if (removable) choosing = true else pick() }
+            .semantics(mergeDescendants = true) { contentDescription = label },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(space.s3),
+    ) {
+        // A form has no name yet: the circle holds the camera alone, with its label beside it.
+        val empty = name.isEmpty() && shown == null
+        Box(Modifier.size(60.dp)) {
+            if (empty) {
+                Box(Modifier.size(56.dp).clip(CircleShape).background(colors.surface).border(MbTokens.Size.hair, colors.line, CircleShape))
+            } else {
+                MbProfilePortrait(name, shown)
+            }
+            Box(
+                modifier = Modifier
+                    .align(if (empty) Alignment.Center else Alignment.BottomEnd)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(colors.main)
+                    // The ring keeps the badge apart from the green header band (048).
+                    .border(1.5.dp, colors.raised, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (busy) {
+                    MbSpinner(size = 14.dp, color = colors.onMain)
+                } else {
+                    Icon(painterResource(R.drawable.ic_camera), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(14.dp))
+                }
+            }
         }
+        if (name.isEmpty()) BasicText(label, style = LocalMbType.current.bodyStrong.copy(color = colors.mainText))
     }
     if (invalid) {
         MbBanner(kind = MbBannerKind.Error, text = stringResource(R.string.profile_photo_invalid))
     }
+    if (choosing) {
+        MbBottomSheet(onDismiss = { choosing = false }, title = stringResource(R.string.profile_photo_change)) {
+            Column(Modifier.padding(start = space.s4, end = space.s4, top = space.s2, bottom = space.s4)) {
+                MbListCard {
+                    MbListRow(
+                        primary = stringResource(R.string.profile_photo_change),
+                        icon = R.drawable.ic_camera,
+                        onClick = { choosing = false; pick() },
+                    )
+                    MbListRow(
+                        primary = stringResource(R.string.profile_photo_remove),
+                        icon = R.drawable.ic_trash_2,
+                        danger = true,
+                        showDivider = false,
+                        onClick = {
+                            choosing = false
+                            invalid = false
+                            if (draft.jpeg != null) draft.jpeg = null else onRemove?.invoke()
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
-fun MbProfilePhotoEditor(hasPhoto: Boolean, onSave: suspend (String?) -> Boolean) {
+fun MbProfilePhotoEditor(name: String, photo: String?, onSave: suspend (String?) -> Boolean) {
     val draft = remember { ProfilePhotoDraft() }
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
-    fun save(photo: String?) {
+    fun save(jpeg: String?) {
         saving = true
         scope.launch {
             try {
-                if (onSave(photo)) draft.jpeg = null
+                if (onSave(jpeg)) draft.jpeg = null
             } finally {
                 saving = false
             }
         }
     }
-    Column {
-        MbProfilePhotoPicker(draft)
+    Column(verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
+        MbProfilePhotoPicker(draft, name, photo, saving, onRemove = { save(null) })
         if (draft.jpeg != null) {
             MbButton(
                 text = stringResource(R.string.profile_photo_save),
+                variant = MbButtonVariant.Secondary,
                 onClick = { save(draft.jpeg) },
-                loading = saving,
-                enabled = !draft.loading,
-            )
-        } else if (hasPhoto) {
-            MbButton(
-                text = stringResource(R.string.profile_photo_remove),
-                onClick = { save(null) },
-                variant = MbButtonVariant.Quiet,
                 loading = saving,
                 enabled = !draft.loading,
             )

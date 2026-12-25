@@ -77,7 +77,6 @@ struct AbsenceDetailView: View {
                 .id(absence.status)
             } else {
                 AbsenceScroll {
-                    AbsenceHeading(text: l10n.t("absence-detail-title"))
                     if let absence = model.detail {
                         summary(absence)
                         if let problem = model.problem { AbsenceProblemBanner(error: problem) }
@@ -96,7 +95,6 @@ struct AbsenceDetailView: View {
 
     private func officeHeader(_ absence: AbsenceRecord) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            AbsenceHeading(text: l10n.t("absence-detail-title"))
             summary(absence)
             if absence.status == "reported" { confirmAction(absence) }
             if let problem = model.problem { AbsenceProblemBanner(error: problem) }
@@ -294,7 +292,6 @@ struct ReportAbsenceView: View {
         let timeOptions = AbsenceClock.quarterHours.map { MbOption(id: $0.text, label: digits.format($0.text)) }
         AbsenceScroll {
             if let staff {
-                AbsenceHeading(text: l10n.t("absence-on-behalf-title"))
                 HStack(spacing: Tokens.Space.s2) {
                     Text(verbatim: l10n.t("absence-field-teacher")).mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
                     Text(verbatim: staff.name).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)

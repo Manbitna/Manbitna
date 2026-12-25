@@ -205,7 +205,8 @@ pub async fn update(req: &Request<'_>, id: Uuid, form: &UpdateForm) -> Result<St
     invalid(errors)?;
     let today = staff::today(req).await?;
     let change = Change { title, kind, starts_on, ends_on };
-    staff::stints::update(req, id, today, &change, &planned_reason(&req.actor)).await.map_err(|r| Refused::staff(r, "ends_on"))
+    let date_field = if form.ends_on.is_some() { "ends_on" } else { "starts_on" };
+    staff::stints::update(req, id, today, &change, &planned_reason(&req.actor)).await.map_err(|r| Refused::staff(r, date_field))
 }
 
 /// Ends a stint from a date, with a reason; the person's open assignments end the same day.

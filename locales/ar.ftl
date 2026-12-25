@@ -732,6 +732,12 @@ students-new-title = تسجيل طالب
 students-edit-title = تعديل بيانات الطالب
 students-tabs-label = أقسام سجل الطالب
 students-tab-overview = نظرة عامة
+students-follow-up = المتابعة
+students-record-data = البيانات
+students-tile-attendance = الحضور
+students-tile-timetable = الجدول
+students-tile-progress = الحفظ
+students-tile-presence = استدعاء
 students-tab-guardians = أولياء الأمور
 students-search-before-add = ابحث قبل الإضافة
 students-search-label = ابحث بالاسم أو الرقم المدرسي
@@ -755,6 +761,18 @@ students-detail-name = الاسم
 students-detail-latin = الاسم بالحروف اللاتينية
 students-detail-sex = الجنس
 students-detail-dob = تاريخ الميلاد
+students-detail-age = العمر
+students-detail-age-years =
+    { $count ->
+        [zero] { $years } سنة
+        [one] سنة واحدة
+        [two] سنتان
+        [few] { $years } سنوات
+        [many] { $years } سنة
+       *[other] { $years } سنة
+    }
+students-detail-since = { $status } منذ
+guardians-first = وليّ الأمر الأول
 students-detail-status = الحالة
 students-detail-account = حساب الدخول
 students-account-none = لا يوجد حساب
@@ -1276,6 +1294,15 @@ staff-availability-from = من
 staff-availability-to = إلى
 staff-availability-none = لم تُحدَّد أوقات التفرّغ.
 staff-availability-save = حفظ أوقات التفرّغ
+staff-availability-drag = اسحب فوق ساعات فارغة لإضافة وقت. المس وقتًا لتعديله.
+staff-availability-times = أوقات بالأرقام
+staff-availability-copy = نسخ إلى أيام أخرى
+staff-availability-delete = حذف
+staff-availability-unsaved = تغييرات غير محفوظة
+staff-availability-discard = تراجع
+staff-availability-hold = اضغط مطولًا ثم اسحب لإضافة وقت. المس وقتًا لتعديله.
+staff-availability-add = إضافة وقت
+staff-availability-edit = تعديل الوقت
 staff-contact = رقم الهاتف
 staff-contact-none = لا يوجد رقم مسجّل.
 staff-contact-verified = موثّق
@@ -1864,6 +1891,7 @@ schedule-week-nav = الأسابيع
 schedule-week-prev = الأسبوع السابق
 schedule-week-next = الأسبوع التالي
 schedule-week-label = أسبوع { $from } إلى { $to }
+schedule-week-back = العودة إلى الأسبوع الحالي
 schedule-teacher-title = جدولي
 schedule-teacher-empty = لا حصص لك هذا الأسبوع.
 schedule-family-title = جدول الحصص
@@ -1884,6 +1912,10 @@ subject-week-in-force = الجدول المعتمد
 subject-week-draft = مسودة
 subject-week-draft-label = { $name } (يبدأ { $start })
 subject-week-overlap = تداخل
+subject-week-other = جداول أخرى
+subject-week-in-force-now = المطبَّق حاليًا
+subject-week-draft-starts = مسودّة · يبدأ { $start }
+subject-week-draft-warning = مسودّة غير منشورة · تبدأ { $start }
 subject-week-child = الابن
 ## 013 week tables and timetables page
 
@@ -3618,8 +3650,8 @@ progress-error-count = لا يتجاوز المجموع التكرار المط�
 progress-error-reason = اكتب سببًا من { $min } إلى { $max } حرف.
 progress-destinations = المتابعة
 progress-report = الحصيلة
-progress-map-memorization = خريطة الحفظ
-progress-map-repetition = خريطة التكرار
+progress-map-memorization = الحفظ
+progress-map-repetition = التكرار
 progress-unit = وحدة التعلّم
 progress-units-small = السور والآيات والصفحات
 progress-unit-scope = يسري الاختيار على الحفظ والتكرار لهذا التلميذ. تبقى التكليفات السابقة بحدودها الأصلية.

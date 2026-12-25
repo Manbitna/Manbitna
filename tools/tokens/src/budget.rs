@@ -48,6 +48,9 @@ pub const SW_REGISTER: &str = "static/sw/register.js";
 pub const SW_REGISTER_GZIP_MAX: u64 = 3 * KB;
 pub const CONTACT_ISLAND: &str = "static/js/contact.js";
 pub const CONTACT_ISLAND_GZIP_MAX: u64 = 512;
+/// The week of a teacher's free times (feature 048).
+pub const AVAILABILITY_ISLAND: &str = "static/js/availability.js";
+pub const AVAILABILITY_ISLAND_GZIP_MAX: u64 = 4 * KB;
 
 /// The stylesheets every product page loads (the base layout links them in this order).
 pub const PRODUCT_CSS: [&str; 4] = [
@@ -418,6 +421,7 @@ pub fn measure(root: &Path) -> Result<Report, String> {
         (REGISTER_ISLAND, REGISTER_ISLAND_GZIP_MAX, "004 register island"),
         (SW_REGISTER, SW_REGISTER_GZIP_MAX, "004 service worker"),
         (CONTACT_ISLAND, CONTACT_ISLAND_GZIP_MAX, "004 contact beacon"),
+        (AVAILABILITY_ISLAND, AVAILABILITY_ISLAND_GZIP_MAX, "048 week of free times"),
     ] {
         if root.join(rel).exists() {
             lines.push(Line {

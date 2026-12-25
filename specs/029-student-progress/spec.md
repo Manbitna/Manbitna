@@ -54,6 +54,11 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
 - **FR-001** Show Arabic RTL school and role context. Support monthly, academic-term and annual
   reports, each compared with the previous period of the same kind. Months follow the school’s
   calendar settings; terms and years are the school’s own.
+  In the phone apps the period’s title is also the switch: it opens a menu of month, term and year,
+  so no second row of tabs sits under the destinations.
+  In the phone apps the title and its arrows sit in the top bar, since they change the whole page, with
+  printing as an icon beside them. Under it, one school-coloured header holds the pupil, the unit and the
+  three results; the four destinations follow. The name appears once.
 - **FR-002** Show dated absences, outstanding exercises, homework counts per subject, teacher
   feedback and a suggested activity at home.
 - **FR-003** A teacher’s entry appears in every period that contains its date, for every role
@@ -62,8 +67,8 @@ Stories are listed in build order. Each is demonstrable on its own with the demo
 - **FR-005** Limit access as set out in [Access](#access). Generic optional progress push notifications are
   specified by [037 FR-001, FR-004–006 and FR-012](../037-mobile-push-notifications/spec.md), including its explicit teacher-authored event and correction list; no progress email is added.
 - **FR-009** Show personal goals, milestones and printable recognition. Do not rank pupils.
-- **FR-014** Keep four main destinations: الحصيلة، الغياب، خريطة الحفظ، خريطة التكرار. Keep
-  achievements and schoolwork under الحصيلة and the recitation plan under خريطة الحفظ.
+- **FR-014** Keep four main destinations: الحصيلة، الغياب، الحفظ، التكرار (short names, so the four fit on one line of a phone). Keep
+  achievements and schoolwork under الحصيلة and the recitation plan under الحفظ.
 
 ### Apps
 
