@@ -21,11 +21,20 @@ struct CalendarView: View {
     let monthNames: String?
 
     var onOpenRoomWeek: ((String) -> Void)?
+    /// 050: one section alone; nil shows the four as tabs.
+    private let section: Tab?
 
-    @State private var tab = Tab.years
+    @State private var tab: Tab
     @Environment(\.l10n) private var l10n
 
-    init(model: CalendarModel, source: any QueueSource, monthNames: String?, onOpenRoomWeek: ((String) -> Void)? = nil) {
+    init(
+        model: CalendarModel, source: any QueueSource, monthNames: String?, section: String? = nil,
+        onOpenRoomWeek: ((String) -> Void)? = nil
+    ) {
+        // The row «العطل والإغلاق» is named `closures`.
+        let opens = section.flatMap { Tab(rawValue: $0 == "closures" ? "exceptions" : $0) }
+        self.section = opens
+        _tab = State(initialValue: opens ?? .years)
         _model = State(initialValue: model)
         self.source = source
         self.monthNames = monthNames
@@ -35,8 +44,10 @@ struct CalendarView: View {
     var body: some View {
         PageFormatReader(monthNames: monthNames) { format in
             VStack(spacing: 0) {
-                MbTabs(tabs: Tab.allCases.map { MbTabItem(id: $0.rawValue, label: l10n.t($0.titleKey)) }, selectedId: tab.rawValue) {
-                    tab = Tab(rawValue: $0) ?? .years
+                if section == nil {
+                    MbTabs(tabs: Tab.allCases.map { MbTabItem(id: $0.rawValue, label: l10n.t($0.titleKey)) }, selectedId: tab.rawValue) {
+                        tab = Tab(rawValue: $0) ?? .years
+                    }
                 }
                 Group {
                     switch tab {

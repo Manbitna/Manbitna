@@ -9,6 +9,7 @@ extension SchoolPage {
         case .Account: "nav-account"
         case .NotificationCenter: "notification-center-title"
         case .School: "nav-school"
+        case .Admin: "nav-administration"
         case .Inbox: "inbox-title"
         case .Suggestions: "suggestions-title"
         case .Conversations, .ConversationDetail: "conversations-title"
@@ -217,6 +218,7 @@ struct RoleHomeView: View {
                     if officeHome.summary == nil, officeHome.failure != nil, let access { links(access) }
                     supervisionCards
                 } else if app.context?.role == "teacher" {
+                    MenuNote().padding(.horizontal, Tokens.Space.s4)
                     teacherLead
                     supervisionCards
                     if let access { links(access) }

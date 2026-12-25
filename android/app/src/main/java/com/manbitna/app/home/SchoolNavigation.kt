@@ -36,6 +36,8 @@ internal enum class SchoolPage {
     Activities, Supervision,
     // 040 behaviour notes: the director's feed «ملاحظات السلوك» and the teacher's «ملاحظاتي»; with an id, one note.
     BehaviourNotes, MyBehaviourNotes,
+    // 050: «إدارة المدرسة».
+    Admin,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -94,7 +96,7 @@ internal data class SchoolAccess(
         SchoolPage.Home, SchoolPage.Account, SchoolPage.DemoMailbox -> true
         SchoolPage.Inbox -> role != "operator"
         SchoolPage.NotificationCenter -> office
-        SchoolPage.School -> role in HUB_ROLES
+        SchoolPage.School, SchoolPage.Admin -> office
         SchoolPage.PeopleAdmin, SchoolPage.Settings, SchoolPage.Campuses, SchoolPage.Grants,
         SchoolPage.Audit, SchoolPage.Support, SchoolPage.MembershipManage -> office && "manage_roles" in permissions
         SchoolPage.Students, SchoolPage.StudentRecord -> directory
@@ -102,7 +104,8 @@ internal data class SchoolAccess(
         SchoolPage.Duplicates, SchoolPage.Import, SchoolPage.ImportHistory,
         SchoolPage.Staff, SchoolPage.Employees, SchoolPage.StaffDetail, SchoolPage.Timetables, SchoolPage.Timetable, SchoolPage.Calendar,
         SchoolPage.Changes, SchoolPage.Today, SchoolPage.PickAbsentTeacher,
-        SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils, SchoolPage.Week -> office
+        SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils -> office
+        SchoolPage.Week -> office || role == "teacher"
         SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Register, SchoolPage.Correction,
         SchoolPage.PupilAttendance, SchoolPage.SubjectWeek -> office || role == "teacher"
         SchoolPage.OwnStaff -> role == "teacher" || role == "finance_officer"

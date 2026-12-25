@@ -13,7 +13,7 @@ struct LiveSpotlightService: SpotlightService {
                 path: .init(membershipId: id),
                 query: .init(
                     q: step.q, task: step.task, record: step.record, all: step.all ? true : nil,
-                    roles: .all, _as: step.acting
+                    roles: .all, places: ._1, _as: step.acting
                 )
             ).ok.body.json
         }

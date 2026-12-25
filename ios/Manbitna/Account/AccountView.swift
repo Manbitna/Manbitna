@@ -21,11 +21,14 @@ enum AccountPage: String, CaseIterable {
 struct AccountView: View {
     let model: AppModel
     let open: (AccountPage) -> Void
+    /// 050 FR-006: a teacher's own record «بياناتي», under the person.
+    var onOwnRecord: (() -> Void)?
     @State private var sessionsModel: AccountSessionsModel
 
-    init(model: AppModel, open: @escaping (AccountPage) -> Void) {
+    init(model: AppModel, onOwnRecord: (() -> Void)? = nil, open: @escaping (AccountPage) -> Void) {
         self.model = model
         self.open = open
+        self.onOwnRecord = onOwnRecord
         _sessionsModel = State(
             initialValue: AccountSessionsModel(loader: LiveAccountSessions(api: model.api), thisDevice: AppModel.deviceLabel))
     }
@@ -38,6 +41,12 @@ struct AccountView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 VStack(spacing: 0) {
+                    if let onOwnRecord {
+                        MbListRow(
+                            primary: l10n.t("android-own-staff-record"), onTap: onOwnRecord,
+                            leading: { MbIconTile(icon: "user") }, trailing: { MbChevron() }
+                        )
+                    }
                     row(.details, icon: "user", secondary: model.account?.email)
                     row(.language, icon: "globe", secondary: languageName(model.account?.preferredLanguage))
                     row(.appearance, icon: "moon", secondary: appearanceName(model.appearance))

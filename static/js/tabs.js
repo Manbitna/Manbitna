@@ -1,7 +1,10 @@
 /* Section tabs on one line (046 FR-007): the ones that do not fit go under «المزيد». Without this
    script they wrap, so nothing is ever out of reach. `nav::tabs` loads it. */
 (() => {
+  // Phones keep one row that scrolls, as the apps (050 FR-031).
+  const phone = matchMedia("(max-width: 599px)");
   const fit = () => document.querySelectorAll("nav.tabs").forEach((nav) => {
+    if (phone.matches) return nav.querySelector("[data-selected]")?.scrollIntoView({ block: "nearest", inline: "center" });
     const label = nav.closest("[data-more]")?.dataset.more;
     if (!label) return;
     nav.mbTabs ||= [...nav.querySelectorAll(".tab")];

@@ -42,6 +42,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     // 040 behaviour notes: the director's feed and a teacher's own notes; with an id, that note's detail.
     case BehaviourNotes, MyBehaviourNotes
     case NotificationCenter
+    // 050: «إدارة المدرسة».
+    case Admin
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -104,7 +106,7 @@ struct SchoolAccess: Sendable, Equatable {
     func allows(_ page: SchoolPage) -> Bool {
         switch page {
         case .Home, .Account, .DemoMailbox: true
-        case .School: RoleLayout.hubRoles.contains(role)
+        case .School, .Admin: office
         case .Inbox: role != "operator"
         // 030 FR-001: the school decides per person; never a student.
         case .Suggestions: suggestionBox && role != "student" && role != "operator"
@@ -119,8 +121,9 @@ struct SchoolAccess: Sendable, Equatable {
         case .Students, .StudentRecord: directory
         case .Enrol, .EditStudent, .Guardians, .GuardianRecord, .Duplicates, .Import, .ImportHistory,
              .Staff, .Employees, .StaffDetail, .Timetables, .Timetable, .Calendar, .Changes, .Today, .PickAbsentTeacher,
-             .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils, .Week:
+             .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils:
             office
+        case .Week: office || role == "teacher"
         case .Groups, .GroupDetail, .Register, .Correction, .PupilAttendance, .SubjectWeek: office || role == "teacher"
         case .OwnStaff: role == "teacher" || role == "finance_officer"
         case .Registers, .ReportMyAbsence, .MyAbsences, .MyAbsence: role == "teacher"

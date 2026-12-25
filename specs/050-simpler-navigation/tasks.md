@@ -122,33 +122,33 @@ New words go to `locales/ar.ftl`, `fr.ftl` and `en.ftl` in the task that shows t
 
 ### Shared fixture
 
-- [ ] T042 [US3] `tools/tokens/src/parity.rs`: compare entries, tabs, administration rows and bars of `nav.rs` with the Android and iPhone tables, with the six web-only exceptions of research R10 by name, and unit tests with a wrong order, a missing tab and an unknown page (FR-020)
+- [x] T042 [US3] `tools/tokens/src/parity.rs`: compare entries, tabs, administration rows and bars of `nav.rs` with the Android and iPhone tables, with the six web-only exceptions of research R10 by name, and unit tests with a wrong order, a missing tab and an unknown page (FR-020)
 
 ### Phone web
 
-- [ ] T043 [US3] `phone_bar` and the School list from `ENTRIES` in `crates/app/src/nav.rs`; `templates/school/hub.html` and `web/school_hub.rs` as a flat list with a line per entry, without favourites, sections or filter; delete `static/js/school.js`; `…/school` answers 200 for the office, 303 to the home for a teacher and a finance officer and 403 for the others, tested in `crates/app/tests/navigation_us1.rs`; counts of the bar and the list come from T027; the place tabs replace `Shell::message_tabs` (FR-017, FR-018)
-- [ ] T044 [US3] The bell in the greeting of the office home at phone widths in `templates/homes/director.html` and `static/css/components/home.css`, replacing the notifications row (FR-019)
+- [x] T043 [US3] `phone_bar` and the School list from `ENTRIES` in `crates/app/src/nav.rs`; `templates/school/hub.html` and `web/school_hub.rs` as a flat list with a line per entry, without favourites, sections or filter; delete `static/js/school.js`; `…/school` answers 200 for the office, 303 to the home for a teacher and a finance officer and 403 for the others, tested in `crates/app/tests/navigation_us1.rs`; counts of the bar and the list come from T027; the place tabs replace `Shell::message_tabs` (FR-017, FR-018)
+- [x] T044 [US3] The bell in the greeting of the office home at phone widths in `templates/homes/director.html` and `static/css/components/home.css`, replacing the notifications row (FR-019)
 - [ ] T045 [US3] Delete `DEFS`, `Section`, `SCHOOL`, `favourite_ids`, `message_segments` and the fold from `nav.rs`, and their words from the catalogs. Update `tests/e2e/school-page.spec.ts` and `tests/e2e/notification-center.spec.ts`
 
 ### Android
 
-- [ ] T046 [P] [US3] `RoleLayout.kt` and `SchoolSections.kt` in `android/app/src/main/java/com/manbitna/app/home/` as the contract's tables, with `LayoutTableTest.kt`, `SchoolSectionsTest.kt` and `OfficeNavigationTest.kt`; `drawerOwner` marks the right tab; the tablet side sheet shows the same flat entries (FR-004, FR-017, FR-018)
-- [ ] T047 [US3] `PlaceTabs.kt` with `MbTabs`, shown on the pages of an entry in `SchoolWorkScreens.kt`, `RoleShell.kt` and `MessagesSegments.kt`; one row only, the selected tab scrolled into view (FR-014)
-- [ ] T048 [US3] `SchoolHubScreen.kt` as the flat list, and `AdminScreen.kt` with the new `SchoolPage.Admin` in `SchoolNavigation.kt`; `calendar/CalendarScreens.kt` opens one section at a time (FR-008, FR-018)
-- [ ] T049 [US3] A choice of one day on «الحصص» in `schedule/TodayList.kt`, with the date the API already takes (FR-009, research R3)
-- [ ] T050 [US3] Counts from `getMenuCounts` in `api/OfficeApi.kt`, shown on the bar, the School list and the tabs; the bell in the greeting of `OfficeHome.kt`; the notifications row goes (FR-015, FR-019)
-- [ ] T051 [US4] The teacher's bar with «جدولي» (الأسبوع، السجلات، غياباتي، التعويض for a coordinator) and «مجموعاتي»; the finance officer's four entries; a saved School root falls back to Home; «بياناتي» under the picture (FR-002, FR-006, FR-017)
-- [ ] T052 [US5] The note on Home for the office, teachers and the finance officer, never for guardians and students; search sends `places=1` and opens the new page ids, unknown ids still falling back as today; notifications and deep links open the same record, checked in `SchoolBackWalkTest.kt` (FR-021, FR-022, FR-023)
+- [x] T046 [P] [US3] `RoleLayout.kt` and `SchoolSections.kt` in `android/app/src/main/java/com/manbitna/app/home/` as the contract's tables, with `LayoutTableTest.kt`, `SchoolSectionsTest.kt` and `OfficeNavigationTest.kt`; `drawerOwner` marks the right tab; the tablet side sheet shows the same flat entries (FR-004, FR-017, FR-018)
+- [x] T047 [US3] `PlaceTabs.kt` with `MbTabs`, shown on the pages of an entry in `SchoolWorkScreens.kt`, `RoleShell.kt` and `MessagesSegments.kt`; one row only, the selected tab scrolled into view (FR-014)
+- [x] T048 [US3] `SchoolHubScreen.kt` as the flat list, and `AdminScreen.kt` with the new `SchoolPage.Admin` in `SchoolNavigation.kt`; `calendar/CalendarScreens.kt` opens one section at a time (FR-008, FR-018)
+- [x] T049 [US3] A choice of one day on «الحصص» in `schedule/TodayList.kt`, with the date the API already takes (FR-009, research R3)
+- [x] T050 [US3] Counts from `getMenuCounts` in `api/OfficeApi.kt`, shown on the bar, the School list and the tabs; the bell in the greeting of `OfficeHome.kt`; the notifications row goes (FR-015, FR-019)
+- [x] T051 [US4] The teacher's bar with «جدولي» (الأسبوع، السجلات، غياباتي، التعويض for a coordinator) and «مجموعاتي»; the finance officer's four entries; a saved School root falls back to Home; «بياناتي» under the picture (FR-002, FR-006, FR-017)
+- [x] T052 [US5] The note on Home for the office, teachers and the finance officer, never for guardians and students; search sends `places=1` and opens the new page ids, unknown ids still falling back as today; notifications and deep links open the same record, checked in `SchoolBackWalkTest.kt` (FR-021, FR-022, FR-023)
 
 ### iPhone
 
-- [ ] T053 [P] [US3] `ios/Manbitna/Navigation/{RoleLayout,NavSections,SchoolNavigation}.swift` as T046, with `LayoutTableTests.swift`, `SchoolSectionsTests.swift` and `SchoolNavigationTests.swift` in `ios/ManbitnaTests/Navigation/`
-- [ ] T054 [US3] `ios/Manbitna/Home/PlaceTabs.swift` with `MbTabs`, used by `Home/{RoleShell,MessagesHubView,SchoolPageRouter}.swift`, as T047
-- [ ] T055 [US3] `Home/SchoolHubView.swift` as the flat list, a new `Pages/Admin/AdminHomeView.swift`, and the calendar one section at a time, as T048
-- [ ] T056 [US3] The day choice in `Pages/OfficeAttendance/OfficeTodayView.swift`, as T049
-- [ ] T057 [US3] Counts and the bell in `Home/RoleShell.swift` and `Pages/OfficeHome/OfficeHomeView.swift`, as T050
-- [ ] T058 [US4] The teacher's and finance officer's bars and «بياناتي», as T051
-- [ ] T059 [US5] The note, the search ids and the deep links, as T052
+- [x] T053 [P] [US3] `ios/Manbitna/Navigation/{RoleLayout,NavSections,SchoolNavigation}.swift` as T046, with `LayoutTableTests.swift`, `SchoolSectionsTests.swift` and `SchoolNavigationTests.swift` in `ios/ManbitnaTests/Navigation/`
+- [x] T054 [US3] `ios/Manbitna/Home/PlaceTabs.swift` with `MbTabs`, used by `Home/{RoleShell,MessagesHubView,SchoolPageRouter}.swift`, as T047
+- [x] T055 [US3] `Home/SchoolHubView.swift` as the flat list, a new `Pages/Admin/AdminHomeView.swift`, and the calendar one section at a time, as T048
+- [x] T056 [US3] The day choice in `Pages/OfficeAttendance/OfficeTodayView.swift`, as T049
+- [x] T057 [US3] Counts and the bell in `Home/RoleShell.swift` and `Pages/OfficeHome/OfficeHomeView.swift`, as T050
+- [x] T058 [US4] The teacher's and finance officer's bars and «بياناتي», as T051
+- [x] T059 [US5] The note, the search ids and the deep links, as T052
 
 ### Check
 

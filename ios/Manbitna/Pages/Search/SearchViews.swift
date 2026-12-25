@@ -8,7 +8,10 @@ func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
     func with(_ page: SchoolPage) -> SchoolRoute? { id.map { SchoolRoute(page, id: $0) } }
     func keeping(_ keys: String...) -> [String: String] { query.filter { keys.contains($0.key) } }
     switch target.screen {
-    case "page": return spotlightPage(target.page, role: role).map { SchoolRoute($0) }
+    case "page":
+        // 050: a section of the calendar is named by the page id.
+        if let id = target.page, ["years", "closures", "programmes", "rooms"].contains(id) { return SchoolRoute(.Calendar, relatedId: id) }
+        return spotlightPage(target.page, role: role).map { SchoolRoute($0) }
     // Stage 2 (FR-014): the pupil highlighted and the mark suggested; opening records nothing.
     case "register": return id.map { SchoolRoute(.Register, id: $0, prefill: keeping("student", "mark")) }
     case "student", "student_guardians": return with(.StudentRecord)
@@ -41,13 +44,13 @@ func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
     }
 }
 
-/// The app page behind a navigation id of the server (`nav.rs`).
+/// The app page behind a navigation id of the server (`places.rs`).
 private func spotlightPage(_ id: String?, role: String) -> SchoolPage? {
     switch id {
     case "inbox": .Inbox
     case "profile": .OwnStudentProfile
     case "today", "sessions": .Today
-    case "my-week": role == "teacher" ? .Registers : .FamilyWeek
+    case "my-week": role == "teacher" ? .Week : .FamilyWeek
     case "timetable", "group-week": .Timetables
     case "groups", "my-groups": .Groups
     case "notification-center": .NotificationCenter
@@ -68,6 +71,19 @@ private func spotlightPage(_ id: String?, role: String) -> SchoolPage? {
     case "tuition": .Tuition
     case "pay": .Statement
     case "settings": .Settings
+    case "admin": .Admin
+    case "changes": .Timetables
+    case "guardians": .Guardians
+    case "absent": .AbsentPupils
+    case "cover": .CoverDesk
+    case "release": .ReleaseQueue
+    case "registers": .Registers
+    case "my-absences": .MyAbsences
+    case "campuses": .Campuses
+    case "grants": .Grants
+    case "support": .Support
+    case "audit": .Audit
+    case "attendance-settings": .AttendanceSettings
     default: nil
     }
 }

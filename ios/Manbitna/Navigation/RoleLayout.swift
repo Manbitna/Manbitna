@@ -1,14 +1,9 @@
 import Foundation
 
-/// 033: the layout is chosen by the selected role, never by grants; grants only remove pages inside it.
-/// Port of Android `home/RoleLayout.kt` and `home/MessagesSegments.kt` (`contracts/layouts.md`).
-enum LayoutKind: Equatable, Sendable { case hub, simple }
-
+/// 050 FR-017: the bar is chosen by the selected role, never by grants; grants only remove pages inside it.
+/// Port of Android `home/RoleLayout.kt` and `home/MessagesSegments.kt` (`contracts/navigation.md`).
 enum RoleLayout {
-    /// Roles that get the School tab. Anything else, an unknown role included, gets the Simple layout (FR-019).
-    static let hubRoles: Set<String> = ["director", "administrator", "teacher", "finance_officer"]
-
-    static func kind(_ role: String) -> LayoutKind { hubRoles.contains(role) ? .hub : .simple }
+    static let officeRoles: Set<String> = ["director", "administrator"]
 
     /// The Messages tab opens the chat list; a role without chat (student) opens the announcements.
     static func messagesRoot(_ access: SchoolAccess) -> SchoolPage {
@@ -16,23 +11,16 @@ enum RoleLayout {
     }
 
     /// The bottom bar, first item on the right in Arabic. A page the person may not open is left out, so the
-    /// scanner hides until the school allows entrance scanning and a finance officer has no working page.
+    /// scanner hides until the school allows entrance scanning.
     static func barPages(_ access: SchoolAccess, scanEntrance: Bool) -> [SchoolPage] {
-        let pages: [SchoolPage] = switch kind(access.role) {
-        case .hub: [.Home, access.role == "teacher" ? .Registers : .Week, .Scan, messagesRoot(access), .School]
-        case .simple: [.Home, .FamilyAttendance, .FamilyWeek, messagesRoot(access)]
+        let messages = messagesRoot(access)
+        let pages: [SchoolPage] = switch access.role {
+        case "director", "administrator": [.Home, .Today, .Scan, messages, .School]
+        case "teacher": [.Home, .Week, .Scan, .Groups, messages]
+        case "finance_officer": [.Home, .Tuition, .Students, messages]
+        default: [.Home, .FamilyAttendance, .FamilyWeek, messages]
         }
         return pages.filter { access.allows($0) && ($0 != .Scan || scanEntrance) }
-    }
-
-    /// Up to three fixed shortcuts for the School tab (FR-008); a page the person may not open is skipped.
-    static func favourites(_ access: SchoolAccess) -> [SchoolPage] {
-        let wanted: [SchoolPage] = switch access.role {
-        case "director", "administrator": [.Students, .Outstanding, .Tuition]
-        case "finance_officer": [.Tuition, .Students, .Search]
-        default: []
-        }
-        return Array(wanted.filter(access.allows).prefix(3))
     }
 }
 
@@ -61,9 +49,19 @@ enum MessagesSegments {
         }
     }
 
-    /// The bar tab a page belongs to: the segments are one tab (the bar marks a root page only).
+    /// The bar tab a page belongs to: its entry's, or «المدرسة» for what the office's bar has no room for.
     static func barOwner(_ page: SchoolPage, access: SchoolAccess) -> SchoolPage {
-        [.Inbox, .Conversations, .Suggestions].contains(page) ? RoleLayout.messagesRoot(access) : page
+        if [.Inbox, .Conversations, .Suggestions].contains(page) { return RoleLayout.messagesRoot(access) }
+        let bar = RoleLayout.barPages(access, scanEntrance: true)
+        let owner = SchoolSections.viewOwner(page)
+        if bar.contains(owner) { return owner }
+        // The notifications are a bell on the home.
+        if owner == .NotificationCenter { return .Home }
+        let entry = SchoolSections.places(access).first { place in place.tabs.contains { $0.page == owner } }?.tabs.first?.page
+        if let entry, bar.contains(entry) { return entry }
+        let listed = entry != nil || owner == .Admin
+            || SchoolSections.adminGroups(access).contains { group in group.rows.contains { $0.tab.page == owner } }
+        return listed && bar.contains(.School) ? .School : page
     }
 
     /// The tab to mark for a stack: the nearest page, from the top, that a tab owns, so a chat opened from

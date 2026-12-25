@@ -76,10 +76,10 @@ class HomeBlocksAccessibilityTest {
                                 onRetry = {}, onAccount = {}, onAbsentees = {}, onOpen = {}, onTarget = {},
                             )
                         }
-                        Box(Modifier.height(1200.dp)) { SchoolHubScreen(schoolSections(SchoolAccess("director", listOf("tuition"))), favouriteEntries(SchoolAccess("director", listOf("tuition"))), {}, {}) }
+                        Box(Modifier.height(1200.dp)) { SchoolHubScreen(schoolList(SchoolAccess("director", listOf("tuition"))), {}, {}) }
                         MbFeesBlock(summary.fees!!, "DZD", {})
                         Box(Modifier.height(1200.dp)) {
-                            OfficeDrawerSheet(sheetSections(SchoolAccess("director", listOf("tuition"))), SchoolPage.Home, "x · y", {}, {})
+                            OfficeDrawerSheet(sheetEntries(SchoolAccess("director", listOf("tuition"))), SchoolPage.Home, SchoolPage.Home, "x · y", {}, {})
                         }
                     }
                 }

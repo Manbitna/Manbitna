@@ -33,7 +33,7 @@ import Testing
 
     @Test func aTargetOpensItsScreen() {
         #expect(spotlightRoute(SpotlightTarget(screen: "student_attendance", id: "s1"), role: "director") == SchoolRoute(.PupilAttendance, id: "s1"))
-        #expect(spotlightRoute(SpotlightTarget(screen: "page", query: ["page": "my-week"]), role: "teacher") == SchoolRoute(.Registers))
+        #expect(spotlightRoute(SpotlightTarget(screen: "page", query: ["page": "my-week"]), role: "teacher") == SchoolRoute(.Week))
         #expect(spotlightRoute(SpotlightTarget(screen: "register"), role: "teacher") == nil)
     }
 

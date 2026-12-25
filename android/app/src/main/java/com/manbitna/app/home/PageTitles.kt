@@ -13,6 +13,7 @@ internal fun framedPageTitle(route: SchoolRoute): Int = when (route.page) {
     SchoolPage.Home -> R.string.home_title
     SchoolPage.NotificationCenter -> R.string.notification_center_title
     SchoolPage.School -> R.string.nav_school
+    SchoolPage.Admin -> R.string.nav_administration
     SchoolPage.Account -> com.manbitna.app.account.accountPageTitle(route.id)
     SchoolPage.DemoMailbox -> R.string.demo_mailbox_title
     SchoolPage.PeopleAdmin, SchoolPage.MembershipManage -> R.string.admin_nav_people

@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -34,8 +33,6 @@ import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 
 internal data class DrawerEntry(val page: SchoolPage, @StringRes val label: Int, @DrawableRes val icon: Int)
-
-internal data class DrawerSection(@StringRes val label: Int?, val entries: List<DrawerEntry>)
 
 /** The roles that have the drawer: the office and the finance officer (022 FR-003). */
 internal val DRAWER_ROLES = setOf("director", "administrator", "finance_officer")
@@ -65,7 +62,9 @@ internal fun drawerOwner(page: SchoolPage): SchoolPage = when (page) {
  */
 @Composable
 internal fun OfficeDrawerSheet(
-    sections: List<DrawerSection>,
+    entries: List<DrawerEntry>,
+    /** The entry that owns the page shown. */
+    owner: SchoolPage,
     current: SchoolPage,
     identity: String?,
     onSelect: (SchoolPage) -> Unit,
@@ -75,7 +74,6 @@ internal fun OfficeDrawerSheet(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val type = LocalMbType.current
-    val owner = drawerOwner(current)
     ModalDrawerSheet(modifier = modifier, drawerContainerColor = colors.bg, drawerContentColor = colors.fg) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = space.s3)) {
             identity?.let {
@@ -86,17 +84,8 @@ internal fun OfficeDrawerSheet(
                 )
             }
             DrawerRow(R.string.search_label, R.drawable.ic_search, current == SchoolPage.Search) { onSelect(SchoolPage.Search) }
-            sections.forEach { section ->
-                section.label?.let {
-                    BasicText(
-                        stringResource(it),
-                        modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2).semantics { heading() },
-                        style = type.small.copy(color = colors.fg2),
-                    )
-                }
-                section.entries.forEach { entry ->
-                    DrawerRow(entry.label, entry.icon, entry.page == owner) { onSelect(entry.page) }
-                }
+            entries.forEach { entry ->
+                DrawerRow(entry.label, entry.icon, entry.page == owner) { onSelect(entry.page) }
             }
             DrawerRow(R.string.nav_account, R.drawable.ic_user, current == SchoolPage.Account) { onSelect(SchoolPage.Account) }
             onSwitchContext?.let { DrawerRow(R.string.nav_switch_context, R.drawable.ic_refresh_cw, false, it) }

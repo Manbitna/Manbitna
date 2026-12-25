@@ -1,5 +1,8 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -241,6 +244,7 @@ data class MbTabItem(
 )
 
 /** #18 Tabs · تبويبات. Horizontal scrolling, never wraps, 2 dp main underline on selected. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MbTabs(
     tabs: List<MbTabItem>,
@@ -260,8 +264,12 @@ fun MbTabs(
         ) {
             tabs.forEach { tab ->
                 val isSelected = tab.id == selectedId
+                // 050 FR-014: the selected tab is on screen.
+                val shown = remember { BringIntoViewRequester() }
+                if (isSelected) LaunchedEffect(Unit) { shown.bringIntoView() }
                 Column(
                     modifier = Modifier
+                        .bringIntoViewRequester(shown)
                         .width(IntrinsicSize.Max)
                         .defaultMinSize(minWidth = space.touchTarget, minHeight = space.touchTarget)
                         .clickable(role = Role.Tab) { onSelect(tab.id) }
@@ -519,6 +527,8 @@ data class MbShell(
     val printLabel: String = "",
     /** The back action of a page reached from the bottom bar: its header shows none (028 M01). */
     val rootBack: (() -> Unit)? = null,
+    /** 050 FR-014: the tab row of the entry, under the header of its pages. */
+    val tabs: (@Composable () -> Unit)? = null,
 )
 
 val LocalMbShell = compositionLocalOf { MbShell() }
@@ -628,5 +638,6 @@ fun MbTopBar(
                 .height(space.hair)
                 .background(colors.line),
         )
+        shell.tabs?.invoke()
     }
 }

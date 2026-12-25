@@ -2984,7 +2984,7 @@ display: contents;
 .of-grid > [data-block="timeline"] {
 display: none;
 }
-.of-page > .home-band {
+.of-page > .home-greet {
 order: -3;
 }
 .of-page > [data-block="attention"] {
@@ -4166,6 +4166,81 @@ inset-inline-end: var(--mb-space-3);
 @media (min-width: 600px) {
 .home-bell {
 display: none;
+}
+}
+@media (max-width: 599px) {
+.app-shell:not(:has(.home-band, .fam-band)) .app-rail > .school-header {
+display: none;
+}
+.app-page .page-header:not(.home-band, .fam-band, .reg-band),
+.app-page .band:not(.home-band, .fam-band, .reg-band) {
+--mb-on-main: var(--mb-fg);
+--mb-main: var(--mb-surface);
+background: var(--mb-surface);
+border-block-end: var(--mb-hair) solid var(--mb-line);
+padding-block: var(--mb-space-3);
+}
+.app-page .page-header:not(.home-band, .fam-band, .reg-band) .t-display {
+font-size: var(--mb-title-size);
+line-height: var(--mb-title-line);
+}
+.app-page .page-header:not(.home-band, .fam-band, .reg-band)::before,
+.app-page .band:not(.home-band, .fam-band, .reg-band)::before {
+content: none;
+}
+.app-page .header-action > span,
+.app-page .page-header:not(.home-band, .fam-band, .reg-band) .btn-label {
+position: absolute;
+inline-size: 1px;
+block-size: 1px;
+overflow: hidden;
+clip-path: inset(50%);
+}
+.home-greet:has(> .home-bell) .page-titles {
+padding-inline-end: var(--mb-target);
+}
+.home-greet > .page-header {
+margin-block-start: calc(-1 * var(--mb-space-6));
+margin-inline: calc(-1 * var(--mb-gutter));
+}
+.home-greet .page-actions .btn-label {
+position: absolute;
+inline-size: 1px;
+block-size: 1px;
+overflow: hidden;
+clip-path: inset(50%);
+}
+nav.tabs {
+flex-wrap: nowrap;
+overflow: auto hidden;
+min-inline-size: 0;
+max-inline-size: 100%;
+}
+nav.tabs .tab {
+flex: none;
+white-space: nowrap;
+}
+.app-page > *,
+.app-page > * > *,
+.app-page :has(> nav.tabs) {
+min-inline-size: 0;
+}
+.school-hub .rows {
+background: var(--mb-surface);
+border-radius: var(--mb-radius-panel);
+box-shadow: var(--mb-shadow-card);
+overflow: hidden;
+}
+.school-hub .row:last-child::after {
+display: none;
+}
+.school-hub .row-lead,
+.admin-groups .row-lead {
+box-sizing: content-box;
+padding: var(--mb-space-2);
+border-radius: var(--mb-radius-control);
+background: var(--mb-main-tint);
+color: var(--mb-main-text);
 }
 }
 .school-hub {

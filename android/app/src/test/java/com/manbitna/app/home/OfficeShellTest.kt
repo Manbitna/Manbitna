@@ -6,7 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 028 FR-002, FR-005: the bar and المزيد keep every destination, and back returns where it came from. */
+/** 028 FR-002, FR-005: the bar and «المدرسة» keep every destination, and back returns where it came from. */
 class OfficeShellTest {
     private val roles = listOf(
         SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility")),
@@ -16,23 +16,20 @@ class OfficeShellTest {
         SchoolAccess("finance_officer", emptyList()),
     )
 
-    private fun sections(access: SchoolAccess) = schoolSections(access).flatMap { it.entries }.map { it.page }
-
-    @Test fun everySheetDestinationIsInTheBarOrTheSectionsAndNothingElseIsRefused() {
+    @Test fun everySheetDestinationIsInTheBarOnTheSchoolListOrTheHome() {
         for (access in roles) {
-            val menu = sheetSections(access).flatMap { it.entries }.map { it.page } + SchoolPage.Account
-            // البحث عن شخص is the School screen's own first row, above the service search.
-            // Account is the School screen's foot row, not a section.
-            val reachable = officeTabs(access).map { it.page } + sections(access) + SchoolPage.Account
-            assertEquals("${access.role} ${access.permissions}", emptyList<SchoolPage>(), menu.filter { access.allows(it) && it !in reachable })
-            assertTrue(reachable.all { access.allows(it) })
-            assertEquals("no row twice", sections(access).size, sections(access).toSet().size)
+            val listed = barPages(access) + schoolList(access).flatMap { (place, _) -> place.tabs.map { it.page } } +
+                places(access).filter { p -> p.tabs.first().page in barPages(access) }.flatMap { p -> p.tabs.map { it.page } }
+            // The notifications are the home's bell.
+            val lost = sheetEntries(access).map { it.page }.filter { it !in listed && it != SchoolPage.NotificationCenter }
+            assertEquals("${access.role} ${access.permissions}", emptyList<SchoolPage>(), lost)
+            assertTrue(listed.all { access.allows(it) })
         }
     }
 
     @Test fun theBarHidesWhatTheRoleCannotOpen() {
-        assertEquals(listOf(SchoolPage.Home, SchoolPage.Week, SchoolPage.Conversations, SchoolPage.School), officeTabs(roles.first()).map { it.page })
-        assertEquals(listOf(SchoolPage.Home, SchoolPage.Conversations, SchoolPage.School), officeTabs(roles.last()).map { it.page })
+        assertEquals(listOf(SchoolPage.Home, SchoolPage.Today, SchoolPage.Conversations, SchoolPage.School), officeTabs(roles.first()).map { it.page })
+        assertEquals(listOf(SchoolPage.Home, SchoolPage.Students, SchoolPage.Conversations).filter(roles.last()::allows), officeTabs(roles.last()).map { it.page })
         assertFalse(SchoolAccess("guardian", emptyList()).allows(SchoolPage.School))
     }
 

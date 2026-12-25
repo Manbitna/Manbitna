@@ -62,6 +62,11 @@ enum StaffPages: PageArea {
                 noteService: ["teacher", "director"].contains(context.app.access?.role ?? "")
                     ? BehaviourService(api: context.app.api, membershipId: school.membershipId) : nil
             ) { open(SchoolRoute(.StudentRecord, id: $0)) })
+        case .Week where teacherMode:
+            return AnyView(TeacherWeekPage(
+                service: service, today: SchedDates.today(zone: school.school.timezone), weekendDays: weekendDays ?? [],
+                monthNames: monthNames, open: open
+            ))
         case .Week:
             let attendance = LiveOfficeService(
                 attendance: context.app.api.attendance, scheduling: context.app.api.scheduling,
@@ -76,7 +81,7 @@ enum StaffPages: PageArea {
             guard let id = route.id else { return nil }
             return AnyView(TimetableEditorView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), timetableId: id, monthNames: monthNames))
         case .Calendar:
-            return AnyView(CalendarView(model: CalendarModel(service: service), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames) {
+            return AnyView(CalendarView(model: CalendarModel(service: service), source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId), monthNames: monthNames, section: route.relatedId) {
                 open(SubjectWeekRoute.route(.room, id: $0))
             })
         case .Changes:
@@ -100,6 +105,41 @@ enum StaffPages: PageArea {
             ) { open(SubjectWeekRoute.route($0.kind, id: $0.id)) })
         default:
             return nil
+        }
+    }
+}
+
+/// «جدولي › الأسبوع» (050): the teacher's own week, once the school said who the teacher is.
+private struct TeacherWeekPage: View {
+    let service: LiveSchedulingService
+    let today: LocalDate
+    let weekendDays: [Int]
+    let monthNames: String?
+    let open: (SchoolRoute) -> Void
+
+    @State private var staffId: String?
+    @State private var failed = false
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        Group {
+            if let staffId {
+                SubjectWeekView(
+                    model: SubjectWeekModel(
+                        service: service, subject: WeekSubject(kind: .teacher, id: staffId), office: false,
+                        today: today, week: nil, weekendDays: weekendDays
+                    ),
+                    monthNames: monthNames, onAddExtra: { open(SchoolRoute(.ExtraSessionForm, date: $0)) }
+                ) { open(SubjectWeekRoute.route($0.kind, id: $0.id)) }
+            } else if failed {
+                MbEmptyState(text: l10n.t("android-schedule-unavailable"), icon: "calendar-days")
+            } else {
+                MbSkeleton(rows: 4)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            do { staffId = try await service.myStaff().id } catch { failed = true }
         }
     }
 }

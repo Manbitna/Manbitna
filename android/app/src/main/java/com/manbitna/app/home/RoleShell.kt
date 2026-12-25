@@ -51,8 +51,8 @@ import kotlinx.coroutines.CancellationException
 internal val SHELL_ROLES = setOf("teacher", "guardian", "student")
 internal val shellPages = setOf(
     SchoolPage.Home, SchoolPage.Registers, SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Inbox, SchoolPage.Scan,
-    // 032: the School tab and the Messages segments keep the bar.
-    SchoolPage.School, SchoolPage.Conversations, SchoolPage.Suggestions,
+    // 032: the Messages segments keep the bar.
+    SchoolPage.Conversations, SchoolPage.Suggestions,
 )
 
 private const val HOME_LIST_LIMIT = 5
@@ -78,6 +78,8 @@ internal fun RoleShell(
     onSwitchContext: (() -> Unit)?,
     modifier: Modifier = Modifier,
     replace: (SchoolRoute) -> Unit = open,
+    /** A bar destination: the stack becomes the home and that page. */
+    top: (SchoolRoute) -> Unit = open,
 ) {
     val mId = context.membershipId
     val page = route.page
@@ -104,7 +106,7 @@ internal fun RoleShell(
     val tabs = barPages(access).map { p ->
         val entry = barEntry(p)
         MbNavItem(
-            p.name, stringResource(entry.label), entry.icon, badgeCount = summary.total.takeIf { p == messagesRoot(access) },
+            p.name, stringResource(entry.label), entry.icon, badgeCount = summary.total.takeIf { p == messagesRoot(access) } ?: barBadge(access, p, LocalMenuCounts.current),
             emphasized = p == SchoolPage.Scan,
         )
     }
@@ -140,6 +142,7 @@ internal fun RoleShell(
                                     clients.activities, context.settings.monthNames, { open(SchoolRoute(SchoolPage.Supervision, it)) },
                                     Modifier.padding(horizontal = LocalMbSpacing.current.s4),
                                 )
+                                MenuNote(Modifier.padding(horizontal = LocalMbSpacing.current.s4))
                                 val due = registers.myRegisters.filter { it.status != "submitted" }
                                 if (due.isNotEmpty()) {
                                     MbSectionHeader(
@@ -278,9 +281,6 @@ internal fun RoleShell(
                         Modifier.weight(1f),
                     )
                 }
-                SchoolPage.School -> SchoolHubScreen(
-                    schoolSections(access), favouriteEntries(access), { open(SchoolRoute(it)) }, onSwitchContext, plain,
-                )
                 SchoolPage.Scan -> com.manbitna.app.checkin.EntranceScanPage(clients.attendance, mId + session, {}, back, plain)
                 else -> error("Not a phone shell destination: $page")
             }
@@ -289,7 +289,7 @@ internal fun RoleShell(
             val target = SchoolPage.valueOf(id)
             if (target != page) {
                 val studentId = if (isGuardian && target in setOf(SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek)) child?.studentId else null
-                open(SchoolRoute(target, studentId))
+                top(SchoolRoute(target, studentId))
             }
         })
     }
