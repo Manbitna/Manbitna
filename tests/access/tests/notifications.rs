@@ -65,7 +65,6 @@ async fn optional_notice_is_suppressed_but_urgent_notice_is_not() {
     )
     .await
     .unwrap();
-    dispatch::set_email(&req, true, new_id()).await.unwrap();
     req.commit().await.unwrap();
 
     for (flags, expected) in [
@@ -101,10 +100,6 @@ async fn optional_notice_is_suppressed_but_urgent_notice_is_not() {
             .await
             .unwrap();
         assert_eq!(claim.target.is_some(), expected);
-        assert!(
-            claim.fallback.is_none(),
-            "category opt-out must not trigger email fallback"
-        );
         job.commit().await.unwrap();
     }
 }

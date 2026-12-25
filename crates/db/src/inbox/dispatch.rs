@@ -1,5 +1,6 @@
 //! Notification consent and recoverable dispatches. Credential values stay inside the adapter.
 
+use domain::notifications::Category;
 use serde_json::json;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
@@ -32,7 +33,7 @@ fn scope(intent: &str, member_filter: &str) -> String {
             SELECT i.id, i.school_id, i.feature_kind, i.deadline, coalesce(a.pupil_id, m.id), m.id,
                    CASE WHEN route.language = ANY (i.enabled_languages) THEN route.language ELSE i.default_language END,
                    i.digit_system, i.name_ar, i.name_latin, route.email,
-                   coalesce(person.name_ar, person.name_latin), false, m.push_enabled,
+                   coalesce(person.name_ar, person.name_latin), m.email_enabled, m.push_enabled,
                    i.category, i.event, m.id, a.pupil_id
             FROM feature_intent i JOIN feature_members m ON m.school_id = i.school_id
             JOIN (SELECT DISTINCT membership_id, pupil_id FROM feature_audience) a ON a.membership_id = m.id
@@ -77,8 +78,9 @@ pub struct Preferences {
 pub async fn preferences(req: &Request<'_>) -> Result<Preferences> {
     let membership = req.actor.membership_id;
     let session = req.actor.session_id;
-    let rows = req.tx.query_typed("SELECT EXISTS (SELECT FROM inbox_email_preferences
-                WHERE school_id = app.current_school_id() AND membership_id = $1 AND enabled_at IS NOT NULL),
+    let rows = req.tx.query_typed("SELECT EXISTS (SELECT FROM notification_email_preferences
+                WHERE school_id = app.current_school_id() AND membership_id = $1 AND enabled
+                  AND category IN ('essential_notices', 'school_notices')),
             ARRAY(SELECT id FROM inbox_devices WHERE school_id = app.current_school_id()
                 AND membership_id = $1 AND (kind = 'demo' OR session_id = $2) AND revoked_at IS NULL AND expires_at > now() ORDER BY id)",
         &[(&membership, Type::UUID), (&session, Type::UUID)]).await?;
@@ -125,10 +127,9 @@ pub async fn set_email(
     )
     .await?;
     if !receipt.replay {
-        req.tx.execute_typed("INSERT INTO inbox_email_preferences (id, school_id, membership_id, enabled_at)
-                VALUES (app.uuid_v7(), app.current_school_id(), app.current_membership_id(), CASE WHEN $1 THEN now() END)
-                ON CONFLICT (school_id, membership_id) DO UPDATE SET enabled_at = excluded.enabled_at",
-            &[(&enabled, Type::BOOL)]).await?;
+        for category in [Category::EssentialNotices, Category::SchoolNotices] {
+            crate::notifications::set_email_preference(req, category, enabled).await?;
+        }
     }
     Ok(())
 }
@@ -292,14 +293,18 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
     let scope = scope("$1", "true");
     let sql = format!("{scope},
         next_rows AS MATERIALIZED (
-            SELECT e.recipient_id, e.feature_membership_id, e.feature_pupil_id, d.id AS registration_id,
-                   coalesce(d.id, '00000000-0000-0000-0000-000000000000') AS target_cursor
-            FROM eligible e LEFT JOIN live_devices d ON d.school_id = e.school_id AND d.membership_id = e.membership_id
-            WHERE e.intent_id = $1 AND (d.id IS NOT NULL OR e.email_enabled)
-              AND (e.feature_membership_id IS NULL OR e.push_enabled)
-              AND ($2::uuid IS NULL OR (e.recipient_id, coalesce(d.id, '00000000-0000-0000-0000-000000000000'))
-                   > ($2, coalesce($3::uuid, '00000000-0000-0000-0000-000000000000')))
-            ORDER BY e.recipient_id, target_cursor LIMIT ($4 + 1)
+            SELECT * FROM (
+                SELECT e.recipient_id, e.feature_membership_id, e.feature_pupil_id, d.id AS registration_id, d.id AS target_cursor
+                FROM eligible e JOIN live_devices d ON d.school_id = e.school_id AND d.membership_id = e.membership_id
+                WHERE e.intent_id = $1 AND (e.feature_membership_id IS NULL OR e.push_enabled)
+                UNION ALL
+                -- 050 FR-005: the email row, whatever push does. Its cursor is the membership, which
+                -- two readers about one pupil do not share.
+                SELECT e.recipient_id, e.feature_membership_id, e.feature_pupil_id, NULL::uuid, e.membership_id
+                FROM eligible e WHERE e.intent_id = $1 AND e.email_enabled
+            ) t
+            WHERE $2::uuid IS NULL OR (t.recipient_id, t.target_cursor) > ($2, coalesce($3::uuid, '00000000-0000-0000-0000-000000000000'))
+            ORDER BY t.recipient_id, t.target_cursor LIMIT ($4 + 1)
         ), page AS MATERIALIZED (
             SELECT * FROM next_rows ORDER BY recipient_id, target_cursor LIMIT $4
         ), inserted AS (
@@ -310,7 +315,7 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
         )
         SELECT (SELECT count(*) > $4 FROM next_rows), ARRAY(SELECT id FROM inserted),
                (SELECT recipient_id FROM page ORDER BY recipient_id DESC, target_cursor DESC LIMIT 1),
-               (SELECT registration_id FROM page ORDER BY recipient_id DESC, target_cursor DESC LIMIT 1)");
+               (SELECT target_cursor FROM page ORDER BY recipient_id DESC, target_cursor DESC LIMIT 1)");
     let rows = job
         .tx
         .query_typed(
@@ -367,7 +372,6 @@ pub struct Target {
 
 pub struct Claim {
     pub target: Option<Target>,
-    pub fallback: Option<Uuid>,
 }
 
 pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> {
@@ -379,8 +383,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
             SELECT d.*, lower(e.language) AS language, e.digit_system::text AS digit_system, e.name_ar, e.name_latin,
                    e.email, e.demo_label, e.membership_id, e.email_enabled, e.push_enabled, e.deadline,
                    e.push_category, e.push_event,
-                   dev.kind, dev.destination, dev.p256dh, dev.auth_key,
-                   EXISTS (SELECT FROM live_devices other WHERE other.school_id = e.school_id AND other.membership_id = e.membership_id) AS has_push
+                   dev.kind, dev.destination, dev.p256dh, dev.auth_key
             FROM inbox_dispatches d
             LEFT JOIN eligible e ON e.school_id = d.school_id AND e.intent_id = d.intent_id AND e.recipient_id = coalesce(d.recipient_id, d.feature_pupil_id, d.feature_membership_id)
               AND e.feature_membership_id IS NOT DISTINCT FROM d.feature_membership_id
@@ -391,7 +394,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         ), assessed AS (
             SELECT p.*,
                    p.membership_id IS NOT NULL AND p.attempts < 6
-                       AND CASE p.channel WHEN 'push' THEN p.kind IS NOT NULL AND p.push_enabled ELSE p.email_enabled AND NOT p.has_push END AS can_send
+                       AND CASE p.channel WHEN 'push' THEN p.kind IS NOT NULL AND p.push_enabled ELSE p.email_enabled END AS can_send
             FROM pending p
         ), updated AS (
             UPDATE inbox_dispatches d SET state = CASE WHEN p.can_send THEN 'leased' ELSE 'skipped' END,
@@ -402,17 +405,11 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
                 outcome = CASE WHEN NOT p.can_send THEN 'ineligible' END
             FROM assessed p WHERE d.school_id = p.school_id AND d.id = p.id
             RETURNING d.id, d.attempts
-        ), fallback AS (
-            INSERT INTO inbox_dispatches (id, school_id, intent_id, recipient_id, channel)
-            SELECT app.uuid_v7(), p.school_id, p.intent_id, p.recipient_id, 'email'
-            FROM assessed p JOIN updated u ON u.id = p.id
-            WHERE p.channel = 'push' AND p.kind IS NULL AND p.email_enabled AND NOT p.has_push
-            ON CONFLICT DO NOTHING RETURNING id
         )
         SELECT p.can_send, p.membership_id, coalesce(p.recipient_id, p.id), u.attempts, p.language, p.digit_system,
                CASE WHEN p.language = 'ar' THEN p.name_ar ELSE coalesce(p.name_latin, p.name_ar) END AS school_name,
-               p.email, p.demo_label, p.kind, p.destination, p.p256dh, p.auth_key, p.registration_id,
-               (SELECT id FROM fallback), floor(extract(epoch FROM (p.deadline - now())))::integer,
+               coalesce(p.email, '') AS email, p.demo_label, p.kind, p.destination, p.p256dh, p.auth_key, p.registration_id,
+               floor(extract(epoch FROM (p.deadline - now())))::integer,
                (SELECT slug FROM job_school) AS school_slug,
                (SELECT name_ar FROM job_school) AS school_name_ar,
                (SELECT name_latin FROM job_school) AS school_name_latin,
@@ -426,10 +423,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         .query_typed(&sql, &[(&dispatch, Type::UUID), (&lease, Type::UUID)])
         .await?;
     let Some(r) = rows.first() else {
-        return Ok(Claim {
-            target: None,
-            fallback: None,
-        });
+        return Ok(Claim { target: None });
     };
     let target = r.get::<_, bool>(0).then(|| Target {
         dispatch_id: dispatch,
@@ -438,7 +432,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         recipient_id: r.get(2),
         feature: r.get("feature"),
         attempts: r.get(3),
-        ttl_seconds: u32::try_from(r.get::<_, i32>(15)).unwrap_or(0),
+        ttl_seconds: u32::try_from(r.get::<_, i32>(14)).unwrap_or(0),
         language: r.get(4),
         digit_system: r.get(5),
         school: r.get(6),
@@ -457,10 +451,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         category: r.get::<_, Option<String>>("push_category").unwrap_or_default(),
         event: r.get("push_event"),
     });
-    Ok(Claim {
-        target,
-        fallback: r.get(14),
-    })
+    Ok(Claim { target })
 }
 
 pub async fn store_fingerprint(job: &Job<'_>, target: &Target, digest: &[u8]) -> Result<bool> {

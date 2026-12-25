@@ -30,8 +30,8 @@ async fn fanout_is_bounded_for_41_and_500_addressed_staff() {
     ).await.unwrap().iter().map(|row| row.get(0)).collect();
     db.owner
         .execute(
-            "INSERT INTO inbox_email_preferences (id, school_id, membership_id, enabled_at)
-        SELECT app.uuid_v7(), $1, m, now() FROM unnest($2::uuid[]) m",
+            "INSERT INTO notification_email_preferences (school_id, membership_id, category, enabled)
+        SELECT $1, m, 'school_notices', true FROM unnest($2::uuid[]) m",
             &[&ids::SIDR, &staff],
         )
         .await

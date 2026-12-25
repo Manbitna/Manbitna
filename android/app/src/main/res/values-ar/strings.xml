@@ -4876,4 +4876,8 @@
         <item quantity="other">تغيّرت حالة %1$d شخصًا</item>
     </plurals>
     <string name="audit_action_insurance_set">تعديل حالة التأمين</string>
+    <string name="notification_channel_push">إشعار</string>
+    <string name="notification_channel_email">بريد</string>
+    <string name="notification_email_address">يصل البريد إلى %1$s</string>
+    <string name="notification_email_unavailable">أضف بريدًا إلكترونيًا موثّقًا لحسابك لتصلك الرسائل على البريد.</string>
 </resources>

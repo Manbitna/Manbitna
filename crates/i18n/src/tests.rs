@@ -283,6 +283,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("time", "3")
         // 048 pupil overview
         .str("years", "3")
+        // 050 email
+        .str("email", "3")
+        .str("category", "3")
         .str("status", "3")
         .gender(Gender::Female);
     for lang in Lang::ALL {

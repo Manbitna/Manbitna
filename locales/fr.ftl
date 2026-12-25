@@ -5430,3 +5430,13 @@ insurance-changed = { $count ->
    *[other] { $count } personnes modifiées
 }
 audit-action-insurance-set = Modification de l’assurance
+
+# 050 email channel
+notification-channel-push = Notification
+notification-channel-email = E-mail
+notification-email-address = Les e-mails arrivent à { $email }
+notification-email-unavailable = Ajoutez une adresse e-mail vérifiée à votre compte pour recevoir les e-mails.
+notify-email-open = Ouvrir dans Manbitna
+notify-email-reason = Vous recevez cet e-mail car vous avez activé l’e-mail pour « { $category } ».
+notify-email-preferences = Préférences d’alertes
+notify-email-powered = Propulsé par Manbitna

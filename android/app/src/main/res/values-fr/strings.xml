@@ -4760,4 +4760,8 @@
         <item quantity="other">%1$d personnes modifiées</item>
     </plurals>
     <string name="audit_action_insurance_set">Modification de l’assurance</string>
+    <string name="notification_channel_push">Notification</string>
+    <string name="notification_channel_email">E-mail</string>
+    <string name="notification_email_address">Les e-mails arrivent à %1$s</string>
+    <string name="notification_email_unavailable">Ajoutez une adresse e-mail vérifiée à votre compte pour recevoir les e-mails.</string>
 </resources>

@@ -47,24 +47,37 @@ async fn device_credentials_are_revoked_with_the_session_and_dispatch_identity_s
     job.commit().await.unwrap();
     let job = begin_job(&mut conn, ids::SIDR, new_id()).await.unwrap();
     let work = dispatch::expand(&job, intent).await.unwrap();
-    assert_eq!(work.dispatches.len(), 1);
-    let id = work.dispatches[0];
+    // 050 FR-005: the push row and the email row, side by side.
+    assert_eq!(work.dispatches.len(), 2);
     job.commit().await.unwrap();
+    let of = |channel: &'static str| {
+        let db = &db;
+        async move {
+            db.owner
+                .query_one("SELECT id FROM inbox_dispatches WHERE channel = $1", &[&channel])
+                .await
+                .unwrap()
+                .get::<_, uuid::Uuid>(0)
+        }
+    };
+    let (id, mail) = (of("push").await, of("email").await);
 
     db.owner.execute(
         "UPDATE auth_sessions SET revoked_at = now(), revoked_reason = 'sign out' WHERE id = $1",
         &[&session],
     ).await.unwrap();
     let job = begin_job(&mut conn, ids::SIDR, new_id()).await.unwrap();
-    let (_, pending) = dispatch::recover(&job).await.unwrap();
-    assert_eq!(pending, vec![id]);
+    let (_, mut pending) = dispatch::recover(&job).await.unwrap();
+    let mut both = vec![id, mail];
+    pending.sort();
+    both.sort();
+    assert_eq!(pending, both);
     let claim = dispatch::claim(&job, id, new_id()).await.unwrap();
     assert!(
         claim.target.is_none(),
         "a revoked session cannot reach its push destination"
     );
-    let fallback = claim.fallback.unwrap();
-    let email = dispatch::claim(&job, fallback, new_id())
+    let email = dispatch::claim(&job, mail, new_id())
         .await
         .unwrap()
         .target

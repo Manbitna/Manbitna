@@ -5606,3 +5606,13 @@ insurance-changed = { $count ->
    *[other] تغيّرت حالة { $count } شخصًا
 }
 audit-action-insurance-set = تعديل حالة التأمين
+
+# 050 email channel
+notification-channel-push = إشعار
+notification-channel-email = بريد
+notification-email-address = يصل البريد إلى { $email }
+notification-email-unavailable = أضف بريدًا إلكترونيًا موثّقًا لحسابك لتصلك الرسائل على البريد.
+notify-email-open = فتح في منبتنا
+notify-email-reason = وصلك هذا البريد لأنك فعّلت البريد لفئة «{ $category }».
+notify-email-preferences = تفضيلات التنبيهات
+notify-email-powered = بدعم من منبتنا

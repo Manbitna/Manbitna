@@ -410,18 +410,16 @@ async fn deliver(
 ) -> Result<Option<Uuid>, JobError> {
     let mut conn = db.lease().await.map_err(|_| database_unavailable())?;
     let job = begin_job(&mut conn, school_id, job_id(now_ms)).await?;
-    // A staff alert is push only: no e-mail fallback (037 T053).
     let claimed = if staff {
         dispatch::Claim {
             target: db::inbox::staff_dispatch::claim(&job, id, uuid_v7(now_ms)).await?,
-            fallback: None,
         }
     } else {
         dispatch::claim(&job, id, uuid_v7(now_ms)).await?
     };
     let Some(target) = claimed.target else {
         job.commit().await?;
-        return Ok(claimed.fallback);
+        return Ok(None);
     };
     let tr = i18n::Translator::new(
         i18n::Lang::parse(&target.language).unwrap_or(i18n::Lang::DEFAULT),
@@ -452,6 +450,12 @@ async fn deliver(
             &i18n::Args::new().str("school", target.school.clone()),
         )
     });
+    // An account without a verified address is never emailed (050 FR-006); demo builds use the mailbox.
+    if target.kind.is_none() && !cfg!(feature = "demo") && target.email.is_empty() {
+        finish(&job, &target, staff, Completion::Skipped("no_address")).await?;
+        job.commit().await?;
+        return Ok(None);
+    }
     let email = if target.kind.is_none() {
         #[cfg(not(feature = "demo"))]
         {
@@ -485,7 +489,12 @@ async fn deliver(
             settings.otp_pepper.as_bytes(),
             format!("inbox/email/{request}").as_bytes(),
         );
-        if !dispatch::store_fingerprint(&job, &target, &fingerprint).await? {
+        let same = if staff {
+            db::inbox::staff_dispatch::store_fingerprint(&job, &target, &fingerprint).await?
+        } else {
+            dispatch::store_fingerprint(&job, &target, &fingerprint).await?
+        };
+        if !same {
             finish(&job, &target, staff, Completion::Skipped("request_changed")).await?;
             job.commit().await?;
             return Ok(None);
