@@ -37,7 +37,7 @@ use crate::web::attendance_ui::{
     allow_action, mark_label, now_utc, private_no_store, school_today,
 };
 use crate::web::students::call::{CallSheet, call_sheet as guardian_sheet};
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::chrome;
 use crate::data_view::{Action as DvAction, ListDef, ListState, Row as DvRow, RowActions};
 use crate::queue::{self, Frame, Item, Spec};
 use crate::ui::Cell;

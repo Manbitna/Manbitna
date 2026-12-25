@@ -45,7 +45,7 @@ async fn every_list_page_is_a_data_view_that_prints_for_its_reader_only() {
         d("inbox/threads"),
         d("notifications"),
         d("office/publications"),
-        d("office/timetables"),
+        d("office/timetables/versions"),
         d("office/calendar"),
         d("office/calendar?tab=exceptions"),
         d("office/calendar?tab=programmes"),

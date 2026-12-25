@@ -37,7 +37,7 @@ use crate::ui::{Cell, HeaderAction};
 use crate::web::attendance_ui::{
     allow_action, now_utc, private_no_store, school_today,
 };
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::chrome;
 use crate::web::{listing, render, see_other};
 
 pub fn routes() -> Router<Config> {

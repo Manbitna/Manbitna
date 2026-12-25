@@ -4144,6 +4144,17 @@ color: var(--mb-bg);
 display: none;
 }
 }
+.admin-groups {
+display: grid;
+gap: var(--mb-space-4);
+grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+align-items: start;
+}
+@media (max-width: 599px) {
+.place-tabs[data-messages] {
+display: none;
+}
+}
 .school-hub {
 display: grid;
 gap: var(--mb-space-3);

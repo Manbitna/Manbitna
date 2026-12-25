@@ -51,7 +51,7 @@ use crate::page::{Shell, may, translator_for_actor};
 use crate::queue::{self, Item, Spec};
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
-use crate::ui::{Detail as Fact, HeaderAction, Tab};
+use crate::ui::{Detail as Fact, HeaderAction};
 use crate::web::students::common::{allow, chrome};
 use crate::web::teacher::extra_sessions::{
     Mode, Queue, WhereFragment, announce_after, change_of, commit_for_announce, form_page, not_editable, notice_text, shown_fields, shown_refusal, typed_of,

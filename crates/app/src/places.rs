@@ -157,6 +157,17 @@ pub const ROWS: &[Row] = &[
     row("place-group-rules", "mail", "", tab("inbox-settings", "place-inbox-settings", "inbox/settings", &[], Action::ManageSettings)),
 ];
 
+/// Whether `path` is a page of «إدارة المدرسة»: it then has a back arrow and no tab row.
+pub fn is_row(role: Role, root: &str, path: &str) -> bool {
+    let Some(tail) = path_of(path).strip_prefix(root.trim_end_matches('/')).map(|t| t.trim_start_matches('/')) else { return false };
+    OFFICE.contains(&role) && ROWS.iter().any(|r| owns(&r.tab, tail).is_some())
+}
+
+/// The rows of «إدارة المدرسة» the person may open (FR-008), in order; empty for every other role.
+pub fn rows(member: &Member) -> impl Iterator<Item = &'static Row> + '_ {
+    ROWS.iter().filter(|r| OFFICE.contains(&member.role) && allowed(member, r.tab.action))
+}
+
 /// One tab a person may open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Open {
@@ -327,6 +338,21 @@ mod tests {
 
     fn here(role: Role, path: &str, within: Option<&str>) -> Option<&'static str> {
         find(role, &format!("/s/sidr/{}/", role.as_str()), &format!("/s/sidr/{}/{path}", role.as_str()), within).map(|(_, t)| t)
+    }
+
+    #[test]
+    fn the_rows_of_the_administration_follow_the_policy() {
+        // 049 FR-003, FR-008.
+        let ids = |role: Role, grants: &[Permission]| rows(&member(role, grants)).map(|r| r.tab.id).collect::<Vec<_>>();
+        let all = ids(Role::Director, &Permission::ALL);
+        assert_eq!(all.len(), ROWS.len(), "a director with every grant opens every row");
+        let plain = ids(Role::Administrator, &[]);
+        assert!(!plain.contains(&"people") && !plain.contains(&"grants") && plain.contains(&"rooms"), "{plain:?}");
+        for role in [Role::Teacher, Role::FinanceOfficer, Role::Guardian, Role::Student] {
+            assert!(ids(role, &Permission::ALL).is_empty(), "{role:?}");
+        }
+        assert!(is_row(Role::Director, "/s/sidr/director/", "/s/sidr/director/office/inventory/9"));
+        assert!(!is_row(Role::Director, "/s/sidr/director/", "/s/sidr/director/office/today"));
     }
 
     #[test]

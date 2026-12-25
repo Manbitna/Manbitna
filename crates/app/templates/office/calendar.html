@@ -8,8 +8,8 @@
 {% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
-{{ nav::page_header(title, no_actions, "", tr.t("action-back"), "", false, true) }}
-{% if tab == "exceptions" %}{% include "layouts/_place_tabs.html" %}{% else %}{{ nav::tabs(tr.t("calendar-tabs-label"), tabs) }}{% endif %}
+{% if tab == "exceptions" %}{{ nav::page_header(title, no_actions, "", "", "", false, true) }}
+{% include "layouts/_place_tabs.html" %}{% else %}{{ nav::page_header(title, no_actions, shell.row_back, shell.back_label, "", false, true) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <div class="of-page-body stack">

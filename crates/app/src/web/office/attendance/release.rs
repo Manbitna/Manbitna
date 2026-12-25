@@ -26,7 +26,6 @@ use crate::school_host::school_path;
 use crate::ui::Cell;
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
 use crate::web::see_other;
-use crate::web::students::common::home_path;
 
 pub fn routes() -> Router<Config> {
     Router::new()

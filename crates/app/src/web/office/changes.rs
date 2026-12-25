@@ -32,7 +32,7 @@ use crate::jobs::TimetableQueue;
 use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
-use crate::ui::{Detail as Fact, HeaderAction, Tab};
+use crate::ui::{Detail as Fact, HeaderAction};
 use crate::web::office::sessions::{begin, id_of, office_root, shown};
 use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render, see_other};

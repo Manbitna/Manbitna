@@ -230,6 +230,9 @@ pub struct Shell {
     pub tabs: Vec<crate::ui::Tab>,
     /// The accessible name of that row.
     pub tabs_label: String,
+    /// Where the back arrow of a page under «إدارة المدرسة» leads (049); empty on every other page.
+    pub row_back: String,
+    pub back_label: String,
     pub tr: Translator,
 }
 
@@ -304,6 +307,8 @@ impl Shell {
             slug: actor.school.slug.clone(),
             tabs: Vec::new(),
             tabs_label: tr.t("nav-label"),
+            row_back: String::new(),
+            back_label: tr.t("action-back"),
             suggestions: actor.suggestion_box,
             tr,
             school,
@@ -395,6 +400,15 @@ impl Shell {
         nav::mark(&mut self.entries, path);
         nav::mark(&mut self.bar, path);
         self.path = path.trim_end_matches('/').to_string();
+        let root = home_path(&self.slug, self.member.role);
+        self.row_back = if places::is_row(self.member.role, &root, &self.path) {
+            format!("{root}admin")
+        } else if self.member.role == Role::FinanceOfficer && self.path.ends_with("/admin/settings/tuition") {
+            // The finance officer has no «إدارة المدرسة»: the fee settings belong to the fee page (FR-008).
+            format!("{root}finance/tuition")
+        } else {
+            String::new()
+        };
         self.nav = nav::view(&self.entries, &self.bar, self.tr);
         self.with_tabs(None)
     }

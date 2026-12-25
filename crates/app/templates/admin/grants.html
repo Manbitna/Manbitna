@@ -11,8 +11,7 @@
 {% import "components/list-sheets.html" as sheets %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, "", "", "", false, true) }}
-{{ nav::tabs(admin_nav_label, admin_tabs) }}
+{{ nav::page_header(title, no_actions, shell.row_back, shell.back_label, "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <p class="t-body">{{ intro }}</p>

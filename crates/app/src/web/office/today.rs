@@ -3,16 +3,13 @@
 //! teacher, each linking to its change dialog. The director's `todays_groups` and the administrator's `timetable`
 //! home sections embed the same data ([`home_section`]). Office only.
 
-use crate::data_view::{DataView, Fragment, ListDef, ListState};
+use crate::data_view::{ListDef, ListState};
 use crate::forms::Form;
 use crate::queue::{self, Item};
 use crate::web::office::session_list;
-use askama::Template;
-use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
-use axum::{Extension, Router};
+use axum::Router;
 use db::context::Request;
 use db::timetable::reads::SessionView;
 use domain::Action;
@@ -22,15 +19,11 @@ use i18n::Translator;
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem};
-use crate::layout::Layout;
-use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::schedule::{self, Today};
 use crate::school_host::school_path;
-use crate::ui::{HeaderAction, Tab};
 use crate::web::office::sessions::begin;
-use crate::web::students::common::{allow, chrome};
-use crate::web::{no_store, render};
+use crate::web::students::common::allow;
 
 pub fn routes() -> Router<Config> {
     Router::new()

@@ -132,12 +132,15 @@ const DEFS: &[Def] = &[
     // Last for the other roles, so it folds into "المزيد" before the daily tabs do.
     Def { id: "conversations", label: "conversations-nav", icon: "message-circle", path: "conversations", also: &[], action: Action::ViewConversations, hide_from: OFFICE, section: Some(Community) },
     Def { id: "suggestions", label: "suggestions-title", icon: "inbox", path: "suggestions", also: &[], action: Action::ViewSuggestionBox, hide_from: OFFICE, section: Some(Community) },
-    Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
+    Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &[], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
     Def { id: "employees", label: "employees-directory-title", icon: "users", path: "admin/employees", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Admin) },
     Def { id: "inventory", label: "inventory-title", icon: "layout-grid", path: "office/inventory", also: &[], action: Action::ManageInventory, hide_from: &[], section: Some(Admin) },
     Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
     Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[], section: Some(Admin) },
     Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
+    // 049: «إدارة المدرسة», until the new menu replaces the entries above. Both office roles open the inventory,
+    // so both have a row.
+    Def { id: "admin", label: "nav-administration", icon: "school", path: "admin", also: &[], action: Action::ManageInventory, hide_from: NOT_OFFICE, section: Some(Admin) },
 ];
 
 pub(crate) fn allowed(member: &Member, action: Action) -> bool {
@@ -309,6 +312,7 @@ const SCHOOL: &[(&str, &[Row])] = &[
         Nav("people"),
         Nav("employees"),
         Nav("settings"),
+        Nav("admin"),
         Page("campuses", "admin-nav-campuses", "school", "admin/campuses", Action::ManageCampuses, OFFICE),
         Page("grants", "admin-nav-grants", "shield-check", "admin/grants", Action::ManageGrants, OFFICE),
         Page("audit", "admin-nav-audit", "file-text", "admin/audit", Action::ViewAudit, OFFICE),
@@ -467,12 +471,12 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "today", "sessions", "timetable", "groups", "activities", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "employees", "inventory"]
+            ["home", "today", "sessions", "timetable", "groups", "activities", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "employees", "inventory", "admin"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "today", "sessions", "timetable", "groups", "activities", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings"]
+            ["home", "today", "sessions", "timetable", "groups", "activities", "group-week", "notification-center", "inbox", "conversations", "suggestions", "behaviour-notes", "calendar", "late-registers", "students", "staff", "people", "employees", "inventory", "settings", "admin"]
         );
         // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         // 040 FR-019: the behaviour feed is the Director role's alone.
@@ -568,7 +572,7 @@ mod tests {
         assert_eq!(at("/s/sidr/director/office/inventory/9").as_deref(), Some("inventory"));
         assert_eq!(at("/s/sidr/director/office/publications/9").as_deref(), Some("timetable"));
         assert_eq!(at("/s/sidr/director/admin/employees/new").as_deref(), Some("employees"));
-        assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("people"));
+        assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("admin"));
         assert_eq!(at("/s/sidr/director/admin/settings").as_deref(), Some("settings"));
         assert_eq!(at("/s/sidr/director/admin/campuses").as_deref(), Some("settings"));
         // 019 FR-004: a subject's week marks its own section; the timetable item still opens the timetables.
@@ -697,7 +701,7 @@ mod tests {
                 (tr.t("nav-section-comms"), 6),
                 (String::new(), 1),
                 (tr.t("nav-section-community"), 3),
-                (tr.t("nav-section-admin"), 4),
+                (tr.t("nav-section-admin"), 5),
             ]
         );
     }

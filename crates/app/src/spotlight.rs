@@ -578,7 +578,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         && matches!(actor.role, Role::Director | Role::Administrator | Role::Teacher)
         && crate::web::attendance_ui::allow_action(req, Action::CoverDesk, &Resource::School(actor.school_id), today).await;
     let defs = defs(req, cover_desk);
-    let pages: Vec<crate::nav::Entry> = crate::nav::items(&member(actor), &actor.school.slug).into_iter().filter(|e| e.id != "home").collect();
+    let pages: Vec<crate::nav::Entry> = crate::nav::items(&member(actor), &actor.school.slug).into_iter().filter(|e| e.id != "home" && e.id != "admin").collect();
     let text = |d: &Def| Task {
         title: tr.t(&format!("spotlight-task-{}", words_key(d.key))),
         aliases: tr.t(&format!("spotlight-alias-{}", words_key(d.key))),

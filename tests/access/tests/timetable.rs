@@ -199,8 +199,10 @@ async fn overview_separates_current_preparing_and_published_future_and_preserves
         .unwrap();
     site.db.owner.execute("UPDATE timetables SET status = 'published', published_by = $2, published_at = now(), publication_id = $3 WHERE id = $1", &[&current, &ids::MEMBERSHIP_SIDR_DIRECTOR, &publication]).await.unwrap();
     let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    // 049: the versions have their own page; the form still posts to the timetables.
     let root = "/s/sidr/director/office/timetables";
-    let page = site.get(root, &cookie).await;
+    let listed = "/s/sidr/director/office/timetables/versions";
+    let page = site.get(listed, &cookie).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
     assert!(page.body.contains("الجدول الحالي 013"));
     assert!(page.body.contains("نسخة من الجدول المعمول به"));
@@ -224,11 +226,11 @@ async fn overview_separates_current_preparing_and_published_future_and_preserves
         .await;
     assert_eq!(made.status, StatusCode::CREATED, "{}", made.body);
     let id = made.json()["id"].as_str().unwrap().to_string();
-    let prepared = site.get(root, &cookie).await;
+    let prepared = site.get(listed, &cookie).await;
     assert!(prepared.body.contains("نسخة من: الجدول الحالي 013"));
     let published = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, &format!("/timetables/{id}/publish")), &token, Some(json!({ "replaces_id": null }))).await;
     assert_eq!(published.status, StatusCode::OK, "{}", published.body);
-    let page = site.get(root, &cookie).await;
+    let page = site.get(listed, &cookie).await;
     let row = |label: &str| page.body.split("data-testid=\"tt-row\"").skip(1).find(|r| r.contains(label)).unwrap_or_else(|| panic!("{label} is listed: {}", page.body)).to_string();
     assert!(!row("الجدول الحالي 013").contains("مجدول"));
     assert!(row("فترة قادمة 013").contains("مجدول"));
@@ -236,7 +238,7 @@ async fn overview_separates_current_preparing_and_published_future_and_preserves
         Some(json!({ "kind": "regular", "label": "مسودة عادية 013", "effective_from": (today + chrono::Duration::days(21)).to_string(), "clone_from_id": current }))).await;
     assert_eq!(regular.status, StatusCode::CREATED, "{}", regular.body);
     let regular_id = regular.json()["id"].as_str().unwrap().to_string();
-    let page = site.get(root, &cookie).await;
+    let page = site.get(listed, &cookie).await;
     assert!(page.body.contains("توجد مسودة عادية"));
     assert!(page.body.contains(&format!("href=\"{root}/{regular_id}\"")));
     assert!(page.body.contains("متابعة المسودة"));

@@ -507,6 +507,14 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   }
 }
 
+/* «إدارة المدرسة» (049): four groups, two abreast when there is room. */
+.admin-groups {
+  display: grid;
+  gap: var(--mb-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  align-items: start;
+}
+
 /* The tab row of an entry (049); the Messages one is the phone's own row until the phones change. */
 @media (max-width: 599px) {
   .place-tabs[data-messages] {

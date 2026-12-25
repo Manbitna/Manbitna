@@ -19,8 +19,7 @@
 {% import "components/brand.html" as brand %}
 {% block page_head %}<script src="/js/branding.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions) }}
-{{ nav::tabs(tabs_label, tabs) }}
+{{ nav::page_header(title, no_actions, shell.row_back, shell.back_label) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 

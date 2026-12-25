@@ -33,7 +33,7 @@ use crate::web::attendance_ui::{
     absence_status_chip, allow_action, date_time_input, format_datetime_local,
     format_school_datetime, now_utc, parse_school_datetime, private_no_store, school_today,
 };
-use crate::web::students::common::{chrome, date_cfg, home_path};
+use crate::web::students::common::{chrome, date_cfg};
 use crate::web::{render, see_other};
 
 pub fn routes() -> Router<Config> {

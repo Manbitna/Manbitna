@@ -542,3 +542,40 @@ async fn every_tab_opens_for_the_person_who_sees_it() {
     assert_eq!(search.status, StatusCode::OK);
     assert!(tab_hrefs(&search.body).contains("/s/sidr/director/office/today"));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_administration_page_lists_what_each_office_role_may_open() {
+    // 049 FR-003, FR-008, FR-025: every row opens, no group is empty, and only the office has the page.
+    let Some(site) = site().await else { return };
+    for p in people(&site).await {
+        let page = site.get(&format!("{}admin", p.home), &p.cookie).await;
+        let office = p.home.ends_with("/director/") || p.home.ends_with("/administrator/");
+        if !office {
+            assert_eq!(page.status, StatusCode::FORBIDDEN, "{}", p.name);
+            continue;
+        }
+        assert_eq!(page.status, StatusCode::OK, "{}", p.name);
+        let main = &page.body[page.body.find("<main").unwrap_or(0)..page.body.find("</main>").unwrap_or(page.body.len())];
+        let rows = school_hrefs(main);
+        assert!(rows.len() > 4, "{}: {rows:?}", p.name);
+        for href in &rows {
+            let opened = site.get(href, &p.cookie).await;
+            assert_eq!(opened.status, StatusCode::OK, "{}: {href}", p.name);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_years_programmes_and_rooms_stay_two_clicks_from_the_menu() {
+    // 049 research R11: the calendar lost its tabs, so «إدارة المدرسة» must be in the old menu already.
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let home = site.get("/s/sidr/director/", &director).await;
+    assert!(nav_html(&home.body, "side-nav").contains(r#"href="/s/sidr/director/admin""#));
+    let admin = site.get("/s/sidr/director/admin", &director).await;
+    for tab in ["years", "programmes", "rooms"] {
+        let href = format!("/s/sidr/director/office/calendar?tab={tab}");
+        assert!(school_hrefs(&admin.body).contains(&href), "{tab}");
+        assert!(site.get(&href, &director).await.body.contains(r#"href="/s/sidr/director/admin""#), "{tab} goes back");
+    }
+}

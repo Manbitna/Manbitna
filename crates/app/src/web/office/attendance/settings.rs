@@ -23,7 +23,7 @@ use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
-use crate::ui::{HeaderAction, Tab};
+use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};

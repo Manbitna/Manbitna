@@ -28,7 +28,7 @@ use crate::layout::Layout;
 use crate::page::{Shell, layout_for_actor, may, translator_for_actor};
 use crate::render::amount_text;
 use crate::school_host::school_path;
-use crate::ui::{HeaderAction, Tab};
+use crate::ui::HeaderAction;
 
 /// 403 unless the actor's role and grants allow `action` (re-read from the database by `Auth::begin`).
 pub(crate) fn guard(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {

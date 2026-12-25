@@ -8,7 +8,7 @@
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page" data-page="extra-session-types">
-{{ nav::page_header(title, no_actions, back_href, tr.t("extra-form-back-list"), tr.t("extra-types-lead")) }}
+{{ nav::page_header(title, no_actions, shell.row_back, shell.back_label, tr.t("extra-types-lead")) }}
 {% if !problem.is_empty() %}<div data-testid="extra-problem">{{ fb::banner("error", problem) }}</div>{% endif %}
 <div data-testid="extra-types">{{ dv::data_view(list) }}</div>
 {% for t in rows %}
