@@ -2453,6 +2453,98 @@
         }
       }
     },
+    "activities-cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء النشاط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel activity"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler l’activité"
+          }
+        }
+      }
+    },
+    "activities-cancel-effect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُبلَّغ كل من دُعي أو طُلب منه الإشراف، ولا يمكن التراجع."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyone invited or asked to supervise is told. This cannot be undone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les invités et les accompagnateurs sollicités sont prévenus. C’est définitif."
+          }
+        }
+      }
+    },
+    "activities-cancel-reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سبب الإلغاء"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason for cancelling"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motif de l’annulation"
+          }
+        }
+      }
+    },
+    "activities-cancelled-banner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُلغي النشاط: %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity cancelled: %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activité annulée : %1$@"
+          }
+        }
+      }
+    },
     "activities-channel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3350,6 +3442,29 @@
         }
       }
     },
+    "activities-edit-published-help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير اليوم أو التوقيت يطلب من الأسر والمشرفين الردّ من جديد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new day or time asks families and supervisors to reply again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un changement de jour ou d’horaire redemande une réponse aux familles et aux accompagnateurs."
+          }
+        }
+      }
+    },
     "activities-empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3645,6 +3760,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saisissez le lieu, 120 caractères au plus."
+          }
+        }
+      }
+    },
+    "activities-error-reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب سبب الإلغاء (280 حرفا على الأكثر)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the reason for cancelling (280 characters at most)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indiquez le motif de l’annulation (280 caractères au plus)."
           }
         }
       }
@@ -4937,6 +5075,52 @@
         }
       }
     },
+    "activities-notice-cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُلغي النشاط."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activity cancelled."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activité annulée."
+          }
+        }
+      }
+    },
+    "activities-notice-changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُفظت التغييرات."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes saved."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifications enregistrées."
+          }
+        }
+      }
+    },
     "activities-notice-discarded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5002,6 +5186,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activité publiée. Rien n’a été envoyé aux familles."
+          }
+        }
+      }
+    },
+    "activities-notice-reasked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُفظت التغييرات وأُعيدت الدعوة. عدد الطلاب: %1$lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes saved and invitation sent again. Pupils: %1$lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifications enregistrées et invitation renvoyée. Élèves : %1$lld."
           }
         }
       }
@@ -5282,6 +5489,29 @@
         }
       }
     },
+    "activities-print-with-phones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طباعة مع أرقام الأولياء"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Print with phone numbers"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimer avec les numéros"
+          }
+        }
+      }
+    },
     "activities-publish" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5328,6 +5558,29 @@
         }
       }
     },
+    "activities-register-mark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في نشاط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On an activity"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En activité"
+          }
+        }
+      }
+    },
     "activities-remind" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5347,6 +5600,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Relancer les sans réponse"
+          }
+        }
+      }
+    },
+    "activities-remind-effect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُرسل تذكير إلى أولياء من لم يردّ. عدد الطلاب: %1$lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A reminder goes to the families who have not answered. Students: %1$lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un rappel est envoyé aux familles sans réponse. Élèves : %1$lld."
           }
         }
       }
@@ -5577,6 +5853,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrer"
+          }
+        }
+      }
+    },
+    "activities-save-changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ التغييرات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save changes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer les modifications"
           }
         }
       }
@@ -55832,6 +56131,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demandes de présence urgentes"
+          }
+        }
+      }
+    },
+    "notification-center-activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ردود على نشاط"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replies about an activity"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réponses à une activité"
           }
         }
       }

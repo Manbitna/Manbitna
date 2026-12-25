@@ -4196,6 +4196,7 @@
     <string name="notification_center_cover">Remplacement mis à jour</string>
     <string name="notification_center_behaviour">Note de comportement reçue</string>
     <string name="notification_center_suggestion">Suggestion à examiner</string>
+    <string name="notification_center_activity">Réponses à une activité</string>
     <string name="notification_center_extra_session">Séance exceptionnelle mise à jour</string>
     <string name="spotlight_title">Recherche et actions</string>
     <string name="spotlight_open">Rechercher et agir</string>
@@ -4685,6 +4686,8 @@
     <string name="activities_invitation_reply_before">Merci de répondre avant le %1$s.</string>
     <string name="activities_invite">Inviter les familles</string>
     <string name="activities_remind">Relancer les sans réponse</string>
+    <string name="activities_remind_effect">Un rappel est envoyé aux familles sans réponse. Élèves : %1$d.</string>
+    <string name="activities_print_with_phones">Imprimer avec les numéros</string>
     <string name="activities_remind_one">Relancer la famille</string>
     <string name="activities_notice_invited">Invitation envoyée. Élèves : %1$d.</string>
     <string name="activities_notice_reminded">Relance envoyée. Élèves : %1$d.</string>
@@ -4717,5 +4720,16 @@
     <string name="activities_duty_declined">Vous avez décliné</string>
     <string name="activities_duty_waiting">En attente de votre réponse</string>
     <string name="activities_duty_replied">Votre réponse est enregistrée.</string>
+    <string name="activities_register_mark">En activité</string>
     <string name="activities_duty_after">La liste des élèves apparaît après votre confirmation.</string>
+    <string name="activities_cancel">Annuler l’activité</string>
+    <string name="activities_cancel_effect">Tous les invités et les accompagnateurs sollicités sont prévenus. C’est définitif.</string>
+    <string name="activities_cancel_reason">Motif de l’annulation</string>
+    <string name="activities_cancelled_banner">Activité annulée : %1$s</string>
+    <string name="activities_error_reason">Indiquez le motif de l’annulation (280 caractères au plus).</string>
+    <string name="activities_save_changes">Enregistrer les modifications</string>
+    <string name="activities_edit_published_help">Un changement de jour ou d’horaire redemande une réponse aux familles et aux accompagnateurs.</string>
+    <string name="activities_notice_changed">Modifications enregistrées.</string>
+    <string name="activities_notice_reasked">Modifications enregistrées et invitation renvoyée. Élèves : %1$d.</string>
+    <string name="activities_notice_cancelled">Activité annulée.</string>
 </resources>

@@ -54,7 +54,7 @@ pub mod http;
 pub mod imports;
 mod invalid_log;
 pub mod inbox;
-mod notification_center;
+pub mod notification_center;
 pub mod jobs;
 pub mod pdf;
 pub mod layout;

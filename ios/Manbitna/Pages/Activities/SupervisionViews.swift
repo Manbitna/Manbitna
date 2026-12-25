@@ -149,6 +149,7 @@ struct SupervisionPage: View {
             s.description.map { MbDetailRow(label: l10n.t("activities-description"), value: $0) },
             s.bring.map { MbDetailRow(label: l10n.t("activities-bring"), value: $0) },
         ].compactMap { $0 })
+        if let reason = s.cancelReason { MbBanner(kind: .warning, text: l10n.t("activities-cancelled-banner", reason)) }
         let chip = dutyChip(s, l10n)
         MbStatusChip(kind: chip.kind, label: chip.label)
         if s.canReply {

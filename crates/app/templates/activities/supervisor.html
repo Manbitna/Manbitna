@@ -6,6 +6,7 @@
 {% block page %}
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), subtitle, false, true) }}
 {% if answered %}{{ fb::banner("success", tr.t("activities-duty-replied"), "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = cancelled %}{{ fb::banner("warning", text) }}{% endif %}
 {{ content::details(facts) }}
 <section class="card home-card" data-testid="activity-duty">
   <p><span class="chip" data-kind="{{ chip_kind }}"><span>{{ chip_label }}</span></span></p>

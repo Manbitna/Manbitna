@@ -215,7 +215,8 @@ private fun FamilyActivityPage(api: ActivitiesApi, a: FamilyActivity, monthNames
             )
             val (kind, label) = chip(a)
             MbStatusChip(kind, label)
-            if (a.consentRequired) {
+            a.cancelReason?.let { MbBanner(MbBannerKind.Warning, stringResource(R.string.activities_cancelled_banner, it)) }
+            if (a.consentRequired && a.cancelReason == null) {
                 val until = when {
                     !a.canAnswer -> stringResource(R.string.activities_family_closed)
                     a.replyBy != null -> stringResource(R.string.activities_family_deadline, dayText(a.replyBy, language, monthNames, digits))

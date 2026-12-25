@@ -13,6 +13,8 @@ protocol ActivitiesService: Sendable {
     func create(_ input: ActWire.ActivityInput) async throws(APIError) -> ActWire.Activity
     func update(_ id: String, _ input: ActWire.ActivityInput) async throws(APIError) -> ActWire.Activity
     func publish(_ id: String) async throws(APIError)
+    /// Cancels a published activity and tells everyone invited or asked (047 US6).
+    func cancel(_ id: String, reason: String) async throws(APIError)
     func discard(_ id: String) async throws(APIError)
     func record(_ id: String, _ answer: ActWire.AnswerInput) async throws(APIError)
     func printActivity(_ id: String, invited: Bool, phones: Bool) async throws(APIError) -> Data
@@ -86,6 +88,13 @@ struct LiveActivitiesService: ActivitiesService {
     func publish(_ activityId: String) async throws(APIError) {
         let (client, id) = (client, membershipId)
         try await API.run { _ = try await client.publishActivity(path: .init(membershipId: id, activityId: activityId)).ok }
+    }
+
+    func cancel(_ activityId: String, reason: String) async throws(APIError) {
+        let (client, id) = (client, membershipId)
+        try await API.run {
+            _ = try await client.cancelActivity(path: .init(membershipId: id, activityId: activityId), body: .json(.init(reason: reason))).ok
+        }
     }
 
     func discard(_ activityId: String) async throws(APIError) {

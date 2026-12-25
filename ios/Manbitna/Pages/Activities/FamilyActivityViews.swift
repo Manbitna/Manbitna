@@ -211,7 +211,8 @@ struct FamilyActivityPage: View {
         ].compactMap { $0 })
         let chip = invitationChip(a, l10n)
         MbStatusChip(kind: chip.kind, label: chip.label)
-        if a.consentRequired {
+        if let reason = a.cancelReason { MbBanner(kind: .warning, text: l10n.t("activities-cancelled-banner", reason)) }
+        if a.consentRequired && a.cancelReason == nil {
             let until = !a.canAnswer
                 ? l10n.t("activities-family-closed")
                 : a.replyBy.map { l10n.t("activities-family-deadline", dayText($0, l10n, monthNames, digits)) } ?? l10n.t("activities-family-open-until")

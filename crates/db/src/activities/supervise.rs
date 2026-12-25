@@ -19,6 +19,7 @@ pub struct Duty {
     pub description: Option<String>,
     pub bring: Option<String>,
     pub state: State,
+    pub cancel_reason: Option<String>,
     pub consent_required: bool,
     pub kind: SupervisorKind,
     /// The reply of the current round.
@@ -40,7 +41,7 @@ pub async fn duties(req: &Request<'_>, activity: Option<Uuid>) -> Outcome<Vec<Du
     let rows = req
         .tx
         .query_typed(
-            "SELECT v.id, a.id, a.name, a.place, a.day, a.starts, a.ends, a.description, a.bring, a.state, v.kind, r.accepted, a.consent_required \
+            "SELECT v.id, a.id, a.name, a.place, a.day, a.starts, a.ends, a.description, a.bring, a.state, v.kind, r.accepted, a.consent_required, a.cancel_reason \
                FROM activity_supervisors v JOIN activities a ON a.id = v.activity_id \
                LEFT JOIN LATERAL (SELECT x.accepted FROM activity_supervisor_replies x \
                     WHERE x.supervisor_id = v.id AND x.round = a.round ORDER BY x.at DESC, x.id DESC LIMIT 1) r ON true \
@@ -67,6 +68,7 @@ pub async fn duties(req: &Request<'_>, activity: Option<Uuid>) -> Outcome<Vec<Du
                 description: r.try_get(7)?,
                 bring: r.try_get(8)?,
                 state,
+                cancel_reason: r.try_get(13)?,
                 consent_required: r.try_get(12)?,
                 kind: SupervisorKind::parse(r.try_get(10)?).unwrap_or(SupervisorKind::Guardian),
                 accepted,
@@ -159,7 +161,8 @@ pub async fn reply(req: &Request<'_>, activity: Uuid, id: Uuid, accepted: bool) 
     if locked(req, activity).await? != State::Published || !found.can_reply {
         return Err(Refusal::Closed);
     }
-    replied(req, activity, found.supervisor_id, id, accepted).await
+    replied(req, activity, found.supervisor_id, id, accepted).await?;
+    Ok(super::tell_direction(req, activity, id).await?)
 }
 
 /// The direction's record of a reply given by phone or in person, or of one without an account.

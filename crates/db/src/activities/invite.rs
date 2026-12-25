@@ -71,10 +71,15 @@ pub async fn invite(req: &Request<'_>, id: Uuid, body: &str, key: Uuid) -> Outco
     if ids.is_empty() {
         return Ok(Sent::default());
     }
+    send(req, id, ids, Event::ActivityInvitation, body, key).await
+}
+
+/// One invitation item for each of these pupils, who must have none for the current round.
+pub(super) async fn send(req: &Request<'_>, id: Uuid, ids: Vec<Uuid>, event: Event, body: &str, key: Uuid) -> Outcome<Sent> {
     let item = ChildItem {
         item_type: ITEM_TYPE.into(),
         urgent: false,
-        event: Event::ActivityInvitation,
+        event,
         attendance_guardians_only: false,
         teachers_may_send: false,
         reply_to: None,
@@ -141,6 +146,7 @@ pub struct Invitation {
     pub consent_required: bool,
     pub reply_by: Option<NaiveDate>,
     pub state: State,
+    pub cancel_reason: Option<String>,
     pub answer: Option<Answer>,
     pub note: Option<String>,
     pub answered_by: Option<String>,
@@ -170,7 +176,7 @@ pub async fn invitations(req: &Request<'_>, student: Option<Uuid>, home: bool) -
         .query_typed(
             "SELECT s.notice_id, s.student_id, a.id, a.name, a.place, a.day, a.starts, a.ends, a.description, a.bring, \
                     a.consent_required, a.reply_by, a.state, l.answer, l.note, l.channel, l.at, \
-                    coalesce(gp.name_ar, gp.name_latin) \
+                    coalesce(gp.name_ar, gp.name_latin), a.cancel_reason \
                FROM activity_students s JOIN activities a ON a.id = s.activity_id \
                LEFT JOIN LATERAL (SELECT x.answer, x.note, x.channel, x.at, x.guardian_id FROM activity_answers x \
                     WHERE x.activity_id = s.activity_id AND x.student_id = s.student_id AND x.round = a.round \
@@ -211,6 +217,7 @@ pub async fn invitations(req: &Request<'_>, student: Option<Uuid>, home: bool) -
             consent_required: timing.consent_required,
             reply_by: timing.reply_by,
             state,
+            cancel_reason: r.try_get(18)?,
             answer: r.try_get::<_, Option<&str>>(13)?.and_then(Answer::parse),
             note: r.try_get(14)?,
             channel: r.try_get::<_, Option<&str>>(15)?.and_then(Channel::parse),
@@ -265,6 +272,9 @@ pub async fn answer_as_guardian(req: &Request<'_>, activity: Uuid, student: Uuid
             .change("student", Value::Null, json!(student))
             .change("answer", Value::Null, json!(new.answer.as_str())))
         .await?;
+        // One entry per activity and per day, however many families answer.
+        let day = chrono::Datelike::num_days_from_ce(&req.actor.school.today);
+        super::tell_direction(req, activity, Uuid::from_u128(activity.as_u128().wrapping_add(day as u128))).await?;
     }
     Ok(())
 }

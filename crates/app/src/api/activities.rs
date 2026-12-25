@@ -27,7 +27,7 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::jobs::EventsQueue;
 use crate::page::{may, translator_for_actor};
 use crate::services::Services;
-use crate::web::activities::{field_of, print_list, print_listed, problem, send_invitations, NextChoices, run_next};
+use crate::web::activities::{field_of, print_list, print_listed, problem, send_invitations, invitation_body, NextChoices, run_next};
 use crate::web::listing::ApiPrint;
 
 pub fn routes() -> Router<Config> {
@@ -38,6 +38,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{A}/print"), post(print_activities))
         .route(&format!("{A}/{{activityId}}"), get(show).put(update).delete(discard))
         .route(&format!("{A}/{{activityId}}/publish"), post(publish))
+        .route(&format!("{A}/{{activityId}}/cancel"), post(cancel))
         .route(&format!("{A}/{{activityId}}/invitations"), post(invite))
         .route(&format!("{A}/{{activityId}}/reminders"), post(remind))
         .route(&format!("{A}/{{activityId}}/supervisor-requests"), post(ask))
@@ -145,7 +146,8 @@ async fn detail(auth: &Auth, req: &Request<'_>, id: Uuid) -> Result<Value, Probl
     let Value::Object(more) = json!({
         "starts": a.starts.format("%H:%M").to_string(), "ends": a.ends.format("%H:%M").to_string(),
         "description": a.description, "bring": a.bring, "consent_required": a.consent_required, "reply_by": a.reply_by.map(|d| d.to_string()),
-        "declined": a.declined, "unanswered": a.unanswered(), "students": students, "supervisors": supervisors,
+        "declined": a.declined, "unanswered": a.unanswered(), "cancel_reason": a.cancel_reason,
+        "can_change": open, "students": students, "supervisors": supervisors,
         "can_record": rules::office_can_record(req.actor.role, &a.timing(), now),
         "can_invite": a.state == rules::State::Published && a.day >= req.actor.school.today && pupils.iter().any(activities::Pupil::invitable),
         "can_remind": can_answer && pupils.iter().any(|p| p.invited && p.answer.is_none()),
@@ -279,14 +281,35 @@ async fn show(auth: Auth, Extension(db): Extension<Db>, Path((_, id)): Path<(Uui
     Ok(reply(StatusCode::OK, &body))
 }
 
-async fn update(auth: Auth, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn update(auth: Auth, Config_(config): Config_<Config>, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, id)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
     begin!(auth, db, conn, req);
     let tr = translator_for_actor(&req.actor);
     let input: Input = read_json(&headers, &body)?;
     let details = input.check(req.actor.school.today).map_err(|e| refused_fields(&auth, tr, e))?;
-    activities::update_draft(&req, id, &details, &input.people()).await.map_err(|r| refusal(&auth, tr, r))?;
+    let sent = activities::update(&req, id, &details, &input.people(), uuid_v7((config.now_ms)()), |a| invitation_body(&req.actor, a))
+        .await
+        .map_err(|r| refusal(&auth, tr, r))?;
     let body = detail(&auth, &req, id).await?;
+    let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::inbox::delivery::announce_all(queue.as_ref().map(|q| &q.0), school, sent.intents).await;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+#[derive(Deserialize)]
+struct Cancel {
+    reason: String,
+}
+
+async fn cancel(auth: Auth, Extension(db): Extension<Db>, queue: Option<Extension<EventsQueue>>, Path((_, id)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let tr = translator_for_actor(&req.actor);
+    let input: Cancel = read_json(&headers, &body)?;
+    let sent = activities::cancel(&req, id, &input.reason).await.map_err(|r| refusal(&auth, tr, r))?;
+    let body = detail(&auth, &req, id).await?;
+    let school = req.actor.school_id;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::inbox::delivery::announce_all(queue.as_ref().map(|q| &q.0), school, sent.intents).await;
     Ok(reply(StatusCode::OK, &body))
 }
 
@@ -351,7 +374,7 @@ struct Print {
 async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, Path((_, id)): Path<(Uuid, Uuid)>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
     let asked: Print = read_json(&headers, &body)?;
     begin!(auth, db, conn, req);
-    print_list(req, &auth, &services, id, asked.scope.as_deref() == Some("invited"), asked.phones).await
+    print_list(req, &auth, &services, id, asked.scope.as_deref() == Some("invited"), asked.phones, &Default::default()).await
 }
 
 /// The activity after a send, with how many pupils it reached; the alerts go out after the commit.
@@ -394,7 +417,7 @@ fn invitation_json(i: &Invitation, child: &str, tr: Translator) -> Value {
         "name": i.name, "place": i.place, "day": i.day.to_string(),
         "starts": i.starts.format("%H:%M").to_string(), "ends": i.ends.format("%H:%M").to_string(),
         "description": i.description, "bring": i.bring, "consent_required": i.consent_required,
-        "reply_by": i.reply_by.map(|d| d.to_string()), "state": i.state.as_str(),
+        "reply_by": i.reply_by.map(|d| d.to_string()), "state": i.state.as_str(), "cancel_reason": i.cancel_reason,
         "answer": i.answer.map(Answer::as_str), "note": i.note, "can_answer": i.can_answer,
     })
 }
@@ -528,7 +551,7 @@ async fn supervision(auth: &Auth, req: &Request<'_>, d: &activities::Duty, with_
     let mut body = json!({
         "activity_id": d.activity_id, "name": d.name, "place": d.place, "day": d.day.to_string(),
         "starts": d.starts.format("%H:%M").to_string(), "ends": d.ends.format("%H:%M").to_string(),
-        "description": d.description, "bring": d.bring, "state": d.state.as_str(), "consent_required": d.consent_required,
+        "description": d.description, "bring": d.bring, "state": d.state.as_str(), "cancel_reason": d.cancel_reason, "consent_required": d.consent_required,
         "reply": reply_word(d.accepted), "can_reply": d.can_reply,
     });
     if with_students && d.reads {

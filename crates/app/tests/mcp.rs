@@ -1108,7 +1108,7 @@ async fn activity_invitations_are_sent_and_reminded_over_mcp() {
     let pat = s.director_pat().await;
     let call = |id: i64, name: &str, args: Value| json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call", "params": { "name": name, "arguments": args } });
     let (_, tools) = s.mcp(&pat, json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })).await;
-    for name in ["activity_invite", "activity_remind", "activity_ask_supervisors", "activity_create_group"] {
+    for name in ["activity_invite", "activity_remind", "activity_ask_supervisors", "activity_create_group", "activity_update", "activity_cancel"] {
         let tool = tools["result"]["tools"].as_array().unwrap().iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("{name} missing")).clone();
         assert_eq!(tool["annotations"]["destructiveHint"], json!(true), "{name}");
     }
@@ -1118,6 +1118,9 @@ async fn activity_invitations_are_sent_and_reminded_over_mcp() {
         "client_id": id, "name": "زيارة", "place": "الحديقة", "day": day, "starts": "09:00", "ends": "11:00",
         "consent_required": true, "reply_by": day, "group_ids": [], "student_ids": [access_tests::seed::students::ids::STUDENT_SALMA], "supervisors": [],
     });
+    let mut later = input.clone();
+    later["activityId"] = json!(id);
+    later["starts"] = json!("10:00");
     for (n, name, args) in [
         (2, "activity_create", input),
         (3, "activity_publish", json!({ "activityId": id })),
@@ -1126,13 +1129,21 @@ async fn activity_invitations_are_sent_and_reminded_over_mcp() {
         // A second call keeps the group already there.
         (6, "activity_create_group", json!({ "activityId": id, "kind": "supervisors" })),
         (7, "activity_create_group", json!({ "activityId": id, "kind": "supervisors" })),
+        (8, "activity_update", later),
+        (9, "activity_cancel", json!({ "activityId": id, "reason": "مطر" })),
     ] {
         let (st, out) = s.mcp(&pat, call(n, name, args)).await;
         assert_eq!(st, StatusCode::OK, "{name}: {out}");
         assert_eq!(out["result"]["isError"], json!(false), "{name}: {out}");
     }
     let reminded: i64 = s.db.owner.query_one("SELECT count(*) FROM inbox_reminders", &[]).await.unwrap().get(0);
-    assert_eq!(reminded, 1);
+    // The reminder asked for, and the cancellation's.
+    assert_eq!(reminded, 2);
+    let (state, round): (String, i16) = {
+        let row = s.db.owner.query_one("SELECT state, round FROM activities WHERE id = $1::text::uuid", &[&id.to_string()]).await.unwrap();
+        (row.get(0), row.get(1))
+    };
+    assert_eq!((state.as_str(), round), ("cancelled", 2));
     let groups: i64 = s.db.owner.query_one("SELECT count(*) FROM conversation_segments WHERE activity_id = $1::text::uuid", &[&id.to_string()]).await.unwrap().get(0);
     assert_eq!(groups, 1);
 }

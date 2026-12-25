@@ -47,6 +47,7 @@ private data class RosterJ(
     val corrected: Boolean = false,
     val markedAt: String? = null,
     val source: String? = null,
+    val activity: Boolean = false,
 )
 
 @Serializable
@@ -114,7 +115,7 @@ fun encodeRegisterView(v: RegisterViewDto): String = storeJson.encodeToString(
         teacherName = v.teacherOfRecord.name,
         teacherSource = v.teacherOfRecord.source,
         labels = listOf(v.labels.present, v.labels.absent, v.labels.late, v.labels.excused),
-        roster = v.roster.map { RosterJ(it.studentId, it.name, it.mark, it.submittedMark, it.corrected, it.markedAt, it.source) },
+        roster = v.roster.map { RosterJ(it.studentId, it.name, it.mark, it.submittedMark, it.corrected, it.markedAt, it.source, it.activity) },
         submittedAt = v.submittedAt,
         releasedAt = v.releasedAt,
         correctionWindowEndsAt = v.correctionWindowEndsAt,
@@ -135,7 +136,7 @@ fun decodeRegisterView(json: String?): RegisterViewDto? = json?.let {
             overdue = j.overdue,
             teacherOfRecord = TeacherOfRecordDto(j.teacherStaffId, j.teacherName, j.teacherSource),
             labels = MarkLabelsDto(j.labels[0], j.labels[1], j.labels[2], j.labels[3]),
-            roster = j.roster.map { r -> RosterEntryDto(r.studentId, r.name, r.mark, r.submittedMark, r.corrected, r.markedAt, source = r.source) },
+            roster = j.roster.map { r -> RosterEntryDto(r.studentId, r.name, r.mark, r.submittedMark, r.corrected, r.markedAt, source = r.source, activity = r.activity) },
             submittedAt = j.submittedAt,
             releasedAt = j.releasedAt,
             correctionWindowEndsAt = j.correctionWindowEndsAt,

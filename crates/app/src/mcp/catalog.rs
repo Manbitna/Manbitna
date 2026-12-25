@@ -1460,8 +1460,8 @@ pub const TOOLS: &[ToolDef] = &[
         Put,
         "/activities/{activityId}",
         ["activityId"],
-        false,
-        "Replace a draft activity's details, students and supervisors. Published activities are refused."
+        true,
+        "Replace an activity's details, students and supervisors: send all of them, as activity_get gives them. On a published activity a new day or time asks families and supervisors again and notifies them; ask the director first."
     ),
     write_tool!(
         "activity_publish",
@@ -1510,6 +1510,14 @@ pub const TOOLS: &[ToolDef] = &[
         ["activityId"],
         false,
         "Record a supervisor's reply taken by phone or in person. Body: client_id, supervisor_id (from activity_get), accepted (true or false)."
+    ),
+    write_tool!(
+        "activity_cancel",
+        Post,
+        "/activities/{activityId}/cancel",
+        ["activityId"],
+        true,
+        "Cancel a published activity with a short reason. Everyone invited or asked to supervise is notified. It cannot be undone; ask the director first. Body: reason."
     ),
     write_tool!(
         "activity_discard",

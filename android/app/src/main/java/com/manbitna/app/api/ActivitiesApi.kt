@@ -33,6 +33,8 @@ data class ActivityDetail(
     val groups: List<ActivityGroup> = emptyList(),
     /** `supervisors` or `families` still to create. */
     val newGroups: List<String> = emptyList(), val chatEnabled: Boolean = true,
+    /** Published and not over: it can be edited or cancelled (047 US6). */
+    val canChange: Boolean = false, val cancelReason: String? = null,
 )
 
 /** One of an activity's group chats (047 US5). */
@@ -52,6 +54,7 @@ data class Supervision(
     val description: String?, val bring: String?, val state: String,
     /** accepted, declined or none. */
     val reply: String, val canReply: Boolean, val students: List<SupervisedStudent>?,
+    val cancelReason: String? = null,
 )
 
 /** One child's invitation as their guardian reads it (047 US2). */
@@ -61,6 +64,7 @@ data class FamilyActivity(
     val consentRequired: Boolean, val replyBy: String?,
     /** agree, decline, or null while unanswered. */
     val answer: String?, val note: String?, val canAnswer: Boolean,
+    val cancelReason: String? = null,
 )
 
 data class ActivityChoice(val id: String, val name: String, val detail: String)
@@ -82,6 +86,8 @@ interface ActivitiesApi {
     suspend fun create(input: ActivityInput): ActivityDetail
     suspend fun update(id: String, input: ActivityInput): ActivityDetail
     suspend fun publish(id: String)
+    /** Cancels a published activity and tells everyone invited or asked (047 US6). */
+    suspend fun cancel(id: String, reason: String)
     suspend fun discard(id: String)
     suspend fun record(id: String, clientId: String, studentId: String, agrees: Boolean, note: String, guardianId: String?, channel: String)
     suspend fun printList(body: JSONObject): ByteArray
@@ -147,6 +153,10 @@ class HttpActivitiesApi(baseUrl: String, membershipId: String, token: String, la
 
     override suspend fun publish(id: String) {
         http.request("POST", "/activities/$id/publish", JSONObject())
+    }
+
+    override suspend fun cancel(id: String, reason: String) {
+        http.request("POST", "/activities/$id/cancel", JSONObject().put("reason", reason))
     }
 
     override suspend fun discard(id: String) {
@@ -231,12 +241,13 @@ private fun parseSupervision(o: JSONObject) = Supervision(
     o.optJSONArray("students")?.let {
         o.list("students").mapJson { s -> SupervisedStudent(s.optString("name"), s.optString("group"), s.optString("answer"), s.str("note")) }
     },
+    o.str("cancel_reason"),
 )
 
 private fun parseInvitation(o: JSONObject) = FamilyActivity(
     o.getString("notice_id"), o.getString("student_id"), o.optString("child_name"), o.optString("title"), o.optString("name"),
     o.optString("place"), o.optString("day"), o.optString("starts"), o.optString("ends"), o.str("description"), o.str("bring"),
-    o.optBoolean("consent_required"), o.str("reply_by"), o.str("answer"), o.str("note"), o.optBoolean("can_answer"),
+    o.optBoolean("consent_required"), o.str("reply_by"), o.str("answer"), o.str("note"), o.optBoolean("can_answer"), o.str("cancel_reason"),
 )
 
 private fun parseSummary(o: JSONObject) = ActivitySummary(
@@ -261,4 +272,5 @@ internal fun parseDetail(o: JSONObject) = ActivityDetail(
     o.optBoolean("can_record"), o.optBoolean("can_invite"), o.optBoolean("can_remind"), o.optBoolean("can_ask"),
     o.optJSONArray("groups")?.let { o.list("groups").mapJson { g -> ActivityGroup(g.getString("kind"), g.getString("conversation_id"), g.optInt("members")) } }.orEmpty(),
     o.optJSONArray("new_groups")?.let { o.list("new_groups").strings() }.orEmpty(), o.optBoolean("chat_enabled", true),
+    o.optBoolean("can_change"), o.str("cancel_reason"),
 )

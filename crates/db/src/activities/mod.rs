@@ -2,6 +2,8 @@
 //! appends an `activity_events` row and audits. Rules are `domain::activities`. After a [`Refusal`]
 //! the transaction may be aborted: the caller drops it.
 
+use std::collections::HashSet;
+
 use chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use domain::activities::{self as rules, Answer, Channel, Details, State, SupervisorKind, Timing};
 use serde_json::{Value, json};
@@ -13,9 +15,11 @@ use crate::audit::{AuditEvent, audit};
 use crate::context::Request;
 use crate::{Error, Result};
 
+mod change;
 mod invite;
 mod next;
 mod supervise;
+pub use change::{cancel, update};
 use invite::published;
 pub use invite::{FamilyAnswer, Invitation, Sent, answer_as_guardian, invitations, invite, remind};
 pub use next::{Group, GroupKind, Steps, create_group, groups, next_steps};
@@ -34,6 +38,7 @@ pub mod actions {
     pub const REMINDED: &str = "activity.reminded";
     pub const SUPERVISORS_ASKED: &str = "activity.supervisors_asked";
     pub const SUPERVISOR_REPLIED: &str = "activity.supervisor_replied";
+    pub const CANCELLED: &str = "activity.cancelled";
 }
 
 #[derive(Debug)]
@@ -41,7 +46,7 @@ pub enum Refusal {
     /// Not the direction (FR-001).
     Forbidden,
     NotFound,
-    /// Only a draft is edited, published or discarded.
+    /// Only a draft is published or discarded.
     NotDraft,
     /// Publishing needs at least one pupil.
     NoStudents,
@@ -51,6 +56,8 @@ pub enum Refusal {
     Supervisor,
     /// No answer can be recorded now (FR-012).
     Closed,
+    /// Cancelling needs a short reason (FR-023).
+    Reason,
     /// The school has group chat off.
     ChatOff,
     /// The answer must name one of the pupil's recipient guardians.
@@ -92,6 +99,7 @@ pub struct Activity {
     pub consent_required: bool,
     pub reply_by: Option<NaiveDate>,
     pub state: State,
+    pub cancel_reason: Option<String>,
     pub invited: i64,
     pub agreed: i64,
     pub declined: i64,
@@ -115,6 +123,50 @@ impl Activity {
     }
 }
 
+/// Which of these pupils take part in a published activity overlapping a session (FR-025).
+pub(crate) async fn out_on_activity(
+    tx: &impl GenericClient,
+    day: NaiveDate,
+    starts: NaiveTime,
+    ends: NaiveTime,
+    students: &[Uuid],
+) -> Result<HashSet<Uuid>> {
+    let rows = tx
+        .query_typed(
+            "SELECT s.student_id, a.consent_required, \
+                    (SELECT x.answer FROM activity_answers x \
+                      WHERE x.school_id = a.school_id AND x.activity_id = a.id AND x.student_id = s.student_id AND x.round = a.round \
+                      ORDER BY x.at DESC, x.id DESC LIMIT 1) \
+               FROM activities a \
+               JOIN activity_students s ON s.school_id = a.school_id AND s.activity_id = a.id AND s.removed_at IS NULL \
+              WHERE a.school_id = (SELECT app.current_school_id()) AND a.state = 'published' \
+                AND a.day = $1 AND a.starts < $3 AND a.ends > $2 AND s.student_id = ANY($4)",
+            &[(&day, Type::DATE), (&starts, Type::TIME), (&ends, Type::TIME), (&students, Type::UUID_ARRAY)],
+        )
+        .await?;
+    let mut out = HashSet::new();
+    for r in &rows {
+        if rules::participant(false, r.try_get(1)?, r.try_get::<_, Option<&str>>(2)?.and_then(Answer::parse)) {
+            out.insert(r.try_get(0)?);
+        }
+    }
+    Ok(out)
+}
+
+/// Puts one reply in the direction's notification centre (FR-027). The same `occurrence` adds nothing.
+pub(crate) async fn tell_direction(req: &Request<'_>, activity: Uuid, occurrence: Uuid) -> Result<()> {
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT id FROM memberships WHERE school_id = (SELECT app.current_school_id()) \
+                AND role IN ('director', 'administrator') AND id <> app.current_membership_id()",
+            &[],
+        )
+        .await?;
+    let direction = rows.iter().map(|r| r.try_get(0)).collect::<std::result::Result<Vec<Uuid>, _>>()?;
+    crate::notification_center::project(&req.tx, &direction, crate::notification_center::Kind::ActivityReply, occurrence, &[activity]).await
+}
+
 /// The answer that stands: the newest of the current round.
 const NEWEST: &str = "ORDER BY x.activity_id, x.student_id, x.at DESC, x.id DESC";
 
@@ -129,7 +181,7 @@ async fn read(tx: &impl GenericClient, id: Option<Uuid>) -> Result<Vec<Activity>
                  SELECT a.id, a.name, a.place, a.day, a.starts, a.ends, a.description, a.bring, a.consent_required, \
                         a.reply_by, a.state, count(s.student_id), count(*) FILTER (WHERE l.answer = 'agree'), \
                         count(*) FILTER (WHERE l.answer = 'decline'), \
-                        (SELECT count(*) FROM activity_supervisors v WHERE v.activity_id = a.id AND v.removed_at IS NULL) \
+                        (SELECT count(*) FROM activity_supervisors v WHERE v.activity_id = a.id AND v.removed_at IS NULL), a.cancel_reason \
                    FROM activities a \
                    LEFT JOIN activity_students s ON s.activity_id = a.id AND s.removed_at IS NULL \
                    LEFT JOIN latest l ON l.activity_id = a.id AND l.student_id = s.student_id \
@@ -159,6 +211,7 @@ async fn read(tx: &impl GenericClient, id: Option<Uuid>) -> Result<Vec<Activity>
                 agreed: r.try_get(12)?,
                 declined: r.try_get(13)?,
                 supervisors: r.try_get(14)?,
+                cancel_reason: r.try_get(15)?,
             })
         })
         .collect()
@@ -313,35 +366,6 @@ pub async fn create(req: &Request<'_>, id: Uuid, d: &Details, people: &People) -
     }
     let (pupils, supervisors) = set_people(req, id, people).await?;
     record(req, id, "created", actions::CREATED, json!({ "students": pupils, "supervisors": supervisors })).await?;
-    Ok(())
-}
-
-/// Replaces a draft. Changing a published activity is a later step (US6).
-pub async fn update_draft(req: &Request<'_>, id: Uuid, d: &Details, people: &People) -> Outcome<()> {
-    direction(req)?;
-    if locked(req, id).await? != State::Draft {
-        return Err(Refusal::NotDraft);
-    }
-    req.tx
-        .query_typed(
-            "UPDATE activities SET name = $2, place = $3, day = $4, starts = $5, ends = $6, description = $7, \
-                    bring = $8, consent_required = $9, reply_by = $10 WHERE id = $1",
-            &[
-                (&id, Type::UUID),
-                (&d.name, Type::TEXT),
-                (&d.place, Type::TEXT),
-                (&d.day, Type::DATE),
-                (&d.starts, Type::TIME),
-                (&d.ends, Type::TIME),
-                (&d.description, Type::TEXT),
-                (&d.bring, Type::TEXT),
-                (&d.consent_required, Type::BOOL),
-                (&d.reply_by, Type::DATE),
-            ],
-        )
-        .await?;
-    let (pupils, supervisors) = set_people(req, id, people).await?;
-    record(req, id, "updated", actions::UPDATED, json!({ "students": pupils, "supervisors": supervisors })).await?;
     Ok(())
 }
 

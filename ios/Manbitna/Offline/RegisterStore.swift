@@ -115,9 +115,11 @@ struct RosterPupil: Codable, Equatable, Hashable, Sendable {
     var mark: RegisterMark?
     /// `teacher`, `check_in_phone` or `check_in_print` (feature 020).
     var source: String?
+    /// Takes part in a school activity overlapping the session (047 FR-025). Optional: older copies have none.
+    var activity: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case studentId = "student_id", name, mark, source
+        case studentId = "student_id", name, mark, source, activity
     }
 }
 

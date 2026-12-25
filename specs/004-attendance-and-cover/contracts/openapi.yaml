@@ -1887,6 +1887,9 @@ components:
         marked_at:
           type: [string, 'null']
           format: date-time
+        activity:
+          type: boolean
+          description: Takes part in a school activity overlapping the session (047 FR-025). It is not a mark.
         source:
           type: [string, 'null']
           description: >-

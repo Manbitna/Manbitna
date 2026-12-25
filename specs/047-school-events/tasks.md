@@ -106,22 +106,22 @@ The `supervising` list view waits for the milestone that asks supervisors.
 **Goal**: edit a published activity, add people later, cancel with a reason.
 **Independent test**: change the date (asked again), then cancel.
 
-- [ ] T052 [US6] Tests in `tests/access/tests/activities.rs`: new day or time opens a new `round`, keeps old answers and closes old items; cancel needs a reason, closes items and leaves the activity read-only
-- [ ] T053 [US6] The item close function (FR-031, left from T024), reschedule (close each item, new round, invite again), add and remove pupils (close the removed pupil's item) and supervisors, cancel (close all items) in `crates/db/src/activities/mod.rs`; consumer of `activity.notify` in `crates/worker/src/events.rs` and `crates/app/src/activities_notify.rs` with pushes `activity_changed`, `activity_cancelled` and demo mailbox assertion
-- [ ] T054 [US6] Edit and cancel on web and API: `crates/app/src/web/activities/mod.rs`, `crates/app/src/api/activities.rs`
+- [x] T052 [US6] Tests in `tests/access/tests/activities.rs`: new day or time opens a new `round`, keeps old answers and closes old items; cancel needs a reason, closes items and leaves the activity read-only
+- [x] T053 [US6] The item close function (FR-031, left from T024), reschedule (close each item, new round, invite again), add and remove pupils (close the removed pupil's item) and supervisors, cancel (close all items) in `crates/db/src/activities/mod.rs`; consumer of `activity.notify` in `crates/worker/src/events.rs` and `crates/app/src/activities_notify.rs` with pushes `activity_changed`, `activity_cancelled` and demo mailbox assertion Built without the `activity.notify` consumer: change and cancel notices use the existing alert path, so the `activity.notify` value of migration 0098 is unused.
+- [x] T054 [US6] Edit and cancel on web and API: `crates/app/src/web/activities/mod.rs`, `crates/app/src/api/activities.rs`
 - [ ] T055 [P] [US6] Android edit and cancel in `android/app/src/main/java/com/manbitna/app/activities/`
-- [ ] T056 [P] [US6] iPhone edit and cancel in `ios/Manbitna/Pages/Activities/`
-- [ ] T057 [P] [US6] Director MCP tools for cancel and add or remove people in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
+- [x] T056 [P] [US6] iPhone edit and cancel in `ios/Manbitna/Pages/Activities/`
+- [x] T057 [P] [US6] Director MCP tools for cancel and add or remove people in `crates/app/src/mcp/catalog.rs` with tests in `crates/app/tests/mcp.rs`
 
 ## Phase 9: Cross-cutting
 
-- [ ] T058 Register mark (FR-025): optional `activity` on roster rows in `crates/db/src/registers.rs` with a test in `tests/access/tests/activities.rs`; show «في نشاط» in `crates/app/templates/attendance/teacher/register.html` and `attendance/office/register_office.html`; add it to the register API
+- [x] T058 Register mark (FR-025): optional `activity` on roster rows in `crates/db/src/registers.rs` with a test in `tests/access/tests/activities.rs`; show «في نشاط» in `crates/app/templates/attendance/teacher/register.html` and `attendance/office/register_office.html`; add it to the register API
 - [ ] T059 [P] «في نشاط» on the Android register in `android/app/src/main/java/com/manbitna/app/attendance/`
-- [ ] T060 [P] «في نشاط» on the iPhone register screens under `ios/Manbitna/Pages/`
-- [ ] T061 Direction feed `activity_reply` (per supervisor reply; one per activity per day for answers): new migration `migrations/00NN_activity_feed.sql` for the constraint, `crates/db/src/notification_center.rs` and its clients' link handling
-- [ ] T062 Add pages to `tools/tokens/src/parity.rs` and `specs/017-ios-app/contracts/parity.md`; run `cargo run -p tokens -- parity`
+- [x] T060 [P] «في نشاط» on the iPhone register screens under `ios/Manbitna/Pages/`
+- [x] T061 Direction feed `activity_reply` (per supervisor reply; one per activity per day for answers): new migration `migrations/00NN_activity_feed.sql` for the constraint, `crates/db/src/notification_center.rs` and its clients' link handling
+- [x] T062 Add pages to `tools/tokens/src/parity.rs` and `specs/017-ios-app/contracts/parity.md`; run `cargo run -p tokens -- parity`
 - [ ] T063 Run [quickstart.md](quickstart.md) on web, Android and iPhone; check the CI script and CSS size budgets; record results and gates G1 to G5 in `specs/047-school-events/checklists/validation.md`
-- [ ] T064 Update the 047 row in `specs/README.md`
+- [x] T064 Update the 047 row in `specs/README.md`
 
 ## Dependencies
 

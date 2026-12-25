@@ -60,6 +60,9 @@ fn chip(tr: Translator, i: &Invitation) -> (&'static str, String) {
 
 /// What the family can still do about the answer.
 fn until(tr: Translator, fmt: &SchoolFormat, i: &Invitation) -> String {
+    if let Some(reason) = &i.cancel_reason {
+        return tr.t_args("activities-cancelled-banner", &Args::new().str("reason", reason.clone()));
+    }
     match i.reply_by {
         _ if !i.consent_required => String::new(),
         _ if !i.can_answer => tr.t("activities-family-closed"),

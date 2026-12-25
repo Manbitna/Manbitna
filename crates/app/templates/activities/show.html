@@ -3,12 +3,13 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
-{% import "components/choices.html" as choices %}
+{% import "components/inputs.html" as inputs %}
 {% import "components/data-view.html" as dv %}
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), subtitle, false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = cancelled %}{{ fb::banner("warning", text) }}{% endif %}
 {% if draft %}
 {{ fb::banner("info", tr.t("activities-draft-banner")) }}
 <div class="cluster">
@@ -18,11 +19,13 @@
 {{ fb::dialog("discard-activity", tr.t("activities-discard"), tr.t("activities-discard-effect"), tr.t("activities-discard"), tr.t("action-cancel"), action ~ "/discard", false, "", "", true) }}
 {% endif %}
 {{ content::stat_row(stats) }}
-{% if can_invite || can_remind %}
+{% if can_invite %}
 <div class="cluster">
-  {% if can_invite %}<form method="post" action="{{ action }}/invite"><button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-invite") }}</button></form>{% endif %}
-  {% if can_remind %}<form method="post" action="{{ action }}/remind"><button class="btn" data-variant="secondary" type="submit">{{ tr.t("activities-remind") }}</button></form>{% endif %}
+  <form method="post" action="{{ action }}/invite"><button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-invite") }}</button></form>
 </div>
+{% endif %}
+{% if can_remind %}
+{{ fb::dialog("remind-activity", tr.t("activities-remind"), remind_effect, tr.t("activities-remind"), tr.t("action-cancel"), action ~ "/remind") }}
 {% endif %}
 {{ nav::tabs(title, tabs) }}
 {% if let Some(v) = students %}
@@ -65,15 +68,13 @@
 {% else %}
 {{ content::details(facts) }}
 {% endif %}
-{% call fb::sheet("print-activity", tr.t("activities-print"), tr.t("action-close")) %}
-  <form method="post" action="{{ action }}/print" target="_blank" class="stack">
-    <fieldset class="radios" role="radiogroup">
-      <legend class="field-label">{{ tr.t("activities-print-who") }}</legend>
-      <label class="radio"><input class="radio-input" type="radio" name="scope" value="participants" checked><span class="radio-text"><span class="radio-label">{{ tr.t("activities-print-participants") }}</span></span></label>
-      <label class="radio"><input class="radio-input" type="radio" name="scope" value="invited"><span class="radio-text"><span class="radio-label">{{ tr.t("activities-print-invited") }}</span></span></label>
-    </fieldset>
-    {% if can_phones %}{% call choices::checkbox("phones", tr.t("activities-print-phones")) %}{% endcall %}{% endif %}
-    <div class="sheet-actions"><button class="btn" data-variant="primary" type="submit">{{ tr.t("activities-print") }}</button></div>
+{% if open %}
+{% call fb::sheet("cancel-activity", tr.t("activities-cancel"), tr.t("action-close")) %}
+  <form method="post" action="{{ action }}/cancel" class="stack">
+    <p>{{ tr.t("activities-cancel-effect") }}</p>
+    {% call inputs::textarea("reason", tr.t("activities-cancel-reason"), 280, "", "", "", true) %}{% endcall %}
+    <div class="sheet-actions"><button class="btn" data-variant="danger" type="submit">{{ tr.t("activities-cancel") }}</button></div>
   </form>
 {% endcall %}
+{% endif %}
 {% endblock %}

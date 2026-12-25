@@ -176,6 +176,7 @@ internal fun SupervisionPage(api: ActivitiesApi, id: String, monthNames: String?
                     ),
                 )
             }
+            s.cancelReason?.let { item { MbBanner(MbBannerKind.Warning, stringResource(R.string.activities_cancelled_banner, it)) } }
             item { dutyChip(s).let { (kind, label) -> MbStatusChip(kind, label) } }
             if (s.canReply) item { ReplyButtons(api, s) { saved = true; version++ } }
             val pupils = s.students

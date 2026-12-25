@@ -4300,6 +4300,7 @@
     <string name="notification_center_cover">تحديث التغطية</string>
     <string name="notification_center_behaviour">ملاحظة سلوك واردة</string>
     <string name="notification_center_suggestion">اقتراح بانتظار المراجعة</string>
+    <string name="notification_center_activity">ردود على نشاط</string>
     <string name="notification_center_extra_session">تحديث حصة إضافية</string>
     <string name="spotlight_title">البحث والإجراءات</string>
     <string name="spotlight_open">بحث وإجراءات</string>
@@ -4793,6 +4794,8 @@
     <string name="activities_invitation_reply_before">يرجى الردّ قبل %1$s.</string>
     <string name="activities_invite">دعوة أولياء الأمور</string>
     <string name="activities_remind">تذكير من لم يردّ</string>
+    <string name="activities_remind_effect">يُرسل تذكير إلى أولياء من لم يردّ. عدد الطلاب: %1$d.</string>
+    <string name="activities_print_with_phones">طباعة مع أرقام الأولياء</string>
     <string name="activities_remind_one">تذكير وليّ الأمر</string>
     <string name="activities_notice_invited">أُرسلت الدعوة. عدد الطلاب: %1$d.</string>
     <string name="activities_notice_reminded">أُرسل التذكير. عدد الطلاب: %1$d.</string>
@@ -4825,5 +4828,16 @@
     <string name="activities_duty_declined">اعتذرت عن الإشراف</string>
     <string name="activities_duty_waiting">بانتظار ردّك</string>
     <string name="activities_duty_replied">حُفظ ردّك.</string>
+    <string name="activities_register_mark">في نشاط</string>
     <string name="activities_duty_after">تظهر قائمة الطلاب بعد تأكيد إشرافك.</string>
+    <string name="activities_cancel">إلغاء النشاط</string>
+    <string name="activities_cancel_effect">يُبلَّغ كل من دُعي أو طُلب منه الإشراف، ولا يمكن التراجع.</string>
+    <string name="activities_cancel_reason">سبب الإلغاء</string>
+    <string name="activities_cancelled_banner">أُلغي النشاط: %1$s</string>
+    <string name="activities_error_reason">اكتب سبب الإلغاء (280 حرفا على الأكثر).</string>
+    <string name="activities_save_changes">حفظ التغييرات</string>
+    <string name="activities_edit_published_help">تغيير اليوم أو التوقيت يطلب من الأسر والمشرفين الردّ من جديد.</string>
+    <string name="activities_notice_changed">حُفظت التغييرات.</string>
+    <string name="activities_notice_reasked">حُفظت التغييرات وأُعيدت الدعوة. عدد الطلاب: %1$d.</string>
+    <string name="activities_notice_cancelled">أُلغي النشاط.</string>
 </resources>

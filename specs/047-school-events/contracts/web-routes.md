@@ -15,8 +15,8 @@ Office (`{role}` = director, administrator), under `/{role}/office/activities`:
 | POST `/{id}/supervisors/{supervisor}/reply` | Record a supervisor's reply |
 | POST `/{id}/discard` | Discard a draft |
 | POST `/{id}/remind` | All unanswered, or `student=` |
-| GET/POST `/{id}/cancel` | Cancel with reason |
-| POST `/{id}/print` | PDF (045): `scope=participants\|invited`, `phones=1` |
+| POST `/{id}/cancel` | Cancel with reason (a sheet on the activity page) |
+| POST `/{id}/print` | PDF (045) from the list's own print: the view, search and selection choose who; `?phones=1` from the selection bar |
 
 Supervisors, under `/{role}/activities/supervising/{id}` (teacher, staff roles, guardian): invitation, reply,
 student list. Guardians answer on the child item's page reached from Home and the child's page.

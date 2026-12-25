@@ -464,6 +464,12 @@ async fn office_rows(
                 (false, _) if e.marked_at.is_some() => tr.t("register-origin-manual"),
                 _ => String::new(),
             };
+            // 047 FR-025: said on the row's second line; the mark stays the office's to give.
+            let origin = match (e.activity, origin.is_empty()) {
+                (true, true) => tr.t("activities-register-mark"),
+                (true, false) => format!("{} \u{b7} {origin}", tr.t("activities-register-mark")),
+                (false, _) => origin,
+            };
             OfficePupilRow {
                 student_id: e.student_id.to_string(),
                 name: e.name.clone(),

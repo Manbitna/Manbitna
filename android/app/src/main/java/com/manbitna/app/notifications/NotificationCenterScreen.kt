@@ -34,6 +34,7 @@ internal fun centerRoute(target: Target): SchoolRoute? = when (target.screen.val
     "behaviour_note" -> target.recordId?.let { SchoolRoute(SchoolPage.BehaviourNotes, it) }
     "suggestion_review" -> SchoolRoute(SchoolPage.Suggestions)
     "extra_session" -> target.recordId?.let { SchoolRoute(SchoolPage.ExtraSessions, it) }
+    "activity" -> target.recordId?.let { SchoolRoute(SchoolPage.Activities, it) }
     else -> null
 }
 

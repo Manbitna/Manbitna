@@ -988,8 +988,11 @@ async fn an_activity_invitation_and_reminder_push_the_neutral_line_into_the_copy
     db::activities::publish(&req, id).await.unwrap();
     let mut intents = db::activities::invite(&req, id, "دعوة: زيارة سرية", new_id()).await.unwrap().intents;
     intents.extend(db::activities::remind(&req, id, None).await.unwrap().intents);
+    let later = domain::activities::Details { starts: chrono::NaiveTime::from_hms_opt(10, 0, 0).unwrap(), ..details.clone() };
+    intents.extend(db::activities::update(&req, id, &later, &people, new_id(), |_| "دعوة: زيارة سرية".into()).await.unwrap().intents);
+    intents.extend(db::activities::cancel(&req, id, "سبب سري").await.unwrap().intents);
     req.commit().await.unwrap();
-    assert!(intents.len() >= 2, "{intents:?}");
+    assert!(intents.len() >= 4, "{intents:?}");
 
     let db = Db::new(TestSource(site.db.clone()));
     let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
@@ -1002,14 +1005,15 @@ async fn an_activity_invitation_and_reminder_push_the_neutral_line_into_the_copy
     let bodies: Vec<String> = site.db.owner.query(
         "SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push' ORDER BY created_at, id", &[&school],
     ).await.unwrap().iter().map(|r| r.get(0)).collect();
-    assert_eq!(bodies.len(), 2, "{bodies:?}");
+    // Invitation, reminder, the new time and the cancellation.
+    assert_eq!(bodies.len(), 4, "{bodies:?}");
     let neutral: Vec<String> = ["ar", "fr", "en"].iter().map(|l| push_line(l, "push-neutral")).collect();
     let child_name: String = site.db.owner.query_one(
         "SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", &[&child],
     ).await.unwrap().get(0);
     for body in &bodies {
         assert!(neutral.iter().any(|l| body.starts_with(l.as_str())), "{body}");
-        for word in ["زيارة سرية", "متحف خاص", child_name.as_str()] {
+        for word in ["زيارة سرية", "متحف خاص", "سبب سري", child_name.as_str()] {
             assert!(!body.contains(word), "{word} in {body}");
         }
     }
@@ -1048,9 +1052,10 @@ async fn a_supervisor_request_pushes_the_neutral_line_into_the_copys_mailbox() {
     let people = db::activities::People { student_ids: vec![child], supervisor_ids: vec![person], ..Default::default() };
     db::activities::create(&req, id, &details, &people).await.unwrap();
     db::activities::publish(&req, id).await.unwrap();
-    let intents = db::activities::ask(&req, id).await.unwrap().intents;
+    let mut intents = db::activities::ask(&req, id).await.unwrap().intents;
+    intents.extend(db::activities::cancel(&req, id, "سبب سري").await.unwrap().intents);
     req.commit().await.unwrap();
-    assert_eq!(intents.len(), 1);
+    assert_eq!(intents.len(), 2, "the request and the cancellation");
 
     let db = Db::new(TestSource(site.db.clone()));
     let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
@@ -1063,10 +1068,14 @@ async fn a_supervisor_request_pushes_the_neutral_line_into_the_copys_mailbox() {
     let bodies: Vec<String> = site.db.owner.query(
         "SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push' ORDER BY created_at, id", &[&school],
     ).await.unwrap().iter().map(|r| r.get(0)).collect();
-    assert_eq!(bodies.len(), 1, "{bodies:?}");
+    assert_eq!(bodies.len(), 2, "{bodies:?}");
     let neutral: Vec<String> = ["ar", "fr", "en"].iter().map(|l| push_line(l, "notification-school-alert")).collect();
-    assert!(neutral.iter().any(|l| bodies[0].starts_with(l.as_str())), "{}", bodies[0]);
-    assert!(!bodies[0].contains("زيارة سرية") && !bodies[0].contains("متحف خاص"), "{}", bodies[0]);
+    for body in &bodies {
+        assert!(neutral.iter().any(|l| body.starts_with(l.as_str())), "{body}");
+        for word in ["زيارة سرية", "متحف خاص", "سبب سري"] {
+            assert!(!body.contains(word), "{word} in {body}");
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

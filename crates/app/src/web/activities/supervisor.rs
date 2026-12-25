@@ -111,6 +111,7 @@ struct SupervisorPage {
     back_href: String,
     action: String,
     facts: Vec<Detail>,
+    cancelled: Option<String>,
     chip_kind: &'static str,
     chip_label: String,
     can_reply: bool,
@@ -134,6 +135,7 @@ async fn page(auth: Auth, State(config): State<Config>, Extension(db): Extension
     } else {
         Vec::new()
     };
+    let cancelled = duty.cancel_reason.clone().map(|reason| tr.t_args("activities-cancelled-banner", &Args::new().str("reason", reason)));
     let fact = |key: &str, value: String| Detail { label: tr.t(key), value, ltr: false };
     let mut facts = vec![
         fact("activities-day", fmt.date(duty.day)),
@@ -169,6 +171,7 @@ async fn page(auth: Auth, State(config): State<Config>, Extension(db): Extension
         subtitle: when(&fmt, &duty),
         actions: Vec::new(),
         facts,
+        cancelled,
         chip_kind,
         chip_label,
         can_reply: duty.can_reply,

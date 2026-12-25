@@ -13,6 +13,7 @@
 <form method="post" action="{{ action }}" class="stack form-body" data-testid="activity-form" novalidate>
   <input type="hidden" name="client_id" value="{{ form.client_id }}">
   {% if !errors.is_empty() %}{{ fb::banner("error", tr.t("activities-error-check")) }}{% endif %}
+  {% if published %}{{ fb::banner("info", tr.t("activities-edit-published-help")) }}{% endif %}
 
   {% call inputs::section(tr.t("activities-section-details"), 2) %}
     {% call inputs::field("name", tr.t("activities-name"), "text", form.name, "", errors.get("name").cloned().unwrap_or_default(), true) %}{% endcall %}
@@ -52,8 +53,12 @@
   {% endcall %}
 
   <div class="sheet-actions cluster">
+    {% if published %}
+    <button class="btn" data-variant="primary" type="submit" name="intent" value="save">{{ tr.t("activities-save-changes") }}</button>
+    {% else %}
     <button class="btn" data-variant="secondary" type="submit" name="intent" value="save">{{ tr.t("activities-save-draft") }}</button>
     <button class="btn" data-variant="primary" type="submit" name="intent" value="publish">{{ tr.t("activities-publish") }}</button>
+    {% endif %}
   </div>
 </form>
 {% endblock %}

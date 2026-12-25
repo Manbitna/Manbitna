@@ -95,7 +95,7 @@ paths:
     put:
       operationId: updateActivity
       tags: [activities]
-      summary: Change a draft
+      summary: Change a draft or a published activity; a new day or time asks everyone again
       requestBody:
         required: true
         content:
@@ -121,6 +121,28 @@ paths:
       operationId: publishActivity
       tags: [activities]
       summary: Publish a draft; nothing is sent
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Activity'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/activities/{activityId}/cancel:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Id'}]
+    post:
+      operationId: cancelActivity
+      tags: [activities]
+      summary: Cancel a published activity with a reason; everyone invited or asked is told
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, maxLength: 280}
       responses:
         '200':
           description: ok
@@ -414,6 +436,8 @@ components:
         can_invite: {type: boolean}
         can_remind: {type: boolean}
         can_ask: {type: boolean}
+        can_change: {type: boolean, description: published and not over; it can be edited or cancelled}
+        cancel_reason: {type: string}
         sent: {type: integer, description: pupils reached by this invitation or reminder}
         chat_enabled: {type: boolean}
         groups: {type: array, items: {$ref: '#/components/schemas/ActivityGroup'}}
@@ -510,6 +534,7 @@ components:
       type: object
       required: [activity_id, name, place, day, starts, ends, state, consent_required, reply, can_reply]
       properties:
+        cancel_reason: {type: string}
         activity_id: {type: string, format: uuid}
         name: {type: string}
         place: {type: string}
@@ -597,6 +622,7 @@ components:
       type: object
       required: [notice_id, student_id, child_name, activity_id, title, name, place, day, starts, ends, consent_required, state, can_answer]
       properties:
+        cancel_reason: {type: string}
         notice_id: {type: string, format: uuid}
         student_id: {type: string, format: uuid}
         child_name: {type: string}

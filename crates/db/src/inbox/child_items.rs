@@ -126,6 +126,19 @@ pub async fn close_child_item(req: &Request<'_>, notice: Uuid) -> Result<(), Ref
     rows.first().map(|_| ()).ok_or(Refusal::Missing)
 }
 
+/// Closes every one of these items that is still open (047 FR-031). School administration only.
+pub async fn close_child_items(req: &Request<'_>, notices: &[Uuid]) -> Result<(), Refusal> {
+    req.tx
+        .query_typed(
+            "UPDATE inbox_child_items ci SET closed_at = now(), closed_by = app.current_membership_id()
+             WHERE ci.school_id = app.current_school_id() AND ci.notice_id = ANY($1) AND ci.closed_at IS NULL
+               AND app.current_actor_role() IN ('director', 'administrator')",
+            &[(&notices, Type::UUID_ARRAY)],
+        )
+        .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

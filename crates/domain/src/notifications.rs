@@ -174,10 +174,13 @@ pub enum Event {
     ActivityInvitation,
     ActivityReminder,
     SupervisorRequested,
+    /// 047: a new day or time. Guardians and supervisors are told.
+    ActivityChanged,
+    ActivityCancelled,
 }
 
 impl Event {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 24] = [
         Self::UrgentRequestSent,
         Self::UrgentRequestReminded,
         Self::UrgentRequestEscalated,
@@ -200,6 +203,8 @@ impl Event {
         Self::ActivityInvitation,
         Self::ActivityReminder,
         Self::SupervisorRequested,
+        Self::ActivityChanged,
+        Self::ActivityCancelled,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -226,6 +231,8 @@ impl Event {
             Self::ActivityInvitation => "activity_invitation",
             Self::ActivityReminder => "activity_reminder",
             Self::SupervisorRequested => "supervisor_requested",
+            Self::ActivityChanged => "activity_changed",
+            Self::ActivityCancelled => "activity_cancelled",
         }
     }
 
@@ -248,6 +255,8 @@ impl Event {
             | Self::ActivityInvitation
             | Self::ActivityReminder
             | Self::SupervisorRequested => Category::SchoolNotices,
+            // 047 research R6: a family may otherwise turn up on the wrong day.
+            Self::ActivityChanged | Self::ActivityCancelled => Category::EssentialNotices,
             Self::NoteToGuardians | Self::NoteToDirection | Self::NoteAnsweredToAuthor | Self::AuthorAnswerToFamily => Category::TeacherNotes,
             Self::ExtraSessionByTeacher | Self::ExtraSessionForTeacher => Category::ExtraSessions,
             // 038 FR-028: mandatory, pupils may be waiting or a teacher may travel for nothing.
@@ -264,7 +273,10 @@ impl Event {
             | Self::RequestReminded
             | Self::NoteToGuardians
             | Self::ActivityInvitation
-            | Self::ActivityReminder => Recipients::SavedGuardiansStillLinked,
+            | Self::ActivityReminder
+            // Their supervisors are told too, through the feature alert.
+            | Self::ActivityChanged
+            | Self::ActivityCancelled => Recipients::SavedGuardiansStillLinked,
             Self::UrgentRequestEscalated => Recipients::UrgentFollowUpOwner,
             Self::NoteToDirection => Recipients::DirectionInRole,
             Self::NoteAnsweredToAuthor => Recipients::AuthorWhileReaching,
@@ -403,6 +415,8 @@ mod tests {
             (ActivityInvitation, Category::SchoolNotices, "push-neutral"),
             (ActivityReminder, Category::SchoolNotices, "push-neutral"),
             (SupervisorRequested, Category::SchoolNotices, "push-neutral"),
+            (ActivityChanged, Category::EssentialNotices, "push-neutral"),
+            (ActivityCancelled, Category::EssentialNotices, "push-neutral"),
         ] {
             assert_eq!(event.category(), category, "{event:?}");
             assert_eq!(event.prompt_key(), prompt, "{event:?}");

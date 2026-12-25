@@ -11,6 +11,7 @@ pub const MAX_PLACE: usize = 120;
 pub const MAX_DESCRIPTION: usize = 2000;
 pub const MAX_BRING: usize = 280;
 pub const MAX_NOTE: usize = 280;
+pub const MAX_REASON: usize = 280;
 /// The 005 child-specific item of an invitation (research R1).
 pub const ITEM_TYPE: &str = "activity_invitation";
 
@@ -204,6 +205,15 @@ pub fn note(raw: &str) -> Result<Option<String>, &'static str> {
         return Err("activities-error-note");
     }
     Ok((!value.is_empty()).then(|| value.to_string()))
+}
+
+/// Why an activity is cancelled: required (FR-023).
+pub fn cancel_reason(raw: &str) -> Result<String, &'static str> {
+    let value = raw.trim();
+    if value.is_empty() || value.chars().count() > MAX_REASON {
+        return Err("activities-error-reason");
+    }
+    Ok(value.to_string())
 }
 
 #[cfg(test)]

@@ -15,6 +15,7 @@ pub fn title(kind: Kind) -> &'static str {
         Kind::BehaviourNote => "notification-center-behaviour",
         Kind::Suggestion => "notification-center-suggestion",
         Kind::ExtraSession => "notification-center-extra-session",
+        Kind::ActivityReply => "notification-center-activity",
     }
 }
 
@@ -45,6 +46,7 @@ pub fn destination(entry: &Entry) -> (&'static str, Option<Uuid>) {
         Kind::BehaviourNote => ("behaviour_note", Some(entry.target_id)),
         Kind::Suggestion => ("suggestion_review", None),
         Kind::ExtraSession => ("extra_session", Some(entry.target_id)),
+        Kind::ActivityReply => ("activity", Some(entry.target_id)),
     }
 }
 
@@ -54,6 +56,7 @@ pub fn web_destination(actor: &Actor, entry: &Entry) -> String {
         ("presence_request" | "behaviour_note" | "extra_session", Some(id)) => {
             return crate::web::inbox::staff_alert_path(actor, screen, id);
         }
+        ("activity", Some(id)) => format!("office/activities/{id}"),
         ("cover_assignment", Some(id)) => format!("cover/sessions/{id}/history"),
         ("cover_desk", _) => "cover".to_string(),
         _ => "suggestions".to_string(),

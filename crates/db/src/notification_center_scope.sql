@@ -54,11 +54,12 @@ WITH recipient_entries AS MATERIALIZED (
     ) note_due ON true
     LEFT JOIN suggestions s ON e.event_kind = 'suggestion_submitted' AND s.school_id = e.school_id AND s.id = e.target_id
       AND app.current_actor_role() = 'director'
+    LEFT JOIN activities ac ON e.event_kind = 'activity_reply' AND ac.school_id = e.school_id AND ac.id = e.target_id
     LEFT JOIN teacher_absences a ON e.event_kind = 'cover_work' AND a.school_id = e.school_id AND a.id = e.target_id
     LEFT JOIN cover_decisions d ON e.event_kind = 'cover_work' AND d.school_id = e.school_id AND d.id = e.target_id
     LEFT JOIN extra_sessions x ON e.event_kind = 'extra_session' AND x.school_id = e.school_id AND x.session_id = e.target_id
     WHERE p.id IS NOT NULL OR n.id IS NOT NULL OR s.id IS NOT NULL OR a.id IS NOT NULL
-       OR d.id IS NOT NULL OR x.session_id IS NOT NULL
+       OR d.id IS NOT NULL OR x.session_id IS NOT NULL OR ac.id IS NOT NULL
 ), visible AS (
     SELECT id, school_id, recipient_membership_id, event_kind, target_id, cover_session_id,
            occurred_at, unread, coalesce(pending, false) AS pending

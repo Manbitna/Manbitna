@@ -163,6 +163,8 @@ data class RosterEntryDto(
     val markedAt: String? = null,
     /** `teacher`, `check_in_phone` or `check_in_print` (feature 020); null without a mark. */
     val source: String? = null,
+    /** Takes part in a school activity overlapping the session (047 FR-025); it marks nothing. */
+    val activity: Boolean = false,
 )
 
 data class RegisterSummaryDto(

@@ -138,9 +138,12 @@ struct ActivityFormView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
+    private var published: Bool { existing?.state == "published" }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                if published { MbBanner(kind: .info, text: l10n.t("activities-edit-published-help")) }
                 MbTextField(label: l10n.t("activities-name"), text: $name, error: errors["name"], required: true)
                 MbTextField(label: l10n.t("activities-place"), text: $place, error: errors["place"], required: true)
                 MbDatePicker(label: l10n.t("activities-day"), value: day, error: errors["day"], onChange: { day = $0 })
@@ -157,9 +160,13 @@ struct ActivityFormView: View {
                 }
                 if !errors.isEmpty { MbBanner(kind: .error, text: l10n.t("activities-error-check")) }
                 if let failure { MbBanner(kind: .error, text: failure) }
-                MbButton(l10n.t("activities-publish"), size: .wide, loading: saving) { Task { await send(publish: true) } }
-                    .accessibilityIdentifier("activities.publish")
-                MbButton(l10n.t("activities-save-draft"), variant: .secondary, size: .wide, enabled: !saving) { Task { await send(publish: false) } }
+                if published {
+                    MbButton(l10n.t("activities-save-changes"), size: .wide, loading: saving) { Task { await send(publish: false) } }
+                } else {
+                    MbButton(l10n.t("activities-publish"), size: .wide, loading: saving) { Task { await send(publish: true) } }
+                        .accessibilityIdentifier("activities.publish")
+                    MbButton(l10n.t("activities-save-draft"), variant: .secondary, size: .wide, enabled: !saving) { Task { await send(publish: false) } }
+                }
             }
             .padding(Tokens.Space.s4)
         }
@@ -252,6 +259,7 @@ struct ActivityPageView: View {
     @State private var publishedByForm = false
     @State private var proposing = false
     @State private var discarding = false
+    @State private var cancelling = false
     @State private var printSheet = false
     @State private var recording: ActWire.ActivityStudent?
     @State private var printing = DirectoryPrintModel()
@@ -277,6 +285,7 @@ struct ActivityPageView: View {
             if let loaded {
                 ActivityFormView(service: service, existing: loaded) { _, published in
                     (publishedByForm, editing) = (published, false)
+                    if loaded.state == "published" { sent = l10n.t("activities-notice-changed") }
                     Task { await load() }
                 }
                     .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
@@ -287,6 +296,13 @@ struct ActivityPageView: View {
             NextStepsView(service: service, activityId: activityId) { proposing = false }
                 .environment(\.mbTheme, theme).environment(\.l10n, l10n).environment(\.schoolDigits, digits)
                 .mbSheetRoot()
+        }
+        .sheet(isPresented: $cancelling) {
+            CancelActivityView(service: service, activityId: activityId) {
+                (cancelling, sent) = (false, l10n.t("activities-notice-cancelled"))
+                Task { await load() }
+            }
+            .environment(\.mbTheme, theme).environment(\.l10n, l10n).mbSheetRoot()
         }
         .sheet(isPresented: $printSheet) { printOptions.environment(\.mbTheme, theme).environment(\.l10n, l10n).mbSheetRoot() }
         .sheet(isPresented: Binding(get: { recording != nil }, set: { if !$0 { recording = nil } })) {
@@ -318,9 +334,11 @@ struct ActivityPageView: View {
     @ViewBuilder private func page(_ a: ActWire.Activity) -> some View {
         let chip = stateChip(a.state, unanswered: a.unanswered, l10n)
         Text(verbatim: a.name).mbText(theme.type.title).foregroundStyle(theme.colors.fg)
-        Text(verbatim: "\(dayText(a.day)) · \(isolate(digits.format("\(a.starts)–\(a.ends)"))) · \(a.place)")
+        let time = isolate(digits.format("\(a.starts)–\(a.ends)"))
+        Text(verbatim: "\(dayText(a.day)) · \(time) · \(a.place)")
             .mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
         MbStatusChip(kind: chip.kind, label: chip.label)
+        if let reason = a.cancelReason { MbBanner(kind: .warning, text: l10n.t("activities-cancelled-banner", reason)) }
         if let sent { MbBanner(kind: .success, text: sent) }
         if a.canInvite == true {
             MbButton(l10n.t("activities-invite"), size: .wide) {
@@ -340,7 +358,6 @@ struct ActivityPageView: View {
                 }
             }
         }
-        MbButton(l10n.t("activities-print"), variant: .secondary, icon: "printer", size: .wide, loading: printing.busy) { printSheet = true }
         if a.state == "draft" {
             MbBanner(kind: .info, text: l10n.t("activities-draft-banner"))
             MbButton(l10n.t("activities-publish"), size: .wide) {
@@ -353,6 +370,10 @@ struct ActivityPageView: View {
             }
             MbButton(l10n.t("activities-edit"), variant: .secondary, size: .wide) { editing = true }
             MbButton(l10n.t("activities-discard"), variant: .danger, size: .wide) { discarding = true }
+        }
+        if a.canChange == true {
+            MbButton(l10n.t("activities-edit"), variant: .secondary, size: .wide) { editing = true }
+            MbButton(l10n.t("activities-cancel"), variant: .danger, size: .wide) { cancelling = true }
         }
         MbTabs(
             tabs: [
@@ -395,7 +416,10 @@ struct ActivityPageView: View {
                 selected: answers
             ) { answers = $0 }
         }
-        MbSearchField(label: l10n.t("activities-search-students"), query: $query)
+        HStack(alignment: .bottom) {
+            MbSearchField(label: l10n.t("activities-search-students"), query: $query)
+            MbIconButton(icon: "printer", label: l10n.t("activities-print")) { printSheet = true }.disabled(printing.busy)
+        }
         let found = a.students.filter { (answers == "all" || $0.answer == answers) && (query.isEmpty || ArabicSearch.matches($0.name, query)) }
         if found.isEmpty { MbEmptyState(text: l10n.t("activities-no-students")) }
         ForEach(found, id: \.studentId) { student in
@@ -524,6 +548,47 @@ struct ActivityPageView: View {
         do throws(APIError) {
             try await work()
             await load()
+        } catch {
+            failure = activityFailure(error, l10n)
+        }
+    }
+}
+
+/// Cancelling asks for the reason first: it is what everyone invited or asked reads (047 US6).
+private struct CancelActivityView: View {
+    let service: any ActivitiesService
+    let activityId: String
+    let done: () -> Void
+
+    @State private var reason = ""
+    @State private var failure: String?
+    @State private var saving = false
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                Text(verbatim: l10n.t("activities-cancel")).mbText(theme.type.title).foregroundStyle(theme.colors.fg)
+                Text(verbatim: l10n.t("activities-cancel-effect")).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
+                MbTextArea(label: l10n.t("activities-cancel-reason"), text: $reason, maxChars: 280)
+                if let failure { MbBanner(kind: .error, text: failure) }
+                MbButton(
+                    l10n.t("activities-cancel"), variant: .dangerFill, size: .wide, loading: saving,
+                    enabled: !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !saving
+                ) { Task { await send() } }
+            }
+            .padding(Tokens.Space.s4)
+        }
+        .background(theme.colors.bg)
+    }
+
+    private func send() async {
+        (saving, failure) = (true, nil)
+        defer { saving = false }
+        do throws(APIError) {
+            try await service.cancel(activityId, reason: reason)
+            done()
         } catch {
             failure = activityFailure(error, l10n)
         }

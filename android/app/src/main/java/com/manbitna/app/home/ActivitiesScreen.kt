@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -98,8 +100,10 @@ internal fun ActivitiesScreen(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onOpenConversation: (String) -> Unit = {},
+    /** The activity a notification opens on. */
+    openId: String? = null,
 ) {
-    var mode by remember { mutableStateOf<ActivityMode>(ActivityMode.List) }
+    var mode by remember(openId) { mutableStateOf(openId?.let { ActivityMode.Detail(it) } ?: ActivityMode.List) }
     var version by rememberKept("activities-version") { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf<Int?>(null) }
     // The activity just published, whose next steps are still proposed (FR-019).
@@ -317,6 +321,7 @@ private fun ActivityForm(
     // One id for one new activity: a second send after a lost answer creates nothing twice.
     val clientId = rememberSaveable { existing?.summary?.id ?: UUID.randomUUID().toString() }
     var created by rememberSaveable { mutableStateOf(existing != null) }
+    val published = existing?.summary?.state == "published"
     var name by rememberSaveable { mutableStateOf(existing?.summary?.name.orEmpty()) }
     var place by rememberSaveable { mutableStateOf(existing?.summary?.place.orEmpty()) }
     var day by rememberSaveable { mutableStateOf(existing?.summary?.day.orEmpty()) }
@@ -347,7 +352,14 @@ private fun ActivityForm(
                 if (created) api.update(clientId, input) else api.create(input)
                 created = true
                 if (publish) api.publish(clientId)
-                onDone(clientId, if (publish) R.string.activities_notice_published else R.string.activities_notice_saved)
+                onDone(
+                    clientId,
+                    when {
+                        publish -> R.string.activities_notice_published
+                        published -> R.string.activities_notice_changed
+                        else -> R.string.activities_notice_saved
+                    },
+                )
             } catch (c: CancellationException) {
                 throw c
             } catch (e: ProblemException) {
@@ -360,6 +372,7 @@ private fun ActivityForm(
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        if (published) item { MbBanner(MbBannerKind.Info, stringResource(R.string.activities_edit_published_help)) }
         item { MbTextField(name, { name = it.take(120) }, stringResource(R.string.activities_name), error = errors["name"], required = true) }
         item { MbTextField(place, { place = it.take(120) }, stringResource(R.string.activities_place), error = errors["place"], required = true) }
         item {
@@ -406,8 +419,12 @@ private fun ActivityForm(
         }
         if (errors.isNotEmpty()) item { MbBanner(MbBannerKind.Error, stringResource(R.string.activities_error_check)) }
         failure?.let { item { MbBanner(MbBannerKind.Error, failureText(it)) } }
-        item { MbButton(stringResource(R.string.activities_publish), { send(true) }, Modifier.fillMaxWidth(), loading = saving, enabled = !saving) }
-        item { MbButton(stringResource(R.string.activities_save_draft), { send(false) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, enabled = !saving) }
+        if (published) {
+            item { MbButton(stringResource(R.string.activities_save_changes), { send(false) }, Modifier.fillMaxWidth(), loading = saving, enabled = !saving) }
+        } else {
+            item { MbButton(stringResource(R.string.activities_publish), { send(true) }, Modifier.fillMaxWidth(), loading = saving, enabled = !saving) }
+            item { MbButton(stringResource(R.string.activities_save_draft), { send(false) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, enabled = !saving) }
+        }
     }
 }
 
@@ -443,6 +460,7 @@ private fun ActivityPage(
     var recording by remember { mutableStateOf<ActivityStudent?>(null) }
     var printing by remember { mutableStateOf(false) }
     var discarding by remember { mutableStateOf(false) }
+    var cancelling by remember { mutableStateOf(false) }
     val printName = stringResource(R.string.activities_print)
 
     fun act(block: suspend () -> Unit) {
@@ -479,6 +497,7 @@ private fun ActivityPage(
                 stateChip(a).let { MbStatusChip(it.kind, it.label) }
             }
         }
+        detail.cancelReason?.let { item { MbBanner(MbBannerKind.Warning, stringResource(R.string.activities_cancelled_banner, it)) } }
         if (detail.canInvite) item {
             MbButton(stringResource(R.string.activities_invite), {
                 act {
@@ -497,12 +516,15 @@ private fun ActivityPage(
                 }
             }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Tinted, icon = R.drawable.ic_bell)
         }
-        item { MbButton(printName, { printing = true }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, icon = R.drawable.ic_printer) }
         if (a.state == "draft") {
             item { MbBanner(MbBannerKind.Info, stringResource(R.string.activities_draft_banner)) }
             item { MbButton(stringResource(R.string.activities_publish), { act { api.publish(a.id); onChanged(R.string.activities_notice_published) } }, Modifier.fillMaxWidth()) }
             item { MbButton(stringResource(R.string.activities_edit), onEdit, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary) }
             item { MbButton(stringResource(R.string.activities_discard), { discarding = true }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Danger) }
+        }
+        if (detail.canChange) {
+            item { MbButton(stringResource(R.string.activities_edit), onEdit, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary) }
+            item { MbButton(stringResource(R.string.activities_cancel), { cancelling = true }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Danger) }
         }
         item {
             MbTabs(
@@ -529,7 +551,12 @@ private fun ActivityPage(
                         view, { view = it },
                     )
                 }
-                item { MbSearchField(query, { query = it }, stringResource(R.string.activities_search_students)) }
+                item {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        MbSearchField(query, { query = it }, stringResource(R.string.activities_search_students), Modifier.weight(1f))
+                        MbIconButton(R.drawable.ic_printer, printName, { printing = true })
+                    }
+                }
                 if (listed.isEmpty()) item { MbEmptyState(stringResource(R.string.activities_no_students)) }
                 items(listed, key = { it.id }) { s ->
                     val who = when {
@@ -643,6 +670,36 @@ private fun ActivityPage(
                         printing = false
                     }
                 }, Modifier.fillMaxWidth())
+            }
+        }
+    }
+    if (cancelling) {
+        var reason by rememberSaveable { mutableStateOf("") }
+        var failure by remember { mutableStateOf<String?>(null) }
+        var saving by remember { mutableStateOf(false) }
+        val other = stringResource(R.string.activities_error_check)
+        MbBottomSheet(onDismiss = { cancelling = false }, title = stringResource(R.string.activities_cancel)) {
+            Column(Modifier.padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                BasicText(stringResource(R.string.activities_cancel_effect), style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg))
+                MbTextArea(reason, { reason = it }, stringResource(R.string.activities_cancel_reason), maxChars = 280)
+                failure?.let { MbBanner(MbBannerKind.Error, it) }
+                MbButton(stringResource(R.string.activities_cancel), {
+                    saving = true; failure = null
+                    scope.launch {
+                        try {
+                            api.cancel(a.id, reason)
+                            cancelling = false
+                            onChanged(R.string.activities_notice_cancelled)
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (e: ProblemException) {
+                            failure = e.problem.errors.values.firstOrNull() ?: e.problem.title.ifEmpty { other }
+                        } catch (e: Exception) {
+                            failure = other
+                        }
+                        saving = false
+                    }
+                }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Danger, enabled = reason.isNotBlank() && !saving, loading = saving)
             }
         }
     }

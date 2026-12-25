@@ -4196,6 +4196,7 @@
     <string name="notification_center_cover">Teacher cover update</string>
     <string name="notification_center_behaviour">Behaviour note received</string>
     <string name="notification_center_suggestion">Suggestion awaiting review</string>
+    <string name="notification_center_activity">Replies about an activity</string>
     <string name="notification_center_extra_session">Extra session update</string>
     <string name="spotlight_title">Search and actions</string>
     <string name="spotlight_open">Search and actions</string>
@@ -4685,6 +4686,8 @@
     <string name="activities_invitation_reply_before">Please reply before %1$s.</string>
     <string name="activities_invite">Invite families</string>
     <string name="activities_remind">Remind the unanswered</string>
+    <string name="activities_remind_effect">A reminder goes to the families who have not answered. Students: %1$d.</string>
+    <string name="activities_print_with_phones">Print with phone numbers</string>
     <string name="activities_remind_one">Remind the family</string>
     <string name="activities_notice_invited">Invitation sent. Pupils: %1$d.</string>
     <string name="activities_notice_reminded">Reminder sent. Pupils: %1$d.</string>
@@ -4717,5 +4720,16 @@
     <string name="activities_duty_declined">You declined</string>
     <string name="activities_duty_waiting">Waiting for your reply</string>
     <string name="activities_duty_replied">Your reply is saved.</string>
+    <string name="activities_register_mark">On an activity</string>
     <string name="activities_duty_after">The pupil list appears once you confirm.</string>
+    <string name="activities_cancel">Cancel activity</string>
+    <string name="activities_cancel_effect">Everyone invited or asked to supervise is told. This cannot be undone.</string>
+    <string name="activities_cancel_reason">Reason for cancelling</string>
+    <string name="activities_cancelled_banner">Activity cancelled: %1$s</string>
+    <string name="activities_error_reason">Give the reason for cancelling (280 characters at most).</string>
+    <string name="activities_save_changes">Save changes</string>
+    <string name="activities_edit_published_help">A new day or time asks families and supervisors to reply again.</string>
+    <string name="activities_notice_changed">Changes saved.</string>
+    <string name="activities_notice_reasked">Changes saved and invitation sent again. Pupils: %1$d.</string>
+    <string name="activities_notice_cancelled">Activity cancelled.</string>
 </resources>

@@ -4,11 +4,15 @@
 
 use access_tests::{TestDb, new_id};
 use chrono::{Duration, NaiveTime};
-use db::activities::{self, NewAnswer, People, Refusal};
+use db::activities::{self, Activity, NewAnswer, People, Refusal};
 use domain::activities::{Answer, Channel, Details, State, SupervisorKind};
 use seed::ids;
 use seed::scheduling::groups::ids as gid;
 use uuid::Uuid;
+
+fn body(a: &Activity) -> String {
+    format!("دعوة: {}", a.name)
+}
 
 fn details(today: chrono::NaiveDate, consent: bool) -> Details {
     Details {
@@ -91,7 +95,7 @@ async fn a_draft_is_changed_published_or_discarded_and_counts_each_pupil_once() 
 
     activities::create(&req, id, &details(today, true), &People::default()).await.unwrap();
     assert!(matches!(activities::publish(&req, id).await, Err(Refusal::NoStudents)));
-    activities::update_draft(&req, id, &details(today, true), &people()).await.unwrap();
+    activities::update(&req, id, &details(today, true), &people(), new_id(), body).await.unwrap();
     // A second create with the same id writes nothing.
     activities::create(&req, id, &details(today, true), &People::default()).await.unwrap();
 
@@ -113,12 +117,13 @@ async fn a_draft_is_changed_published_or_discarded_and_counts_each_pupil_once() 
 
     // A person of no kind cannot supervise.
     let stranger = People { supervisor_ids: vec![Uuid::from_u128(77)], ..people() };
-    assert!(matches!(activities::update_draft(&req, id, &details(today, true), &stranger).await, Err(Refusal::Supervisor)));
+    assert!(matches!(activities::update(&req, id, &details(today, true), &stranger, new_id(), body).await, Err(Refusal::Supervisor)));
 
     activities::publish(&req, id).await.unwrap();
     activities::publish(&req, id).await.unwrap();
     assert!(matches!(activities::discard(&req, id).await, Err(Refusal::NotDraft)));
-    assert!(matches!(activities::update_draft(&req, id, &details(today, true), &people()).await, Err(Refusal::NotDraft)));
+    let saved = activities::update(&req, id, &details(today, true), &people(), new_id(), body).await.unwrap();
+    assert!(saved.intents.is_empty(), "published, nothing moved, nothing sent");
 
     let gone = new_id();
     activities::create(&req, gone, &details(today, false), &people()).await.unwrap();
@@ -402,4 +407,257 @@ async fn a_supervisor_reads_the_pupils_only_while_accepted_and_the_day_has_not_p
     }
     let req = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
     assert!(matches!(activities::record_reply(&req, id, Uuid::from_u128(1), new_id(), true).await, Err(Refusal::NotFound)));
+}
+
+/// US6: a new day or time asks everyone again and keeps the old answers; other changes leave them;
+/// a removed pupil loses the card; cancelling needs a reason and leaves the activity read-only.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_day_asks_again_and_a_cancelled_activity_takes_nothing_more() {
+    let Some(db) = TestDb::start().await else { return };
+    verify_links(&db).await;
+    let mut app = db.app().await;
+    let salma = seed::students::ids::STUDENT_SALMA;
+    let (director, mother, teacher) =
+        (ids::MEMBERSHIP_SIDR_DIRECTOR, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, ids::MEMBERSHIP_SIDR_AMINA_TEACHER);
+    let id = new_id();
+    let chosen = People { supervisor_ids: vec![ids::PERSON_SIDR_AMINA], ..people() };
+    let today = {
+        let req = db.act_as(&mut app, director).await;
+        let today = req.actor.school.today;
+        activities::create(&req, id, &details(today, true), &chosen).await.unwrap();
+        activities::publish(&req, id).await.unwrap();
+        activities::invite(&req, id, "دعوة: زيارة", new_id()).await.unwrap();
+        activities::ask(&req, id).await.unwrap();
+        req.commit().await.unwrap();
+        today
+    };
+    let agree = || activities::FamilyAnswer { id: new_id(), answer: Answer::Agree, note: None, channel: Channel::App };
+    let first_notice = {
+        let req = db.act_as(&mut app, mother).await;
+        activities::answer_as_guardian(&req, id, salma, &agree()).await.unwrap();
+        let notice = activities::invitations(&req, Some(salma), true).await.unwrap()[0].notice_id;
+        req.commit().await.unwrap();
+        notice
+    };
+    {
+        let req = db.act_as(&mut app, teacher).await;
+        activities::reply(&req, id, new_id(), true).await.unwrap();
+        req.commit().await.unwrap();
+    }
+
+    // A new name sends nothing and the answer stands.
+    let renamed = Details { name: "زيارة المتحف".into(), ..details(today, true) };
+    {
+        let req = db.act_as(&mut app, director).await;
+        let sent = activities::update(&req, id, &renamed, &chosen, new_id(), body).await.unwrap();
+        assert!(sent.intents.is_empty());
+        assert_eq!(activities::get(&req, id).await.unwrap().agreed, 1);
+        assert!(matches!(activities::update(&req, id, &details(today - Duration::days(11), true), &chosen, new_id(), body).await, Err(Refusal::DayPassed)));
+        req.commit().await.unwrap();
+    }
+
+    // A new time asks the family and the supervisor again.
+    let moved = Details { starts: NaiveTime::from_hms_opt(10, 0, 0).unwrap(), ..renamed };
+    {
+        let req = db.act_as(&mut app, director).await;
+        let invited = activities::pupils(&req, id, false).await.unwrap().iter().filter(|p| p.invited).count() as i64;
+        let sent = activities::update(&req, id, &moved, &chosen, new_id(), body).await.unwrap();
+        assert_eq!(sent.count, invited);
+        assert!(sent.intents.len() >= 2, "the supervisor's alert and the new invitations");
+        let found = activities::get(&req, id).await.unwrap();
+        assert_eq!((found.agreed, found.unanswered()), (0, found.invited));
+        assert!(activities::update(&req, id, &moved, &chosen, new_id(), body).await.unwrap().intents.is_empty(), "saved twice");
+        req.commit().await.unwrap();
+    }
+    let kept: i64 = db.owner.query_one("SELECT count(*) FROM activity_answers WHERE activity_id = $1", &[&id]).await.unwrap().get(0);
+    assert_eq!(kept, 1, "history stays");
+    let open: i64 = db.owner
+        .query_one("SELECT count(*) FROM inbox_child_items WHERE notice_id = $1 AND closed_at IS NULL", &[&first_notice])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(open, 0, "the first invitation is closed");
+    {
+        let req = db.act_as(&mut app, teacher).await;
+        let duty = activities::duty(&req, id).await.unwrap();
+        assert!(duty.accepted.is_none() && !duty.reads && duty.can_reply);
+    }
+    {
+        let req = db.act_as(&mut app, mother).await;
+        let mine = activities::invitations(&req, Some(salma), true).await.unwrap();
+        assert_eq!(mine.len(), 1);
+        assert!(mine[0].notice_id != first_notice && mine[0].answer.is_none() && mine[0].can_answer);
+    }
+
+    // Removing her takes the card away; adding her back invites her afresh.
+    {
+        let req = db.act_as(&mut app, director).await;
+        let others: Vec<Uuid> = activities::pupils(&req, id, false).await.unwrap().iter().map(|p| p.student_id).filter(|s| *s != salma).collect();
+        let fewer = People { student_ids: others, ..Default::default() };
+        activities::update(&req, id, &moved, &fewer, new_id(), body).await.unwrap();
+        assert_eq!(activities::get(&req, id).await.unwrap().supervisors, 0);
+        req.commit().await.unwrap();
+    }
+    {
+        let req = db.act_as(&mut app, mother).await;
+        assert!(activities::invitations(&req, Some(salma), true).await.unwrap().is_empty());
+    }
+    {
+        let req = db.act_as(&mut app, teacher).await;
+        assert!(matches!(activities::duty(&req, id).await, Err(Refusal::NotFound)), "removed");
+    }
+    {
+        let req = db.act_as(&mut app, director).await;
+        activities::update(&req, id, &moved, &chosen, new_id(), body).await.unwrap();
+        assert!(activities::pupils(&req, id, false).await.unwrap().iter().any(|p| p.student_id == salma && p.invitable()));
+        activities::invite(&req, id, "دعوة: زيارة", new_id()).await.unwrap();
+        activities::ask(&req, id).await.unwrap();
+        req.commit().await.unwrap();
+    }
+
+    {
+        let req = db.act_as(&mut app, director).await;
+        assert!(matches!(activities::cancel(&req, id, "  ").await, Err(Refusal::Reason)));
+    }
+    {
+        let req = db.act_as(&mut app, mother).await;
+        assert!(matches!(activities::cancel(&req, id, "مطر").await, Err(Refusal::Forbidden)));
+    }
+    {
+        let req = db.act_as(&mut app, director).await;
+        let sent = activities::cancel(&req, id, "سوء الأحوال الجوية").await.unwrap();
+        assert!(sent.count > 0 && sent.intents.len() as i64 > sent.count, "families and the supervisor");
+        assert!(activities::cancel(&req, id, "مطر").await.unwrap().intents.is_empty(), "once");
+        let found = activities::get(&req, id).await.unwrap();
+        assert_eq!((found.state, found.cancel_reason.as_deref()), (State::Cancelled, Some("سوء الأحوال الجوية")));
+        req.commit().await.unwrap();
+    }
+    {
+        let req = db.act_as(&mut app, director).await;
+        assert!(matches!(activities::update(&req, id, &moved, &chosen, new_id(), body).await, Err(Refusal::Closed)));
+    }
+    for refused in [true, false] {
+        let req = db.act_as(&mut app, director).await;
+        if refused {
+            assert!(matches!(activities::invite(&req, id, "x", new_id()).await, Err(Refusal::Closed)));
+        } else {
+            assert!(matches!(activities::remind(&req, id, None).await, Err(Refusal::Closed)));
+        }
+    }
+    {
+        let req = db.act_as(&mut app, mother).await;
+        assert!(activities::invitations(&req, None, true).await.unwrap().iter().all(|i| i.activity_id != id), "off Home");
+        let kept = activities::invitations(&req, Some(salma), false).await.unwrap();
+        assert!(kept.iter().any(|i| i.activity_id == id && i.state == State::Cancelled && !i.can_answer));
+        assert!(matches!(activities::answer_as_guardian(&req, id, salma, &agree()).await, Err(Refusal::Closed)));
+    }
+    let req = db.act_as(&mut app, teacher).await;
+    let duty = activities::duty(&req, id).await.unwrap();
+    assert!(duty.state == State::Cancelled && !duty.can_reply && !duty.reads);
+}
+
+/// FR-025: a register overlapping a published activity says who is out on it, and marks nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_register_overlapping_an_activity_flags_its_participants_only() {
+    let Some(db) = TestDb::start().await else { return };
+    verify_links(&db).await;
+    let mut app = db.app().await;
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let today = req.actor.school.today;
+    let id = new_id();
+    let d = Details { day: today, reply_by: Some(today), ..details(today, true) };
+    activities::create(&req, id, &d, &people()).await.unwrap();
+    // A day register is the first session's of the day, so the class gets one session here.
+    let during = new_id();
+    owner_exec(
+        &db,
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '10:00', TIME '11:00', $5, 'scheduled', 'one_off')",
+        &[&during, &ids::SIDR, &gid::SIDR_FIRST_A, &today, &seed::scheduling::staff::ids::STAFF_SIDR_AMINA],
+    )
+    .await;
+    // Another activity the same day, after the session, that would take everyone.
+    let later = new_id();
+    let afternoon = Details { starts: NaiveTime::from_hms_opt(13, 0, 0).unwrap(), ends: NaiveTime::from_hms_opt(14, 0, 0).unwrap(), ..d.clone() };
+    activities::create(&req, later, &Details { consent_required: false, reply_by: None, ..afternoon }, &people()).await.unwrap();
+    activities::publish(&req, later).await.unwrap();
+    let out = async |session| {
+        let view = db::registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session, chrono::Utc::now()).await.unwrap();
+        assert!(view.roster.iter().all(|e| e.mark.is_none()), "the flag is not a mark");
+        view.roster.iter().filter(|e| e.activity).map(|e| e.student_id).collect::<Vec<_>>()
+    };
+    assert!(out(during).await.is_empty(), "a draft flags nobody");
+    activities::publish(&req, id).await.unwrap();
+    assert!(out(during).await.is_empty(), "consent is asked and nobody agreed; the later activity does not overlap");
+
+    let pupils = activities::pupils(&req, id, false).await.unwrap();
+    let in_group: Vec<Uuid> = db::registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, during, chrono::Utc::now())
+        .await
+        .unwrap()
+        .roster
+        .iter()
+        .map(|e| e.student_id)
+        .collect();
+    let pupil = pupils.iter().find(|p| !p.guardians.is_empty() && in_group.contains(&p.student_id)).expect("a pupil of the class with a guardian");
+    let answer = NewAnswer {
+        id: new_id(),
+        student_id: pupil.student_id,
+        answer: Answer::Agree,
+        note: None,
+        guardian_id: Some(pupil.guardians[0].id),
+        channel: Channel::Phone,
+    };
+    activities::record_answer(&req, id, &answer).await.unwrap();
+    assert_eq!(out(during).await, vec![pupil.student_id]);
+    activities::cancel(&req, id, "تأجلت").await.unwrap();
+    assert!(out(during).await.is_empty(), "a cancelled activity flags nobody");
+}
+
+/// FR-027: the direction's notification centre lists replies: one a day per activity for the families'
+/// answers, one per supervisor reply.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_direction_is_told_of_answers_and_supervisor_replies() {
+    use db::notification_center::{Filter, Kind};
+    let Some(db) = TestDb::start().await else { return };
+    verify_links(&db).await;
+    let mut app = db.app().await;
+    let salma = seed::students::ids::STUDENT_SALMA;
+    let id = new_id();
+    {
+        let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let chosen = People { supervisor_ids: vec![ids::PERSON_SIDR_AMINA], ..people() };
+        activities::create(&req, id, &details(req.actor.school.today, true), &chosen).await.unwrap();
+        activities::publish(&req, id).await.unwrap();
+        activities::invite(&req, id, "دعوة: زيارة", new_id()).await.unwrap();
+        activities::ask(&req, id).await.unwrap();
+        req.commit().await.unwrap();
+    }
+    for answer in [Answer::Agree, Answer::Decline] {
+        let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+        let new = activities::FamilyAnswer { id: new_id(), answer, note: None, channel: Channel::App };
+        activities::answer_as_guardian(&req, id, salma, &new).await.unwrap();
+        req.commit().await.unwrap();
+    }
+    let told = async |app: &mut _| {
+        let req = db.act_as(app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        db::notification_center::entries(&req, Filter::All, None, 20)
+            .await
+            .unwrap()
+            .iter()
+            .filter(|e| matches!(e.kind, Kind::ActivityReply) && e.target_id == id)
+            .count()
+    };
+    assert_eq!(told(&mut app).await, 1, "one entry a day, however many answers");
+    {
+        let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+        activities::reply(&req, id, new_id(), true).await.unwrap();
+        req.commit().await.unwrap();
+    }
+    assert_eq!(told(&mut app).await, 2);
+    // The entry opens the direction's activity page.
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let entries = db::notification_center::entries(&req, Filter::All, None, 20).await.unwrap();
+    let entry = entries.iter().find(|e| e.target_id == id).unwrap();
+    let opens = app::notification_center::web_destination(&req.actor, entry);
+    assert!(opens.ends_with(&format!("/director/office/activities/{id}")), "{opens}");
 }
