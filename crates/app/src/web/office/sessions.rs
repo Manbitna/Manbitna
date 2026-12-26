@@ -598,14 +598,14 @@ async fn apply(
     let done_to = crate::web::teacher::attendance::registers::register_path(&auth, &req.actor, session_id, "?notice=session-changed-notice");
     let view = db::timetable::reads::office_session(&req.tx, session_id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let refused = if seen_of(&view) != form.text("seen") {
-        drop(req);
+        req.rollback().await.map_err(|e| auth.internal(e))?;
         Some((StatusCode::CONFLICT, BTreeMap::new(), tr.t("session-stale")))
     } else {
         let id = uuid_v7(now);
         let input = change_form_of(&form, &form.text("kind"), session_id.to_string());
         match changes::draft(&req, id, &input).await {
             Err(failed) => {
-                drop(req);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
                 let s = shown(failed, tr, &auth)?;
                 Some((s.status, s.errors, s.banner))
             }
@@ -663,7 +663,7 @@ async fn submit(auth: Auth, db: Db, session_id: Option<Uuid>, id: Uuid, input: C
             Ok(see_other(&format!("{root}/changes?notice=drafted")))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let s = shown(failed, tr, &auth)?;
             let req = auth.begin(&mut conn).await?;
             let page = build_dialog(&req, &auth, session_id, Some((&form, s.errors)), Some(s.banner)).await?;

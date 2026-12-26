@@ -148,7 +148,7 @@ async fn post(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<R
         }
         Err(TuitionError::Rule(code)) if code == "preview_changed" => {
             // The failed call aborted the transaction: read the new preview in a fresh one.
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             respond(&req, &auth, Some(schedule), Some(month), None, Some("problem-preview-changed"), StatusCode::CONFLICT).await
         }

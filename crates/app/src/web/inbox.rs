@@ -828,14 +828,14 @@ async fn publish(
             } else {
                 ProblemCode::InboxRevisionConflict
             };
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             drop(conn);
             let mut response = draw_compose(&auth, &db, &cfg, draft_id, true, Some(code)).await?;
             *response.status_mut() = StatusCode::CONFLICT;
             Ok(response)
         }
         Err(Refusal::PupilsUnconfirmed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             drop(conn);
             let mut response =
                 draw_compose(&auth, &db, &cfg, draft_id, true, Some(ProblemCode::ValidationFailed)).await?;

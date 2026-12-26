@@ -268,7 +268,7 @@ async fn confirm(
             Ok(see_other(&to))
         }
         Err(e) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             again(&auth, &mut conn, id, false, now_ms, &form, e).await
         }
     }
@@ -325,7 +325,7 @@ async fn send_call(
             Ok(see_other(&to))
         }
         Err(e) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             again(&auth, &mut conn, id, true, now_ms, &form, e).await
         }
     }

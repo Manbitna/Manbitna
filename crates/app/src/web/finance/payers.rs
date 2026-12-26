@@ -508,7 +508,7 @@ async fn allocate_credit(auth: Auth, Extension(db): Extension<Db>, Path((_, _, p
         }
         Err(e) => {
             let Some((field, key)) = tuition::field_of(&e) else { return Err(auth.problem(tuition::problem(&e))) };
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             errors.put(if field == "form" { "allocations" } else { field }, key);
             respond_account(&req, &auth, payer, &account_state([]), None, None, &form, errors, StatusCode::UNPROCESSABLE_ENTITY).await
@@ -650,7 +650,7 @@ async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
         }
         Err(e) => {
             let Some((field, key)) = tuition::field_of(&e) else { return Err(auth.problem(tuition::problem(&e))) };
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             errors.put(if field == "form" { "amount" } else { field }, key);
             respond_payment(&req, &auth, payer, &form, false, errors, StatusCode::UNPROCESSABLE_ENTITY).await
@@ -743,7 +743,7 @@ async fn reverse(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids
         }
         Err(e) => {
             let Some((field, key)) = tuition::field_of(&e) else { return Err(auth.problem(tuition::problem(&e))) };
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             errors.put(if field == "form" { "reason" } else { field }, key);
             respond_reverse(&req, &auth, id, &reason, errors, StatusCode::UNPROCESSABLE_ENTITY).await
@@ -833,7 +833,7 @@ async fn refund(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
         }
         Err(e) => {
             let Some((field, key)) = tuition::field_of(&e) else { return Err(auth.problem(tuition::problem(&e))) };
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             errors.put(if field == "form" { "amount" } else { field }, key);
             respond_refund(&req, &auth, payer, v, errors, StatusCode::UNPROCESSABLE_ENTITY).await

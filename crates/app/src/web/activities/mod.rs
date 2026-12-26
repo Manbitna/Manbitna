@@ -679,7 +679,7 @@ async fn save(auth: Auth, db: Db, config: Config, queue: Option<EventsQueue>, ex
         Err(refusal) => {
             let Some(field) = field_of(&refusal) else { return Err(hidden(&auth, refusal)) };
             // Nothing of the refused save is kept.
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             return form_page(&req, &auth, values, rules::Errors::from([field]), existing, published, StatusCode::UNPROCESSABLE_ENTITY).await;
         }

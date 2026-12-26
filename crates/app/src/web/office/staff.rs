@@ -1117,7 +1117,7 @@ async fn update(
             Ok(see_other(&back_to(&auth, id, "saved")))
         }
         Err(refused) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "change".into(), form, errors: BTreeMap::new() }).await
         }
     }
@@ -1139,7 +1139,7 @@ async fn end(
             Ok(see_other(&format!("{}&n={}", back_to(&auth, id, "ended"), ended.future_sessions_needing_teacher)))
         }
         Err(refused) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "end".into(), form, errors: BTreeMap::new() }).await
         }
     }
@@ -1167,7 +1167,7 @@ async fn availability(
             Ok(see_other(&back_to(&auth, id, "availability")))
         }
         Err(refused) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "availability".into(), form, errors: BTreeMap::new() }).await
         }
     }
@@ -1195,7 +1195,7 @@ async fn contact(
             Ok(see_other(&back_to(&auth, id, "contact")))
         }
         Err(refused) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "contact".into(), form, errors: BTreeMap::new() }).await
         }
     }
