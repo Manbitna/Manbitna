@@ -5282,7 +5282,7 @@ activities-notice-changed = Modifications enregistrées.
 activities-notice-reasked = Modifications enregistrées et invitation renvoyée. Élèves : { $count }.
 activities-notice-cancelled = Activité annulée.
 
-## Navigation: places, tabs and administration rows (050)
+## Navigation: places, tabs and administration rows (051)
 place-today = Aujourd'hui
 place-absent = Absents
 place-cover = Absences et remplacements

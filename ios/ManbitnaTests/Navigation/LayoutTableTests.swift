@@ -1,7 +1,7 @@
 import Testing
 @testable import Manbitna
 
-/// 050 FR-017: one fixed layout per role; grants only hide pages inside it.
+/// 051 FR-017: one fixed layout per role; grants only hide pages inside it.
 /// Same rows as Android `home/LayoutTableTest.kt` (`specs/033-mobile-school-hub/contracts/layouts.md`).
 @Suite struct LayoutTableTests {
     private let director = SchoolAccess(role: "director", permissions: ["manage_roles", "tuition"])

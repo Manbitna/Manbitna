@@ -103,7 +103,7 @@ pub fn routes() -> Router<Config> {
     let o = "/s/{slug}/{role}/office";
     Router::new()
         .route(&format!("{o}/timetables"), get(list).post(create))
-        // «النسخ والمسوّدات» (050 FR-007): the versions, apart from the week.
+        // «النسخ والمسوّدات» (051 FR-007): the versions, apart from the week.
         .route(&format!("{o}/timetables/versions"), get(list_versions))
         .route(&format!("{o}/timetables/print"), post(print_now))
         .route(&format!("{o}/timetables/past/print"), post(print_past))

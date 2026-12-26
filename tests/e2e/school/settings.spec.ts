@@ -287,7 +287,7 @@ test('V7: a 60-character school name beside a logo stays legible in the header a
       await expect(page.locator('.banner')).toContainText('تم حفظ الشعار');
       await expect(page.getByTestId('logo-preview')).toBeVisible();
 
-      // On a phone only a home carries the school header (050 FR-028).
+      // On a phone only a home carries the school header (051 FR-028).
       for (const url of info.project.name === 'phone' ? ['/s/nour/director/'] : [NOUR, '/s/nour/director/']) {
         await page.goto(url);
         const header = page.locator('.school-header');

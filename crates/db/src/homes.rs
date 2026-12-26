@@ -104,7 +104,7 @@ pub struct OfficeHome {
 }
 
 /// The registers already due and not sent, `$1` the school's date and `$2` the clock. The home and the menu's
-/// count share it (050).
+/// count share it (051).
 pub(crate) fn outstanding_cte() -> String {
     let overdue = crate::registers::overdue_clause("$2");
     let lookback = crate::registers::OVERDUE_LOOKBACK_DAYS;

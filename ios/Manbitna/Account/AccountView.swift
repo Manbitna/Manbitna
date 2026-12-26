@@ -21,7 +21,7 @@ enum AccountPage: String, CaseIterable {
 struct AccountView: View {
     let model: AppModel
     let open: (AccountPage) -> Void
-    /// 050 FR-006: a teacher's own record «بياناتي», under the person.
+    /// 051 FR-006: a teacher's own record «بياناتي», under the person.
     var onOwnRecord: (() -> Void)?
     @State private var sessionsModel: AccountSessionsModel
 

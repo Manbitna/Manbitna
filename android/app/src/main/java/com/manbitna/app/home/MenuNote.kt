@@ -14,11 +14,11 @@ import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import java.time.LocalDate
 
-private const val KEY = "manbitna:menu-note:050"
+private const val KEY = "manbitna:menu-note:051"
 private val UNTIL: LocalDate = LocalDate.of(2027, 1, 31)
 
 /**
- * 050 FR-022: the note that the menu changed, on the home of the office, teachers and finance officers, until it
+ * 051 FR-022: the note that the menu changed, on the home of the office, teachers and finance officers, until it
  * is closed on this device or the date passes. Guardians and students never see it: their phone menu did not change.
  */
 @Composable

@@ -264,7 +264,7 @@ fun MbTabs(
         ) {
             tabs.forEach { tab ->
                 val isSelected = tab.id == selectedId
-                // 050 FR-014: the selected tab is on screen.
+                // 051 FR-014: the selected tab is on screen.
                 val shown = remember { BringIntoViewRequester() }
                 if (isSelected) LaunchedEffect(Unit) { shown.bringIntoView() }
                 Column(
@@ -527,7 +527,7 @@ data class MbShell(
     val printLabel: String = "",
     /** The back action of a page reached from the bottom bar: its header shows none (028 M01). */
     val rootBack: (() -> Unit)? = null,
-    /** 050 FR-014: the tab row of the entry, under the header of its pages. */
+    /** 051 FR-014: the tab row of the entry, under the header of its pages. */
     val tabs: (@Composable () -> Unit)? = null,
 )
 

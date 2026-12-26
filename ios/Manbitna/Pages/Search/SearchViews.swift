@@ -9,7 +9,7 @@ func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
     func keeping(_ keys: String...) -> [String: String] { query.filter { keys.contains($0.key) } }
     switch target.screen {
     case "page":
-        // 050: a section of the calendar is named by the page id.
+        // 051: a section of the calendar is named by the page id.
         if let id = target.page, ["years", "closures", "programmes", "rooms"].contains(id) { return SchoolRoute(.Calendar, relatedId: id) }
         return spotlightPage(target.page, role: role).map { SchoolRoute($0) }
     // Stage 2 (FR-014): the pupil highlighted and the mark suggested; opening records nothing.

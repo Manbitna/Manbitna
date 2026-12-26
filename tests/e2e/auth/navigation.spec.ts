@@ -53,7 +53,7 @@ test('the director: the navigation is there, marks the page, and a click reaches
     const main = (await page.locator('.app-main').boundingBox())!;
     expect(side.x + side.width, 'at the right edge').toBeGreaterThan(page.viewportSize()!.width - 2);
     expect(main.x + main.width, 'the page ends where the navigation starts').toBeLessThanOrEqual(side.x + 1);
-    // 050: one entry per place; the set-up pages are behind «إدارة المدرسة».
+    // 051: one entry per place; the set-up pages are behind «إدارة المدرسة».
     for (const path of ['students', 'office/staff', 'office/groups', 'office/timetables', 'admin']) {
       await expect(shown.locator(`a[href="/s/sidr/director/${path}"]`)).toBeVisible();
     }
@@ -111,7 +111,7 @@ test('the phone bar never covers the last row of a long list, and the page still
   expect(footer.y + footer.height, 'the footer ends above the bar').toBeLessThanOrEqual(bar.y + 0.5);
   // The page keeps its own header.
   await expect(page.locator('.page-header h1')).toBeVisible();
-  // Only a home carries the school header on a phone (050 FR-028).
+  // Only a home carries the school header on a phone (051 FR-028).
   await expect(page.locator('.school-header')).toBeHidden();
   await context.close();
 });
@@ -123,7 +123,7 @@ test('the teacher: only their own pages, current page marked, a click reaches th
   await expect(shown).toBeVisible();
   await expect(hidden).toBeHidden();
 
-  // 050: home and the role's places, nothing of the office; the phone bar adds the scanner.
+  // 051: home and the role's places, nothing of the office; the phone bar adds the scanner.
   const hrefs = await shown.locator('a[href^="/s/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
   const all = ['/s/sidr/teacher/', '/s/sidr/teacher/schedule', '/s/sidr/teacher/groups', '/s/sidr/teacher/inbox'];
   const tabs = ['/s/sidr/teacher/', '/s/sidr/teacher/schedule', '/s/sidr/teacher/office/scan', '/s/sidr/teacher/groups', '/s/sidr/teacher/conversations'];

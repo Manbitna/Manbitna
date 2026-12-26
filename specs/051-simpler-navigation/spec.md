@@ -1,6 +1,6 @@
 # Feature Specification: Simpler navigation
 
-**Feature Branch**: `050-simpler-navigation`
+**Feature Branch**: `051-simpler-navigation`
 
 **Created**: 2026-12-25
 
@@ -8,7 +8,7 @@
 
 **Input**: Users find the side menu too long and overwhelming. Shorten the navigation of the whole product for every role, on the web, Android and iPhone, and question the screens and entries that no longer make sense.
 
-**Design**: approved mockups and decisions in [design/mockups/050-simpler-navigation](../../design/mockups/050-simpler-navigation/). The page is clickable for the six roles and holds a map of where every current page goes.
+**Design**: approved mockups and decisions in [design/mockups/051-simpler-navigation](../../design/mockups/051-simpler-navigation/). The page is clickable for the six roles and holds a map of where every current page goes.
 
 ## Overview
 

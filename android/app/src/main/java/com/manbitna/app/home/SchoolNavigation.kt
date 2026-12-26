@@ -36,7 +36,7 @@ internal enum class SchoolPage {
     Activities, Supervision,
     // 040 behaviour notes: the director's feed «ملاحظات السلوك» and the teacher's «ملاحظاتي»; with an id, one note.
     BehaviourNotes, MyBehaviourNotes,
-    // 050: «إدارة المدرسة».
+    // 051: «إدارة المدرسة».
     Admin,
 }
 

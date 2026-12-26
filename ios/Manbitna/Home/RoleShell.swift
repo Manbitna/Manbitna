@@ -101,7 +101,7 @@ private struct ShellContent: View {
     @State private var showingSwitcher = false
     /// Unread announcements and unread unmuted rooms, for the Messages tab and its segments (033 FR-016).
     @State private var messages = MessagesSummary()
-    /// What waits behind each entry, asked again as the page changes (050 FR-015).
+    /// What waits behind each entry, asked again as the page changes (051 FR-015).
     @State private var counts = MenuCounts()
     @State private var logo: SchoolLogo?
     /// What the person may scan; the scan entry shows only once the school said so (028 T028).

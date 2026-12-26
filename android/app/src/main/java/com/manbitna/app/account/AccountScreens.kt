@@ -101,7 +101,7 @@ fun AccountScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     sessionCount: Int? = null,
-    /** 050 FR-006: a teacher's own record «بياناتي», under the person. */
+    /** 051 FR-006: a teacher's own record «بياناتي», under the person. */
     onOwnRecord: (() -> Unit)? = null,
 ) {
     AccountColumn(modifier) {

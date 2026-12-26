@@ -1,7 +1,7 @@
 import Testing
 @testable import Manbitna
 
-/// 050: the entries, tabs and rows of contracts/navigation.md; a page has one place and nothing is refused.
+/// 051: the entries, tabs and rows of contracts/navigation.md; a page has one place and nothing is refused.
 /// Same rows as Android `home/SchoolSectionsTest.kt`.
 @Suite struct SchoolSectionsTests {
     private let director = SchoolAccess(role: "director", permissions: ["manage_roles", "tuition", "contact_visibility"], suggestionBox: true)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// المدرسة (050 FR-018), the office's alone: the school search, then the entries the bar has no room for and
+/// المدرسة (051 FR-018), the office's alone: the school search, then the entries the bar has no room for and
 /// «إدارة المدرسة», each with a line naming what is inside; the school switch is at the foot.
 struct SchoolHubView: View {
     let access: SchoolAccess

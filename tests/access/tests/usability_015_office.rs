@@ -84,7 +84,7 @@ async fn count(site: &AttendanceSite, sql: &str, params: &[&(dyn db::tokio_postg
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinator() {
-    // FR-003, amended by 050: the daily pages show the row of «اليوم», late registers included, and the
+    // FR-003, amended by 051: the daily pages show the row of «اليوم», late registers included, and the
     // coordinator's desk sits in her «جدولي». Attendance settings moved to «إدارة المدرسة».
     let Some(site) = AttendanceSite::start().await else {
         return;

@@ -1,4 +1,4 @@
-//! `GET /s/{slug}/{role}/admin`: «إدارة المدرسة» (050 FR-008), the pages that are set up once and visited when
+//! `GET /s/{slug}/{role}/admin`: «إدارة المدرسة» (051 FR-008), the pages that are set up once and visited when
 //! needed, in four groups. It reads no school data beyond what the shell reads; every row checks itself when it
 //! opens.
 

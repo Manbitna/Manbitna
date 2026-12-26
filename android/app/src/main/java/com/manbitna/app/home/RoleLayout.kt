@@ -1,6 +1,6 @@
 package com.manbitna.app.home
 
-/** 050 FR-017: the bar is chosen by the selected role, never by grants. Grants only remove pages inside it. */
+/** 051 FR-017: the bar is chosen by the selected role, never by grants. Grants only remove pages inside it. */
 internal val OFFICE_ROLES = setOf("director", "administrator")
 
 /** The Messages tab opens the chat list; a role without chat (student, operator) opens the announcements. */

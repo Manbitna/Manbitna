@@ -1,4 +1,4 @@
-# Data model · 050 simpler navigation
+# Data model · 051 simpler navigation
 
 No table, column, migration or SQL function changes. Everything below lives in code or on the device.
 
@@ -49,4 +49,4 @@ A figure the person may not have is absent, never zero.
 
 ## On the device
 
-`manbitna:menu-note:050` = `seen` in the browser, and the same key in each app's preferences. It holds nothing about the person.
+`manbitna:menu-note:051` = `seen` in the browser, and the same key in each app's preferences. It holds nothing about the person.

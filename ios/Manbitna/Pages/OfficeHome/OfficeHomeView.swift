@@ -51,7 +51,7 @@ struct OfficeHomeView: View {
         if let timeline = summary.timeline { currentBlock(timeline) }
         summaryBlock(summary)
         actions(summary)
-        // 050: below the urgent items.
+        // 051: below the urgent items.
         MenuNote().padding(.horizontal, Tokens.Space.s4)
         if let info = summary.info, !info.isEmpty { infoBlock(info) }
         // The director's home ends with the day (028 M02); only the finance officer, who has no day, sees fees.

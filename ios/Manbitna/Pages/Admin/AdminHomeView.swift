@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// «إدارة المدرسة» (050 FR-008): the yearly and rare pages, in groups.
+/// «إدارة المدرسة» (051 FR-008): the yearly and rare pages, in groups.
 struct AdminHomeView: View {
     let access: SchoolAccess
     let open: (SchoolRoute) -> Void

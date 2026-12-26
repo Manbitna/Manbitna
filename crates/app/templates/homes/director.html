@@ -15,7 +15,7 @@
 <div id="home-live" class="of-page" data-refresh hx-get="{{ v.refresh_href }}" hx-trigger="mb:refresh" hx-select="#home-live" hx-swap="outerHTML" hx-disinherit="*">
 <div class="home-greet">
 {{ home::band("", v.greeting, v.sub, "", v.actions) }}
-{#- 050 FR-019: on phones the notifications are a bell in the greeting; the menu has them from 600 px. #}
+{#- 051 FR-019: on phones the notifications are a bell in the greeting; the menu has them from 600 px. #}
 {% if let Some(href) = notification_href %}
 <a class="icon-btn home-bell" data-variant="on_main" href="{{ href }}" aria-label="{{ tr.t("notification-center-title") }}{% if notification_badge > 0 %}، {{ notification_badge_label }}{% endif %}">
   <svg class="icon icon-lg" aria-hidden="true"><use href="#i-bell"/></svg>{% if notification_badge > 0 %}<span class="badge" aria-hidden="true">{{ notification_badge_label }}</span>{% endif %}

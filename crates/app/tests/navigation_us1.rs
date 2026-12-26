@@ -223,7 +223,7 @@ async fn every_role_sees_a_navigation_whose_addresses_all_open_for_it() {
         assert!(home.body.contains("href=\"/account/sign-out\""), "{}", p.name);
         assert!(home.body.contains(&format!("href=\"{}\"", p.home)), "{}", p.name);
         assert!(!home.body.contains("data-school-install"), "legacy main-site paths do not promote installation");
-        // 050 FR-017, FR-018: on a phone every entry of the menu is in the bar, on «المدرسة», the home's bell
+        // 051 FR-017, FR-018: on a phone every entry of the menu is in the bar, on «المدرسة», the home's bell
         // or, for the simple layout, a link on the home.
         let school = format!("{}school", p.home);
         let mut reach = phone.clone();
@@ -243,7 +243,7 @@ async fn every_role_sees_a_navigation_whose_addresses_all_open_for_it() {
             assert_eq!(site.get(&school, &p.cookie).await.status, answer, "{}: no School page", p.name);
             reach.extend(school_hrefs(&home.body[home.body.find("<main").unwrap_or(0)..]));
         }
-        // 050 FR-019: the notifications are a bell on the home.
+        // 051 FR-019: the notifications are a bell on the home.
         if let Some(at) = home.body.find("home-bell") {
             let from = home.body[..at].rfind('<').unwrap_or(0);
             reach.extend(school_hrefs(&home.body[from..at + 300.min(home.body.len() - at)]));
@@ -509,7 +509,7 @@ async fn office_lists_open_with_summary_numbers() {
     assert!(!body.contains(r#"<dl class="stats">"#));
 }
 
-/// The tab row of a page (050): the links inside `<div class="place-tabs">`.
+/// The tab row of a page (051): the links inside `<div class="place-tabs">`.
 fn tab_hrefs(body: &str) -> BTreeSet<String> {
     let Some(start) = body.find(r#"<div class="place-tabs""#) else { return BTreeSet::new() };
     let rest = &body[start..];
@@ -518,7 +518,7 @@ fn tab_hrefs(body: &str) -> BTreeSet<String> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_tab_opens_for_the_person_who_sees_it() {
-    // 050 FR-003, FR-021, FR-025: the menu leads to pages whose tabs never answer 403.
+    // 051 FR-003, FR-021, FR-025: the menu leads to pages whose tabs never answer 403.
     let Some(site) = site().await else { return };
     let mut rows = 0;
     for p in people(&site).await {
@@ -552,7 +552,7 @@ async fn every_tab_opens_for_the_person_who_sees_it() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_administration_page_lists_what_each_office_role_may_open() {
-    // 050 FR-003, FR-008, FR-025: every row opens, no group is empty, and only the office has the page.
+    // 051 FR-003, FR-008, FR-025: every row opens, no group is empty, and only the office has the page.
     let Some(site) = site().await else { return };
     for p in people(&site).await {
         let page = site.get(&format!("{}admin", p.home), &p.cookie).await;
@@ -574,7 +574,7 @@ async fn the_administration_page_lists_what_each_office_role_may_open() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_years_programmes_and_rooms_stay_two_clicks_from_the_menu() {
-    // 050 research R11: the calendar lost its tabs, so «إدارة المدرسة» must be in the old menu already.
+    // 051 research R11: the calendar lost its tabs, so «إدارة المدرسة» must be in the old menu already.
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let home = site.get("/s/sidr/director/", &director).await;

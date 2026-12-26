@@ -20,7 +20,7 @@ import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import java.time.LocalDate
 
-/** «جدولي › الأسبوع» (050): the teacher's school week as the home's table draws it. */
+/** «جدولي › الأسبوع» (051): the teacher's school week as the home's table draws it. */
 @Composable
 internal fun TeacherWeekScreen(
     vm: ScheduleViewModel,

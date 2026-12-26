@@ -41,7 +41,7 @@
     {% block web_push_offer %}{% if !layout.noindex %}{% include "notifications/_web_push_offer.html" %}{% endif %}{% endblock %}
     <main id="main" class="page stack app-page" tabindex="-1">
       {% block page %}{% endblock %}
-      {# 050 FR-022: the menu changed. Below the urgent items, until it is dismissed or the date passes. Phones
+      {# 051 FR-022: the menu changed. Below the urgent items, until it is dismissed or the date passes. Phones
          the menu of a guardian or a student did not change on a phone, so the note hides there. #}
       {% if shell.menu_note %}<div class="banner menu-note"{% if shell.family() %} data-family{% endif %} data-menu-note data-until="2027-01-31" hidden>
         <p class="banner-text">{{ shell.tr.t("menu-note") }}</p>

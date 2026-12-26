@@ -689,7 +689,7 @@ private fun SignedInSchool(
     val kept = remember(stateKey) { KeptScreens() }
     val identity = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}"
     val hasDrawer = context.role in DRAWER_ROLES
-    // 050 FR-015: what waits behind each entry, asked again as the page changes.
+    // 051 FR-015: what waits behind each entry, asked again as the page changes.
     val counts by androidx.compose.runtime.produceState(MenuCounts(), stateKey, route.page) {
         if (context.role != "guardian" && context.role != "student") {
             value = try {
@@ -707,7 +707,7 @@ private fun SignedInSchool(
     // A teacher's pages outside the role shell keep the bar when they were reached from it.
     val hasBar = hasDrawer && !twoPane || context.role == "teacher" && navigation.current.root && route.page !in shellPages
     // Sub-pages carry no school · role line: the home's green band names the school once (the drawer still does).
-    // 050 FR-017: a saved «المدرسة» of a role that lost the tab falls back to the home.
+    // 051 FR-017: a saved «المدرسة» of a role that lost the tab falls back to the home.
     LaunchedEffect(route.page, access) {
         if (route.page == SchoolPage.School && !access.allows(SchoolPage.School)) navigator.top(SchoolRoute(SchoolPage.Home))
     }

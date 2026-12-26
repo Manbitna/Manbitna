@@ -109,7 +109,7 @@ enum StaffPages: PageArea {
     }
 }
 
-/// «جدولي › الأسبوع» (050): the teacher's own week, once the school said who the teacher is.
+/// «جدولي › الأسبوع» (051): the teacher's own week, once the school said who the teacher is.
 private struct TeacherWeekPage: View {
     let service: LiveSchedulingService
     let today: LocalDate

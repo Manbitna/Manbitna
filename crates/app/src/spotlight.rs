@@ -55,7 +55,7 @@ pub struct Params {
     pub all_roles: bool,
     /// `as=`: a chooser or a record's tasks under that one role.
     pub acting: Option<String>,
-    /// `places=1` (050): the client knows the page ids that are new with the shorter menu. Installed apps do
+    /// `places=1` (051): the client knows the page ids that are new with the shorter menu. Installed apps do
     /// not, so they get only the ids they already open.
     pub places: bool,
 }
@@ -273,7 +273,7 @@ struct Page {
     href: String,
 }
 
-/// The pages this person may open (FR-019; 050 FR-023). With `places`, the tabs and administration rows of the
+/// The pages this person may open (FR-019; 051 FR-023). With `places`, the tabs and administration rows of the
 /// new menu under their new names, plus the old pages that have no place there; without it, exactly the ids the
 /// installed apps know.
 fn pages(actor: &db::context::Actor, places: bool) -> Vec<Page> {

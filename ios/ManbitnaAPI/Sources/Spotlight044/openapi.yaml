@@ -16,7 +16,7 @@ paths:
       - {name: student, in: query, schema: {type: string, format: uuid}, description: The pupil the client has open}
       - {name: all, in: query, schema: {type: boolean}, description: Every permitted match instead of the first ones}
       - {name: roles, in: query, schema: {type: string, enum: [all]}, description: "Every role of the account in this school (FR-023); send it only when the client switches role before opening a row"}
-      - {name: places, in: query, schema: {type: integer, enum: [1]}, description: "050: the client opens the page ids of the simpler navigation"}
+      - {name: places, in: query, schema: {type: integer, enum: [1]}, description: "051: the client opens the page ids of the simpler navigation"}
       - {name: as, in: query, schema: {type: string, format: uuid}, description: "Answer a `task` or `record` step under this membership of the same account and school"}
       responses:
         "200":

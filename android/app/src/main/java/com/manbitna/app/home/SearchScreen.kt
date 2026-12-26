@@ -125,7 +125,7 @@ internal fun spotlightRoute(target: Target): SchoolRoute? {
 
 /** The app page behind a navigation id of the server (`nav.rs`). */
 private fun pageRoute(id: String?): SchoolRoute? =
-    // 050: a section of the calendar is named by the page id.
+    // 051: a section of the calendar is named by the page id.
     calendarSection(id)?.let { SchoolRoute(SchoolPage.Calendar, relatedId = it) } ?: when (id) {
     "inbox" -> SchoolPage.Inbox
     "profile" -> SchoolPage.OwnStudentProfile

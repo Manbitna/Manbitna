@@ -1,6 +1,6 @@
 import Foundation
 
-/// 050 FR-017: the bar is chosen by the selected role, never by grants; grants only remove pages inside it.
+/// 051 FR-017: the bar is chosen by the selected role, never by grants; grants only remove pages inside it.
 /// Port of Android `home/RoleLayout.kt` and `home/MessagesSegments.kt` (`contracts/navigation.md`).
 enum RoleLayout {
     static let officeRoles: Set<String> = ["director", "administrator"]

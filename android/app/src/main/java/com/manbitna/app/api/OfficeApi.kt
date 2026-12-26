@@ -160,7 +160,7 @@ interface OfficeApi {
     /** Every role of the person in this school; [acting] is the one a task or record belongs to (FR-023). */
     suspend fun spotlight(q: String, task: String? = null, record: String? = null, all: Boolean = false, acting: String? = null): SpotlightAnswer
     suspend fun remind(sessionId: String)
-    /** 050: what waits behind each entry; a figure the person may not have is absent. */
+    /** 051: what waits behind each entry; a figure the person may not have is absent. */
     suspend fun menuCounts(): MenuCounts = MenuCounts()
 }
 

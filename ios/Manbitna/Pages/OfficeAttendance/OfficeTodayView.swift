@@ -9,7 +9,7 @@ struct OfficeTodayView: View {
     let registers: any OfficeRegistersService
     let open: (SchoolRoute) -> Void
     @State private var model: OfficeTodayModel
-    /// 050 FR-009: the one day chosen; nil is today.
+    /// 051 FR-009: the one day chosen; nil is today.
     @State private var chosen: LocalDate?
     /// nil until read, so nothing is claimed late or done.
     @State private var outstanding: [OutstandingRegister]?

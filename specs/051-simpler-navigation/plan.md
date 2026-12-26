@@ -1,6 +1,6 @@
 # Implementation Plan: Simpler navigation
 
-**Branch**: `050-simpler-navigation` | **Date**: 2026-12-25 | **Spec**: [spec.md](spec.md) · [Research](research.md) · [Data model](data-model.md) · [Navigation contract](contracts/navigation.md) · [Counts API](contracts/openapi.yaml) · [Quickstart](quickstart.md) · [Mockups](../../design/mockups/050-simpler-navigation/)
+**Branch**: `051-simpler-navigation` | **Date**: 2026-12-25 | **Spec**: [spec.md](spec.md) · [Research](research.md) · [Data model](data-model.md) · [Navigation contract](contracts/navigation.md) · [Counts API](contracts/openapi.yaml) · [Quickstart](quickstart.md) · [Mockups](../../design/mockups/051-simpler-navigation/)
 
 ## Summary
 
@@ -50,7 +50,7 @@ Checked again after the design: no violation, so no complexity to justify.
 ### Documentation (this feature)
 
 ```text
-specs/050-simpler-navigation/
+specs/051-simpler-navigation/
 ├── spec.md  plan.md  research.md  data-model.md  quickstart.md
 ├── contracts/navigation.md  contracts/openapi.yaml
 ├── checklists/requirements.md

@@ -500,7 +500,7 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   color: var(--mb-bg);
 }
 
-/* «إدارة المدرسة» (050): four groups, two abreast when there is room. */
+/* «إدارة المدرسة» (051): four groups, two abreast when there is room. */
 .admin-groups {
   display: grid;
   gap: var(--mb-space-4);
@@ -529,7 +529,7 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   }
 }
 
-/* The menu carries notifications from 600 px (050): the home's bell is the phone's. */
+/* The menu carries notifications from 600 px (051): the home's bell is the phone's. */
 .home-greet {
   position: relative;
 }
@@ -546,7 +546,7 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   }
 }
 
-/* ---- Phones look like the apps (050 FR-028) ---- */
+/* ---- Phones look like the apps (051 FR-028) ---- */
 @media (max-width: 599px) {
   /* Only a home carries the school and the green band; every other page opens on a plain title bar. */
   .app-shell:not(:has(.home-band, .fam-band)) .app-rail > .school-header {
@@ -630,7 +630,7 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   }
 }
 
-/* ---- «المدرسة», the office's phone list (050 FR-018) ---- */
+/* ---- «المدرسة», the office's phone list (051 FR-018) ---- */
 .school-hub {
   display: grid;
   gap: var(--mb-space-3);

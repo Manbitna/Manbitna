@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 050 FR-017: one fixed layout per role; grants only hide pages inside it. */
+/** 051 FR-017: one fixed layout per role; grants only hide pages inside it. */
 class LayoutTableTest {
     private val director = SchoolAccess("director", listOf("manage_roles", "tuition"), scanEntrance = true)
     private val administrator = SchoolAccess("administrator", emptyList())

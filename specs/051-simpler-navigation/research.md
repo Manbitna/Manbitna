@@ -1,4 +1,4 @@
-# Research · 050 simpler navigation
+# Research · 051 simpler navigation
 
 Read against the code at `55463306`. File references are to that commit.
 
@@ -82,7 +82,7 @@ Installed apps open a page result by its id (`pageRoute` in `SearchScreen.kt`, `
 
 ## R9. The note on Home
 
-**Decision**: a hidden block on Home, shown by script when `localStorage` has no `manbitna:menu-note:050`, as `web-push-offer.js` does. The apps use their existing preference stores. All three stop on a fixed date, a constant set in the release change to 30 days after it. Without JavaScript the note does not show; the menu itself needs no explanation to work.
+**Decision**: a hidden block on Home, shown by script when `localStorage` has no `manbitna:menu-note:051`, as `web-push-offer.js` does. The apps use their existing preference stores. All three stop on a fixed date, a constant set in the release change to 30 days after it. Without JavaScript the note does not show; the menu itself needs no explanation to work.
 
 The guardian's and the student's phone menus do not change, so their apps never show it, and the web shows it to them only from 600 px. The office, teachers and the finance officer see it on both, each time with the client that changed.
 

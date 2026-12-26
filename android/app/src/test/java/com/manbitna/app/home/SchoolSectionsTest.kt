@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 050: the entries, tabs and rows of contracts/navigation.md; a page has one place and nothing is refused. */
+/** 051: the entries, tabs and rows of contracts/navigation.md; a page has one place and nothing is refused. */
 class SchoolSectionsTest {
     private val director = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"), scanEntrance = true, suggestionBox = true)
     private val administrator = SchoolAccess("administrator", emptyList())

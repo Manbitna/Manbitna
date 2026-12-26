@@ -51,7 +51,7 @@ fun CalendarScreen(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onOpenRoomWeek: ((String) -> Unit)? = null,
-    /** 050: one section alone (`years`, `exceptions`, `programmes`, `rooms`); null shows the four as tabs. */
+    /** 051: one section alone (`years`, `exceptions`, `programmes`, `rooms`); null shows the four as tabs. */
     section: String? = null,
 ) {
     val colors = LocalMbColors.current

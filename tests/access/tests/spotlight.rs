@@ -614,7 +614,7 @@ async fn acting_as_another_persons_role_is_not_found() {
     assert!(!rows(&answer).is_empty() && rows(&answer).iter().all(|r| r["membershipId"] == own.to_string()), "{answer}");
 }
 
-/// 050 FR-023: the new pages answer to their old names, and an installed app keeps the ids it knows.
+/// 051 FR-023: the new pages answer to their old names, and an installed app keeps the ids it knows.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn old_names_find_the_new_pages() {
     let Some(site) = AttendanceSite::start().await else { return };

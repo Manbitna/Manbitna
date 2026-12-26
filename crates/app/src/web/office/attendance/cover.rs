@@ -228,7 +228,7 @@ async fn desk(
     let state = ListState::parse(DESK, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let (items, _) = desk_load(&req, tr, &state, today).await.map_err(|e| auth.internal(e))?;
     let mut list = queue::data_view(tr, &fmt, &state, &desk_spec(tr, cover_root(&req.actor)), &DESK_SORTS, &items);
-    // The absences are the other half of the tab (050 FR-011): their own list, one click away.
+    // The absences are the other half of the tab (051 FR-011): their own list, one click away.
     list.views.push(ViewTab { label: tr.t("place-cover-absences"), href: absences_root(&req.actor), ..ViewTab::default() });
     let date = NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").unwrap_or(today);
     let frame = Frame {

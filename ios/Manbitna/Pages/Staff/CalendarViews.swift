@@ -21,7 +21,7 @@ struct CalendarView: View {
     let monthNames: String?
 
     var onOpenRoomWeek: ((String) -> Void)?
-    /// 050: one section alone; nil shows the four as tabs.
+    /// 051: one section alone; nil shows the four as tabs.
     private let section: Tab?
 
     @State private var tab: Tab

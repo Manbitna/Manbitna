@@ -199,7 +199,7 @@ async fn overview_separates_current_preparing_and_published_future_and_preserves
         .unwrap();
     site.db.owner.execute("UPDATE timetables SET status = 'published', published_by = $2, published_at = now(), publication_id = $3 WHERE id = $1", &[&current, &ids::MEMBERSHIP_SIDR_DIRECTOR, &publication]).await.unwrap();
     let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    // 050: the versions have their own page; the form still posts to the timetables.
+    // 051: the versions have their own page; the form still posts to the timetables.
     let root = "/s/sidr/director/office/timetables";
     let listed = "/s/sidr/director/office/timetables/versions";
     let page = site.get(listed, &cookie).await;

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What waits behind each entry, by tab id (050 FR-015; Android `api/OfficeApi.kt` `MenuCounts`). A figure the
+/// What waits behind each entry, by tab id (051 FR-015; Android `api/OfficeApi.kt` `MenuCounts`). A figure the
 /// person may not have is absent; `messages` is announcements and chat.
 struct MenuCounts: Equatable, Sendable {
     var tabs: [String: Int] = [:]
@@ -33,7 +33,7 @@ extension EnvironmentValues {
     @Entry var menuCounts = MenuCounts()
 }
 
-/// The tab row of an entry (050 FR-014): one row, the tab of the page shown selected.
+/// The tab row of an entry (051 FR-014): one row, the tab of the page shown selected.
 struct PlaceTabs: View {
     let tabs: [SchoolSections.PlaceTab]
     let page: SchoolPage
@@ -54,10 +54,10 @@ struct PlaceTabs: View {
     }
 }
 
-/// 050 FR-022: the note that the menu changed, on the home of the office, teachers and finance officers, until it
+/// 051 FR-022: the note that the menu changed, on the home of the office, teachers and finance officers, until it
 /// is closed on this device or the date passes. Guardians and students never see it: their phone menu did not change.
 struct MenuNote: View {
-    @AppStorage("manbitna:menu-note:050") private var closed = false
+    @AppStorage("manbitna:menu-note:051") private var closed = false
     @Environment(\.l10n) private var l10n
 
     var body: some View {

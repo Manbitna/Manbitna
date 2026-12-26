@@ -5410,7 +5410,7 @@ activities-notice-changed = حُفظت التغييرات.
 activities-notice-reasked = حُفظت التغييرات وأُعيدت الدعوة. عدد الطلاب: { $count }.
 activities-notice-cancelled = أُلغي النشاط.
 
-## Navigation: places, tabs and administration rows (050)
+## Navigation: places, tabs and administration rows (051)
 place-today = اليوم
 place-absent = الغائبون
 place-cover = الغيابات والتعويض

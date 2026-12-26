@@ -534,7 +534,7 @@ mod block_tests {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The web's table of places against the two apps' (050 FR-020, contracts/navigation.md)
+// The web's table of places against the two apps' (051 FR-020, contracts/navigation.md)
 // ---------------------------------------------------------------------------------------------
 
 pub const WEB_PLACES: &str = "crates/app/src/places.rs";

@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import com.manbitna.app.R
 
 /*
- * Where every page lives (050; contracts/navigation.md): the entries, their tabs and the rows of
+ * Where every page lives (051; contracts/navigation.md): the entries, their tabs and the rows of
  * «إدارة المدرسة». The same table as the web's `places.rs`; `cargo run -p tokens -- parity` compares them,
  * so keep one `place(` or `tab(` per line with its id first.
  */

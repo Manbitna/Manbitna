@@ -1,4 +1,4 @@
-//! What the layout renders as navigation, from the table of [`crate::places`] (050), and the frozen list of
+//! What the layout renders as navigation, from the table of [`crate::places`] (051), and the frozen list of
 //! page ids the search still answers for apps released before it.
 //!
 //! A page appears only when the access policy lets this membership open it: every entry names the
@@ -43,7 +43,7 @@ const NOT_OFFICE: &[Role] = &[Role::Teacher, Role::Guardian, Role::Student, Role
 // 040 behaviour notes: «ملاحظاتي» is the teacher's alone.
 const NOT_TEACHER: &[Role] = &[Role::Director, Role::Administrator, Role::Guardian, Role::Student, Role::FinanceOfficer];
 
-/// The pages and ids the apps released before 050 know. Frozen: new pages belong to [`crate::places`].
+/// The pages and ids the apps released before 051 know. Frozen: new pages belong to [`crate::places`].
 const DEFS: &[Def] = &[
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", action: Action::ViewInbox, hide_from: OFFICE },
     Def { id: "profile", label: "family-profile-title", icon: "user", path: "profile", action: Action::ViewHome(Role::Student), hide_from: &[] },
@@ -84,7 +84,7 @@ const DEFS: &[Def] = &[
     Def { id: "inventory", label: "inventory-title", icon: "layout-grid", path: "office/inventory", action: Action::ManageInventory, hide_from: &[] },
     Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", action: Action::ViewTuition, hide_from: &[] },
     Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", action: Action::ManageSettings, hide_from: &[] },
-    // 050: «إدارة المدرسة», until the new menu replaces the entries above. Both office roles open the inventory,
+    // 051: «إدارة المدرسة», until the new menu replaces the entries above. Both office roles open the inventory,
     // so both have a row.
     Def { id: "admin", label: "nav-administration", icon: "school", path: "admin", action: Action::ManageInventory, hide_from: NOT_OFFICE },
 ];
@@ -125,7 +125,7 @@ pub fn items(member: &Member, slug: &str) -> Vec<Entry> {
 pub struct NavGroup {
     pub label: String,
     pub items: Vec<NavItem>,
-    /// The run sits at the foot, above the person (050 FR-001).
+    /// The run sits at the foot, above the person (051 FR-001).
     pub foot: bool,
 }
 
@@ -134,7 +134,7 @@ pub struct NavGroup {
 pub struct NavView {
     /// Accessible name of both navigations.
     pub label: String,
-    /// The side navigation: the menu of 050 ([`crate::places::menu`]), and «إدارة المدرسة» at its foot.
+    /// The side navigation: the menu of 051 ([`crate::places::menu`]), and «إدارة المدرسة» at its foot.
     pub side: Vec<NavGroup>,
     /// Where the menu asks for its counts.
     pub counts_src: String,
@@ -157,7 +157,7 @@ pub fn view(menu: &[crate::places::Entry], bar: &[crate::places::Entry], tr: Tra
         href: e.href.clone(),
         icon: e.icon.to_string(),
         current: e.current,
-        // The count arrives after the page (050 FR-016).
+        // The count arrives after the page (051 FR-016).
         slot: if e.id == "home" || e.id == "admin" { String::new() } else { e.id.to_string() },
         ..NavItem::default()
     };
@@ -167,7 +167,7 @@ pub fn view(menu: &[crate::places::Entry], bar: &[crate::places::Entry], tr: Tra
         .filter(|g| !g.items.is_empty())
         .collect();
     let counts_src = menu.first().map(|home| format!("{}menu/counts", home.href)).unwrap_or_default();
-    // The bar asks for its own counts: a slot each, filled by `menu/counts` (050 FR-016).
+    // The bar asks for its own counts: a slot each, filled by `menu/counts` (051 FR-016).
     let bar = bar.iter().map(|e| NavItem { slot: if matches!(e.id, "home" | "school" | "scan") { String::new() } else { e.id.to_string() }, ..item(e) }).collect();
     Some(NavView {
         label: tr.t("nav-label"),

@@ -126,7 +126,7 @@ fn run() -> Result<bool, String> {
             }
             let web = tokens::parity::phone_web_diff(&root)?;
             if !web.is_empty() {
-                println!("\ntokens parity: the web and the apps differ (050 FR-020):\n  {}", web.join("\n  "));
+                println!("\ntokens parity: the web and the apps differ (051 FR-020):\n  {}", web.join("\n  "));
                 return Ok(false);
             }
             let blocks = tokens::parity::check_blocks(&root)?;

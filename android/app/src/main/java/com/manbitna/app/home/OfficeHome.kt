@@ -456,7 +456,7 @@ internal fun OfficeHomeContent(
                         }
                     }
                 }
-                // 050: below the urgent items.
+                // 051: below the urgent items.
                 item(key = "menu-note") { MenuNote(padded) }
                 // What the design lacks but the school sends follows it (iPhone does the same).
                 if (summary.info.isNotEmpty()) item(key = "info") { MbInfoLine(summary.info, onTarget, padded) }

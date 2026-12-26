@@ -42,7 +42,7 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     // 040 behaviour notes: the director's feed and a teacher's own notes; with an id, that note's detail.
     case BehaviourNotes, MyBehaviourNotes
     case NotificationCenter
-    // 050: «إدارة المدرسة».
+    // 051: «إدارة المدرسة».
     case Admin
 }
 

@@ -1,4 +1,4 @@
-//! The office's «المدرسة» on a phone (050 FR-018): the school search, then what the bar has no room for. The
+//! The office's «المدرسة» on a phone (051 FR-018): the school search, then what the bar has no room for. The
 //! same list as the apps' School tab; wider windows have the menu. It reads no school data beyond the shell's.
 
 use askama::Template;

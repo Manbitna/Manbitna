@@ -18,7 +18,7 @@ import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 
-/** «إدارة المدرسة» (050 FR-008): the yearly and rare pages, in groups. */
+/** «إدارة المدرسة» (051 FR-008): the yearly and rare pages, in groups. */
 @Composable
 internal fun AdminScreen(groups: List<AdminGroup>, onSelect: (SchoolRoute) -> Unit, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
     val space = LocalMbSpacing.current

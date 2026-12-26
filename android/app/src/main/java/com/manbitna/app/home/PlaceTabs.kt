@@ -6,7 +6,7 @@ import com.manbitna.app.api.MenuCounts
 import com.manbitna.app.ui.components.MbTabItem
 import com.manbitna.app.ui.components.MbTabs
 
-/** The tab row of an entry (050 FR-014): one row, the tab of the page shown selected. */
+/** The tab row of an entry (051 FR-014): one row, the tab of the page shown selected. */
 @Composable
 internal fun PlaceTabs(tabs: List<PlaceTab>, page: SchoolPage, counts: MenuCounts, onSelect: (SchoolRoute) -> Unit) {
     MbTabs(
