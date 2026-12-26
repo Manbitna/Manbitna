@@ -489,6 +489,19 @@ mod tests {
     }
 
     #[test]
+    fn redirect_responses_are_rejected() {
+        let redirect = HttpReply {
+            status: 307,
+            retry_after_secs: None,
+            body: json!({"success": true, "data": {"id": Uuid::nil()}}).to_string(),
+        };
+        assert_eq!(
+            RealtimeKit::envelope::<Value>(redirect).unwrap_err(),
+            Error::Status(307)
+        );
+    }
+
+    #[test]
     fn errors_and_admission_debug_hide_credentials() {
         let err = RealtimeKit::envelope::<Value>(HttpReply {
             status: 403,

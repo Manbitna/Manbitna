@@ -77,7 +77,8 @@ fn fetch_json<'a>(
         let mut init = RequestInit::new();
         init.with_method(method).with_headers(request_headers);
         if !follow_redirects {
-            init.with_redirect(worker::RequestRedirect::Error);
+            // The Worker compatibility date predates support for redirect: error.
+            init.with_redirect(worker::RequestRedirect::Manual);
         }
         if let Some(body) = &body {
             init.with_body(Some(JsValue::from_str(body)));

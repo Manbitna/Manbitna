@@ -612,11 +612,21 @@ fn media_refused(auth: &Auth, error: Refusal) -> Result<Response, Problem> {
     }
 }
 
-fn provider_unavailable() -> Response {
-    wire_response(
+#[derive(Clone, Copy)]
+pub struct VoiceProviderFailure {
+    pub operation: &'static str,
+    pub error: crate::realtimekit::Error,
+}
+
+fn provider_unavailable(operation: &'static str, error: crate::realtimekit::Error) -> Response {
+    let mut response = wire_response(
         StatusCode::SERVICE_UNAVAILABLE,
         json!({"code": "voice_provider_unavailable"}),
-    )
+    );
+    response
+        .extensions_mut()
+        .insert(VoiceProviderFailure { operation, error });
+    response
 }
 
 async fn admit(
@@ -665,8 +675,9 @@ async fn admit(
     {
         request.commit().await.map_err(|e| auth.internal(e))?;
         drop(conn);
-        let Ok(meeting) = provider.create_meeting(lesson).await else {
-            return Ok(provider_unavailable());
+        let meeting = match provider.create_meeting(lesson).await {
+            Ok(meeting) => meeting,
+            Err(error) => return Ok(provider_unavailable("voice_create_meeting", error)),
         };
         let persisted = async {
             let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -716,7 +727,7 @@ async fn admit(
     .await;
     let issued = match issued {
         Ok(issued) => issued,
-        Err(_) => {
+        Err(error) => {
             if let Ok(mut conn) = db.lease().await
                 && let Ok(request) = auth.begin(&mut conn).await
                 && media::abort_admission(&request, lesson, &reservation)
@@ -725,7 +736,7 @@ async fn admit(
             {
                 let _ = request.commit().await;
             }
-            return Ok(provider_unavailable());
+            return Ok(provider_unavailable("voice_admit_participant", error));
         }
     };
     let persisted = async {
@@ -790,7 +801,7 @@ async fn connected(
     match provider.verify_connected(meeting, alias).await {
         Ok(true) => {}
         Ok(false) => return media_refused(&auth, Refusal::Conflict),
-        Err(_) => return Ok(provider_unavailable()),
+        Err(error) => return Ok(provider_unavailable("voice_verify_host", error)),
     }
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
@@ -869,12 +880,12 @@ async fn live_action(
     .await;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
-    if changed.is_err() {
+    if let Err(error) = changed {
         media::abort_moderation(&request, lesson, &moderation)
             .await
             .map_err(|e| problem(auth, e))?;
         request.commit().await.map_err(|e| auth.internal(e))?;
-        return Ok(provider_unavailable());
+        return Ok(provider_unavailable("voice_moderation", error));
     }
     media::apply_moderation(&request, lesson, child, action, generation, &moderation)
         .await
