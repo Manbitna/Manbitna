@@ -442,6 +442,7 @@ mod tests {
             suggestion_box: false,
             group_chat: false,
             behaviour_unread: 0,
+            operator: None,
         }
     }
 

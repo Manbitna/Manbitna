@@ -128,7 +128,7 @@ pub async fn end(
             .query_typed(
                 "SELECT EXISTS (SELECT 1 FROM memberships m \
                                   JOIN permission_grants g ON g.school_id = m.school_id AND g.membership_id = m.id \
-                                 WHERE m.status = 'active' AND m.id <> $1 \
+                                 WHERE m.status = 'active' AND m.role <> 'support' AND m.id <> $1 \
                                    AND g.permission = 'manage_roles' AND g.revoked_at IS NULL \
                                    AND (g.ends_at IS NULL OR g.ends_at > now()))",
                 &[(&membership_id, Type::UUID)],

@@ -12,6 +12,8 @@ pub enum Kind {
     Suggestion,
     ExtraSession,
     ActivityReply,
+    /// An operator opened or ended an access to the school (053 FR-003); written by the database.
+    OperatorAccess,
 }
 
 impl Kind {
@@ -23,6 +25,7 @@ impl Kind {
             Self::Suggestion => "suggestion_submitted",
             Self::ExtraSession => "extra_session",
             Self::ActivityReply => "activity_reply",
+            Self::OperatorAccess => "operator_access",
         }
     }
 }
@@ -102,6 +105,7 @@ impl Entry {
             "suggestion_submitted" => Kind::Suggestion,
             "extra_session" => Kind::ExtraSession,
             "activity_reply" => Kind::ActivityReply,
+            "operator_access" => Kind::OperatorAccess,
             _ => return Err(crate::Error::Data("unknown notification center event".into())),
         };
         Ok(Self {
@@ -142,6 +146,13 @@ pub async fn badge(req: &crate::context::Request<'_>) -> crate::Result<i64> {
 pub async fn read(
     req: &crate::context::Request<'_>, id: Uuid, key: Uuid, operation: ReadOperation,
 ) -> Result<Option<(Entry, bool)>, crate::inbox::Refusal> {
+    // 053: an operator opening an alert leaves the member's unread marks alone (a GET under an access
+    // writes nothing, whatever its level).
+    if matches!(operation, ReadOperation::Open) && req.actor.operator.is_some() {
+        let rows = req.tx.query_typed(&format!("{VISIBLE} SELECT * FROM visible WHERE id = $1"), &[(&id, Type::UUID)])
+            .await.map_err(crate::Error::from)?;
+        return Ok(rows.first().map(Entry::from_row).transpose()?.map(|entry| (entry, false)));
+    }
     let operation = match operation {
         ReadOperation::Open => "notification_center.open",
         ReadOperation::Mark => "notification_center.read",

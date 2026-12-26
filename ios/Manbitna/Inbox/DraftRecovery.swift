@@ -224,6 +224,7 @@ struct DraftRecovery: Sendable {
     private static let version: UInt8 = 1
     private static let fileExtension = "draft"
 
+    private let keeps: Bool
     let scope: DraftScope
     private let keys: any DraftKeyStoring
     private let directory: URL
@@ -241,8 +242,10 @@ struct DraftRecovery: Sendable {
         scope: DraftScope,
         keys: any DraftKeyStoring = KeychainDraftKeyStore(),
         directory: URL = DraftRecovery.defaultDirectory,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        keeps: Bool = true
     ) {
+        self.keeps = keeps
         self.scope = scope
         self.keys = keys
         self.directory = directory
@@ -293,6 +296,8 @@ struct DraftRecovery: Sendable {
             dirty: dirty,
             savedAt: Date(timeIntervalSince1970: milliseconds / 1000)
         )
+        // 053: under an operator's session nothing is written to the phone.
+        guard keeps else { return draft }
         guard let key = try keys.key(for: scope.keyAccount, creating: true) else {
             throw SessionStoreError.keychain(errSecItemNotFound)
         }

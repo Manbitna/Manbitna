@@ -369,6 +369,8 @@ pub enum ProblemCode {
     CodeLocked,
     RateLimited,
     InvitationUnavailable,
+    /// 053: schools no longer grant support access.
+    SupportGrantsRemoved,
     Unauthenticated,
     Forbidden,
     MembershipEnded,
@@ -552,6 +554,7 @@ impl ProblemCode {
             ProblemCode::CodeLocked => "code_locked",
             ProblemCode::RateLimited => "rate_limited",
             ProblemCode::InvitationUnavailable => "invitation_unavailable",
+            ProblemCode::SupportGrantsRemoved => "support_grants_removed",
             ProblemCode::Unauthenticated => "unauthenticated",
             ProblemCode::Forbidden => "forbidden",
             ProblemCode::MembershipEnded => "membership_ended",
@@ -639,7 +642,8 @@ impl ProblemCode {
             ProblemCode::CodeInvalid => StatusCode::BAD_REQUEST,
             ProblemCode::CodeExpired
             | ProblemCode::CodeLocked
-            | ProblemCode::InvitationUnavailable => StatusCode::GONE,
+            | ProblemCode::InvitationUnavailable
+            | ProblemCode::SupportGrantsRemoved => StatusCode::GONE,
             ProblemCode::RateLimited => StatusCode::TOO_MANY_REQUESTS,
             ProblemCode::Unauthenticated => StatusCode::UNAUTHORIZED,
             ProblemCode::Forbidden
@@ -732,6 +736,7 @@ impl ProblemCode {
             ProblemCode::CodeLocked => "problem-code-locked",
             ProblemCode::RateLimited => "problem-rate-limited",
             ProblemCode::InvitationUnavailable => "problem-invitation-unavailable",
+            ProblemCode::SupportGrantsRemoved => "problem-support-grants-removed",
             ProblemCode::Unauthenticated => "problem-unauthenticated",
             ProblemCode::Forbidden => "problem-forbidden",
             ProblemCode::MembershipEnded => "problem-membership-ended",
@@ -929,7 +934,12 @@ impl Problem {
 
     /// Attaches a server-side cause for logging. Never exposed in the HTTP response body or headers.
     pub fn with_cause(mut self, cause: impl std::fmt::Display) -> Problem {
-        self.internal_cause = Some(cause.to_string());
+        let cause = cause.to_string();
+        // 053 FR-009: under `read` access the database refuses the write; a refusal, not a failure.
+        if self.code == ProblemCode::Internal && cause.ends_with("(25006)") {
+            self.code = ProblemCode::Forbidden;
+        }
+        self.internal_cause = Some(cause);
         self
     }
 
@@ -1132,6 +1142,12 @@ pub fn is_same_origin(headers: &axum::http::HeaderMap) -> bool {
     }
 }
 
+/// The console posts an entry ticket from the product's address to a school's (053): another origin of
+/// the same site. The ticket itself is the capability, single use and minted for an operator only.
+fn is_same_site(headers: &axum::http::HeaderMap) -> bool {
+    headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) == Some("same-site")
+}
+
 /// The query names that say which part of a list or week a page shows: its search, filters, period and page.
 /// Never a one-time word (`notice`, `error`) or what opens a form (`slot`, `new`, `student`), which would
 /// come back after the save.
@@ -1249,9 +1265,14 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
     request.extensions_mut().insert(facts);
 
     let path = request.uri().path().to_string();
-    let refused = is_unsafe(request.method())
+    let cross_origin = is_unsafe(request.method())
         && Surface::of_path(&path) == Surface::Web
-        && !is_same_origin(request.headers());
+        && !is_same_origin(request.headers())
+        && !(path == "/support/enter" && is_same_site(request.headers()));
+    // 053 FR-016: the account of the member acted as is theirs alone.
+    let support = crate::auth::in_support(request.headers());
+    let account = support && (path == "/account" || path.starts_with("/account/"));
+    let refused = cross_origin || account;
     let inner: Pin<Box<dyn Future<Output = Response> + Send>> = if refused {
         let headers = request.headers().clone();
         Box::pin(WithNonce {
@@ -1259,7 +1280,7 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
             browser: browser.clone(),
             inner: Box::pin(async move {
                 Problem::for_request(ProblemCode::Forbidden, &path, &headers)
-                    .refused("cross_origin")
+                    .refused(if account { "support_account" } else { "cross_origin" })
                     .into_response()
             }),
         })
@@ -1271,6 +1292,15 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
         })
     };
     let mut response = inner.await;
+    // A support session that no longer works must not stand in front of the browser's own.
+    let to_sign_in = response.status() == axum::http::StatusCode::UNAUTHORIZED
+        || response.headers().get(header::LOCATION).is_some_and(|l| l.as_bytes().starts_with(b"/sign-in"));
+    if support
+        && to_sign_in
+        && let Ok(cookie) = HeaderValue::from_str(&crate::auth::clear_support_cookie())
+    {
+        response.headers_mut().append(header::SET_COOKIE, cookie);
+    }
     secure_headers(&mut response, request_id, &nonce, browser.as_ref());
     response
 }
@@ -1585,6 +1615,7 @@ mod tests {
             ProblemCode::CodeLocked,
             ProblemCode::RateLimited,
             ProblemCode::InvitationUnavailable,
+            ProblemCode::SupportGrantsRemoved,
             ProblemCode::Unauthenticated,
             ProblemCode::Forbidden,
             ProblemCode::MembershipEnded,

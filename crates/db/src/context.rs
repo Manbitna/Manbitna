@@ -74,6 +74,20 @@ pub struct Actor {
     // 040 behaviour notes
     /// Notes this director has not opened (the «ملاحظات السلوك» badge, 040 FR-019); 0 for other roles.
     pub behaviour_unread: i64,
+    /// Set when an operator is behind the request (053): `membership_id` is then the member they act
+    /// as, or the school's "Manbitna support".
+    pub operator: Option<OperatorBehind>,
+}
+
+/// The access a bound session works under.
+#[derive(Clone, Copy, Debug)]
+pub struct OperatorBehind {
+    pub access_id: Uuid,
+    pub level: crate::operator_access::Level,
+    /// When the access opened, on the school's clock.
+    pub since: chrono::NaiveDateTime,
+    /// Acting as a member, not as "Manbitna support".
+    pub impersonating: bool,
 }
 
 impl Actor {
@@ -109,6 +123,7 @@ impl Actor {
             suggestion_box: false,
             group_chat: false,
             behaviour_unread: 0,
+            operator: operator_behind(row)?,
             school: SchoolContext {
                 slug: row.try_get("school_slug")?,
                 status: row.try_get("school_status")?,
@@ -135,6 +150,18 @@ impl Actor {
             },
         })
     }
+}
+
+fn operator_behind(row: &Row) -> Result<Option<OperatorBehind>> {
+    let Some(access_id) = row.try_get::<_, Option<Uuid>>("operator_access_id")? else {
+        return Ok(None);
+    };
+    let level: String = row.try_get("operator_access_level")?;
+    let level = crate::operator_access::Level::parse(&level)
+        .ok_or_else(|| Error::Data(format!("unknown level `{level}`")))?;
+    let since = row.try_get("operator_since")?;
+    let impersonating = row.try_get("operator_impersonating")?;
+    Ok(Some(OperatorBehind { access_id, level, since, impersonating }))
 }
 
 /// An authenticated request: the open transaction (school context already set) and the actor.
@@ -167,28 +194,47 @@ pub async fn begin_request<'a>(
     request_id: Uuid,
 ) -> Result<Option<Request<'a>>> {
     let tx = client.transaction().await?;
-    enter(tx, token_hash, membership_id, request_id).await
+    enter(tx, token_hash, membership_id, request_id, None).await
 }
 
 /// `app.begin_request` inside an open transaction: the actor, or `None` when the session or
 /// membership is not valid. Every entry point reads the context here.
-async fn read_actor(tx: &Transaction<'_>, token_hash: &[u8], membership_id: Uuid) -> Result<Option<Actor>> {
+///
+/// `request` is the method and path (`"GET /s/sidr/director/"`), which only a session bound to an
+/// operator access uses: it is logged, and it makes a `GET` read only. `None` reads only there.
+async fn read_actor(
+    tx: &Transaction<'_>,
+    token_hash: &[u8],
+    membership_id: Uuid,
+    request: Option<&str>,
+) -> Result<Option<Actor>> {
     // Each LATERAL fact reads the context begin_request sets, so it refers to `b`: an uncorrelated
     // function in FROM may otherwise be planned before begin_request and see no context (040 T045).
-    let rows = tx
-        .query_typed(
-            &format!(
-                "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {}, c AS chat_enabled \
-                   FROM app.begin_request($1, $2) b, \
-                        LATERAL (SELECT * FROM app.suggestion_facts() WHERE b.membership_id IS NOT NULL OFFSET 0) f, \
-                        LATERAL app.behaviour_unread(b.membership_id) u, \
-                        LATERAL app.chat_enabled(b.membership_id) c",
-                crate::suggestions::FACTS,
-                crate::behaviour::read::UNREAD_FACT
-            ),
-            &[(&token_hash, Type::BYTEA), (&membership_id, Type::UUID)],
-        )
+    let sql = format!(
+        "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {}, c AS chat_enabled \
+           FROM app.begin_request($1, $2, $3, $4) b, \
+                LATERAL (SELECT * FROM app.suggestion_facts() WHERE b.membership_id IS NOT NULL OFFSET 0) f, \
+                LATERAL app.behaviour_unread(b.membership_id) u, \
+                LATERAL app.chat_enabled(b.membership_id) c",
+        crate::suggestions::FACTS,
+        crate::behaviour::read::UNREAD_FACT
+    );
+    let [t0, t1, t2, t3] = [Type::BYTEA, Type::UUID, Type::TEXT, Type::BOOL];
+    let mut rows = tx
+        .query_typed(&sql, &[(&token_hash, t0.clone()), (&membership_id, t1.clone()), (&request, t2.clone()), (&true, t3.clone())])
         .await?;
+    // 053 FR-017: a page view is never committed by its handler, so the line of a bound session
+    // commits here, on its own, and the request starts again without writing a second one.
+    let bound = match rows.first() {
+        Some(row) => row.try_get::<_, Option<Uuid>>("operator_access_id")?.is_some(),
+        None => false,
+    };
+    if bound {
+        tx.batch_execute("COMMIT; BEGIN").await?;
+        rows = tx
+            .query_typed(&sql, &[(&token_hash, t0), (&membership_id, t1), (&request, t2), (&false, t3)])
+            .await?;
+    }
     let Some(row) = rows.first() else {
         return Ok(None);
     };
@@ -208,8 +254,9 @@ async fn enter<'a>(
     token_hash: &[u8],
     membership_id: Uuid,
     request_id: Uuid,
+    request: Option<&str>,
 ) -> Result<Option<Request<'a>>> {
-    match read_actor(&tx, token_hash, membership_id).await? {
+    match read_actor(&tx, token_hash, membership_id, request).await? {
         None => {
             tx.rollback().await?;
             Ok(None)
@@ -336,9 +383,10 @@ pub async fn begin_request_diagnosed<'a>(
     token_hash: &[u8],
     membership_id: Uuid,
     request_id: Uuid,
+    request: Option<&str>,
 ) -> Result<Entry<'a>> {
     let tx = client.transaction().await?;
-    if let Some(actor) = read_actor(&tx, token_hash, membership_id).await? {
+    if let Some(actor) = read_actor(&tx, token_hash, membership_id, request).await? {
         return Ok(Entry::Ready(Request { tx, actor, request_id }));
     }
     let known = my_memberships(&tx, token_hash).await?;
@@ -360,6 +408,7 @@ pub async fn begin_request_for_role<'a>(
     school_slug: &str,
     role: Role,
     request_id: Uuid,
+    request: Option<&str>,
 ) -> Result<Entry<'a>> {
     let tx = client.transaction().await?;
     let known = my_memberships(&tx, token_hash).await?;
@@ -378,8 +427,8 @@ pub async fn begin_request_for_role<'a>(
         tx.rollback().await?;
         return Ok(Entry::NoMembership);
     };
-    Ok(match enter(tx, token_hash, membership_id, request_id).await? {
-        Some(request) => Entry::Ready(request),
+    Ok(match enter(tx, token_hash, membership_id, request_id, request).await? {
+        Some(entered) => Entry::Ready(entered),
         None => Entry::NoMembership,
     })
 }

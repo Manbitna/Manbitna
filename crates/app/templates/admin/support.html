@@ -1,9 +1,6 @@
 {% extends "layouts/app.html" %}
-{# Support grants for platform operators (feature 001 T081, FR-022; web-routes.md "School
-   administration"). Director, or administrator with manage_roles. Components #8 select, #4 text
-   field, #24 status chip, #35 dialog, #18 tabs. #}
-{% import "components/inputs.html" as inputs %}
-{% import "components/actions.html" as actions %}
+{# Who from Manbitna had the school open (feature 053). Director, or administrator with
+   manage_roles. #24 status chip, #35 dialog. #}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/data-view.html" as dv %}
@@ -12,26 +9,11 @@
 {% block page %}
 {{ nav::page_header(title, no_actions, shell.row_back, shell.back_label, "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
-{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <p class="t-body">{{ intro }}</p>
 
 {{ dv::data_view(list) }}
 <p><a class="btn" data-variant="secondary" href="{{ audit_href }}">{{ audit_label }}</a></p>
-{% for g in grants %}
-{% call fb::sheet(g.detail_id, g.title, close_label, "action", false, form_action) %}
-<div class="stack" data-testid="support-details">{% for d in g.details %}<p class="t-body">{{ d }}</p>{% endfor %}</div>
-{% endcall %}
-{% if let Some((dialog_id, action)) = g.revoke %}
-{{ sheets::confirm(tr, dialog_id, tr.t("support-revoke"), tr.t("support-revoke-body"), action, tr.t("support-revoke"), form_action, tr.t("grant-revoke-reason-label")) }}
-{% endif %}
+{% for (dialog_id, action) in open %}
+{{ sheets::confirm(tr, dialog_id, tr.t("support-end"), tr.t("support-end-body"), action, tr.t("support-end"), page_href) }}
 {% endfor %}
-
-{% call fb::sheet("new-support", form_title, close_label, "action", !form.errors.operator.is_empty() || !form.errors.purpose.is_empty() || !form.errors.duration.is_empty(), form_action) %}
-  <form method="post" action="{{ form_action }}" class="stack form-body" novalidate>
-    {% call inputs::select("operator", operator_label, form.operators, form.operator, "", form.errors.operator, true) %}{% endcall %}
-    {% call inputs::field("purpose", purpose_label, "text", form.purpose, "", form.errors.purpose, true) %}{% endcall %}
-    {% call inputs::select("duration", duration_label, form.durations, form.duration, max_hint, form.errors.duration, true) %}{% endcall %}
-    <div class="sheet-actions">{% call actions::button(submit_label, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ form_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
-  </form>
-{% endcall %}
 {% endblock %}

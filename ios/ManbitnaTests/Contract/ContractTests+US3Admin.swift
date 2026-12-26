@@ -193,34 +193,13 @@ extension ContractTests {
 }
 
 extension ContractFixturesTests {
-    // MARK: US3 support access (001), needs the platform operator the fixture schools have
+    // MARK: US3 operator access (053), as the school reads it
 
-    @Test func directorGrantsAndRevokesSupportAccess() async throws {
+    @Test func directorReadsOperatorAccesses() async throws {
         let director = try await ContractHarness.shared.fixture(.sidrDirector)
         let membershipId = director.membershipId
-        _ = try await read("listSupportGrants") {
-            try await director.api.workspace.listSupportGrants(path: .init(membershipId: membershipId)).ok.body.json
-        }
-        let now = Date()
-        _ = try await read("createSupportGrant") {
-            try await director.api.workspace.createSupportGrant(
-                path: .init(membershipId: membershipId),
-                body: .json(.init(
-                    operatorEmail: "operator@example.test", purpose: "contract test",
-                    startsAt: now.addingTimeInterval(3600), endsAt: now.addingTimeInterval(7200)
-                ))
-            ).created.body.json
-        }
-        let grants = try await read("listSupportGrants(after)") {
-            try await director.api.workspace.listSupportGrants(path: .init(membershipId: membershipId)).ok.body.json
-        }
-        let grant = try #require(grants.first { $0.purpose == "contract test" })
-        #expect(grant.status == .scheduled)
-        _ = try await read("revokeSupportGrant") {
-            try await director.api.workspace.revokeSupportGrant(
-                path: .init(membershipId: membershipId, supportGrantId: grant.supportGrantId),
-                body: .json(.init(reason: "contract test"))
-            ).ok.body.json
+        _ = try await read("listSchoolAccesses") {
+            try await director.api.workspace.listSchoolAccesses(path: .init(membershipId: membershipId)).ok.body.json
         }
     }
 }

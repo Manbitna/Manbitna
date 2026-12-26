@@ -42,7 +42,7 @@ async fn begin<'a>(session: &Session, client: &'a mut Client) -> Result<(Request
     let Some(membership_id) = known.iter().filter_map(|m| m.membership_id).min() else {
         return Err(session.problem(if known.is_empty() { ProblemCode::Unauthenticated } else { ProblemCode::Forbidden }));
     };
-    match begin_request_diagnosed(client, &hash, membership_id, session.request_id).await.map_err(|e| session.internal(e))? {
+    match begin_request_diagnosed(client, &hash, membership_id, session.request_id, None).await.map_err(|e| session.internal(e))? {
         Entry::Ready(req) => Ok((req, known)),
         Entry::NoSession => Err(session.problem(ProblemCode::Unauthenticated)),
         Entry::NoMembership => Err(session.problem(ProblemCode::Forbidden)),

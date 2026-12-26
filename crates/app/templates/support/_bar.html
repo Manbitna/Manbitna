@@ -1,0 +1,10 @@
+{# The support bar (feature 053 FR-006, FR-016): above every page under an operator access. Who the
+   operator is acting as, the level, since when, and the way out. #}
+<div class="support-strip" data-testid="support-bar" role="region" aria-label="{{ label }}">
+  <p class="support-strip-text t-small"><strong>{{ label }}</strong> {{ detail }}</p>
+  <form method="post" action="/support/leave" class="support-strip-actions">
+    <input type="hidden" name="access" value="{{ access_id }}">
+    <button type="submit" class="btn" data-variant="secondary" data-size="small" data-testid="support-switch"><span class="btn-label">{{ switch }}</span></button>
+    <button type="submit" class="btn" data-variant="secondary" data-size="small" name="end" value="1" data-testid="support-end"><span class="btn-label">{{ end }}</span></button>
+  </form>
+</div>

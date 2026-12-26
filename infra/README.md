@@ -26,8 +26,8 @@ the director can sign in to the school’s host and finish its settings.
 For existing records, the director uses **Students → Import** (feature 002, FR-010), previews the
 roster and resolves its validation errors before applying it. This setup flow does not import
 financial balances; opening balances belong to feature 006 when it ships. Creating a school gives
-the operator no access to its records. Assisted import still needs the school’s explicit,
-time-limited support grant.
+the operator no access to its records. To help with an import, open an operator access to the school
+from the same console (053): the school is told, sees every access and can end it.
 
 ## Layout
 

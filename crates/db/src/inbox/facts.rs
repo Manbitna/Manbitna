@@ -209,7 +209,7 @@ const STAFF_SOURCES: &str = "CROSS JOIN LATERAL (
     UNION ALL
     SELECT CASE WHEN d.event = 'note_to_direction' THEN 'note-direction' ELSE 'note-reply' END,
            CASE WHEN d.event = 'note_to_direction' AND d.actor_role = 'guardian' THEN 'family'
-                WHEN d.event = 'note_answered_to_author' AND d.actor_role IN ('director', 'administrator') THEN 'direction' END,
+                WHEN d.event = 'note_answered_to_author' AND d.actor_role IN ('director', 'administrator', 'support') THEN 'direction' END,
            app.behaviour_note_alert_pupil(d.target_id),
            CASE WHEN d.event = 'note_to_direction' AND d.actor_role = 'teacher' THEN d.actor_person END,
            NULL, NULL, NULL, NULL, NULL

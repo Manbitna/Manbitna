@@ -345,7 +345,7 @@ class ContextViewModel(
                 offline = false,
                 connectionIssue = null,
                 sessionKey = tokenFingerprint(token),
-                offlineScope = accountKey?.let { key -> OfflineScope(key, context.school.schoolId, context.membershipId, context.role) },
+                offlineScope = accountKey?.takeUnless { store.inSupport }?.let { key -> OfflineScope(key, context.school.schoolId, context.membershipId, context.role) },
             )
         }
     }
@@ -371,7 +371,7 @@ class ContextViewModel(
         if (current.authenticated && current.sessionKey == fingerprint && current.me != null) {
             val cached = preferred?.let(identity.contexts::get)
             cached?.let { nameInReports(it, identity.me) }
-            val cachedScope = cached?.let(identity::scopeFor)
+            val cachedScope = cached?.takeUnless { store.inSupport }?.let(identity::scopeFor)
             _state.update {
                 it.copy(
                     loading = false,
@@ -398,7 +398,7 @@ class ContextViewModel(
             errorTitle = title,
             offline = true,
             connectionIssue = issue,
-            offlineScope = context?.let(identity::scopeFor),
+            offlineScope = context?.takeUnless { store.inSupport }?.let(identity::scopeFor),
             sessionKey = fingerprint,
             legacyRegisterData = safely(false) { offline.legacyRegisterData() },
         )
@@ -412,8 +412,11 @@ class ContextViewModel(
         _state.value = AppContextState(loading = false, authenticated = false, sessionExpired = true)
     }
 
-    private fun nameInReports(context: MembershipContext, me: Me?) =
-        Obs.telemetry.setScope(context.school.schoolId, context.role, context.membershipId, me?.accountId, me?.email)
+    private fun nameInReports(context: MembershipContext, me: Me?) {
+        // Under a support session the account may be the member's: crash reports never carry it (053).
+        val who = me?.takeUnless { store.inSupport }
+        Obs.telemetry.setScope(context.school.schoolId, context.role, context.membershipId, who?.accountId, who?.email)
+    }
 
     /** Updates the verified copy of this session; null when the stored copy is another session's. */
     private suspend fun rememberIdentity(token: String, change: (VerifiedIdentity) -> VerifiedIdentity): VerifiedIdentity? {

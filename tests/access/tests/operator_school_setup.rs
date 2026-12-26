@@ -488,7 +488,6 @@ async fn accepting_activates_school_and_director_can_sign_in_but_operator_has_no
     assert!(req.actor.permissions.contains(&domain::Permission::ManageRoles));
     assert_eq!(req.tx.query("SELECT id FROM persons", &[]).await.unwrap().len(), 1);
     req.commit().await.unwrap();
-    assert!(db::operator::begin_school_access(&mut app, &operator, setup.school, new_id()).await.unwrap().is_none());
     let console = db::operator::begin_console(&mut app, &operator, new_id()).await.unwrap().unwrap();
     for table in ["persons", "memberships", "students", "permission_grants"] {
         assert!(console.tx.query(&format!("SELECT * FROM {table}"), &[]).await.unwrap().is_empty(), "{table}");

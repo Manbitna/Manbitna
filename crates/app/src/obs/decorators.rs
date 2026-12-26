@@ -60,6 +60,14 @@ impl Mailer for LoggedMailer {
         })
     }
 
+    fn send_for_school<'a>(&'a self, school_id: uuid::Uuid, email: &'a Email) -> BoxFuture<'a, Result<(), MailError>> {
+        Box::pin(async move {
+            let result = self.inner.send_for_school(school_id, email).await;
+            self.log.emit(&entry(Channel::Email, &result));
+            result
+        })
+    }
+
     #[cfg(feature = "demo")]
     fn is_demo(&self) -> bool {
         self.inner.is_demo()

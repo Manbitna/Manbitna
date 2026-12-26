@@ -3,7 +3,7 @@ import Observation
 
 /// What a saved change on the grants and support pages tells the person.
 enum GrantsNotice: Equatable {
-    case grantCreated, grantRevoked, supportCreated, supportRevoked
+    case grantCreated, grantRevoked, accessEnded
 }
 
 /// Permission grants (001 US6, FR-017, FR-020, FR-025): the school's grants, and the people who hold them.
@@ -84,18 +84,14 @@ final class GrantsModel: Failing {
     }
 }
 
-/// Time-limited platform support grants (001 US7, FR-021, FR-022, FR-025). The seven-day limit and every other
-/// check stay with the school, which rechecks each grant.
+/// The operators who opened the school (053 US3).
 @Observable @MainActor
 final class SupportModel: Failing {
     var loading = false
     var failure: APIError?
-    private(set) var grants: [Admin.SupportGrant] = []
+    private(set) var accesses: [Admin.SchoolAccess] = []
     private(set) var notice: GrantsNotice?
     private(set) var answered = false
-    /// The refusal of the creation form, kept apart from the list's failure so the form shows it beside its button.
-    private(set) var createFailure: APIError?
-    private(set) var creating = false
 
     @ObservationIgnored private let service: any AdminService
 
@@ -105,39 +101,18 @@ final class SupportModel: Failing {
 
     func clearNotice() { notice = nil }
 
-    func clearCreateFailure() { createFailure = nil }
-
     func load() async {
-        if await attempt({ grants = try await service.supportGrants() }) { answered = true }
-    }
-
-    /// True when the grant was made; otherwise the form stays as it was and `createFailure` says why.
-    @discardableResult
-    func create(operatorEmail: String, purpose: String, window: SupportWindow) async -> Bool {
-        creating = true
-        createFailure = nil
-        defer { creating = false }
-        do throws(APIError) {
-            try await service.createSupportGrant(
-                operatorEmail: operatorEmail, purpose: purpose, startsAt: window.startsAt, endsAt: window.endsAt
-            )
-        } catch {
-            createFailure = error
-            return false
-        }
-        notice = .supportCreated
-        await load()
-        return true
+        if await attempt({ accesses = try await service.schoolAccesses() }) { answered = true }
     }
 
     @discardableResult
-    func revoke(id: String, reason: String) async -> Bool {
+    func end(id: String) async -> Bool {
         notice = nil
         let ok = await attempt {
-            try await service.revokeSupportGrant(id: id, reason: reason.trimmingCharacters(in: .whitespacesAndNewlines))
-            grants = try await service.supportGrants()
+            try await service.endSchoolAccess(id: id)
+            accesses = try await service.schoolAccesses()
         }
-        if ok { notice = .supportRevoked }
+        if ok { notice = .accessEnded }
         return ok
     }
 }

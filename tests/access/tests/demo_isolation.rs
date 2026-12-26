@@ -161,6 +161,8 @@ async fn no_account_has_memberships_in_two_copies() {
         .unwrap()
         .get(0);
     assert!(template_accounts >= 7);
+    // And the fictional platform support account of the past access (053), copied through its audit events.
+    let template_accounts = template_accounts + 1;
     assert_eq!(emails, 4 * template_accounts);
     let distinct: i64 = db.owner.query_one("SELECT count(DISTINCT email) FROM accounts WHERE email::text LIKE '%@demo.manbitna.invalid'", &[]).await.unwrap().get(0);
     assert_eq!(distinct, 4 * template_accounts);

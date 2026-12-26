@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // The on-phone register store (feature 017 research R5, data-model.md `OfflineRegister`): one
 // JSON file per owner and register, rewritten whole and atomically on every change, so a tap and
@@ -624,6 +625,20 @@ func registerOrder(_ roster: [RosterPupil], marks: [String: RegisterMark?]) -> [
 /// Writes a register file. Tests wrap it to count writes or to fail one.
 struct RegisterFileIO: Sendable {
     var write: @Sendable (Data, URL, Data.WritingOptions) throws -> Void
+    var read: @Sendable (URL) -> Data? = { try? Data(contentsOf: $0) }
+    /// False keeps every register in this process: no folder, no file (053 T030).
+    var onDisk = true
+    var delete: @Sendable (URL) -> Void = { try? FileManager.default.removeItem(at: $0) }
+
+    static func memory() -> RegisterFileIO {
+        let files = OSAllocatedUnfairLock(initialState: [URL: Data]())
+        return RegisterFileIO(
+            write: { data, url, _ in files.withLock { $0[url] = data } },
+            read: { url in files.withLock { $0[url] } },
+            onDisk: false,
+            delete: { url in files.withLock { $0[url] = nil } }
+        )
+    }
 
     static let live = RegisterFileIO { data, url, options in try data.write(to: url, options: options) }
 }
@@ -689,7 +704,7 @@ actor RegisterStore {
     }
 
     private func load(_ url: URL) throws -> OfflineRegister? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let data = io.read(url) else { return nil }
         guard var register = try? JSONDecoder().decode(OfflineRegister.self, from: data) else {
             throw RegisterStoreError.unreadable(url.lastPathComponent)
         }
@@ -702,8 +717,10 @@ actor RegisterStore {
         var register = register
         let url = fileURL(register.owner, register.sessionId)
         register.refreshDerived(sending: inFlight.contains(url))
-        try prepareRoot()
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if io.onDisk {
+            try prepareRoot()
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         try io.write(try encoder.encode(register), url, Self.writeOptions)
@@ -721,7 +738,8 @@ actor RegisterStore {
     }
 
     private func remove(_ url: URL) {
-        try? FileManager.default.removeItem(at: url)
+        io.delete(url)
+        guard io.onDisk else { return }
         var dir = url.deletingLastPathComponent()
         let rootPath = root.standardizedFileURL.path(percentEncoded: false)
         // Empty owner directories go too, up to the root.

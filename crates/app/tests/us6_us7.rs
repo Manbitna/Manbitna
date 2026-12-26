@@ -1,7 +1,7 @@
 //! User stories 6 and 7 over HTTP, against the real router, templates and migrations (feature 001
 //! T076 to T077, T080 to T081, T084 usage page): sensitive permission grants on web and API (with the
-//! cover-desk exception), the sensitive areas that open only with their own grant, support grants, and
-//! the operator console (schools from metadata, people under a grant, usage with its 70% alert).
+//! cover-desk exception), the sensitive areas that open only with their own grant, the end of school
+//! support grants (053), and the operator console (schools from metadata, usage with its 70% alert).
 //!
 //! The database suites skip without `DATABASE_URL_OWNER` unless `MANBITNA_REQUIRE_DB=1`.
 
@@ -413,15 +413,13 @@ async fn grants_on_the_api_with_the_cover_desk_exception_and_the_last_manager_gu
 }
 
 // ---------------------------------------------------------------------------------------------
-// US7: support grants and the operator console
+// US7: the operator console, and support grants that no longer exist (053 FR-001)
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_school_gives() {
+async fn an_operator_sees_metadata_and_a_school_page_of_counts_only() {
     let Some(site) = site().await else { return };
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let yusuf = site.cookie_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
     let operator = site.operator_cookie().await;
-    let people = format!("/ops/schools/{}/people", ids::SIDR);
 
     // The console: signed out goes to sign-in, a school member is refused, the operator sees schools.
     assert_eq!(site.get("/ops/", "").await.status, StatusCode::SEE_OTHER);
@@ -434,74 +432,28 @@ async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_sch
     // The operator has no school: the chooser sends them to the console.
     assert_eq!(site.get("/choose", &operator).await.header("location"), "/ops/");
 
-    // Without a grant the people of the school are refused, and nothing is audited.
+    // One school: metadata and counts.
     let school = site.get(&format!("/ops/schools/{}", ids::SIDR), &operator).await;
     assert_eq!(school.status, StatusCode::OK);
-    assert!(school.body.contains("لا يمكنك الاطّلاع على سجلّات هذه المدرسة") && !school.body.contains("records-link"));
-    let refused = site.get(&people, &operator).await;
-    assert_eq!(refused.status, StatusCode::FORBIDDEN);
-    assert!(!refused.body.contains("أمينة بوزيد"));
+    // The console's shell and the school's health, in counts (053 FR-021).
+    assert!(school.body.contains("app-rail") && school.body.contains("data-testid=\"health\""));
+    assert!(school.body.contains("صحة المدرسة"));
+    // Work waiting and work given up are counted, and nothing about it is shown.
+    site.db.owner.execute(
+        "INSERT INTO attendance_outbox (id, school_id, kind, dedupe_key, payload, attempts) \
+         SELECT gen_random_uuid(), $1::text::uuid, 'register.reminder', i::text, '{}'::jsonb, n \
+           FROM unnest(ARRAY[0, 6, 6]) WITH ORDINALITY AS t(n, i)",
+        &[&ids::SIDR.to_string()],
+    ).await.unwrap();
+    let health = site.get(&format!("/ops/schools/{}", ids::SIDR), &operator).await.body;
+    let health = health.split("data-testid=\"health\"").nth(1).unwrap().split("</dl>").next().unwrap().to_string();
+    let counts: Vec<&str> = health.split("<bdi dir=\"ltr\">").skip(1).map(|c| c.split('<').next().unwrap()).collect();
+    assert_eq!(counts, ["0", "0", "0", "0", "1", "2"]);
+    // 053: the school page offers the operator's own access, never a link gated on a school grant.
+    assert!(school.body.contains("data-testid=\"access-start\"") && !school.body.contains("records-link"));
+    assert!(!school.body.contains("أمينة بوزيد"), "no school records in the console");
     assert_eq!(site.get(&format!("/ops/schools/{}", access_tests::new_id()), &operator).await.status, StatusCode::NOT_FOUND);
     assert_eq!(site.count("SELECT count(*) FROM audit_events WHERE action = 'support.access'").await, 0);
-
-    // Only a manager grants; the administrator without manage_roles cannot.
-    let form = |purpose: &str, duration: &str| {
-        format!("operator={}&purpose={}&duration={duration}", ids::ACCOUNT_OPERATOR, enc(purpose))
-    };
-    assert_eq!(site.form("/s/sidr/administrator/admin/support", &yusuf, &form("مساعدة في الاستيراد", "2h")).await.status, StatusCode::FORBIDDEN);
-    let page = site.get("/s/sidr/director/admin/support", &director).await;
-    assert_eq!(page.status, StatusCode::OK);
-    assert!(page.body.contains("operator@example.test") && page.body.contains("وصول الدعم"));
-    // A purpose is required; a duration outside the list is refused.
-    assert_eq!(site.form("/s/sidr/director/admin/support", &director, &form(" ", "2h")).await.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(site.form("/s/sidr/director/admin/support", &director, &form("مساعدة في الاستيراد", "8d")).await.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(site.get(&people, &operator).await.status, StatusCode::FORBIDDEN);
-
-    // Two hours "help with import": the operator opens the records, every request is audited.
-    let granted = site.form("/s/sidr/director/admin/support", &director, &form("مساعدة في الاستيراد", "2h")).await;
-    assert_eq!(granted.status, StatusCode::SEE_OTHER, "{}", granted.body);
-    let shown = site.get(&format!("/ops/schools/{}", ids::SIDR), &operator).await;
-    assert!(shown.body.contains("records-link"));
-    for expected in 1..=2 {
-        let open = site.get(&people, &operator).await;
-        assert_eq!(open.status, StatusCode::OK);
-        assert!(open.body.contains("أمينة بوزيد") && open.body.contains("مساعدة في الاستيراد"));
-        assert!(!open.body.contains("amina@example.test"), "names and roles only, no contact data");
-        assert_eq!(site.count("SELECT count(*) FROM audit_events WHERE action = 'support.access'").await, expected);
-    }
-    site.db.owner.execute(
-        "INSERT INTO persons (id,school_id,name_latin,name_search) \
-         SELECT app.uuid_v7(),$1,'Fixture '||n,'fixture '||lpad(n::text,3,'0') FROM generate_series(1,55) n",
-        &[&ids::SIDR],
-    ).await.unwrap();
-    let first = site.get(&people, &operator).await;
-    // 046: one data view, paged; the older `?offset=` address still answers.
-    assert!(first.body.contains("cursor=o"), "{}", first.body);
-    assert_eq!(site.get(&format!("{people}?offset=50"), &operator).await.status, StatusCode::OK);
-    let found = site.get(&format!("{people}?q=Fixture%2055"), &operator).await;
-    assert!(found.body.contains("Fixture 55") && !found.body.contains("أمينة بوزيد"));
-    // The other school stays closed, and the school sees the accesses.
-    assert_eq!(site.get(&format!("/ops/schools/{}/people", ids::NOUR), &operator).await.status, StatusCode::FORBIDDEN);
-    let audit = site.get("/s/sidr/director/admin/audit?action=support.access", &director).await;
-    assert!(audit.body.contains("وصول الدعم إلى السجلات") && audit.body.contains("مساعدة في الاستيراد"));
-    let support = site.get("/s/sidr/director/admin/support", &director).await;
-    assert!(support.body.contains("عدد مرات الوصول") && support.body.contains("ساري"));
-
-    // Revoked: refused at the operator's next request, with the reason in the trail.
-    let id: Uuid = site
-        .db
-        .owner
-        .query_one("SELECT id FROM support_grants WHERE revoked_at IS NULL AND ends_at > now()", &[])
-        .await
-        .unwrap()
-        .get(0);
-    let path = format!("/s/sidr/director/admin/support/{id}/revoke");
-    assert_eq!(site.form(&path, &director, "reason=").await.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(site.form(&path, &director, &format!("reason={}", enc("اكتملت المساعدة"))).await.status, StatusCode::SEE_OTHER);
-    assert_eq!(site.get(&people, &operator).await.status, StatusCode::FORBIDDEN);
-    assert_eq!(site.get(&format!("{people}?offset=50"), &operator).await.status, StatusCode::FORBIDDEN);
-    let audit = site.get("/s/sidr/director/admin/audit?action=support_grant.revoked", &director).await;
-    assert!(audit.body.contains("اكتملت المساعدة"));
 
     // Sign-out ends the operator's session.
     let out = site.form("/ops/sign-out", &operator, "").await;
@@ -510,56 +462,23 @@ async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_sch
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn support_grants_on_the_api_are_limited_audited_and_revocable() {
+async fn the_api_keeps_the_history_of_support_grants_and_creates_none() {
     let Some(site) = site().await else { return };
     let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let yusuf = site.token_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
-    let d = ids::MEMBERSHIP_SIDR_DIRECTOR;
-    let base = format!("/api/v1/m/{d}/admin/support-grants");
-    let now = chrono::Utc::now();
-    let body = |hours: i64| {
-        json!({
-            "operator_email": "Operator@Example.Test",
-            "purpose": "help with import",
-            "starts_at": (now - chrono::Duration::minutes(1)).to_rfc3339(),
-            "ends_at": (now - chrono::Duration::minutes(1) + chrono::Duration::hours(hours)).to_rfc3339(),
-        })
-    };
+    let base = format!("/api/v1/m/{}/admin/support-grants", ids::MEMBERSHIP_SIDR_DIRECTOR);
 
-    let ym = ids::MEMBERSHIP_SIDR_YUSUF;
-    assert_eq!(
-        site.api(Method::POST, &format!("/api/v1/m/{ym}/admin/support-grants"), &yusuf, Some(body(2))).await.status,
-        StatusCode::FORBIDDEN
-    );
-    // Longer than seven days, a stranger's address, a blank purpose.
-    let long = site.api(Method::POST, &base, &director, Some(body(7 * 24 + 1))).await;
-    assert_eq!(long.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(long.json()["errors"]["ends_at"].as_str().unwrap().contains("سبعة أيام"));
-    let mut stranger = body(2);
-    stranger["operator_email"] = json!("amina@example.test");
-    assert_eq!(site.api(Method::POST, &base, &director, Some(stranger)).await.status, StatusCode::UNPROCESSABLE_ENTITY);
-    let mut blank = body(2);
-    blank["purpose"] = json!(" ");
-    assert_eq!(site.api(Method::POST, &base, &director, Some(blank)).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let listed = site.api(Method::GET, &base, &director, None).await;
+    assert_eq!(listed.status, StatusCode::OK, "{}", listed.body);
+    assert_eq!(listed.json().as_array().unwrap()[0]["status"], "expired", "the fixture's past grant");
+    let other = format!("/api/v1/m/{}/admin/support-grants", ids::MEMBERSHIP_SIDR_YUSUF);
+    assert_eq!(site.api(Method::GET, &other, &yusuf, None).await.status, StatusCode::FORBIDDEN);
 
-    let created = site.api(Method::POST, &base, &director, Some(body(2))).await;
-    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
-    let grant = created.json();
-    assert_eq!((grant["status"].as_str(), grant["operator_name"].as_str()), (Some("active"), Some("operator@example.test")));
-    let listed = site.api(Method::GET, &base, &director, None).await.json();
-    assert!(listed.as_array().unwrap().iter().any(|g| g["support_grant_id"] == grant["support_grant_id"]));
-
-    let id = grant["support_grant_id"].as_str().unwrap();
-    let path = format!("{base}/{id}/revoke");
-    assert_eq!(site.api(Method::POST, &path, &director, Some(json!({"reason": "x"}))).await.status, StatusCode::UNPROCESSABLE_ENTITY);
-    let revoked = site.api(Method::POST, &path, &director, Some(json!({"reason": "اكتملت المساعدة"}))).await;
-    assert_eq!(revoked.status, StatusCode::OK);
-    assert_eq!(revoked.json()["status"], "revoked");
-    assert_eq!(site.api(Method::POST, &path, &director, Some(json!({"reason": "اكتملت المساعدة"}))).await.status, StatusCode::UNPROCESSABLE_ENTITY);
-    let events = site
-        .count("SELECT count(*) FROM audit_events WHERE action IN ('support_grant.created', 'support_grant.revoked') AND reason IS NOT NULL AND actor_membership_id = '01930000-0000-7000-8000-000000003001'")
-        .await;
-    assert_eq!(events, 2, "one event for the creation and one for the revocation");
+    for path in [base.clone(), format!("{base}/{}/revoke", access_tests::new_id())] {
+        let gone = site.api(Method::POST, &path, &director, Some(json!({"reason": "help with import"}))).await;
+        assert_eq!(gone.status, StatusCode::GONE, "{}", gone.body);
+        assert_eq!(gone.json()["code"], "support_grants_removed");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

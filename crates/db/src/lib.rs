@@ -73,6 +73,7 @@ pub mod notification_center;
 pub mod notifications;
 pub mod numbers;
 pub mod operator;
+pub mod operator_access;
 pub mod outbox;
 pub mod persons;
 pub mod profile_photos;

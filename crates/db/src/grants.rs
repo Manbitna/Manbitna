@@ -144,7 +144,7 @@ const SELECT_GRANTS: &str = "\
                 ELSE 'active' END, \
            (g.granted_at AT TIME ZONE $1), (g.ends_at AT TIME ZONE $1), (g.revoked_at AT TIME ZONE $1) \
       FROM permission_grants g \
-      JOIN memberships hm ON hm.school_id = g.school_id AND hm.id = g.membership_id \
+      JOIN memberships hm ON hm.school_id = g.school_id AND hm.id = g.membership_id AND hm.role <> 'support' \
       JOIN persons hp ON hp.school_id = hm.school_id AND hp.id = hm.person_id \
       LEFT JOIN memberships gm ON gm.school_id = g.school_id AND gm.id = g.granted_by \
       LEFT JOIN persons gp ON gp.school_id = gm.school_id AND gp.id = gm.person_id \
@@ -337,7 +337,7 @@ pub async fn revoke(req: &Request<'_>, grant_id: Uuid, reason: &str) -> std::res
             .query_typed(
                 "SELECT EXISTS (SELECT 1 FROM permission_grants g \
                                   JOIN memberships m ON m.school_id = g.school_id AND m.id = g.membership_id \
-                                 WHERE m.status = 'active' AND g.id <> $1 AND g.permission = 'manage_roles' \
+                                 WHERE m.status = 'active' AND m.role <> 'support' AND g.id <> $1 AND g.permission = 'manage_roles' \
                                    AND g.revoked_at IS NULL AND (g.ends_at IS NULL OR g.ends_at > now()))",
                 &[(&grant_id, Type::UUID)],
             )

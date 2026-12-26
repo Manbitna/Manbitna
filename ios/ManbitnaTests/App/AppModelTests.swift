@@ -183,6 +183,27 @@ struct AppModelTests {
         #expect(model.effectiveLanguage == .ar, "the school's language replaces it once known")
     }
 
+    // MARK: operator access (053 T030)
+
+    @Test func aSupportSessionSavesNothingAndLeavingReturnsToTheOperatorsOwn() async throws {
+        let phone = Phone(); defer { phone.cleanUp() }
+        phone.service.me = .success(Self.profile([]))
+        let model = phone.model()
+        await model.signIn(session: Self.session)
+        phone.service.me = .success(Self.profile([sidrTeacherItem]))
+        phone.service.setContext(Self.sidrTeacher, .success(Self.snapshot(sidrTeacherItem)))
+        await model.enterSupport(token: "bound", membershipId: Self.sidrTeacher)
+        #expect(model.inSupport && model.phase == .inSchool)
+        #expect(try phone.sessions.load()?.token == "tok-1", "the phone keeps the operator's session only")
+        #expect(await phone.contexts().usableContexts(accountId: model.accountKey!, sessionFingerprint: model.session!.fingerprint).isEmpty)
+
+        // The school ends the access: the bound token is refused.
+        phone.service.me = .success(Self.profile([]))
+        await model.sessionRejected()
+        await model.refresh()
+        #expect(!model.inSupport && model.session?.token == "tok-1" && model.phase == .choosingContext)
+    }
+
     // MARK: offline (015 FR-030, research R5)
 
     @Test func withoutTheSchoolTheStoredContextOfTheSameSessionOpens() async {

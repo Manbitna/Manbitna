@@ -138,8 +138,6 @@ pub struct NavView {
     pub side: Vec<NavGroup>,
     /// Where the menu asks for its counts.
     pub counts_src: String,
-    /// The tabs of the page, whose counts the bar asks for too.
-    pub tabs: String,
     /// The phone bar ([`crate::places::bar`]).
     pub bar: Vec<NavItem>,
     /// Account (the side navigation's foot).
@@ -173,7 +171,6 @@ pub fn view(menu: &[crate::places::Entry], bar: &[crate::places::Entry], tr: Tra
         label: tr.t("nav-label"),
         side,
         counts_src,
-        tabs: String::new(),
         bar,
         foot: vec![NavItem {
             label: tr.t("nav-account"),

@@ -166,7 +166,7 @@ final class InboxCoordinator {
             UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         }
         sessionToken = token
-        if let session = app.session {
+        if let session = app.session, !app.inSupport {
             let registrations = PushRegistrations(scope: session.fingerprint, api: LivePushRegistrationAPI(api: app.api))
             push = registrations
             hub.registrations = registrations

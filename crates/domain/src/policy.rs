@@ -2,7 +2,7 @@
 //!
 //! Defence in depth: row-level security isolates schools in the database; this module decides
 //! inside a school. It is pure and deterministic. Facts that come from the database (the active
-//! membership, its active grants, the operator's active support grant) are resolved by the caller
+//! membership, its active grants) are resolved by the caller
 //! on every request and passed in the [`Actor`]; ended or expired rows are simply absent.
 //!
 //! Relationship-scoped actions (guardian to child, teacher to group, ...) cannot be decided
@@ -34,10 +34,7 @@ impl Member {
 
 /// A platform operator. Has no standing access to school records (constitution II).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Operator {
-    /// The school for which this operator holds a support grant active now, if any.
-    pub support_grant_school: Option<Uuid>,
-}
+pub struct Operator;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Actor {
@@ -306,13 +303,6 @@ impl Action {
                 | ManageMemberships | EndSessions | ManageGrants | ViewAudit | ManageSupportGrants
         )
     }
-
-    /// Reads an operator may perform under an active support grant. Never writes, never
-    /// grants, never salary, tuition or phone numbers.
-    fn operator_read_under_grant(self) -> bool {
-        use Action::*;
-        matches!(self, ViewPeople | ViewAudit | ViewStudent | ViewRoster)
-    }
 }
 
 /// The facts of a permission grant that is being created, as the policy judges them
@@ -352,7 +342,7 @@ impl GrantRoute {
 /// director, an administrator or the current cover coordinator (`is_cover_coordinator`, decided by
 /// feature 004's [`RelationshipProvider`]; always false until 004 exists).
 ///
-/// An operator never creates a grant, with or without a support grant.
+/// An operator never creates a grant: inside a school they act through a membership (053).
 pub fn grant_route(actor: &Actor, request: &GrantRequest, is_cover_coordinator: bool) -> Result<GrantRoute, DenyReason> {
     let Actor::Member(m) = actor else {
         return Err(DenyReason::WrongResource);
@@ -442,8 +432,6 @@ pub enum DenyReason {
     MissingGrant(Permission),
     /// A relationship that must be verified does not hold.
     NoRelationship,
-    /// An operator has no active support grant for this school.
-    NoSupportGrant,
     /// The action does not apply to this kind of resource.
     WrongResource,
 }
@@ -535,7 +523,7 @@ impl RelationshipProvider for DenyAll {}
 /// Decide whether `actor` may perform `action` on `resource`. Pure; see the module docs.
 pub fn can(actor: &Actor, action: Action, resource: &Resource) -> Decision {
     match actor {
-        Actor::Operator(op) => can_operator(op, action, resource),
+        Actor::Operator(_) => can_operator(action, resource),
         Actor::Member(m) => can_member(m, action, resource),
     }
 }
@@ -560,18 +548,15 @@ pub async fn can_with<P: RelationshipProvider>(
     }
 }
 
-fn can_operator(op: &Operator, action: Action, resource: &Resource) -> Decision {
+fn can_operator(action: Action, resource: &Resource) -> Decision {
     use Action::*;
     match (action, resource) {
         // Setup and service status only: no records.
         (ViewOpsConsole, Resource::Platform) => Decision::Allow,
         (ViewSchoolMetadata, Resource::School(_)) => Decision::Allow,
         (ViewOpsConsole, _) | (ViewSchoolMetadata, _) => Decision::Deny(DenyReason::WrongResource),
-        (a, r) => match r.school_id() {
-            Some(school) if op.support_grant_school == Some(school) && a.operator_read_under_grant() => Decision::Allow,
-            Some(school) if op.support_grant_school == Some(school) => Decision::Deny(DenyReason::RoleNotAllowed),
-            _ => Decision::Deny(DenyReason::NoSupportGrant),
-        },
+        // Inside a school an operator is a member of it (053), never this.
+        _ => Decision::Deny(DenyReason::RoleNotAllowed),
     }
 }
 
@@ -1070,10 +1055,10 @@ mod tests {
     }
 
     #[test]
-    fn operator_reaches_nothing_without_support_grant() {
-        let op = Actor::Operator(Operator { support_grant_school: None });
+    fn an_operator_reaches_no_school_record() {
+        let op = Actor::Operator(Operator);
         for act in ADMIN_ACTIONS {
-            assert_eq!(can(&op, act, &school()), Decision::Deny(DenyReason::NoSupportGrant));
+            assert_eq!(can(&op, act, &school()), Decision::Deny(DenyReason::RoleNotAllowed));
         }
         for r in Role::ALL {
             assert!(!allowed(&op, Action::ViewHome(r), school()));
@@ -1085,28 +1070,6 @@ mod tests {
         // Console and school metadata only.
         assert!(allowed(&op, Action::ViewOpsConsole, Resource::Platform));
         assert!(allowed(&op, Action::ViewSchoolMetadata, school()));
-    }
-
-    #[test]
-    fn operator_with_support_grant_reads_only_that_school() {
-        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
-        let student = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
-        assert!(allowed(&op, Action::ViewStudent, student));
-        assert!(allowed(&op, Action::ViewPeople, school()));
-        // Never writes, grants, salary, tuition or phone numbers.
-        for act in [
-            Action::ManageSettings,
-            Action::ManageGrants,
-            Action::ManageSupportGrants,
-            Action::ManageMemberships,
-            Action::ViewSalary,
-            Action::ViewTuition,
-            Action::ViewContacts,
-        ] {
-            assert!(!allowed(&op, act, school()), "{act:?}");
-        }
-        // Another school stays closed.
-        assert!(!allowed(&op, Action::ViewPeople, Resource::School(SCHOOL_B)));
     }
 
     fn cover_grant() -> GrantRequest {
@@ -1164,7 +1127,7 @@ mod tests {
 
     #[test]
     fn an_operator_never_creates_a_grant() {
-        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
+        let op = Actor::Operator(Operator);
         assert_eq!(grant_route(&op, &cover_grant(), true), Err(DenyReason::WrongResource));
     }
 
@@ -1506,14 +1469,14 @@ mod tests {
     #[test]
     fn the_student_actions_are_closed_to_other_schools_and_to_operators() {
         let director = with_defaults(Role::Director);
-        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
+        let op = Actor::Operator(Operator);
         for (action, resource, _) in matrix() {
             let foreign = match resource {
                 Resource::School(_) => Resource::School(SCHOOL_B),
                 _ => Resource::Student { school_id: SCHOOL_B, student_id: CHILD },
             };
             assert_eq!(can(&director, action, &foreign), Decision::Deny(DenyReason::OtherSchool), "{action:?}");
-            // An operator under a support grant reads no 002 field and never writes.
+            // An operator reads no 002 field and never writes.
             assert!(!allowed(&op, action, resource), "{action:?}");
         }
     }
@@ -1774,7 +1737,7 @@ mod timetable_matrix {
     #[test]
     fn the_003_actions_are_closed_to_other_schools_and_to_operators() {
         let director = member(Role::Director, &Permission::ALL);
-        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
+        let op = Actor::Operator(Operator);
         for (action, _) in school_rows() {
             assert_eq!(can(&director, action, &Resource::School(SCHOOL_B)), Decision::Deny(DenyReason::OtherSchool), "{action:?}");
             assert!(!can(&op, action, &school()).is_allowed(), "{action:?}: an operator reads no timetable record");

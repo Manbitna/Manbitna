@@ -712,6 +712,7 @@ pub fn link_auth(
                 .map_or(Uuid::nil(), |id| id.0),
             surface,
             translator,
+            line: format!("{} {}", parts.method, parts.uri.path()),
             path: parts.uri.path().to_string(),
             ret: None,
             filters: Default::default(),

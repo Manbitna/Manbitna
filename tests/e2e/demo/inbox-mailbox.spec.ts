@@ -19,7 +19,8 @@ test('inbox push and fallback email appear in the publishing copy and reset clea
   expect(role.ok()).toBeTruthy();
   const inbox = `/s/${slug}/director/inbox`;
   await page.goto(`${inbox}/preferences`);
-  await page.locator('button[name="enabled"][value="true"]').click();
+  // 050: email is chosen per category; a plain announcement is «school_notices».
+  await page.locator('form:has(input[value="school_notices"]):has(input[value="email"]) button').click();
   await page.goto(`${inbox}/drafts`);
   await page.locator('form[method="post"][action$="/drafts"] > button').click();
   const text = 'هذا النص التجريبي خاص بصندوق المدرسة';

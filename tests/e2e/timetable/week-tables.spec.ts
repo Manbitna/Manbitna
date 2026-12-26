@@ -52,7 +52,8 @@ test('teacher: seven full day names, zoom, keyboard and accessible table', async
     style.textContent = 'html { font-size: 200%; }';
     document.head.append(style);
   });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  // The tab row refits (static/js/tabs.js) one frame after the text grows.
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
   const results = await new AxeBuilder({ page }).include('table.wg').analyze();

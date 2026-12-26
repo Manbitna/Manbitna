@@ -79,6 +79,10 @@ import com.manbitna.app.attendance.RegisterScreen
 import com.manbitna.app.attendance.rememberRegisterViewModel
 import com.manbitna.app.attendance.sync.OfflineRegisters
 import com.manbitna.app.auth.AndroidSessionStore
+import com.manbitna.app.operator.OperatorScreen
+import com.manbitna.app.operator.SupportBar
+import com.manbitna.app.operator.SupportOfflineWork
+import com.manbitna.app.operator.SupportSessionStore
 import com.manbitna.app.auth.SignInFlow
 import com.manbitna.app.auth.SignInViewModel
 import com.manbitna.app.auth.extractInvitationToken
@@ -214,7 +218,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         openLink(intent)
 
-        val store = AndroidSessionStore(applicationContext)
+        val store = SupportSessionStore(AndroidSessionStore(applicationContext))
         val drafts = ViewModelProvider(this)[ScreenDrafts::class.java]
         api = KtorManbitnaApi(
             baseUrl = BuildConfig.API_BASE_URL,
@@ -269,7 +273,7 @@ class MainActivity : AppCompatActivity() {
 @Composable
 private fun ManbitnaAppRoot(
     api: KtorManbitnaApi,
-    store: AndroidSessionStore,
+    store: SupportSessionStore,
     drafts: ScreenDrafts,
     invitationTokens: MutableStateFlow<String?>,
     inboxLocators: MutableStateFlow<String?>,
@@ -279,7 +283,7 @@ private fun ManbitnaAppRoot(
 ) {
     val scope = rememberCoroutineScope()
     val androidContext = LocalContext.current.applicationContext
-    val contextVm = remember { ContextViewModel(api, store, scope, offline = OfflineRegisters.work(androidContext)) }
+    val contextVm = remember { ContextViewModel(api, store, scope, offline = SupportOfflineWork(OfflineRegisters.work(androidContext), store)) }
     var signInGeneration by remember { mutableIntStateOf(0) }
     val signInVm = remember(signInGeneration) { SignInViewModel(api, store, scope) }
     val demoVm = remember { DemoViewModel(api.demo, store, scope) }
@@ -332,9 +336,16 @@ private fun ManbitnaAppRoot(
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         contextVm.onAppResumed()
-        if (!state.offline) scope.launch {
+        if (!state.offline && !store.inSupport) scope.launch {
             store.readToken()?.let { refreshInboxPush(androidContext, api.inbox, it) }
         }
+    }
+    // 053: leaving a support session, however it ended, goes back to the operator's own.
+    val inSupport by store.active.collectAsState(initial = store.inSupport)
+    var wasInSupport by remember { mutableStateOf(store.inSupport) }
+    LaunchedEffect(inSupport) {
+        if (wasInSupport && !inSupport) contextVm.onSignedIn()
+        wasInSupport = inSupport
     }
     var previousToken by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(token) {
@@ -474,8 +485,23 @@ private fun ManbitnaAppRoot(
                             onStartOver = { demoVm.startOver({ clearNavigation(); contextVm.onDemoReset() }, contextVm::onDemoReset) },
                         )
                     }
+                    // 053 FR-006: a support session says so on every screen.
+                    val support = context?.support
+                    if (context != null && support != null) {
+                        SupportBar(
+                            context,
+                            onSwitch = { scope.launch { runCatching { api.signOut() }; store.leave() } },
+                            onEnd = {
+                                scope.launch {
+                                    store.leave()
+                                    runCatching { api.endOperatorAccess(support.accessId) }
+                                }
+                            },
+                        )
+                    }
+                    val underStrip = demoState.isDemoServer || support != null
                     if (showSessionBanner) {
-                        val bannerInsets = if (demoState.isDemoServer) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                        val bannerInsets = if (underStrip) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars)
                         Column(bannerInsets) {
                             if (state.offline) OfflineBanner(state.connectionIssue, onRetry = contextVm::retry)
                             if (showLegacy) LegacyRegisterDataNotice(onClose = { legacyDismissed = true })
@@ -484,7 +510,7 @@ private fun ManbitnaAppRoot(
                             }
                         }
                     }
-                    val belowStrip = if (demoState.isDemoServer || showSessionBanner) {
+                    val belowStrip = if (underStrip || showSessionBanner) {
                         Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                     } else Modifier
                     Box(Modifier.weight(1f).then(belowStrip)) {
@@ -515,17 +541,36 @@ private fun ManbitnaAppRoot(
                                     )
                                 }
                             }
-                            choosing || state.showChooser || context == null || scopeId == null || navigation == null -> ContextChooserScreen(
-                                memberships = state.memberships,
-                                activeMembershipId = context?.membershipId,
-                                onSelect = { id ->
-                                    choosing = false
-                                    if (id != context?.membershipId || state.showChooser) switchContext(id)
-                                },
-                                onSignOut = { contextVm.signOut(false) },
-                                formOfAddress = context?.person?.formOfAddress,
-                                errorTitle = state.errorTitle,
-                            )
+                            choosing || state.showChooser || context == null || scopeId == null || navigation == null -> {
+                                val chooser: @Composable () -> Unit = {
+                                    ContextChooserScreen(
+                                        memberships = state.memberships,
+                                        activeMembershipId = context?.membershipId,
+                                        onSelect = { id ->
+                                            choosing = false
+                                            if (id != context?.membershipId || state.showChooser) switchContext(id)
+                                        },
+                                        onSignOut = { contextVm.signOut(false) },
+                                        formOfAddress = context?.person?.formOfAddress,
+                                        errorTitle = state.errorTitle,
+                                    )
+                                }
+                                // 053: an operator belongs to no school; theirs is the list of open accesses.
+                                // shortcut: an operator who is also a school member sees only the chooser.
+                                if (state.showChooser && state.memberships.isEmpty()) {
+                                    OperatorScreen(
+                                        api = api,
+                                        onEnter = { token, membershipId ->
+                                            store.enter(token, membershipId)
+                                            contextVm.onSignedIn()
+                                        },
+                                        onSignOut = { contextVm.signOut(false) },
+                                        fallback = chooser,
+                                    )
+                                } else {
+                                    chooser()
+                                }
+                            }
                             else -> key(scopeId) {
                                 // 049: every list and record below marks through this one client.
                                 androidx.compose.runtime.CompositionLocalProvider(
@@ -604,7 +649,7 @@ private fun SignedInSchool(
     onRefreshMailbox: (Boolean) -> Unit,
 ) {
     val membership = context.membershipId
-    com.manbitna.app.inbox.FirstLoginPushPrompt(api, membership, session, state.offline)
+    if (context.support == null) com.manbitna.app.inbox.FirstLoginPushPrompt(api, membership, session, state.offline)
     val application = LocalContext.current.applicationContext
     val language = remember { { AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar" } }
     val clients = remember(stateKey) { SchoolClients(BuildConfig.API_BASE_URL, membership, session, language) }
@@ -1056,12 +1101,7 @@ private fun SignedInSchool(
                             }
                             SchoolPage.Grants -> GrantsScreen(api, clients.attendance, membership, modifier)
                             SchoolPage.Audit -> AuditTrailScreen(clients.attendance, modifier)
-                            SchoolPage.Support -> SupportGrantsScreen(
-                                api, clients.attendance, membership, modifier,
-                                timeZone = context.settings.timezone,
-                                monthNames = context.settings.monthNames,
-                                weekendDays = context.settings.weekendDays,
-                            )
+                            SchoolPage.Support -> SupportGrantsScreen(api, clients.attendance, membership, modifier)
                             SchoolPage.Correction -> {
                                 if (state.offline) {
                                     MbEmptyState(text = stringResource(R.string.android_school_work_unavailable), modifier = modifier)

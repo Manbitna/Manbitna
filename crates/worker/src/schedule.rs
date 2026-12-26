@@ -34,6 +34,8 @@ pub struct JobContext {
     pub events: EventsQueue,
     /// Source of the day's free-tier figures (feature 001 T084; research R14).
     pub usage: Arc<dyn UsageSource>,
+    /// The sender of 053's access notices and the origin their links start with.
+    pub notices: Option<(Arc<dyn app::mail::Mailer>, app::school_host::WebOrigin)>,
 }
 
 /// A job's result: a short line for the log (counts, never personal data), or the failure.
@@ -209,10 +211,15 @@ fn outbox_sweep(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     Box::pin(async move {
         let inbox = app::inbox::delivery::sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
         let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
+        // 053: access notices whose email has not left yet. A failure stays in the outbox.
+        let notices = match &ctx.notices {
+            Some((mailer, origin)) => app::operator_notices::sweep(&ctx.db, &**mailer, origin, ctx.now_ms).await?,
+            None => 0,
+        };
         match (inbox, done) {
             (Ok(inbox), Ok(done)) => {
                 let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
-                Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs{beyond}", done.schools, done.resent, done.messages))
+                Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs, sent {notices} access notices{beyond}", done.schools, done.resent, done.messages))
             }
             (Err(e), Ok(_)) | (Ok(_), Err(e)) => Err(e),
             (Err(inbox_err), Err(outbox_err)) => Err(JobError(format!("inbox: {inbox_err}; outbox: {outbox_err}"))),
@@ -348,6 +355,7 @@ mod tests {
             timetable: std::sync::Arc::new(jobs::MemoryTimetableQueue::default()),
             events: std::sync::Arc::new(jobs::MemoryEventsQueue::default()),
             usage: Arc::new(NoUsage),
+            notices: None,
         };
         let results = run_jobs(&table, &ctx, at(5, 30)).await;
         assert_eq!(results.len(), 2);

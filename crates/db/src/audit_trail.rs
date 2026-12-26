@@ -148,6 +148,8 @@ pub struct AuditRow {
     pub actor_kind: String,
     pub actor_name_ar: Option<String>,
     pub actor_name_latin: Option<String>,
+    /// The operator was acting as this member (053 FR-016); the actor names are then the member's.
+    pub acted_as_member: bool,
     pub action: String,
     pub entity_type: String,
     pub entity_id: Uuid,
@@ -202,7 +204,8 @@ pub async fn list(tx: &impl GenericClient, timezone: &str, query: &AuditQuery) -
         .query_typed(
             &format!("SELECT a.id, a.occurred_at, a.actor_kind::text, ap.name_ar, ap.name_latin, \
                     a.action, a.entity_type, a.entity_id, a.reason, a.changes, sp.name_ar, sp.name_latin, \
-                    (a.occurred_at AT TIME ZONE $3) \
+                    (a.occurred_at AT TIME ZONE $3), \
+                    coalesce(a.actor_kind = 'operator' AND am.role <> 'support', false) \
 {MATCHING}               ORDER BY a.occurred_at DESC, a.id DESC LIMIT $7 OFFSET $8"),
             &[
                 (&action, Type::TEXT),
@@ -232,6 +235,7 @@ pub async fn list(tx: &impl GenericClient, timezone: &str, query: &AuditQuery) -
                 subject_name_ar: r.try_get(10)?,
                 subject_name_latin: r.try_get(11)?,
                 occurred_local: r.try_get(12)?,
+                acted_as_member: r.try_get(13)?,
             })
         })
         .collect()
