@@ -11,10 +11,11 @@ use tokio_postgres::types::Type;
 use crate::{Error, Result};
 
 /// Metrics the table accepts (a CHECK constraint enforces the same list).
-pub const METRICS: [&str; 6] = [
+pub const METRICS: [&str; 7] = [
     "worker_requests",
     "hyperdrive_queries",
     "emails_sent",
+    "emails_skipped",
     "queue_ops",
     "browser_ms",
     "pdf_refused",
@@ -29,7 +30,7 @@ pub struct Usage {
 }
 
 /// `app.record_usage`: stores the day's absolute figure; a second call for the same day and metric
-/// replaces it.
+/// replaces it. `emails_skipped` is counted here rather than read from analytics, so it adds.
 pub async fn record_usage(
     client: &impl GenericClient,
     day: NaiveDate,

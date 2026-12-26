@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/data-view.html" as dv %}
+{% import "components/item-title.html" as ti %}
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
@@ -21,6 +22,7 @@
   </select>
   <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
   </div></div>
+  {{ ti::field("contact-title", "", tr.t("item-title-label"), tr.t("item-title-hint")) }}
   <div class="field">
     <label class="field-label" for="contact-message">{{ tr.t("inbox-post") }}</label>
     <div class="field-wrap"><textarea class="field-input" name="body" id="contact-message" rows="4" dir="auto" required></textarea></div>
@@ -41,6 +43,7 @@
   </select>
   <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
   </div></div>
+  {{ ti::field("enquiry-title", "", tr.t("item-title-label"), tr.t("item-title-hint")) }}
   <div class="field">
     <label class="field-label" for="enquiry-message">{{ tr.t("inbox-post") }}</label>
     <div class="field-wrap"><textarea class="field-input" name="body" id="enquiry-message" rows="4" dir="auto" required></textarea></div>

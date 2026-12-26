@@ -27,7 +27,7 @@ async fn an_entry_is_readable_by_its_author_in_that_role_and_by_the_school_direc
     let id = new_id();
 
     let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
-    suggestions::send(&req, id, "رف للوسائل التعليمية").await.unwrap();
+    suggestions::send(&req, id, "رف للوسائل التعليمية", None).await.unwrap();
     assert_eq!(raw(&req, id).await, (1, 0));
     req.commit().await.unwrap();
 
@@ -56,7 +56,7 @@ async fn staff_send_only_while_the_school_allows_it_and_keep_their_history() {
 
     let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_YUSUF).await;
     assert_eq!(suggestions::access(&req.tx, &req.actor).await.unwrap(), Access { can_send: false, visible: false });
-    assert!(matches!(suggestions::send(&req, new_id(), "فكرة").await, Err(Refusal::NotAllowed)));
+    assert!(matches!(suggestions::send(&req, new_id(), "فكرة", None).await, Err(Refusal::NotAllowed)));
     drop(req);
 
     for (on, expected) in [(true, Access { can_send: true, visible: true }), (false, Access { can_send: false, visible: true })] {
@@ -66,7 +66,7 @@ async fn staff_send_only_while_the_school_allows_it_and_keep_their_history() {
 
         let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_YUSUF).await;
         if on {
-            suggestions::send(&req, new_id(), "فكرة").await.unwrap();
+            suggestions::send(&req, new_id(), "فكرة", None).await.unwrap();
         }
         assert_eq!(suggestions::access(&req.tx, &req.actor).await.unwrap(), expected);
         assert_eq!(suggestions::mine(&req, 10, 0).await.unwrap().len(), 1);

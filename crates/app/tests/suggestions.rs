@@ -352,8 +352,12 @@ async fn the_json_api_sends_reviews_and_keeps_to_each_role() {
     let id = new_id();
     let blank = site.api(Method::POST, &mine, &teacher, Some(serde_json::json!({ "id": id, "text": " " }))).await;
     assert_eq!(blank.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", blank.body);
-    let sent = site.api(Method::POST, &mine, &teacher, Some(serde_json::json!({ "id": id, "text": "سبورة إضافية" }))).await;
+    let long = "ا".repeat(121);
+    let refused = site.api(Method::POST, &mine, &teacher, Some(serde_json::json!({ "id": id, "title": long, "text": "سبورة" }))).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+    let sent = site.api(Method::POST, &mine, &teacher, Some(serde_json::json!({ "id": id, "title": " تجهيز القاعة 2 ", "text": "سبورة إضافية" }))).await;
     assert_eq!(sent.status, StatusCode::CREATED, "{}", sent.body);
+    assert_eq!(sent.json()["title"], "تجهيز القاعة 2", "050 FR-019: stored trimmed");
     assert!(sent.json()["authorName"].is_null());
 
     let act = |version: i32| serde_json::json!({ "version": version, "state": "adopted", "explanation": "نعم" });

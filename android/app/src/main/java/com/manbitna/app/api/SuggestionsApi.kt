@@ -22,6 +22,7 @@ data class Suggestion(
     val authorName: String?,
     val authorRole: String?,
     val events: List<SuggestionEvent>,
+    val title: String? = null,
 ) {
     val decided: Boolean get() = state == "adopted" || state == "deferred"
 }
@@ -29,7 +30,7 @@ data class Suggestion(
 /** The suggestion box endpoints (030 contracts/openapi.yaml). */
 interface SuggestionsApi {
     suspend fun access(): SuggestionAccess
-    suspend fun send(id: String, text: String): Suggestion
+    suspend fun send(id: String, text: String, title: String? = null): Suggestion
     suspend fun detail(id: String): Suggestion
     suspend fun act(id: String, version: Int, state: String, explanation: String?, correctionReason: String?): Suggestion
     suspend fun participation(staff: Boolean, guardians: Boolean, reason: String): SuggestionAccess
@@ -40,8 +41,8 @@ class HttpSuggestionsApi(baseUrl: String, membershipId: String, token: String, l
 
     override suspend fun access(): SuggestionAccess = parseAccess(http.get("/suggestions/access"))
 
-    override suspend fun send(id: String, text: String): Suggestion =
-        parseSuggestion(JSONObject(http.request("POST", "/suggestions", JSONObject().put("id", id).put("text", text))))
+    override suspend fun send(id: String, text: String, title: String?): Suggestion =
+        parseSuggestion(JSONObject(http.request("POST", "/suggestions", JSONObject().put("id", id).put("text", text).putOpt("title", title))))
 
     override suspend fun detail(id: String): Suggestion = parseSuggestion(http.get("/suggestions/$id"))
 
@@ -68,4 +69,5 @@ internal fun parseSuggestion(o: JSONObject) = Suggestion(
     o.list("events").mapJson { e ->
         SuggestionEvent(e.optString("state"), e.optString("at"), e.str("explanation"), e.str("correctionReason"))
     },
+    title = o.str("title"),
 )

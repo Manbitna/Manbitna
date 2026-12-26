@@ -77,7 +77,7 @@ fn office_root(actor: &Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}/office", actor.role.as_str()))
 }
 
-fn groups_path(actor: &Actor) -> String {
+pub(crate) fn groups_path(actor: &Actor) -> String {
     format!("{}/groups", office_root(actor))
 }
 

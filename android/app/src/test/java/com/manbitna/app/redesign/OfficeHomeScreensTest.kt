@@ -201,7 +201,7 @@ class OfficeHomeScreensTest {
             com.manbitna.app.api.SuggestionAccess(visible = true, canSend = false, canReview = true, staffEnabled = true, guardiansEnabled = false),
             com.manbitna.app.suggestions.SuggestionDraft(object : com.manbitna.app.api.SuggestionsApi {
                 override suspend fun access() = error("unused")
-                override suspend fun send(id: String, text: String) = error("unused")
+                override suspend fun send(id: String, text: String, title: String?) = error("unused")
                 override suspend fun detail(id: String) = error("unused")
                 override suspend fun act(id: String, version: Int, state: String, explanation: String?, correctionReason: String?) = error("unused")
                 override suspend fun participation(staff: Boolean, guardians: Boolean, reason: String) = error("unused")

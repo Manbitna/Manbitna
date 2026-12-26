@@ -1,7 +1,7 @@
 //! Delivery of staff alerts (037 T053; Foundation 038–040, 2026-12-20) on the inbox push queue:
 //! fan out to the recipient's live devices, then claim, send and finish like an inbox dispatch.
-//! Push only, never e-mail. A mandatory category ignores the in-app preference; an optional one
-//! honours it at claim time.
+//! A push row per device and, when its own switch is on, one email row (050). A mandatory category
+//! ignores the in-app push preference; an optional one honours it at claim time.
 
 use tokio_postgres::types::Type;
 use uuid::Uuid;
@@ -32,8 +32,14 @@ pub async fn expand(job: &Job<'_>, alert: Uuid) -> Result<Vec<Uuid>> {
             SELECT app.uuid_v7(), app.current_school_id(), a.id, 'skipped', now(), 'no_destination'
             FROM alert a WHERE NOT EXISTS (SELECT FROM devices)
             ON CONFLICT DO NOTHING
+        ), mail AS (
+            INSERT INTO staff_alert_dispatches (id, school_id, alert_id, channel)
+            SELECT app.uuid_v7(), app.current_school_id(), a.id, 'email'
+            FROM alert a JOIN notification_email_preferences p ON p.school_id = a.school_id
+              AND p.membership_id = a.membership_id AND p.category = a.category AND p.enabled
+            ON CONFLICT DO NOTHING RETURNING id
         )
-        SELECT ARRAY(SELECT id FROM inserted ORDER BY id)");
+        SELECT ARRAY(SELECT id FROM inserted UNION ALL SELECT id FROM mail ORDER BY id)");
     let rows = job.tx.query_typed(&sql, &[(&alert, Type::UUID)]).await?;
     Ok(rows[0].get(0))
 }
@@ -43,14 +49,18 @@ pub async fn expand(job: &Job<'_>, alert: Uuid) -> Result<Vec<Uuid>> {
 pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<Target>> {
     let sql = format!("{SCOPE},
         pending AS MATERIALIZED (
-            SELECT d.*, a.membership_id, a.category, a.event, a.created_at + interval '23 hours' AS deadline,
+            SELECT d.*, m.role::text AS role, a.membership_id, a.category, a.event, a.created_at + interval '23 hours' AS deadline,
                    CASE WHEN lower(route.language) = ANY (s.enabled_languages) THEN lower(route.language)
                         ELSE s.default_language END AS language,
                    s.digit_system::text AS digit_system, s.name_ar, s.name_latin, s.slug, s.palette_id, s.logo_object_key,
                    coalesce(p.name_ar, p.name_latin) AS demo_label, dev.kind, dev.destination, dev.p256dh, dev.auth_key,
-                   m.id IS NOT NULL AND (a.category IN ('essential_notices', 'cover_action', 'urgent_presence_requests')
-                       OR coalesce(pref.enabled, true))
-                       AND (dev.kind IS DISTINCT FROM 'web_push' OR app.staff_web_alert_allowed(a.id)) AS allowed
+                   coalesce(route.email, '') AS email,
+                   m.id IS NOT NULL AND CASE d.channel
+                       WHEN 'email' THEN coalesce(mail.enabled, false)
+                       ELSE (a.category IN ('essential_notices', 'cover_action', 'urgent_presence_requests')
+                           OR coalesce(pref.enabled, true))
+                           AND (dev.kind IS DISTINCT FROM 'web_push' OR app.staff_web_alert_allowed(a.id))
+                   END AS allowed
             FROM staff_alert_dispatches d
             JOIN staff_alerts a ON a.school_id = d.school_id AND a.id = d.alert_id
             JOIN job_school s ON s.id = d.school_id
@@ -61,13 +71,15 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<
             LEFT JOIN LATERAL app.inbox_delivery_account(a.membership_id) route ON m.id IS NOT NULL
             LEFT JOIN notification_preferences pref ON pref.school_id = a.school_id
                 AND pref.membership_id = a.membership_id AND pref.category = a.category
+            LEFT JOIN notification_email_preferences mail ON mail.school_id = a.school_id
+                AND mail.membership_id = a.membership_id AND mail.category = a.category
             LEFT JOIN live_devices dev ON dev.school_id = d.school_id AND dev.id = d.registration_id
                 AND dev.membership_id = a.membership_id
             WHERE d.school_id = app.current_school_id() AND d.id = $1 AND d.due_at <= now()
               AND (d.state = 'pending' OR (d.state = 'leased' AND d.leased_until <= now()))
             FOR UPDATE OF d SKIP LOCKED
         ), assessed AS (
-            SELECT p.*, p.allowed AND p.kind IS NOT NULL AND p.attempts < 6 AND p.deadline > now() AS can_send
+            SELECT p.*, p.allowed AND (p.channel = 'email' OR p.kind IS NOT NULL) AND p.attempts < 6 AND p.deadline > now() AS can_send
             FROM pending p
         ), updated AS (
             UPDATE staff_alert_dispatches d SET state = CASE WHEN p.can_send THEN 'leased' ELSE 'skipped' END,
@@ -83,7 +95,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<
                CASE WHEN p.language = 'ar' THEN p.name_ar ELSE coalesce(p.name_latin, p.name_ar) END AS school_name,
                p.demo_label, p.kind, p.destination, p.p256dh, p.auth_key, p.registration_id,
                floor(extract(epoch FROM (p.deadline - now())))::integer AS ttl,
-               p.slug, p.name_ar, p.name_latin, p.palette_id, p.logo_object_key, p.category, p.event
+               p.slug, p.name_ar, p.name_latin, p.palette_id, p.logo_object_key, p.category, p.event, p.email, p.role
         FROM assessed p JOIN updated u ON u.id = p.id");
     let rows = job
         .tx
@@ -105,11 +117,12 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<
         digit_system: r.get(5),
         school: r.get(6),
         school_slug: r.get(14),
+        role: r.get::<_, Option<String>>("role").unwrap_or_default(),
         school_name_ar: r.get(15),
         school_name_latin: r.get(16),
         palette_id: r.get(17),
         logo_object_key: r.get(18),
-        email: String::new(),
+        email: r.get(21),
         demo_label: r.get::<_, Option<String>>(7).unwrap_or_default(),
         kind: r.get(8),
         destination: r.get(9),
@@ -135,6 +148,12 @@ pub async fn finish(job: &Job<'_>, target: &Target, result: Completion) -> Resul
             (&delay, Type::INT4),
         ]).await?;
     Ok(())
+}
+
+pub async fn store_fingerprint(job: &Job<'_>, target: &Target, digest: &[u8]) -> Result<bool> {
+    Ok(job.tx.execute_typed("UPDATE staff_alert_dispatches SET request_fingerprint = $3 WHERE school_id = app.current_school_id()
+        AND id = $1 AND lease_id = $2 AND (request_fingerprint IS NULL OR request_fingerprint = $3)",
+        &[(&target.dispatch_id, Type::UUID), (&target.lease_id, Type::UUID), (&digest, Type::BYTEA)]).await? == 1)
 }
 
 /// Alerts not yet fanned out and dispatches due, for the sweep.

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manbitna · 050 · Email + push for every notification (mockup)</title>
+<style>
+body{margin:0;padding:24px;background:#E7E2D8;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;color:#221E18}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600}
+@font-face{font-family:"Noto Kufi Arabic";src:url("../../../static/fonts/noto-kufi-arabic.woff2") format("woff2");font-weight:400 700}
+.en{direction:ltr;text-align:left;margin-left:0!important;margin-right:auto!important}
+h1.en{font-size:22px;margin:0 0 4px}h2.en{font-size:18px;margin:32px 0 4px}p.en{font-size:14px;margin:0 0 12px;max-width:860px;line-height:1.5}
+iframe{border:1px solid #cfc6b4;border-radius:12px;background:#F6F2EA;display:block;max-width:100%}
+.frames{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+nav.en a{margin-inline-end:12px;color:#0F5A50}
+.ev{background:#F1ECE2;border:1px solid #cfc6b4;border-radius:18px;padding:12px 16px;margin:0 0 12px}
+.ev h3{direction:ltr;text-align:left;margin:0 0 8px;font-size:15px}
+.tag{font-size:12px;font-weight:400;background:#fff;border:1px solid #DDD3C2;border-radius:999px;padding:2px 10px;margin-left:6px;white-space:nowrap}
+.tag.m{color:#AF3026}
+.row{display:grid;grid-template-columns:repeat(3,minmax(220px,1fr)) minmax(300px,1.3fr);gap:12px;align-items:start}
+@media(max-width:1200px){.row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.row{grid-template-columns:1fr}body{padding:12px}}
+.alt{margin-top:8px;font-size:14px}.alt p{margin:4px 0}
+.lbl{direction:ltr;text-align:left;font-size:12px;color:#6E6556;margin:0 0 4px}
+.n{font-size:14px;line-height:1.6;padding:12px 14px;display:grid;gap:2px}
+.n b{font-weight:600}.n .meta{display:flex;align-items:center;gap:6px;font-size:12px;color:#6E6556}
+.n img{width:16px;height:16px;background:#0F5A50;border-radius:4px;padding:2px}
+.and{background:#fff;border-radius:22px}
+.ios{background:rgba(255,255,255,.72);border-radius:20px;box-shadow:0 1px 6px rgba(60,45,20,.12)}
+.web{background:#fff;border:1px solid #DDD3C2;border-radius:8px;box-shadow:0 4px 14px rgba(60,45,20,.12)}
+.mail{background:#FFFDF9;border:1px solid #ECE4D6;border-radius:20px;overflow:hidden;font-size:14px;line-height:1.8}
+.mail .in{padding:8px 16px;background:#fff;border-bottom:1px solid #ECE4D6;font-size:13px}
+.mail .hd{padding:12px 16px;border-bottom:1px solid #ECE4D6;font:600 17px/1.8 "Noto Kufi Arabic",sans-serif;color:#0F5A50}
+.mail .bd{padding:16px}.mail .bd p{margin:0 0 12px;font:600 17px/1.8 "Noto Kufi Arabic",sans-serif}
+.mail table{width:100%;border-collapse:collapse;margin:0 0 14px}.mail th,.mail td{text-align:start;padding:6px 0;border-top:1px solid #ECE4D6;vertical-align:top}.mail th{font-weight:400;color:#6E6556;width:80px}
+.mail .btn{display:inline-block;background:#0F5A50;color:#fff;border-radius:10px;padding:8px 18px;font-weight:600}
+.mail .ft{padding:10px 16px;border-top:1px solid #ECE4D6;font-size:12px;color:#575044;text-align:center}
+.mail .ft u{color:#0F5A50}
+</style></head>
+<body>
+<h1 class="en">050 · Every notification, by push and by email</h1>
+<p class="en">Round 2. Fictional school and people. Every push now says what happened, to whom and when. Every email adds a details table. Both wordings are proposals: the code still sends the generic lines. Reasons, note text, message text, marks and money stay behind sign-in.</p>
+<nav class="en"><a href="#prefs">Preferences</a><a href="#g">Guardian</a><a href="#t">Teacher</a><a href="#d">Director / admin</a></nav>
+
+<h2 class="en" id="prefs">1 · Preferences: one push switch and one email switch per category</h2>
+<p class="en">Desktop web (guardian), then Android, iPhone and narrow web (director). Mandatory categories keep push locked on; email stays the person's choice. Email is off until turned on (two are on here as an example).</p>
+<div class="frames">
+<iframe id="pw" width="760" height="860" title="web preferences"></iframe>
+<iframe id="pa" width="360" height="860" title="Android preferences"></iframe>
+<iframe id="pi" width="360" height="860" title="iPhone preferences"></iframe>
+<iframe id="pn" width="360" height="860" title="narrow web preferences, director"></iframe>
+</div>
+<div id="list"></div>
+
+<script>
+const S='مدرسة النور (مثال)';
+const C={urg:['طلبات الحضور العاجلة',1],ess:['الإعلانات الضرورية',1],cov:['الغياب والتعويض',1],sch:['إعلانات المدرسة'],msg:['الرسائل الخاصة'],reg:['تذكيرات سجل الحضور'],att:['الحضور'],con:['المحادثات'],sug:['الاقتراحات'],pro:['تقدم التلميذ'],tn:['ملاحظات المعلّمين'],xs:['الحصص الإضافية']};
+const roles=[
+['g','Guardian',[
+['Urgent presence request sent or reminded','urg','طلب عاجل: نرجو حضوركم للمدرسة من أجل سلمى',{ch:1,t:'اليوم 10:40',pl:'مكتب الإدارة'}],
+['Urgent presence request cancelled','urg','أُلغي طلب الحضور الخاص بسلمى، لا حاجة للمجيء',{ch:1,t:'اليوم 11:05'}],
+['Urgent notice, its correction or reminder','ess','إعلان ضروري: إغلاق المدرسة غدًا. يُرجى تأكيد الاطلاع',{ti:'إغلاق المدرسة غدًا',f:'الإدارة'}],
+['Activity date/time changed or activity cancelled','ess','تغيّر موعد «الرحلة إلى المكتبة» إلى السبت 16 يناير',{ch:1,ac:'الرحلة إلى المكتبة',was:'السبت 9 يناير، 09:00',now:'السبت 16 يناير، 09:00'}],
+['Other notice, its correction or reminder','sch','إعلان جديد: اجتماع أولياء الأمور',{ti:'اجتماع أولياء الأمور',f:'الإدارة'}],
+['Non-urgent presence request or reminder','sch','المدرسة تطلب حضوركم هذا الأسبوع بخصوص سلمى',{ch:1,d:'قبل الخميس 14 يناير',pl:'مكتب الإدارة'}],
+['Extra session published, changed or cancelled','sch','حصة إضافية لسلمى: الأربعاء 13 يناير على 16:00',{ch:1,g:'فوج الهدى',d:'الأربعاء 13 يناير',t:'16:00 – 17:00',r:'القاعة 2'}],
+['Session cancelled (families ticked) or restored','sch','أُلغيت حصة سلمى اليوم على 16:00',{ch:1,g:'فوج الهدى',d:'اليوم',t:'16:00 – 17:00'}],
+['Activity invitation or reminder','sch','دعوة لسلمى: «الرحلة إلى المكتبة» السبت 9 يناير',{ch:1,ac:'الرحلة إلى المكتبة',d:'السبت 9 يناير',t:'09:00 – 12:00'}],
+['Asked to supervise an activity','sch','طُلب منكم المرافقة في «الرحلة إلى المكتبة»',{ac:'الرحلة إلى المكتبة',d:'السبت 9 يناير',t:'09:00 – 12:00'}],
+['Child absence or lateness released','att','سُجّل تأخّر سلمى عن حصة اليوم',{ch:1,g:'فوج الهدى',d:'اليوم',t:'حصة 08:00',st:'متأخّرة'}],
+['Child arrival scan','att','وصلت سلمى إلى المدرسة على 07:52',{ch:1,d:'اليوم',t:'07:52'}],
+['Progress saved for the child (15 min group)','pro','تحديث جديد في متابعة سلمى: حفظ ومراجعة',{ch:1,what:'استظهار، وتكليف للمراجعة',who:'الأستاذة مريم'}],
+['Behaviour note delivered, corrected or reminded','tn','ملاحظة جديدة من الأستاذة مريم حول سلمى',{ch:1,who:'الأستاذة مريم',d:'اليوم',need:'يُرجى تأكيد الاطلاع'}],
+['Note author replies to your reply','tn','ردّت الأستاذة مريم على رسالتكم حول سلمى',{ch:1,who:'الأستاذة مريم'}],
+['Reply in a private thread','msg','ردّ جديد من الإدارة على «طلب شهادة مدرسية»',{ti:'طلب شهادة مدرسية',f:'الإدارة'}],
+['New conversation post','con','رسالة جديدة في محادثة «فوج الهدى»',{cv:'فوج الهدى',f:'الأستاذة مريم'}],
+['Decision on your suggestion','sug','صدر قرار بخصوص اقتراحكم: اعتُمد',{ti:'توقيت خروج المساء',dec:'اعتُمد'}]]],
+['t','Teacher',[
+['Cover decided or changed','cov','تعويض: حصة فوج الهدى غدًا 16:00',{g:'فوج الهدى',d:'غدًا',t:'16:00 – 17:00',r:'القاعة 2',sub:'الأستاذ يوسف',abs:'الأستاذة مريم'}],
+['Your absence confirmed or withdrawn','cov','تم تأكيد غيابكم يوم 13 يناير',{d:'الأربعاء 13 يناير',st:'مؤكَّد'}],
+['Office cancels or restores your session','cov','ألغت الإدارة حصتكم مع فوج الهدى اليوم 16:00',{g:'فوج الهدى',d:'اليوم',t:'16:00 – 17:00'}],
+['Register reminder from the office','reg','تذكير: سجل حضور فوج الهدى لم يُملأ بعد',{g:'فوج الهدى',d:'اليوم',t:'حصة 08:00'}],
+['Someone else adds, changes or cancels your extra session','xs','أضافت الإدارة حصة إضافية لكم: 13 يناير 16:00',{g:'فوج الهدى',d:'الأربعاء 13 يناير',t:'16:00 – 17:00',r:'القاعة 2'}],
+['Your behaviour note acknowledged or replied to','tn','ردّ وليّ أمر سلمى على ملاحظتكم',{ch:1,f:'وليّ الأمر'}],
+['Notice addressed to staff (urgent)','ess','إعلان ضروري للطاقم: تغيير مواقيت الغد',{ti:'تغيير مواقيت الغد',f:'الإدارة'}],
+['Notice addressed to staff','sch','إعلان جديد للطاقم: اجتماع الأساتذة',{ti:'اجتماع الأساتذة',f:'الإدارة'}],
+['Thread reply','msg','ردّ جديد من وليّ أمر على «مواعيد المراجعة»',{ti:'مواعيد المراجعة',f:'وليّ أمر'}],
+['New conversation post','con','رسالة جديدة في محادثة «الأساتذة»',{cv:'الأساتذة',f:'الأستاذ يوسف'}],
+['Decision on your suggestion','sug','صدر قرار بخصوص اقتراحكم: أُجّل',{ti:'تجهيز القاعة 2',dec:'أُجّل'}]]],
+['d','Director / administrator',[
+['Teacher absence reported','cov','غياب الأستاذة مريم يوم 13 يناير: حصتان تحتاجان تعويضًا',{abs:'الأستاذة مريم',d:'الأربعاء 13 يناير',ses:'حصتان'}],
+['Teacher cancels their own session','cov','ألغى الأستاذ يوسف حصة فوج الهدى اليوم 16:00',{who:'الأستاذ يوسف',g:'فوج الهدى',d:'اليوم',t:'16:00 – 17:00'}],
+['Urgent request unanswered or "call me"','urg','لا ردّ على طلب الحضور العاجل الخاص بسلمى: يلزم الاتصال',{ch:1,t:'أُرسل 10:40'}],
+['Teacher adds, edits or cancels an extra session','xs','أضافت الأستاذة مريم حصة إضافية: 13 يناير 16:00',{who:'الأستاذة مريم',g:'فوج الهدى',d:'الأربعاء 13 يناير',t:'16:00 – 17:00'}],
+['Behaviour note sent to the direction, or family reply','tn','أرسلت الأستاذة مريم ملاحظة إلى الإدارة حول سلمى',{ch:1,who:'الأستاذة مريم'}],
+['New suggestion (directors only, 15 min group)','sug','اقتراحان جديدان بانتظار المراجعة',{count:'2'}],
+['New enquiry to assign, or thread assigned to you','msg','استفسار جديد من وليّ أمر: «طلب شهادة مدرسية»',{ti:'طلب شهادة مدرسية',f:'وليّ أمر'}],
+['Notice addressed to staff (urgent)','ess','إعلان ضروري للطاقم: تغيير مواقيت الغد',{ti:'تغيير مواقيت الغد',f:'الإدارة'}],
+['Notice addressed to staff','sch','إعلان جديد للطاقم: اجتماع الأساتذة',{ti:'اجتماع الأساتذة',f:'الإدارة'}],
+['New conversation post','con','رسالة جديدة في محادثة «الأساتذة»',{cv:'الأساتذة',f:'الأستاذ يوسف'}]]]];
+const L={ch:'التلميذ',ti:'العنوان',f:'من',who:'الأستاذ(ة)',g:'الفوج',d:'التاريخ',t:'الوقت',r:'القاعة',pl:'المكان',ac:'النشاط',was:'كان',now:'صار',st:'الحالة',what:'الجديد',need:'المطلوب',cv:'المحادثة',dec:'القرار',sub:'المعوِّض',abs:'الغائب',ses:'الحصص',count:'العدد'};
+// Other versions of a row (row number -> [event, line]). Approved by the founder 2026-12-25.
+const V={
+1:[['reminder','تذكير عاجل: ما زلنا ننتظر حضوركم من أجل سلمى']],
+3:[['correction','تصحيح إعلان ضروري: إغلاق المدرسة غدًا. يُرجى تأكيد الاطلاع من جديد'],['reminder','تذكير: لم تؤكّدوا بعد الاطلاع على «إغلاق المدرسة غدًا»']],
+4:[['cancelled','أُلغي نشاط «الرحلة إلى المكتبة» المقرّر السبت 9 يناير']],
+5:[['correction','تصحيح إعلان: اجتماع أولياء الأمور'],['reminder','تذكير بإعلان: اجتماع أولياء الأمور']],
+6:[['reminder','تذكير: المدرسة تطلب حضوركم بخصوص سلمى قبل الخميس 14 يناير']],
+7:[['changed','تغيّر موعد الحصة الإضافية لسلمى: الخميس 14 يناير على 16:00'],['cancelled','أُلغيت الحصة الإضافية لسلمى يوم الأربعاء 13 يناير']],
+8:[['restored','عادت حصة سلمى اليوم على 16:00 إلى موعدها']],
+9:[['reminder','تذكير: بانتظار ردّكم على دعوة «الرحلة إلى المكتبة»']],
+10:[['changed, for supervisors','تغيّر موعد «الرحلة إلى المكتبة» الذي ترافقون فيه إلى السبت 16 يناير'],['cancelled, for supervisors','أُلغي نشاط «الرحلة إلى المكتبة» الذي كنتم سترافقون فيه']],
+11:[['absence','سُجّل غياب سلمى عن حصة اليوم']],
+15:[['correction','تصحيح ملاحظة الأستاذة مريم حول سلمى. يُرجى تأكيد الاطلاع'],['reminder','تذكير: لم تؤكّدوا بعد الاطلاع على ملاحظة حول سلمى']],
+18:[['deferred','صدر قرار بخصوص اقتراحكم: أُجّل']],
+19:[['changed','تغيّر التعويض: حصة فوج الهدى غدًا 16:00'],['cancelled','أُلغي التعويض: حصة فوج الهدى غدًا 16:00']],
+20:[['withdrawn','سُحب غيابكم المسجّل يوم 13 يناير']],
+21:[['restored','أعادت الإدارة حصتكم مع فوج الهدى اليوم 16:00']],
+23:[['changed','غيّرت الإدارة حصتكم الإضافية: 14 يناير 16:00'],['cancelled','ألغت الإدارة حصتكم الإضافية يوم 13 يناير']],
+24:[['direction replies','ردّت الإدارة على ملاحظتكم حول سلمى']],
+29:[['adopted','صدر قرار بخصوص اقتراحكم: اعتُمد']],
+32:[['guardian asks for a call','وليّ أمر سلمى يطلب الاتصال به بخصوص طلب الحضور العاجل']],
+33:[['edited','غيّرت الأستاذة مريم الحصة الإضافية: 14 يناير 16:00'],['cancelled','ألغت الأستاذة مريم الحصة الإضافية يوم 13 يناير']],
+34:[['family reply','ردّ وليّ أمر على ملاحظة حول سلمى']],
+36:[['assigned to you','أُسند إليكم استفسار: «طلب شهادة مدرسية»']]};
+// Other forms: untitled, gender, counts. Approved by the founder 2026-12-25.
+const DRAFTS={"3": [["no title", "إعلان ضروري من الإدارة. يُرجى تأكيد الاطلاع"], ["no title, correction", "تصحيح إعلان ضروري من الإدارة. يُرجى تأكيد الاطلاع من جديد"], ["no title, reminder", "تذكير: لم تؤكّدوا بعد الاطلاع على إعلان ضروري من الإدارة"]], "5": [["no title", "إعلان جديد من الإدارة"], ["no title, correction", "تصحيح إعلان من الإدارة"], ["no title, reminder", "تذكير بإعلان من الإدارة"]], "11": [["male form, status", "متأخّر (غائب)"]], "12": [["male form", "وصل آدم إلى المدرسة على 07:52"]], "15": [["male form", "ردّ الأستاذ يوسف على رسالتكم حول آدم"]], "16": [["no title", "ردّ جديد من الإدارة في الرسائل الخاصة"]], "19": [["male form / female, detail labels", "المعوِّضة · الغائب"]], "25": [["no title", "إعلان ضروري للطاقم من الإدارة"]], "26": [["no title", "إعلان جديد للطاقم من الإدارة"]], "27": [["no title", "ردّ جديد من وليّ أمر في الرسائل الخاصة"]], "30": [["male form", "غياب الأستاذ يوسف يوم 13 يناير: حصتان تحتاجان تعويضًا"], ["count 0", "غياب الأستاذة مريم يوم 13 يناير: لا حصص تحتاج تعويضًا"], ["count 1", "غياب الأستاذة مريم يوم 13 يناير: حصة واحدة تحتاج تعويضًا"], ["count 3–10", "غياب الأستاذة مريم يوم 13 يناير: 3 حصص تحتاج تعويضًا"], ["count 11–99", "غياب الأستاذة مريم يوم 13 يناير: 11 حصة تحتاج تعويضًا"], ["count 100+", "غياب الأستاذة مريم يوم 13 يناير: 100 حصة تحتاج تعويضًا"]], "31": [["female form", "ألغت الأستاذة مريم حصة فوج الهدى اليوم 16:00"]], "33": [["male form", "أضاف الأستاذ يوسف حصة إضافية: 13 يناير 16:00"], ["male form, edited", "غيّر الأستاذ يوسف الحصة الإضافية: 14 يناير 16:00"], ["male form, cancelled", "ألغى الأستاذ يوسف الحصة الإضافية يوم 13 يناير"]], "34": [["male form", "أرسل الأستاذ يوسف ملاحظة إلى الإدارة حول آدم"]], "35": [["count 1", "اقتراح جديد بانتظار المراجعة"], ["count 3–10", "3 اقتراحات جديدة بانتظار المراجعة"], ["count 11–99", "11 اقتراحًا جديدًا بانتظار المراجعة"], ["count 100+", "100 اقتراح جديد بانتظار المراجعة"]], "36": [["no title", "استفسار جديد من وليّ أمر بانتظار الإسناد"], ["no title, assigned to you", "أُسند إليكم استفسار من وليّ أمر"]], "37": [["no title", "إعلان ضروري للطاقم من الإدارة"]], "38": [["no title", "إعلان جديد للطاقم من الإدارة"]]};
+const icon='<img src="../../../static/favicon.svg" alt="">';
+let n=0,out='';
+for(const [id,name,rows] of roles){
+ out+=`<h2 class="en" id="${id}">${name} · ${rows.length} notifications</h2>`;
+ for(const [when,c,t,d] of rows){
+  const [cat,m]=C[c];
+  const det=Object.entries(d).map(([k,v])=>`<tr><th>${L[k]}</th><td>${k==='ch'?'سلمى بن علي':v}</td></tr>`).join('');
+  out+=`<section class="ev"><h3>${++n}. ${when} <span class="tag"><bdi dir="rtl">${cat}</bdi></span>${m?'<span class="tag m">mandatory</span>':''}</h3><div class="row">
+<div><p class="lbl">Android</p><div class="n and"><span class="meta">${icon}<span>منبتنا · الآن</span></span><b>${S}</b><span>${t}</span></div></div>
+<div><p class="lbl">iPhone${c==='urg'?' · time sensitive':''}</p><div class="n ios"><span class="meta">${icon}<span>منبتنا · الآن</span></span><b>${S}</b><span>${t}</span></div></div>
+<div><p class="lbl">Web push</p><div class="n web"><span class="meta">${icon}<bdi dir="ltr">nour.example.test</bdi></span><b>${S}</b><span>${t}</span></div></div>
+<div><p class="lbl">Email · new</p><div class="mail"><div class="in"><b>${t}</b><br>${S}</div><div class="hd">${S}</div><div class="bd"><p>${t}</p><table>${det}</table><span class="btn">فتح في منبتنا</span></div><div class="ft">وصلك هذا البريد لأنك فعّلت البريد لفئة «${cat}». <u>تفضيلات التنبيهات</u><br>بدعم من منبتنا</div></div></div></div>${V[n]?'<div class="alt"><p class="lbl">Other versions (same push and email layout)</p>'+V[n].map(([k,x])=>`<p><span class="tag" dir="ltr">${k}</span> ${x}</p>`).join('')+'</div>':''}${DRAFTS[n]?'<div class="alt"><p class="lbl">Other forms</p>'+DRAFTS[n].map(([k,x])=>`<p><span class="tag" dir="ltr">${k}</span> ${x}</p>`).join('')+'</div>':''}</section>`;
+ }
+}
+document.getElementById('list').innerHTML=out;
+
+const css=`<style>body{margin:0}
+@font-face{font-family:"Noto Kufi Arabic";src:url("../../../static/fonts/noto-kufi-arabic.woff2") format("woff2");font-weight:400 700}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600}
+.band{background:var(--mb-main) url(../../../static/img/lattice.svg);color:var(--mb-on-main);padding:16px 20px}.band h1{margin:0;font:600 20px/32px var(--mb-font-heading)}
+.wrap{padding:16px;display:grid;gap:12px}
+.card{background:var(--mb-surface);border:1px solid var(--mb-line);border-radius:18px;box-shadow:var(--mb-shadow-card);padding:8px 16px}
+.g{display:grid;grid-template-columns:1fr 64px 64px;align-items:center;gap:8px;min-block-size:64px;border-block-start:1px solid var(--mb-line)}
+.g.h{min-block-size:36px;border:0;color:var(--mb-fg2);font-size:13px;font-weight:600}.g>:not(:first-child){justify-self:center}
+.g small{display:block;color:var(--mb-fg2)}
+.sw{inline-size:44px;block-size:26px;border-radius:999px;background:var(--mb-line-strong);position:relative;border:0;padding:0;cursor:pointer}
+.sw::after{content:"";position:absolute;inset-block-start:3px;inset-inline-start:3px;inline-size:20px;block-size:20px;border-radius:50%;background:#fff}
+.sw[aria-checked=true]{background:var(--mb-main)}.sw[aria-checked=true]::after{inset-inline-start:21px}
+.sw:disabled{opacity:.55}
+.os{display:flex;justify-content:space-between;padding:6px 20px;font-size:12px;background:var(--mb-main);color:var(--mb-on-main)}
+.note{background:var(--mb-main-tint);border-radius:10px;padding:8px 12px;font-size:14px;margin:0}</style>`;
+const sw=(label,on,lock)=>`<button class="sw" role="switch" aria-checked="${on}" aria-label="${label}" ${lock?'disabled':''} onclick="this.setAttribute('aria-checked',this.getAttribute('aria-checked')!=='true')"></button>`;
+function prefs(keys,role,os){
+ return (os?`<div class="os" dir="ltr"><span>9:41</span><span>${os}</span></div>`:'')+`<div class="band"><h1>تفضيلات التنبيهات</h1><div>${S} · ${role}</div></div><div class="wrap">
+<p class="note">يصل البريد إلى <bdi dir="ltr">parent@example.test</bdi></p>
+<section class="card"><div class="g h"><span>الفئة</span><span>إشعار</span><span>بريد</span></div>`+keys.map(k=>{const [l,m]=C[k],mail=m;return `<div class="g"><div>${l}${m?'<small>ضروري</small>':''}</div>${sw('إشعار · '+l,true,m)}${sw('بريد · '+l,!!mail&&k!=='cov',false)}</div>`}).join('')+`</section></div>`;
+}
+const head=()=>'<!doctype html><html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light"><head><base href="'+location.href+'">'+['tokens','base','components'].map(f=>'<link rel="stylesheet" href="../../../static/css/'+f+'.css">').join('')+css+'</head><body>';
+const G=['urg','ess','sch','att','pro','tn','msg','con','sug'],D=['cov','urg','ess','sch','xs','tn','sug','msg','con'];
+pw.srcdoc=head()+prefs(G,'وليّ الأمر');
+pa.srcdoc=head()+prefs(G,'وليّ الأمر','Android');
+pi.srcdoc=head()+prefs(G,'وليّ الأمر','iPhone');
+pn.srcdoc=head()+prefs(D,'مدير المدرسة');
+</script>
+</body></html>

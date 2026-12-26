@@ -24,9 +24,8 @@ async fn inbox_threads_keep_private_replies_scoped_and_freeze_a_review_retry() {
         NewThread::OfficeEnquiry {
             child: family::STUDENT_AMINE,
         },
-        first,
-        new_id(),
-    )
+        first, None,
+        new_id())
     .await
     .unwrap();
     req.commit().await.unwrap();
@@ -162,9 +161,8 @@ async fn backup_sees_only_handover_metadata_until_an_audited_takeover() {
         NewThread::OfficeEnquiry {
             child: family::STUDENT_AMINE,
         },
-        "Private enquiry",
-        new_id(),
-    )
+        "Private enquiry", None,
+        new_id())
     .await
     .unwrap();
     req.commit().await.unwrap();

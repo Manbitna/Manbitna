@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/choices.html" as choices %}
+{% import "components/item-title.html" as ti %}
 {% block page %}
 {{ nav::page_header(title, no_actions, action, tr.t("action-back")) }}
 <ul class="stack">
@@ -17,6 +18,7 @@
   <h2 class="t-heading">{{ tr.t("inbox-correct") }}</h2>
   <input type="hidden" name="command" value="{{ command }}">
   <input type="hidden" name="revision" value="{{ revision }}">
+{{ ti::field("correction-title", subject, tr.t("item-title-label"), tr.t("item-title-hint")) }}
   <div class="field">
     <label class="field-label" for="correction-body">{{ tr.t("inbox-body") }}</label>
     <div class="field-wrap"><textarea class="field-input" name="body" id="correction-body" rows="6" dir="auto" required>{{ body }}</textarea></div>

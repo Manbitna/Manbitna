@@ -33,6 +33,7 @@ pub enum NewThread {
 
 pub struct ThreadSummary {
     pub id: Uuid,
+    pub title: Option<String>,
     pub label: String,
     pub resolved: bool,
     pub unassigned: bool,
@@ -64,11 +65,13 @@ pub async fn start_thread(
     req: &Request<'_>,
     target: NewThread,
     body: &str,
+    title: Option<&str>,
     key: Uuid,
 ) -> Result<Uuid, Refusal> {
     if !valid_message(body) {
         return Err(Refusal::Invalid);
     }
+    let title = domain::inbox::title(title).map_err(|()| Refusal::Invalid)?;
     let actor = &req.actor;
     let (notice, child, person, role, teacher, guardian) = match target {
         NewThread::NoticeReply { notice, child } => {
@@ -162,7 +165,7 @@ pub async fn start_thread(
         req,
         "inbox.start_thread",
         key,
-        &json!([notice, child, guardian, body]),
+        &json!([notice, child, guardian, body, title]),
         None,
         1,
     )
@@ -176,8 +179,8 @@ pub async fn start_thread(
     let sql = format!("{PUBLISH_SCOPE}{OFFICE_DUTIES},
         created AS (
             INSERT INTO inbox_threads (id, school_id, notice_id, participant_person_id, participant_role,
-                                       child_id, guardian_link_id, teacher_membership_id)
-            SELECT $1, ctx.school_id, $2, $3, $4::text::role, $5, $6, $7 FROM context ctx
+                                       child_id, guardian_link_id, teacher_membership_id, title)
+            SELECT $1, ctx.school_id, $2, $3, $4::text::role, $5, $6, $7, $9 FROM context ctx
             ON CONFLICT DO NOTHING RETURNING school_id, id, teacher_membership_id
         ), events AS (
             INSERT INTO inbox_thread_events (id, school_id, thread_id, sequence, kind, assignee_id, actor_id, reason)
@@ -204,6 +207,7 @@ pub async fn start_thread(
                 (&link, Type::UUID),
                 (&teacher, Type::UUID),
                 (&body, Type::TEXT),
+                (&title, Type::TEXT),
             ],
         )
         .await?;
@@ -223,6 +227,7 @@ pub async fn start_thread(
 fn summary(row: &tokio_postgres::Row) -> ThreadSummary {
     ThreadSummary {
         id: row.get("id"),
+        title: row.get("title"),
         label: row.get("participant_name"),
         resolved: row.get::<_, &str>("state") == "resolved",
         unassigned: row.get::<_, &str>("state") == "unassigned",
@@ -234,7 +239,7 @@ fn summary(row: &tokio_postgres::Row) -> ThreadSummary {
 }
 
 const SUMMARY: &str = "
-    SELECT t.id, t.participant_name, t.state, coalesce(t.assignee_id = ctx.membership_id, false) AND t.state <> 'resolved' AS can_resolve,
+    SELECT t.id, t.title, t.participant_name, t.state, coalesce(t.assignee_id = ctx.membership_id, false) AND t.state <> 'resolved' AS can_resolve,
            coalesce(t.assignee_id = ctx.membership_id, false) AND ctx.actor_role IN ('director', 'administrator') AS can_assign,
            true AS can_reply,
            greatest(t.created_at,
@@ -295,7 +300,7 @@ pub async fn list_thread_view(
         ThreadView::Office => format!("{PUBLISH_SCOPE}{THREAD_SCOPE}{SUMMARY}
             AND t.teacher_membership_id IS NULL AND t.assignee_id = ctx.membership_id {page}"),
         ThreadView::Handover => format!("{PUBLISH_SCOPE}{THREAD_SCOPE}{OFFICE_DUTIES}{HANDOVER_SCOPE}
-            SELECT t.id, ''::text AS participant_name,
+            SELECT t.id, NULL::text AS title, ''::text AS participant_name,
                    CASE WHEN t.assignee_id IS NULL THEN 'unassigned' ELSE t.state END AS state,
                    false AS can_resolve, true AS can_assign, false AS can_reply,
                    greatest(t.created_at,
@@ -556,7 +561,7 @@ pub async fn review_thread(
         crate::audit::audit(&req.tx, req, req.request_id, &audit).await?;
     }
     let sql = format!("{PUBLISH_SCOPE}{THREAD_SCOPE}
-        SELECT t.id, t.participant_name, t.state, false AS can_resolve, false AS can_assign,
+        SELECT t.id, t.title, t.participant_name, t.state, false AS can_resolve, false AS can_assign,
                false AS can_reply, e.recorded_at AS updated_at
         FROM thread_membership t JOIN inbox_thread_events e ON e.school_id = t.school_id AND e.thread_id = t.id
         WHERE t.id = $1 AND e.id = $2 AND e.kind = 'reviewed' AND e.actor_id = app.current_membership_id()

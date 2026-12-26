@@ -69,7 +69,7 @@ pub async fn correct(req: &Request<'_>, id: Uuid, c: &Correction<'_>) -> Result<
         sequence,
         c.key,
         AUDIT_REASON,
-        crate::inbox::Change::Correct { body: c.item_body, significant: true, fresh_acknowledgement: true },
+        crate::inbox::Change::Correct { title: None, body: c.item_body, significant: true, fresh_acknowledgement: true },
     )
     .await?;
     Ok(crate::inbox::dispatch::intent_for_revision(req, notice, sequence + 1).await?)

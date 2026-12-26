@@ -17,11 +17,13 @@
     FROM feature_intent i JOIN inbox_feature_sources f ON f.school_id = i.school_id AND f.intent_id = i.id
 ), feature_members AS (
     SELECT m.id, m.school_id, m.role, m.person_id, i.school_day,
-           coalesce(pref.enabled, true) AS push_enabled
+           coalesce(pref.enabled, true) AS push_enabled, coalesce(mail.enabled, false) AS email_enabled
     FROM feature_intent i JOIN memberships m ON m.school_id = i.school_id
     JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id AND p.archived_at IS NULL
     LEFT JOIN notification_preferences pref ON pref.school_id = m.school_id AND pref.membership_id = m.id
       AND pref.category = i.category
+    LEFT JOIN notification_email_preferences mail ON mail.school_id = m.school_id AND mail.membership_id = m.id
+      AND mail.category = i.category
     WHERE m.status = 'active' AND m.account_id IS NOT NULL AND daterange(m.starts_on, m.ends_on) @> i.school_day
       AND FEATURE_MEMBER_FILTER
 ), feature_threads AS (

@@ -5,6 +5,7 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% import "components/data-view.html" as dv %}
+{% import "components/item-title.html" as ti %}
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="of-page">
@@ -20,6 +21,7 @@
   <p class="t-small" id="suggest-note">{{ tr.t("suggestions-warning") }}</p>
   <form class="of-page" method="post" action="{{ base }}" hx-boost="true" data-swap-refusal novalidate>
     <input type="hidden" name="id" value="{{ send_id }}">
+    {{ ti::field("suggest-title", typed_title, tr.t("item-title-label"), tr.t("item-title-hint")) }}
     <div class="field">
       <label class="field-label" for="suggest-body">{{ tr.t("suggestions-field") }}</label>
       <div class="field-wrap"><textarea class="field-input" id="suggest-body" name="body" dir="auto" rows="5" maxlength="1000" required data-max="1000" data-count-always data-digits-style="{{ digits_style }}" aria-describedby="suggest-note{% if !error.is_empty() %} suggest-error{% endif %}">{{ body }}</textarea></div>

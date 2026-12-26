@@ -8,7 +8,7 @@ protocol SuggestionsService: Sendable {
     func access() async throws(APIError) -> SugWire.Access
     /// Marks an author's answer as seen.
     func get(_ id: String) async throws(APIError) -> SugWire.Suggestion
-    func send(id: String, text: String) async throws(APIError) -> SugWire.Suggestion
+    func send(id: String, text: String, title: String?) async throws(APIError) -> SugWire.Suggestion
     func act(
         _ id: String, version: Int, state: String, explanation: String?, correctionReason: String?
     ) async throws(APIError) -> SugWire.Suggestion
@@ -29,10 +29,10 @@ struct LiveSuggestionsService: SuggestionsService {
         return try await API.run { try await client.getSuggestion(path: .init(membershipId: id, suggestionId: suggestionId)).ok.body.json }
     }
 
-    func send(id suggestionId: String, text: String) async throws(APIError) -> SugWire.Suggestion {
+    func send(id suggestionId: String, text: String, title: String?) async throws(APIError) -> SugWire.Suggestion {
         let (client, id) = (client, membershipId)
         return try await API.run {
-            try await client.sendSuggestion(path: .init(membershipId: id), body: .json(.init(id: suggestionId, text: text))).created.body.json
+            try await client.sendSuggestion(path: .init(membershipId: id), body: .json(.init(id: suggestionId, title: title, text: text))).created.body.json
         }
     }
 
@@ -102,6 +102,7 @@ enum SuggestionAccessCheck {
 @MainActor @Observable
 final class SuggestionDraft {
     var text = ""
+    var title = ""
     private(set) var sendId: String?
     private(set) var sending = false
     private(set) var sent = false
@@ -129,10 +130,14 @@ final class SuggestionDraft {
         failure = nil
         defer { sending = false }
         do throws(APIError) {
-            let saved = try await service.send(id: id, text: SuggestionText.trimmed(text))
+            let subject = SuggestionText.trimmed(title)
+            let saved = try await service.send(id: id, text: SuggestionText.trimmed(text), title: subject.isEmpty ? nil : subject)
             guard keepsContext() else { return false }
             // A different saved text is an earlier try that did arrive: what is typed stays, as a new draft.
-            if saved.text == SuggestionText.trimmed(text) { text = "" }
+            if saved.text == SuggestionText.trimmed(text) {
+                text = ""
+                title = ""
+            }
             sendId = nil
             sent = true
             return true
@@ -146,6 +151,7 @@ final class SuggestionDraft {
     @discardableResult func keepsContext() -> Bool {
         if currentScope() == scope { return true }
         text = ""
+        title = ""
         sendId = nil
         sent = false
         failure = nil

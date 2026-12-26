@@ -142,6 +142,12 @@ variable "timetable_consumer" {
   }
 }
 
+variable "email_daily_limit" {
+  description = "Emails a day, sign-in codes included, rendered as the EMAIL_DAILY_LIMIT Worker variable (050 research R5). 100 is Resend's free plan; raise it with the paid plan."
+  type        = number
+  default     = 100
+}
+
 variable "enable_email_queue" {
   description = "Provision EMAIL_QUEUE and its dead-letter queue. False in the demo environment, which sends no outbound mail (feature 010 FR-012)."
   type        = bool

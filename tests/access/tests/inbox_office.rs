@@ -25,7 +25,7 @@ async fn office_audiences_and_pins_follow_the_addressed_role_and_school_day() {
         (Selection::AllGuardians, today.pred_opt().unwrap()),
     ] {
         let content = Content {
-            body: "إعلان من إدارة المدرسة".into(),
+            title: None, body: "إعلان من إدارة المدرسة".into(),
             flags: Flags {
                 important: true,
                 request_acknowledgement: true,
@@ -71,7 +71,7 @@ async fn office_audiences_and_pins_follow_the_addressed_role_and_school_day() {
         &req,
         new_id(),
         &Content {
-            body: "إعلان تجريبي".into(),
+            title: None, body: "إعلان تجريبي".into(),
             flags: Flags::default(),
             selection: Selection::SelectedStaff(vec![ids::MEMBERSHIP_NOUR_DIRECTOR]),
         },

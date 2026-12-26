@@ -191,6 +191,7 @@ pub(crate) async fn publish_items(
     request_acknowledgement: bool,
 ) -> Result<Vec<Uuid>, Refusal> {
     let content = Content {
+        title: None,
         body: item_body.to_owned(),
         selection: Selection::Pupils {
             ids: pupils.to_vec(),

@@ -175,8 +175,8 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
     ).await?;
     tx.execute(
         "INSERT INTO inbox_notice_revisions (id, school_id, notice_id, sequence, kind, body,
-            important, request_acknowledgement, ack_epoch, actor_id, recorded_at)
-         VALUES ($1, $2, $3, 1, 'published', $4, false, true, 1, $5, $6::text::timestamptz)",
+            important, request_acknowledgement, ack_epoch, actor_id, recorded_at, title)
+         VALUES ($1, $2, $3, 1, 'published', $4, false, true, 1, $5, $6::text::timestamptz, 'بدء حصص الأربعاء')",
         &[
             &ids.revision,
             &SCHOOL,
@@ -255,8 +255,8 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
 
     tx.execute(
         "INSERT INTO inbox_threads (id, school_id, notice_id, participant_person_id, participant_role,
-            child_id, guardian_link_id, created_at)
-         VALUES ($1, $2, $3, $4, 'guardian', $5, $6, $7::text::timestamptz)",
+            child_id, guardian_link_id, created_at, title)
+         VALUES ($1, $2, $3, $4, 'guardian', $5, $6, $7::text::timestamptz, 'وقت دخول الأربعاء')",
         &[&ids.thread, &SCHOOL, &ids.notice, person, &link.student, &link.id, &when],
     ).await?;
     tx.execute(
@@ -304,6 +304,13 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
     // Explicit enabled value illustrates a saved preference without changing default behaviour.
     tx.execute(
         "INSERT INTO notification_preferences (school_id, membership_id, category, enabled) VALUES ($1, $2, 'attendance', true)",
+        &[&SCHOOL, &membership],
+    ).await?;
+    // 050 FR-017: the guardian persona has email on for the notices and attendance, so what a copy
+    // sends to them shows in its mailbox; every other switch stays off.
+    tx.execute(
+        "INSERT INTO notification_email_preferences (school_id, membership_id, category, enabled)
+         SELECT $1, $2, c, true FROM unnest(ARRAY['essential_notices', 'school_notices', 'attendance']) c",
         &[&SCHOOL, &membership],
     ).await?;
     tx.execute(

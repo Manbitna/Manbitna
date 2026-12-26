@@ -76,6 +76,7 @@ internal fun NoticeScreen(
                 InboxText(inboxDate(item.publishedAt, timezone))
                 if (item.classLabels.isNotEmpty()) InboxText(item.classLabels.joinToString(" · "))
                 noticeBadges(item).forEach { InboxText(it) }
+                item.title?.let { InboxText(it) }
                 if (body != null) body() else InboxText(notice.body) // 040 behaviour notes
                 InboxFeedback(actions)
                 // One deliberate acknowledgement; the server records a missing opening in the same step.
@@ -92,10 +93,12 @@ internal fun NoticeScreen(
                     notice.replyChildren.forEach { option ->
                         InboxChoice(option.label, child == option.id) { child = option.id }
                     }
+                    var subject by rememberSaveable { mutableStateOf("") }
+                    InboxTitleField(subject, !actions.busy) { subject = it }
                     MbTextArea(body, { body = it }, stringResource(R.string.inbox_post), maxChars = 4000, enabled = !actions.busy)
                     InboxButton(R.string.inbox_send, !actions.busy && body.isNotBlank() &&
                         (child != null || notice.canReplyToOfficeWithoutChild)) {
-                        val input = ThreadInput(ThreadInput.Kind.NOTICE_REPLY, body, noticeId = id, childId = child)
+                        val input = ThreadInput(ThreadInput.Kind.NOTICE_REPLY, body, noticeId = id, childId = child, title = subject.ifBlank { null })
                         actions.write { key -> onThread(membership.startThread(input, key).id) }
                     }
                 }

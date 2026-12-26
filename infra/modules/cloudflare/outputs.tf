@@ -13,6 +13,7 @@ output "deploy" {
     email_queue           = var.enable_email_queue ? cloudflare_queue.email[0].queue_name : null
     email_dlq             = var.enable_email_queue ? cloudflare_queue.email_dlq[0].queue_name : null
     email_consumer        = var.enable_email_queue ? var.email_consumer : null
+    email_daily_limit     = var.email_daily_limit
     timetable_queue       = cloudflare_queue.timetable.queue_name
     timetable_dlq         = cloudflare_queue.timetable_dlq.queue_name
     timetable_consumer    = var.timetable_consumer

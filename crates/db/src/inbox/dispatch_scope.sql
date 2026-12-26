@@ -44,8 +44,8 @@ notice_eligible AS (
            CASE WHEN route.language = ANY (i.enabled_languages) THEN route.language ELSE i.default_language END AS language,
            i.digit_system, i.name_ar, i.name_latin, route.email,
            coalesce(person.name_ar, person.name_latin) AS demo_label,
-           -- 005 FR-034: a child-specific item never falls back to email.
-           consent.enabled_at IS NOT NULL AND i.kind <> 'attendance' AND NOT i.child_item AS email_enabled,
+           -- 050 FR-004: email is off unless switched on, and independent of push (FR-005).
+           coalesce(mail.enabled, false) AS email_enabled,
            -- Mandatory categories ignore any in-app preference (037 FR-002, FR-015).
            CASE WHEN i.push_category IN ('essential_notices', 'cover_action', 'urgent_presence_requests') THEN true
                 ELSE coalesce(pref.enabled, true) END AS push_enabled,
@@ -57,7 +57,8 @@ notice_eligible AS (
     CROSS JOIN LATERAL app.inbox_delivery_account(m.id) AS route
     LEFT JOIN notification_preferences pref ON pref.school_id = m.school_id AND pref.membership_id = m.id
       AND pref.category = i.push_category
-    LEFT JOIN inbox_email_preferences consent ON consent.school_id = m.school_id AND consent.membership_id = m.id
+    LEFT JOIN notification_email_preferences mail ON mail.school_id = m.school_id AND mail.membership_id = m.id
+      AND mail.category = i.push_category
     WHERE NOT EXISTS (
         -- The person who acted is never pushed (037 FR-004).
         SELECT FROM memberships actor WHERE actor.school_id = i.school_id AND actor.id = i.actor_id

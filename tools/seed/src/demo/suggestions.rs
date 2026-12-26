@@ -10,6 +10,8 @@ use crate::Result;
 pub struct Suggestion {
     pub id: Uuid,
     pub body: &'static str,
+    /// 050 FR-019: optional.
+    pub title: Option<&'static str>,
     /// Days before the anchor it was sent.
     pub sent: i64,
     pub state: &'static str,
@@ -20,12 +22,12 @@ pub struct Suggestion {
 
 pub fn build(ids: &mut Ids) -> Vec<Suggestion> {
     [
-        ("تخصيص رف في غرفة المعلمين لتبادل الوسائل التعليمية بين الأقسام.", 2, "received", None, true),
-        ("فتح المكتبة في استراحة الظهر يوما في الأسبوع.", 9, "adopted", Some("سنفتح المكتبة كل ثلاثاء بعد صلاة الظهر بدءا من الأسبوع المقبل. شكرا على الاقتراح."), false),
-        ("تخصيص قاعة هادئة لتصحيح الدفاتر بعد انتهاء الدروس.", 15, "deferred", Some("كل القاعات مشغولة حاليا. سنراجع توزيع القاعات مع بداية الفصل المقبل."), true),
+        ("تخصيص رف في غرفة المعلمين لتبادل الوسائل التعليمية بين الأقسام.", 2, "received", None, true, Some("رف لتبادل الوسائل")),
+        ("فتح المكتبة في استراحة الظهر يوما في الأسبوع.", 9, "adopted", Some("سنفتح المكتبة كل ثلاثاء بعد صلاة الظهر بدءا من الأسبوع المقبل. شكرا على الاقتراح."), false, Some("المكتبة في استراحة الظهر")),
+        ("تخصيص قاعة هادئة لتصحيح الدفاتر بعد انتهاء الدروس.", 15, "deferred", Some("كل القاعات مشغولة حاليا. سنراجع توزيع القاعات مع بداية الفصل المقبل."), true, None),
     ]
     .into_iter()
-    .map(|(body, sent, state, answer, seen)| Suggestion { id: ids.id(), body, sent, state, answer, seen })
+    .map(|(body, sent, state, answer, seen, title)| Suggestion { id: ids.id(), body, title, sent, state, answer, seen })
     .collect()
 }
 
@@ -43,9 +45,9 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         let seen: i32 = if s.seen { version } else { 1 };
         let activity = if s.answer.is_some() { &answered } else { &sent };
         tx.execute(
-            "INSERT INTO public.suggestions (id, school_id, author_person_id, author_role, body, sent_at, state, version, seen_version, decided_version, activity_at) \
-             VALUES ($1, $2, $3, 'teacher', $4, $5::text::timestamptz, $6, $7, $8, $9, $10::text::timestamptz)",
-            &[&s.id, &SCHOOL, &person, &s.body, &sent, &s.state, &version, &seen, &decided, activity],
+            "INSERT INTO public.suggestions (id, school_id, author_person_id, author_role, body, sent_at, state, version, seen_version, decided_version, activity_at, title) \
+             VALUES ($1, $2, $3, 'teacher', $4, $5::text::timestamptz, $6, $7, $8, $9, $10::text::timestamptz, $11)",
+            &[&s.id, &SCHOOL, &person, &s.body, &sent, &s.state, &version, &seen, &decided, activity, &s.title],
         )
         .await?;
         if let Some(answer) = s.answer {

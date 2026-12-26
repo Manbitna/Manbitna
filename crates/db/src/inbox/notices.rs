@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::inbox::{Refusal, access::PUBLISH_SCOPE, commands::reserve};
 use crate::{Error, context::Request};
 
-const DRAFT_FIELDS: &str = "id, revision, body, mode, group_ids, staff_ids, group_recipients,
+const DRAFT_FIELDS: &str = "id, revision, title, body, mode, group_ids, staff_ids, group_recipients,
     important, request_acknowledgement, pin_until, discussion_enabled, student_ids, item";
 pub(super) const NOTICE_SCOPE: &str = include_str!("read_notice.sql");
 
@@ -34,6 +34,7 @@ pub struct NoticeRef {
 #[derive(Clone, Debug)]
 pub struct Notice {
     pub reference: NoticeRef,
+    pub title: Option<String>,
     pub body: String,
     pub published_at: DateTime<Utc>,
     pub attribution_kind: String,
@@ -106,6 +107,7 @@ fn draft_from(row: &Row) -> Result<Draft, Refusal> {
         id: row.get("id"),
         revision: row.get("revision"),
         content: Content {
+            title: row.get("title"),
             body: row.get("body"),
             selection,
             flags: flags(row),
@@ -213,7 +215,8 @@ fn command_payload(content: &Content) -> Value {
         content.flags.pin_until.map(|d| d.to_string()),
         content.flags.discussion_enabled,
         content.selection.student_ids(),
-        content.selection.item().map(item_json)
+        content.selection.item().map(item_json),
+        content.title
     ])
 }
 
@@ -290,7 +293,7 @@ async fn write_draft(
         .map(GroupRecipients::as_str);
     let student_ids = content.selection.student_ids();
     let item = content.selection.item().map(item_json);
-    let params: [(&(dyn ToSql + Sync), Type); 12] = [
+    let params: [(&(dyn ToSql + Sync), Type); 13] = [
         (&id, Type::UUID),
         (&content.body, Type::TEXT),
         (&content.selection.mode(), Type::TEXT),
@@ -303,6 +306,7 @@ async fn write_draft(
         (&content.flags.discussion_enabled, Type::BOOL),
         (&student_ids, Type::UUID_ARRAY),
         (&item, Type::JSONB),
+        (&content.title, Type::TEXT),
     ];
     let changed = if let Some(expected) = expected {
         let mut params = params.to_vec();
@@ -310,16 +314,16 @@ async fn write_draft(
         req.tx.query_typed(
             "UPDATE inbox_drafts SET body = $2, mode = $3, group_ids = $4, staff_ids = $5, group_recipients = $6,
                     important = $7, request_acknowledgement = $8, pin_until = $9, discussion_enabled = $10,
-                    student_ids = $11, item = $12, revision = revision + 1
+                    student_ids = $11, item = $12, title = $13, revision = revision + 1
              WHERE id = $1 AND school_id = app.current_school_id() AND owner_id = app.current_membership_id()
-               AND published_notice_id IS NULL AND revision = $13 RETURNING id",
+               AND published_notice_id IS NULL AND revision = $14 RETURNING id",
             &params,
         ).await?
     } else {
         req.tx.query_typed(
             "INSERT INTO inbox_drafts (id, school_id, owner_id, body, mode, group_ids, staff_ids,
-                 group_recipients, important, request_acknowledgement, pin_until, discussion_enabled, student_ids, item)
-             VALUES ($1, app.current_school_id(), app.current_membership_id(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                 group_recipients, important, request_acknowledgement, pin_until, discussion_enabled, student_ids, item, title)
+             VALUES ($1, app.current_school_id(), app.current_membership_id(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
              RETURNING id",
             &params,
         ).await?
@@ -336,6 +340,7 @@ fn read_notice(row: &Row) -> Notice {
             id: row.get("id"),
             sequence: row.get("sequence"),
         },
+        title: row.get("title"),
         body: row.get("body"),
         published_at: row.get("published_at"),
         attribution_kind: row.get("attribution_kind"),

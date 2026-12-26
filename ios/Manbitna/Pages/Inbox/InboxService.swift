@@ -89,7 +89,6 @@ protocol InboxService: Sendable {
     func resolve(_ thread: String, key: String) async throws(APIError) -> InboxSchemas.ThreadRef
 
     func preferences() async throws(APIError) -> InboxSchemas.NotificationPreferences
-    func setEmail(enabled: Bool, key: String) async throws(APIError)
     func settings() async throws(APIError) -> InboxSchemas.Settings
     func setSettings(_ settings: InboxSchemas.Settings, key: String) async throws(APIError) -> InboxSchemas.Settings
 
@@ -319,14 +318,6 @@ struct LiveInboxService: InboxService {
     func preferences() async throws(APIError) -> InboxSchemas.NotificationPreferences {
         try await API.run {
             try await api.inbox.getInboxPreferences(path: .init(membershipId: membershipId)).ok.body.json
-        }
-    }
-
-    func setEmail(enabled: Bool, key: String) async throws(APIError) {
-        _ = try await API.run {
-            try await api.inbox.setInboxEmailPreference(
-                path: .init(membershipId: membershipId), headers: .init(idempotencyKey: key), body: .json(.init(enabled: enabled))
-            ).noContent
         }
     }
 

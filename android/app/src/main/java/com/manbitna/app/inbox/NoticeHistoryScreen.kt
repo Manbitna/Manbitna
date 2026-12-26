@@ -83,10 +83,12 @@ private fun CorrectionForm(
 ) {
     if (notice.canCorrect != true) return
     var body by remember { mutableStateOf(notice.body) }
+    var subject by remember { mutableStateOf(notice.item.title.orEmpty()) }
     var reason by remember { mutableStateOf("") }
     var significant by remember { mutableStateOf(false) }
     var freshAck by remember { mutableStateOf(false) }
     InboxHeading(R.string.inbox_correct)
+    InboxTitleField(subject, !actions.busy) { subject = it }
     MbTextArea(body, { body = it }, stringResource(R.string.inbox_body), maxChars = 4000, enabled = !actions.busy)
     MbCheckbox(significant, { significant = it }, stringResource(R.string.inbox_significant_correction), enabled = !actions.busy)
     if (significant && notice.item.flags.requestAcknowledgement) {
@@ -95,7 +97,7 @@ private fun CorrectionForm(
     MbTextArea(reason, { reason = it }, stringResource(R.string.inbox_change_reason), maxChars = 500, enabled = !actions.busy)
     InboxButton(R.string.inbox_correct, body.isNotBlank() && reason.isNotBlank() && !actions.busy) {
         val kind = if (significant) Correction.Kind.SIGNIFICANT_CORRECTION else Correction.Kind.MINOR_CORRECTION
-        val input = Correction(notice.item.sequence, kind, body, reason, significant && freshAck)
+        val input = Correction(notice.item.sequence, kind, body, reason, significant && freshAck, title = subject)
         actions.write { command -> correct(input, command) }
     }
 }

@@ -38,6 +38,7 @@ struct EnquiryView: View {
     @State private var page: InboxSchemas.ThreadPage?
     @State private var chosen: String?
     @State private var text = ""
+    @State private var subject = ""
     @Environment(\.l10n) private var l10n
 
     init(env: InboxEnv, childId: String?, onBack: @escaping () -> Void, onOpenThread: @escaping (String) -> Void) {
@@ -73,15 +74,17 @@ struct EnquiryView: View {
             } else {
                 InboxText(text: l10n.t("android-enquiry-about-one", options[0].label))
             }
+            InboxTitleField(text: $subject, enabled: !actions.busy)
             MbTextArea(label: l10n.t("inbox-post"), text: $text, maxChars: 4000, enabled: !actions.busy)
             InboxButton(
                 l10n.t("inbox-send"),
                 enabled: !actions.busy && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selected != nil
             ) {
-                let input = InboxSchemas.ThreadInput(kind: .officeEnquiry, childId: selected, body: text)
+                let input = InboxSchemas.ThreadInput(title: subject.isEmpty ? nil : subject, kind: .officeEnquiry, childId: selected, body: text)
                 actions.write { [env] key in
                     let thread = try await env.service.startThread(input, key: key)
                     text = ""
+                    subject = ""
                     onOpenThread(thread.id)
                 }
             }
@@ -206,6 +209,7 @@ private struct ThreadConversation: View {
     @State private var extras: [InboxSchemas.ThreadEntry] = []
     @State private var cursor: String?
     @State private var text = ""
+    @State private var subject = ""
     @Environment(\.l10n) private var l10n
 
     init(env: InboxEnv, id: String, onAssigned: @escaping () -> Void) {
@@ -400,6 +404,7 @@ private struct NewThreadForm: View {
     @State private var child: String?
     @State private var family: InboxSchemas.FamilyOption?
     @State private var text = ""
+    @State private var subject = ""
     @Environment(\.l10n) private var l10n
 
     init(env: InboxEnv, children: [InboxSchemas.PersonOption], teacher: Bool, onSent: @escaping (String) -> Void) {
@@ -433,16 +438,32 @@ private struct NewThreadForm: View {
                     InboxChoice(label: choice.label, selected: selected == choice.id) { child = choice.id }
                 }
             }
+            InboxTitleField(text: $subject, enabled: !actions.busy)
             MbTextArea(label: l10n.t("inbox-post"), text: $text, maxChars: 4000, enabled: !actions.busy)
             InboxButton(
                 l10n.t("inbox-send"),
                 enabled: !actions.busy && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selected != nil
             ) {
                 let input = InboxSchemas.ThreadInput(
-                    kind: teacher ? .teacherContact : .officeEnquiry, childId: selected, guardianId: family?.guardian.id, body: text
+                    title: subject.isEmpty ? nil : subject, kind: teacher ? .teacherContact : .officeEnquiry, childId: selected, guardianId: family?.guardian.id, body: text
                 )
                 actions.write { [env, onSent] key in onSent(try await env.service.startThread(input, key: key).id) }
             }
         }
+    }
+}
+
+/// 050 FR-019, FR-022: the optional title, with the warning that it is read on lock screens.
+struct InboxTitleField: View {
+    @Binding var text: String
+    var enabled = true
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        MbTextField(
+            label: l10n.t("item-title-label"),
+            text: Binding(get: { text }, set: { text = String($0.prefix(120)) }),
+            help: l10n.t("item-title-hint"), enabled: enabled
+        )
     }
 }

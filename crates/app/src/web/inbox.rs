@@ -217,7 +217,7 @@ async fn notice_list(req: &Request<'_>, tr: Translator, state: &ListState, limit
                 .map(|(_, key)| tr.t(key))
                 .collect::<Vec<_>>()
                 .join(" · ");
-            let text: String = n.body.chars().take(120).collect();
+            let text: String = n.title.clone().unwrap_or_else(|| n.body.chars().take(120).collect());
             let (by, when) = (attribution(n, tr), fmt.datetime(n.published_at));
             Row {
                 id: n.reference.id.to_string(),
@@ -360,6 +360,7 @@ async fn create(
         }
     };
     let content = Content {
+        title: None,
         body: String::new(),
         selection,
         flags: Flags::default(),
@@ -399,7 +400,7 @@ async fn compose_unsaved(
     } else {
         Selection::AllGuardians
     };
-    let draft = Draft { id: Uuid::nil(), revision: 0, content: Content { body: String::new(), selection, flags: Flags::default() } };
+    let draft = Draft { id: Uuid::nil(), revision: 0, content: Content { title: None, body: String::new(), selection, flags: Flags::default() } };
     let mut page = compose_page(&req, &auth, &cfg, draft, None, None).await?;
     page.action = format!("{}/compose", base(&req.actor));
     // No recovery key, so no autosave: it starts on the draft page the first save opens.
@@ -577,6 +578,7 @@ async fn compose_page(
     let modes_c = choices(modes, selection.mode(), tr);
     let audience_label = modes_c.iter().find(|m| m.checked).map(|m| m.label.clone()).unwrap_or_default();
     let draft_body = draft.content.body.clone();
+    let draft_title = draft.content.title.clone();
     let path = format!("{}/drafts", base(&req.actor));
     Ok(ComposePage {
         layout,
@@ -601,7 +603,7 @@ async fn compose_page(
         command: uuid_v7((cfg.now_ms)()),
         publish_key: uuid_v7((cfg.now_ms)()),
         summary: summary.map(|p| Summary {
-            title: draft_body.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().chars().take(80).collect(),
+            title: draft_title.unwrap_or_else(|| draft_body.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().chars().take(80).collect()),
             school: req.actor.school.name_ar.clone(),
             audience: audience_label.clone(),
             body: draft_body.clone(),
@@ -736,6 +738,7 @@ fn form_content(form: &Form, auth: &Auth) -> Result<Content, Problem> {
         .map(|v| domain::calendar::parse_date(v).map_err(|_| invalid()))
         .transpose()?;
     Ok(Content {
+        title: domain::inbox::title(form.get("title")).map_err(|()| invalid())?,
         body: form.get("body").unwrap_or_default().into(),
         selection,
         flags: Flags {
@@ -1106,10 +1109,15 @@ async fn link(
         Err(p) => return Err(p),
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    // 050 US3: a live session with no role left is told so, not sent to sign in again.
+    let signed_in = db::account::my_account(&*conn, &auth.token.hash())
+        .await
+        .map_err(|e| auth.internal(e))?
+        .is_some();
     let req = match auth.begin(&mut conn).await {
         Ok(req) => req,
-        Err(p) if p.code == ProblemCode::Unauthenticated => return Ok(sign_in()),
-        Err(p) if p.code == ProblemCode::Forbidden => {
+        Err(p) if p.code == ProblemCode::Unauthenticated && !signed_in => return Ok(sign_in()),
+        Err(p) if matches!(p.code, ProblemCode::Forbidden | ProblemCode::Unauthenticated) => {
             let tr = auth.translator;
             let page = LinkAccount {
                 layout: crate::page::layout_public(tr, tr.t("inbox-alert-open")),

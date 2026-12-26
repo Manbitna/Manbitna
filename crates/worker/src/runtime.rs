@@ -169,6 +169,7 @@ pub fn events_queue(env: &Env) -> worker::Result<EventsQueue> {
 /// A demo build has no mailer secret and no such function: its senders are the demo mailbox's.
 #[cfg(not(feature = "demo"))]
 pub fn mailer(env: &Env) -> worker::Result<Arc<dyn Mailer>> {
+    app::mail::set_daily_limit(setting(env, "EMAIL_DAILY_LIMIT").ok().as_deref());
     let key = setting(env, "EMAIL_API_KEY")?;
     if key == "dev" {
         return Ok(Arc::new(DevMailer::new(|line| {

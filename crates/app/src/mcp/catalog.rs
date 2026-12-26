@@ -123,6 +123,22 @@ pub const TOOLS: &[ToolDef] = &[
         idempotent: true,
     },
 
+    read_tool!(
+        "notification_preferences_get",
+        "/notification-preferences",
+        [],
+        [],
+        "The director's notification categories with the push (`enabled`) and email (`emailEnabled`) switch of each, and `emailAvailable` (the account has a sign-in address)."
+    ),
+    write_tool!(
+        "notification_preferences_set",
+        Put,
+        "/notification-preferences",
+        [],
+        false,
+        "Switch one of the director's own categories: `category`, `enabled`, `channel` (`push`, the default, or `email`). Push of a mandatory category cannot be changed."
+    ),
+
     // -------------------------------------------------------------------------
     // Domain 2: Students, Guardians, Family Links, Duplicates, Imports & QR (FR-007)
     // -------------------------------------------------------------------------
@@ -1118,7 +1134,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/inbox/notices/{noticeId}/corrections",
         ["noticeId"],
         true,
-        "Publish a linked correction to a sent notice (never rewrites the original)."
+        "Publish a linked correction to a sent notice (never rewrites the original). A title replaces the current one, blank removes it, omitted keeps it."
     ),
     write_tool!(
         "inbox_notice_archive",
@@ -1149,7 +1165,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/inbox/drafts",
         [],
         false,
-        "Create a new notice draft (subject, body, audience, acknowledgement/reply flags)."
+        "Create a new notice draft (optional title of up to 120 characters, shown on lock screens and in email; body, audience, acknowledgement/reply flags)."
     ),
     read_tool!(
         "inbox_draft_get",
@@ -1164,7 +1180,7 @@ pub const TOOLS: &[ToolDef] = &[
         "/inbox/drafts/{draftId}",
         ["draftId"],
         false,
-        "Update a saved notice draft."
+        "Update a saved notice draft, including its optional title."
     ),
     write_tool!(
         "inbox_draft_preview",

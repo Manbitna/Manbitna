@@ -446,6 +446,35 @@ impl Site {
     }
 }
 
+impl Site {
+    /// 050: everyone in the copy wants every category by email.
+    async fn everyone_wants_email(&self, school: uuid::Uuid) {
+        let categories: Vec<&str> = domain::notifications::Category::ALL.iter().map(|c| c.code()).collect();
+        self.db.owner.execute(
+            "INSERT INTO notification_email_preferences (school_id, membership_id, category, enabled)
+             SELECT m.school_id, m.id, c, true FROM memberships m CROSS JOIN unnest($2::text[]) c WHERE m.school_id = $1
+             ON CONFLICT (school_id, membership_id, category) DO UPDATE SET enabled = true",
+            &[&school, &categories],
+        ).await.unwrap();
+    }
+
+    /// 050 FR-001, FR-017: each push in the copy's mailbox has its email, for the same person with the same line.
+    /// The locator starts with the membership; a feature alert's second half is its own dispatch.
+    async fn every_push_was_mailed(&self, school: uuid::Uuid) {
+        let rows = self.db.owner.query("SELECT kind, body FROM demo_mailbox WHERE school_id = $1", &[&school]).await.unwrap();
+        let of = |kind: &str| -> Vec<String> {
+            rows.iter().filter(|r| r.get::<_, &str>(0) == kind).map(|r| r.get(1)).collect()
+        };
+        let (pushes, emails) = (of("inbox_push"), of("inbox_email"));
+        assert!(!pushes.is_empty());
+        for push in &pushes {
+            let line = push.lines().next().unwrap();
+            let to = &push[push.rfind("/inbox/open/").unwrap()..][.."/inbox/open/".len() + 21];
+            assert!(emails.iter().any(|e| e.contains(to) && e.contains(line)), "no email for {push}: {emails:?}");
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn publishing_a_notice_drives_both_demo_channels_through_the_queue() {
     use access_tests::new_id;
@@ -573,6 +602,7 @@ async fn the_new_categories_push_into_the_copys_mailbox_with_their_wording() {
     let director = site.membership(&slug, "director").await;
     let teacher = site.membership(&slug, "teacher").await;
     let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    site.everyone_wants_email(school).await;
     let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
     assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
     let result = site.post("/demo/role", &mut browser, "persona=teacher&lang=en", address).await;
@@ -593,6 +623,7 @@ async fn the_new_categories_push_into_the_copys_mailbox_with_their_wording() {
         let item = ChildItem { item_type: "test_item".into(), urgent: event == Event::UrgentRequestSent, event,
             attendance_guardians_only: false, teachers_may_send: false, reply_to: None };
         let draft = db::inbox::create_draft(&req, new_id(), &Content {
+            title: None,
             body: "تفاصيل لا تظهر في التنبيه".into(),
             selection: Selection::Pupils { ids: vec![child], item: Some(item) },
             flags: Flags::default(),
@@ -603,6 +634,7 @@ async fn the_new_categories_push_into_the_copys_mailbox_with_their_wording() {
     }
     // 039's staff row: an alert that names its inventory row takes that row's category and line.
     let draft = db::inbox::create_draft(&req, new_id(), &Content {
+            title: None,
         body: "حصة إضافية".into(), selection: Selection::SelectedStaff(vec![teacher]), flags: Flags::default(),
     }).await.unwrap();
     let preview = db::inbox::preview(&req, draft.id).await.unwrap();
@@ -650,6 +682,7 @@ async fn the_new_categories_push_into_the_copys_mailbox_with_their_wording() {
     let target: Value = serde_json::from_str(&opened.body).unwrap();
     assert_eq!(target["childItem"]["studentId"], child.to_string());
     assert_eq!(target["childItem"]["itemType"], "test_item");
+    site.every_push_was_mailed(school).await;
 }
 
 /// A staff alert stays in the copy's demo mailbox. The native locator belongs to the recipient,
@@ -667,6 +700,7 @@ async fn a_staff_alert_writes_to_the_copys_mailbox_and_links_to_its_route() {
     let teacher = site.membership(&slug, "teacher").await;
     let director = site.membership(&slug, "director").await;
     let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    site.everyone_wants_email(school).await;
     let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{teacher}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
     assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
 
@@ -707,6 +741,7 @@ async fn a_staff_alert_writes_to_the_copys_mailbox_and_links_to_its_route() {
     assert_eq!(switched.status, StatusCode::SEE_OTHER);
     let other = site.inbox_api(Method::GET, &format!("/api/v1/inbox/links/{locator}"), &browser, &json!(null), new_id()).await;
     assert_ne!(other.status, StatusCode::OK);
+    site.every_push_was_mailed(school).await;
 }
 
 // 039 exceptional session
@@ -727,6 +762,7 @@ async fn an_extra_session_notifies_the_copys_guardians_through_the_demo_mailbox(
     let guardian = site.membership(&slug, "guardian").await;
     let director = site.membership(&slug, "director").await;
     let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    site.everyone_wants_email(school).await;
     let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
     assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
     // A group of the guardian's child, and its teacher.
@@ -805,6 +841,7 @@ async fn an_extra_session_notifies_the_copys_guardians_through_the_demo_mailbox(
         .query("SELECT v.body FROM extra_session_notices n JOIN inbox_notice_revisions v ON v.notice_id = n.notice_id WHERE n.session_id = $1", &[&session])
         .await.unwrap().iter().map(|r| r.get(0)).collect();
     assert!(bodies.iter().all(|b| !b.contains("سبب")), "the reason never reaches families: {bodies:?}");
+    site.every_push_was_mailed(school).await;
 }
 
 /// 038 FR-041, SC-005 (038 guardian presence request): an urgent request's push lands in the copy's demo
@@ -823,6 +860,7 @@ async fn an_urgent_presence_request_pushes_into_the_copys_mailbox_without_detail
     let guardian = site.membership(&slug, "guardian").await;
     let director = site.membership(&slug, "director").await;
     let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    site.everyone_wants_email(school).await;
     let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
     assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
     let (child, link_guardian): (uuid::Uuid, uuid::Uuid) = {
@@ -869,9 +907,8 @@ async fn an_urgent_presence_request_pushes_into_the_copys_mailbox_without_detail
     let bodies: Vec<String> = site.db.owner.query(
         "SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push' ORDER BY created_at, id", &[&school],
     ).await.unwrap().iter().map(|r| r.get(0)).collect();
-    let urgent_line: Vec<String> = ["ar", "fr", "en"].iter()
-        .map(|l| push_line(l, "push-urgent-request")).collect();
-    let urgent = bodies.iter().find(|b| urgent_line.iter().any(|l| b.starts_with(l.as_str()))).expect("the urgent push");
+    let first = domain::message::first_name(&pupil);
+    let urgent = bodies.iter().find(|b| b.contains(&first)).expect("the urgent push");
     let reason: Vec<String> = ["ar", "fr", "en"].iter()
         .map(|l| i18n::Translator::new(i18n::Lang::parse(l).unwrap(), arabic::DigitSystem::Latn).t("presence-reason-medical-emergency")).collect();
     assert!(!urgent.contains(&pupil) && !urgent.contains("ملاحظة-سرية"), "{urgent}");
@@ -883,6 +920,7 @@ async fn an_urgent_presence_request_pushes_into_the_copys_mailbox_without_detail
     assert_eq!(target["childItem"]["itemType"], "presence_request");
     assert_eq!(target["noticeId"], sent.request_id.to_string());
     let _ = &mut browser;
+    site.every_push_was_mailed(school).await;
 }
 
 // 040 behaviour notes
@@ -900,6 +938,7 @@ async fn a_behaviour_note_push_lands_in_the_copys_mailbox_with_the_neutral_line(
     let guardian = site.membership(&slug, "guardian").await;
     let director = site.membership(&slug, "director").await;
     let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    site.everyone_wants_email(school).await;
     let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
     assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
     let child: uuid::Uuid = site.db.owner.query_one(
@@ -946,6 +985,7 @@ async fn a_behaviour_note_push_lands_in_the_copys_mailbox_with_the_neutral_line(
     for word in [text, child_name.as_str(), "الكلام"] {
         assert!(!bodies[0].contains(word), "{word} in {}", bodies[0]);
     }
+    site.every_push_was_mailed(school).await;
 }
 
 /// 047: an invitation and a reminder reach the copy's mailbox, and the lock screen names no pupil,
@@ -961,6 +1001,7 @@ async fn an_activity_invitation_and_reminder_push_the_neutral_line_into_the_copy
     let guardian = site.membership(&slug, "guardian").await;
     let director = site.membership(&slug, "director").await;
     let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    site.everyone_wants_email(school).await;
     let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
     assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
     let child: uuid::Uuid = site.db.owner.query_one(
@@ -988,15 +1029,22 @@ async fn an_activity_invitation_and_reminder_push_the_neutral_line_into_the_copy
     db::activities::publish(&req, id).await.unwrap();
     let mut intents = db::activities::invite(&req, id, "دعوة: زيارة سرية", new_id()).await.unwrap().intents;
     intents.extend(db::activities::remind(&req, id, None).await.unwrap().intents);
+    req.commit().await.unwrap();
+    let db = Db::new(TestSource(site.db.clone()));
+    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
+    // Delivered before the activity changes: a change unlinks the notices it supersedes.
+    let mut work: std::collections::VecDeque<_> = intents.iter()
+        .map(|intent_id| delivery::Work::InboxFanout { school_id: school, intent_id: *intent_id }).collect();
+    while let Some(message) = work.pop_front() {
+        work.extend(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap());
+    }
+    let req = site.db.act_as(&mut conn, director).await;
+    intents.clear();
     let later = domain::activities::Details { starts: chrono::NaiveTime::from_hms_opt(10, 0, 0).unwrap(), ..details.clone() };
     intents.extend(db::activities::update(&req, id, &later, &people, new_id(), |_| "دعوة: زيارة سرية".into()).await.unwrap().intents);
     intents.extend(db::activities::cancel(&req, id, "سبب سري").await.unwrap().intents);
     req.commit().await.unwrap();
-    assert!(intents.len() >= 4, "{intents:?}");
-
-    let db = Db::new(TestSource(site.db.clone()));
-    let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
-    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
     let mut work: std::collections::VecDeque<_> = intents.iter()
         .map(|intent_id| delivery::Work::InboxFanout { school_id: school, intent_id: *intent_id }).collect();
     while let Some(message) = work.pop_front() {
@@ -1007,16 +1055,16 @@ async fn an_activity_invitation_and_reminder_push_the_neutral_line_into_the_copy
     ).await.unwrap().iter().map(|r| r.get(0)).collect();
     // Invitation, reminder, the new time and the cancellation.
     assert_eq!(bodies.len(), 4, "{bodies:?}");
-    let neutral: Vec<String> = ["ar", "fr", "en"].iter().map(|l| push_line(l, "push-neutral")).collect();
     let child_name: String = site.db.owner.query_one(
         "SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", &[&child],
     ).await.unwrap().get(0);
     for body in &bodies {
-        assert!(neutral.iter().any(|l| body.starts_with(l.as_str())), "{body}");
-        for word in ["زيارة سرية", "متحف خاص", "سبب سري", child_name.as_str()] {
+        assert!(body.contains("زيارة سرية"), "{body}");
+        for word in ["متحف خاص", "سبب سري", child_name.as_str()] {
             assert!(!body.contains(word), "{word} in {body}");
         }
     }
+    site.every_push_was_mailed(school).await;
 }
 
 /// 047 US4: a supervisor request reaches the copy's mailbox with the same neutral line.
@@ -1031,6 +1079,7 @@ async fn a_supervisor_request_pushes_the_neutral_line_into_the_copys_mailbox() {
     let guardian = site.membership(&slug, "guardian").await;
     let director = site.membership(&slug, "director").await;
     let school: uuid::Uuid = site.db.owner.query_one("SELECT id FROM schools WHERE slug = $1", &[&slug]).await.unwrap().get(0);
+    site.everyone_wants_email(school).await;
     let result = site.inbox_api(Method::POST, &format!("/api/v1/m/{guardian}/inbox/devices"), &browser, &json!({"kind": "demo"}), new_id()).await;
     assert_eq!(result.status, StatusCode::CREATED, "{}", result.body);
     let person: uuid::Uuid = site.db.owner.query_one("SELECT person_id FROM memberships WHERE id = $1", &[&guardian]).await.unwrap().get(0);
@@ -1069,13 +1118,13 @@ async fn a_supervisor_request_pushes_the_neutral_line_into_the_copys_mailbox() {
         "SELECT body FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_push' ORDER BY created_at, id", &[&school],
     ).await.unwrap().iter().map(|r| r.get(0)).collect();
     assert_eq!(bodies.len(), 2, "{bodies:?}");
-    let neutral: Vec<String> = ["ar", "fr", "en"].iter().map(|l| push_line(l, "notification-school-alert")).collect();
     for body in &bodies {
-        assert!(neutral.iter().any(|l| body.starts_with(l.as_str())), "{body}");
-        for word in ["زيارة سرية", "متحف خاص", "سبب سري"] {
+        assert!(body.contains("زيارة سرية"), "{body}");
+        for word in ["متحف خاص", "سبب سري"] {
             assert!(!body.contains(word), "{word} in {body}");
         }
     }
+    site.every_push_was_mailed(school).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1105,22 +1154,25 @@ async fn suggestion_push_uses_the_demo_mailbox_and_resolves_only_in_its_copy() {
            AND i.feature_kind = 'suggestion_submission' RETURNING i.school_id, i.id",
         &[&slug],
     ).await.unwrap();
+    let school: uuid::Uuid = row.get(0);
+    site.everyone_wants_email(school).await;
     let db = Db::new(TestSource(site.db.clone()));
     let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
     let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
     let mut work = std::collections::VecDeque::from([delivery::Work::InboxFanout {
-        school_id: row.get(0), intent_id: row.get(1),
+        school_id: school, intent_id: row.get(1),
     }]);
     while let Some(message) = work.pop_front() {
         let next = delivery::process(&db, &ports, &settings, message.clone(), clock()).await.unwrap();
         assert!(delivery::process(&db, &ports, &settings, message, clock()).await.unwrap().is_empty());
         work.extend(next);
     }
-    let rows = site.db.owner.query("SELECT kind, body FROM demo_mailbox", &[]).await.unwrap();
+    let rows = site.db.owner.query("SELECT kind, body FROM demo_mailbox WHERE kind = 'inbox_push'", &[]).await.unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].get::<_, &str>(0), "inbox_push");
     let body: &str = rows[0].get(1);
     assert!(!body.contains("Private fictional") && !body.contains(&id.to_string()));
+    site.every_push_was_mailed(school).await;
     let locator = body.rsplit_once("/inbox/open/").unwrap().1;
     let url = format!("/api/v1/inbox/links/{locator}");
     assert_eq!(site.inbox_api(Method::GET, &url, &other, &json!(null), new_id()).await.status, StatusCode::FORBIDDEN);
