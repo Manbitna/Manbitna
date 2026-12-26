@@ -303,7 +303,7 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
                 SELECT e.recipient_id, e.feature_membership_id, e.feature_pupil_id, d.id AS registration_id, d.id AS target_cursor
                 FROM eligible e JOIN live_devices d ON d.school_id = e.school_id AND d.membership_id = e.membership_id
                 WHERE e.intent_id = $1 AND (e.feature_membership_id IS NULL OR e.push_enabled)
-                  AND (e.category <> 'voice_lessons' OR d.kind = 'web_push')
+                  AND (e.push_category IS DISTINCT FROM 'voice_lessons' OR d.kind = 'web_push')
                 UNION ALL
                 -- 050 FR-005: the email row, whatever push does. Its cursor is the membership, which
                 -- two readers about one pupil do not share.

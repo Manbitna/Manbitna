@@ -133,7 +133,7 @@ struct Roster {
 
 async fn clock(tx: &impl GenericClient) -> Outcome<DateTime<Utc>> {
     Ok(tx
-        .query_one("SELECT clock_timestamp()", &[])
+        .query_typed_one("SELECT clock_timestamp()", &[])
         .await?
         .try_get(0)?)
 }
@@ -141,7 +141,7 @@ async fn clock(tx: &impl GenericClient) -> Outcome<DateTime<Utc>> {
 pub async fn enabled(req: &Request<'_>) -> crate::Result<bool> {
     Ok(req
         .tx
-        .query_opt(
+        .query_typed_opt(
             "SELECT enabled FROM voice_policies WHERE school_id = (SELECT app.current_school_id())",
             &[],
         )
@@ -165,7 +165,7 @@ pub async fn set_enabled(req: &Request<'_>, enable: bool) -> Outcome<()> {
     }
     if !enable {
         req.tx
-            .execute(
+            .query_typed(
                 "UPDATE voice_lessons SET closed_at = clock_timestamp(), close_reason = 'opted_out'
              WHERE school_id = (SELECT app.current_school_id()) AND closed_at IS NULL",
                 &[],
@@ -429,7 +429,7 @@ async fn start_mode(
     if req.actor.role != Role::Teacher {
         return Err(Refusal::Forbidden);
     }
-    let policy = req.tx.query_opt(
+    let policy = req.tx.query_typed_opt(
         "SELECT enabled FROM voice_policies WHERE school_id = (SELECT app.current_school_id()) FOR UPDATE",
         &[],
     ).await?;

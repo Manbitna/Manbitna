@@ -175,7 +175,7 @@ pub async fn reserve_admission(
     let operation = claim(req, id, &row).await?;
     let alias = req
         .tx
-        .query_one("SELECT gen_random_uuid()", &[])
+        .query_typed_one("SELECT gen_random_uuid()", &[])
         .await?
         .try_get(0)?;
     Ok(Admission {
