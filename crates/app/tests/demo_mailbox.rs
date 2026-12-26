@@ -423,6 +423,12 @@ async fn inbox_push_and_email_write_once_to_the_sending_copys_mailbox() {
     assert!(site.get("/demo/mailbox", &a, false).await.body.contains("guardian@example.test"));
     assert!(!site.get("/demo/mailbox", &b, false).await.body.contains("guardian@example.test"));
 
+    // 053: an operator access notice is filed in the copy's mailbox too.
+    let (mailer, _, _) = app::demo::mailer::outbound(Db::new(TestSource(site.db.clone())), clock);
+    mailer.send_for_school(school, &email).await.unwrap();
+    let filed = site.db.owner.query_one("SELECT count(*) FROM demo_mailbox WHERE school_id = $1 AND kind = 'operator_access'", &[&school]).await.unwrap();
+    assert_eq!(filed.get::<_, i64>(0), 1);
+
     let unsafe_destination = PushAlert { destination: PushDestination::Fcm("fictional-device-credential"), ..push };
     assert!(ports.push.send(&unsafe_destination).await.is_err());
 }

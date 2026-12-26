@@ -34,6 +34,17 @@ struct ContextSnapshot: Equatable, Sendable {
     /// `f` or `m` (012 FR-019); nil until set, then masculine wording.
     var formOfAddress: String?
     var school: VerifiedSchool
+    /// 053: set when an operator is behind the session.
+    var support: SupportInfo?
+}
+
+/// What the support bar says.
+struct SupportInfo: Equatable, Sendable {
+    var accessId: String
+    /// `read` or `act`.
+    var level: String
+    /// On the school's own clock.
+    var openedAt: String
 }
 
 /// The reply of a sign-in or an invitation acceptance (001 `SessionResponse`). The `Session`
@@ -185,7 +196,8 @@ private extension ContextSnapshot {
                 language: settings.language.rawValue,
                 contactPhone: SchoolContact.cleaned(school.contactPhone),
                 weekendDays: settings.weekendDays, currency: settings.currency
-            )
+            ),
+            support: context.support.map { SupportInfo(accessId: $0.accessId, level: $0.level.rawValue, openedAt: $0.openedAt) }
         )
     }
 }

@@ -149,6 +149,8 @@ data class MembershipContext(
     @SerialName("office_web_url") val officeWebUrl: String,
     /** Optional since 012 (research R18); older servers omit it. */
     val person: ContextPerson? = null,
+    /** 053: set when an operator is behind the session. */
+    val support: ContextSupport? = null,
 )
 
 /** The signed-in person as the context carries them (012 FR-019). */
@@ -359,22 +361,60 @@ data class AuditPage(
     @SerialName("next_cursor") val nextCursor: String? = null,
 )
 
+/** An operator's access to this school, as those who manage it read it (053 FR-017). */
 @Serializable
-data class SupportGrant(
-    @SerialName("support_grant_id") val supportGrantId: String,
-    @SerialName("operator_name") val operatorName: String,
-    val purpose: String,
-    @SerialName("starts_at") val startsAt: String,
-    @SerialName("ends_at") val endsAt: String,
+data class SchoolAccessRecord(
+    @SerialName("access_id") val accessId: String,
+    @SerialName("operator_email") val operatorEmail: String,
+    /** `read` or `act`. */
+    val level: String,
+    val reason: String,
+    /** On the school's own clock, without a zone. */
+    @SerialName("opened_at") val openedAt: String,
+    @SerialName("ended_at") val endedAt: String? = null,
+    /** The members acted as, by name. */
+    val impersonated: String? = null,
+)
+
+/** One open access of the signed-in operator (053 T028). */
+@Serializable
+data class OperatorAccess(
+    @SerialName("access_id") val accessId: String,
+    @SerialName("school_name_ar") val schoolNameAr: String,
+    @SerialName("school_name_latin") val schoolNameLatin: String? = null,
+    val level: String,
+    val reason: String,
+)
+
+/** Someone the operator can be in that school. */
+@Serializable
+data class OperatorMember(
+    @SerialName("membership_id") val membershipId: String,
+    val name: String,
+    val role: String,
     val status: String,
-    val accesses: Int = 0,
-    @SerialName("last_access_at") val lastAccessAt: String? = null,
+    @SerialName("has_account") val hasAccount: Boolean,
 )
 
 @Serializable
-data class SupportGrantCreate(
-    @SerialName("operator_email") val operatorEmail: String,
-    val purpose: String,
-    @SerialName("starts_at") val startsAt: String,
-    @SerialName("ends_at") val endsAt: String,
+data class OperatorEntry(
+    /** Left out to enter as "Manbitna support". */
+    @SerialName("membership_id") val membershipId: String? = null,
+    val client: String = "android",
+)
+
+/** A session bound to one membership of the school: used like any other, never stored. */
+@Serializable
+data class OperatorSession(
+    val token: String,
+    @SerialName("membership_id") val membershipId: String,
+)
+
+/** Present on a context an operator is behind (053): the app wears the support bar from it. */
+@Serializable
+data class ContextSupport(
+    @SerialName("access_id") val accessId: String,
+    val level: String,
+    /** On the school's own clock. */
+    @SerialName("opened_at") val openedAt: String,
 )

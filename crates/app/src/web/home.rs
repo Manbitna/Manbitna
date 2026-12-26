@@ -177,6 +177,8 @@ struct OfficeHomePage {
     v: crate::homes::OfficeHomeView,
     tuition: Option<crate::web::finance::follow_up::HomeBlock>,
     duties: Vec<crate::web::activities::supervisor::Card>,
+    /// 053 FR-004: `(line, end address)` of each open operator access, for those who may end it.
+    support_open: Vec<(String, String)>,
 }
 
 /// The office home: one statement for every block (`db::homes::office`), only for office roles; a
@@ -213,9 +215,23 @@ async fn office_home(auth: &Auth, config: &Config, attention: &crate::homes::Att
         None
     };
     let duties = crate::web::activities::supervisor::cards(&request, tr, now.timestamp_millis() as u64).await.map_err(|e| auth.internal(e))?;
+    let accesses = if may(&actor, Action::ManageSupportGrants) {
+        db::operator_access::of_school(&request.tx).await.map_err(|e| auth.internal(e))?
+    } else {
+        Vec::new()
+    };
     request.commit().await.map_err(|e| auth.internal(e))?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
+    let support_open = accesses
+        .into_iter()
+        .filter(|a| a.ended_at.is_none())
+        .map(|a| {
+            let line = tr.t_args("support-open-line", &i18n::Args::new().str("name", a.operator_email).str("reason", a.reason));
+            let end = school_path(&actor.school.slug, format_args!("/{}/admin/support/{}/end", actor.role.as_str(), a.id));
+            (line, end)
+        })
+        .collect();
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let mut v = crate::homes::office_view(&data, access, &person, &root, today, now, &fmt, tr);
     v.attention = crate::homes::attention_block(cards, tr);
@@ -234,6 +250,7 @@ async fn office_home(auth: &Auth, config: &Config, attention: &crate::homes::Att
         shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         tuition,
         duties,
+        support_open,
         tr,
         v,
     };

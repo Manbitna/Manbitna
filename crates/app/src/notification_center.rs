@@ -16,6 +16,7 @@ pub fn title(kind: Kind) -> &'static str {
         Kind::Suggestion => "notification-center-suggestion",
         Kind::ExtraSession => "notification-center-extra-session",
         Kind::ActivityReply => "notification-center-activity",
+        Kind::OperatorAccess => "notification-center-operator-access",
     }
 }
 
@@ -47,6 +48,7 @@ pub fn destination(entry: &Entry) -> (&'static str, Option<Uuid>) {
         Kind::Suggestion => ("suggestion_review", None),
         Kind::ExtraSession => ("extra_session", Some(entry.target_id)),
         Kind::ActivityReply => ("activity", Some(entry.target_id)),
+        Kind::OperatorAccess => ("support_access", None),
     }
 }
 
@@ -59,6 +61,7 @@ pub fn web_destination(actor: &Actor, entry: &Entry) -> String {
         ("activity", Some(id)) => format!("office/activities/{id}"),
         ("cover_assignment", Some(id)) => format!("cover/sessions/{id}/history"),
         ("cover_desk", _) => "cover".to_string(),
+        ("support_access", _) => "admin/support".to_string(),
         _ => "suggestions".to_string(),
     };
     crate::school_host::school_path(&actor.school.slug, format_args!("/{}/{path}", actor.role.as_str()))

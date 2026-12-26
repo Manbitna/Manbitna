@@ -110,6 +110,10 @@ pub fn layout_for_actor(actor: &Actor, tr: Translator, title: impl Into<String>)
         "dark" => Some("dark"),
         _ => None,
     };
+    // 053 FR-006: every page under an operator access says so.
+    if let Some(access) = actor.operator {
+        layout.banner = crate::support_bar::html(actor, access, tr);
+    }
     // A demo build shows its bar on every signed-in page; the product has no such code.
     #[cfg(feature = "demo")]
     {

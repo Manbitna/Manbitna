@@ -1,0 +1,6 @@
+{% extends "layouts/base.html" %}
+{# Out of the school: on to the console (feature 053). #}
+{% block head %}<meta http-equiv="refresh" content="0; url={{ to }}">{% endblock %}
+{% block body %}
+<main class="ops-access-enter" id="main"><a class="btn" data-variant="primary" href="{{ to }}"><span class="btn-label">{{ label }}</span></a></main>
+{% endblock %}

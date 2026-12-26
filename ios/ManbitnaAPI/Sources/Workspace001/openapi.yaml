@@ -1101,37 +1101,108 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/SupportGrant'
-    post:
-      operationId: createSupportGrant
+  /m/{membershipId}/admin/operator-accesses:
+    get:
+      operationId: listSchoolAccesses
       tags: [admin]
-      summary: Grant time-limited support access (at most 7 days)
+      summary: Operators who opened the school (053 FR-017)
       parameters:
         - $ref: '#/components/parameters/MembershipId'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SupportGrantCreate'
       responses:
         '401':
           $ref: '#/components/responses/Problem'
-        '201':
-          description: Granted.
+        '200':
+          description: Open accesses first.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SupportGrant'
-        '422':
+                type: array
+                items:
+                  $ref: '#/components/schemas/SchoolAccessRecord'
+        '403':
           $ref: '#/components/responses/Problem'
-  /m/{membershipId}/admin/support-grants/{supportGrantId}/revoke:
+  /m/{membershipId}/admin/operator-accesses/{accessId}/end:
     post:
-      operationId: revokeSupportGrant
+      operationId: endSchoolAccess
       tags: [admin]
-      summary: Revoke a support grant
+      summary: End an operator access at once (053 FR-017)
       parameters:
         - $ref: '#/components/parameters/MembershipId'
-        - name: supportGrantId
+        - name: accessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '204':
+          description: Ended.
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /operator/accesses:
+    get:
+      operationId: listOperatorAccesses
+      tags: [operator]
+      summary: The signed-in operator's open accesses (053)
+      responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Open accesses.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OperatorAccess'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /operator/accesses/{accessId}/members:
+    get:
+      operationId: listOperatorMembers
+      tags: [operator]
+      summary: Who the operator can be in that school (053)
+      parameters:
+        - name: accessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            type: string
+      responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Members.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OperatorMember'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /operator/accesses/{accessId}/sessions:
+    post:
+      operationId: enterOperatorAccess
+      tags: [operator]
+      summary: A session bound to one membership of the school (053)
+      parameters:
+        - name: accessId
           in: path
           required: true
           schema:
@@ -1139,24 +1210,46 @@ paths:
             format: uuid
       requestBody:
         required: true
-        description: The server reads a JSON object even though `reason` may be left out; an empty body is `422 validation_failed`.
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Reason'
+              $ref: '#/components/schemas/OperatorEntry'
       responses:
         '401':
+          $ref: '#/components/responses/Problem'
+        '201':
+          description: Entered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorSession'
+        '403':
           $ref: '#/components/responses/Problem'
         '404':
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
-        '200':
-          description: Revoked.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SupportGrant'
+  /operator/accesses/{accessId}/end:
+    post:
+      operationId: endOperatorAccess
+      tags: [operator]
+      summary: End the access (053)
+      parameters:
+        - name: accessId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '204':
+          description: Ended.
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     bearerAuth:
@@ -1603,6 +1696,108 @@ components:
           type: string
           format: uri
           description: Canonical web home for this context, using the school subdomain when enabled.
+        support:
+          $ref: '#/components/schemas/ContextSupport'
+    ContextSupport:
+      type: object
+      description: Set when an operator is behind the session (053); the app wears the support bar from it.
+      required: [access_id, level, opened_at]
+      properties:
+        access_id:
+          type: string
+          format: uuid
+        level:
+          type: string
+          enum: [read, act]
+        opened_at:
+          type: string
+          description: On the school's own clock, without a zone.
+        impersonating:
+          type: boolean
+    SchoolAccessRecord:
+      type: object
+      required: [access_id, operator_email, level, reason, opened_at]
+      properties:
+        access_id:
+          type: string
+          format: uuid
+        operator_email:
+          type: string
+        level:
+          type: string
+          enum: [read, act]
+        reason:
+          type: string
+        opened_at:
+          type: string
+          description: On the school's own clock, without a zone.
+        ended_at:
+          type: string
+        impersonated:
+          type: string
+          description: The members acted as, by name.
+    OperatorAccess:
+      type: object
+      required: [access_id, school_name_ar, level, reason]
+      properties:
+        access_id:
+          type: string
+          format: uuid
+        school_id:
+          type: string
+          format: uuid
+        school_slug:
+          type: string
+        school_name_ar:
+          type: string
+        school_name_latin:
+          type: string
+        level:
+          type: string
+          enum: [read, act]
+        reason:
+          type: string
+        opened_at:
+          type: string
+    OperatorMember:
+      type: object
+      required: [membership_id, name, role, status, has_account]
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        has_account:
+          type: boolean
+    OperatorEntry:
+      type: object
+      required: [client]
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+          description: Left out to enter as "Manbitna support".
+        client:
+          type: string
+          enum: [android, ios]
+    OperatorSession:
+      type: object
+      required: [token, membership_id]
+      properties:
+        token:
+          type: string
+        membership_id:
+          type: string
+          format: uuid
+        school_slug:
+          type: string
+        role:
+          type: string
     EmptyState:
       type: object
       required: [key]
@@ -2022,20 +2217,3 @@ components:
         last_access_at:
           type: [string, 'null']
           format: date-time
-    SupportGrantCreate:
-      type: object
-      required: [operator_email, purpose, starts_at, ends_at]
-      properties:
-        operator_email:
-          type: string
-          format: email
-        purpose:
-          type: string
-          minLength: 3
-        starts_at:
-          type: string
-          format: date-time
-        ends_at:
-          type: string
-          format: date-time
-          description: At most 7 days after `starts_at`.

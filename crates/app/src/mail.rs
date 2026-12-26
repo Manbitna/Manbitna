@@ -70,6 +70,12 @@ impl std::error::Error for MailError {}
 
 /// Sends one email.
 pub trait Mailer: Send + Sync {
+    /// A message that concerns one school (053's access notices). A demo build files it in that
+    /// school's mailbox; a real sender needs only the message.
+    fn send_for_school<'a>(&'a self, _school_id: uuid::Uuid, email: &'a Email) -> BoxFuture<'a, Result<(), MailError>> {
+        self.send(email)
+    }
+
     fn send<'a>(&'a self, email: &'a Email) -> BoxFuture<'a, Result<(), MailError>>;
 
     /// Whether this is the demo mailbox, which delivers nothing (feature 010 R6). The test that no
@@ -501,6 +507,35 @@ pub fn render_sign_in_code(
 /// 023 FR-013, FR-015: names the published apps in plain text. Never in a demo build.
 fn store_sentence(stores: crate::layout::StoreListings, tr: Translator) -> Option<String> {
     stores.invitation_message().filter(|_| !cfg!(feature = "demo")).map(|key| tr.t(key))
+}
+
+#[derive(Template)]
+#[template(path = "email/operator_access.html")]
+struct OperatorAccessHtml<'a> {
+    frame: EmailFrame,
+    line: &'a str,
+    details: &'a [(String, String)],
+    url: &'a str,
+    open: String,
+}
+
+/// 053 FR-003: a school's managers are told an operator access opened or ended. No preference turns
+/// it off, so it names none.
+pub fn render_operator_access(
+    to: &str,
+    line: &str,
+    details: &[(String, String)],
+    url: &str,
+    tr: Translator,
+    idempotency_key: String,
+) -> askama::Result<Email> {
+    let open = tr.t("email-operator-see");
+    let html = OperatorAccessHtml { frame: EmailFrame::new(tr, line, None, url)?, line, details, url, open: open.clone() }.render()?;
+    let mut text = vec![line.to_owned()];
+    text.extend(details.iter().map(|(label, value)| format!("{label}: {value}")));
+    text.push(format!("{open}:"));
+    text.push(url.to_owned());
+    Ok(Email { to: to.to_owned(), subject: line.to_owned(), html, text: text.join("\n"), idempotency_key: Some(idempotency_key) })
 }
 
 #[derive(Template)]

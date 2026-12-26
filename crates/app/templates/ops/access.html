@@ -1,0 +1,41 @@
+{% extends "ops/base.html" %}
+{# Who to be in the school (feature 053 FR-009): "Manbitna support", or one member. #}
+{% import "components/actions.html" as actions %}
+{% import "components/inputs.html" as inputs %}
+{% block ops_page %}
+<div class="of-page">
+<section class="of-panel" aria-labelledby="access-state">
+  <div class="of-panel-head"><h2 class="of-title" id="access-state">{{ summary }}</h2></div>
+  <div class="of-pad ops-access-body">
+  <p class="t-body"><bdi>{{ reason }}</bdi></p>
+  <div class="ops-access-actions">
+    <form method="post" action="/ops/access/{{ access_id }}/enter">{% call actions::button(tr.t("ops-access-as-support"), "primary", "submit") %}{% endcall %}</form>
+    <form method="post" action="/ops/access/{{ access_id }}/end">{% call actions::button(tr.t("support-bar-end"), "secondary", "submit") %}{% endcall %}</form>
+  </div>
+  </div>
+</section>
+<section class="of-panel" aria-labelledby="access-members">
+  <div class="of-panel-head"><h2 class="of-title" id="access-members">{{ tr.t("ops-access-members") }}</h2></div>
+  <div class="of-pad ops-access-body">
+  <form method="get" action="/ops/access/{{ access_id }}" class="ops-access-search" role="search">
+    {% call inputs::search("q", tr.t("ops-access-search"), "", "", q) %}{% endcall %}
+    {% call inputs::select("role", tr.t("ops-access-role"), roles, role) %}{% endcall %}
+    {% call actions::button(tr.t("ops-access-search"), "secondary", "submit") %}{% endcall %}
+  </form>
+  {% if members.is_empty() %}<p class="t-body">{{ tr.t("ops-access-none") }}</p>{% else %}
+  <ul class="ops-access-members" data-testid="access-members">
+    {%- for m in members %}
+    <li>
+      <span class="ops-access-name"><bdi>{{ m.name }}</bdi><span class="t-small">{{ m.role }}{% if !m.note.is_empty() %} · {{ m.note }}{% endif %}</span></span>
+      <form method="post" action="/ops/access/{{ access_id }}/enter">
+        <input type="hidden" name="membership" value="{{ m.membership_id }}">
+        <button type="submit" class="btn" data-variant="secondary" data-size="small"><span class="btn-label">{{ tr.t("ops-access-enter-go") }}</span></button>
+      </form>
+    </li>
+    {%- endfor %}
+  </ul>
+  {% endif %}
+  </div>
+</section>
+</div>
+{% endblock %}

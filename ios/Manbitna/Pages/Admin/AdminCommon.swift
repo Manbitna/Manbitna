@@ -67,15 +67,6 @@ enum AdminWords {
         }
     }
 
-    static func supportStatus(_ status: String, _ l10n: L10n) -> String {
-        switch status {
-        case "active": l10n.t("support-status-active")
-        case "revoked": l10n.t("support-status-revoked")
-        case "scheduled": l10n.t("support-status-scheduled")
-        default: l10n.t("support-status-expired")
-        }
-    }
-
     /// An audit action in words: `membership.ended` reads as its Fluent label. An action this version has no label
     /// for (a later feature's) is shown as the school wrote it, like the web page does.
     static func auditAction(_ action: String, _ l10n: L10n) -> String {
@@ -104,8 +95,7 @@ enum AdminWords {
         switch notice {
         case .grantCreated: l10n.t("grant-created")
         case .grantRevoked: l10n.t("grant-revoked")
-        case .supportCreated: l10n.t("support-created")
-        case .supportRevoked: l10n.t("support-revoked")
+        case .accessEnded: l10n.t("support-access-ended")
         case nil: nil
         }
     }

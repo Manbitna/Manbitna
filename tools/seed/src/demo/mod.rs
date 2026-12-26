@@ -60,9 +60,11 @@ pub mod session_cancel;
 pub mod behaviour;
 // 046 data views
 pub mod data_views;
+// 053 operator access
+mod operator;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 29;
+pub const VERSION: i32 = 30;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -454,7 +456,10 @@ pub async fn demo_template(client: &mut Client, options: &Options) -> Result<Out
             Outcome::Written(VERSION)
         }
     };
-    write(&tx, &build()).await?;
+    let rows = build();
+    write(&tx, &rows).await?;
+    // Not in the reviewer school, which is a production database.
+    operator::write(&tx, &rows).await?;
     tx.execute(
         "INSERT INTO public.demo_template (school_id, version, anchor_week) VALUES ($1, $2, $3)",
         &[&SCHOOL, &VERSION, &ANCHOR],

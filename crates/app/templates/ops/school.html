@@ -1,33 +1,84 @@
 {% extends "ops/base.html" %}
-{# One school's metadata (feature 001 T080, FR-021, FR-022). The people of the school open only under
-   an active support grant. Components #30 details list, #1 button. #}
-{% import "components/content.html" as content %}
+{# One school's metadata (feature 001 T080, FR-021, FR-022), as cards (053 FR-021), and the
+   operator's access to it (053 FR-002). #}
 {% import "components/feedback.html" as fb %}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% block ops_page %}
-<a class="btn" data-variant="quiet" href="/ops/">{{ back_label }}</a>
-{{ content::details(details) }}
+<div class="of-page">
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
-<section class="stack" aria-labelledby="first-invitation">
-  <h2 class="t-heading" id="first-invitation">{{ tr.t("ops-first-title") }}</h2>
+<section class="of-panel" aria-labelledby="school-about">
+  <div class="of-panel-head"><h2 class="of-title" id="school-about">{{ details_title }}</h2></div>
+  <dl class="of-facts">{% for d in details %}<div><dt>{{ d.label }}</dt><dd><bdi{% if d.ltr %} dir="ltr"{% endif %}>{{ d.value }}</bdi></dd></div>{% endfor %}</dl>
+</section>
+<section class="of-panel" aria-labelledby="school-health">
+  <div class="of-panel-head"><h2 class="of-title" id="school-health">{{ health_title }}</h2></div>
+  <dl class="of-facts" data-testid="health">{% for d in health %}<div><dt>{{ d.label }}</dt><dd><bdi dir="ltr">{{ d.value }}</bdi></dd></div>{% endfor %}</dl>
+</section>
+<section class="of-panel" aria-labelledby="first-invitation">
+  <div class="of-panel-head"><h2 class="of-title" id="first-invitation">{{ tr.t("ops-first-title") }}</h2></div>
   {% if let Some(first) = invitation %}
-    {{ content::details(invitation_details) }}
+    <dl class="of-facts">{% for d in invitation_details %}<div><dt>{{ d.label }}</dt><dd><bdi{% if d.ltr %} dir="ltr"{% endif %}>{{ d.value }}</bdi></dd></div>{% endfor %}</dl>
     {% if first.can_resend %}
+      <div class="of-pad ops-access-body">
       <p class="t-body">{{ tr.t("ops-first-resend-help") }}</p>
       <form method="post" action="{{ resend_action }}" class="stack form-body" novalidate data-ops-submit>
         {% call inputs::field("director_email", tr.t("ops-first-corrected-email"), "ltr", corrected_email, "", email_error, false, false, false, "", "email", "email") %}{% endcall %}
         {% call actions::button(tr.t("ops-first-resend"), "primary", "submit") %}{% endcall %}
         <p class="t-small" role="status" data-submit-status hidden>{{ tr.t("ops-first-working") }}</p>
       </form>
+      </div>
     {% endif %}
   {% else %}
-    <p class="t-body">{{ tr.t("ops-first-none") }}</p>
+    <div class="of-pad"><p class="t-body">{{ tr.t("ops-first-none") }}</p></div>
   {% endif %}
 </section>
-{% if let Some(href) = records_href %}
-<a class="btn" data-variant="primary" href="{{ href }}" data-testid="records-link">{{ records_label }}</a>
-{% else %}
-{{ fb::banner("info", no_grant) }}
-{% endif %}
+<section class="of-panel" aria-labelledby="school-access">
+  <div class="of-panel-head"><h2 class="of-title" id="school-access">{{ tr.t("ops-access-title") }}</h2></div>
+  <div class="of-pad ops-access-body">
+  {% if let Some(open) = access.open %}
+    <p class="t-body" data-testid="access-open">{{ tr.t("ops-access-is-open") }} · {{ open.level }} · <bdi dir="ltr">{{ open.since }}</bdi></p>
+    <p class="t-small"><bdi>{{ open.reason }}</bdi></p>
+    <div class="ops-access-actions">
+      <a class="btn" data-variant="primary" href="/ops/access/{{ open.access_id }}">{{ tr.t("ops-access-enter-go") }}</a>
+      <form method="post" action="/ops/access/{{ open.access_id }}/end">{% call actions::button(tr.t("support-bar-end"), "secondary", "submit") %}{% endcall %}</form>
+    </div>
+  {% else %}
+    <p class="t-body">{{ tr.t("ops-access-intro") }}</p>
+    <a class="btn" data-variant="primary" href="#open-access" data-sheet-open data-testid="access-start">{{ tr.t("ops-access-open") }}</a>
+    <dialog class="sheet" id="open-access" aria-labelledby="open-access-title"{% if access.dialog_open %} open{% endif %}>
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <h2 class="sheet-title t-heading" id="open-access-title">{{ tr.t("ops-access-open") }}</h2>
+        <button type="button" class="sheet-close" data-sheet-close aria-label="{{ tr.t("action-close") }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+      <form method="post" action="/ops/schools/{{ school_id }}/access" class="sheet-body stack form-body" novalidate>
+        <p class="t-small">{{ tr.t("ops-access-warning") }}</p>
+        {% if !access.error.is_empty() %}{{ fb::banner("error", access.error) }}{% endif %}
+        {% if !access.notice.is_empty() %}{{ fb::banner("info", access.notice) }}{% endif %}
+        <fieldset class="radios">
+          <legend>{{ tr.t("ops-access-level") }}</legend>
+          <label class="radio"><input class="radio-input" type="radio" name="level" value="read"{% if access.level_read %} checked{% endif %}><span class="radio-text">{{ tr.t("support-level-read") }}<span class="radio-hint">{{ tr.t("ops-access-read-hint") }}</span></span></label>
+          <label class="radio"><input class="radio-input" type="radio" name="level" value="act"{% if !access.level_read %} checked{% endif %}><span class="radio-text">{{ tr.t("support-level-act") }}<span class="radio-hint">{{ tr.t("ops-access-act-hint") }}</span></span></label>
+        </fieldset>
+        {% call inputs::textarea("reason", tr.t("ops-access-reason"), 500, access.reason, "", "", true) %}{% endcall %}
+        {% call inputs::field("code", tr.t("ops-access-code"), "ltr", "", tr.t("ops-access-code-help"), "", true, false, false, "", "numeric", "one-time-code") %}{% endcall %}
+        <div class="sheet-actions">
+          {% call actions::button(tr.t("ops-access-open"), "primary", "submit") %}{% endcall %}
+          <button type="submit" class="btn" data-variant="secondary" formaction="/ops/schools/{{ school_id }}/access/code">{{ tr.t("ops-access-send-code") }}</button>
+        </div>
+      </form>
+    </dialog>
+  {% endif %}
+  {% if !access.past.is_empty() %}
+    <h3 class="t-small">{{ tr.t("ops-access-past") }}</h3>
+    <ul class="ops-access-members" data-testid="access-past">
+      {%- for row in access.past %}
+      <li><span class="ops-access-name"><bdi dir="ltr">{{ row.who }}</bdi><span class="t-small">{{ row.level }} · <bdi>{{ row.reason }}</bdi></span></span><span class="t-small"><bdi dir="ltr">{{ row.since }}</bdi>{% if !row.until.is_empty() %} · <bdi dir="ltr">{{ row.until }}</bdi>{% endif %}</span></li>
+      {%- endfor %}
+    </ul>
+  {% endif %}
+  </div>
+</section>
+</div>
 {% endblock %}

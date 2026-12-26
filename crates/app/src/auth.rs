@@ -39,6 +39,9 @@ use crate::http::{Problem, ProblemCode, RequestId, Surface, random_bytes, transl
 /// Name of the web session cookie. The `__Host-` prefix makes browsers accept it only with
 /// `Secure`, `Path=/` and no `Domain`.
 pub const SESSION_COOKIE: &str = "__Host-mb_session";
+/// The cookie of an operator's session inside a school (053). Kept apart from [`SESSION_COOKIE`] so
+/// that it never replaces the operator's console session where both share a host.
+pub const SUPPORT_COOKIE: &str = "__Host-mb_support";
 
 /// An opaque 32-byte token (session or invitation).
 #[derive(Clone, PartialEq, Eq)]
@@ -98,6 +101,19 @@ pub fn clear_session_cookie() -> String {
     format!("{SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0")
 }
 
+pub fn support_cookie(token: &Token) -> String {
+    format!("{SUPPORT_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=43200", token.encode())
+}
+
+pub fn clear_support_cookie() -> String {
+    format!("{SUPPORT_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0")
+}
+
+/// Whether the browser holds a support session (053).
+pub fn in_support(headers: &axum::http::HeaderMap) -> bool {
+    headers.get(header::COOKIE).and_then(|v| v.to_str().ok()).is_some_and(|c| cookie_value(c, SUPPORT_COOKIE).is_some())
+}
+
 /// The value of cookie `name` in a `Cookie` header.
 fn cookie_value<'a>(header: &'a str, name: &str) -> Option<&'a str> {
     header.split(';').find_map(|pair| {
@@ -112,7 +128,9 @@ pub fn session_token(parts: &Parts, surface: Surface) -> Option<Token> {
     match surface {
         Surface::Web => {
             let cookies = parts.headers.get(header::COOKIE)?.to_str().ok()?;
-            Token::parse(cookie_value(cookies, SESSION_COOKIE)?)
+            // Outside the console, a support session comes before the browser's own.
+            let support = (!parts.uri.path().starts_with("/ops")).then(|| cookie_value(cookies, SUPPORT_COOKIE)).flatten();
+            Token::parse(support.or_else(|| cookie_value(cookies, SESSION_COOKIE))?)
         }
         Surface::Api => {
             let value = parts.headers.get(header::AUTHORIZATION)?.to_str().ok()?;
@@ -146,6 +164,8 @@ pub struct Auth {
     pub school_host: Option<crate::school_host::SchoolHost>,
     pub request_id: Uuid,
     pub surface: Surface,
+    /// Method and path, without the query (names are searched there): what 053 logs.
+    pub line: String,
     /// The path of the request, for the page to mark its entry in the navigation.
     pub path: String,
     /// The raw `ret` query value (027 FR-007), up to 512 bytes: where a dated page returns to. Read it
@@ -226,6 +246,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
             school_host,
             request_id,
             surface: problem_surface,
+            line: format!("{} {path}", parts.method),
             path,
             ret,
             filters: crate::http::page_filters(&parts.method, &parts.uri, &parts.headers),
@@ -257,9 +278,10 @@ impl Auth {
     /// requested page is read. Dropping the returned request without committing rolls it back.
     pub async fn begin<'a>(&self, client: &'a mut Client) -> Result<Request<'a>, Problem> {
         let hash = self.token.hash();
+        let line = Some(self.line.as_str());
         let entry = match &self.target {
             Target::Role { slug, role } => {
-                db::context::begin_request_for_role(client, &hash, slug, *role, self.request_id)
+                db::context::begin_request_for_role(client, &hash, slug, *role, self.request_id, line)
                     .await
             }
             Target::Membership(id) => {
@@ -278,7 +300,7 @@ impl Auth {
                         return Err(self.problem(ProblemCode::NotFound));
                     }
                 }
-                db::context::begin_request_diagnosed(client, &hash, *id, self.request_id).await
+                db::context::begin_request_diagnosed(client, &hash, *id, self.request_id, line).await
             }
         }
         .map_err(|e| self.internal(e))?;

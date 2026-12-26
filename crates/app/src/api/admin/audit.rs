@@ -30,12 +30,14 @@ pub fn routes() -> Router<Config> {
     Router::new().route("/api/v1/m/{membershipId}/admin/audit", get(audit)).route("/api/v1/m/{membershipId}/admin/audit/print", post(print))
 }
 
-/// openapi `AuditEvent`. `actor_name` is null for the platform and the system.
+/// openapi `AuditEvent`. `actor_name` is null for the system and for "Manbitna support"; an
+/// operator acting as a member carries the member's name (053 FR-016).
 pub fn event_json(row: &AuditRow) -> Value {
-    let actor_name = match row.actor_kind.as_str() {
-        "user" => Some(display_name(row.actor_name_ar.as_deref(), row.actor_name_latin.as_deref()))
+    let named = row.actor_kind == "user" || row.acted_as_member;
+    let actor_name = match named {
+        true => Some(display_name(row.actor_name_ar.as_deref(), row.actor_name_latin.as_deref()))
             .filter(|n| !n.is_empty()),
-        _ => None,
+        false => None,
     };
     json!({
         "occurred_at": row.occurred_at.to_rfc3339(),

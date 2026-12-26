@@ -42,6 +42,8 @@ pub mod invitations;
 pub mod office;
 pub mod progress;
 pub mod ops;
+pub mod ops_access;
+pub mod support_entry;
 pub mod logos;
 pub mod students;
 pub mod subject_week;
@@ -64,6 +66,8 @@ pub fn routes() -> Router<Config> {
         .merge(finance::routes())
         .merge(invitations::routes())
         .merge(ops::routes())
+        .merge(ops_access::routes())
+        .merge(support_entry::routes())
         .merge(logos::routes())
         .merge(crate::profile_photos::web_routes())
         .merge(install::routes())

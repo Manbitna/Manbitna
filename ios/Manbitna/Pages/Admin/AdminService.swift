@@ -80,14 +80,16 @@ enum Admin {
         var nextCursor: String?
     }
 
-    /// 001 `SupportGrant`. `status` is `scheduled`, `active`, `expired` or `revoked`.
-    struct SupportGrant: Equatable, Sendable, Identifiable {
+    /// An operator's access to this school (053 FR-017). Times are on the school's clock.
+    struct SchoolAccess: Equatable, Sendable, Identifiable {
         var id: String
-        var operatorName: String
-        var purpose: String
-        var startsAt: Date
-        var endsAt: Date
-        var status: String
+        var operatorEmail: String
+        /// `read` or `act`.
+        var level: String
+        var reason: String
+        var openedAt: String
+        var endedAt: String?
+        var impersonated: String?
     }
 
     /// 001 `InvitationCreate`.
@@ -120,9 +122,8 @@ protocol AdminService: Sendable {
 
     func audit(action: String?, from: String?, to: String?, cursor: String?) async throws(APIError) -> Admin.AuditPage
 
-    func supportGrants() async throws(APIError) -> [Admin.SupportGrant]
-    func createSupportGrant(operatorEmail: String, purpose: String, startsAt: Date, endsAt: Date) async throws(APIError)
-    func revokeSupportGrant(id: String, reason: String) async throws(APIError)
+    func schoolAccesses() async throws(APIError) -> [Admin.SchoolAccess]
+    func endSchoolAccess(id: String) async throws(APIError)
 }
 
 // MARK: - Live
@@ -308,31 +309,20 @@ struct LiveAdminService: AdminService {
         }
     }
 
-    func supportGrants() async throws(APIError) -> [Admin.SupportGrant] {
+    func schoolAccesses() async throws(APIError) -> [Admin.SchoolAccess] {
         try await API.run {
-            try await client.listSupportGrants(path: .init(membershipId: membershipId)).ok.body.json.map {
-                Admin.SupportGrant(
-                    id: $0.supportGrantId, operatorName: $0.operatorName, purpose: $0.purpose, startsAt: $0.startsAt,
-                    endsAt: $0.endsAt, status: $0.status.rawValue
+            try await client.listSchoolAccesses(path: .init(membershipId: membershipId)).ok.body.json.map {
+                Admin.SchoolAccess(
+                    id: $0.accessId, operatorEmail: $0.operatorEmail, level: $0.level.rawValue, reason: $0.reason,
+                    openedAt: $0.openedAt, endedAt: $0.endedAt, impersonated: $0.impersonated
                 )
             }
         }
     }
 
-    func createSupportGrant(operatorEmail: String, purpose: String, startsAt: Date, endsAt: Date) async throws(APIError) {
+    func endSchoolAccess(id: String) async throws(APIError) {
         try await API.run {
-            _ = try await client.createSupportGrant(
-                path: .init(membershipId: membershipId),
-                body: .json(.init(operatorEmail: operatorEmail, purpose: purpose, startsAt: startsAt, endsAt: endsAt))
-            ).created
-        }
-    }
-
-    func revokeSupportGrant(id: String, reason: String) async throws(APIError) {
-        try await API.run {
-            _ = try await client.revokeSupportGrant(
-                path: .init(membershipId: membershipId, supportGrantId: id), body: .json(.init(reason: reason))
-            ).ok
+            _ = try await client.endSchoolAccess(path: .init(membershipId: membershipId, accessId: id)).noContent
         }
     }
 }

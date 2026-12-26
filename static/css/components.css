@@ -6447,3 +6447,73 @@ display: none;
 }
 }
 }
+
+/* 053: the console's access pages and the bar every page wears under an operator access. */
+.ops-access-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mb-space-3);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+.ops-access-body > form,
+.ops-access-body > .ops-access-members {
+  align-self: stretch;
+}
+.support-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  padding: var(--mb-space-2) var(--mb-space-4);
+  background-color: var(--mb-surface);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  border-inline-start: 4px solid var(--mb-late);
+}
+.support-strip-text {
+  flex: 1;
+  min-inline-size: 16rem;
+}
+.support-strip-actions,
+.ops-access-actions,
+.ops-access-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+.ops-access-members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ops-access-members li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  min-block-size: 56px;
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+.ops-access-search {
+  align-items: flex-end;
+  align-self: stretch;
+}
+.ops-access-search > .search {
+  flex: 1 1 16rem;
+}
+.ops-access-name {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.ops-access-enter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-8) var(--mb-space-4);
+}
+/* 053: the home line that says an operator has the school open. */
+.support-open { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 16px; }

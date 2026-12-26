@@ -94,9 +94,14 @@ interface ManbitnaApi {
     ): AuditPage
 
     // Support grants
-    suspend fun supportGrants(membershipId: String): List<SupportGrant>
-    suspend fun createSupportGrant(membershipId: String, body: SupportGrantCreate): SupportGrant
-    suspend fun revokeSupportGrant(membershipId: String, supportGrantId: String, reason: String): SupportGrant
+
+    // Operator access (053): the school's side, then the operator's own.
+    suspend fun schoolAccesses(membershipId: String): List<SchoolAccessRecord>
+    suspend fun endSchoolAccess(membershipId: String, accessId: String)
+    suspend fun operatorAccesses(): List<OperatorAccess>
+    suspend fun operatorMembers(accessId: String, search: String? = null): List<OperatorMember>
+    suspend fun enterAccess(accessId: String, membershipId: String?): OperatorSession
+    suspend fun endOperatorAccess(accessId: String)
 }
 
 val manbitnaJson: Json = Json {
@@ -388,20 +393,30 @@ class KtorManbitnaApi(
         cursor?.takeIf { it.isNotBlank() }?.let { parameter("cursor", it) }
     })
 
-    override suspend fun supportGrants(membershipId: String): List<SupportGrant> =
-        decode(client.get("$base/m/$membershipId/admin/support-grants") { applyHeaders(authenticated = true) })
+    override suspend fun schoolAccesses(membershipId: String): List<SchoolAccessRecord> =
+        decode(client.get("$base/m/$membershipId/admin/operator-accesses") { applyHeaders(authenticated = true) })
 
-    override suspend fun createSupportGrant(membershipId: String, body: SupportGrantCreate): SupportGrant =
-        decode(client.post("$base/m/$membershipId/admin/support-grants") {
+    override suspend fun endSchoolAccess(membershipId: String, accessId: String) {
+        expectNoContent(client.post("$base/m/$membershipId/admin/operator-accesses/$accessId/end") { applyHeaders(authenticated = true) })
+    }
+
+    override suspend fun operatorAccesses(): List<OperatorAccess> =
+        decode(client.get("$base/operator/accesses") { applyHeaders(authenticated = true) })
+
+    override suspend fun operatorMembers(accessId: String, search: String?): List<OperatorMember> =
+        decode(client.get("$base/operator/accesses/$accessId/members") {
             applyHeaders(authenticated = true)
-            contentType(ContentType.Application.Json)
-            setBody(body)
+            search?.takeIf { it.isNotBlank() }?.let { parameter("q", it) }
         })
 
-    override suspend fun revokeSupportGrant(membershipId: String, supportGrantId: String, reason: String): SupportGrant =
-        decode(client.post("$base/m/$membershipId/admin/support-grants/$supportGrantId/revoke") {
+    override suspend fun enterAccess(accessId: String, membershipId: String?): OperatorSession =
+        decode(client.post("$base/operator/accesses/$accessId/sessions") {
             applyHeaders(authenticated = true)
             contentType(ContentType.Application.Json)
-            setBody(ReasonBody(reason))
+            setBody(OperatorEntry(membershipId))
         })
+
+    override suspend fun endOperatorAccess(accessId: String) {
+        expectNoContent(client.post("$base/operator/accesses/$accessId/end") { applyHeaders(authenticated = true) })
+    }
 }

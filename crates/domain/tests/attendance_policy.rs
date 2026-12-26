@@ -326,13 +326,10 @@ fn attendance_another_schools_ids_are_denied_for_every_action_and_an_operator_re
         for role in ROLES {
             assert_eq!(can(&actor(role, &Permission::ALL), action, &foreign), Decision::Deny(DenyReason::OtherSchool), "{action:?} {role:?}");
         }
-        // An operator, with a support grant for this very school, reads no attendance.
-        let operator = Actor::Operator(Operator { support_grant_school: Some(SCHOOL) });
-        assert!(!can(&operator, action, &resource).is_allowed(), "{action:?}: an operator reaches no attendance");
-        let without = Actor::Operator(Operator { support_grant_school: None });
-        assert!(!can(&without, action, &resource).is_allowed(), "{action:?}");
+        // An operator reads no attendance: inside a school they are a member of it.
+        assert!(!can(&Actor::Operator(Operator), action, &resource).is_allowed(), "{action:?}: an operator reaches no attendance");
     }
-    assert!(!can(&Actor::Operator(Operator { support_grant_school: Some(SCHOOL) }), Action::StartContactAttempt, &child()).is_allowed());
+    assert!(!can(&Actor::Operator(Operator), Action::StartContactAttempt, &child()).is_allowed());
 }
 
 #[test]

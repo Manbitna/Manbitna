@@ -41,6 +41,8 @@ internal class DraftRecovery(
     keyProvider: (String) -> SecretKey = Companion::key,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
+    /** False under an operator's session: nothing is written to the phone (053 T029). */
+    var keeps = true
     private val preferences = context.getSharedPreferences("inbox_drafts", Context.MODE_PRIVATE)
     private val json = Json(manbitnaJson) { explicitNulls = true }
     private val prefix = sessionPrefix(token) + encode(hash("manbitna/inbox/draft/index/$membership/$token"))
@@ -60,6 +62,7 @@ internal class DraftRecovery(
     }.getOrNull()
 
     fun save(routeId: String?, value: DraftEdit) {
+        if (!keeps) return
         val slot = slot(routeId)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key)

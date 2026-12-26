@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+> **Replaced by [053](../053-operator-access/spec.md) (2026-12-26)**: US7, FR-021 and FR-022 (school-approved support grants) are removed. The school no longer grants access.
+
 **Input**: Converted from `docs/Manbitna-Product-Spec.md` sections "What each person sees after
 sign-in", "School identity and configuration" and "Arabic from the start", plus the Arabic
 director brief ("بوابة المدرسة وصلاحيات الدخول"). Founder request: "students, teachers, admins
@@ -323,7 +325,8 @@ access appears in the school's audit trail and stops after expiry.
 - **FR-021**: Platform operators MUST see school setup, support-request and service status without access to school records.
 - **FR-022**: Operator access to school records MUST require a school-approved support grant with
   a stated purpose and an end time; every access under the grant MUST be recorded and visible to
-  the school; the grant MUST end automatically.
+  the school; the grant MUST end automatically. (Replaced by feature 053: support grants are
+  removed; operators open access themselves and the school is told.)
 
 **Arabic and accessibility**
 

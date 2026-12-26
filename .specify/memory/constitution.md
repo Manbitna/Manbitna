@@ -34,20 +34,41 @@ and Arabic search later is expensive and visibly broken.
   notification and background job MUST be scoped to a single school.
 - No feature may read or combine data across schools. Cross-school reporting requires a future,
   explicit agreement and permission model and an amendment to this constitution.
-- Platform operators have no standing access to school records. Access requires a
-  school-approved, time-limited support grant with a recorded purpose; every access under the
-  grant is logged.
+- Platform operators have no standing access to school records. An operator opens access
+  themselves; the school's approval is not asked. Each access is for one operator and one school,
+  is `read` (see) or `act` (also change records), has a recorded reason and stays open until the
+  operator or the school ends it. Opening one takes a fresh sign-in code.
+- The director and every person who manages the school are told when an access opens and when it
+  ends, and cannot turn that notice off. Any of them can end it at once. If the access and its
+  notice cannot be recorded, it does not open.
+- During an access:
+  - it is checked again on every request;
+  - it reads everything in that school, tuition, phone numbers, salary and teacher pay included,
+    and may print, download and export it. Such an export is covered by the access notice and is
+    not agreed with the school beforehand;
+  - every request, change and export is logged with the operator as actor and shown to the school;
+  - Principle IV applies to operator changes: corrections are new records, never edits;
+  - the operator cannot keep any access after it ends, give a platform operator's account a
+    membership, permission or sign-in address in a school, or alter the audit trail.
+- **Impersonation**: during an access the operator may act as any one member of that school and see
+  and do exactly what that member can, including salary, tuition, phone numbers and private
+  messages. With `read` access it only views. What is done shows in the product as done by the
+  member; the audit trail MUST record it as the operator impersonating that member. It never
+  reaches another school and never lets the operator widen or keep access.
 - Every feature that stores or returns school data MUST ship with automated tests proving that
   a user of school A cannot read, infer or modify data of school B.
 
 Rationale: Manbitna is offered to independent schools that trust it with children's records.
-One leak between schools ends that trust and the project with it.
+One leak between schools ends that trust and the project with it. Support has to be able to unblock
+a school without waiting for it, so every access is reasoned, announced, recorded and ended by the school
+when it wants.
 
 ### III. Access Follows Verified Relationships
 
 - A person sees data only through a verified relationship or an explicit grant: guardian → each
   linked child, payer → the charges assigned to them, teacher → current teaching or cover
   assignments, staff → their role in the current school.
+  Operator access (Principle II) is the only access with neither.
 - A shared surname, address, phone number or household NEVER grants access by itself.
 - Sensitive areas carry separate permissions: tuition, teacher pay/salary visibility, guardian
   contact numbers. Holding one never implies another.
@@ -332,4 +353,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.14.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-25
+**Version**: 2.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-25
