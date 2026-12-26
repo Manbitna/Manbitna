@@ -222,7 +222,7 @@ async fn create(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result
         }
         Err(e) => match tuition::field_of(&e) {
             Some((field, key)) => {
-                drop(req);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
                 let req = auth.begin(&mut conn).await?;
                 errors.put(if field == "form" { "description" } else { field }, key);
                 respond_new(&req, &auth, "", Some(student), v, errors, StatusCode::UNPROCESSABLE_ENTITY).await
@@ -498,7 +498,7 @@ async fn adjust(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Path
         }
         Err(e) => match tuition::field_of(&e) {
             Some((field, key)) => {
-                drop(req);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
                 let req = auth.begin(&mut conn).await?;
                 errors.put(if field == "form" { "amount" } else { field }, key);
                 let status = tuition::problem(&e).status();

@@ -767,8 +767,9 @@ provider has no managed resource, record their configuration and apply it throug
 Use Audio meeting type for each preset. Enable audio publishing only for host and speaker.
 Disable video, screen share, chat and recording. The server validates media presets at admission.
 
-Set `VOICE_LIVE_ENABLED=1` after the staging walkthrough and the owner's billing decision.
-CI uploads it only to the non-demo Worker. The director must also enable voice in school settings.
+Once the owner approves staging usage, set `VOICE_LIVE_ENABLED=1` in staging and have the
+director enable voice in the fictional school's settings. Complete the staging walkthrough
+before setting the flag in production. CI uploads the flag only to the non-demo Worker.
 Set `VOICE_LIVE_ENABLED=0` to stop new calls and revoke live rooms on the cleanup tick.
 Retain the provider credentials until cleanup is confirmed. These settings cannot enable media
 in the separately built demo Worker.

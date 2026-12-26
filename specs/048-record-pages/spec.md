@@ -118,6 +118,7 @@ A pupil or teacher record opens on a green header holding the photo, the name, t
 - **FR-023** Each group assignment on the web teacher page MUST be a row that opens the group's page, for who may see groups. *Added 2026-12-25.*
 - **FR-014** The web teacher page MUST show the name and job title in its header, with timetable and edit as header icon buttons. Type, dates of work, roles, phone (only to viewers who may see it) and insurance (only to who manages it) MUST be labelled cells of one card under the header, with the group assignments listed below it; marking insured or not is in the edit dialog, not on the page. The week runs across the full page width. *Amended 2026-12-25.*
 - **FR-015** The web pupil page MUST show the timetable and memorisation as plain links without summary values, next to the pupil's details. The web has no pupil attendance page, so it gets no attendance link.
+- **FR-024** Below 600 px the web pupil page MUST open like the apps' (FR-001, FR-005): a header in the school colour holding the photo, name, status, current group, school number and the schedule, memorisation and presence-request actions as tiles, with edit and «المزيد» in its top row. «المزيد» holds the status changes, the behaviour note and adding a guardian, which have no other place on the web. The overview does not repeat the header's links. From 600 px the page is unchanged.
 
 ### Key Entities
 
@@ -134,5 +135,5 @@ No new data. The staff record, its phone contact and its weekly availability (00
 
 - Week order, permissions, phone rules and availability warnings are those of 003.
 - "End work" is the only way to set an end date; it also ends teaching assignments, as today.
-- The web keeps its current page header style; the green header is for the apps.
+- The web keeps its current page header style, except the pupil page on a phone (FR-024); the green header is otherwise for the apps.
 - Photo, attendance, timetable, memorisation and guardian-presence behaviour is unchanged; only where they are reached from moves.

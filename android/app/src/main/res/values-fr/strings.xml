@@ -3635,6 +3635,11 @@
     <string name="privacy_v3_version">Version 3, en vigueur à partir du 25 décembre 2026</string>
     <string name="privacy_v3_changes">Ce qui change dans cette version : les rapports de panne et d’erreur indiquent désormais qui a été touché.</string>
     <string name="privacy_v3_s2_li8">Les rapports de panne et d’erreur des applications et du site. Quand vous êtes connecté, ils portent votre adresse e-mail, les numéros de votre compte et de votre adhésion, votre école et votre rôle, pour savoir qui a été touché. Ils indiquent aussi les derniers écrans et actions, et l’appareil ou le navigateur. Ils ne contiennent jamais ce que vous avez saisi, ni noms, ni numéros de téléphone.</string>
+    <string name="privacy_v4_version">Version 4, en vigueur à partir du 26 décembre 2026</string>
+    <string name="privacy_v4_changes">Ce qui change dans cette version : une erreur sur le site peut désormais envoyer un enregistrement masqué de la page.</string>
+    <string name="privacy_v4_s2_li8">Les rapports de panne et d’erreur des applications et du site. Quand vous êtes connecté, ils portent votre adresse e-mail, les numéros de votre compte et de votre adhésion, votre école et votre rôle, pour savoir qui a été touché. Ils indiquent aussi les derniers écrans et actions, et l’appareil ou le navigateur. Ils ne contiennent jamais ce que vous avez saisi, ni noms, ni numéros de téléphone. Sur le site, quand vous êtes connecté et qu’une page échoue, un enregistrement d’environ la dernière minute de cette page est aussi envoyé. Les textes, les saisies et les images sont masqués sur votre appareil avant l’envoi.</string>
+    <string name="privacy_v3_link">Version antérieure : version 3</string>
+    <string name="privacy_v3_ended">Cette version n’est plus en vigueur.</string>
     <string name="privacy_v2_link">Version précédente : version 2</string>
     <string name="privacy_v2_ended">Cette version n’est plus en vigueur.</string>
     <string name="privacy_unknown">Cette version de la politique n’existe pas.</string>

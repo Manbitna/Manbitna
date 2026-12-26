@@ -24,7 +24,7 @@ Measured the integrity-checked [2.2.0 npm package](https://registry.npmjs.org/@c
 | dist/browser.js | 684563 | 167592 |
 | dist/index.es.js | 931689 | 186374 |
 
-These are alternative entry files. Either exceeds 30 KB alone. Test the actual shipped call page with htmx and all chunks counted. Keep Home and invitations free of media code. The owner approved 220 KB total for the dedicated call page on 2026-12-26. Constitution 1.15.0 keeps all other pages at 30 KB. The browser build leaves 57,688 bytes at the repository’s 1,024-byte KB before other scripts. Recheck with the repository gzip settings.
+These are alternative entry files. Either exceeds 30 KB alone. Test the actual shipped call page with htmx and all chunks counted. Keep Home and invitations free of media code. The owner approved 220 KB total for the dedicated call page on 2026-12-26. The 30 KB limit still applies elsewhere, with the separate 032 replay allowance. The browser build leaves 57,688 bytes at the repository’s 1,024-byte KB before other scripts. Recheck with the repository gzip settings.
 
 ## Cost and room lifetime
 

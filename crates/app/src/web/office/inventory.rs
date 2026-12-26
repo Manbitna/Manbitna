@@ -400,7 +400,7 @@ async fn add(auth: Auth, State(config): State<Config>, Extension(db): Extension<
         Err(refusal) => {
             let errors = refused(&auth, refusal)?;
             // The refused insert aborted the transaction.
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             respond(&req, &auth, &auth.filters, values, errors, StatusCode::UNPROCESSABLE_ENTITY).await
         }
@@ -591,7 +591,7 @@ async fn update(
         }
         Err(refusal) => {
             let errors = refused(&auth, refusal)?;
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             show(&req, &auth, id, None, Some((values, errors))).await
         }

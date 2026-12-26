@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "voice_lessons/_macros.html" as voice %}
 {% import "components/feedback.html" as fb %}
+{% block browser_telemetry_options %} data-skip-replay{% endblock %}
 {% block web_push_head %}{% endblock %}
 {% block page_head %}
 <link rel="stylesheet" href="/css/voice-lessons.css">

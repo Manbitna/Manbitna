@@ -3,7 +3,7 @@
 Revision 1, 2026-12-26. Plan approved in Plannotator with a note about demo abuse. The follow-up clarifies simulator isolation and proposes three new simulated lessons per copy per ten minutes. The exact threshold was selected during planning. No live demo calls, implementation or rollout.
 
 - Scope agreed. Live voice with RealtimeKit, whole group or subset, direct student and guardian alerts, sound-responsive display. No recording.
-- Owner decision in [Plannotator](http://localhost:50101/#thread=msg_01MAS86DTK36SBEJR3ZNSSWT60), thread `msg_01MAS86DTK36SBEJR3ZNSSWT60`. Allow 220 KB total only on the dedicated call page after explicit entry. Other pages stay at 30 KB. Constitution 1.15.0.
+- Owner decision in [Plannotator](http://localhost:50101/#thread=msg_01MAS86DTK36SBEJR3ZNSSWT60), thread `msg_01MAS86DTK36SBEJR3ZNSSWT60`. Allow 220 KB total only on the dedicated call page after explicit entry. The 30 KB limit still applies elsewhere, with the separate 032 replay allowance. Constitution 1.16.0.
 - Research split between audio_controls and sdk_size. Coordinator drafted and reviewed contracts, lifecycle and rollout. No model switch requested.
 - Checks cover the OpenAPI document, links, requirements and whitespace. No provider room, native release build, migration or application test ran during planning.
 - No open product questions. Milestone 1 must establish provider enforcement, cost bounds and client footprint. Privacy and transfer approval precede real data.

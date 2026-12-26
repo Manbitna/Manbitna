@@ -752,7 +752,8 @@ async fn the_office_marks_filters_and_alone_sees_insurance() {
     assert!(people.body.contains("التأمين") && !people.body.contains("<th scope=\"col\">صيغة المخاطبة"));
     let staff = site.get("/s/sidr/director/office/staff", &director).await;
     assert!(staff.body.contains("التأمين"));
-    assert!(site.get(&format!("{SIDR_DIRECTOR}/{salma}"), &director).await.body.contains(r#"data-testid="insurance""#));
+    assert!(site.get(&format!("{SIDR_DIRECTOR}/{salma}/edit"), &director).await.body.contains(r#"data-testid="insurance""#));
+    assert!(!site.get(&format!("{SIDR_DIRECTOR}/{salma}"), &director).await.body.contains(r#"data-testid="insurance""#));
 
     // A teacher sees nothing of it and cannot mark.
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;

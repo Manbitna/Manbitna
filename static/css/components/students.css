@@ -372,3 +372,160 @@ dialog.sheet:not([open]):target {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* ---- Pupil record header (048 FR-024): from 600 px the page header and the student head as before,
+   below it one header in the school colour, as in the apps ---- */
+.record-hero {
+  display: grid;
+  gap: var(--mb-space-4);
+}
+
+.record-tools,
+.record-groups {
+  display: contents;
+}
+
+.record-tools button.hdr-btn {
+  border: 0;
+  cursor: pointer;
+}
+
+.record-more[popover] {
+  position: static;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+}
+
+@media (min-width: 600px) {
+  .record-hero .record-phone,
+  .record-hero .record-groups {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .record-hero {
+    grid-template-columns: auto 1fr auto;
+    gap: var(--mb-space-2);
+    margin-block-start: calc(-1 * var(--mb-space-6));
+    margin-inline: calc(-1 * var(--mb-gutter));
+    padding: var(--mb-space-3) var(--mb-gutter) 0;
+    color: var(--mb-on-main);
+    isolation: isolate;
+    text-align: center;
+  }
+
+  /* The green covers the five header rows and nothing under them. */
+  .record-hero::before {
+    content: "";
+    grid-area: 1 / 1 / 6 / -1;
+    z-index: -1;
+    margin: calc(-1 * var(--mb-space-3)) calc(-1 * var(--mb-gutter)) calc(-1 * var(--mb-space-4));
+    background: var(--mb-main);
+  }
+
+  /* A boxless header still draws its lattice, over the whole page. */
+  .record-hero > .page-header::before {
+    content: none;
+  }
+
+  .record-hero > .page-header,
+  .record-hero > .student-head,
+  .record-hero .student-header-block {
+    display: contents;
+  }
+
+  .record-hero > .page-header > .hdr-btn {
+    grid-area: 1 / 1;
+  }
+
+  .record-hero .record-tools {
+    display: flex;
+    grid-area: 1 / 3;
+    gap: var(--mb-space-2);
+    justify-content: flex-end;
+  }
+
+  .record-hero :is(.profile-photo-edit, .student-head > .avatar) {
+    grid-area: 2 / 1 / auto / -1;
+    justify-self: center;
+  }
+
+  .record-hero .page-titles {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
+  .record-hero .student-header-meta {
+    grid-area: 4 / 1 / auto / -1;
+    justify-content: center;
+    row-gap: 0;
+    color: inherit;
+  }
+
+  .record-hero .record-groups,
+  .record-hero .student-id {
+    display: inline;
+    order: 3;
+  }
+
+  /* Status and adult chips share the first line; group and school number the next. */
+  .record-hero .student-header-meta::after {
+    content: "";
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .record-hero .page-actions {
+    display: grid;
+    grid-area: 5 / 1 / auto / -1;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    margin: 0;
+  }
+
+  .record-hero .page-actions .header-action {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: var(--mb-space-2);
+    font-size: var(--mb-caption-size);
+    text-align: center;
+  }
+
+  .record-hero .header-action:has(use[href="#i-message-circle"], use[href="#i-user-plus"]) {
+    display: none;
+  }
+
+  .record-more[popover] {
+    display: none;
+  }
+
+  .record-more[popover]:popover-open {
+    position: fixed;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    inline-size: auto;
+    padding: var(--mb-space-4) var(--mb-gutter);
+    background: var(--mb-surface);
+    color: var(--mb-fg);
+    border-block-start: var(--mb-hair) solid var(--mb-line);
+    border-radius: var(--mb-radius-panel) var(--mb-radius-panel) 0 0;
+    box-shadow: var(--mb-shadow-card);
+  }
+
+  .record-more[popover]::backdrop {
+    background: color-mix(in srgb, var(--mb-fg) 40%, transparent);
+  }
+
+  /* The header's tiles replace the overview's links and edit button, as in the apps. */
+  .app-page:has(> .record-hero) [data-testid="student-follow-up"],
+  .app-page:has(> .record-hero) .record-split p:has(> a[href$="/edit"]) {
+    display: none;
+  }
+}

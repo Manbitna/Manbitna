@@ -67482,6 +67482,52 @@
         }
       }
     },
+    "privacy-v3-ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد هذا الإصدار نافذًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version is no longer in effect."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version n’est plus en vigueur."
+          }
+        }
+      }
+    },
+    "privacy-v3-link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإصدار السابق: الإصدار 3"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier version: version 3"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version antérieure : version 3"
+          }
+        }
+      }
+    },
     "privacy-v3-s2-li8" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -67524,6 +67570,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version 3, en vigueur à partir du 25 décembre 2026"
+          }
+        }
+      }
+    },
+    "privacy-v4-changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما تغيّر في هذا الإصدار: قد يرسل الخطأ في الموقع تسجيلًا محجوبًا للصفحة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What changed in this version: an error on the website can now send a masked recording of the page."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui change dans cette version : une erreur sur le site peut désormais envoyer un enregistrement masqué de la page."
+          }
+        }
+      }
+    },
+    "privacy-v4-s2-li8" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقارير الأعطال والأخطاء من التطبيقين والموقع. عند تسجيل دخولك تحمل بريدك الإلكتروني ورقمي حسابك وعضويتك ومدرستك ودورك، لنعرف من تأثّر. وتذكر أيضًا آخر الشاشات والإجراءات، والجهاز أو المتصفح. ولا تحتوي أبدًا على ما كتبته ولا على الأسماء أو أرقام الهواتف. وفي الموقع، إذا كنت مسجّل الدخول وتعطّلت صفحة، يُرسَل أيضًا تسجيل لنحو آخر دقيقة منها. تُخفى النصوص وما كتبته والصور على جهازك قبل الإرسال."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crash and error reports from the apps and the website. When you are signed in, they carry your email address, your account and membership numbers, your school and your role, so we can tell who was affected. They also list the recent screens and actions, and the device or browser. They never hold what you typed, names or phone numbers. On the website, when you are signed in and a page fails, a recording of about the last minute of that page is sent too. Text, typed values and pictures are hidden on your device before it is sent."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les rapports de panne et d’erreur des applications et du site. Quand vous êtes connecté, ils portent votre adresse e-mail, les numéros de votre compte et de votre adhésion, votre école et votre rôle, pour savoir qui a été touché. Ils indiquent aussi les derniers écrans et actions, et l’appareil ou le navigateur. Ils ne contiennent jamais ce que vous avez saisi, ni noms, ni numéros de téléphone. Sur le site, quand vous êtes connecté et qu’une page échoue, un enregistrement d’environ la dernière minute de cette page est aussi envoyé. Les textes, les saisies et les images sont masqués sur votre appareil avant l’envoi."
+          }
+        }
+      }
+    },
+    "privacy-v4-version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإصدار 4، ساري ابتداءً من 26 ديسمبر 2026"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version 4, in effect from 26 December 2026"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version 4, en vigueur à partir du 26 décembre 2026"
           }
         }
       }
