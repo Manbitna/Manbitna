@@ -9,6 +9,7 @@
 {% import "components/date.html" as dates %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% import "components/insurance.html" as insure %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
@@ -23,4 +24,6 @@
   {% call inputs::textarea("reason", tr.t("field-reason"), 500, form.reason, tr.t("students-reason-help"), errors.get("reason")) %}{% endcall %}
   {% call actions::button(tr.t("students-submit-save"), "primary", "submit") %}{% endcall %}
 </form>
+{# 049: its own form, saved at once. #}
+{% if let Some(i) = insurance %}<div class="form-body">{{ insure::toggle(i) }}</div>{% endif %}
 {% endblock %}

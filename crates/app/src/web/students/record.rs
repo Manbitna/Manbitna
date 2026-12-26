@@ -178,7 +178,10 @@ pub struct HeaderView {
     pub adult: bool,
     pub actions: Vec<StatusAction>,
     pub dialogs: Vec<StatusDialog>,
-    pub insurance: Option<crate::web::listing::InsuranceToggle>,
+    /// 048 FR-024: what the phone header keeps at hand: the open groups, edit, and the «المزيد» links.
+    pub groups: String,
+    pub edit_href: String,
+    pub more: Vec<(String, String)>,
 }
 
 /// One membership on the groups tab.
@@ -497,8 +500,24 @@ fn insurance_of(actor: &db::context::Actor, tr: Translator, loaded: &Loaded) -> 
 }
 
 /// The header of a record: the status, its date and what it can become (office only).
-fn header_view(tr: Translator, actor: &db::context::Actor, loaded: &Loaded) -> HeaderView {
+async fn header_view(req: &Request<'_>, tr: Translator, loaded: &Loaded) -> db::Result<HeaderView> {
+    let actor = &req.actor;
     let r = &loaded.record;
+    let groups = if crate::page::may(actor, Action::ViewGroups) {
+        let all = crate::Enrolments::new(req).list_for_student(r.student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
+        all.iter().filter(|g| g.ends_on.is_none_or(|end| end > loaded.today)).map(|g| g.group_label.as_str()).collect::<Vec<_>>().join(" · ")
+    } else {
+        String::new()
+    };
+    let record_href = record_path(actor, r.student_id);
+    let mut more = Vec::new();
+    if crate::web::behaviour::writer(actor) && r.status == StudentStatus::Enrolled {
+        let back = format!("{record_href}?tab=behaviour");
+        more.push((crate::web::behaviour::compose_href(actor, &[r.student_id], None, None, &back), tr.t("behaviour-note-action")));
+    }
+    if loaded.perms.write {
+        more.push((format!("{record_href}/guardians/add"), tr.t("guardians-add-action")));
+    }
     let mut actions = Vec::new();
     let mut dialogs = Vec::new();
     if loaded.perms.write {
@@ -508,15 +527,17 @@ fn header_view(tr: Translator, actor: &db::context::Actor, loaded: &Loaded) -> H
             dialogs.push(dialog);
         }
     }
-    HeaderView {
+    Ok(HeaderView {
+        groups,
+        edit_href: if loaded.perms.write { format!("{record_href}/edit") } else { String::new() },
+        more,
         school_number: arabic::digits::localise_digits(&r.school_number, tr.digits),
         status_label: status_word(tr, r.status, r.sex),
         since: tr.t_args("students-status-since", &Args::new().str("date", day(r.status_since, tr))),
         adult: r.adult_learner,
         actions,
         dialogs,
-        insurance: insurance_of(actor, tr, loaded),
-    }
+    })
 }
 
 /// The Fluent keys of a move: the button, the dialog title, the dialog text and the confirm button.
@@ -631,6 +652,10 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     let edit_href = if loaded.perms.write { format!("{record_href}/edit") } else { String::new() };
     let add_href = if loaded.perms.write { format!("{record_href}/guardians/add") } else { String::new() };
     let mut overview = overview_view(tr, &loaded, edit_href);
+    // 049: the record states it; the edit page changes it.
+    if let Some(i) = insurance_of(actor, tr, &loaded) {
+        overview.details.push(Detail { label: tr.t("insurance-col"), value: i.status, ltr: false });
+    }
     let mut guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region, &RowContext { actor, fmt: &fmt, scheduled: &loaded.scheduled });
     if !loaded.record.status.is_archived() {
         guardians.presence = crate::web::presence::record_band(&req, tr, student_id).await.map_err(|e| auth.internal(e))?;
@@ -686,7 +711,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         };
         return Ok(no_store(response));
     }
-    let header = header_view(tr, actor, &loaded);
+    let header = header_view(&req, tr, &loaded).await.map_err(|e| auth.internal(e))?;
     let r = &loaded.record;
     let tab_link = |key: &str, label: &str| Tab { label: tr.t(label), href: format!("{record_href}?tab={key}"), selected: tab == key, badge: String::new() };
     let mut tabs = vec![tab_link("overview", "students-tab-overview"), tab_link("guardians", "students-tab-guardians")];
@@ -854,7 +879,7 @@ async fn status_save(
                 // The htmx answer: the header and, out of band, the guardians panel.
                 let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
                 let fmt = SchoolFormat::new(&req.actor.school, tr);
-                let header = header_view(tr, &req.actor, &loaded);
+                let header = header_view(&req, tr, &loaded).await.map_err(|e| auth.internal(e))?;
                 let guardians = guardians_view(tr, &loaded, String::new(), &req.actor.school.phone_region, &RowContext { actor: &req.actor, fmt: &fmt, scheduled: &[] });
                 let response = render(StatusCode::OK, &StatusFragment { tr, header, guardians }, &headers)?;
                 req.commit().await.map_err(|e| auth.internal(e))?;
@@ -900,6 +925,7 @@ struct EditPage {
     errors: FormErrors,
     sexes: Vec<Choice>,
     date_cfg: DateCfg,
+    insurance: Option<crate::web::listing::InsuranceToggle>,
 }
 
 fn sex_choices(tr: Translator) -> Vec<Choice> {
@@ -916,7 +942,12 @@ async fn edit_page(
 ) -> Result<EditPage, Problem> {
     let (tr, layout, shell) = chrome(req, auth, &crate::page::translator_for_actor(&req.actor).t("students-edit-title")).await?;
     let record_href = record_path(&req.actor, student_id);
+    let insurance = match crate::students::load(req, student_id).await.map_err(|e| auth.internal(e))? {
+        Ok(loaded) => insurance_of(&req.actor, tr, &loaded),
+        Err(_) => None,
+    };
     Ok(EditPage {
+        insurance,
         layout,
         tr,
         shell,

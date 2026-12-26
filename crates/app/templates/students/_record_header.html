@@ -4,17 +4,22 @@
    guardians panel. Variables: `tr`, `header` (web::students::record::HeaderView). #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
-{% import "components/insurance.html" as insure %}
 <div id="record-header" class="student-header-block">
   <div class="student-header-meta">
+    {% if !header.groups.is_empty() %}<span class="record-groups">{{ header.groups }}</span>{% endif %}
     <bdi class="student-id">{{ header.school_number }}</bdi>
     {{ content::status("neutral", header.status_label) }}
     {% if !header.since.is_empty() %}<span>{{ header.since }}</span>{% endif %}
     {% if header.adult %}<span class="verified-chip" data-verified="false">{{ tr.t("students-adult-chip") }}</span>{% endif %}
   </div>
-  {% if let Some(i) = header.insurance %}{{ insure::toggle(i) }}{% endif %}
-  {% if !header.actions.is_empty() %}
-  <div class="student-header-actions" data-testid="status-actions">
+  <div class="record-tools">
+    {% if !header.edit_href.is_empty() %}<a class="hdr-btn record-phone" href="{{ header.edit_href }}" aria-label="{{ tr.t("students-edit-action") }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-pencil"/></svg></a>{% endif %}
+    {% if !header.actions.is_empty() || !header.more.is_empty() %}<button type="button" class="hdr-btn record-phone" popovertarget="record-more" aria-label="{{ tr.t("nav-more") }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-ellipsis-vertical"/></svg></button>{% endif %}
+  </div>
+  {% if !header.actions.is_empty() || !header.more.is_empty() %}
+  {# From 600 px this is a plain row of buttons; on a phone, the sheet «المزيد» opens. #}
+  <div id="record-more" popover class="student-header-actions record-more"{% if !header.actions.is_empty() %} data-testid="status-actions"{% endif %}>
+    {% for m in header.more %}<a class="btn record-phone" data-variant="secondary" href="{{ m.0 }}">{{ m.1 }}</a>{% endfor %}
     {% for a in header.actions %}{{ fb::dialog_open(a.dialog_id, a.label, a.variant) }}{% endfor %}
   </div>
   {% for d in header.dialogs %}{% include "students/_status_dialog.html" %}{% endfor %}
