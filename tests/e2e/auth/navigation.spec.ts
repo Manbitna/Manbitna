@@ -78,6 +78,18 @@ test('the director: the navigation is there, marks the page, and a click reaches
   await context.close();
 });
 
+test('the menu asks for the counts of the tabs the page draws, and of no others (051 FR-016)', async ({ browser, baseURL, page }) => {
+  await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+  const tabsAskedOn = async (path: string) => {
+    const request = page.waitForRequest((r) => r.url().includes('/menu/counts'));
+    await page.goto(path);
+    return new URL((await request).url()).searchParams.get('tabs') ?? '';
+  };
+  expect(await tabsAskedOn('/s/sidr/director/office/today')).toContain('late-registers');
+  // A page under «اليوم» with no tab row: a count with no place for it is an htmx error.
+  expect(await tabsAskedOn('/s/sidr/director/office/scan')).toBe('');
+});
+
 for (const [name, javaScriptEnabled] of [['with', true], ['without', false]] as const) {
   test(`the director on a phone reaches the office pages from the School page ${name} JavaScript`, async ({ browser, baseURL }, info) => {
     test.skip(!phone(info), 'the bar is the phone navigation');

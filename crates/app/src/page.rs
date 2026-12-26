@@ -434,13 +434,6 @@ impl Shell {
         if let Some(t) = self.tabs.iter().find(|t| t.selected) {
             self.tabs_label = t.label.clone();
         }
-        // The counts answer only for the tabs on screen (051): each badge needs its place.
-        if let Some(nav) = &mut self.nav
-            && !self.tabs.is_empty()
-        {
-            let ids: Vec<&str> = self.tabs.iter().map(|t| t.id).collect();
-            nav.tabs = ids.join(",");
-        }
         self
     }
 }
