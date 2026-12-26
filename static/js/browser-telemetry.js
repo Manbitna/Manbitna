@@ -23,7 +23,7 @@
       for (const body of e.data.bodies) {
         void fetch(e.data.endpoint, {
           method: "POST", mode: "no-cors", credentials: "omit",
-          referrerPolicy: "no-referrer", keepalive: true, body,
+          referrerPolicy: "no-referrer", keepalive: body.length < 20000, body,
         }).catch(() => {});
       }
     });
@@ -104,14 +104,16 @@
     if (seen.has(key)) return;
     seen.add(key);
     const id = crypto.randomUUID().replace(/-/g, "");
+    // FR-045: a field message is the form doing its job, not an error worth a recording.
+    const replay = code === "field_error" ? undefined : window.mbReplay?.(id);
     const event = {
       event_id: id, platform: "javascript", environment: "production",
       release: release ? `manbitna-web@${release}` : undefined,
       timestamp: Date.now() / 1000, level: "error",
       message: code, fingerprint,
-      tags: { kind, code, screen, action, request_id: rid, http_status: status && String(status), membership, school, role, ...context },
+      tags: { kind, code, screen, action, request_id: rid, http_status: status && String(status), membership, school, role, replayId: replay, ...context },
       user: user ? { id: user, email } : undefined,
-      contexts: device(),
+      contexts: { ...device(), replay: replay && { replay_id: replay } },
       breadcrumbs: trail,
       // Sentry reads the browser and operating system from this (FR-044).
       request: { headers: { "User-Agent": navigator.userAgent } },
@@ -242,6 +244,18 @@
     }
   }
   scan(document.documentElement);
+
+  // FR-045: the recorder loads after the page, and only for someone signed in.
+  if (user) {
+    window.mbTelemetry = {
+      endpoint, release, nonce, user: { id: user, email },
+      path: (url) => failure(url).target,
+      send: (body) => { pending.push(body); flush(); },
+    };
+    const load = () => document.body.append(Object.assign(document.createElement("script"), { src: "/js/replay.js", nonce }));
+    if (document.readyState === "complete") load();
+    else window.addEventListener("load", load);
+  }
 
   // Runs before the observer sees the swap.
   document.addEventListener("htmx:afterSwap", (e) => {
