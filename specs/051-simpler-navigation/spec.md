@@ -203,7 +203,7 @@ A person who used the old menu opens the school after the change. A short note o
 - **FR-025**: This feature MUST NOT change who may open, read or change anything. Every page keeps its own check when it opens, whatever the menu shows.
 - **FR-026**: All labels MUST be translated strings, Arabic first and right to left. The menu, tabs and rows MUST work with a keyboard, a screen reader, 200% text and no JavaScript.
 - **FR-027**: A check MUST fail when a page that a role may open has no place in the navigation, or has two (the scanner excepted, FR-007).
-- **FR-028**: Below 600 px the web MUST look like the apps: the green band only on a home, a plain title bar elsewhere with its actions as icons, and «المدرسة» as a list of cards.
+- **FR-028**: Below 600 px the web MUST look like the apps: the green band only on a home, a plain title bar elsewhere whose actions show their names while there are one or two, and become icons from three so they stay on one row, the first in the school tint, and «المدرسة» as a list of cards.
 
 ### Access boundaries
 

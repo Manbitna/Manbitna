@@ -553,8 +553,8 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
     display: none;
   }
 
-  .app-page .page-header:not(.home-band, .fam-band, .reg-band),
-  .app-page .band:not(.home-band, .fam-band, .reg-band) {
+  .app-page .page-header:not(.home-band, .fam-band, .reg-band, .record-hero > *),
+  .app-page .band:not(.home-band, .fam-band, .reg-band, .record-hero > *) {
     /* Whatever the header draws in these two follows: title, facts and buttons stay readable. */
     --mb-on-main: var(--mb-fg);
     --mb-main: var(--mb-surface);
@@ -563,19 +563,46 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
     padding-block: var(--mb-space-3);
   }
 
-  .app-page .page-header:not(.home-band, .fam-band, .reg-band) .t-display {
+  .app-page .page-header:not(.home-band, .fam-band, .reg-band, .record-hero > *) .t-display {
     font-size: var(--mb-title-size);
     line-height: var(--mb-title-line);
   }
 
-  .app-page .page-header:not(.home-band, .fam-band, .reg-band)::before,
-  .app-page .band:not(.home-band, .fam-band, .reg-band)::before {
+  .app-page .page-header:not(.home-band, .fam-band, .reg-band, .record-hero > *)::before,
+  .app-page .band:not(.home-band, .fam-band, .reg-band, .record-hero > *)::before {
     content: none;
   }
 
-  /* A title bar's actions are icons, as in the apps; the name stays on the link for readers. */
-  .app-page .header-action > span,
-  .app-page .page-header:not(.home-band, .fam-band, .reg-band) .btn-label {
+  /* A title bar's actions keep their names (FR-028), drawn on the plain bar: the first in the school
+     tint, the rest outlined. */
+  .app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .header-action {
+    background-color: transparent;
+    color: var(--mb-fg);
+    border-color: var(--mb-line);
+  }
+
+  .app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .header-action:first-child {
+    background-color: var(--mb-main-tint);
+    color: var(--mb-main-text);
+    border-color: transparent;
+  }
+
+  /* Three actions or more would take a second row: they become icons, as in the apps (FR-028). */
+  .app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(3)) .header-action > span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(3)) .header-action {
+    inline-size: var(--mb-target);
+    justify-content: center;
+    padding: 0;
+  }
+
+  .home-greet .header-action > span {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;

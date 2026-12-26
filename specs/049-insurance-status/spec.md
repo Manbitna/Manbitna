@@ -54,7 +54,7 @@ The office narrows the students, teachers, employees or People list to insured (
 
 - **FR-001**: Every student, teacher and employee MUST have an insurance status: insured or not insured, not insured by default.
 - **FR-002**: The status MUST stay until someone changes it. It has no dates, school year, policy number or payment.
-- **FR-003**: Directors and administrators MUST be able to mark a person insured or not insured, from the row menu and from the student or staff record.
+- **FR-003**: Directors and administrators MUST be able to mark a person insured or not insured, from the row menu and from the record: a pupil's edit page (the record itself only states it), or the staff record.
 - **FR-004**: The students, teachers, employees and People lists MUST offer «mark insured» and «mark not insured» on a selection, including «select all». Amends 046 FR-025.
 - **FR-005**: Each change MUST be kept as a new history entry with the actor and time, never overwritten, and appear in the school's audit trail.
 - **FR-006**: The three directories and the People list MUST show the status in its own column (on phones, on the row) and filter by insured or not insured, combined with their existing search and filters.

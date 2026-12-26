@@ -55,6 +55,9 @@ test('V16: withdraw in the dialog, the student leaves the directory, and the nam
   await expect(page.locator('div.student-header-meta')).toContainText('مسجَّلة');
 
   // The dialog: the title agrees with the student's sex, the confirm button waits for a reason, the date is today's.
+  // On a phone the status changes are behind «المزيد» (048 FR-024).
+  const phone = info.project.name === 'phone';
+  if (phone) await page.getByRole('button', { name: 'المزيد' }).first().click();
   await page.getByRole('button', { name: 'تسجيل الانسحاب' }).click();
   const dialog = page.locator('dialog[data-testid="status-dialog"][data-status="withdrawn"][open]');
   await expect(dialog).toBeVisible();
@@ -67,6 +70,7 @@ test('V16: withdraw in the dialog, the student leaves the directory, and the nam
   await expect(page.locator('.banner')).toContainText('تم تغيير الحالة');
   await expect(page.locator('div.student-header-meta')).toContainText('منسحبة');
   // The return is offered, in the feminine, and nothing current is: the group buttons of an archived record are gone.
+  if (phone) await page.getByRole('button', { name: 'المزيد' }).first().click();
   await expect(page.getByRole('button', { name: 'إعادة تسجيل' })).toBeVisible();
   await noHorizontalScroll(page);
 

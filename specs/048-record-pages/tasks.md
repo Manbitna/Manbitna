@@ -21,3 +21,6 @@
 ## Finish
 - [x] T013 Note in 028 FR-038 for band pages; row in `specs/README.md`
 - [x] T014 Run tests, parity check, and look at both pages on web, Android and iPhone
+
+## Phone web pupil header
+- [x] T015 The apps' pupil header on the web below 600 px, with its browser tests (FR-024)
