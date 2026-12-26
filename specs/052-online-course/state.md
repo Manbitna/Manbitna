@@ -1,0 +1,27 @@
+# 052 · Planning state
+
+Revision 1, 2026-12-26. Plan approved in Plannotator with a note about demo abuse. The follow-up clarifies simulator isolation and proposes three new simulated lessons per copy per ten minutes. The exact threshold was selected during planning. No live demo calls, implementation or rollout.
+
+- Scope agreed. Live voice with RealtimeKit, whole group or subset, direct student and guardian alerts, sound-responsive display. No recording.
+- Owner decision in [Plannotator](http://localhost:50101/#thread=msg_01MAS86DTK36SBEJR3ZNSSWT60), thread `msg_01MAS86DTK36SBEJR3ZNSSWT60`. Allow 220 KB total only on the dedicated call page after explicit entry. Other pages stay at 30 KB. Constitution 1.15.0.
+- Research split between audio_controls and sdk_size. Coordinator drafted and reviewed contracts, lifecycle and rollout. No model switch requested.
+- Checks cover the OpenAPI document, links, requirements and whitespace. No provider room, native release build, migration or application test ran during planning.
+- No open product questions. Milestone 1 must establish provider enforcement, cost bounds and client footprint. Privacy and transfer approval precede real data.
+- Next action is /speckit-tasks, followed by /speckit-analyze against the amended constitution before implementation.
+
+
+## Implementation batch 1
+
+Development order is web, Android, then iPhone. The shared domain now covers preparation, the lesson deadline, host grace, terminal closure and the simulator's rolling throttle calculation. Six focused tests pass. The 409 allowance response is specified and the OpenAPI validator passes. The simulator still needs the transactional check and route wiring before the throttle applies to real requests.
+
+The [provider verdict](checklists/provider-validation.md) blocks real media. Offline documentation review and domain tests used zero provider minutes. Web simulator work remains available under the approved plan, followed by Android and iPhone. T001–T003 and T010 remain open.
+
+Owner approved app-side single admission for the pilot. Manbitna locks each pupil seat, confirms revocation before takeover and revokes a generation when the provider reports reuse. Provider-level prevention of copied credential reuse is deferred. Supervision and cost checks still apply to live rollout.
+The Rust admission decisions now cover occupied and pending seats and stale takeover requests. Eight focused tests pass. Database locking, credential issuance and provider cleanup are still part of T021 and T029.
+
+
+## Web simulator batch
+
+The web demo implements school opt-in, teacher setup and selection, child-specific invitations, simulated admission and takeover, hand and turn controls, closure, the demo mailbox and the copy-wide start limit. Policy and session records are scoped to one school. The route and voice preferences are disabled in production builds. Real media remains gated by the provider verdict. The work does not include Android or iPhone screens, their API routes, production notification dispatch or rollout.
+
+The demo starts from the approved group audience flow. Programme name supplies the subject label because current timetable groups have a programme and no standalone lesson subject record. Demo starts are sent to the mailbox immediately after commit and a repeat of the same start can retry without duplicating alerts.

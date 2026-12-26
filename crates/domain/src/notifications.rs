@@ -19,10 +19,11 @@ pub enum Category {
     UrgentPresenceRequests,
     TeacherNotes,
     ExtraSessions,
+    VoiceLessons,
 }
 
 impl Category {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::EssentialNotices,
         Self::CoverAction,
         Self::SchoolNotices,
@@ -35,6 +36,7 @@ impl Category {
         Self::UrgentPresenceRequests,
         Self::TeacherNotes,
         Self::ExtraSessions,
+        Self::VoiceLessons,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -51,6 +53,7 @@ impl Category {
             Self::UrgentPresenceRequests => "urgent_presence_requests",
             Self::TeacherNotes => "teacher_notes",
             Self::ExtraSessions => "extra_sessions",
+            Self::VoiceLessons => "voice_lessons",
         }
     }
 
@@ -82,6 +85,7 @@ impl Category {
             Self::UrgentPresenceRequests => "notification-category-urgent-presence-requests",
             Self::TeacherNotes => "notification-category-teacher-notes",
             Self::ExtraSessions => "notification-category-extra-sessions",
+            Self::VoiceLessons => "notification-category-voice-lessons",
         }
     }
 
@@ -97,6 +101,7 @@ impl Category {
             Self::ExtraSessions => {
                 matches!(role, Role::Director | Role::Administrator | Role::Teacher)
             }
+            Self::VoiceLessons => matches!(role, Role::Guardian | Role::Student),
             _ => true,
         }
     }
@@ -370,6 +375,7 @@ mod tests {
             vec![Director, Administrator, Teacher]
         );
         assert!(!Category::ExtraSessions.reaches(Guardian));
+        assert_eq!(reach(Category::VoiceLessons), vec![Student, Guardian]);
         // Every category has a producer (041), so settings follow the audience.
         for role in Role::ALL {
             for c in [

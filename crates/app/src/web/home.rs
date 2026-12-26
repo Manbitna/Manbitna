@@ -159,6 +159,7 @@ macro_rules! home_page {
             band_actions: Vec<crate::homes::BandAction>,
             /// 047: the person's own supervisions.
             duties: Vec<crate::web::activities::supervisor::Card>,
+            voice_groups: Vec<crate::web::voice_lessons::HomeCard>,
         }
     };
 }
@@ -296,6 +297,7 @@ async fn home(
         Vec::new()
     };
     let duties = crate::web::activities::supervisor::cards(&request, tr, now.timestamp_millis() as u64).await.map_err(|e| auth.internal(e))?;
+    let voice_groups = crate::web::voice_lessons::teacher_links(&request, &auth).await?;
     request.commit().await.map_err(|e| auth.internal(e))?;
 
     let queue: Vec<QueueRow> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
@@ -377,7 +379,7 @@ async fn home(
     };
     let response = render(
         StatusCode::OK,
-        &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href, date, greeting, band_actions, duties },
+        &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href, date, greeting, band_actions, duties, voice_groups },
         &headers,
     )?;
     Ok(no_store(response))

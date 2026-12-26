@@ -85,6 +85,8 @@ pub mod timetable;
 pub mod tuition;
 pub mod ui;
 pub mod ui_forms;
+#[cfg(feature = "demo")]
+pub(crate) mod voice_alerts;
 pub mod web;
 // 039 exceptional session
 pub mod extra_sessions;

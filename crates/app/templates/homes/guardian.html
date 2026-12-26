@@ -20,6 +20,19 @@
   {% if children.len() > 1 %}{{ fam::child_switcher(&children, switch_label) }}{% endif %}
 </header>
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
+{% if !voice_cards.is_empty() %}
+<section class="home-section" aria-label="{{ tr.t("voice-title") }}">
+  <h2 class="t-heading">{{ tr.t("voice-title") }}</h2>
+  <ul class="stack">
+  {% for call in voice_cards %}
+    <li class="card home-card">
+      <a class="link" href="{{ call.href }}">{{ call.title }} · {{ tr.t("voice-open") }}</a>
+      <span class="home-muted">{{ call.teacher }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if !presence.is_empty() %}<section aria-label="{{ tr.t("presence-app-child-title") }}" data-block="presence">{% include "presence/_guardian_cards.html" %}</section>{% endif %}
 {% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}
 {% if !activities.is_empty() %}<section aria-label="{{ tr.t("activities-family-title") }}" data-block="activities">{% include "activities/_family_cards.html" %}</section>{% endif %}

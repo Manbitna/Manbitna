@@ -1350,7 +1350,7 @@ async fn category_list(req: &db::context::Request<'_>, auth: &Auth) -> Result<Va
         .map_err(|e| problem(auth, e))?;
     let categories: Vec<Value> = domain::notifications::Category::ALL
         .into_iter()
-        .filter(|category| category.in_settings(req.actor.role))
+        .filter(|category| crate::web::voice_lessons::notification_available(*category, req.actor.role))
         .map(|category| {
             let value = push.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
             json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value),
@@ -1410,7 +1410,7 @@ async fn set_notification_category(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     // A category the settings do not list for this role cannot be changed either (037 FR-002).
-    if !category.in_settings(req.actor.role) {
+    if !crate::web::voice_lessons::notification_available(category, req.actor.role) {
         return Ok(invalid());
     }
     match input.channel {

@@ -1,0 +1,113 @@
+{% extends "layouts/app.html" %}
+{% import "voice_lessons/_macros.html" as voice %}
+{% import "components/feedback.html" as fb %}
+{% block web_push_head %}{% endblock %}
+{% block page_head %}
+<link rel="stylesheet" href="/css/voice-lessons.css">
+<script src="/js/voice-lesson.js" defer></script>
+{% endblock %}
+{% block page %}
+{{ voice::header(title, back_href, tr.t("action-back"), tr.t("voice-title")) }}
+<div class="stack" id="voice-session" data-voice-refresh="{{ lesson_href }}" data-state="{{ state }}" data-ended="{{ ended }}" data-takeover="{{ takeover }}" data-testid="voice-call">
+  {% if !notice.is_empty() %}{{ fb::banner("warning", notice) }}{% endif %}
+  <div class="card stack voice-detail">
+    <div class="cluster">
+      {% if ended %}
+      <span class="chip">{{ tr.t("voice-ended") }}</span>
+      {% else %}
+      {% if state == "suspended" %}<span class="chip">{{ tr.t("voice-host-away") }}</span>{% else %}<span class="chip" data-kind="present">{{ tr.t("voice-open") }}</span>{% endif %}
+      {% endif %}
+      {% if mode == "demo" %}<span class="chip">{{ tr.t("voice-demo") }}</span>{% endif %}
+    </div>
+    <dl class="voice-facts">
+      <div><dt>{{ tr.t("voice-teacher") }}</dt><dd><bdi>{{ teacher }}</bdi></dd></div>
+      {% if !child_name.is_empty() %}<div><dt>{{ tr.t("voice-child") }}</dt><dd><bdi>{{ child_name }}</bdi></dd></div>{% endif %}
+      {% if !deadline.is_empty() %}<div><dt>{{ tr.t("voice-deadline") }}</dt><dd><bdi>{{ deadline }}</bdi></dd></div>{% endif %}
+    </dl>
+    {% if ended %}
+    <p>{{ tr.t("voice-ended-hint") }}</p>
+    <div class="cluster"><a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a></div>
+    {% else %}
+    {% if mode == "demo" %}<p class="t-small">{{ tr.t("voice-demo-hint") }}</p>{% endif %}
+    {% if !host && !joined %}<p>{{ tr.t("voice-join-hint") }}</p>{% endif %}
+    {% if mode == "demo" && joined %}
+    <div class="voice-meter" data-speaking="{{ active_sound }}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    {% endif %}
+    {% if !host || !joined %}
+    {% if speaking || granted || hand || joined %}<p data-testid="voice-seat-status" data-seat-speaking="{{ speaking }}">{% if speaking %}{{ tr.t("voice-speaking") }}{% else if granted %}{{ tr.t("voice-granted") }}{% else if hand %}{{ tr.t("voice-hand-pending") }}{% else if joined %}{{ tr.t("voice-muted") }}{% endif %}</p>{% endif %}
+    <form method="post" action="{{ action }}" class="cluster">
+      {{ voice::seat(child_id, generation) }}
+      {% if takeover %}
+      <p>{{ tr.t("voice-takeover-hint") }}</p>
+      <button class="btn" data-variant="primary" type="submit" name="command" value="takeover">{{ tr.t("voice-takeover") }}</button>
+      {% else if !joined && (host || state != "suspended") %}
+      <button class="btn" data-variant="primary" type="submit" name="command" value="join">{{ tr.t("voice-join") }}</button>
+      {% else if joined %}
+      {% if speaking %}
+      <button class="btn" data-variant="primary" type="submit" name="command" value="mute">{{ tr.t("voice-stop-speaking") }}</button>
+      {% else if granted %}
+      <button class="btn" data-variant="primary" type="submit" name="command" value="accept">{{ tr.t("voice-accept") }}</button>
+      {% else if hand %}
+      <button class="btn" data-variant="secondary" type="submit" name="command" value="lower">{{ tr.t("voice-lower") }}</button>
+      {% else %}
+      <button class="btn" data-variant="primary" type="submit" name="command" value="raise">{{ tr.t("voice-raise") }}</button>
+      {% endif %}
+      <button class="btn" data-variant="secondary" type="submit" name="command" value="leave">{{ tr.t("voice-leave") }}</button>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  {% if host && joined && !ended %}
+  <section class="card stack" aria-labelledby="voice-roster-heading">
+    <h2 id="voice-roster-heading" class="t-heading">{{ tr.t("voice-pupils") }}</h2>
+    {% if roster.is_empty() %}<p class="t-small">{{ tr.t("voice-no-pupils") }}</p>{% endif %}
+    <ul class="voice-pupil-list">
+      {% for pupil in roster %}
+      <li class="voice-pupil-row">
+        <bdi>{{ pupil.name }}</bdi>
+        {% if pupil.speaking %}<span class="chip" data-kind="present">{{ tr.t("voice-speaking") }}</span>
+        {% else if pupil.offered %}<span class="chip">{{ tr.t("voice-granted") }}</span>
+        {% else if pupil.hand %}<span class="chip">{{ tr.t("voice-hand-pending") }}</span>{% endif %}
+        {% if pupil.speaking || pupil.offered || pupil.hand %}
+        <form method="post" action="{{ action }}">
+          {{ voice::seat(child_id, generation) }}
+          <input type="hidden" name="pupil" value="{{ pupil.id }}">
+          {% if pupil.speaking || pupil.offered %}
+          <button type="submit" class="btn" data-variant="secondary" name="command" value="end_turn">{{ tr.t("voice-end-turn") }}</button>
+          {% else %}
+          <button type="submit" class="btn" data-variant="tinted" name="command" value="offer">{{ tr.t("voice-offer") }}</button>
+          {% endif %}
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  <div class="cluster">
+    <form method="post" action="{{ action }}" class="cluster">
+      {{ voice::seat(child_id, generation) }}
+      <button class="btn" data-variant="secondary" type="submit" name="command" value="host_mute">{% if host_muted %}{{ tr.t("voice-unmute") }}{% else %}{{ tr.t("voice-mute") }}{% endif %}</button>
+      <button class="btn" data-variant="secondary" type="submit" name="command" value="leave">{{ tr.t("voice-leave") }}</button>
+    </form>
+    <a class="btn" data-variant="danger" href="#voice-end-confirm" aria-haspopup="dialog" data-sheet-open>{{ tr.t("voice-end") }}</a>
+  </div>
+  <dialog class="sheet" id="voice-end-confirm" aria-labelledby="voice-end-heading">
+    <div class="sheet-head"><h2 class="sheet-title t-heading" id="voice-end-heading">{{ tr.t("voice-end-question") }}</h2></div>
+    <div class="sheet-body">
+      <form method="post" action="{{ action }}" class="stack">
+        {{ voice::seat(child_id, generation) }}
+        <input type="hidden" name="confirmed" value="1">
+        <p>{{ tr.t("voice-end-hint") }}</p>
+        <div class="sheet-actions">
+          <a class="btn" data-variant="secondary" href="{{ lesson_href }}" data-sheet-close>{{ tr.t("action-cancel") }}</a>
+          <button type="submit" class="btn" data-variant="danger" name="command" value="end">{{ tr.t("voice-end") }}</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+  {% endif %}
+  {% if !ended %}<div class="cluster"><a class="btn" data-variant="quiet" href="{{ lesson_href }}">{{ tr.t("voice-refresh") }}</a></div>{% endif %}
+</div>
+{% endblock %}

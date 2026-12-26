@@ -1182,3 +1182,102 @@ async fn suggestion_push_uses_the_demo_mailbox_and_resolves_only_in_its_copy() {
     let resolved: Value = serde_json::from_str(&link.body).unwrap();
     assert_eq!(resolved, json!({"membershipId": director, "destination": "suggestions"}));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn voice_simulation_uses_the_web_roster_and_copy_mailbox() {
+    use uuid::Uuid;
+
+    let Some(site) = site().await else { return };
+    let address = "198.51.100.52";
+    let (mut director, slug) = site.enter("director", address).await;
+    let policy = format!("/s/{slug}/director/voice-lessons/settings");
+    assert_eq!(site.post(&policy, &mut director, "enabled=1", address).await.status, StatusCode::SEE_OTHER);
+    let teacher_session = site.db.owner.query_one(
+        "SELECT dp.school_id, m.account_id
+         FROM demo_personas dp JOIN memberships m ON (m.school_id, m.id) = (dp.school_id, dp.membership_id)
+         JOIN schools s ON s.id = dp.school_id WHERE s.slug = $1 AND dp.key = 'teacher'",
+        &[&slug],
+    ).await.unwrap();
+    let school: Uuid = teacher_session.get(0);
+    let teacher_account: Uuid = teacher_session.get(1);
+    let fixture = site.db.owner.query_one(
+        "SELECT a.group_id, e.student_id, gm.id, gm.account_id
+         FROM memberships m
+         JOIN staff st ON (st.school_id, st.person_id) = (m.school_id, m.person_id)
+         JOIN teaching_assignments a ON (a.school_id, a.staff_id) = (st.school_id, st.id)
+         JOIN group_enrolments e ON (e.school_id, e.group_id) = (a.school_id, a.group_id)
+         JOIN students s ON (s.school_id,s.id) = (e.school_id,e.student_id)
+         JOIN guardian_links l ON (l.school_id, l.student_id) = (e.school_id, e.student_id)
+         JOIN guardians g ON (g.school_id, g.id) = (l.school_id, l.guardian_id)
+         JOIN memberships gm ON (gm.school_id, gm.person_id) = (g.school_id, g.person_id)
+         WHERE m.school_id = $1 AND m.account_id = $2 AND m.role = 'teacher'
+           AND gm.role = 'guardian' AND gm.status = 'active' AND gm.account_id IS NOT NULL
+           AND s.status = 'enrolled' AND g.identity_verified_at IS NOT NULL AND l.verified_at IS NOT NULL
+           AND a.starts_on <= current_date AND (a.ends_on IS NULL OR current_date < a.ends_on)
+           AND e.starts_on <= current_date AND (e.ends_on IS NULL OR current_date < e.ends_on)
+           AND l.starts_on <= current_date AND (l.ends_on IS NULL OR current_date < l.ends_on)
+           AND gm.starts_on <= current_date AND (gm.ends_on IS NULL OR current_date < gm.ends_on)
+         ORDER BY a.group_id, e.student_id, gm.id LIMIT 1",
+        &[&school, &teacher_account],
+    ).await.unwrap();
+    let group: Uuid = fixture.get(0);
+    let pupil: Uuid = fixture.get(1);
+    let guardian_membership: Uuid = fixture.get(2);
+    let guardian_account: Uuid = fixture.get(3);
+
+    async fn concurrent_session(site: &Site, account: Uuid, visit: Option<String>) -> Browser {
+        let token = app::auth::Token::generate();
+        site.db.owner.execute(
+            "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at, idle_timeout)
+             VALUES (app.uuid_v7(), $1, $2, 'web', now() + interval '1 day', interval '1 day')",
+            &[&account, &token.hash().as_slice()],
+        ).await.unwrap();
+        Browser { session: Some(token.encode()), visit }
+    }
+    let mut teacher = concurrent_session(&site, teacher_account, director.visit.clone()).await;
+    let mut guardian = concurrent_session(&site, guardian_account, director.visit.clone()).await;
+    site.db.owner.execute(
+        "INSERT INTO notification_email_preferences (school_id, membership_id, category, enabled)
+         VALUES ($1,$2,'voice_lessons',true) ON CONFLICT (school_id, membership_id, category)
+         DO UPDATE SET enabled = true",
+        &[&school, &guardian_membership],
+    ).await.unwrap();
+
+    let setup_path = format!("/s/{slug}/teacher/groups/{group}/voice-lesson");
+    let setup = site.get(&setup_path, &teacher, false).await;
+    assert_eq!(setup.status, StatusCode::OK, "{}", setup.body);
+    let hidden = |name| setup.body.split(&format!("name=\"{name}\" value=\"")).nth(1).unwrap().split('"').next().unwrap();
+    let lesson = hidden("client_id");
+    let start = format!("client_id={lesson}&revision={}&audience=selected&pupil={pupil}", hidden("revision"));
+    let response = site.post(&setup_path, &mut teacher, &start, address).await;
+    assert_eq!(response.status, StatusCode::SEE_OTHER, "{}", response.body);
+    assert_eq!(site.post(&setup_path, &mut teacher, &start, address).await.location(), response.location());
+    let host = response.location();
+    let guest = format!("/s/{slug}/guardian/voice-lessons/{lesson}?child={pupil}");
+    let emails = site.db.owner.query(
+        "SELECT id FROM demo_mailbox WHERE school_id = $1 AND kind = 'inbox_email' AND body LIKE $2",
+        &[&school, &format!("%{guest}%")],
+    ).await.unwrap();
+    assert_eq!(emails.len(), 1);
+    let message: Uuid = emails[0].get(0);
+    assert!(site.get(&format!("/demo/mailbox/{message}"), &guardian, false).await.body.contains(&format!("href=\"{guest}\"")));
+    assert_eq!(site.get(&guest.replace(&pupil.to_string(), &group.to_string()), &guardian, false).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(site.post(&guest, &mut guardian, &format!("command=join&child={pupil}"), address).await.status, StatusCode::SEE_OTHER);
+    let mut second_device = concurrent_session(&site, guardian_account, guardian.visit.clone()).await;
+    let attempted = site.post(&guest, &mut second_device, &format!("command=join&child={pupil}"), address).await;
+    assert_eq!(attempted.status, StatusCode::CONFLICT);
+    assert!(attempted.body.contains("value=\"takeover\""));
+    assert_eq!(site.post(&guest, &mut second_device, &format!("command=takeover&child={pupil}&generation=1"), address).await.status, StatusCode::SEE_OTHER);
+    assert_eq!(site.post(&guest, &mut guardian, &format!("command=raise&child={pupil}&generation=1"), address).await.status, StatusCode::CONFLICT);
+    let mut guardian = second_device;
+    let speaking = format!("child={pupil}&generation=2");
+    assert_eq!(site.post(&guest, &mut guardian, &format!("command=raise&{speaking}"), address).await.status, StatusCode::SEE_OTHER);
+    let hand = site.get(&host, &teacher, false).await;
+    assert!(hand.body.contains("value=\"offer\""), "teacher sees raised hand");
+    assert_eq!(site.post(&host, &mut teacher, &format!("command=offer&generation=1&pupil={pupil}"), address).await.status, StatusCode::SEE_OTHER);
+    assert_eq!(site.post(&guest, &mut guardian, &format!("command=accept&{speaking}"), address).await.status, StatusCode::SEE_OTHER);
+    assert!(site.get(&guest, &guardian, false).await.body.contains("data-seat-speaking=\"true\""));
+    assert_eq!(site.post(&host, &mut teacher, "command=end&generation=1&confirmed=1", address).await.status, StatusCode::SEE_OTHER);
+    assert!(site.get(&guest, &guardian, false).await.body.contains("data-ended=\"true\""));
+    assert_eq!(site.post(&guest, &mut guardian, &format!("command=join&child={pupil}"), address).await.status, StatusCode::CONFLICT);
+}

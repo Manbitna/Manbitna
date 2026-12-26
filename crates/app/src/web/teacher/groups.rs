@@ -330,13 +330,22 @@ async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, 
     let calendar = reads::week_calendar(&req, reads::CalendarViewer::Subject(subject), window.from, window.to, None).await.map_err(|e| auth.internal(e))?;
     // A cell opens its register only for the teacher of record; teacher and room names stay plain.
     let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| links.cell(subject, s, window.from, &base));
+    let mut group_actions = vec![HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/new?group={id}")) }];
+    if crate::web::voice_lessons::available()
+        && db::voice_lessons::enabled(&req).await.map_err(|error| auth.internal(error))?
+    {
+        group_actions.insert(0, HeaderAction {
+            icon: "phone".into(),
+            label: tr.t("voice-start"),
+            href: crate::web::voice_lessons::setup_href(actor, id),
+        });
+    }
     let page = OnePage {
         layout,
         tr,
         shell,
         title: g.label.clone(),
-        // 039 FR-006: an extra session for this group, prefilled and locked.
-        no_actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/new?group={id}")) }],
+        no_actions: group_actions,
         back_href: school_path(&actor.school.slug, format_args!("/{}/groups", actor.role.as_str())),
         facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-field-year"), value: g.period_label(), ltr: false }],
         count: tr.t_args("groups-roster-count", &Args::new().num("count", detail.roster.len() as i64).str("date", fmt.date(detail.on))),

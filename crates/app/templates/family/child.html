@@ -20,6 +20,19 @@
   {{ fb::empty(attendance_empty, "", "", "", "clipboard-check") }}
 </section>
 {% endif %}
+{% if !voice_cards.is_empty() %}
+<section class="home-section" aria-label="{{ tr.t("voice-title") }}">
+  <h2 class="t-heading">{{ tr.t("voice-title") }}</h2>
+  <ul class="stack">
+  {% for call in voice_cards %}
+    <li class="card home-card">
+      <a class="link" href="{{ call.href }}">{{ call.title }} · {{ tr.t("voice-open") }}</a>
+      <span class="home-muted">{{ call.teacher }}</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if !history_only %}
 <section class="home-section" data-section="child-schedule" aria-label="{{ schedule_title }}">
   {{ content::section_header(schedule_title, "", schedule_open, schedule_href) }}

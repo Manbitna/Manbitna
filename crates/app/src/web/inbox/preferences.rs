@@ -103,7 +103,7 @@ async fn show(
         demo: cfg!(feature = "demo"),
         registrations,
         categories: Category::ALL.into_iter()
-            .filter(|value| value.in_settings(req.actor.role))
+            .filter(|value| crate::web::voice_lessons::notification_available(*value, req.actor.role))
             .map(|value| CategoryView {
                 code: value.code(),
                 label: tr.t(value.label_key()),
@@ -173,7 +173,7 @@ async fn category(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Resu
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if !category.in_settings(req.actor.role) || (email && enabled && !email_available(&req.actor)) {
+    if !crate::web::voice_lessons::notification_available(category, req.actor.role) || (email && enabled && !email_available(&req.actor)) {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
     if email {

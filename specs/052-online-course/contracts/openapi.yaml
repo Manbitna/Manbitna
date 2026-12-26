@@ -1,0 +1,330 @@
+openapi: 3.0.3
+info:
+  title: Manbitna voice lessons
+  version: 0.1.0
+  description: |
+    School and active role come from the verified membership and session.
+    All responses use Cache-Control no-store. Never log credentials.
+    UUID client_id binds a mutation to its caller, operation and input.
+    Replays return current safe state. Never replay a media credential.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /m/{membershipId}/voice-policy:
+    parameters:
+      - {$ref: '#/components/parameters/Membership'}
+    get:
+      operationId: getVoicePolicy
+      summary: Read director settings
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Policy'}
+        default: {$ref: '#/components/responses/Problem'}
+    put:
+      operationId: setVoicePolicy
+      summary: Change school opt-in as director
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SetPolicy'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Policy'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/groups/{groupId}/voice-audience:
+    parameters:
+      - {$ref: '#/components/parameters/Membership'}
+      - {name: groupId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getVoiceAudience
+      summary: Review the current roster before starting
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Audience'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/voice-lessons:
+    parameters:
+      - {$ref: '#/components/parameters/Membership'}
+    get:
+      operationId: listVoiceLessons
+      summary: List authorised cards for the active role
+      parameters:
+        - {name: pupil_id, in: query, description: Required for guardian reads of one child, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Lessons'}
+        default: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: startVoiceLesson
+      description: Demo copies share a rolling limit on new simulated lessons. Existing lessons and idempotent returns remain accessible.
+      summary: Reserve a lesson and prepare host admission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Start'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Lesson'}
+        '409':
+          description: Start conflicts with current state. Codes include roster_changed, lesson_already_open and voice_allowance_exhausted. An allowance refusal includes no usage figures or retry time.
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [status, code, title]
+                properties:
+                  status: {type: integer, enum: [409]}
+                  code: {type: string}
+                  title: {type: string}
+        '429':
+          description: Demo start limit reached. No lesson or delivery created.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds until another simulated start is allowed
+              schema: {type: integer, minimum: 1, maximum: 600}
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [status, code, title]
+                properties:
+                  status: {type: integer, enum: [429]}
+                  code: {type: string, enum: [demo_voice_start_limit]}
+                  title: {type: string}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/voice-lessons/{lessonId}:
+    parameters:
+      - {$ref: '#/components/parameters/Membership'}
+      - {name: lessonId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getVoiceLesson
+      summary: Read current authorised lesson state
+      parameters:
+        - {name: pupil_id, in: query, description: Required for guardian reads of one child, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Lesson'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/voice-lessons/{lessonId}/roster:
+    parameters:
+      - {$ref: '#/components/parameters/Membership'}
+      - {name: lessonId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getVoiceRoster
+      summary: Read named seats and hand order as host only
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Roster'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/voice-lessons/{lessonId}/admissions:
+    parameters:
+      - {$ref: '#/components/parameters/Membership'}
+      - {name: lessonId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: admitVoiceParticipant
+      summary: Issue a fresh admission after consent and access checks
+      description: |
+        Eligible callers share one current admission per pupil and lesson.
+        A 409 with takeover_required includes the current generation. A takeover
+        with a stale generation or an admission still being prepared or removed
+        returns 409 without a credential. Retry only after rereading the seat.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Admission'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Connection'}
+        default: {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/voice-lessons/{lessonId}/actions:
+    parameters:
+      - {$ref: '#/components/parameters/Membership'}
+      - {name: lessonId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: actOnVoiceLesson
+      summary: Apply a versioned action for the current host or seat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Action'}
+      responses:
+        '200':
+          description: Authorised result
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Lesson'}
+        default: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    Membership: {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Problem:
+      description: |
+        401 sign in, 403 forbidden role, 404 hidden resource, 409 conflict,
+        422 invalid selection, 429 limited, 503 unavailable. RFC 9457.
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [status, code, title]
+            properties:
+              status: {type: integer}
+              code: {type: string, description: Stable reason such as roster_changed, example: takeover_required}
+              title: {type: string}
+              generation: {type: integer, description: Only for an eligible takeover conflict}
+  schemas:
+    Id: {type: string, format: uuid}
+    Policy:
+      type: object
+      required: [enabled, revision, duration_minutes]
+      properties:
+        enabled: {type: boolean}
+        revision: {type: integer}
+        duration_minutes: {type: integer, minimum: 1}
+    SetPolicy:
+      type: object
+      additionalProperties: false
+      required: [client_id, enabled, revision]
+      properties:
+        client_id: {$ref: '#/components/schemas/Id'}
+        enabled: {type: boolean}
+        revision: {type: integer}
+    Pupil:
+      type: object
+      required: [pupil_id, name]
+      properties:
+        pupil_id: {$ref: '#/components/schemas/Id'}
+        name: {type: string}
+    Audience:
+      type: object
+      required: [revision, pupils, duration_minutes, subjects]
+      properties:
+        revision: {type: string}
+        duration_minutes: {type: integer}
+        pupils: {type: array, items: {$ref: '#/components/schemas/Pupil'}}
+        subjects:
+          type: array
+          items:
+            type: object
+            required: [id, label]
+            properties:
+              id: {$ref: '#/components/schemas/Id'}
+              label: {type: string}
+    Start:
+      type: object
+      additionalProperties: false
+      required: [client_id, group_id, subject_id, revision, audience]
+      properties:
+        client_id: {$ref: '#/components/schemas/Id'}
+        group_id: {$ref: '#/components/schemas/Id'}
+        subject_id: {$ref: '#/components/schemas/Id'}
+        revision: {type: string}
+        audience: {type: string, enum: [whole, selected]}
+        pupil_ids:
+          type: array
+          description: Required for selected and forbidden for whole
+          minItems: 1
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/Id'}
+    Lessons:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Lesson'}}
+    Lesson:
+      type: object
+      required: [lesson_id, version, state, group, subject, teacher, duration_minutes]
+      properties:
+        lesson_id: {$ref: '#/components/schemas/Id'}
+        version: {type: integer}
+        state: {type: string, enum: [preparing, live, suspended, closing, closed]}
+        group: {type: string}
+        subject: {type: string}
+        teacher: {type: string}
+        pupil: {$ref: '#/components/schemas/Pupil'}
+        duration_minutes: {type: integer}
+        started_at: {type: string, format: date-time}
+        deadline: {type: string, format: date-time}
+        grace_until: {type: string, format: date-time}
+        my_hand: {type: boolean}
+        my_grant: {type: integer}
+        my_generation: {type: integer}
+    Roster:
+      type: object
+      required: [version, seats]
+      properties:
+        version: {type: integer}
+        seats:
+          type: array
+          items:
+            type: object
+            required: [pupil, state]
+            properties:
+              pupil: {$ref: '#/components/schemas/Pupil'}
+              state: {type: string, enum: [invited, listening, offered, speaking, disconnected, removed]}
+              hand_order: {type: integer}
+              alias: {type: string}
+    Admission:
+      type: object
+      additionalProperties: false
+      required: [client_id, intent]
+      properties:
+        client_id: {$ref: '#/components/schemas/Id'}
+        intent: {type: string, enum: [join, reconnect, takeover, accept_turn]}
+        pupil_id: {$ref: '#/components/schemas/Id'}
+        generation: {type: integer, description: Required for takeover and reconnect}
+        grant: {type: integer, description: Required only for accept_turn}
+    Connection:
+      type: object
+      description: Exactly one credential for realtimekit. Demo uses no credential.
+      required: [mode, generation, microphone]
+      properties:
+        mode: {type: string, enum: [demo, realtimekit]}
+        generation: {type: integer}
+        microphone: {type: string, enum: [blocked, muted, accepted]}
+        token: {type: string, format: password, readOnly: true}
+        expires_at: {type: string, format: date-time}
+    Action:
+      type: object
+      additionalProperties: false
+      required: [client_id, version, action]
+      properties:
+        client_id: {$ref: '#/components/schemas/Id'}
+        version: {type: integer}
+        action: {type: string, enum: [raise, lower, offer, end_turn, remove, leave, end]}
+        pupil_id: {$ref: '#/components/schemas/Id'}
+        generation: {type: integer}
+        confirmed: {type: boolean, description: Must be true for end}

@@ -156,6 +156,7 @@ impl Values {
 #[template(path = "admin/settings.html")]
 #[allow(dead_code)]
 struct SettingsPage {
+    voice_policy_href: String,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -337,6 +338,11 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
     branding.method = "post";
 
     SettingsPage {
+        voice_policy_href: if crate::web::voice_lessons::available() && req.actor.role == domain::Role::Director {
+            crate::web::voice_lessons::policy_href(&req.actor)
+        } else {
+            String::new()
+        },
         layout: layout_for_actor(actor, tr, tr.t("settings-title")),
         tr,
         shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&school_path(&actor.school.slug, format_args!("/{}/admin/settings", actor.role.as_str()))),
