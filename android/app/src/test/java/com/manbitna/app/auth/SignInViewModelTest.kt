@@ -167,9 +167,12 @@ internal open class StubManbitnaApi : ManbitnaApi {
     override suspend fun createGrant(membershipId: String, body: GrantCreate): Grant = error("unused")
     override suspend fun revokeGrant(membershipId: String, grantId: String, reason: String): Grant = error("unused")
     override suspend fun audit(membershipId: String, personId: String?, action: String?, from: String?, to: String?, cursor: String?): AuditPage = AuditPage(emptyList())
-    override suspend fun supportGrants(membershipId: String): List<SupportGrant> = emptyList()
-    override suspend fun createSupportGrant(membershipId: String, body: SupportGrantCreate): SupportGrant = error("unused")
-    override suspend fun revokeSupportGrant(membershipId: String, supportGrantId: String, reason: String): SupportGrant = error("unused")
+    override suspend fun schoolAccesses(membershipId: String): List<com.manbitna.api.SchoolAccessRecord> = emptyList()
+    override suspend fun endSchoolAccess(membershipId: String, accessId: String): Unit = error("unused")
+    override suspend fun operatorAccesses(): List<com.manbitna.api.OperatorAccess> = emptyList()
+    override suspend fun operatorMembers(accessId: String, search: String?): List<com.manbitna.api.OperatorMember> = emptyList()
+    override suspend fun enterAccess(accessId: String, membershipId: String?): com.manbitna.api.OperatorSession = error("unused")
+    override suspend fun endOperatorAccess(accessId: String): Unit = error("unused")
 }
 
 private class FakeAuthApi(

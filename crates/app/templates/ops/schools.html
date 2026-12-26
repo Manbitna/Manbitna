@@ -2,8 +2,6 @@
 {# The schools of the platform (feature 001 T080, FR-021): metadata only, as one data view (046). #}
 {% import "components/data-view.html" as dv %}
 {% import "components/actions.html" as actions %}
-{# A data view needs the full page: below 800px it shows the phone layout. #}
-{% block ops_width %}{% endblock %}
 {% block ops_page %}
 <p class="t-body">{{ intro }}</p>
 <div data-testid="schools">{{ dv::data_view(list) }}</div>

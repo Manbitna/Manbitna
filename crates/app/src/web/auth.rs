@@ -323,5 +323,7 @@ async fn sign_out(parts: Parts, Extension(db): Extension<Db>) -> Result<Response
             .await
             .map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
     }
-    Ok(no_store(see_other_with_cookie("/sign-in", &clear_session_cookie())))
+    // In support, "sign out" leaves the school: the browser's own session stays.
+    let cookie = if crate::auth::in_support(&parts.headers) { crate::auth::clear_support_cookie() } else { clear_session_cookie() };
+    Ok(no_store(see_other_with_cookie("/sign-in", &cookie)))
 }

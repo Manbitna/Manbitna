@@ -61,11 +61,12 @@ pub(crate) fn action_text(tr: Translator, action: &str) -> String {
 }
 
 fn actor_text(tr: Translator, row: &AuditRow) -> String {
+    let name = display_name(row.actor_name_ar.as_deref(), row.actor_name_latin.as_deref());
     match row.actor_kind.as_str() {
+        "operator" if row.acted_as_member => tr.t_args("audit-actor-operator-as", &i18n::Args::new().str("name", name)),
         "operator" => tr.t("audit-actor-operator"),
         "system" => tr.t("audit-actor-system"),
         _ => {
-            let name = display_name(row.actor_name_ar.as_deref(), row.actor_name_latin.as_deref());
             if name.is_empty() { tr.t("audit-actor-unknown") } else { name }
         }
     }

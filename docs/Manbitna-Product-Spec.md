@@ -40,7 +40,7 @@ Each invitation belongs to a school and a verified person. The header shows the 
 | Student · الطالب | Today’s classes, class notices, schedule changes and own published attendance. | Own record. A school can invite older pupils and use guardian access for younger ones. |
 | Guardian · وليّ الأمر | Open the parent app, choose a linked child, see attendance and notices, acknowledge or reply privately. A designated payer can open a statement or receipt. | Each child and each billing relationship is verified separately. A shared address grants no access. |
 | Finance officer · مسؤول المالية | Due instalments, receipts, open pay records and reconciliation. Export a scoped ledger. | Financial records under separate tuition and salary permissions. |
-| Platform operator · مسؤول المنصّة | School setup, support requests and service status. | School records require a school-approved, time-limited support grant. Record the purpose and access. |
+| Platform operator · مسؤول المنصّة | School setup, support requests and service status. | Opens a school to give support and fix faults. The school is told, sees every access and can end it; everything is recorded (053). |
 
 **Two cases to test.** A teacher who is also a parent can open their own child in guardian view and their assigned group in teacher view. A guardian authorised for one sibling cannot discover the other sibling or a different payer’s transactions through a statement, search result or notification.
 

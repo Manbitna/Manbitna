@@ -348,6 +348,7 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
         std::sync::Arc::new(app::jobs::UnavailableEvents)
     });
     let usage = runtime::usage_source(&env);
+    let notices = runtime::notice_sender(&env).ok();
     for job in schedule::due(&schedule::JOBS, scheduled_ms) {
         // Fresh lazy Hyperdrive handle per job so a closed socket in one job cannot poison the rest.
         let db = match runtime::db(&env) {
@@ -365,6 +366,7 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
             timetable: timetable.clone(),
             events: events.clone(),
             usage: usage.clone(),
+            notices: notices.clone(),
         };
         let started = runtime::now_ms();
         match (job.run)(&ctx).await {

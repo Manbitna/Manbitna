@@ -8,6 +8,8 @@
 
 **Status**: Draft
 
+> **Replaced by [053](../053-operator-access/spec.md) (2026-12-26)**: support grants no longer exist. Where this spec says an operator needs a school's support grant, operators now open access themselves; the school is told, sees every access and can end it.
+
 **Input**: Converted from `docs/Manbitna-Product-Spec.md` sections "A product other schools can
 buy" ("From sign-up to exit"), and the "Ready for school two" milestone. Founder ambition: "sell
 this to other private religious schools", since replaced by the charity model (Session

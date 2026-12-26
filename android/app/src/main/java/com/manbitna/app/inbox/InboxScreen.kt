@@ -127,7 +127,7 @@ fun InboxScreen(
     }
     val androidContext = LocalContext.current.applicationContext
     val recovery = remember(token, context.membershipId) {
-        DraftRecovery(androidContext, token, context.membershipId)
+        DraftRecovery(androidContext, token, context.membershipId).also { it.keeps = context.support == null }
     }
     var route by rememberSaveable(initialNotice, initialDestination, stateSaver = InboxRouteSaver) {
         mutableStateOf<InboxRoute>(

@@ -3195,19 +3195,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هذه مسوّدة، لا يراها إلا الإدارة."
+            "value" : "هذه مسوّدة. تراها الإدارة، ولم يُبلَّغ أحد بعد."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is a draft. Only the direction sees it."
+            "value" : "This is a draft. The direction sees it; nobody is told yet."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ceci est un brouillon, visible par la direction seulement."
+            "value" : "Ceci est un brouillon. La direction le voit ; personne n’est encore prévenu."
           }
         }
       }
@@ -5012,19 +5012,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تراها الإدارة والمشرفون من الموظفين فقط. لا تُطبع."
+            "value" : "تراها الإدارة والمشرفون من الموظفين. لا تُطبع."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Read by the direction and staff supervisors only. Never printed."
+            "value" : "Read by the direction and staff supervisors. Never printed."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visible par la direction et les encadrants du personnel seulement. Jamais imprimée."
+            "value" : "Visible par la direction et les encadrants du personnel. Jamais imprimée."
           }
         }
       }
@@ -7486,29 +7486,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sélectionné"
-          }
-        }
-      }
-    },
-    "android-support-time-unclear" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تتغيّر ساعة المدرسة في ذلك اليوم، فهذا الوقت إمّا محذوف أو يتكرّر مرّتين. اختر وقتًا آخر."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The school's clocks change that day, so this time is skipped or happens twice. Choose another time."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les horloges de l'école changent ce jour-là : cette heure est sautée ou se produit deux fois. Choisissez une autre heure."
           }
         }
       }
@@ -11262,6 +11239,29 @@
         }
       }
     },
+    "audit-action-support-ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى دخول المشغّل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operator access ended"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès opérateur terminé"
+          }
+        }
+      }
+    },
     "audit-action-support-grant-created" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11304,6 +11304,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Révocation d'un accès au support"
+          }
+        }
+      }
+    },
+    "audit-action-support-opened" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فُتح دخول المشغّل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operator access opened"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès opérateur ouvert"
+          }
+        }
+      }
+    },
+    "audit-action-support-request" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صفحة فتحها المشغّل أو إجراء قام به"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page opened or action by the operator"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page ouverte ou action de l’opérateur"
           }
         }
       }
@@ -11797,19 +11843,42 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مسؤول المنصّة"
+            "value" : "دعم منبتنا"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Platform operator"
+            "value" : "Manbitna support"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opérateur de la plateforme"
+            "value" : "Support Manbitna"
+          }
+        }
+      }
+    },
+    "audit-actor-operator-as" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دعم منبتنا باسم %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna support as %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Support Manbitna en tant que %1$@"
           }
         }
       }
@@ -26192,6 +26261,29 @@
         }
       }
     },
+    "demo-mailbox-kind-operator-access" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دخول الدعم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Support access"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès du support"
+          }
+        }
+      }
+    },
     "demo-mailbox-kind-sign-in-code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28769,6 +28861,236 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invitation à rejoindre %1$@"
+          }
+        }
+      }
+    },
+    "email-operator-address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غيّر دعم منبتنا عنوان دخول في %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna support changed a sign-in address at %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le support Manbitna a modifié une adresse de connexion à %1$@"
+          }
+        }
+      }
+    },
+    "email-operator-ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى دخول دعم منبتنا إلى %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna support access to %1$@ has ended"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’accès du support Manbitna à %1$@ est terminé"
+          }
+        }
+      }
+    },
+    "email-operator-level" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما يمكنه فعله"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What they can do"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’il peut faire"
+          }
+        }
+      }
+    },
+    "email-operator-opened" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح دعم منبتنا دخولاً إلى %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna support opened an access to %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le support Manbitna a ouvert un accès à %1$@"
+          }
+        }
+      }
+    },
+    "email-operator-permissions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غيّر دعم منبتنا صلاحيات أحد المسؤولين في %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna support changed a manager’s permissions at %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le support Manbitna a modifié les droits d’un responsable à %1$@"
+          }
+        }
+      }
+    },
+    "email-operator-person" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشخص"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Person"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personne"
+          }
+        }
+      }
+    },
+    "email-operator-reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السبب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motif"
+          }
+        }
+      }
+    },
+    "email-operator-see" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض الدخولات وإنهاؤها"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See accesses and end them"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir les accès et y mettre fin"
+          }
+        }
+      }
+    },
+    "email-operator-when" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متى"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand"
+          }
+        }
+      }
+    },
+    "email-operator-who" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المشغّل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operator"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opérateur"
           }
         }
       }
@@ -56609,6 +56931,29 @@
         }
       }
     },
+    "notification-center-operator-access" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دخول دعم منبتنا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna support access"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès du support Manbitna"
+          }
+        }
+      }
+    },
     "notification-center-presence" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -57320,6 +57665,696 @@
         }
       }
     },
+    "ops-access-act-hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فعل ما يستطيع الشخص المختار فعله."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do what the person you choose can do."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faire ce que la personne choisie peut faire."
+          }
+        }
+      }
+    },
+    "ops-access-all-roles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل الأدوار"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All roles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les rôles"
+          }
+        }
+      }
+    },
+    "ops-access-app-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد وصول مفتوح. افتح وصولاً من لوحة التحكم على الويب."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No access is open. Open one from the console on the web."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun accès ouvert. Ouvrez-en un depuis la console sur le web."
+          }
+        }
+      }
+    },
+    "ops-access-as-support" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الدخول بصفة دعم منبتنا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter as Manbitna support"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrer en tant que support Manbitna"
+          }
+        }
+      }
+    },
+    "ops-access-code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرمز المرسل إلى بريدك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code from your email"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code reçu par e-mail"
+          }
+        }
+      }
+    },
+    "ops-access-code-help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اطلب رمزاً جديداً ثم اكتبه هنا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask for a new code, then type it here."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez un nouveau code, puis saisissez-le ici."
+          }
+        }
+      }
+    },
+    "ops-access-code-limit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُرسلت رموز كثيرة. استعمل أحدثها أو أعد المحاولة بعد 15 دقيقة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many codes were sent. Use the newest one, or try again in 15 minutes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de codes ont été envoyés. Utilisez le plus récent ou réessayez dans 15 minutes."
+          }
+        }
+      }
+    },
+    "ops-access-code-sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُرسل الرمز إلى %1$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A code was sent to %1$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un code a été envoyé à %1$@."
+          }
+        }
+      }
+    },
+    "ops-access-code-wrong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That code is not right or has expired. Ask for a new one."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce code est incorrect ou a expiré. Demandez-en un nouveau."
+          }
+        }
+      }
+    },
+    "ops-access-enter-go" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دخول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrer"
+          }
+        }
+      }
+    },
+    "ops-access-entering" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ فتح المدرسة…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opening the school…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverture de l’école…"
+          }
+        }
+      }
+    },
+    "ops-access-intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "افتح دخولاً لتدخل هذه المدرسة بصفة دعم منبتنا أو باسم أحد أعضائها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open an access to go into this school as Manbitna support or as one of its members."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez un accès pour entrer dans cette école en tant que support Manbitna ou en tant que l’un de ses membres."
+          }
+        }
+      }
+    },
+    "ops-access-is-open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دخولك مفتوح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your access is open"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre accès est ouvert"
+          }
+        }
+      }
+    },
+    "ops-access-level" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما يمكنك فعله"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you can do"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous pouvez faire"
+          }
+        }
+      }
+    },
+    "ops-access-member-invited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مدعو ولم ينضم بعد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "invited, not joined"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "invité, pas encore inscrit"
+          }
+        }
+      }
+    },
+    "ops-access-member-no-account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بلا حساب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no account"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sans compte"
+          }
+        }
+      }
+    },
+    "ops-access-members" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أو الدخول باسم أحد الأعضاء"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or be one of the members"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou prendre la place d’un membre"
+          }
+        }
+      }
+    },
+    "ops-access-none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد عضو مطابق."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No member matches."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun membre ne correspond."
+          }
+        }
+      }
+    },
+    "ops-access-open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح الدخول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open access"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir un accès"
+          }
+        }
+      }
+    },
+    "ops-access-past" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دخولات سابقة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Past accesses"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès précédents"
+          }
+        }
+      }
+    },
+    "ops-access-read-hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاطلاع على الصفحات دون أي تغيير."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See pages. Nothing can be changed."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulter les pages. Rien ne peut être modifié."
+          }
+        }
+      }
+    },
+    "ops-access-reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السبب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motif"
+          }
+        }
+      }
+    },
+    "ops-access-reason-invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب سبباً من 3 إلى 500 حرف."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write a reason of 3 to 500 characters."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrivez un motif de 3 à 500 caractères."
+          }
+        }
+      }
+    },
+    "ops-access-role" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الدور"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Role"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rôle"
+          }
+        }
+      }
+    },
+    "ops-access-search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث بالاسم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search by name"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher un nom"
+          }
+        }
+      }
+    },
+    "ops-access-send-code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرسل لي رمزاً"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email me a code"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M’envoyer un code"
+          }
+        }
+      }
+    },
+    "ops-access-summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دخول مفتوح · %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access open · %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès ouvert · %1$@"
+          }
+        }
+      }
+    },
+    "ops-access-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الدخول إلى المدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access to the school"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès à l’école"
+          }
+        }
+      }
+    },
+    "ops-access-warning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُبلَّغ مدير المدرسة والمسؤولون عن إدارتها. كل صفحة تفتحها تُسجَّل باسمك. يبقى الدخول مفتوحاً إلى أن تنهيه أنت أو المدرسة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The school's director and the people who manage the school are told. Every page you open is recorded under your name. The access stays open until you or the school end it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le directeur et les personnes qui gèrent l’école sont informés. Chaque page ouverte est enregistrée à votre nom. L’accès reste ouvert jusqu’à ce que vous ou l’école y mettiez fin."
+          }
+        }
+      }
+    },
+    "ops-account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الحساب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte"
+          }
+        }
+      }
+    },
     "ops-back" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -57339,6 +58374,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retour aux écoles"
+          }
+        }
+      }
+    },
+    "ops-brand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "منبتنا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna"
           }
         }
       }
@@ -57757,6 +58815,167 @@
         }
       }
     },
+    "ops-health-email-failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رسائل بريد فشلت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emails failed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mails en échec"
+          }
+        }
+      }
+    },
+    "ops-health-email-sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رسائل بريد أُرسلت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emails sent"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mails envoyés"
+          }
+        }
+      }
+    },
+    "ops-health-push-failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إشعارات فشلت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pushes failed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications en échec"
+          }
+        }
+      }
+    },
+    "ops-health-push-sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إشعارات أُرسلت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pushes sent"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications envoyées"
+          }
+        }
+      }
+    },
+    "ops-health-queued" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مهام في الانتظار"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Work queued"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tâches en attente"
+          }
+        }
+      }
+    },
+    "ops-health-stuck" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مهام متوقفة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Work stuck"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tâches bloquées"
+          }
+        }
+      }
+    },
+    "ops-health-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صحة المدرسة (آخر 30 يوما)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "School health (last 30 days)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État de l'école (30 derniers jours)"
+          }
+        }
+      }
+    },
     "ops-metric-browser-ms" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -57987,117 +59206,48 @@
         }
       }
     },
-    "ops-people-banner" : {
+    "ops-person" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "وصول دعم بغرض: %1$@. ينتهي في %2$@. يُسجَّل كل طلب في سجلّ تدقيق المدرسة."
+            "value" : "المشغّل"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Support access, purpose: %1$@. Ends on %2$@. Every request is recorded in the school's audit trail."
+            "value" : "Operator"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accès de support, motif : %1$@. Se termine le %2$@. Chaque requête est inscrite dans le journal d'audit de l'école."
+            "value" : "Opérateur"
           }
         }
       }
     },
-    "ops-people-empty" : {
+    "ops-school-about" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا يوجد أشخاص في هذه المدرسة."
+            "value" : "المدرسة"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This school has no people."
+            "value" : "The school"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune personne dans cette école."
-          }
-        }
-      }
-    },
-    "ops-people-roles" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الأدوار"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Roles"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rôles"
-          }
-        }
-      }
-    },
-    "ops-people-search" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ابحث بالاسم"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search by name"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher par nom"
-          }
-        }
-      }
-    },
-    "ops-people-title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أشخاص المدرسة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "People of the school"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personnes de l'école"
+            "value" : "L'école"
           }
         }
       }
@@ -58171,29 +59321,6 @@
         }
       }
     },
-    "ops-school-detail-support" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "وصول الدعم"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Support access"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accès de support"
-          }
-        }
-      }
-    },
     "ops-school-no-grant" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -58213,29 +59340,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous ne pouvez pas consulter les dossiers de cette école. L'école doit vous accorder un accès de support limité dans le temps, pour un motif indiqué."
-          }
-        }
-      }
-    },
-    "ops-school-records" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أشخاص المدرسة (قراءة فقط)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "People of the school (read only)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personnes de l'école (lecture seule)"
           }
         }
       }
@@ -58269,19 +59373,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "بيانات تعريفية عن المدارس فقط. لا تظهر هنا سجلّات المدارس إلا بوصول دعم تمنحه المدرسة."
+            "value" : "بيانات وصفية للمدارس فقط. للاطلاع على سجلات مدرسة افتح دخولاً من صفحتها، وتُبلَّغ المدرسة."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "School metadata only. A school's records appear here only under a support grant that the school gives."
+            "value" : "School metadata only. To see a school's records, open an access on its page; the school is told."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Métadonnées des écoles uniquement. Les dossiers d'une école n'apparaissent ici qu'avec un accès de support accordé par l'école."
+            "value" : "Métadonnées des écoles seulement. Pour voir les dossiers d’une école, ouvrez un accès depuis sa page ; l’école en est informée."
           }
         }
       }
@@ -58811,29 +59915,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suspendue"
-          }
-        }
-      }
-    },
-    "ops-support-active" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "وصول الدعم ساري حتى %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Support access in force until %1$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accès de support en vigueur jusqu'à %1$@"
           }
         }
       }
@@ -67574,6 +68655,52 @@
         }
       }
     },
+    "privacy-v4-ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يعد هذا الإصدار نافذًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version is no longer in effect."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version n’est plus en vigueur."
+          }
+        }
+      }
+    },
+    "privacy-v4-link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإصدار السابق: الإصدار 4"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier version: version 4"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version précédente : version 4"
+          }
+        }
+      }
+    },
     "privacy-v4-s2-li8" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -67616,6 +68743,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version 4, en vigueur à partir du 26 décembre 2026"
+          }
+        }
+      }
+    },
+    "privacy-v5-changes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما تغيّر في هذا الإصدار: أصبح بإمكان دعم منبتنا فتح مدرسة دون أن تطلب المدرسة ذلك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What changed in this version: Manbitna support can now open a school without the school asking."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui change dans cette version : l’assistance Manbitna peut désormais ouvrir une école sans que celle-ci le demande."
+          }
+        }
+      }
+    },
+    "privacy-v5-s4-p1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما يراه كل شخص يتبع دوره وصلاحياته في مدرسته. لا ترى مدرسة بيانات مدرسة أخرى أبدًا. ولا ترى الأسر بيانات اتصال الأسر الأخرى. ويمكن لفريق منبتنا فتح مدرسة لتقديم الدعم وإصلاح الأعطال دون أن تطلب المدرسة ذلك. ويمكنه حينئذ رؤية وفعل كل ما يستطيعه أي عضو في المدرسة، بما في ذلك قراءة الرسائل الخاصة والرسوم والأجور وأرقام الهواتف. يُبلَّغ مدير المدرسة والمسؤولون عن إدارتها في كل مرة، ويرون كل وصول ويمكنهم إنهاؤه فورًا، وتُسجَّل كل صفحة تُفتح وكل إجراء يُنفَّذ. كما يطّلع مؤسس منبتنا على السجلات التقنية المذكورة أعلاه لاكتشاف الأعطال وإصلاحها، دون طلب من المدرسة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What each person sees depends on their role and permissions in their school. One school never sees another school’s data. Families never see other families’ contact details. Manbitna’s staff can open a school to give support and fix faults, without the school asking first. They can then see and do what any member of the school can, including reading private messages, fees, pay and phone numbers. The school’s director and the people who manage the school are told each time, can see every access and can end it at once, and every page opened and action taken is recorded. Manbitna’s founder also reads the technical logs described above to find and fix faults, without a request from the school."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que chacun voit dépend de son rôle et de ses droits dans son école. Une école ne voit jamais les données d’une autre école. Les familles ne voient jamais les coordonnées des autres familles. L’équipe de Manbitna peut ouvrir une école pour l’assister et corriger les pannes, sans que l’école le demande. Elle peut alors voir et faire tout ce que peut un membre de l’école, y compris lire les messages privés, les frais, les salaires et les numéros de téléphone. La direction et les personnes qui gèrent l’école sont prévenues à chaque fois, voient chaque accès et peuvent y mettre fin aussitôt, et chaque page ouverte et chaque action est enregistrée. Le fondateur de Manbitna consulte aussi les journaux techniques décrits ci-dessus pour repérer et corriger les pannes, sans demande de l’école."
+          }
+        }
+      }
+    },
+    "privacy-v5-version" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإصدار 5، ساري المفعول ابتداءً من 27 ديسمبر 2026"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version 5, in effect from 27 December 2026"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version 5, en vigueur à partir du 27 décembre 2026"
           }
         }
       }
@@ -69493,6 +70689,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cet enseignant ne peut pas être affecté à la séance : il est absent, inactif à cette date ou c'est l'enseignant absent lui-même."
+          }
+        }
+      }
+    },
+    "problem-support-grants-removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تعد المدارس تمنح دخولاً للدعم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schools no longer grant support access"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les écoles n’accordent plus d’accès au support"
           }
         }
       }
@@ -85190,19 +86409,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا تكتب تفاصيل صحية أو طبية. تقرؤه الإدارة والمعلّم فقط."
+            "value" : "لا تكتب تفاصيل صحية أو طبية. تقرؤه الإدارة والمعلّم."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Do not write health or medical details. Only the office and the teacher read it."
+            "value" : "Do not write health or medical details. The office and the teacher read it."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "N'écrivez aucun détail médical. Seuls la direction et l'enseignant le lisent."
+            "value" : "N'écrivez aucun détail médical. La direction et l'enseignant le lisent."
           }
         }
       }
@@ -99260,19 +100479,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يظهر اسمك واقتراحك لمديري المدرسة فقط."
+            "value" : "يرى مديرو المدرسة اسمك واقتراحك، ويمكن لدعم منبتنا رؤيتهما عند مساعدة المدرسة."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only the school’s directors see your name and suggestion."
+            "value" : "The school’s directors see your name and suggestion. So can Manbitna support when it helps the school."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seuls les directeurs de l’école voient votre nom et votre suggestion."
+            "value" : "Les directeurs de l’école voient votre nom et votre suggestion. L’assistance Manbitna le peut aussi lorsqu’elle aide l’école."
           }
         }
       }
@@ -99283,19 +100502,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الرد خاص بصاحب الاقتراح ومديري المدرسة."
+            "value" : "يصل الرد إلى صاحب الاقتراح ومديري المدرسة، ويمكن لدعم منبتنا قراءته عند مساعدة المدرسة."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The reply is private to the author and the school directors."
+            "value" : "The reply goes to the author and the school directors. Manbitna support can also read it when it helps the school."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La réponse reste privée entre l'auteur et la direction."
+            "value" : "La réponse va à l’auteur et à la direction. L’assistance Manbitna peut aussi la lire lorsqu’elle aide l’école."
           }
         }
       }
@@ -99829,6 +101048,29 @@
         }
       }
     },
+    "support-access-ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهى الدخول."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The access has ended."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’accès est terminé."
+          }
+        }
+      }
+    },
     "support-audit-link" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -99852,25 +101094,117 @@
         }
       }
     },
-    "support-col-accesses" : {
+    "support-bar-as" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الطلبات"
+            "value" : "أنت تتصرّف باسم %1$@ · %2$@ · منذ %3$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accesses"
+            "value" : "You are acting as %1$@ · %2$@ · since %3$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accès"
+            "value" : "Vous agissez en tant que %1$@ · %2$@ · depuis le %3$@"
+          }
+        }
+      }
+    },
+    "support-bar-end" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إنهاء الدخول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End access"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre fin à l’accès"
+          }
+        }
+      }
+    },
+    "support-bar-label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دخول دعم منبتنا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manbitna support access"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès du support Manbitna"
+          }
+        }
+      }
+    },
+    "support-bar-support" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت داخل بصفة دعم منبتنا · %1$@ · منذ %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are in as Manbitna support · %1$@ · since %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous êtes connecté en tant que support Manbitna · %1$@ · depuis le %2$@"
+          }
+        }
+      }
+    },
+    "support-bar-switch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيير الشخص"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch person"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de personne"
           }
         }
       }
@@ -99898,6 +101232,29 @@
         }
       }
     },
+    "support-col-impersonated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "باسم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acted as"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au nom de"
+          }
+        }
+      }
+    },
     "support-col-until" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -99921,416 +101278,71 @@
         }
       }
     },
-    "support-created" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مُنح الوصول."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Access was granted."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'accès a été accordé."
-          }
-        }
-      }
-    },
-    "support-detail-accesses" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عدد مرات الوصول: %1$lld"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Number of accesses: %1$lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombre d'accès : %1$lld"
-          }
-        }
-      }
-    },
-    "support-detail-last" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "آخر وصول: %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last access: %1$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dernier accès : %1$@"
-          }
-        }
-      }
-    },
-    "support-detail-operator" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المسؤول: %1$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Operator: %1$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opérateur : %1$@"
-          }
-        }
-      }
-    },
-    "support-detail-unused" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لم يُستخدم بعد"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not used yet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas encore utilisé"
-          }
-        }
-      }
-    },
-    "support-detail-window" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "من %1$@ إلى %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From %1$@ to %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du %1$@ au %2$@"
-          }
-        }
-      }
-    },
-    "support-duration-1d" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يوم واحد"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One day"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un jour"
-          }
-        }
-      }
-    },
-    "support-duration-1h" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ساعة واحدة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "One hour"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une heure"
-          }
-        }
-      }
-    },
-    "support-duration-2h" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ساعتان"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Two hours"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deux heures"
-          }
-        }
-      }
-    },
-    "support-duration-3d" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ثلاثة أيام"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Three days"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trois jours"
-          }
-        }
-      }
-    },
-    "support-duration-4h" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أربع ساعات"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Four hours"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quatre heures"
-          }
-        }
-      }
-    },
-    "support-duration-7d" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سبعة أيام"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seven days"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sept jours"
-          }
-        }
-      }
-    },
-    "support-duration-label" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المدة"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duration"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durée"
-          }
-        }
-      }
-    },
     "support-empty" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا توجد منح وصول."
+            "value" : "لم يفتح أحد من منبتنا مدرستكم."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No access grants."
+            "value" : "Nobody from Manbitna has opened your school."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun accès accordé."
+            "value" : "Personne chez Manbitna n’a ouvert votre école."
           }
         }
       }
     },
-    "support-ends-label" : {
+    "support-end" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ينتهي في"
+            "value" : "إنهاء الدخول"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ends"
+            "value" : "End access"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fin"
+            "value" : "Mettre fin à l’accès"
           }
         }
       }
     },
-    "support-error-not-open" : {
+    "support-end-body" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "انتهى هذا الوصول أو أُبطل من قبل."
+            "value" : "ينقطع المشغّل فوراً."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This access has already ended or been revoked."
+            "value" : "The operator is cut off at once."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet accès est déjà terminé ou révoqué."
-          }
-        }
-      }
-    },
-    "support-error-operator" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اختر مسؤول منصّة من القائمة."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose a platform operator from the list."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez un opérateur de la plateforme dans la liste."
-          }
-        }
-      }
-    },
-    "support-error-window" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يجب أن تكون نهاية الوصول بعد بدايته."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The end of the access must be after its start."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La fin de l'accès doit être après son début."
+            "value" : "L’opérateur est coupé aussitôt."
           }
         }
       }
@@ -100341,65 +101353,88 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يمكنك السماح لمسؤول المنصّة بالاطّلاع على سجلّات المدرسة مدة محدودة. يُسجَّل كل وصول ويظهر في سجلّ التدقيق."
+            "value" : "يفتح مشغّلو منبتنا مدرستكم لحل المشاكل. تُبلَّغون في كل مرة، وتظهر هنا كل الدخولات، ويمكنكم إنهاء أيٍّ منها فوراً."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can allow a platform operator to view the school's records for a limited time. Every access is recorded and shown in the audit trail."
+            "value" : "Manbitna operators open your school to fix problems. You are told each time, you see every access here, and you can end one at once."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous pouvez autoriser un opérateur de la plateforme à consulter les dossiers de l'école pendant une durée limitée. Chaque accès est enregistré et apparaît dans le journal d'audit."
+            "value" : "Les opérateurs de Manbitna ouvrent votre école pour résoudre des problèmes. Vous êtes prévenu à chaque fois, chaque accès figure ici et vous pouvez y mettre fin aussitôt."
           }
         }
       }
     },
-    "support-max-hint" : {
+    "support-level-act" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الحد الأقصى سبعة أيام."
+            "value" : "يمكنه التصرّف"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maximum seven days."
+            "value" : "Can act"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Durée maximale : sept jours."
+            "value" : "Peut agir"
           }
         }
       }
     },
-    "support-no-operators" : {
+    "support-level-read" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا يوجد مسؤولو منصّة متاحون للدعم."
+            "value" : "قراءة فقط"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No platform operator is available for support."
+            "value" : "Read only"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun opérateur de la plateforme n'est disponible pour le support."
+            "value" : "Lecture seule"
+          }
+        }
+      }
+    },
+    "support-open-line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ من دعم منبتنا يفتح مدرستكم الآن. السبب: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ from Manbitna support has your school open. Reason: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, du support Manbitna, a votre école ouverte. Motif : %2$@"
           }
         }
       }
@@ -100450,98 +101485,6 @@
         }
       }
     },
-    "support-revoke" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إبطال الوصول"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revoke access"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Révoquer l'accès"
-          }
-        }
-      }
-    },
-    "support-revoke-body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سيُرفض طلب المسؤول التالي فور الإبطال، ويُسجَّل السبب."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The operator's next request is refused as soon as it is revoked, and the reason is recorded."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La prochaine requête de l'opérateur sera refusée dès la révocation, et le motif est inscrit."
-          }
-        }
-      }
-    },
-    "support-revoked" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أُبطل الوصول."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Access was revoked."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'accès a été révoqué."
-          }
-        }
-      }
-    },
-    "support-starts-label" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يبدأ في"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Starts"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Début"
-          }
-        }
-      }
-    },
     "support-status-active" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -100565,7 +101508,7 @@
         }
       }
     },
-    "support-status-expired" : {
+    "support-status-ended" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
@@ -100577,82 +101520,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Expired"
+            "value" : "Ended"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminé"
-          }
-        }
-      }
-    },
-    "support-status-revoked" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مُبطل"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revoked"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Révoqué"
-          }
-        }
-      }
-    },
-    "support-status-scheduled" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مجدول"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scheduled"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Planifié"
-          }
-        }
-      }
-    },
-    "support-submit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "منح الوصول"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grant access"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accorder l'accès"
           }
         }
       }
@@ -109828,29 +110702,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cette personne a déjà ce rôle ou une invitation pour celui-ci."
-          }
-        }
-      }
-    },
-    "validation-support-max-days" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا تتجاوز مدة الوصول سبعة أيام."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Access cannot last longer than seven days."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La durée de l'accès ne peut pas dépasser sept jours."
           }
         }
       }

@@ -16,6 +16,7 @@ WITH recipient_entries AS MATERIALIZED (
           AND ((note_kind.kind = 'incident' AND NOT coalesce(note_state.acknowledged, false))
             OR note_due.follow_up_on <= e.school_day)
         WHEN 'suggestion_submitted' THEN s.decided_version IS NULL
+        WHEN 'operator_access' THEN oa.ended_at IS NULL
         WHEN 'cover_work' THEN a.status = 'reported' OR (a.status = 'confirmed' AND EXISTS (
             SELECT FROM sessions session
             JOIN app.session_teacher_of_record teacher
@@ -58,7 +59,8 @@ WITH recipient_entries AS MATERIALIZED (
     LEFT JOIN teacher_absences a ON e.event_kind = 'cover_work' AND a.school_id = e.school_id AND a.id = e.target_id
     LEFT JOIN cover_decisions d ON e.event_kind = 'cover_work' AND d.school_id = e.school_id AND d.id = e.target_id
     LEFT JOIN extra_sessions x ON e.event_kind = 'extra_session' AND x.school_id = e.school_id AND x.session_id = e.target_id
-    WHERE p.id IS NOT NULL OR n.id IS NOT NULL OR s.id IS NOT NULL OR a.id IS NOT NULL
+    LEFT JOIN operator_accesses oa ON e.event_kind = 'operator_access' AND oa.school_id = e.school_id AND oa.id = e.target_id
+    WHERE oa.id IS NOT NULL OR p.id IS NOT NULL OR n.id IS NOT NULL OR s.id IS NOT NULL OR a.id IS NOT NULL
        OR d.id IS NOT NULL OR x.session_id IS NOT NULL OR ac.id IS NOT NULL
 ), visible AS (
     SELECT id, school_id, recipient_membership_id, event_kind, target_id, cover_session_id,

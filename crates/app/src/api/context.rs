@@ -40,7 +40,7 @@ pub fn routes() -> Router<Config> {
 /// openapi `Context` of a membership.
 fn context_json(actor: &Actor, origin: &crate::school_host::WebOrigin) -> Value {
     let s = &actor.school;
-    json!({
+    let mut body = json!({
         "membership_id": actor.membership_id,
         "role": actor.role.as_str(),
         "person_name": display_name(actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref()),
@@ -72,7 +72,17 @@ fn context_json(actor: &Actor, origin: &crate::school_host::WebOrigin) -> Value 
         },
         "permissions": actor.permissions.iter().map(|p| p.as_str()).collect::<Vec<_>>(),
         "office_web_url": origin.school_home_url(&s.slug, actor.role),
-    })
+    });
+    // 053: an operator is behind this session; the apps wear the support bar from this.
+    if let Some(o) = actor.operator {
+        body["support"] = json!({
+            "access_id": o.access_id,
+            "level": o.level.as_str(),
+            "opened_at": o.since.format("%Y-%m-%dT%H:%M:%S").to_string(),
+            "impersonating": o.impersonating,
+        });
+    }
+    body
 }
 
 /// openapi `Home` of a membership: every section present, empty, with its empty-state key.

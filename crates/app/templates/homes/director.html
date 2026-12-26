@@ -23,6 +23,12 @@
 {% endif %}
 </div>
 
+{% for (line, end) in support_open %}
+<form method="post" action="{{ end }}" class="of-panel support-open" data-testid="home-support-access">
+  <p class="t-body">{{ line }}</p>
+  <button type="submit" class="btn" data-variant="danger">{{ tr.t("support-end") }}</button>
+</form>
+{% endfor %}
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
 {% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}
 {% if let Some(b) = v.attention %}{{ home::attention(b) }}{% endif %}

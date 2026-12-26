@@ -15,7 +15,6 @@ struct AdminTests {
         private var _auditCalls: [(action: String?, from: String?, to: String?, cursor: String?)] = []
         var pages: [String?: Admin.PeoplePage] = [nil: Admin.PeoplePage(items: [], nextCursor: nil)]
         var inviteStatus = "pending"
-        var supportFailure: APIError?
         var auditPages: [String?: Admin.AuditPage] = [nil: Admin.AuditPage(items: [], nextCursor: nil)]
 
         var peopleCalls: [(query: String?, cursor: String?)] { lock.withLock { _peopleCalls } }
@@ -58,14 +57,8 @@ struct AdminTests {
             return auditPages[cursor] ?? Admin.AuditPage(items: [], nextCursor: nil)
         }
 
-        func supportGrants() async throws(APIError) -> [Admin.SupportGrant] { [] }
-
-        func createSupportGrant(operatorEmail: String, purpose: String, startsAt: Date, endsAt: Date) async throws(APIError) {
-            if let supportFailure { throw supportFailure }
-            lock.withLock { _created.append((operatorEmail, startsAt, endsAt)) }
-        }
-
-        func revokeSupportGrant(id: String, reason: String) async throws(APIError) {}
+        func schoolAccesses() async throws(APIError) -> [Admin.SchoolAccess] { [] }
+        func endSchoolAccess(id: String) async throws(APIError) {}
     }
 
     private static let paris = TimeZone(identifier: "Europe/Paris")!
@@ -82,50 +75,6 @@ struct AdminTests {
 
     private func instant(_ iso: String) throws -> Date {
         try #require(try? Date(iso, strategy: .iso8601))
-    }
-
-    // MARK: Support window
-
-    @Test func aTimeOnAnOrdinaryDayNamesOneMoment() throws {
-        let choice = supportClockChoice(day: LocalDate(year: 2026, month: 12, day: 6), clock: AbsenceClock("10:00"), zone: Self.paris)
-        #expect(choice == .at(try instant("2026-12-06T09:00:00Z")))
-    }
-
-    @Test func aTimeTheClocksSkipIsNeverMovedForward() {
-        let choice = supportClockChoice(day: LocalDate(year: 2026, month: 3, day: 29), clock: AbsenceClock("02:30"), zone: Self.paris)
-        #expect(choice == .unclear(.skipped))
-    }
-
-    @Test func aTimeTheClocksRepeatIsNeverGuessed() {
-        let choice = supportClockChoice(day: LocalDate(year: 2026, month: 10, day: 25), clock: AbsenceClock("02:30"), zone: Self.paris)
-        #expect(choice == .unclear(.repeated))
-    }
-
-    @Test func aMissingDayOrTimeIsIncomplete() {
-        #expect(supportClockChoice(day: nil, clock: AbsenceClock("10:00"), zone: Self.paris) == .incomplete)
-        #expect(supportClockChoice(day: LocalDate(year: 2026, month: 12, day: 6), clock: nil, zone: Self.paris) == .incomplete)
-    }
-
-    @Test func theWindowNeedsAnEndAfterItsStartAndNoUnclearTime() throws {
-        let day = LocalDate(year: 2026, month: 12, day: 6)
-        let window = supportWindow(startDay: day, startClock: AbsenceClock("10:00"), endDay: day, endClock: AbsenceClock("12:00"), zone: Self.paris)
-        #expect(window == SupportWindow(startsAt: try instant("2026-12-06T09:00:00Z"), endsAt: try instant("2026-12-06T11:00:00Z")))
-        #expect(supportWindow(startDay: day, startClock: AbsenceClock("12:00"), endDay: day, endClock: AbsenceClock("12:00"), zone: Self.paris) == nil)
-        let skipped = LocalDate(year: 2026, month: 3, day: 29)
-        #expect(supportWindow(startDay: skipped, startClock: AbsenceClock("02:30"), endDay: skipped, endClock: AbsenceClock("05:00"), zone: Self.paris) == nil)
-    }
-
-    @Test func theFormOpensOnTheCurrentQuarterHourForTwoHoursOfSchoolClock() throws {
-        let first = defaultSupportWindow(now: try instant("2026-12-06T14:52:00Z"), zone: Self.paris)
-        #expect(first.startDay == LocalDate(year: 2026, month: 12, day: 6))
-        #expect(first.startClock.text == "15:45")
-        #expect(first.endClock.text == "17:45")
-    }
-
-    @Test func theTwoHoursAreRealTimeAcrossAChangeOfTheClocks() throws {
-        let first = defaultSupportWindow(now: try instant("2026-03-29T00:20:00Z"), zone: Self.paris)
-        #expect(first.startClock.text == "01:15")
-        #expect(first.endClock.text == "04:15")
     }
 
     // MARK: People
@@ -211,22 +160,5 @@ struct AdminTests {
     @Test func anAuditActionLabelIsLookedUpByItsFluentId() {
         #expect(AdminWords.auditActionKey("membership.ended") == "audit-action-membership-ended")
         #expect(AdminWords.auditActionKey("grant_created") == "audit-action-grant-created")
-    }
-
-    // MARK: Support
-
-    @Test func aRefusedSupportGrantKeepsItsRefusalForTheFormAndMakesNoGrant() async throws {
-        let service = Service()
-        service.supportFailure = Self.refused
-        let model = SupportModel(service: service)
-        let day = LocalDate(year: 2026, month: 12, day: 6)
-        let window = try #require(supportWindow(startDay: day, startClock: AbsenceClock("10:00"), endDay: day, endClock: AbsenceClock("12:00"), zone: Self.paris))
-        #expect(await model.create(operatorEmail: "op@example.org", purpose: "Help", window: window) == false)
-        #expect(model.createFailure == Self.refused)
-        #expect(service.created.isEmpty)
-        service.supportFailure = nil
-        #expect(await model.create(operatorEmail: "op@example.org", purpose: "Help", window: window))
-        #expect(model.createFailure == nil && model.notice == .supportCreated)
-        #expect(service.created.first?.endsAt == window.endsAt)
     }
 }

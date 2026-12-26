@@ -18,7 +18,6 @@ const EMPTY: Record<string, string> = {
   'finance/tuition/reconciliation': 'the current month may have no payment yet',
   'students/import': 'a copy starts with no import (FR-013 of 010)',
   'admin/people address-unset': 'every adult of the demo has a form of address (a seed test holds it)',
-  'admin/support': 'an operator asks for access to a real school only',
   // The demo school keeps Sidr's Friday and Saturday weekend.
   ...(SIDR_WEEKEND ? { 'office/today ': 'no lesson on a weekend' } : {}),
 };
