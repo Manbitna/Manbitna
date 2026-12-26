@@ -765,7 +765,7 @@ async fn settle<T>(auth: &Auth, req: Request<'_>, result: calendar::Result<T>) -
             Ok(Ok(()))
         }
         Err(refused) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             Ok(Err(refused))
         }
     }

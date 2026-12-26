@@ -205,7 +205,7 @@ async fn publish_confirmed(auth: Auth, Extension(db): Extension<Db>, queue: Opti
                 sent += 1;
             }
             Err(Refusal::Db(e)) => return Err(auth.internal(e)),
-            Err(_) => drop(req),
+            Err(_) => req.rollback().await.map_err(|e| auth.internal(e))?,
         }
     }
     drop(conn);

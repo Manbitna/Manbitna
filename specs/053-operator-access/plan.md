@@ -101,7 +101,7 @@ Each step is usable on its own and ends green.
 3. Web: open, pick a person, support bar, school's access list and end button.
 4. Remove support grants everywhere.
 5. Android and iPhone.
-6. Privacy policy version 4, corrected product texts, demo data.
+6. Privacy policy version 5, corrected product texts, demo data.
 
 Steps 3 to 6 ship together: the privacy policy must not be later than the feature.
 

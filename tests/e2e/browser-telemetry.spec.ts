@@ -176,3 +176,42 @@ test('a report says who hit it, on what device, and what led there', async ({ pa
   await expect.poll(() => events.length).toBe(3);
   expect(events[2].breadcrumbs).toHaveLength(1);
 });
+
+test('an error on a signed-in page sends one masked recording, and nothing without an error', async ({ page }) => {
+  const bodies: string[] = [];
+  await page.route((url) => url.href === ingest, async (route) => {
+    bodies.push(route.request().postData()!);
+    await route.fulfill({ status: 200 });
+  });
+  await page.route(`${origin}/js/*`, async (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop();
+    await route.fulfill({ path: `${assets}/js/${name}`, contentType: 'text/javascript' });
+  });
+  await page.route(`${origin}/students/${documentId}?q=${marker}`, (route) => route.fulfill({
+    contentType: 'text/html', headers: { 'Content-Security-Policy': csp },
+    body: `<!doctype html><meta charset="utf-8"><title>${marker}</title>
+      <script defer src="/js/browser-telemetry.js" nonce="fixture" data-endpoint="${ingest}" data-screen="/students/{id}"
+        data-user="${responseId}" data-email="someone@example.test"></script>
+      <h1 title="${marker}" data-guardian-name="${marker}">${marker}</h1>
+      <a href="tel:${marker}" aria-label="${marker}">${marker}</a>
+      <img src="/${marker}.png" alt="${marker}"><input value="${marker}">
+      <input type="hidden" value="${marker}"><a id="row-${documentId}" href="/students/${documentId}">x</a>`,
+  }));
+
+  await page.goto(`${origin}/students/${documentId}?q=${marker}`);
+  // The real recorder from Sentry's CDN, checked against its integrity hash.
+  await page.waitForFunction(() => 'mbReplay' in window);
+  await page.waitForTimeout(500);
+  expect(bodies).toEqual([]);
+
+  await page.evaluate(() => setTimeout(() => { throw new Error('boom'); }, 0));
+  await expect.poll(() => bodies.length).toBe(2);
+  const replay = bodies.find((body) => body.includes('"type":"replay_event"'))!;
+  const error = JSON.parse(bodies.find((body) => body !== replay)!.split('\n')[2]);
+  const sent = JSON.parse(replay.split('\n')[2]);
+  expect(error.contexts.replay.replay_id).toBe(sent.replay_id);
+  expect(sent.error_ids).toEqual([error.event_id]);
+  expect(sent.urls).toEqual(['/students/{id}']);
+  for (const secret of [marker, documentId, 'school.example.test']) expect(replay).not.toContain(secret);
+  expect(replay).toContain('"type":2');
+});

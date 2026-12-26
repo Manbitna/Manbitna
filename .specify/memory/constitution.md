@@ -199,7 +199,9 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Work that cannot fit (push and email fan-out, imports, exports) MUST run through queues in
   small, idempotent chunks, or in the browser.
 - Web pages MUST ship at most 30 KB of compressed JavaScript (htmx included) and become usable
-  within 2 seconds on a low-end Android phone over a slow mobile connection.
+  within 2 seconds on a low-end Android phone over a slow mobile connection. One exception (decided
+  by the founder, 2026-12-26, feature 032 FR-045): signed-in production pages also load Sentry's
+  replay recorder after the page has loaded; it is not counted in the 30 KB.
 - The Android and iPhone apps MUST each open to a usable home screen within 2 seconds on a
   low-end phone (for iPhone, the oldest supported model), and each download MUST stay under 15 MB.
 
@@ -265,7 +267,8 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   replacement path.
 - Sentry, on its free Developer plan, is an accepted vendor for crash and error reports from the
   Android and iPhone apps (feature 032). It sits behind a `Telemetry` adapter on each platform and
-  can be replaced without changing a screen.
+  can be replaced without changing a screen. It also receives masked recordings of web pages that
+  hit an error (FR-045).
 
 **Observability**
 
@@ -353,4 +356,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-25
+**Version**: 2.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-26

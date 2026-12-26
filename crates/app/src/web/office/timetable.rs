@@ -622,7 +622,7 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
             Ok(see_other(&format!("{}/timetables/{id}?notice=created", base_of(&auth))))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             let tr = crate::page::translator_for_actor(&req.actor);
             let fmt = SchoolFormat::new(&req.actor.school, tr);
@@ -1236,7 +1236,7 @@ async fn add_slot(auth: Auth, State(config): State<Config>, Path(params): Path<H
             Ok(see_other(&format!("{}/timetables/{id}?day={}&notice=slot-added", base_of(&auth), input.weekday)))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let weekday = input.weekday.parse().ok();
             refuse_slot(&auth, &mut conn, id, failed, form, weekday).await
         }
@@ -1296,7 +1296,7 @@ async fn change_slot(auth: Auth, State(config): State<Config>, Path(params): Pat
             Ok(see_other(&format!("{}/timetables/{timetable}?day={day}&notice=slot-saved", base_of(&auth))))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             if is_fragment(&headers) {
                 // A clash or a stale slot: the grid comes back as the database has it, with the reason in a toast.
                 let req = auth.begin(&mut conn).await?;
@@ -1307,7 +1307,7 @@ async fn change_slot(auth: Auth, State(config): State<Config>, Path(params): Pat
                 if let Some(first) = shown.clashes.first() {
                     message = format!("{message} {first}");
                 }
-                drop(req);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
                 let trigger = error_toast(&message, shown.code.as_str(), auth.request_id);
                 return grid_response(&auth, &mut conn, timetable, Some(trigger)).await;
             }
@@ -1364,7 +1364,7 @@ async fn remove_slot(auth: Auth, Path(params): Path<HashMap<String, String>>, Ex
             Ok(see_other(&format!("{}/timetables/{timetable}?notice=slot-removed", base_of(&auth))))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             let tr = crate::page::translator_for_actor(&req.actor);
             let fmt = SchoolFormat::new(&req.actor.school, tr);
@@ -1392,7 +1392,7 @@ async fn update(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensi
             Ok(see_other(&format!("{}/timetables/{id}?notice=saved", base_of(&auth))))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             let tr = crate::page::translator_for_actor(&req.actor);
             let fmt = SchoolFormat::new(&req.actor.school, tr);
@@ -1415,7 +1415,7 @@ async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
             Ok(see_other(&format!("{}/timetables?notice=discarded", base_of(&auth))))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             let tr = crate::page::translator_for_actor(&req.actor);
             let fmt = SchoolFormat::new(&req.actor.school, tr);
@@ -1560,7 +1560,7 @@ async fn preview(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
             Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let shown = show(failed, tr, &fmt, &auth)?;
             // The editor says why (the draft is not a draft, an overlap, a past first day).
             let req = auth.begin(&mut conn).await?;
@@ -1593,7 +1593,7 @@ async fn publish(auth: Auth, State(config): State<Config>, Path(params): Path<Ha
                     Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
                 }
                 Err(_) => {
-                    drop(req);
+                    req.rollback().await.map_err(|e| auth.internal(e))?;
                     let req = auth.begin(&mut conn).await?;
                     let view = View { problem, ..View::default() };
                     let page = build_editor(&req, &auth, id, &auth.filters, &view).await?;

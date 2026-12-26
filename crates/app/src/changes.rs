@@ -155,12 +155,15 @@ pub async fn preview(req: &Request<'_>, form: &SetForm) -> Outcome<Applied> {
 /// Publishes the chosen drafts as one publication, commits, and sends the further generation windows of a
 /// long holiday to the queue. The request is consumed: a refusal drops it and nothing is kept.
 pub async fn publish(req: Request<'_>, queue: &dyn TimetableJobs, publication_id: Uuid, form: &SetForm) -> Outcome<Applied> {
-    let set = set_of(form)?;
-    let today = db::timetable::today(&req).await?;
-    let marks = RegisterMarks::new(&req.tx);
-    let applied = publish_db::publish(&req, &marks, publication_id, today, &set).await?;
+    let applied = async {
+        let set = set_of(form)?;
+        let today = db::timetable::today(&req).await?;
+        let marks = RegisterMarks::new(&req.tx);
+        Ok(publish_db::publish(&req, &marks, publication_id, today, &set).await?)
+    }
+    .await;
     let school = req.actor.school_id;
-    req.commit().await?;
+    let applied = crate::timetable::settle(req, applied).await?;
     let _ = send_windows(queue, school, applied.publication.id, &applied.windows).await;
     Ok(applied)
 }
@@ -168,11 +171,14 @@ pub async fn publish(req: Request<'_>, queue: &dyn TimetableJobs, publication_id
 /// Withdraws a published holiday or closure (the reason is required), commits, and queues the generation
 /// windows of the dates it gives back.
 pub async fn withdraw_exception(req: Request<'_>, queue: &dyn TimetableJobs, publication_id: Uuid, id: Uuid, reason: &str) -> Outcome<Withdrawn> {
-    let reason = domain::groups::reason(reason).map_err(|key| Failed::Refused(Refused::Invalid(Errors::from([("reason", key)]))))?;
-    let today = db::timetable::today(&req).await?;
-    let done = exceptions_db::withdraw(&req, id, publication_id, today, &reason).await?;
+    let done = async {
+        let reason = domain::groups::reason(reason).map_err(|key| Failed::Refused(Refused::Invalid(Errors::from([("reason", key)]))))?;
+        let today = db::timetable::today(&req).await?;
+        Ok(exceptions_db::withdraw(&req, id, publication_id, today, &reason).await?)
+    }
+    .await;
     let school = req.actor.school_id;
-    req.commit().await?;
+    let done = crate::timetable::settle(req, done).await?;
     let _ = send_windows(queue, school, done.publication.id, &done.windows).await;
     Ok(done)
 }

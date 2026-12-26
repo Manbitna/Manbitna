@@ -164,3 +164,9 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 - [X] T074 Web trail, browser context and script frames, with the browser fixture test (FR-043, FR-044)
 - [X] T075 Name the signed-in person on Android and iPhone reports; scrubbers, tests, iOS privacy manifest (FR-042)
 - [X] T076 Privacy policy version 3 in three languages; store data forms in the runbook (FR-018, 035 FR-006)
+
+## Phase: Screen replay of web errors (FR-045)
+
+- [X] T069 `static/js/replay.js` and the hook in `static/js/browser-telemetry.js`
+- [X] T070 `tests/e2e/browser-telemetry.spec.ts`: a signed-in page with an error sends a replay with no marker, host or identifier; no replay without an error
+- [X] T071 Privacy notice version 4 in `crates/app/src/web/privacy.rs` and `locales/*.ftl`

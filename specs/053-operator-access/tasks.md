@@ -77,7 +77,7 @@ page shows its delivery and job figures with no person's data.
 
 ## Phase 8: Privacy, texts, demo data
 
-- [X] T032 Privacy policy version 4 (FR-019) in `crates/app/src/web/privacy.rs` and `locales/`
+- [X] T032 Privacy policy version 5 (FR-019; 032 took version 4) in `crates/app/src/web/privacy.rs` and `locales/`
 - [X] T033 Correct product texts that promise only certain people see something (`suggestions-privacy` and the rest found by search) in `locales/`
 - [x] T034 Past accesses in `tools/seed/src/demo/`; `demo_template::` passes
 - [X] T035 Note the replaced rules in specs 008 and 026 and in `infra/README.md`

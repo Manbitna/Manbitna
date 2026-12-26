@@ -423,7 +423,7 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
             Ok(see_other(&back_to(&auth, id, "created")))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, failed, Back::List, Typed { key: "create".into(), form, errors: BTreeMap::new() }).await
         }
     }
@@ -911,7 +911,7 @@ async fn update(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensi
             Ok(see_other(&back_to(&auth, id, "saved")))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, failed, Back::Group { id, on: None }, Typed { key: "change".into(), form, errors: BTreeMap::new() }).await
         }
     }
@@ -927,7 +927,7 @@ async fn archive(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
             Ok(see_other(&back_to(&auth, id, "archived")))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, failed, Back::Group { id, on: None }, Typed { key: "archive".into(), form, errors: BTreeMap::new() }).await
         }
     }
@@ -976,7 +976,7 @@ async fn end_assignment(auth: Auth, Path(params): Path<HashMap<String, String>>,
             Ok(see_other(&back_to(&auth, group, "assignment-ended")))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, failed, Back::Group { id: group, on: None }, Typed { key, form, errors: BTreeMap::new() }).await
         }
     }
@@ -1003,7 +1003,7 @@ async fn add(
             Ok(see_other(&format!("{}&on={}", back_to(&auth, id, "added"), enrolment.starts_on)))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, failed, Back::Group { id, on: None }, Typed { key: "add".into(), form, errors: BTreeMap::new() }).await
         }
     }
@@ -1040,7 +1040,7 @@ async fn end_enrolment(auth: Auth, Path(params): Path<HashMap<String, String>>, 
             Ok(see_other(&back_to(&auth, group, "enrolment-ended")))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, failed, Back::Group { id: group, on: None }, Typed { key, form, errors: BTreeMap::new() }).await
         }
     }
@@ -1221,7 +1221,7 @@ async fn transfer(auth: Auth, State(config): State<Config>, Extension(db): Exten
             Ok(see_other(&format!("{}&on={}", back_to(&auth, enrolment.group_id, "transferred"), enrolment.starts_on)))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let (back, key) = (Back::Transfer { student, from }, String::new());
             refuse(&auth, &mut conn, failed, back, Typed { key, form, errors: BTreeMap::new() }).await
         }

@@ -377,8 +377,23 @@ pub async fn preview(req: &Request<'_>, id: Uuid, form: &PublishForm) -> Outcome
     Ok(preview_db::preview(req, id, today, &input).await?)
 }
 
+/// Commits `req` on success. A refusal is rolled back and awaited: the caller opens a new transaction on the
+/// same connection, and Hyperdrive never answers one sent right behind the `ROLLBACK` a drop only queues.
+pub(crate) async fn settle<T>(req: Request<'_>, outcome: Outcome<T>) -> Outcome<T> {
+    match outcome {
+        Ok(value) => {
+            req.commit().await?;
+            Ok(value)
+        }
+        Err(refused) => {
+            req.rollback().await?;
+            Err(refused)
+        }
+    }
+}
+
 /// Publishes a draft, commits, and sends the further generation windows to the queue. The request is consumed:
-/// a refusal drops it and nothing is kept.
+/// a refusal rolls it back and nothing is kept.
 pub async fn publish(
     req: Request<'_>,
     queue: &dyn TimetableJobs,
@@ -386,24 +401,30 @@ pub async fn publish(
     id: Uuid,
     form: &PublishForm,
 ) -> Outcome<Published> {
-    let input = publish_input(form)?;
-    let today = timetable::today(&req).await?;
-    let published = publish_db::publish(&req, id, publication_id, today, &input).await?;
+    let published = async {
+        let input = publish_input(form)?;
+        let today = timetable::today(&req).await?;
+        Ok(publish_db::publish(&req, id, publication_id, today, &input).await?)
+    }
+    .await;
     finish(req, queue, published).await
 }
 
 /// Withdraws a published version that has not started (the reason is required), commits, and queues the
 /// generation windows of the dates it gives back.
 pub async fn withdraw(req: Request<'_>, queue: &dyn TimetableJobs, publication_id: Uuid, id: Uuid, reason: &str) -> Outcome<Published> {
-    let reason = domain::groups::reason(reason).map_err(|key| one("reason", key))?;
-    let today = timetable::today(&req).await?;
-    let published = publish_db::withdraw(&req, id, publication_id, today, &reason).await?;
+    let published = async {
+        let reason = domain::groups::reason(reason).map_err(|key| one("reason", key))?;
+        let today = timetable::today(&req).await?;
+        Ok(publish_db::withdraw(&req, id, publication_id, today, &reason).await?)
+    }
+    .await;
     finish(req, queue, published).await
 }
 
-async fn finish(req: Request<'_>, queue: &dyn TimetableJobs, published: Published) -> Outcome<Published> {
+async fn finish(req: Request<'_>, queue: &dyn TimetableJobs, published: Outcome<Published>) -> Outcome<Published> {
     let school = req.actor.school_id;
-    req.commit().await?;
+    let published = settle(req, published).await?;
     // After the commit: the consumer reads committed rows. A failed send leaves the catch-up to repair the gap.
     let _ = send_windows(queue, school, published.publication.id, &published.windows).await;
     Ok(published)
