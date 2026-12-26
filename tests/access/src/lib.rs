@@ -111,7 +111,10 @@ pub const TIMETABLE_TABLES: [(&str, &str); 13] = [
 
 /// Feature 030's tenant tables that are private inside the school too: the author and the directors.
 /// Fixtures fill both schools; who reads what is the suggestion suite's.
-pub const PRIVATE_TABLES: [(&str, &str); 10] = [
+pub const PRIVATE_TABLES: [(&str, &str); 12] = [
+    // 053: written only by functions; the operator_access suite covers who and which school.
+    ("operator_accesses", "school_id"),
+    ("operator_access_notices", "school_id"),
     ("suggestions", "school_id"),
     ("suggestion_events", "school_id"),
     // 040 behaviour notes: the author and the directors only; the behaviour_notes suite writes rows into
@@ -192,7 +195,9 @@ pub const STUDENT_TABLES: [(&str, &str); 7] = [
 ];
 
 /// Tables that no manbitna_app privilege reaches. Everything else in `public` is a tenant table.
-pub const GLOBAL_TABLES: [&str; 7] = [
+pub const GLOBAL_TABLES: [&str; 8] = [
+    // 053: owner only, read and written by the entry functions before any school context exists.
+    "operator_entry_tickets",
     "accounts",
     "auth_sessions",
     "sign_in_codes",
@@ -207,7 +212,18 @@ pub const GLOBAL_TABLES: [&str; 7] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 98] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 108] = [
+    "school_operator_accesses",
+    "pending_operator_notices",
+    "schools_with_operator_notices",
+    "operator_school_accesses",
+    "open_operator_access",
+    "end_operator_access",
+    "my_operator_accesses",
+    "operator_access_members",
+    "create_entry_ticket",
+    "redeem_entry_ticket",
+    "operator_school_health",
     "behaviour_note_alert_pupil",
     "record_pdf_usage",
     "staff_web_alert_allowed",
@@ -220,7 +236,6 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 98] = [
     "begin_invitation_job",
     "begin_job",
     "begin_operator_console",
-    "begin_operator_request",
     "begin_request",
     "can_manage_school",
     "confirm_non_otp_mail",

@@ -284,6 +284,8 @@ pub(crate) async fn route(
                 | "/account/sign-out"
                 | "/account/sign-out-all"
                 | "/account/mcp-tokens"
+                | "/support/enter"
+                | "/support/leave"
                 | "/mcp"
                 | "/.well-known/apple-app-site-association"
         ) || (read && matches!(path, "/school.webmanifest" | "/school-touch.png" | "/school-icon.svg"))

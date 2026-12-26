@@ -1707,29 +1707,6 @@ pub const TOOLS: &[ToolDef] = &[
         "Archive a campus."
     ),
     read_tool!(
-        "admin_support_grants_list",
-        "/admin/support-grants",
-        [],
-        [],
-        "List time-limited platform operator support grants for the school."
-    ),
-    write_tool!(
-        "admin_support_grant_create",
-        Post,
-        "/admin/support-grants",
-        [],
-        true,
-        "Approve a time-limited (max 7 days) platform operator support grant with a recorded purpose."
-    ),
-    write_tool!(
-        "admin_support_grant_revoke",
-        Post,
-        "/admin/support-grants/{supportGrantId}/revoke",
-        ["supportGrantId"],
-        true,
-        "Revoke an active operator support grant immediately."
-    ),
-    read_tool!(
         "admin_audit_list",
         "/admin/audit",
         [],

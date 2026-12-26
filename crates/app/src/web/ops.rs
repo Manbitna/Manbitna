@@ -1,19 +1,15 @@
 //! The platform operator console (feature 001 T080, T084 usage page; US7; FR-021, FR-022; web-routes.md
 //! "Platform operator console"; research R12).
 //!
-//! - `GET /ops/`: the schools, from metadata only (status, support access in force). No school record.
-//! - `GET /ops/schools/{id}`: one school's metadata. Its records open only under an active support
-//!   grant.
-//! - `GET /ops/schools/{id}/people`: under an active support grant, the school's people (names and
-//!   roles, read only, no contact data). Without a grant the answer is 403 and nothing is read. Each
-//!   request under a grant writes one `support.access` audit event in that school
-//!   (`app.begin_operator_request`); the grant ends by itself at its end time.
+//! - `GET /ops/`: the schools, from metadata only (status). No school record.
+//! - `GET /ops/schools/{id}`: one school's metadata, delivery counts and accesses. Its records open
+//!   only through an access (feature 053, `crate::web::ops_access`).
 //! - `GET /ops/usage`: the free-tier figures against their daily limits, alerting at 70%.
 //! - `POST /ops/sign-out`: ends this session.
 //!
 //! An operator signs in like everyone, with an email code (`/sign-in`); a signed-in person with no
-//! school who is an operator lands here from `/choose`. The console and the school access are two
-//! separate database entries (`db::operator`): the console's transaction has no school context at all.
+//! school who is an operator lands here from `/choose`. The console's transaction has no school
+//! context at all (`db::operator`).
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -27,16 +23,15 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{Days, NaiveDate};
 use db::operator::{
-    FirstInvitation, NewFirstInvitation, NewSchool, OperatorSchool, SchoolAccess, begin_console, begin_school_access, schools,
+    FirstInvitation, NewFirstInvitation, NewSchool, OperatorSchool, begin_console, schools,
 };
-use db::persons::{PeopleQuery, list_people_with_facets};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use crate::Config;
 use crate::account::{Session, layout_for_account};
 use crate::auth::{Token, clear_session_cookie};
-use crate::data_view::{Action as RowAction, DataView, DvColumn, Filter, ListDef, ListState, Row, RowActions};
+use crate::data_view::{DataView, DvColumn, ListDef, ListState, Row};
 use crate::pdf::{self, PdfError};
 use crate::render::SchoolFormat;
 use crate::web::{directory_print, listing};
@@ -47,7 +42,9 @@ use crate::layout::Layout;
 use crate::ops::{WINDOW_DAYS, gauges, metric_key};
 use crate::page::display_name;
 use crate::services::Services;
-use crate::ui::{Cell, Column, Detail, HeaderAction, Tab, TableRow};
+use crate::web::ops_access::AccessPanel;
+use crate::nav::NavGroup;
+use crate::ui::{Cell, Column, Detail, HeaderAction, NavItem, TableRow};
 use crate::web::{no_store, render, see_other_with_cookie};
 
 impl IntoResponse for Box<Problem> {
@@ -66,8 +63,6 @@ pub fn routes() -> Router<Config> {
         .route("/ops/schools/new", get(new_school).post(create_school))
         .route("/ops/schools/{school_id}", get(school_page))
         .route("/ops/schools/{school_id}/invite", post(resend_first))
-        .route("/ops/schools/{school_id}/people", get(people_page))
-        .route("/ops/schools/{school_id}/people/print", post(print_people))
         .route("/ops/sign-out", post(sign_out))
 }
 
@@ -84,35 +79,68 @@ pub async fn is_operator(db: &Db, token_hash: &[u8]) -> bool {
     }
 }
 
-/// What every console page shares: the base layout and the words of the shell.
-struct Shell {
-    layout: Layout,
-    tr: Translator,
-    title: String,
-    no_actions: Vec<HeaderAction>,
-    nav_label: String,
-    tabs: Vec<Tab>,
-    signout_label: String,
-    endorsement: String,
+/// What the console shell shows around every page: the rail, the phone bar and the account dialog.
+pub struct ConsoleNav {
+    pub brand: String,
+    pub person: String,
+    pub label: String,
+    pub account_label: String,
+    pub close_label: String,
+    pub signout_label: String,
+    pub endorsement: String,
+    pub side: Vec<NavGroup>,
+    pub bar: Vec<NavItem>,
+    /// The actions of the page header.
+    pub actions: Vec<HeaderAction>,
 }
 
-fn shell(session: &Session, current: &str, title: String) -> Shell {
+/// What every console page shares: the base layout and the words of the shell.
+pub(crate) struct Shell {
+    pub layout: Layout,
+    pub tr: Translator,
+    pub title: String,
+    pub back_href: String,
+    pub back_label: String,
+    pub nav: ConsoleNav,
+}
+
+pub(crate) fn shell(session: &Session, current: &str, title: String) -> Shell {
     let tr = session.translator;
-    let tab = |id: &str, key: &str, href: &str| Tab {
+    let item = |id: &str, key: &str, icon: &str, href: &str| NavItem {
         label: tr.t(key),
         href: href.to_string(),
-        selected: id == current,
+        icon: icon.to_string(),
         badge: String::new(),
+        badge_label: String::new(),
+        current: id == current,
+        badge_src: String::new(),
+        slot: String::new(),
     };
+    let items = vec![
+        item("schools", "ops-nav-schools", "school", "/ops/"),
+        item("usage", "ops-nav-usage", "chart-bar", "/ops/usage"),
+    ];
+    // Phones hide the rail, so the account and its sign-out sit on the bar.
+    let mut bar = items.clone();
+    bar.push(item("account", "ops-account", "user", "#ops-account"));
     Shell {
         layout: layout_for_account("system", tr, title.clone()),
         tr,
         title,
-        no_actions: Vec::new(),
-        nav_label: tr.t("ops-nav-label"),
-        tabs: vec![tab("schools", "ops-nav-schools", "/ops/"), tab("usage", "ops-nav-usage", "/ops/usage")],
-        signout_label: tr.t("action-sign-out"),
-        endorsement: tr.t("provider-endorsement"),
+        back_href: String::new(),
+        back_label: tr.t("ops-back"),
+        nav: ConsoleNav {
+            brand: tr.t("ops-brand"),
+            person: tr.t("ops-person"),
+            label: tr.t("ops-nav-label"),
+            account_label: tr.t("ops-account"),
+            close_label: tr.t("action-close"),
+            signout_label: tr.t("action-sign-out"),
+            endorsement: tr.t("provider-endorsement"),
+            side: vec![NavGroup { label: String::new(), items, foot: false }],
+            bar,
+            actions: Vec::new(),
+        },
     }
 }
 
@@ -125,11 +153,9 @@ macro_rules! ops_page {
             layout: Layout,
             tr: Translator,
             title: String,
-            no_actions: Vec<HeaderAction>,
-            nav_label: String,
-            tabs: Vec<Tab>,
-            signout_label: String,
-            endorsement: String,
+            back_href: String,
+            back_label: String,
+            nav: ConsoleNav,
             $($field: $ty),*
         }
     };
@@ -137,14 +163,14 @@ macro_rules! ops_page {
 
 ops_page!(SchoolsPage, "ops/schools.html", { intro: String, list: DataView });
 ops_page!(SchoolPage, "ops/school.html", {
-    back_label: String, details: Vec<Detail>, records_href: Option<String>, records_label: String, no_grant: String,
+    access: AccessPanel, school_id: Uuid,
+    details_title: String, details: Vec<Detail>, health_title: String, health: Vec<Detail>, 
     invitation: Option<FirstInvitation>, invitation_details: Vec<Detail>, resend_action: String,
     corrected_email: String, email_error: String, problem: Option<String>,
 });
 ops_page!(ProvisionPage, "ops/provision.html", {
     values: ProvisionValues, errors: SetupErrors, timezones: Vec<crate::ui_forms::Choice>,
 });
-ops_page!(PeoplePage, "ops/people.html", { back_href: String, back_label: String, banner: String, list: DataView });
 ops_page!(UsagePage, "ops/usage.html", { intro: String, alerts: Vec<String>, list: DataView, demo: Option<DemoUsage> });
 
 /// The anonymous counts of a demo deployment (feature 010 FR-016): live copies, and copies created,
@@ -159,7 +185,6 @@ pub struct DemoUsage {
 }
 
 const SCHOOLS: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name"], aliases: &[] };
-const PEOPLE: ListDef<'static> = ListDef { views: &[], filters: &["school"], sorts: &["default", "name"], aliases: &[] };
 const USAGE: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default"], aliases: &[] };
 
 fn found(text: &str, q: &str) -> bool {
@@ -179,8 +204,7 @@ macro_rules! build {
     ($name:ident, $shell:expr, { $($field:ident : $value:expr),* $(,)? }) => {{
         let s = $shell;
         $name {
-            layout: s.layout, tr: s.tr, title: s.title, no_actions: s.no_actions, nav_label: s.nav_label,
-            tabs: s.tabs, signout_label: s.signout_label, endorsement: s.endorsement,
+            layout: s.layout, tr: s.tr, title: s.title, back_href: s.back_href, back_label: s.back_label, nav: s.nav,
             $($field: $value),*
         }
     }};
@@ -280,7 +304,9 @@ fn provision_page(
     status: StatusCode,
 ) -> Result<Response, Box<Problem>> {
     let tr = session.translator;
-    let page = build!(ProvisionPage, shell(session, "schools", tr.t("ops-setup-title")), {
+    let mut chrome = shell(session, "schools", tr.t("ops-setup-title"));
+    chrome.back_href = "/ops/".into();
+    let page = build!(ProvisionPage, chrome, {
         values: values, errors: errors,
         timezones: domain::settings::SUPPORTED_TIMEZONES.iter().map(|z| crate::ui_forms::Choice::new(*z, *z)).collect(),
     });
@@ -451,6 +477,7 @@ async fn resend_first(
                     corrected_email,
                     session.translator.t("validation-email-invalid"),
                     None,
+                    AccessPanel::default(),
                     StatusCode::UNPROCESSABLE_ENTITY,
                 )
                 .await;
@@ -499,6 +526,7 @@ async fn resend_first(
                 corrected_email,
                 session.translator.t("validation-email-taken"),
                 None,
+                AccessPanel::default(),
                 StatusCode::UNPROCESSABLE_ENTITY,
             )
             .await;
@@ -513,7 +541,7 @@ async fn resend_first(
     Ok(crate::web::see_other(&format!("/ops/schools/{id}{}", if failed { "?mail=failed" } else { "" })))
 }
 
-fn utc(at: chrono::DateTime<chrono::Utc>, tr: Translator) -> String {
+pub(crate) fn utc(at: chrono::DateTime<chrono::Utc>, tr: Translator) -> String {
     localise_digits(&at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits)
 }
 
@@ -524,7 +552,7 @@ fn school_name(s: &OperatorSchool) -> String {
 /// Why the database turned a request away: a session that is no longer live is 401 (the web goes to
 /// the sign-in page); a live one that is not an operator's, or has no grant for the school, is 403 with
 /// the Arabic refusal page.
-async fn refused(session: &Session, client: &db::tokio_postgres::Client) -> Problem {
+pub(crate) async fn refused(session: &Session, client: &db::tokio_postgres::Client) -> Problem {
     match db::account::my_account(client, &session.token.hash()).await {
         Ok(None) => session.problem(ProblemCode::Unauthenticated),
         _ => session.problem(ProblemCode::Forbidden),
@@ -550,24 +578,18 @@ async fn school_list(session: &Session, db: &Db, state: &ListState, ids: Option<
         listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, "/ops/"),
         DvColumn { optional: true, ..listing::column(tr, "slug", "ops-school-detail-slug", 16) },
         DvColumn { trail: true, ..listing::column(tr, "status", "ops-school-detail-status", 18) },
-        DvColumn { optional: true, ..listing::column(tr, "support", "ops-school-detail-support", 34) },
     ];
     list.rows = found_schools
         .iter()
         .filter(|s| listing::chosen(ids, s.school_id) && (found(&school_name(s), &state.q) || found(&s.slug, &state.q)))
         .map(|s| {
-            let support = s.support_grant_ends_at.map_or(String::new(), |ends| tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))));
             let status = status_text(tr, &s.status);
             let href = format!("/ops/schools/{}", s.school_id);
             Row {
                 id: s.school_id.to_string(),
                 name: school_name(s),
-                second: [s.slug.clone(), support.clone()].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · "),
-                cells: vec![Cell::plain(school_name(s)), Cell::ltr_text(s.slug.clone()), Cell::plain(status), Cell::plain(support)],
-                actions: RowActions {
-                    button: None,
-                    items: s.support_grant_ends_at.map(|_| RowAction::link("users", tr.t("ops-school-records"), format!("{href}/people"))).into_iter().collect(),
-                },
+                second: s.slug.clone(),
+                cells: vec![Cell::plain(school_name(s)), Cell::ltr_text(s.slug.clone()), Cell::plain(status)],
                 href,
                 testid: "school-row".into(),
                 ..Row::default()
@@ -587,7 +609,7 @@ async fn schools_page(session: Session, headers: HeaderMap, Query(query): Query<
         return Ok(listing::fragment(list, &headers)?);
     }
     let mut chrome = shell(&session, "schools", tr.t("ops-schools-title"));
-    chrome.no_actions.push(HeaderAction {
+    chrome.nav.actions.push(HeaderAction {
         icon: "plus".into(),
         label: tr.t("ops-setup-title"),
         href: "/ops/schools/new".into(),
@@ -636,9 +658,21 @@ async fn school_page(
 ) -> Result<Response, Box<Problem>> {
     let id = school_id(&session, &params)?;
     let problem = query.get("mail").filter(|v| *v == "failed").map(|_| session.translator.t("ops-first-send-failed"));
-    render_school(&session, &db, id, String::new(), String::new(), problem, StatusCode::OK).await
+    render_school(&session, &db, id, String::new(), String::new(), problem, AccessPanel::default(), StatusCode::OK).await
 }
 
+/// The school page with its access form open: after "send me a code" or a refusal.
+pub(crate) async fn school_with_access(
+    session: &Session,
+    db: &Db,
+    id: Uuid,
+    panel: AccessPanel,
+    status: StatusCode,
+) -> Result<Response, Box<Problem>> {
+    render_school(session, db, id, String::new(), String::new(), None, panel, status).await
+}
+
+#[allow(clippy::too_many_arguments)]
 async fn render_school(
     session: &Session,
     db: &Db,
@@ -646,6 +680,7 @@ async fn render_school(
     corrected_email: String,
     email_error: String,
     problem: Option<String>,
+    access: AccessPanel,
     status: StatusCode,
 ) -> Result<Response, Box<Problem>> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
@@ -655,17 +690,16 @@ async fn render_school(
         return Err(refused(session, &conn).await.into());
     };
     let found = schools(&console.tx, Some(id)).await.map_err(|e| session.internal(e))?;
+    let health = db::operator::school_health(&console.tx, id).await.map_err(|e| session.internal(e))?;
+    let accesses = db::operator_access::school_accesses(&console.tx, id).await.map_err(|e| session.internal(e))?;
     console.commit().await.map_err(|e| session.internal(e))?;
+    let access = crate::web::ops_access::panel(session, &conn, accesses, id, access).await?;
     let school = found.first().ok_or_else(|| session.problem(ProblemCode::NotFound))?;
     let invitation =
         db::operator::first_invitation(&*conn, &session.token.hash(), id).await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
     let detail = |label: &str, value: String, ltr: bool| Detail { label: tr.t(label), value, ltr };
-    let support = match school.support_grant_ends_at {
-        Some(ends) => tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))),
-        None => tr.t("ops-support-none"),
-    };
     let invitation_details = invitation
         .as_ref()
         .map(|i| {
@@ -685,131 +719,31 @@ async fn render_school(
             ]
         })
         .unwrap_or_default();
-    let page = build!(SchoolPage, shell(session, "schools", school_name(school)), {
-        back_label: tr.t("ops-back"),
+    let mut chrome = shell(session, "schools", school_name(school));
+    chrome.back_href = "/ops/".into();
+    let count = |label: &str, value: i64| detail(label, localise_digits(&value.to_string(), tr.digits), true);
+    let page = build!(SchoolPage, chrome, {
+        health_title: tr.t("ops-health-title"),
+        health: vec![
+            count("ops-health-email-sent", health.email_sent),
+            count("ops-health-email-failed", health.email_failed),
+            count("ops-health-push-sent", health.push_sent),
+            count("ops-health-push-failed", health.push_failed),
+            count("ops-health-queued", health.queued),
+            count("ops-health-stuck", health.stuck),
+        ],
+        details_title: tr.t("ops-school-about"),
         details: vec![
             detail("ops-school-detail-slug", school.slug.clone(), true),
             detail("ops-school-detail-status", status_text(tr, &school.status), false),
             detail("ops-school-detail-created", localise_digits(&school.created_at.format("%Y-%m-%d").to_string(), tr.digits), true),
-            detail("ops-school-detail-support", support, false),
         ],
-        records_href: school.support_grant_ends_at.map(|_| format!("/ops/schools/{}/people", school.school_id)),
-        records_label: tr.t("ops-school-records"),
-        no_grant: tr.t("ops-school-no-grant"),
+        access: access,
+        school_id: id,
         invitation: invitation, invitation_details: invitation_details, resend_action: format!("/ops/schools/{id}/invite"),
         corrected_email: corrected_email, email_error: email_error, problem: problem,
     });
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
-}
-
-/// The people of one school under a support grant: the list, the grant's words, and the access the
-/// read opened (audited once per request). Refused, and not audited, without a grant in force.
-async fn people_list<'c>(
-    session: &Session,
-    conn: &'c mut db::tokio_postgres::Client,
-    id: Uuid,
-    state: &ListState,
-    ids: Option<&[Uuid]>,
-) -> Result<(SchoolAccess<'c>, DataView), Box<Problem>> {
-    let tr = session.translator;
-    // The schools this operator may read today, for the filter.
-    let Some(console) = begin_console(conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))? else {
-        return Err(refused(session, conn).await.into());
-    };
-    let readable = schools(&console.tx, None).await.map_err(|e| session.internal(e))?;
-    console.commit().await.map_err(|e| session.internal(e))?;
-    // One call: one `support.access` audit event for this request.
-    let Some(access) = begin_school_access(conn, &session.token.hash(), id, session.request_id).await.map_err(|e| session.internal(e))? else {
-        return Err(Box::new(session.problem(ProblemCode::Forbidden)));
-    };
-    let page = PeopleQuery { limit: directory_print::MAX_ROWS as i64 + 1, ..PeopleQuery::default() };
-    let (people, _) = list_people_with_facets(&access.tx, &page).await.map_err(|e| session.internal(e))?;
-    let base = format!("/ops/schools/{id}/people");
-    let mut list = listing::empty_list(tr, "ops-people", tr.t("ops-people-title"), base.clone(), state, tr.t("ops-people-empty"));
-    list.search = Some((tr.t("ops-people-search"), state.q.clone()));
-    list.filters = vec![Filter {
-        name: "school".into(),
-        label: tr.t("ops-nav-schools"),
-        choices: readable.iter().filter(|s| s.support_grant_ends_at.is_some()).map(|s| (s.school_id.to_string(), school_name(s))).collect(),
-        value: id.to_string(),
-        remove_href: base.clone(),
-        ..Filter::default()
-    }];
-    list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &base),
-        DvColumn { trail: true, ..listing::column(tr, "roles", "ops-people-roles", 34) },
-    ];
-    list.rows = people
-        .iter()
-        .filter(|p| listing::chosen(ids, p.person_id))
-        .filter_map(|p| {
-            let name = display_name(p.name_ar.as_deref(), p.name_latin.as_deref());
-            let roles = p.memberships.iter().map(|m| tr.t(m.role.message_key())).collect::<Vec<_>>().join("، ");
-            found(&name, &state.q).then(|| Row {
-                id: p.person_id.to_string(),
-                name: name.clone(),
-                second: roles.clone(),
-                cells: vec![Cell::plain(name), Cell::plain(roles)],
-                testid: "person-row".into(),
-                ..Row::default()
-            })
-        })
-        .collect();
-    sort_rows(&mut list.rows, state);
-    Ok((access, list))
-}
-
-async fn people_page(
-    session: Session,
-    headers: HeaderMap,
-    Path(params): Path<HashMap<String, String>>,
-    Query(query): Query<HashMap<String, String>>,
-    Extension(db): Extension<Db>,
-) -> Result<Response, Box<Problem>> {
-    let id = school_id(&session, &params)?;
-    // The school filter picks another school's own page: one school is ever read at a time.
-    if let Some(other) = query.get("school").and_then(|v| Uuid::parse_str(v).ok()).filter(|other| *other != id) {
-        return Ok(crate::web::see_other(&format!("/ops/schools/{other}/people")));
-    }
-    let state = ListState::parse(PEOPLE, query.iter().filter(|(k, _)| *k != "school").map(|(k, v)| (k.as_str(), v.as_str())));
-    let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let (access, list) = people_list(&session, &mut conn, id, &state, None).await?;
-    let (purpose, ends_at) = (access.purpose.clone(), access.ends_at);
-    access.commit().await.map_err(|e| session.internal(e))?;
-
-    let tr = session.translator;
-    let list = listing::paged(list, &state, &SchoolFormat::console(tr));
-    if listing::wants_list(&headers) {
-        return Ok(listing::fragment(list, &headers)?);
-    }
-    let page = build!(PeoplePage, shell(&session, "schools", tr.t("ops-people-title")), {
-        back_href: format!("/ops/schools/{id}"),
-        back_label: tr.t("ops-back"),
-        banner: tr.t_args("ops-people-banner", &Args::new().str("purpose", purpose).str("time", utc(ends_at, tr))),
-        list: list,
-    });
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
-}
-
-async fn print_people(
-    session: Session,
-    Path(params): Path<HashMap<String, String>>,
-    Extension(db): Extension<Db>,
-    Extension(services): Extension<Services>,
-    body: Bytes,
-) -> Result<Response, Box<Problem>> {
-    let id = school_id(&session, &params)?;
-    let form = Form::parse(&body);
-    let state = ListState::parse(PEOPLE, form.pairs().filter(|(k, _)| *k != "cursor" && *k != "school"));
-    let ids = listing::selection(&form);
-    let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let (access, list) = people_list(&session, &mut conn, id, &state, ids.as_deref()).await?;
-    let table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_people", "ops-people-title", Vec::new(), ids.is_some());
-    let done = services.pdf.render(&document(&session, table)?).await.map_err(|e| pdf_problem(&session, e))?;
-    // Support access is a read-only transaction: the school's trail holds this print as its `support.access`.
-    // shortcut: no `directory.printed` entry and no browser-time count; both need a new SQL function.
-    access.commit().await.map_err(|e| session.internal(e))?;
-    Ok(pdf::file(done.bytes, "ops_people"))
 }
 
 /// The latest figure of each metric as a list, with the alerts above it and the demo's counts.

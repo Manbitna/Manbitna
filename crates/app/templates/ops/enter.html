@@ -1,0 +1,13 @@
+{% extends "layouts/base.html" %}
+{# Carries the single-use ticket to the school's address (feature 053). A POST, so the ticket is in
+   no address, history or log; the button is there if scripts are off. #}
+{% block body %}
+<main class="ops-access-enter" id="main">
+  <p class="t-body">{{ message }}</p>
+  <form method="post" action="{{ action }}" id="support-enter">
+    <input type="hidden" name="ticket" value="{{ ticket }}">
+    <button type="submit" class="btn" data-variant="primary"><span class="btn-label">{{ go }}</span></button>
+  </form>
+</main>
+<script nonce="{{ layout.nonce }}">document.getElementById("support-enter").submit();</script>
+{% endblock %}

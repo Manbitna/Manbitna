@@ -22,8 +22,11 @@ final class OfflineWork {
         var stillUnsent = false
     }
 
-    let store: RegisterStore
-    let engine: SyncEngine
+    /// 053: a support session gets its own, in memory, so nothing of the school stays on the phone.
+    var store: RegisterStore { support?.store ?? device.store }
+    var engine: SyncEngine { support?.engine ?? device.engine }
+    private let device: (store: RegisterStore, engine: SyncEngine)
+    @ObservationIgnored private var support: (store: RegisterStore, engine: SyncEngine)?
 
     /// Bumped when marks left this phone or came back from the school: open register screens read their state again.
     private(set) var stateRevision = 0
@@ -39,11 +42,22 @@ final class OfflineWork {
 
     init(app: AppModel, store: RegisterStore = RegisterStore(), engine: SyncEngine? = nil) {
         self.app = app
-        self.store = store
-        self.engine = engine ?? SyncEngine(
+        device = (store, engine ?? Self.engine(for: store, app: app))
+    }
+
+    private static func engine(for store: RegisterStore, app: AppModel) -> SyncEngine {
+        SyncEngine(
             store: store, api: LiveRegisterAPI(credentials: app.credentials),
             session: { [weak app] in await OfflineWork.verifiedSession(of: app) }
         )
+    }
+
+    /// Entering a support session starts an empty memory store; leaving it drops it.
+    func supportChanged(_ active: Bool) {
+        support = nil
+        guard active, let app else { return }
+        let store = RegisterStore(io: .memory())
+        support = (store, Self.engine(for: store, app: app))
     }
 
     /// Registers the background task, starts path monitoring and connects the account lifecycle hooks.

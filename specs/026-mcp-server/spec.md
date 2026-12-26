@@ -6,6 +6,8 @@
 
 **Status**: Draft
 
+> **Replaced by [053](../053-operator-access/spec.md) (2026-12-26)**: the assistant no longer approves or revokes operator support grants (FR-014); those tools are removed.
+
 **Input**: User description: "create an MCP server for Manbitna, the goal is for the MCP server to have as much parity as possible with the real web app, let's concentrate on the director role first"
 
 ## User Scenarios & Testing *(mandatory)*

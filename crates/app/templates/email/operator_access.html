@@ -1,0 +1,12 @@
+{% extends "email/base.html" %}
+{# 053 FR-003: an operator opened or ended an access to the school. #}
+{% block content %}
+<h1 style="margin:0 0 24px;font:600 22px/1.8 'Noto Kufi Arabic',Tahoma,Arial,sans-serif;">{{ line }}</h1>
+<table width="100%" cellpadding="0" cellspacing="0" dir="{{ frame.dir }}" style="margin:0 0 24px;border-collapse:collapse;">
+{% for (label, value) in details %}<tr>
+<th scope="row" align="{{ frame.align }}" valign="top" width="35%" style="padding:8px 0;border-top:1px solid {{ frame.line }};color:{{ frame.fg2 }};font-weight:400;">{{ label }}</th>
+<td align="{{ frame.align }}" valign="top" style="padding:8px 0;border-top:1px solid {{ frame.line }};"><bdi>{{ value }}</bdi></td>
+</tr>
+{% endfor %}</table>
+<p style="margin:0;"><a href="{{ url }}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:{{ frame.main }};color:{{ frame.on_main }};font-weight:600;line-height:1.6;text-decoration:none;">{{ open }}</a></p>
+{% endblock %}

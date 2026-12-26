@@ -57,7 +57,8 @@ test('sign-in resumes a scoped email link and opening stays separate from acknow
   const director = await sessionCookies(browser, baseURL!, DIRECTOR);
   const recipient = await inviteAndAccept(browser, baseURL!, director, randomUUID(), ['teacher'], use);
   await recipient.page.goto('/s/sidr/teacher/inbox/preferences');
-  await recipient.page.locator('button[name="enabled"][value="true"]').click();
+  // 050: email is chosen per category; a plain announcement is «school_notices».
+  await recipient.page.locator('form:has(input[value="school_notices"]):has(input[value="email"]) button').click();
   await recipient.context.close();
 
   const context = await browser.newContext({ ...use, baseURL });

@@ -15,13 +15,15 @@ use uuid::Uuid;
 
 /// Tables with a `school_id` that the template legitimately leaves empty. Keep this short: a feature
 /// that ships school data adds its demo data instead of adding itself here (AGENTS.md).
-const ALLOWED_EMPTY: [(&str, &str); 4] = [
+const ALLOWED_EMPTY: [(&str, &str); 6] = [
     // A copy is never imported into, and the template is not a school anyone works in: a batch is
     // what a visitor starts in a copy (the sample rosters only, FR-013).
     ("import_batches", "the work of a visitor in a copy, never part of the template"),
     ("import_rows", "the rows of an import batch"),
     // Operators open a support window on a real school; a demo school has none to ask for.
     ("support_grants", "a platform operator's access to a real school"),
+    ("operator_entry_tickets", "a 60 second ticket into a real school"),
+    ("operator_access_notices", "waiting to be sent, about an access to a real school"),
     // The mailbox fills when a copy invites someone (FR-012); the template sends nothing.
     ("demo_mailbox", "filled by what a copy would send"),
 ];

@@ -55,11 +55,14 @@ pub mod presence;
 pub mod session_cancel;
 // 040 behaviour notes
 pub mod behaviour;
+// 053 operator access
+pub mod operator;
 
 /// The API routes of every feature.
 pub fn routes() -> Router<Config> {
     Router::new()
         .merge(auth::routes())
+        .merge(operator::routes())
         .merge(activities::routes())
         .merge(context::routes())
         .merge(lists::routes())

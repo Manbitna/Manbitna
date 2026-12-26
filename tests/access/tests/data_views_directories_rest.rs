@@ -303,24 +303,15 @@ async fn operator(site: &AttendanceSite, method: Method, path: &str, form: &str)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_operator_lists_hold_metadata_and_one_granted_school_only() {
-    use db::support::{NewSupportGrant, create};
-
+async fn the_operator_lists_hold_metadata_only() {
     let Some(site) = AttendanceSite::start().await else { return };
-    let person = |school: Uuid| {
-        let site = &site;
-        async move {
-            let row = site
-                .db
-                .owner
-                .query_one("SELECT s.person_id, coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id WHERE s.school_id = $1 ORDER BY 2 LIMIT 1", &[&school])
-                .await
-                .unwrap();
-            (row.get::<_, Uuid>(0), row.get::<_, String>(1))
-        }
-    };
-    let (own, own_name) = person(ids::SIDR).await;
-    let (other, _) = person(ids::NOUR).await;
+    let own_name: String = site
+        .db
+        .owner
+        .query_one("SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id WHERE s.school_id = $1 ORDER BY 1 LIMIT 1", &[&ids::SIDR])
+        .await
+        .unwrap()
+        .get(0);
 
     // Schools and usage: metadata of the platform, no record; a school's member reads neither.
     let page = operator(&site, Method::GET, "/ops/", "").await;
@@ -337,41 +328,4 @@ async fn the_operator_lists_hold_metadata_and_one_granted_school_only() {
     for path in ["/ops/print", "/ops/usage/print"] {
         assert_eq!(post(&site, Who::Director, path, "all=1").await.status, StatusCode::FORBIDDEN);
     }
-
-    // People: refused without a grant, and nothing printed.
-    let people = format!("/ops/schools/{}/people", ids::SIDR);
-    let print = format!("{people}/print");
-    assert_eq!(operator(&site, Method::GET, &people, "").await.status, StatusCode::FORBIDDEN);
-    assert_eq!(operator(&site, Method::POST, &print, "all=1").await.status, StatusCode::FORBIDDEN);
-
-    let mut conn = site.db.app().await;
-    let director = site.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let now = chrono::Utc::now();
-    let grant = NewSupportGrant {
-        id: new_id(),
-        operator_account_id: ids::ACCOUNT_OPERATOR,
-        purpose: "مساعدة",
-        starts_at: now - chrono::Duration::minutes(1),
-        ends_at: now + chrono::Duration::minutes(60),
-    };
-    create(&director, &grant).await.unwrap();
-    director.commit().await.unwrap();
-
-    let search = operator(&site, Method::GET, &format!("{people}?q={}", urlencode(&own_name)), "").await;
-    assert!(table(&search.body).contains(&own_name), "{}", search.body);
-    let accesses = "SELECT count(*) FROM audit_events WHERE action = 'support.access' AND school_id = $1 AND actor_kind = 'operator'";
-    let before: i64 = site.db.owner.query_one(accesses, &[&ids::SIDR]).await.unwrap().get(0);
-    let paper = operator(&site, Method::POST, &print, &format!("id={own}&id={other}")).await;
-    let rows = printed(&paper.body);
-    assert!(rows.contains(&own_name) && !rows.contains(&other.to_string()), "{rows}");
-    // The print is one more support access in the school's trail.
-    let after: i64 = site.db.owner.query_one(accesses, &[&ids::SIDR]).await.unwrap().get(0);
-    assert_eq!(after, before + 1);
-    assert_eq!(operator(&site, Method::GET, &format!("/ops/schools/{}/people", ids::NOUR), "").await.status, StatusCode::FORBIDDEN);
-    let elsewhere = operator(&site, Method::GET, &format!("{people}?school={}", ids::NOUR), "").await;
-    assert_eq!(elsewhere.status, StatusCode::SEE_OTHER, "the filter opens that school's own page");
-}
-
-fn urlencode(text: &str) -> String {
-    text.bytes().map(|b| format!("%{b:02X}")).collect()
 }

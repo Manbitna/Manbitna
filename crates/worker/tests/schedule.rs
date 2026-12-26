@@ -67,7 +67,7 @@ async fn daily_jobs_run_in_the_0200_tick_and_only_there() {
     let base = 20_000 * DAY;
     let ordinary = base + 3 * 3_600_000;
     let queue = MemoryTimetableQueue::default();
-    let ctx = JobContext { db: db.clone(), now_ms: ordinary, timetable: Arc::new(queue.clone()), events: Arc::new(app::jobs::MemoryEventsQueue::default()), usage: Arc::new(NoUsage) };
+    let ctx = JobContext { db: db.clone(), now_ms: ordinary, timetable: Arc::new(queue.clone()), events: Arc::new(app::jobs::MemoryEventsQueue::default()), usage: Arc::new(NoUsage), notices: None };
     // Only the every-tick jobs run (004's outbox sweep, 038's escalation backstop), with nothing to send.
     let ordinary_results = run_jobs(&JOBS, &ctx, ordinary).await;
     let ordinary_names: Vec<_> = ordinary_results.iter().map(|(n, _)| *n).collect();
@@ -76,7 +76,7 @@ async fn daily_jobs_run_in_the_0200_tick_and_only_there() {
 
     // The 02:00 tick runs all five (002 adds the import purge, 003 the timetable catch-up), and each succeeds.
     let daily = base + 2 * 3_600_000;
-    let ctx = JobContext { db, now_ms: daily, timetable: Arc::new(queue.clone()), events: Arc::new(app::jobs::MemoryEventsQueue::default()), usage: Arc::new(NoUsage) };
+    let ctx = JobContext { db, now_ms: daily, timetable: Arc::new(queue.clone()), events: Arc::new(app::jobs::MemoryEventsQueue::default()), usage: Arc::new(NoUsage), notices: None };
     let results = run_jobs(&JOBS, &ctx, daily).await;
     let names: Vec<_> = results.iter().map(|(n, _)| *n).collect();
     assert_eq!(names, vec!["email_quota_release", "sign_in_code_purge", "usage_daily", "import_purge", "timetable.catch_up", "register_syncs_purge", "outbox_sweep", "presence.escalate_backstop", "presence.retention"]);

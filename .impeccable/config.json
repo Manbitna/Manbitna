@@ -86,6 +86,15 @@
         ],
         "createdAt": "2026-12-25T18:46:44.799Z",
         "reason": "Claude: warm sand is the shipped brand page colour (DESIGN.md sand-page #F6F2EA), mockup reproduces the product"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/mockups/053-operator-access/index.html"
+        ],
+        "createdAt": "2026-12-26T09:58:12.312Z",
+        "reason": "Claude: mockup reuses the product's sand page colour from DESIGN.md (sand-page #F6F2EA)"
       }
     ]
   }

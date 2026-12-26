@@ -283,6 +283,10 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("time", "3")
         // 048 pupil overview
         .str("years", "3")
+        // 053 operator access
+        .str("level", "3")
+        .str("since", "3")
+        .str("name", "3")
         // 050 email
         .str("email", "3")
         .str("category", "3")

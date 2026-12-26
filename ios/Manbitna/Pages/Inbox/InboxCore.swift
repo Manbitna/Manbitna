@@ -54,7 +54,10 @@ final class InboxEnv {
             membershipId: context.membershipId,
             queue: LiveQueueSource(api: app.api, membershipId: context.membershipId), role: context.role, permissions: Set(context.permissions),
             timezone: context.school.timezone,
-            recovery: DraftRecovery(scope: DraftScope(session: session.token, schoolId: context.schoolId, membershipId: context.membershipId)),
+            recovery: DraftRecovery(
+                scope: DraftScope(session: session.token, schoolId: context.schoolId, membershipId: context.membershipId),
+                keeps: !app.inSupport
+            ),
             push: push, onFailure: { [weak app] in app?.noteFailure($0) }
         )
     }

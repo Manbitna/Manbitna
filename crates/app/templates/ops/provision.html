@@ -2,7 +2,6 @@
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% block ops_page %}
-<a class="btn" data-variant="quiet" href="/ops/">{{ tr.t("ops-back") }}</a>
 <p class="t-body">{{ tr.t("ops-setup-intro") }}</p>
 <form method="post" action="/ops/schools/new" class="stack form-body" novalidate data-ops-submit>
   {% call inputs::field("name_ar", tr.t("ops-setup-name-ar"), "text", values.name_ar, "", errors.of("name_ar"), true) %}{% endcall %}

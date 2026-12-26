@@ -110,6 +110,10 @@ pub fn layout_for_actor(actor: &Actor, tr: Translator, title: impl Into<String>)
         "dark" => Some("dark"),
         _ => None,
     };
+    // 053 FR-006: every page under an operator access says so.
+    if let Some(access) = actor.operator {
+        layout.banner = crate::support_bar::html(actor, access, tr);
+    }
     // A demo build shows its bar on every signed-in page; the product has no such code.
     #[cfg(feature = "demo")]
     {
@@ -429,13 +433,6 @@ impl Shell {
         // The row is a landmark of its own, so it must not share the side menu's name.
         if let Some(t) = self.tabs.iter().find(|t| t.selected) {
             self.tabs_label = t.label.clone();
-        }
-        // The counts answer only for the tabs on screen (051): each badge needs its place.
-        if let Some(nav) = &mut self.nav
-            && !self.tabs.is_empty()
-        {
-            let ids: Vec<&str> = self.tabs.iter().map(|t| t.id).collect();
-            nav.tabs = ids.join(",");
         }
         self
     }

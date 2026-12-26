@@ -27,7 +27,7 @@ No recording, transcripts, replay, video, chat, shared links, scheduled courses 
 
 **Before research.** The 001 school boundary, verified relationships, explicit consent and separate ledgers apply unchanged. No paid service or real data authorised. Check web size, native footprint, provider enforcement and free usage before committing to a live integration.
 
-**After design.** Planning may proceed under 1.16.0. Live release remains blocked pending milestone 1 evidence, school privacy approval and the acceptance checks. The founder approved the call-page budget on 2026-12-26. The call page skips the Sentry replay recorder and retains browser error reporting.
+**After design.** The constitution includes the approved call-page budget. Live release remains blocked pending milestone 1 evidence, school privacy approval and the acceptance checks. The founder approved the call-page budget on 2026-12-26. The call page skips the Sentry replay recorder and retains browser error reporting.
 
 | Principle | Design and required evidence |
 | --- | --- |

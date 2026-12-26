@@ -12,7 +12,7 @@ use arch_tests::{repo_root, scan_except};
 /// Where `sex` may appear: the definition of the column, the rules and the queries of the student
 /// form, the pages and endpoints of the student form, the fixtures and the tests. 003's group
 /// filter adds its own file here.
-const ALLOWED: [&str; 27] = [
+const ALLOWED: [&str; 28] = [
     "migrations/",
     "crates/domain/src/students.rs",
     "crates/db/src/students.rs",
@@ -33,6 +33,9 @@ const ALLOWED: [&str; 27] = [
     // The authorized call sheet uses the pupil's grammatical gender for the same relationship
     // wording as their record (015 FR-028). It is neither displayed nor used to decide access.
     "crates/db/src/contact.rs",
+    // Notification texts name the child in the grammatical gender of the pupil (050), and nothing
+    // else is done with it.
+    "crates/db/src/inbox/facts.rs",
     "crates/app/src/web/office/attendance/contact.rs",
     // The directory words each row's status and guardian relationship by the student's sex (002 US2,
     // FR-002): the search hit carries it for that and for nothing else; no filter, sort or column.

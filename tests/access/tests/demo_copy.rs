@@ -226,12 +226,14 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
             // `tuition_settings` is the same: one row keyed by the school, with only `updated_at`. 030's
             // `suggestion_events` is keyed by suggestion and version.
             if [
-                "student_number_counters", "attendance_settings", "register_syncs", "tuition_settings",
+                "operator_entry_tickets", "student_number_counters", "attendance_settings", "register_syncs", "tuition_settings",
                 "suggestion_events", "conversation_settings", "conversation_member_windows",
                 "conversation_votes", "conversation_changes", "conversation_participation",
                 "conversation_write_receipts",
                 // 037's preferences: keyed by membership and category, with only `updated_at`.
                 "notification_preferences",
+                // 049's email switches: keyed the same way, with only `updated_at`.
+                "notification_email_preferences",
                 // 040 behaviour notes: keyed by note (and version), like 030's events.
                 "behaviour_note_versions", "behaviour_note_items", "behaviour_note_reads",
                 // 041: a read is keyed by its alert, with only `read_at`.

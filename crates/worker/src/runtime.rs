@@ -183,6 +183,15 @@ pub fn mailer(env: &Env) -> worker::Result<Arc<dyn Mailer>> {
     )))
 }
 
+/// What the every-tick job needs to email 053's access notices.
+pub fn notice_sender(env: &Env) -> worker::Result<(Arc<dyn app::mail::Mailer>, app::school_host::WebOrigin)> {
+    #[cfg(feature = "demo")]
+    let mailer = app::demo::mailer::outbound(db(env)?, now_ms).0;
+    #[cfg(not(feature = "demo"))]
+    let mailer = mailer(env)?;
+    Ok((logged_mailer(mailer, &logger(env)), settings(env)?.app_origin))
+}
+
 /// The demo's limits from the Worker's variables (`DEMO_MAX_COPIES`, `DEMO_COPIES_PER_HOUR`).
 #[cfg(feature = "demo")]
 pub fn demo_settings(env: &Env) -> app::demo::Settings {

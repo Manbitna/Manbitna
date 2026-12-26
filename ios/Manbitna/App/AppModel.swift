@@ -154,6 +154,10 @@ final class AppModel {
 
     private(set) var phase: Phase = .launching
     private(set) var session: Session?
+    /// 053: an operator is inside a school. The bound session lives in memory only, beside the operator's own.
+    private(set) var inSupport = false
+    private(set) var support: SupportInfo?
+    @ObservationIgnored private var ownSession: Session?
     private(set) var account: AccountProfile?
     /// The active school and role: the school's last confirmation of this membership.
     private(set) var context: VerifiedContext?
@@ -377,6 +381,59 @@ final class AppModel {
         }
     }
 
+    // MARK: - Operator access (053 T030)
+
+    /// Takes on a session bound to one membership. Nothing of it is saved: closing the app drops it.
+    func enterSupport(token: String, membershipId: String) async {
+        await serial {
+            guard let own = self.session, !self.inSupport else { return }
+            self.ownSession = own
+            self.inSupport = true
+            self.offline.supportChanged(true)
+            self.forgetSchool()
+            self.session = Session(token: token, expiresAt: .distantFuture, accountId: nil)
+            self.preferredMembershipId = membershipId
+            self.phase = .launching
+            self.commit()
+            await self.verify(showLoading: true)
+        }
+    }
+
+    /// "Switch person" (`ending` nil: the bound session is revoked) or "End access" (`ending` is the
+    /// call that ends it, made with the operator's own session).
+    func leaveSupport(ending: (@MainActor () async -> Void)? = nil) async {
+        await serial {
+            guard self.inSupport else { return }
+            if ending == nil { try? await self.service.signOut(everywhere: false) }
+            self.dropSupport()
+            await ending?()
+            await self.verify(showLoading: true)
+        }
+    }
+
+    private func dropSupport() {
+        forgetSchool()
+        session = ownSession
+        ownSession = nil
+        inSupport = false
+        offline.supportChanged(false)
+        phase = .launching
+        commit()
+    }
+
+    private func forgetSchool() {
+        account = nil
+        context = nil
+        support = nil
+        personName = nil
+        formOfAddress = nil
+        connectionIssue = nil
+        denied = nil
+        verifiedCoverCoordinator = false
+        suggestionBox = false
+        refused.removeAll()
+    }
+
     /// Asks the school again: the retry screen, the offline banner, a return to the foreground.
     func refresh() async {
         await serial {
@@ -424,6 +481,8 @@ final class AppModel {
     /// Signs out of this phone, or of every device. `beforeSignOut` runs first and may cancel. A
     /// sign-out of every device the school cannot confirm leaves the person signed in and says so.
     func signOut(everywhere: Bool = false) async {
+        // Under support, signing out leaves the school, not the phone's account.
+        if inSupport { return await leaveSupport() }
         await serial {
             self.signOutEverywhereUnconfirmed = false
             if let hook = self.beforeSignOut, await hook() == false { return }
@@ -517,6 +576,12 @@ final class AppModel {
     /// The token is removed; the verified context and offline work stay for the same account (R4).
     private func expire() {
         guard session != nil else { return }
+        // The school ended the access, or the bound session ran out: back to the operator's own.
+        if inSupport {
+            dropSupport()
+            Task { await self.refresh() }
+            return
+        }
         try? sessions.clear()
         session = nil
         account = nil
@@ -574,7 +639,7 @@ final class AppModel {
             case .signInExpired:
                 expire()
             case .refused(let title):
-                if let key = accountKey { try? await contexts.removeAll(accountId: key) }
+                if !inSupport, let key = accountKey { try? await contexts.removeAll(accountId: key) }
                 account = nil
                 context = nil
                 denied = Denied(title: title)
@@ -592,14 +657,14 @@ final class AppModel {
         guard var current = session else { return }
         if current.accountId != profile.accountId {
             current = Session(token: current.token, expiresAt: current.expiresAt, accountId: profile.accountId)
-            do { try sessions.save(current) } catch {}
+            if !inSupport { do { try sessions.save(current) } catch {} }
             session = current
         }
         apply(profile)
         connectionIssue = nil
         sessionExpired = false
         let held = Set(profile.memberships.map(\.id))
-        if let key = accountKey {
+        if !inSupport, let key = accountKey {
             _ = try? await contexts.removeEnded(accountId: key, held: held)
             await afterVerified?(key, held)
         }
@@ -658,13 +723,18 @@ final class AppModel {
             permissions: snapshot.permissions, school: snapshot.school, verifiedAt: now(), homeSnapshot: nil,
             sessionFingerprint: session.fingerprint, personName: snapshot.personName, formOfAddress: snapshot.formOfAddress
         )
-        try? await contexts.save(fresh)
-        // The store keeps the earlier home snapshot of the same role, so read it back.
-        let stored = await contexts.usableContext(for: fresh.owner, sessionFingerprint: session.fingerprint)
-        context = stored ?? fresh
+        if inSupport {
+            context = fresh
+        } else {
+            try? await contexts.save(fresh)
+            // The store keeps the earlier home snapshot of the same role, so read it back.
+            let stored = await contexts.usableContext(for: fresh.owner, sessionFingerprint: session.fingerprint)
+            context = stored ?? fresh
+            lastContext.value = LastContext(schoolId: snapshot.schoolId, membershipId: snapshot.membershipId)
+        }
+        support = snapshot.support
         personName = snapshot.personName
         formOfAddress = snapshot.formOfAddress
-        lastContext.value = LastContext(schoolId: snapshot.schoolId, membershipId: snapshot.membershipId)
         preferredMembershipId = nil
         connectionIssue = nil
         denied = nil
@@ -676,6 +746,13 @@ final class AppModel {
     /// verified copy of this session (72 hours, R5); with neither, asks for a retry (never for sign-in).
     private func goOffline(_ issue: ConnectionIssue, preferred: String?) async {
         guard let session, let key = accountKey else { return }
+        // Nothing of a support session is saved, so there is no copy to fall back on.
+        if inSupport {
+            connectionIssue = issue
+            phase = context == nil ? .unreachable(issue) : .inSchool
+            commit()
+            return
+        }
         let usable = await contexts.usableContexts(accountId: key, sessionFingerprint: session.fingerprint)
         if account == nil {
             guard !usable.isEmpty else {
@@ -727,8 +804,10 @@ final class AppModel {
 
     private func apply(_ profile: AccountProfile) {
         account = profile
-        preferences.appearance = profile.appearance
-        preferences.preferredLanguage = profile.preferredLanguage
+        if !inSupport {
+            preferences.appearance = profile.appearance
+            preferences.preferredLanguage = profile.preferredLanguage
+        }
         commit()
     }
 
@@ -738,7 +817,7 @@ final class AppModel {
         // 032 FR-012: tags follow the open school and role; every sign-out, expiry and switch passes here with no context.
         TelemetryHub.current.setScope(
             school: context?.schoolId, role: context?.role, membership: context?.membershipId,
-            account: account?.accountId, email: account?.email)
+            account: inSupport ? nil : account?.accountId, email: inSupport ? nil : account?.email)
     }
 
     /// One account check at a time. The work is not cancelled with its caller: half a sign-in is worse

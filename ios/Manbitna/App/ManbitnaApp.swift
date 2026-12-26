@@ -81,19 +81,30 @@ struct RootView: View {
         case .choosingContext:
             VStack(spacing: 0) {
                 banners
-                ContextChooserView(
-                    memberships: model.memberships, activeMembershipId: model.context?.membershipId,
-                    formOfAddress: model.formOfAddress, denied: deniedNotice,
-                    onSelect: { id in Task { await model.switchContext(to: id) } },
-                    onSignOut: { Task { await model.signOut() } }
-                )
+                // 053: an operator belongs to no school; theirs is the list of open accesses.
+                // shortcut: an operator who is also a school member sees only the chooser.
+                if model.memberships.isEmpty, !model.inSupport {
+                    OperatorView(app: model) { chooser }
+                } else {
+                    chooser
+                }
             }
         case .inSchool:
-            VStack(spacing: 0) {
+            // 053 FR-006: a support session says so on every screen.
+            SupportFrame(app: model) {
                 banners
                 RoleShell(app: model)
             }
         }
+    }
+
+    private var chooser: some View {
+        ContextChooserView(
+            memberships: model.memberships, activeMembershipId: model.context?.membershipId,
+            formOfAddress: model.formOfAddress, denied: deniedNotice,
+            onSelect: { id in Task { await model.switchContext(to: id) } },
+            onSignOut: { Task { await model.signOut() } }
+        )
     }
 
     @ViewBuilder private var banners: some View {

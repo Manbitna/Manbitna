@@ -26,7 +26,7 @@
     </div>
     {% endif %}
     {% if !v.filters.is_empty() %}
-    <button type="button" class="dv-tool is-icon dv-fbtn" popovertarget="dv-f-{{ v.id }}" aria-label="{{ v.tr.t("dv-filter") }}" title="{{ v.tr.t("dv-filter") }}"{% if v.filters_on() > 0 %} data-on="true"{% endif %}>
+    <button type="button" class="dv-tool is-icon dv-fbtn" popovertarget="dv-f-{{ v.id }}" aria-label="{{ v.tr.t("dv-filter") }}{% if v.filters_on() > 0 %} {{ v.filters_on() }}{% endif %}" title="{{ v.tr.t("dv-filter") }}"{% if v.filters_on() > 0 %} data-on="true"{% endif %}>
       <svg class="icon icon-md" aria-hidden="true"><use href="#i-funnel"/></svg>{% if v.filters_on() > 0 %}<span class="dv-n" aria-hidden="true">{{ v.filters_on() }}</span>{% endif %}
     </button>
     <div class="dv-fields" id="dv-f-{{ v.id }}" popover>

@@ -1,7 +1,7 @@
 //! Free-tier usage per day (research R14; feature 001 T090, used by T084).
 //!
 //! `usage_daily` is platform data: `manbitna_app` has no grant on it. These two functions are the
-//! only way in, and they work only inside an operator or system transaction (`begin_operator_request`
+//! only way in, and they work only inside an operator or system transaction (`begin_operator_console`
 //! or `begin_job`); in a member's request, or with no context, they fail with SQLSTATE 42501.
 
 use chrono::NaiveDate;

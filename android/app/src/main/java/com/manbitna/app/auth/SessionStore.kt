@@ -24,6 +24,8 @@ import javax.crypto.spec.GCMParameterSpec
 interface SessionStore {
     val tokenFlow: Flow<String?>
     val activeMembershipIdFlow: Flow<String?>
+    /** 053: an operator is inside a school under this session. */
+    val inSupport: Boolean get() = false
     suspend fun readToken(): String?
     suspend fun saveToken(token: String)
     suspend fun readActiveMembershipId(): String?

@@ -23,6 +23,8 @@ use crate::mail::{
 
 /// The message kind of an invitation (`demo_mailbox.kind`).
 pub const KIND_INVITATION: &str = "invitation";
+/// The message kind of an operator access notice (053).
+pub const KIND_OPERATOR_ACCESS: &str = "operator_access";
 
 /// Stores what the school would have sent, in the mailbox of the school it concerns.
 #[derive(Clone)]
@@ -73,6 +75,12 @@ impl Mailer for DemoMailer {
     fn send<'a>(&'a self, _email: &'a Email) -> BoxFuture<'a, Result<(), MailError>> {
         // No school in a bare email: nothing to file, and nothing is sent (see the module note).
         Box::pin(async { Ok(()) })
+    }
+
+    fn send_for_school<'a>(&'a self, school_id: uuid::Uuid, email: &'a Email) -> BoxFuture<'a, Result<(), MailError>> {
+        Box::pin(async move {
+            self.store(school_id, KIND_OPERATOR_ACCESS, email).await.map_err(|e| MailError::Permanent(e.to_string()))
+        })
     }
 
     fn is_demo(&self) -> bool {

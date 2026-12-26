@@ -280,7 +280,7 @@ async fn build(
     let mcp_tokens = db::mcp::list_tokens(&*conn, &hash).await.map_err(|e| session.internal(e))?;
     // On a school's address the page wears that school's shell, as the first role held there.
     let actor = match (&session.school_host, memberships.iter().find_map(|m| m.membership_id)) {
-        (Some(_), Some(id)) => match db::context::begin_request_diagnosed(&mut conn, &hash, id, session.request_id).await.map_err(|e| session.internal(e))? {
+        (Some(_), Some(id)) => match db::context::begin_request_diagnosed(&mut conn, &hash, id, session.request_id, None).await.map_err(|e| session.internal(e))? {
             db::context::Entry::Ready(request) => {
                 let actor = request.actor.clone();
                 request.commit().await.map_err(|e| session.internal(e))?;

@@ -875,7 +875,6 @@ pub fn decided(action: domain::Action, decision: domain::Decision) -> domain::De
             domain::DenyReason::RoleNotAllowed => "role_not_allowed",
             domain::DenyReason::MissingGrant(_) => "missing_grant",
             domain::DenyReason::NoRelationship => "no_relationship",
-            domain::DenyReason::NoSupportGrant => "no_support_grant",
             domain::DenyReason::WrongResource => "wrong_resource",
         };
         CURRENT.with(|c| {
