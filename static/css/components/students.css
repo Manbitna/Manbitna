@@ -465,6 +465,8 @@ dialog.sheet:not([open]):target {
     justify-content: center;
     row-gap: 0;
     color: inherit;
+    /* The same green as the header's ::before, said on the line itself so its contrast can be checked. */
+    background: var(--mb-main);
   }
 
   .record-hero .record-groups,
