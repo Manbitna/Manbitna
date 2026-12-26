@@ -26,13 +26,13 @@ Measured the integrity-checked [2.2.0 npm package](https://registry.npmjs.org/@c
 
 These are alternative entry files. Either exceeds 30 KB alone. Test the actual shipped call page with htmx and all chunks counted. Keep Home and invitations free of media code. The owner approved 220 KB total for the dedicated call page on 2026-12-26. Constitution 1.15.0 keeps all other pages at 30 KB. The browser build leaves 57,688 bytes at the repository’s 1,024-byte KB before other scripts. Recheck with the repository gzip settings.
 
-## Cost and supervision
+## Cost and room lifetime
 
 [Pricing](https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/) includes 10,000 audio-only participant minutes monthly per account and charges USD 0.0005 per excess minute. A 30-minute class of 25 pupils and one host consumes 780 minutes at full attendance. Twelve consume 9,360 before connection overhead. One more would exceed the free allocation. Staging and other uses of the same account reduce that headroom.
 
-The FAQ confirms that two tabs using the same token are billed separately. A database uniqueness constraint cannot prevent this. Enforce one admission in Manbitna. Use short-lived tokens and revoke a participant if Cloudflare reports a second peer. Duplicate use may overlap until detection and removal. Confirm that speaking permissions, host supervision and the paid-usage boundary hold under that model. Prove a finite duration and spend bound during control-plane failure. App-side reservations alone cannot supply it. Until demonstrated, issue no real credentials outside an isolated, cost-bounded test.
+The FAQ confirms that two tabs using the same token are billed separately. A database uniqueness constraint cannot prevent this. Enforce one admission in Manbitna. Use short-lived tokens and revoke a participant if Cloudflare reports a second peer. Duplicate use may overlap until detection and removal. Confirm that speaking permissions and the paid-usage boundary hold under that model. Prove a finite duration and spend bound during control-plane failure. App-side reservations alone cannot supply it. Until demonstrated, issue no real credentials outside an isolated, cost-bounded test.
 
-Host loss has the same problem. A delayed departure event cannot guarantee silence. Require provider-enforced suspension on host loss and on reconnect pending admission. Test with the control channel unavailable. If unsupported, stop at the simulated demo and return for an architecture decision. Do not silently relax FR-005, FR-009, FR-011, FR-013, FR-014 or FR-019.
+Automatic suspension or early closure when the teacher disconnects is deferred by owner decision. Test fresh admission on reconnect and enforce the original deadline even when the teacher is offline.
 
 ## Alternatives considered
 

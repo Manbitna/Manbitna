@@ -270,7 +270,7 @@ components:
       properties:
         lesson_id: {$ref: '#/components/schemas/Id'}
         version: {type: integer}
-        state: {type: string, enum: [preparing, live, suspended, closing, closed]}
+        state: {type: string, enum: [preparing, live, closing, closed]}
         group: {type: string}
         subject: {type: string}
         teacher: {type: string}
@@ -278,7 +278,6 @@ components:
         duration_minutes: {type: integer}
         started_at: {type: string, format: date-time}
         deadline: {type: string, format: date-time}
-        grace_until: {type: string, format: date-time}
         my_hand: {type: boolean}
         my_grant: {type: integer}
         my_generation: {type: integer}

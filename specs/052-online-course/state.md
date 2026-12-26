@@ -16,7 +16,7 @@ Development order is web, Android, then iPhone. The shared domain now covers pre
 
 The [provider verdict](checklists/provider-validation.md) blocks real media. Offline documentation review and domain tests used zero provider minutes. Web simulator work remains available under the approved plan, followed by Android and iPhone. T001–T003 and T010 remain open.
 
-Owner approved app-side single admission for the pilot. Manbitna locks each pupil seat, confirms revocation before takeover and revokes a generation when the provider reports reuse. Provider-level prevention of copied credential reuse is deferred. Supervision and cost checks still apply to live rollout.
+Owner approved app-side single admission for the pilot. Manbitna locks each pupil seat, confirms revocation before takeover and revokes a generation when the provider reports reuse. Provider-level prevention of copied credential reuse is deferred. Cost checks still apply to live rollout.
 The Rust admission decisions now cover occupied and pending seats and stale takeover requests. Eight focused tests pass. Database locking, credential issuance and provider cleanup are still part of T021 and T029.
 
 
@@ -25,3 +25,5 @@ The Rust admission decisions now cover occupied and pending seats and stale take
 The web demo implements school opt-in, teacher setup and selection, child-specific invitations, simulated admission and takeover, hand and turn controls, closure, the demo mailbox and the copy-wide start limit. Policy and session records are scoped to one school. The route and voice preferences are disabled in production builds. Real media remains gated by the provider verdict. The work does not include Android or iPhone screens, their API routes, production notification dispatch or rollout.
 
 The demo starts from the approved group audience flow. Programme name supplies the subject label because current timetable groups have a programme and no standalone lesson subject record. Demo starts are sent to the mailbox immediately after commit and a repeat of the same start can retry without duplicating alerts.
+
+Owner decision after web simulator review. Automatic audio suspension and early closure on a teacher’s network disconnect are outside the pilot scope. Keep explicit closure, loss-of-authority handling and the scheduled deadline. This amendment covers the specification and planning artifacts. The existing simulator still shows its earlier pause when a teacher explicitly chooses Leave.

@@ -57,7 +57,7 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - A teacher is also a parent. Switching role or school leaves the current audio context before showing another one.
 - Two guardians try to join for one pupil. An explicit takeover disconnects the old device before the new one can hear or speak.
 - A pupil joins the class after start. The invitation snapshot does not expand. A removed pupil loses access immediately.
-- A host drops offline during a pupil's turn. Suspend all audio, end the turn and show the reconnect state. Close after 60 seconds without an authorised host.
+- A teacher loses connectivity. Automatic audio suspension and early closure on teacher disconnect are out of scope for the pilot. The original lesson deadline still applies.
 - A room cannot start because the service is unavailable or the school's allowance is exhausted. Explain the failure to the teacher, offer retry when available and leave ordinary school work usable.
 
 ## Requirements *(mandatory)*
@@ -76,7 +76,7 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - **FR-010**: Only the teacher sees the named participant roster, connection states and ordered hand queue. Pupils may raise or lower their own hand once per turn. Show the teacher's identity and use a neutral speaker label for another pupil. Expose no participant directory, contact details or private calling.
 - **FR-011**: The teacher MAY mute themselves, offer one pupil the floor at a time, end a turn or remove a pupil for the remainder of the lesson. Granting permission never activates someone else's microphone. Replacing a turn first silences its previous holder. Enforce these restrictions even if someone bypasses the displayed controls.
 - **FR-012**: The speaker display MUST respond to actual live sound levels. Vary bar height with loudness, settle within one second of silence and stop immediately on mute, disconnect or closure. Never animate a looping imitation of speech. Label speaking, silent, muted and reconnecting states in text. With reduced motion, use static state changes. Screen readers announce state transitions without narrating individual level changes. Discard levels after display.
-- **FR-013**: The teacher MUST confirm ending for everyone. End automatically at the displayed deadline, loss of authority or expiry of the 60-second host reconnect window. Suspend all audio while unsupervised. Disconnect everyone on end and refuse all later joins. Individual departure does not end a supervised room.
+- **FR-013**: The teacher MUST confirm ending for everyone. End automatically at the displayed deadline or loss of teaching authority. Disconnect everyone on end and refuse all later joins. A teacher’s temporary network disconnect does not require automatic suspension or early closure.
 - **FR-014**: Show a retry action on interruption. Rejoining requires fresh admission and clears speaking permission. Keep the participant muted, enforce FR-009 on reconnect and allow leaving at any time.
 - **FR-015**: Support live voice only. Recording is out of scope by founder decision, including teacher-only recording. Disable recording, replay, transcription, video, screen sharing, file exchange and room chat. Keep no audio, sound history or speaker profiles. Never change attendance, pay, ordinary timetable sessions or 039 notifications from call activity.
 - **FR-016**: Preserve school-scoped, attributable history of audience, start, end, removal and access changes with time and reason. Retain only identifiers and event facts needed for authorisation and audit. No participant names or credentials in operational logs. Agree retention, processing locations and transfer arrangements before real use.
@@ -100,10 +100,10 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - **SC-003**: At least 9 of 10 families join within two taps from the correct Home card and complete a speaking turn without assistance. No initial join or reconnect transmits pupil audio.
 - **SC-004**: Across all three clients, speech, silence, mute and reduced motion pass FR-012. During a 30-minute class with 25 pupils, all connected listeners hear the teacher and only the permitted pupil can transmit.
 - **SC-005**: In two differently configured schools, zero unauthorised reads, alerts, joins or continuing audio in tests for cross-school access, unrelated child, sibling under another payer, unselected classmate, revoked link, expired cover, role switch and ended room.
-- **SC-006**: Across ten interrupted calls, every authorised pupil can retry muted after connectivity returns. Every abandoned room closes after the grace period. No test creates recordings or changes attendance or pay.
+- **SC-006**: Across ten interrupted calls, every authorised pupil can retry muted after connectivity returns. Every abandoned room closes at its original deadline. No test creates recordings or changes attendance or pay.
 
 ## Assumptions
 
-- First release covers immediate, supplemental 30-minute lessons. Scheduling, recurrence and content libraries are separate product decisions. The default duration and host grace period are proposed pilot settings.
+- First release covers immediate, supplemental 30-minute lessons. Scheduling, recurrence and content libraries are separate product decisions. The default duration is a proposed pilot setting.
 - Dependencies include 001 identity, 002 verified links, 003 groups, 004 cover, 010 demo, 012 family Home, 017 parity, 037 and 050 notifications, 041 web push, 046 selection and 051 navigation.
 - Planning must verify weak-network behaviour, safe moderation, provider privacy, cost limits and client size budgets before choosing a service. This specification authorises no spending.
