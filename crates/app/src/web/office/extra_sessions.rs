@@ -643,7 +643,7 @@ pub(crate) async fn create(auth: Auth, State(config): State<Config>, queue: Queu
             Err(r) => shown_refusal(r, Viewer::Office, tr, &auth)?,
         },
     };
-    drop(req);
+    req.rollback().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let page = form_page(&req, &auth, Mode::OfficeNew, &typed, refused.errors, Some(refused.banner)).await?;
     Ok(no_store(render(refused.status, &page, &HeaderMap::new())?))
@@ -677,7 +677,7 @@ async fn save_edit(auth: Auth, State(config): State<Config>, queue: Queue, Path(
             Err(r) => shown_refusal(r, Viewer::Office, tr, &auth)?,
         },
     };
-    drop(req);
+    req.rollback().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let page = form_page(&req, &auth, Mode::OfficeEdit(id), &typed, refused.errors, Some(refused.banner)).await?;
     Ok(no_store(render(refused.status, &page, &HeaderMap::new())?))
@@ -865,7 +865,7 @@ async fn type_write(auth: Auth, db: Db, write: TypeWrite, body: Bytes) -> Result
             StatusCode::NOT_FOUND => Err(auth.problem(ProblemCode::NotFound)),
             StatusCode::INTERNAL_SERVER_ERROR => Err(auth.internal(refused.problem)),
             _ => {
-                drop(req);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
                 let req = auth.begin(&mut conn).await?;
                 types_response(&auth, &req, Some(refused), &ListState::parse(TYPES, [])).await
             }

@@ -528,7 +528,7 @@ async fn save(auth: Auth, State(config): State<Config>, queue: Queue, Path(param
             Err(r) => shown_refusal(r, Viewer::Teacher, tr, &auth)?,
         },
     };
-    drop(req);
+    req.rollback().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let mode = Mode::TeacherNew { locked: f.text("locked") == "1" };
     let page = form_page(&req, &auth, mode, &typed, refused.errors, Some(refused.banner)).await?;
@@ -569,7 +569,7 @@ async fn save_edit(auth: Auth, State(config): State<Config>, queue: Queue, Path(
             Err(r) => shown_refusal(r, Viewer::Teacher, tr, &auth)?,
         },
     };
-    drop(req);
+    req.rollback().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let page = form_page(&req, &auth, Mode::TeacherEdit(id), &typed, refused.errors, Some(refused.banner)).await?;
     Ok(no_store(render(refused.status, &page, &HeaderMap::new())?))

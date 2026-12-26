@@ -630,7 +630,7 @@ async fn save_contact(auth: Auth, Path(params): Path<HashMap<String, String>>, h
         crate::people::ContactOutcome::NoSuchPerson => Err(auth.problem(ProblemCode::NotFound)),
         crate::people::ContactOutcome::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),
         crate::people::ContactOutcome::Invalid(errors) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let req = auth.begin(&mut conn).await?;
             edit_response(&req, &auth, id, &state, Some(&form), &errors, headers.contains_key("hx-request"), StatusCode::UNPROCESSABLE_ENTITY).await
         }

@@ -224,7 +224,7 @@ async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extens
             Ok(see_other(&format!("{root}/changes?notice=discarded")))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let s = shown(failed, tr, &auth)?;
             let req = auth.begin(&mut conn).await?;
             let page = build_list(&req, &auth, None, Some(s.banner)).await?;
@@ -333,7 +333,7 @@ async fn preview(auth: Auth, Extension(db): Extension<Db>, RawQuery(raw): RawQue
             Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             let s = shown(failed, tr, &auth)?;
             let req = auth.begin(&mut conn).await?;
             let page = build_list(&req, &auth, None, Some(s.banner)).await?;
