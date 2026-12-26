@@ -587,8 +587,8 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
     border-color: transparent;
   }
 
-  /* Three actions or more would take a second row: they become icons, as in the apps (FR-028). */
-  .app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(3)) .header-action > span {
+  /* Two named actions or more crowd the bar: they become icons, as in the apps (FR-028). */
+  .app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(2)) .header-action > span {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -596,10 +596,20 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
     clip-path: inset(50%);
   }
 
-  .app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(3)) .header-action {
+  .app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(2)) .header-action {
     inline-size: var(--mb-target);
     justify-content: center;
     padding: 0;
+  }
+
+  /* The roster's own «إضافة طالب» repeats the title bar's. */
+  .app-page #roster > p:has(> a[href="#add-pupil"]) {
+    display: none;
+  }
+
+  /* Fee settings are in «إدارة المدرسة»; only the finance officer, who has no such page, keeps the gear (051). */
+  .app-page .band-actions a.header-action[href$="/admin/settings/tuition"]:not([href*="/finance_officer/"]) {
+    display: none;
   }
 
   .home-greet .header-action > span {

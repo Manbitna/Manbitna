@@ -4198,17 +4198,23 @@ background-color: var(--mb-main-tint);
 color: var(--mb-main-text);
 border-color: transparent;
 }
-.app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(3)) .header-action > span {
+.app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(2)) .header-action > span {
 position: absolute;
 inline-size: 1px;
 block-size: 1px;
 overflow: hidden;
 clip-path: inset(50%);
 }
-.app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(3)) .header-action {
+.app-page :is(.page-header, .band):not(.home-band, .fam-band, .reg-band, .record-hero > *) .band-actions:has(> :nth-child(2)) .header-action {
 inline-size: var(--mb-target);
 justify-content: center;
 padding: 0;
+}
+.app-page #roster > p:has(> a[href="#add-pupil"]) {
+display: none;
+}
+.app-page .band-actions a.header-action[href$="/admin/settings/tuition"]:not([href*="/finance_officer/"]) {
+display: none;
 }
 .home-greet .header-action > span {
 position: absolute;
