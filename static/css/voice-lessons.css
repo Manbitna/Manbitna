@@ -91,3 +91,9 @@
     to { transform: scaleY(.85); }
   }
 }
+.voice-live-meter {
+  inline-size: 8.5rem;
+  max-inline-size: 100%;
+  block-size: 2rem;
+  color: var(--mb-main);
+}

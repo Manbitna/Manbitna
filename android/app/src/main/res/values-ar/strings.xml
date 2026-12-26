@@ -4998,4 +4998,14 @@
     <string name="voice_host_away">بانتظار عودة المعلّم</string>
     <string name="voice_mute">كتم الميكروفون</string>
     <string name="voice_unmute">تشغيل الميكروفون</string>
+    <string name="voice_preparing">جارٍ تجهيز الغرفة</string>
+    <string name="voice_web_needs_script">فعّل جافاسكريبت في المتصفّح للانضمام إلى الحصّة الصوتية.</string>
+    <string name="voice_reconnect">إعادة الانضمام</string>
+    <string name="voice_connecting">جارٍ الاتصال بالحصّة…</string>
+    <string name="voice_connected">تمّ الاتصال بالحصّة</string>
+    <string name="voice_interrupted">انقطع الاتصال. أعد الانضمام للمتابعة.</string>
+    <string name="voice_mic_denied">الميكروفون غير متاح. يمكنك مواصلة الاستماع.</string>
+    <string name="voice_play_audio">تشغيل الصوت</string>
+    <string name="voice_pupil_actions">إجراءات الطالب</string>
+    <string name="voice_remove_pupil">إخراج من الحصّة</string>
 </resources>

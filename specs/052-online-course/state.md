@@ -27,3 +27,8 @@ The web demo implements school opt-in, teacher setup and selection, child-specif
 The demo starts from the approved group audience flow. Programme name supplies the subject label because current timetable groups have a programme and no standalone lesson subject record. Demo starts are sent to the mailbox immediately after commit and a repeat of the same start can retry without duplicating alerts.
 
 Owner decision after web simulator review. Automatic audio suspension and early closure on a teacher’s network disconnect are outside the pilot scope. Keep explicit closure, loss-of-authority handling and the scheduled deadline. This amendment covers the specification and planning artifacts. The existing simulator still shows its earlier pause when a teacher explicitly chooses Leave.
+
+Owner took responsibility for RealtimeKit spending. The web pilot uses explicit environment enablement and the school opt-in. Automated allowance enforcement is deferred.
+
+
+The live web path now provisions a provider meeting on explicit admission, activates it after confirmed teacher presence, rotates provider participants for device takeover and speaking permissions, and uses the existing alert queue. Scheduled reconciliation and delayed closure jobs are wired. Provider event webhooks are deferred in this web slice. Run real browser acceptance in configured staging before rollout.

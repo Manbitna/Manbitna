@@ -150,7 +150,7 @@ struct ChildPage {
 /// The guardian's home (012 US3): the children as a switcher and the selected child's day. `child`
 /// is the `?child=` query, honoured only for a child linked to the guardian today (T061). The request
 /// is committed here.
-pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
+pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, now: chrono::DateTime<chrono::Utc>, voice_live: bool) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let today = actor.school.today;
     let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
@@ -184,7 +184,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
     // 006: the statement link, also for someone billed who is no longer anyone's payer today.
     let pays = linked.iter().any(|c| c.is_payer)
         || db::tuition::reads::has_account(&req.tx, actor.person_id).await.map_err(|e| auth.internal(e))?;
-    let voice_cards = crate::web::voice_lessons::cards(&req, auth, chosen).await?;
+    let voice_cards = crate::web::voice_lessons::cards(&req, auth, chosen, voice_live).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let children = linked
@@ -300,7 +300,7 @@ fn page(
 
 /// The student's (and adult learner's) home: the guardian layout for their own record (FR-024). The
 /// request is committed here.
-pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
+pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<chrono::Utc>, voice_live: bool) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let today = actor.school.today;
     let own = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))?;
@@ -319,7 +319,7 @@ pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<c
         family = Some(v);
     }
     let enquiry_child = enquiry_for(&req, auth, own.as_ref().map(|o| o.record.student_id)).await?;
-    let voice_cards = crate::web::voice_lessons::cards(&req, auth, own.as_ref().map(|o| o.record.student_id)).await?;
+    let voice_cards = crate::web::voice_lessons::cards(&req, auth, own.as_ref().map(|o| o.record.student_id), voice_live).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
     page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false, Vec::new(), voice_cards, Vec::new(), Vec::new(), Vec::new())
@@ -391,7 +391,7 @@ async fn child(
     let activities = crate::web::activities::family::cards(&req, translator_for_actor(&actor), Some(student_id), &[], false, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
     // 040 behaviour notes (FR-015)
     let behaviour = crate::web::behaviour::family_rows(&req, translator_for_actor(&actor), student_id).await.unwrap_or_default();
-    let voice_cards = crate::web::voice_lessons::cards(&req, &auth, Some(student_id)).await?;
+    let voice_cards = crate::web::voice_lessons::cards(&req, &auth, Some(student_id), config.voice_live).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);

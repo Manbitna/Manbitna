@@ -1,4 +1,4 @@
-//! School-scoped lessons for the 052 simulator. Callers must select the simulator at the app boundary.
+//! School-scoped voice lessons (052).
 
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use domain::Role;
@@ -8,6 +8,8 @@ use uuid::Uuid;
 
 use crate::audit::{AuditEvent, audit};
 use crate::context::{Job, Request};
+
+pub mod media;
 
 pub type Outcome<T> = Result<T, Refusal>;
 
@@ -83,6 +85,8 @@ pub struct Room {
     pub host: bool,
     pub ended: bool,
     pub suspended: bool,
+    pub preparing: bool,
+    pub realtime: bool,
     pub joined: bool,
     pub generation: i64,
     pub hand: bool,
@@ -301,7 +305,7 @@ pub async fn audience(req: &Request<'_>, group_id: Uuid) -> Outcome<Audience> {
 
 // Check the original assignment. Acquiring another assignment cannot revive an earlier lesson.
 // Each read uses the current school date and the precise cover window.
-const HOST_CURRENT: &str = "
+pub(crate) const HOST_CURRENT: &str = "
     EXISTS (SELECT 1 FROM memberships hm
              WHERE (hm.school_id, hm.id) = (l.school_id, l.host_membership_id)
                AND hm.person_id = l.host_person_id AND hm.role = 'teacher' AND hm.status = 'active'
@@ -325,7 +329,7 @@ const HOST_CURRENT: &str = "
                     AND d.observed < (s.session_date + s.end_time) AT TIME ZONE sc.timezone)
     )";
 
-const ROOM_BASE: &str = "
+pub(crate) const ROOM_BASE: &str = "
     FROM voice_lessons l
     JOIN voice_policies policy ON policy.school_id = l.school_id
     JOIN schools sc ON sc.id = l.school_id
@@ -339,17 +343,19 @@ const ROOM_BASE: &str = "
 const ROOM_COLUMNS: &str = "
     l.id, l.group_id, g.label AS group_name, pr.name AS subject,
     coalesce(nullif(btrim(hp.name_ar), ''), hp.name_latin, '') AS teacher,
-    l.deadline, l.suspended_at, l.host_generation, l.host_session_id, l.host_muted";
+    l.deadline, l.suspended_at, l.host_generation, l.host_session_id, l.host_muted,
+    l.realtime, l.media_live_at, l.host_provider_id";
 
-const CLOSED: &str = "
+pub(crate) const CLOSED: &str = "
     NOT policy.enabled OR l.closed_at IS NOT NULL OR d.observed >= l.deadline
-        OR (l.suspended_at IS NOT NULL AND d.observed >= l.suspended_at + interval '60 seconds')";
+        OR (NOT l.realtime AND l.suspended_at IS NOT NULL AND d.observed >= l.suspended_at + interval '60 seconds')
+        OR (l.realtime AND l.media_live_at IS NULL AND d.observed >= l.created_at + interval '60 seconds')";
 
-const INVITEE_CURRENT: &str = "
+pub(crate) const INVITEE_CURRENT: &str = "
     e.id IS NOT NULL AND e.starts_on <= d.today AND (e.ends_on IS NULL OR d.today < e.ends_on)
     AND s.status = 'enrolled' AND v.removed_at IS NULL";
 
-const RECIPIENT_JOINS: &str = "
+pub(crate) const RECIPIENT_JOINS: &str = "
     JOIN voice_invitees v ON (v.school_id, v.lesson_id) = (l.school_id, l.id)
     JOIN students s ON (s.school_id, s.id) = (v.school_id, v.pupil_id)
     JOIN persons pp ON (pp.school_id, pp.id) = (s.school_id, s.person_id)
@@ -360,7 +366,7 @@ const RECIPIENT_JOINS: &str = "
     LEFT JOIN guardian_links gl ON (gl.school_id, gl.id, gl.student_id) = (r.school_id, r.guardian_link_id, r.pupil_id)
     LEFT JOIN guardians gu ON (gu.school_id, gu.id, gu.person_id) = (gl.school_id, gl.guardian_id, m.person_id)";
 
-const RECIPIENT_CURRENT: &str = "
+pub(crate) const RECIPIENT_CURRENT: &str = "
     m.status = 'active' AND m.account_id IS NOT NULL
     AND m.starts_on <= d.today AND (m.ends_on IS NULL OR d.today < m.ends_on)
     AND (
@@ -371,7 +377,7 @@ const RECIPIENT_CURRENT: &str = "
 
 const PUPIL_COLUMNS: &str = "
     v.pupil_id, coalesce(nullif(btrim(pp.name_ar), ''), pp.name_latin, '') AS pupil_name,
-    v.session_id, v.acting_membership_id, v.generation, v.hand_at, v.floor";
+    v.session_id, v.acting_membership_id, v.generation, v.hand_at, v.floor, v.provider_id";
 
 fn pupil(row: &Row) -> Outcome<Pupil> {
     Ok(Pupil {
@@ -399,6 +405,27 @@ pub async fn start(
     revision: &str,
     selected: Option<&[Uuid]>,
 ) -> Outcome<Started> {
+    start_mode(req, group_id, operation_id, revision, selected, false).await
+}
+
+pub async fn start_real(
+    req: &Request<'_>,
+    group_id: Uuid,
+    operation_id: Uuid,
+    revision: &str,
+    selected: Option<&[Uuid]>,
+) -> Outcome<Started> {
+    start_mode(req, group_id, operation_id, revision, selected, true).await
+}
+
+async fn start_mode(
+    req: &Request<'_>,
+    group_id: Uuid,
+    operation_id: Uuid,
+    revision: &str,
+    selected: Option<&[Uuid]>,
+    realtime: bool,
+) -> Outcome<Started> {
     if req.actor.role != Role::Teacher {
         return Err(Refusal::Forbidden);
     }
@@ -424,14 +451,15 @@ pub async fn start(
         return Err(Refusal::InvalidSelection);
     }
     if let Some(already) = req.tx.query_typed(
-        "SELECT l.group_id, l.host_membership_id, l.roster_revision, l.audience_mode,
+        "SELECT l.group_id, l.host_membership_id, l.roster_revision, l.audience_mode, l.realtime,
                 ARRAY(SELECT v.pupil_id FROM voice_invitees v
                       WHERE (v.school_id, v.lesson_id) = (l.school_id, l.id) ORDER BY v.pupil_id) AS pupils
          FROM voice_lessons l WHERE school_id = (SELECT app.current_school_id()) AND id = $1",
         &[(&operation_id, Type::UUID)],
     ).await?.first() {
         let same_audience = selected.is_none() || already.try_get::<_, Vec<Uuid>>("pupils")? == desired;
-        if already.try_get::<_,Uuid>("group_id")? == group_id
+        if already.try_get::<_,bool>("realtime")? == realtime
+            && already.try_get::<_,Uuid>("group_id")? == group_id
             && already.try_get::<_,Uuid>("host_membership_id")? == req.actor.membership_id
             && already.try_get::<_,String>("roster_revision")? == revision
             && already.try_get::<_,String>("audience_mode")? == mode && same_audience
@@ -474,7 +502,7 @@ pub async fn start(
     let existing = req
         .tx
         .query_typed(
-            "SELECT id, group_id, host_membership_id FROM voice_lessons
+            "SELECT id, group_id, host_membership_id, realtime FROM voice_lessons
          WHERE school_id = (SELECT app.current_school_id()) AND closed_at IS NULL
            AND (group_id = $1 OR host_person_id = $2)",
             &[(&group_id, Type::UUID), (&req.actor.person_id, Type::UUID)],
@@ -482,7 +510,8 @@ pub async fn start(
         .await?;
     if !existing.is_empty() {
         if let Some(own) = existing.iter().find(|row| {
-            row.get::<_, Uuid>("group_id") == group_id
+            row.get::<_, bool>("realtime") == realtime
+                && row.get::<_, Uuid>("group_id") == group_id
                 && row.get::<_, Uuid>("host_membership_id") == req.actor.membership_id
         }) {
             return Ok(Started {
@@ -509,20 +538,22 @@ pub async fn start(
     }
 
     let now = clock(&req.tx).await?;
-    let starts = req
-        .tx
-        .query_typed(
-            "SELECT created_at FROM voice_lessons
+    if !realtime {
+        let starts = req
+            .tx
+            .query_typed(
+                "SELECT created_at FROM voice_lessons
          WHERE school_id = (SELECT app.current_school_id()) AND NOT seeded
            AND created_at > $1 - interval '600 seconds' ORDER BY created_at DESC LIMIT 3",
-            &[(&now, Type::TIMESTAMPTZ)],
-        )
-        .await?
-        .iter()
-        .map(|r| r.try_get::<_, DateTime<Utc>>(0))
-        .collect::<Result<Vec<_>, _>>()?;
-    if let Some(wait) = domain::voice_lessons::demo_retry_after(now, starts) {
-        return Err(Refusal::RateLimited(wait));
+                &[(&now, Type::TIMESTAMPTZ)],
+            )
+            .await?
+            .iter()
+            .map(|r| r.try_get::<_, DateTime<Utc>>(0))
+            .collect::<Result<Vec<_>, _>>()?;
+        if let Some(wait) = domain::voice_lessons::demo_retry_after(now, starts) {
+            return Err(Refusal::RateLimited(wait));
+        }
     }
     let deadline = roster
         .cover_deadline
@@ -536,8 +567,8 @@ pub async fn start(
         .query_typed(
             "INSERT INTO voice_lessons (id, school_id, group_id, programme_id, host_person_id,
              host_membership_id, host_session_id, teaching_assignment_id, cover_assignment_id,
-             roster_revision, audience_mode, created_at, started_at, deadline)
-         VALUES ($1,(SELECT app.current_school_id()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12)",
+             roster_revision, audience_mode, created_at, started_at, deadline, realtime)
+         VALUES ($1,(SELECT app.current_school_id()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13)",
             &[
                 (&operation_id, Type::UUID),
                 (&group_id, Type::UUID),
@@ -551,6 +582,7 @@ pub async fn start(
                 (&mode, Type::TEXT),
                 (&now, Type::TIMESTAMPTZ),
                 (&deadline, Type::TIMESTAMPTZ),
+                (&realtime, Type::BOOL),
             ],
         )
         .await?;
@@ -572,10 +604,22 @@ pub async fn start(
         &req.tx,
         req,
         req.request_id,
-        &AuditEvent::new("voice.lesson_started", "voice_lesson", operation_id)
-            .reason("teacher_started")
-            .change("group_id", json!(null), json!(group_id))
-            .change("audience", json!(null), json!(pupils)),
+        &AuditEvent::new(
+            if realtime {
+                "voice.lesson_prepared"
+            } else {
+                "voice.lesson_started"
+            },
+            "voice_lesson",
+            operation_id,
+        )
+        .reason(if realtime {
+            "teacher_prepared"
+        } else {
+            "teacher_started"
+        })
+        .change("group_id", json!(null), json!(group_id))
+        .change("audience", json!(null), json!(pupils)),
     )
     .await?;
     Ok(Started {
@@ -629,7 +673,8 @@ pub async fn cards(req: &Request<'_>, for_pupil: Option<Uuid>) -> Outcome<Vec<Ca
                 "SELECT {ROOM_COLUMNS}, {PUPIL_COLUMNS} {ROOM_BASE} {RECIPIENT_JOINS}
                  WHERE l.school_id = (SELECT app.current_school_id()) AND r.membership_id = $1
                    AND ($2 IS NULL OR v.pupil_id = $2) AND ({INVITEE_CURRENT}) AND ({RECIPIENT_CURRENT})
-                   AND NOT ({CLOSED}) AND ({HOST_CURRENT}) ORDER BY l.started_at DESC, pp.name_ar, v.pupil_id",
+                   AND NOT ({CLOSED}) AND ({HOST_CURRENT}) AND (NOT l.realtime OR l.media_live_at IS NOT NULL)
+                   ORDER BY l.started_at DESC, pp.name_ar, v.pupil_id",
             );
             req.tx
                 .query_typed(
@@ -668,6 +713,7 @@ pub async fn delivery_recipients(job: &Job<'_>, id: Uuid) -> Outcome<Vec<Recipie
          WHERE l.school_id = (SELECT app.current_school_id()) AND l.id = $1
            AND ({INVITEE_CURRENT}) AND ({RECIPIENT_CURRENT})
            AND NOT ({CLOSED}) AND ({HOST_CURRENT}) AND l.suspended_at IS NULL
+           AND (NOT l.realtime OR l.media_live_at IS NOT NULL)
            AND m.account_id <> hm.account_id ORDER BY m.id, v.pupil_id"
     );
     job.tx
@@ -704,13 +750,24 @@ async fn host_room(req: &Request<'_>, id: Uuid, include_roster: bool) -> Outcome
         .await?;
     let row = rows.first().ok_or(Refusal::NotFound)?;
     let ended: bool = row.try_get("ended")?;
-    let suspended = !ended
+    let realtime: bool = row.try_get("realtime")?;
+    let preparing = realtime
+        && row
+            .try_get::<_, Option<DateTime<Utc>>>("media_live_at")?
+            .is_none()
+        && !ended;
+    let suspended = !realtime
+        && !ended
         && row
             .try_get::<_, Option<DateTime<Utc>>>("suspended_at")?
             .is_some();
     let joined = !ended
         && !suspended
-        && row.try_get::<_, Option<Uuid>>("host_session_id")? == Some(req.actor.session_id);
+        && row.try_get::<_, Option<Uuid>>("host_session_id")? == Some(req.actor.session_id)
+        && (!realtime
+            || row
+                .try_get::<_, Option<Uuid>>("host_provider_id")?
+                .is_some());
     let pupils = if ended || !include_roster || !joined {
         vec![]
     } else {
@@ -723,6 +780,8 @@ async fn host_room(req: &Request<'_>, id: Uuid, include_roster: bool) -> Outcome
         host: true,
         ended,
         suspended,
+        preparing,
+        realtime,
         joined,
         generation: row.try_get("host_generation")?,
         hand: false,
@@ -740,6 +799,7 @@ async fn roster_seats(req: &Request<'_>, id: Uuid) -> Outcome<Vec<Seat>> {
             SELECT v.pupil_id {ROOM_BASE} {RECIPIENT_JOINS}
             WHERE l.school_id = (SELECT app.current_school_id()) AND l.id = $1
               AND v.session_id IS NOT NULL AND r.membership_id = v.acting_membership_id
+              AND (NOT l.realtime OR v.provider_id IS NOT NULL)
               AND ({INVITEE_CURRENT}) AND ({RECIPIENT_CURRENT})
          )
          SELECT {PUPIL_COLUMNS}, EXISTS (SELECT 1 FROM connected c WHERE c.pupil_id = v.pupil_id) AS connected
@@ -787,7 +847,8 @@ async fn pupil_room(req: &Request<'_>, id: Uuid, for_pupil: Option<Uuid>) -> Out
          {ROOM_BASE} {RECIPIENT_JOINS}
          WHERE l.school_id = (SELECT app.current_school_id()) AND l.id = $1 AND r.membership_id = $2
            AND ($3 IS NULL OR v.pupil_id = $3) AND ({HOST_CURRENT})
-           AND ({INVITEE_CURRENT}) AND ({RECIPIENT_CURRENT})",
+           AND ({INVITEE_CURRENT}) AND ({RECIPIENT_CURRENT})
+           AND (NOT l.realtime OR l.media_live_at IS NOT NULL)",
     );
     let rows = req
         .tx
@@ -802,20 +863,30 @@ async fn pupil_room(req: &Request<'_>, id: Uuid, for_pupil: Option<Uuid>) -> Out
         .await?;
     let row = rows.first().ok_or(Refusal::NotFound)?;
     let ended: bool = row.try_get("ended")?;
-    let suspended = !ended
+    let realtime: bool = row.try_get("realtime")?;
+    let preparing = realtime
+        && row
+            .try_get::<_, Option<DateTime<Utc>>>("media_live_at")?
+            .is_none()
+        && !ended;
+    let suspended = !realtime
+        && !ended
         && row
             .try_get::<_, Option<DateTime<Utc>>>("suspended_at")?
             .is_some();
     let joined = !ended
         && !suspended
         && row.try_get::<_, Option<Uuid>>("session_id")? == Some(req.actor.session_id)
-        && row.try_get::<_, Option<Uuid>>("acting_membership_id")? == Some(req.actor.membership_id);
+        && row.try_get::<_, Option<Uuid>>("acting_membership_id")? == Some(req.actor.membership_id)
+        && (!realtime || row.try_get::<_, Option<Uuid>>("provider_id")?.is_some());
     let floor: Option<String> = row.try_get("floor")?;
     Ok(Room {
         card: card(row, Some(pupil(row)?))?,
         host: false,
         ended,
         suspended,
+        preparing,
+        realtime,
         joined,
         generation: row.try_get("generation")?,
         hand: joined
@@ -853,7 +924,7 @@ pub async fn act(
         return Err(Refusal::NotFound);
     }
     let current = room(req, id, for_pupil).await?;
-    if current.ended {
+    if current.ended || current.realtime {
         return Err(Refusal::Conflict);
     }
     if current.host {

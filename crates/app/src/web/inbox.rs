@@ -1173,6 +1173,12 @@ async fn link(
                     ("suggestions", None) => format!("{school}/suggestions"),
                     ("progress", Some(id)) => format!("{school}/family/progress/{id}"),
                     ("activity", Some(id)) => format!("{school}/activities/supervising/{id}"),
+                    ("voice_lesson", Some(lesson)) => {
+                        let child = inbox::dispatch::linked_feature_pupil(&req, recipient)
+                            .await.map_err(|e| auth.internal(e))?
+                            .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+                        format!("{school}/voice-lessons/{lesson}?child={child}")
+                    }
                     _ => return Err(auth.problem(ProblemCode::NotFound)),
                 }
             } else {

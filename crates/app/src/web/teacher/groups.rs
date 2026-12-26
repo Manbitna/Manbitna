@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use askama::Template;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -297,7 +297,7 @@ pub(crate) async fn roster_document(req: Request<'_>, auth: &Auth, services: &Se
     listing::print(req, auth, services, table).await
 }
 
-async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn one(auth: Auth, State(config): State<Config>, headers: HeaderMap, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     teacher_only(&auth, &params)?;
     let id = group_of(&auth, &params)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -331,7 +331,7 @@ async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, 
     // A cell opens its register only for the teacher of record; teacher and room names stay plain.
     let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| links.cell(subject, s, window.from, &base));
     let mut group_actions = vec![HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/new?group={id}")) }];
-    if crate::web::voice_lessons::available()
+    if crate::web::voice_lessons::available(config.voice_live)
         && db::voice_lessons::enabled(&req).await.map_err(|error| auth.internal(error))?
     {
         group_actions.insert(0, HeaderAction {

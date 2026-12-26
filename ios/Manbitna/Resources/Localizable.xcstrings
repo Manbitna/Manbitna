@@ -110085,6 +110085,52 @@
         }
       }
     },
+    "voice-connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمّ الاتصال بالحصّة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected to the lesson"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecté au cours"
+          }
+        }
+      }
+    },
+    "voice-connecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الاتصال بالحصّة…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to the lesson…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion au cours…"
+          }
+        }
+      }
+    },
     "voice-deadline" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110499,6 +110545,29 @@
         }
       }
     },
+    "voice-interrupted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقطع الاتصال. أعد الانضمام للمتابعة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connection ended. Rejoin to continue."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion a été interrompue. Rejoignez à nouveau le cours pour continuer."
+          }
+        }
+      }
+    },
     "voice-invited-count" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110610,6 +110679,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Baisser la main"
+          }
+        }
+      }
+    },
+    "voice-mic-denied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الميكروفون غير متاح. يمكنك مواصلة الاستماع."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The microphone is unavailable. You can still listen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le micro est indisponible. Vous pouvez continuer à écouter."
           }
         }
       }
@@ -110775,6 +110867,29 @@
         }
       }
     },
+    "voice-play-audio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل الصوت"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable sound"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer le son"
+          }
+        }
+      }
+    },
     "voice-policy-enabled" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110844,6 +110959,52 @@
         }
       }
     },
+    "voice-preparing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ تجهيز الغرفة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting the room ready"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation de la salle"
+          }
+        }
+      }
+    },
+    "voice-pupil-actions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إجراءات الطالب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pupil actions"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions pour cet élève"
+          }
+        }
+      }
+    },
     "voice-pupils" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110890,6 +111051,29 @@
         }
       }
     },
+    "voice-reconnect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة الانضمام"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoin lesson"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoindre à nouveau"
+          }
+        }
+      }
+    },
     "voice-refresh" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110909,6 +111093,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualiser le cours"
+          }
+        }
+      }
+    },
+    "voice-remove-pupil" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إخراج من الحصّة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from lesson"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer de la séance"
           }
         }
       }
@@ -111139,6 +111346,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réactiver le micro"
+          }
+        }
+      }
+    },
+    "voice-web-needs-script" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فعّل جافاسكريبت في المتصفّح للانضمام إلى الحصّة الصوتية."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on JavaScript in your browser to join the voice lesson."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez JavaScript dans votre navigateur pour rejoindre le cours audio."
           }
         }
       }

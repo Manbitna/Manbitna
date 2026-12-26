@@ -103,7 +103,7 @@ async fn show(
         demo: cfg!(feature = "demo"),
         registrations,
         categories: Category::ALL.into_iter()
-            .filter(|value| crate::web::voice_lessons::notification_available(*value, req.actor.role))
+            .filter(|value| crate::web::voice_lessons::notification_available(*value, req.actor.role, cfg.voice_live))
             .map(|value| CategoryView {
                 code: value.code(),
                 label: tr.t(value.label_key()),
@@ -157,7 +157,7 @@ async fn clear_lost_push(auth: Auth, Extension(db): Extension<Db>, body: Bytes) 
     Ok(no_store(StatusCode::NO_CONTENT.into_response()))
 }
 
-async fn category(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+async fn category(auth: Auth, State(cfg): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
     let form = Form::parse(&body);
     let email = match form.get("channel") {
         Some("push") => false,
@@ -173,7 +173,7 @@ async fn category(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Resu
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if !crate::web::voice_lessons::notification_available(category, req.actor.role) || (email && enabled && !email_available(&req.actor)) {
+    if !crate::web::voice_lessons::notification_available(category, req.actor.role, cfg.voice_live) || (email && enabled && !email_available(&req.actor)) {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
     if email {

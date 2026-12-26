@@ -4,18 +4,31 @@
 {% block web_push_head %}{% endblock %}
 {% block page_head %}
 <link rel="stylesheet" href="/css/voice-lessons.css">
+{% if mode == "realtimekit" %}
+<script src="/js/realtime-voice.js" defer></script>
+{% else %}
 <script src="/js/voice-lesson.js" defer></script>
+{% endif %}
 {% endblock %}
 {% block page %}
 {{ voice::header(title, back_href, tr.t("action-back"), tr.t("voice-title")) }}
-<div class="stack" id="voice-session" data-voice-refresh="{{ lesson_href }}" data-state="{{ state }}" data-ended="{{ ended }}" data-takeover="{{ takeover }}" data-testid="voice-call">
+<div class="stack" id="voice-session" data-voice-refresh="{{ lesson_href }}" data-state="{{ state }}" data-ended="{{ ended }}" data-takeover="{{ takeover }}"
+  {% if mode == "realtimekit" %}data-live-admit="{{ admit_href }}" data-live-connected="{{ connected_href }}"
+  data-child="{{ child_id }}" data-generation="{{ generation }}" data-joined="{{ joined }}"
+  data-host="{{ host }}" data-pupil-speaking="{{ speaking }}"{% endif %} data-testid="voice-call">
   {% if !notice.is_empty() %}{{ fb::banner("warning", notice) }}{% endif %}
   <div class="card stack voice-detail">
     <div class="cluster">
       {% if ended %}
       <span class="chip">{{ tr.t("voice-ended") }}</span>
       {% else %}
-      {% if state == "suspended" %}<span class="chip">{{ tr.t("voice-host-away") }}</span>{% else %}<span class="chip" data-kind="present">{{ tr.t("voice-open") }}</span>{% endif %}
+      {% if mode == "realtimekit" && preparing %}
+      <span class="chip">{{ tr.t("voice-preparing") }}</span>
+      {% else if state == "suspended" %}
+      <span class="chip">{{ tr.t("voice-host-away") }}</span>
+      {% else %}
+      <span class="chip" data-kind="present">{{ tr.t("voice-open") }}</span>
+      {% endif %}
       {% endif %}
       {% if mode == "demo" %}<span class="chip">{{ tr.t("voice-demo") }}</span>{% endif %}
     </div>
@@ -33,9 +46,30 @@
     {% if mode == "demo" && joined %}
     <div class="voice-meter" data-speaking="{{ active_sound }}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     {% endif %}
-    {% if !host || !joined %}
+    {% if mode == "realtimekit" %}
+    <noscript><p>{{ tr.t("voice-web-needs-script") }}</p></noscript>
+    <div class="stack" data-live-ui hidden>
+      <p class="t-small" data-live-status role="status" hidden></p>
+      <canvas class="voice-live-meter" data-live-meter width="136" height="32" aria-hidden="true" hidden></canvas>
+      <div class="cluster">
+        <button class="btn" type="button" data-variant="primary" data-live-join>{{ tr.t("voice-join") }}</button>
+        <button class="btn" type="button" data-variant="primary" data-live-reconnect hidden>{{ tr.t("voice-reconnect") }}</button>
+        <button class="btn" type="button" data-variant="primary" data-live-takeover hidden>{{ tr.t("voice-takeover") }}</button>
+        <button class="btn" type="button" data-variant="secondary" data-live-play hidden>{{ tr.t("voice-play-audio") }}</button>
+        {% if host %}
+        <button class="btn" type="button" data-variant="secondary" data-live-host-mic hidden data-mute="{{ tr.t("voice-mute") }}" data-unmute="{{ tr.t("voice-unmute") }}">{{ tr.t("voice-unmute") }}</button>
+        {% endif %}
+      </div>
+      <template data-live-labels
+        data-connecting="{{ tr.t("voice-connecting") }}" data-connected="{{ tr.t("voice-connected") }}"
+        data-interrupted="{{ tr.t("voice-interrupted") }}" data-unavailable="{{ tr.t("voice-error-unavailable") }}"
+        data-conflict="{{ tr.t("voice-error-conflict") }}" data-microphone="{{ tr.t("voice-mic-denied") }}"
+        data-takeover="{{ tr.t("voice-takeover-hint") }}"></template>
+    </div>
+    {% endif %}
+    {% if (mode == "demo" && (!host || !joined)) || (mode == "realtimekit" && !host && joined) %}
     {% if speaking || granted || hand || joined %}<p data-testid="voice-seat-status" data-seat-speaking="{{ speaking }}">{% if speaking %}{{ tr.t("voice-speaking") }}{% else if granted %}{{ tr.t("voice-granted") }}{% else if hand %}{{ tr.t("voice-hand-pending") }}{% else if joined %}{{ tr.t("voice-muted") }}{% endif %}</p>{% endif %}
-    <form method="post" action="{{ action }}" class="cluster">
+    <form method="post" action="{{ action }}" class="cluster"{% if mode == "realtimekit" %} data-live-controls hidden{% endif %}>
       {{ voice::seat(child_id, generation) }}
       {% if takeover %}
       <p>{{ tr.t("voice-takeover-hint") }}</p>
@@ -60,7 +94,7 @@
   </div>
 
   {% if host && joined && !ended %}
-  <section class="card stack" aria-labelledby="voice-roster-heading">
+  <section class="card stack" aria-labelledby="voice-roster-heading"{% if mode == "realtimekit" %} data-live-controls hidden{% endif %}>
     <h2 id="voice-roster-heading" class="t-heading">{{ tr.t("voice-pupils") }}</h2>
     {% if roster.is_empty() %}<p class="t-small">{{ tr.t("voice-no-pupils") }}</p>{% endif %}
     <ul class="voice-pupil-list">
@@ -81,14 +115,24 @@
           {% endif %}
         </form>
         {% endif %}
+        {% if mode == "realtimekit" %}
+        <details>
+          <summary class="link">{{ tr.t("voice-pupil-actions") }}</summary>
+          <form method="post" action="{{ action }}">
+            {{ voice::seat(child_id, generation) }}
+            <input type="hidden" name="pupil" value="{{ pupil.id }}">
+            <button type="submit" class="btn" data-variant="danger" name="command" value="remove">{{ tr.t("voice-remove-pupil") }}</button>
+          </form>
+        </details>
+        {% endif %}
       </li>
       {% endfor %}
     </ul>
   </section>
-  <div class="cluster">
+  <div class="cluster"{% if mode == "realtimekit" %} data-live-controls hidden{% endif %}>
     <form method="post" action="{{ action }}" class="cluster">
       {{ voice::seat(child_id, generation) }}
-      <button class="btn" data-variant="secondary" type="submit" name="command" value="host_mute">{% if host_muted %}{{ tr.t("voice-unmute") }}{% else %}{{ tr.t("voice-mute") }}{% endif %}</button>
+      {% if mode == "demo" %}<button class="btn" data-variant="secondary" type="submit" name="command" value="host_mute">{% if host_muted %}{{ tr.t("voice-unmute") }}{% else %}{{ tr.t("voice-mute") }}{% endif %}</button>{% endif %}
       <button class="btn" data-variant="secondary" type="submit" name="command" value="leave">{{ tr.t("voice-leave") }}</button>
     </form>
     <a class="btn" data-variant="danger" href="#voice-end-confirm" aria-haspopup="dialog" data-sheet-open>{{ tr.t("voice-end") }}</a>
@@ -108,6 +152,6 @@
     </div>
   </dialog>
   {% endif %}
-  {% if !ended %}<div class="cluster"><a class="btn" data-variant="quiet" href="{{ lesson_href }}">{{ tr.t("voice-refresh") }}</a></div>{% endif %}
+  {% if !ended %}<div class="cluster"><a class="btn" data-variant="quiet" href="{{ lesson_href }}"{% if mode == "realtimekit" %} data-live-refresh{% endif %}>{{ tr.t("voice-refresh") }}</a></div>{% endif %}
 </div>
 {% endblock %}

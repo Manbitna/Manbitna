@@ -58,7 +58,7 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - Two guardians try to join for one pupil. An explicit takeover disconnects the old device before the new one can hear or speak.
 - A pupil joins the class after start. The invitation snapshot does not expand. A removed pupil loses access immediately.
 - A teacher loses connectivity. Automatic audio suspension and early closure on teacher disconnect are out of scope for the pilot. The original lesson deadline still applies.
-- A room cannot start because the service is unavailable or the school's allowance is exhausted. Explain the failure to the teacher, offer retry when available and leave ordinary school work usable.
+- A room cannot start because the service is unavailable. Explain the failure to the teacher, offer retry when available and leave ordinary school work usable.
 
 ## Requirements *(mandatory)*
 
@@ -82,7 +82,7 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - **FR-016**: Preserve school-scoped, attributable history of audience, start, end, removal and access changes with time and reason. Retain only identifiers and event facts needed for authorisation and audit. No participant names or credentials in operational logs. Agree retention, processing locations and transfer arrangements before real use.
 - **FR-017**: Apply school language, branding, timezone, digits and date preferences. Review Arabic RTL first, including large text and long names. The assistant connector follows the same access and notification preferences. Joining, microphone consent and moderation require an interactive client.
 - **FR-018**: Demo schools MUST simulate live and ended lessons with fictional pupils, speech levels and hand raises. Deliver alerts only to the demo mailbox. No demo microphone capture, external calls or real messages. Demo users MUST never exchange live audio, even within one copy. Limit new simulated lessons per copy across roles and devices. Keep existing lessons accessible when the limit is reached.
-- **FR-019**: Prevent unapproved paid usage. If the remaining allowance cannot cover the full invited audience and teacher for the displayed duration, decline before sending invitations. Show a clear reason without revealing other schools' activity.
+- **FR-019**: Require explicit operator enablement of live voice per environment. The owner manages provider spending. Automatic allowance reservation and enforcement are outside the web pilot.
 
 ### Key Entities
 
@@ -106,4 +106,4 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 
 - First release covers immediate, supplemental 30-minute lessons. Scheduling, recurrence and content libraries are separate product decisions. The default duration is a proposed pilot setting.
 - Dependencies include 001 identity, 002 verified links, 003 groups, 004 cover, 010 demo, 012 family Home, 017 parity, 037 and 050 notifications, 041 web push, 046 selection and 051 navigation.
-- Planning must verify weak-network behaviour, safe moderation, provider privacy, cost limits and client size budgets before choosing a service. This specification authorises no spending.
+- Planning must verify weak-network behaviour, safe moderation, provider privacy and client size budgets before choosing a service. This specification authorises no spending.

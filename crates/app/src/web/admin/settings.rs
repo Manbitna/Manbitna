@@ -273,7 +273,7 @@ fn ticks(values: &[&str], selected: &[String], label: impl Fn(&str) -> String) -
         .collect()
 }
 
-fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth: &Auth, now_ms: u64, view: &View) -> SettingsPage {
+fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth: &Auth, now_ms: u64, view: &View, voice_live: bool) -> SettingsPage {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let school = &actor.school;
@@ -338,7 +338,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
     branding.method = "post";
 
     SettingsPage {
-        voice_policy_href: if crate::web::voice_lessons::available() && req.actor.role == domain::Role::Director {
+        voice_policy_href: if crate::web::voice_lessons::available(voice_live) && req.actor.role == domain::Role::Director {
             crate::web::voice_lessons::policy_href(&req.actor)
         } else {
             String::new()
@@ -431,11 +431,12 @@ async fn respond(
     now_ms: u64,
     view: &View,
     status: StatusCode,
+    voice_live: bool,
 ) -> Result<Response, Problem> {
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
         .await
         .map_err(|e| auth.internal(e))?;
-    let page = build(req, &memberships, auth, now_ms, view);
+    let page = build(req, &memberships, auth, now_ms, view, voice_live);
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
@@ -456,7 +457,7 @@ async fn show(
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor)?;
     let view = View { notice: query.get("notice").and_then(|n| notice_key(n)), ..View::default() };
-    respond(&req, &auth, (config.now_ms)(), &view, StatusCode::OK).await
+    respond(&req, &auth, (config.now_ms)(), &view, StatusCode::OK, config.voice_live).await
 }
 
 /// Which message to show next to which field. The settings form's refusals sit by their fields and
@@ -501,7 +502,7 @@ async fn save(
         }
         Err(refused) => {
             let view = refusal_view(tr, form, &refused);
-            respond(&req, &auth, (config.now_ms)(), &view, StatusCode::UNPROCESSABLE_ENTITY).await
+            respond(&req, &auth, (config.now_ms)(), &view, StatusCode::UNPROCESSABLE_ENTITY, config.voice_live).await
         }
     }
 }
@@ -571,7 +572,7 @@ async fn upload_logo(
     match outcome {
         Ok(change) => finish_logo(req, &auth, &services, change, "logo-saved").await,
         Err((StatusCode::INTERNAL_SERVER_ERROR, _)) => Err(auth.problem(ProblemCode::Internal)),
-        Err((status, view)) => respond(&req, &auth, (config.now_ms)(), &view, status).await,
+        Err((status, view)) => respond(&req, &auth, (config.now_ms)(), &view, status, config.voice_live).await,
     }
 }
 

@@ -4882,4 +4882,14 @@
     <string name="voice_host_away">En attente du retour de l’enseignant</string>
     <string name="voice_mute">Couper le micro</string>
     <string name="voice_unmute">Réactiver le micro</string>
+    <string name="voice_preparing">Préparation de la salle</string>
+    <string name="voice_web_needs_script">Activez JavaScript dans votre navigateur pour rejoindre le cours audio.</string>
+    <string name="voice_reconnect">Rejoindre à nouveau</string>
+    <string name="voice_connecting">Connexion au cours…</string>
+    <string name="voice_connected">Connecté au cours</string>
+    <string name="voice_interrupted">La connexion a été interrompue. Rejoignez à nouveau le cours pour continuer.</string>
+    <string name="voice_mic_denied">Le micro est indisponible. Vous pouvez continuer à écouter.</string>
+    <string name="voice_play_audio">Activer le son</string>
+    <string name="voice_pupil_actions">Actions pour cet élève</string>
+    <string name="voice_remove_pupil">Retirer de la séance</string>
 </resources>

@@ -1349,6 +1349,9 @@ pub async fn interrupted_response(
     response
 }
 
+#[derive(Clone)]
+pub(crate) struct VoiceMediaPage;
+
 fn secure_headers(
     response: &mut Response,
     request_id: Uuid,
@@ -1356,13 +1359,23 @@ fn secure_headers(
     browser: Option<&BrowserRequest>,
 ) {
     let problem_code = response.extensions().get::<LoggedCode>().map(|code| code.0);
+    let voice_media = response.extensions().get::<VoiceMediaPage>().is_some();
     let headers = response.headers_mut();
     // A handler that serves untrusted bytes (a school's logo) sets a stricter policy of its own.
     if !headers.contains_key(header::CONTENT_SECURITY_POLICY) {
         let mut policy = content_security_policy(nonce);
-        if let Some(browser) = browser {
-            policy.push_str("; connect-src 'self' ");
-            policy.push_str(&browser.config.origin);
+        if voice_media || browser.is_some() {
+            policy.push_str("; connect-src 'self'");
+            if voice_media {
+                policy.push_str(" https://*.realtime.cloudflare.com wss://*.realtime.cloudflare.com");
+            }
+            if let Some(browser) = browser {
+                policy.push(' ');
+                policy.push_str(&browser.config.origin);
+            }
+        }
+        if voice_media {
+            policy.push_str("; worker-src 'self' blob:");
         }
         set(headers, header::CONTENT_SECURITY_POLICY, &policy);
     }

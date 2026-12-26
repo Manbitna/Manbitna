@@ -30,7 +30,7 @@ These are alternative entry files. Either exceeds 30 KB alone. Test the actual s
 
 [Pricing](https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/) includes 10,000 audio-only participant minutes monthly per account and charges USD 0.0005 per excess minute. A 30-minute class of 25 pupils and one host consumes 780 minutes at full attendance. Twelve consume 9,360 before connection overhead. One more would exceed the free allocation. Staging and other uses of the same account reduce that headroom.
 
-The FAQ confirms that two tabs using the same token are billed separately. A database uniqueness constraint cannot prevent this. Enforce one admission in Manbitna. Use short-lived tokens and revoke a participant if Cloudflare reports a second peer. Duplicate use may overlap until detection and removal. Confirm that speaking permissions and the paid-usage boundary hold under that model. Prove a finite duration and spend bound during control-plane failure. App-side reservations alone cannot supply it. Until demonstrated, issue no real credentials outside an isolated, cost-bounded test.
+The FAQ confirms that two tabs using the same token are billed separately. Manbitna enforces one current admission, uses short-lived tokens and revokes a participant if Cloudflare reports a second peer. Duplicate use may overlap until detection and removal. The owner manages billing through the provider account and uses explicit environment enablement.
 
 Automatic suspension or early closure when the teacher disconnects is deferred by owner decision. Test fresh admission on reconnect and enforce the original deadline even when the teacher is offline.
 

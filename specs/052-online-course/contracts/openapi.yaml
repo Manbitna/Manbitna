@@ -85,7 +85,7 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Lesson'}
         '409':
-          description: Start conflicts with current state. Codes include roster_changed, lesson_already_open and voice_allowance_exhausted. An allowance refusal includes no usage figures or retry time.
+          description: Start conflicts with current state. Codes include roster_changed and lesson_already_open.
           content:
             application/problem+json:
               schema:

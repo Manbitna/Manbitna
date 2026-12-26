@@ -45,7 +45,6 @@ Run the 052 Android and iPhone test classes and the web voice and budget suites 
 3. Switch siblings on Home. Try another school, an unrelated child, an expired substitute, an unselected classmate, a teacher-parent in the wrong role and an old invitation. Check denied responses and absence of identifying details. Reject a second device until confirmed handoff.
 4. Join muted without granting microphone permission. Raise two hands, offer one turn, accept and switch turns. Verify only one pupil publishes. Test mute, silence, reduced motion and Arabic screen-reader labels. Verify no real media or external delivery in demo.
 5. Interrupt a pupil ten times. Each retry checks current rights and starts muted. Remove the speaker mid-turn and revoke the host's cover. Disconnect the teacher and verify fresh admission before the original deadline. Repeat after the deadline and verify refusal. Close for everyone and verify no later join, reminder, recording, attendance or pay changes.
-6. Set quota one second below, exactly at and one second above the required reservation. Test simultaneous requests, month rollover, delayed provider accounting and failed closure. Only covered starts succeed. Preserve holds on unknown usage.
 
 ## Public demo abuse checks
 
@@ -55,7 +54,7 @@ Extend the demo mailbox wiring test with a provider spy that fails on any call. 
 
 ## Controlled provider rehearsal
 
-Require an isolated staging allocation with an enforceable spending ceiling, synthetic identities and approved adult testers. Capture timings and counters only. No pupil data. Verify signed callback handling with invalid signatures, duplicates, reordered joins and leaves, transient failures and events for an old meeting generation.
+Require owner-enabled staging, synthetic identities and approved adult testers. Capture timings and counters only. No pupil data. Verify provider presence checks, duplicate-peer reconciliation and retries after a transient closure failure.
 
 Race normal joins from a pupil account and an eligible guardian. Verify exactly one credential is issued. Confirm takeover cannot issue a credential while the old admission is being removed. Use a synthetic second-peer event and verify the current generation is invalidated and revoked, stale events are ignored, and valid rejoin starts muted. Verify a reconnect uses current authority and requires a fresh admission. Confirm the room stops at deadline during control-plane failure. Any failure blocks real use.
 
