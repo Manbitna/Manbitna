@@ -2,7 +2,7 @@
 
 [Open the prototype](index.html) · [Four-screen overview](overview.png)
 
-Proposal awaiting founder review. These are simulated Arabic screens. No media, invitations, vendor accounts or product changes. Use the English scene bar to change viewpoint. Web, Android and iPhone share state. The first selected pupil plays the speaking role. Five pupils keep the example readable. The live scene assumes everyone invited has joined.
+Approved designs, round 1. See the [feature specification](../../../specs/052-online-course/spec.md) for the refined behaviour. These are simulated Arabic screens. No media, invitations, vendor accounts or product changes. Use the English scene bar to change viewpoint. Web, Android and iPhone share state. The first selected pupil plays the speaking role. Five pupils keep the example readable. The live scene assumes everyone invited has joined.
 
 ## Walkthrough
 
@@ -20,7 +20,7 @@ Proposal awaiting founder review. These are simulated Arabic screens. No media, 
 - **What counts as a course?** Start with a live session tied to an existing teaching group (003), 30 minutes in the example. Defer recurrence, content and replacing scheduled classes. Later attach the same room to a timetable occurrence. 039 creates group-wide expectations and notices. A subgroup call must never trigger those for everyone.
 - **Who can start?** Current assigned teacher or valid cover within its window. Require school opt-in. Snapshot the audience at start and intersect with current eligibility on every read and join. Keep one connection per child with explicit handoff. Require a teacher present, suspend pupil audio on host loss and close after a short reconnect grace period.
 - **Who hears whom?** Everyone hears the authorised speaker. Explain this before joining. No peer directory, chat, video, recording, transcript or file sharing. Validate whether one-to-one sessions and guardian-assisted participation are acceptable to the school before enabling them.
-- **How are people alerted?** One optional start push per eligible account under 037/050 preferences, only invited students and verified guardians, deduplicated. Deep-link to the authenticated invitation. Home remains available without push. Skip email for a short live call unless 050 requires it, then use an authenticated destination. Never include a provider URL or token.
+- **How are people alerted?** One optional start push per eligible account, role and child under 037/050 preferences, only invited students and verified guardians, deduplicated. Deep-link to the authenticated invitation. Home remains available without push. Offer independent opt-in email under 050, with an authenticated destination. Never include a provider URL or token.
 
 ## Delivery options
 
@@ -39,3 +39,10 @@ Proposal awaiting founder review. These are simulated Arabic screens. No media, 
 - Spike against 30 KB compressed JS per page, 15 MB app downloads, 2 s startup, 10 ms Worker CPU and 50 subrequests. Loading on demand helps Home but does not exempt the call page. If over budget, stop for a design or constitution decision. Test weak Android networks, iPhone audio routing, permission denial and Arabic screen readers. Validate provider retention, processing locations, child privacy and Algerian transfer approval before real use. Declare infrastructure via OpenTofu.
 - Test unrelated pupil, unselected classmate, sibling under another payer, expired cover, revoked guardian, teacher-parent role switch, second school and cancelled room. Seed fictional active and ended rooms, cover demo_template, and use a fake media adapter and demo mailbox for outbound notifications. No real demo calls.
 - Match web, Android and iPhone (017 parity), use Fluent and school preferences, and review Arabic with staff. Assess MCP parity for authorised discovery and status only. Keep microphone consent, joining and room tokens in interactive clients.
+
+## Review outcome
+
+- Approved screens (decided, founder, round 1). The audio view should reflect sound changes and students must receive direct start notifications (decided, founder, round 1). The approved static illustration remains a design reference. FR-012 describes live motion, silence and reduced motion.
+- Teacher entry is My groups → group header → Start voice lesson, plus the Home shortcut (FR-002).
+- Recording recommendation, pending a separate decision. Leave it off for launch. If replay is needed, start with an explicitly opted-in teacher-only recap. [Selected audio tracks](https://developers.cloudflare.com/realtime/realtimekit/recording-guide/track-recording/) require specifying the teacher, since omitting the selection includes everyone. Fail closed if selection is unavailable. Verify track-specific billing and storage before adopting. Require visible notice, consent review, authenticated playback, revocation and automatic expiry.
+- For comparison, one mixed audio export per lesson at [published rates](https://developers.cloudflare.com/realtime/realtimekit/platform/pricing/) includes 100 minutes per month then costs USD 0.003 per minute. Twenty 45-minute lessons would add USD 2.40 for export alone, assuming the full allowance is available. This estimate excludes storage and playback and does not price separate tracks.

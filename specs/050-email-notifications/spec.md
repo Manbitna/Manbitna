@@ -130,6 +130,8 @@ Example lines from the approved mockup; names and times are filled in per event.
 | Guardian | Activity rescheduled or cancelled | Essential | تغيّر موعد «الرحلة إلى المكتبة» إلى السبت 16 يناير |
 | Guardian | Other notice, correction, reminder | School notices | إعلان جديد: اجتماع أولياء الأمور |
 | Guardian | Non-urgent presence request | School notices | المدرسة تطلب حضوركم هذا الأسبوع بخصوص سلمى |
+| Student | Voice lesson started (052 FR-006–008) | Voice lessons | بدأت المعلّمة أمينة بوزيد حصّة صوتية للثانية أ |
+| Guardian | Voice lesson started for a linked child (052 FR-006–008) | Voice lessons | بدأت حصّة عمر الصوتية مع المعلّمة أمينة بوزيد |
 | Guardian | Extra session published, changed, cancelled | School notices | حصة إضافية لسلمى: الأربعاء 13 يناير على 16:00 |
 | Guardian | Session cancelled or restored | School notices | أُلغيت حصة سلمى اليوم على 16:00 |
 | Guardian | Activity invitation or reminder | School notices | دعوة لسلمى: «الرحلة إلى المكتبة» السبت 9 يناير |
