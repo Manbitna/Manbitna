@@ -15,7 +15,8 @@
     nav.dataset.fit = "";
     nav.append(...nav.mbTabs, more);
     more.hidden = false;
-    const wide = () => [...nav.children].reduce((w, c) => w + c.offsetWidth, 0) > nav.clientWidth;
+    // Unrounded widths: rounded ones can add up to a fit that overflows by part of a pixel.
+    const wide = () => [...nav.children].reduce((w, c) => w + c.getBoundingClientRect().width, 0) > nav.getBoundingClientRect().width;
     for (let i = nav.mbTabs.length - 1; i >= 0 && wide(); i--) {
       if (!nav.mbTabs[i].hasAttribute("data-selected")) more.lastChild.prepend(nav.mbTabs[i]);
     }
