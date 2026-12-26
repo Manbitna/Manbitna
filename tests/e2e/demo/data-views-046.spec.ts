@@ -81,6 +81,8 @@ for (const [role, lists] of Object.entries(LISTS)) {
       if (seen.wide > 2) wrong.push(`${list}: page scrolls sideways by ${seen.wide}`);
       if (!seen.top && !seen.views.length && !EMPTY[list]) wrong.push(`${list}: no row`);
       for (const view of seen.views) {
+        // «تحتاج قرارًا» leads to the cover desk (051), checked as «cover»: its one day may have no absence.
+        if (list === 'cover/absences' && new URL(view.href, page.url()).pathname.endsWith('/cover')) continue;
         const body = await (await page.request.get(new URL(view.href, page.url()).href)).text();
         if (!/class="dv-r/.test(body) && !(`${list} ${new URL(view.href, page.url()).searchParams.get('view') ?? ''}` in EMPTY)) wrong.push(`${list}: view «${view.text}» is empty`);
       }

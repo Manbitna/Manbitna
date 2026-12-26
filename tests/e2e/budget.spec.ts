@@ -1,10 +1,21 @@
 // JS & service worker size budget check (feature 004 US3 T089, US6 T140, Polish T152; plan.md Performance Goals).
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 
 const KB = 1024;
+
+// The budgets are about what a browser downloads, so they are measured on the files the deploy build
+// makes (tools/deploy/build-static.sh minifies them), not on the commented source the devserver serves.
+let built = '';
+test.beforeAll(() => {
+  built = mkdtempSync(join(tmpdir(), 'mb-budget-'));
+  execFileSync('bash', ['tools/deploy/build-static.sh', built], { stdio: 'pipe' });
+});
+test.afterAll(() => rmSync(built, { recursive: true, force: true }));
 
 test('022 home and account stay within the full compressed page budget', () => {
   for (const extra of [[], ['forms.js'], ['forms.js', 'toast.js']]) {
@@ -23,8 +34,7 @@ test('046 data view island stays within 3 KB and its list page within the page b
 });
 
 function gzipSize(relPath: string): number {
-  // Measure the LF source served by the Linux build even in a Windows checkout.
-  const bytes = readFileSync(join(process.cwd(), relPath), 'utf8').replace(/\r\n/g, '\n');
+  const bytes = readFileSync(join(built, relPath), 'utf8');
   return gzipSync(bytes, { level: 6 }).length;
 }
 
@@ -38,9 +48,7 @@ test('004 JS islands and service worker stay within their gzipped budgets', () =
 
   // Page total on a register page (base scripts + register island) <= 30 KB gzip.
   const baseScripts = ['static/js/ui.js', 'static/js/forms.js', 'static/js/browser-telemetry.js']
-    .map((p) => {
-      try { return gzipSize(p); } catch { return 0; }
-    })
+    .map(gzipSize)
     .reduce((a, b) => a + b, 0);
   expect(baseScripts + registerIsland, 'register page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
   expect(baseScripts + contactIsland, 'call sheet page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
@@ -49,13 +57,10 @@ test('004 JS islands and service worker stay within their gzipped budgets', () =
 test('027 scanner page stays within the page budget; the decoder loads lazily and is measured apart', () => {
   const scan = gzipSize('static/js/scan.js');
   const baseScripts = ['static/js/ui.js', 'static/js/forms.js', 'static/js/browser-telemetry.js']
-    .map((p) => {
-      try { return gzipSize(p); } catch { return 0; }
-    })
+    .map(gzipSize)
     .reduce((a, b) => a + b, 0);
   expect(scan, 'static/js/scan.js <= 6 KB gzip').toBeLessThanOrEqual(6 * KB);
   expect(baseScripts + scan, 'scanner page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
-  let decoder = 0;
-  try { decoder = gzipSize('static/js/vendor/qr-decode.js'); } catch { /* vendored with T003 */ }
+  const decoder = gzipSize('static/js/vendor/qr-decode.js');
   expect(decoder, 'lazy decoder <= 60 KB gzip').toBeLessThanOrEqual(60 * KB);
 });
