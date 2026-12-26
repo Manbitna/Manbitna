@@ -27,9 +27,9 @@ written_discussion AS (
 ),
 written_revision AS (
     INSERT INTO inbox_notice_revisions (id, school_id, notice_id, sequence, kind, body,
-        important, request_acknowledgement, pin_until, ack_epoch, actor_id)
+        important, request_acknowledgement, pin_until, ack_epoch, actor_id, title)
     SELECT app.uuid_v7(), n.school_id, n.id, 1, 'published', d.body, d.important,
-           d.request_acknowledgement, d.pin_until, 1, n.author_id
+           d.request_acknowledgement, d.pin_until, 1, n.author_id, d.title
     FROM published n JOIN draft d ON d.school_id = n.school_id
     RETURNING school_id, notice_id, sequence
 ),

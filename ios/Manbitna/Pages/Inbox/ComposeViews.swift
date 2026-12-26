@@ -21,13 +21,15 @@ extension NoticeDraftContent {
             flags: NoticeDraftFlags(
                 important: content.flags.important, requestAcknowledgement: content.flags.requestAcknowledgement,
                 pinUntil: content.flags.pinUntil
-            )
+            ),
+            title: content.title
         )
     }
 
     /// What the school receives. A blank list stays absent, so a mode that needs none sends none.
     var generated: InboxSchemas.DraftContent {
         InboxSchemas.DraftContent(
+            title: title,
             body: body,
             selection: InboxSchemas.Selection(
                 mode: .init(rawValue: selection.mode.rawValue) ?? .groups,
@@ -188,8 +190,10 @@ final class ComposeModel {
                 // What was typed while the save was under way is in the model, not in `value`.
                 let latest = edit?.content ?? value.content
                 let hasNewEdits = latest != pending.content
+                var saved = NoticeDraftContent(draft.content)
+                saved.title = latest.title
                 value = Edit(
-                    content: hasNewEdits ? latest : NoticeDraftContent(draft.content),
+                    content: hasNewEdits ? latest : saved,
                     id: draft.id, revision: draft.revision, dirty: hasNewEdits
                 )
                 update(value)
@@ -437,6 +441,10 @@ struct ComposeNoticeView: View {
             }
             .disabled(!canEdit)
         }
+        InboxTitleField(
+            text: Binding(get: { content.title ?? "" }, set: { var next = content; next.title = $0.isEmpty ? nil : $0; model.change(next) }),
+            enabled: canEdit
+        )
         MbTextArea(
             label: l10n.t("inbox-body"),
             text: Binding(get: { content.body }, set: { var next = content; next.body = $0; model.change(next) }),

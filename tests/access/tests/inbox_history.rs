@@ -40,7 +40,7 @@ async fn an_old_acknowledgement_cannot_reach_a_concurrent_corrections_new_epoch(
                 new_id(),
                 "تعديل موعد تجريبي",
                 Change::Correct {
-                    body: "الموعد التجريبي الجديد",
+                    title: None, body: "الموعد التجريبي الجديد",
                     significant: true,
                     fresh_acknowledgement: true,
                 },

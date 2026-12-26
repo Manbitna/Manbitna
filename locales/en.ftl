@@ -3381,6 +3381,8 @@ groups-review-transfer-effect = Membership in { $from } ends and membership in {
 groups-review-end-effect = Membership in { $group } ends on { $date }. The earlier record is kept.
 
 # compose title (US4) (feature 027)
+item-title-label = Title (optional)
+item-title-hint = The title shows on lock screens and in email. Leave private details out of it.
 inbox-title-hint = The first line of the text is the notice’s title in the review.
 
 # Receipts (006, receipts milestone). The layout is the one approved on 2026-12-15.
@@ -4896,6 +4898,7 @@ spotlight-register-submitted = This register is submitted. A correction needs a 
 # Feature 045: printable documents.
 ops-metric-browser-ms = Browser time (ms)
 ops-metric-pdf-refused = Documents refused, allowance used up
+ops-metric-emails-skipped = Alert emails dropped, allowance used up
 pdf-busy = The document could not be prepared just now. Try again shortly.
 pdf-footer = Internal document · printed by { $name } · { $at }
 pdf-page = Page
@@ -5282,6 +5285,134 @@ activities-notice-changed = Changes saved.
 activities-notice-reasked = Changes saved and invitation sent again. Pupils: { $count }.
 activities-notice-cancelled = Activity cancelled.
 
+## 050: notification lines (specs/050-email-notifications/contracts/content.md)
+notify-urgent-request = Urgent request: please come to school for { $child }
+notify-urgent-request-reminded = Urgent reminder: we are still waiting for you for { $child }
+notify-urgent-cancelled = The request about { $child } is cancelled, no need to come
+notify-urgent-notice = Important notice: { $name }. Please confirm you have read it
+notify-urgent-notice-corrected = Correction to an important notice: { $name }. Please confirm again
+notify-urgent-notice-reminded = Reminder: you have not yet confirmed reading “{ $name }”
+notify-urgent-notice-untitled = Important notice from the office. Please confirm you have read it
+notify-urgent-notice-corrected-untitled = Correction to an important notice from the office. Please confirm again
+notify-urgent-notice-reminded-untitled = Reminder: you have not yet confirmed reading an important notice from the office
+notify-activity-change-changed = “{ $name }” has moved to { $date }
+notify-activity-change-cancelled = The activity “{ $name }” planned for { $date } is cancelled
+notify-notice = New notice: { $name }
+notify-notice-corrected = Correction to a notice: { $name }
+notify-notice-reminded = Notice reminder: { $name }
+notify-notice-untitled = New notice from the office
+notify-notice-corrected-untitled = Correction to a notice from the office
+notify-notice-reminded-untitled = Reminder of a notice from the office
+notify-request = The school asks you to come this week about { $child }
+notify-request-reminded = Reminder: the school needs you about { $child } before { $date }
+notify-extra-family = Extra session for { $child }: { $date } at { $time }
+notify-extra-family-changed = The extra session for { $child } has moved: { $date } at { $time }
+notify-extra-family-cancelled = The extra session for { $child } on { $date } is cancelled
+notify-session-family-cancelled = { $child }’s session { $date } at { $time } is cancelled
+notify-session-family-restored = { $child }’s session { $date } at { $time } is back on
+notify-invitation = Invitation for { $child }: “{ $name }” { $date }
+notify-invitation-reminded = Reminder: we are waiting for your answer to “{ $name }”
+notify-supervisor = You are asked to supervise “{ $name }”
+notify-supervisor-changed = “{ $name }”, which you supervise, has moved to { $date }
+notify-supervisor-cancelled = The activity “{ $name }” you were to supervise is cancelled
+notify-attendance = { $child } was marked late for today’s session
+notify-attendance-absent = { $child } was marked absent from today’s session
+notify-arrival = { $child } arrived at school at { $time }
+notify-progress = New in { $child }’s progress: memorisation and review
+notify-note = New note from { $teacher } about { $child }
+notify-note-corrected = Correction to { $teacher }’s note about { $child }. Please confirm you have read it
+notify-note-reminded = Reminder: you have not yet confirmed reading a note about { $child }
+notify-note-answer = { $teacher } replied to your message about { $child }
+notify-thread-office = New reply from the office on “{ $name }”
+notify-thread-guardian = New reply from a guardian on “{ $name }”
+notify-thread-office-untitled = New private reply from the office
+notify-thread-guardian-untitled = New private reply from a guardian
+notify-conversation = New message in the conversation “{ $name }”
+notify-decision-adopted = Decision on your suggestion: adopted
+notify-decision-deferred = Decision on your suggestion: deferred
+notify-cover = Cover: { $name } session { $date } { $time }
+notify-cover-changed = Cover changed: { $name } session { $date } { $time }
+notify-cover-cancelled = Cover cancelled: { $name } session { $date } { $time }
+notify-absence = Your absence on { $date } is confirmed
+notify-absence-withdrawn = Your absence on { $date } was withdrawn
+notify-office-session-cancelled = The office cancelled your session with { $name } { $date } { $time }
+notify-office-session-restored = The office restored your session with { $name } { $date } { $time }
+notify-register = Reminder: the register for { $name } is not filled in yet
+notify-extra-teacher = The office added an extra session for you: { $date } { $time }
+notify-extra-teacher-changed = The office changed your extra session: { $date } { $time }
+notify-extra-teacher-cancelled = The office cancelled your extra session on { $date }
+notify-note-reply = { $child }’s guardian replied to your note
+notify-note-reply-direction = The office replied to your note about { $child }
+notify-urgent-staff-notice = Important staff notice: { $name }
+notify-urgent-staff-notice-untitled = Important staff notice from the office
+notify-staff-notice = New staff notice: { $name }
+notify-staff-notice-untitled = New staff notice from the office
+notify-absence-reported =
+    { $teacher } is absent on { $date }: { $count ->
+        [one] { $count } session needs cover
+       *[other] { $count } sessions need cover
+    }
+notify-teacher-cancel = { $teacher } cancelled the { $name } session { $date } { $time }
+notify-escalation = No answer to the urgent request for { $child }: a call is needed
+notify-escalation-call = { $child }’s guardian asks for a call about the urgent request
+notify-extra-direction = { $teacher } added an extra session: { $date } { $time }
+notify-extra-direction-changed = { $teacher } changed the extra session: { $date } { $time }
+notify-extra-direction-cancelled = { $teacher } cancelled the extra session on { $date }
+notify-note-direction = { $teacher } sent the office a note about { $child }
+notify-note-direction-family = A guardian replied to a note about { $child }
+notify-new-suggestion =
+    { $count ->
+        [one] { $count } new suggestion to review
+       *[other] { $count } new suggestions to review
+    }
+notify-enquiry = New enquiry from a guardian: “{ $name }”
+notify-enquiry-assigned = An enquiry is assigned to you: “{ $name }”
+notify-enquiry-untitled = New enquiry from a guardian waiting to be assigned
+notify-enquiry-assigned-untitled = A guardian’s enquiry is assigned to you
+notify-teacher = { $name }
+notify-today = today
+notify-tomorrow = tomorrow
+notify-comma = ,{" "}
+notify-before = before { $date }
+notify-sent-at = sent at { $time }
+notify-session-at = { $time } session
+notify-sessions =
+    { $count ->
+        [one] { $count } session
+       *[other] { $count } sessions
+    }
+notify-office = The office
+notify-guardian = The guardian
+notify-a-guardian = A guardian
+notify-please-acknowledge = Please confirm you have read it
+notify-status-late = Late
+notify-status-absent = Absent
+notify-status-confirmed = Confirmed
+notify-status-withdrawn = Withdrawn
+notify-label-child = Pupil
+notify-label-time = Time
+notify-label-place = Place
+notify-label-title = Title
+notify-label-from = From
+notify-label-activity = Activity
+notify-label-was = Was
+notify-label-now = Now
+notify-label-group = Group
+notify-label-date = Date
+notify-label-room = Room
+notify-label-status = Status
+notify-label-news = New
+notify-label-teacher = Teacher
+notify-label-required = To do
+notify-label-conversation = Conversation
+notify-label-decision = Decision
+notify-label-substitute = Cover
+notify-label-absent = Absent
+notify-label-sessions = Sessions
+notify-label-count = Count
+notify-decision-adopted-word = Adopted
+notify-decision-deferred-word = Deferred
+
 # 049 insurance status
 insurance-col = Insurance
 insurance-yes = Insured
@@ -5293,3 +5424,13 @@ insurance-changed = { $count ->
    *[other] { $count } people changed
 }
 audit-action-insurance-set = Insurance status changed
+
+# 050 email channel
+notification-channel-push = Push
+notification-channel-email = Email
+notification-email-address = Emails go to { $email }
+notification-email-unavailable = Add a verified email address to your account to receive emails.
+notify-email-open = Open in Manbitna
+notify-email-reason = You received this email because you turned on email for “{ $category }”.
+notify-email-preferences = Alert preferences
+notify-email-powered = Powered by Manbitna

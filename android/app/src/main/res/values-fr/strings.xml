@@ -2777,20 +2777,10 @@
     <string name="school_native_iphone">Télécharger sur l’App Store</string>
     <string name="email_invitation_install">Après avoir activé votre compte, vous pouvez installer l’application de l’école sur votre ordinateur pour y accéder depuis son icône sans mémoriser l’adresse du site.</string>
     <string name="school_install_title">Ouvrez votre école en un clic</string>
-    <string name="school_install_intro">Installez l’application sur cet ordinateur pour ouvrir votre école depuis son icône sans saisir d’adresse.</string>
+    <string name="school_install_intro">Installez votre école sur cet ordinateur et ouvrez-la en un clic.</string>
+    <string name="school_install_safari_hint">Dans Safari, choisissez Fichier, puis Ajouter au Dock.</string>
     <string name="school_install_action">Installer l’application</string>
-    <string name="school_install_help">Étapes d’installation</string>
     <string name="school_install_later">Plus tard</string>
-    <string name="school_install_browser">Choisissez votre navigateur</string>
-    <string name="school_install_edge">Microsoft Edge</string>
-    <string name="school_install_chrome">Google Chrome</string>
-    <string name="school_install_safari">Safari sur Mac</string>
-    <string name="school_install_edge_steps">Ouvrez le menu du navigateur, puis « Autres outils » et « Applications ». Choisissez d’installer ce site en tant qu’application et confirmez.</string>
-    <string name="school_install_chrome_steps">Ouvrez le menu du navigateur, puis « Caster, enregistrer et partager ». Choisissez d’installer la page en tant qu’application et confirmez.</string>
-    <string name="school_install_safari_steps">Sous macOS 14 ou version ultérieure, ouvrez « Fichier », puis « Ajouter au Dock » et confirmez.</string>
-    <string name="school_install_launch">Retrouvez votre école par son nom dans le menu Démarrer de Windows ou dans le dossier Applications du Mac. Épinglez son icône à la barre des tâches ou au Dock.</string>
-    <string name="school_install_shared">Sur un ordinateur partagé, déconnectez-vous de l’application et du navigateur avant de partir. Fermer la fenêtre ne suffit pas.</string>
-    <string name="school_install_blocked">Si l’installation est indisponible, vous pouvez continuer à travailler ici dans le navigateur.</string>
     <string name="attendance_cards_print">Imprimer les cartes élèves</string>
     <string name="attendance_card_qr">Code QR de la carte élève</string>
     <string name="attendance_cards_unavailable">L’impression des cartes de présence est actuellement indisponible.</string>
@@ -3016,6 +3006,8 @@
     <string name="groups_review_confirm_end">Confirmer la fin de l’adhésion</string>
     <string name="groups_review_transfer_effect">Son adhésion à %1$s prend fin et celle de %2$s commence le %3$s. Ses autres groupes ne changent pas et l’historique est conservé.</string>
     <string name="groups_review_end_effect">L’adhésion à %1$s prend fin le %2$s. L’historique reste conservé.</string>
+    <string name="item_title_label">Titre (facultatif)</string>
+    <string name="item_title_hint">Le titre s’affiche sur l’écran verrouillé et dans l’e-mail. N’y mettez rien de privé.</string>
     <string name="inbox_title_hint">La première ligne du texte sert de titre à la vérification.</string>
     <string name="receipt_number">N° du reçu</string>
     <string name="receipt_pupil">Nom et prénom de l’élève</string>
@@ -4386,6 +4378,7 @@
     <string name="spotlight_register_submitted">Cet appel est envoyé. Une correction demande un motif.</string>
     <string name="ops_metric_browser_ms">Temps navigateur (ms)</string>
     <string name="ops_metric_pdf_refused">Documents refusés, quota épuisé</string>
+    <string name="ops_metric_emails_skipped">E-mails d’alerte abandonnés, quota épuisé</string>
     <string name="pdf_busy">Impossible de préparer le document pour le moment. Réessayez dans un instant.</string>
     <string name="pdf_footer">Document interne · imprimé par : %1$s · %2$s</string>
     <string name="pdf_page">Page</string>
@@ -4763,4 +4756,13 @@
     <string name="insurance_no">Non assuré</string>
     <string name="insurance_mark">Marquer assuré</string>
     <string name="insurance_unmark">Retirer l’assurance</string>
+    <plurals name="insurance_changed">
+        <item quantity="one">%1$d personne modifiée</item>
+        <item quantity="other">%1$d personnes modifiées</item>
+    </plurals>
+    <string name="audit_action_insurance_set">Modification de l’assurance</string>
+    <string name="notification_channel_push">Notification</string>
+    <string name="notification_channel_email">E-mail</string>
+    <string name="notification_email_address">Les e-mails arrivent à %1$s</string>
+    <string name="notification_email_unavailable">Ajoutez une adresse e-mail vérifiée à votre compte pour recevoir les e-mails.</string>
 </resources>

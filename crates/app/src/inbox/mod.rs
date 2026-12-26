@@ -2,6 +2,7 @@
 
 pub mod attendance;
 pub mod delivery;
+pub mod message;
 // 039 exceptional session
 pub mod extra_sessions;
 pub mod session_cancel;

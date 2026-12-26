@@ -18,7 +18,7 @@ async fn outstanding_reminders_appear_in_app_and_stop_after_acknowledgement() {
         &req,
         new_id(),
         &Content {
-            body: "إعلان يحتاج إلى تأكيد".into(),
+            title: None, body: "إعلان يحتاج إلى تأكيد".into(),
             flags: Flags {
                 request_acknowledgement: true,
                 ..Flags::default()

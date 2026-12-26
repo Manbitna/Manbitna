@@ -16,6 +16,8 @@ can build on 005. Input: `design/mockups/038-040-review/index.html` and the NOTE
 discussion") and step 3 of "The day the pilot should handle", plus the Arabic director brief
 ("صندوق رسائل المدرسة", "التطبيق والتنبيهات والاتصال المباشر").
 
+**Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) replaces the email fallback of FR-026 and the "never email" rule of FR-034: email follows a per-category switch. It also adds an optional title to notices and private threads. Not built yet.
+
 ## Clarifications
 
 ### Session 2026-11-30

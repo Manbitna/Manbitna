@@ -45,6 +45,7 @@ struct HistoryPage {
     action: String,
     command: Uuid,
     revision: i32,
+    subject: String,
     body: String,
     can_correct: bool,
     can_archive: bool,
@@ -118,6 +119,7 @@ async fn history(
         command: uuid_v7((cfg.now_ms)()),
         revision: current.reference.sequence,
         body: current.body,
+        subject: current.title.unwrap_or_default(),
         can_correct: !current.archived && current.can_correct,
         can_archive: !current.archived && req.actor.role.is_office(),
         items,
@@ -136,6 +138,7 @@ async fn correct(
 ) -> Result<Response, Problem> {
     let form = Form::parse(&body);
     let change = Change::Correct {
+        title: form.get("title"),
         body: form.get("body").unwrap_or_default(),
         significant: form.get("significant").is_some(),
         fresh_acknowledgement: form.get("fresh_acknowledgement").is_some(),

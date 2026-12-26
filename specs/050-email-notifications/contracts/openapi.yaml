@@ -1,0 +1,49 @@
+openapi: 3.0.3
+info:
+  title: Notification preferences with email
+  version: 0.2.0
+# Extends specs/037-mobile-push-notifications/contracts/openapi.yaml. Additive: old apps keep working.
+paths:
+  /m/{membershipId}/notification-preferences:
+    parameters:
+      - { in: path, name: membershipId, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listNotificationCategories
+      responses:
+        '200': { description: Categories of the role, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
+    put:
+      operationId: setNotificationCategory
+      parameters:
+        - { in: header, name: Idempotency-Key, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CategoryChange' } } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
+        '400': { description: 'invalid_notification_category (unknown, not for this role, or push of a mandatory one)' }
+        '409': { description: 'email_unavailable: no verified sign-in address' }
+components:
+  schemas:
+    CategoryChange:
+      type: object
+      required: [category, enabled]
+      additionalProperties: false
+      properties:
+        category: { type: string }
+        enabled: { type: boolean }
+        channel: { type: string, enum: [push, email], default: push }
+    Preferences:
+      type: object
+      required: [categories, emailAvailable]
+      properties:
+        emailAvailable: { type: boolean }
+        categories:
+          type: array
+          items:
+            type: object
+            required: [category, mandatory, enabled, emailEnabled]
+            properties:
+              category: { type: string }
+              mandatory: { type: boolean }
+              enabled: { type: boolean, description: push }
+              emailEnabled: { type: boolean }

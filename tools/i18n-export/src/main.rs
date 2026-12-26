@@ -276,6 +276,8 @@ fn convert(source: &str, lang: &str, errors: &mut Vec<String>) -> Exported {
     let mut variables = BTreeMap::new();
     for entry in &parsed.body {
         match entry {
+            // 050: notification lines are built on the server; no app shows them from its catalog.
+            Entry::Message(m) if m.id.name.starts_with("notify-") => {}
             Entry::Message(m) => {
                 let (res, vars) = convert_message(m, Target::Android, &mut local);
                 resources.extend(res);

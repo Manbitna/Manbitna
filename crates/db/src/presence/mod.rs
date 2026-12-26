@@ -176,6 +176,7 @@ pub async fn send(req: &Request<'_>, student: Uuid, input: SendInput, body: &str
         return Err(Refusal::UrgentOpen(open));
     }
     let content = Content {
+        title: None,
         body: body.into(),
         selection: Selection::Pupils { ids: vec![student], item: Some(item(input.urgent)) },
         flags: Flags::default(),
@@ -441,6 +442,7 @@ pub async fn group_send(
         .filter_map(|p| p.excluded.map(|e| json!({"studentId": p.student_id, "cause": e.code()})))
         .collect::<Vec<_>>());
     let content = Content {
+        title: None,
         body: body.into(),
         selection: Selection::Pupils { ids: included, item: Some(item(true)) },
         flags: Flags::default(),

@@ -16,7 +16,7 @@ struct SuggestionDraftTests {
         var stored: String?
         var onSend: () -> Void = {}
 
-        func send(id: String, text: String) async throws(APIError) -> SugWire.Suggestion {
+        func send(id: String, text: String, title: String?) async throws(APIError) -> SugWire.Suggestion {
             sends.append((id, text))
             onSend()
             if offline { throw APIError.transport(.offline) }

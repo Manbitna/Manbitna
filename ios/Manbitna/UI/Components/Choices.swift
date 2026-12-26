@@ -136,18 +136,21 @@ struct MbSwitch: View {
     let label: String
     @Binding var isOn: Bool
     var enabled = true
+    /// False in a table of switches: the label is then only read by VoiceOver.
+    var showsLabel = true
 
     @Environment(\.mbTheme) private var theme
 
     var body: some View {
         Toggle(isOn: $isOn) { Text(verbatim: label) }
-            .toggleStyle(MbSwitchStyle(theme: theme))
+            .toggleStyle(MbSwitchStyle(theme: theme, showsLabel: showsLabel))
             .disabled(!enabled)
     }
 }
 
 private struct MbSwitchStyle: ToggleStyle {
     let theme: MbTheme
+    let showsLabel: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var target = Tokens.Size.touchTarget
@@ -158,10 +161,12 @@ private struct MbSwitchStyle: ToggleStyle {
         let track: Color = !isEnabled ? colors.line : on ? colors.main : colors.stone
         return Button { configuration.isOn.toggle() } label: {
             HStack(spacing: Tokens.Space.s3) {
-                configuration.label
-                    .mbText(theme.type.body)
-                    .foregroundStyle(isEnabled ? colors.fg : colors.stone)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if showsLabel {
+                    configuration.label
+                        .mbText(theme.type.body)
+                        .foregroundStyle(isEnabled ? colors.fg : colors.stone)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 ZStack(alignment: on ? .trailing : .leading) {
                     Capsule().fill(track)
                     Circle().fill(on ? colors.onMain : colors.bg).frame(width: 20, height: 20).padding(2)

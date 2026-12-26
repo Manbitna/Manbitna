@@ -249,7 +249,7 @@ async fn notice_discussion_official_answer_useful_vote_and_closure() {
         &req,
         new_id(),
         &Content {
-            body: "إعلان خاص بالردود فقط".into(),
+            title: None, body: "إعلان خاص بالردود فقط".into(),
             selection: Selection::TeachersOnly,
             flags: Flags::default(),
         },
@@ -268,7 +268,7 @@ async fn notice_discussion_official_answer_useful_vote_and_closure() {
         &req,
         new_id(),
         &Content {
-            body: "رحلة إلى الحديقة النباتية يوم الخميس".into(),
+            title: None, body: "رحلة إلى الحديقة النباتية يوم الخميس".into(),
             selection: Selection::TeachersOnly,
             flags: Flags {
                 discussion_enabled: true,
@@ -637,7 +637,7 @@ async fn guardian_attribution_masks_personal_name_from_other_guardians() {
         &req,
         new_id(),
         &Content {
-            body: "اجتماع أولياء الأمور للفصل الأول".into(),
+            title: None, body: "اجتماع أولياء الأمور للفصل الأول".into(),
             selection: Selection::AllGuardians,
             flags: Flags {
                 discussion_enabled: true,

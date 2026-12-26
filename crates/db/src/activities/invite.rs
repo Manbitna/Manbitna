@@ -84,7 +84,7 @@ pub(super) async fn send(req: &Request<'_>, id: Uuid, ids: Vec<Uuid>, event: Eve
         teachers_may_send: false,
         reply_to: None,
     };
-    let content = Content { body: body.into(), selection: Selection::Pupils { ids, item: Some(item) }, flags: Flags::default() };
+    let content = Content { title: None, body: body.into(), selection: Selection::Pupils { ids, item: Some(item) }, flags: Flags::default() };
     let draft = inbox::create_draft(req, key, &content).await?.id;
     let preview = inbox::preview(req, draft).await?;
     let publication = Uuid::from_u128(key.as_u128() ^ 1);

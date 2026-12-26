@@ -85,6 +85,9 @@ async fn items(req: &Request<'_>, auth: &Auth, list: &[Suggestion]) -> Result<Ve
                 "id": s.id, "text": s.body, "sentAt": s.sent_at.to_rfc3339(), "state": s.state.as_str(), "version": s.version,
                 "unseen": !director && s.unseen, "events": events,
             });
+            if let Some(title) = &s.title {
+                item["title"] = json!(title);
+            }
             if director {
                 item["authorName"] = json!(s.author_name);
                 item["authorRole"] = json!(s.author_role);
@@ -175,6 +178,8 @@ fn refused(auth: &Auth, req: &Request<'_>, refusal: Refusal) -> Problem {
 #[derive(Deserialize)]
 struct Sent {
     id: Uuid,
+    #[serde(default)]
+    title: Option<String>,
     text: String,
 }
 
@@ -184,7 +189,10 @@ async fn send(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, body
     let Some(text) = rules::text(&sent.text) else {
         return Err(invalid(&auth, &req, "text", "suggestions-error-text"));
     };
-    let s = match suggestions::send(&req, sent.id, &text).await {
+    let Ok(title) = domain::inbox::title(sent.title.as_deref()) else {
+        return Err(invalid(&auth, &req, "title", "item-title-hint"));
+    };
+    let s = match suggestions::send(&req, sent.id, &text, title.as_deref()).await {
         Ok(s) => s,
         Err(r) => return Err(refused(&auth, &req, r)),
     };

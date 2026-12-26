@@ -498,7 +498,7 @@ async fn a_familys_acknowledgement_and_reply_alert_the_author() {
     inbox::record_receipt(&req, notice, n.reference.sequence, new_id(), ReceiptEvent::Acknowledged).await.unwrap();
     let ack = bn::alerts::family_answered(&req, Some(notice), None).await.unwrap();
     assert_eq!(ack.len(), 1, "the acknowledgement alerts the author");
-    let thread = inbox::start_thread(&req, inbox::NewThread::NoticeReply { notice, child: Some(pupil) }, "شكرًا", new_id()).await.unwrap();
+    let thread = inbox::start_thread(&req, inbox::NewThread::NoticeReply { notice, child: Some(pupil) }, "شكرًا", None, new_id()).await.unwrap();
     assert_eq!(bn::alerts::family_answered(&req, None, Some(thread)).await.unwrap().len(), 1, "the reply alerts the author");
     // An ordinary notice, or a staff caller, alerts nobody.
     assert!(bn::alerts::family_answered(&req, Some(new_id()), None).await.unwrap().is_empty());

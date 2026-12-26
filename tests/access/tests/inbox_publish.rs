@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 fn draft(group_ids: Vec<Uuid>) -> Content {
     Content {
-        body: "درس الأربعاء في القاعة 3".into(),
+        title: None, body: "درس الأربعاء في القاعة 3".into(),
         selection: Selection::Groups {
             ids: group_ids,
             recipients: Some(GroupRecipients::Guardians),

@@ -12,10 +12,11 @@ use db::inbox::{
     dispatch::{self, Device},
 };
 use domain::notifications::Category;
-use i18n::Translator;
+use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use super::{BASE, base, command};
+use crate::api::inbox::email_available;
 use crate::inbox::{delivery, problem};
 use crate::web::{no_store, render, see_other, students::common::chrome};
 use crate::{
@@ -33,7 +34,6 @@ pub(super) fn routes() -> Router<Config> {
         .route(&format!("{BASE}/preferences"), get(show))
         .route("/s/{slug}/{role}/notifications/preferences", get(show))
         .route(&format!("{BASE}/preferences/category"), post(category))
-        .route(&format!("{BASE}/preferences/email"), post(email))
         .route(&format!("{BASE}/preferences/push"), post(register))
         .route(&format!("{BASE}/preferences/push/status"), get(push_status).post(clear_lost_push))
         .route(&format!("{BASE}/preferences/push/{{id}}"), post(revoke))
@@ -48,7 +48,8 @@ struct PreferencesPage {
     no_actions: Vec<HeaderAction>,
     back: String,
     command: Uuid,
-    email_enabled: bool,
+    email_available: bool,
+    email_note: String,
     demo: bool,
     registrations: Vec<Uuid>,
     public_key: Option<String>,
@@ -60,6 +61,7 @@ struct CategoryView {
     label: String,
     mandatory: bool,
     enabled: bool,
+    email: bool,
 }
 
 async fn show(
@@ -70,15 +72,17 @@ async fn show(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let preferences = dispatch::preferences(&req)
-        .await
-        .map_err(|e| auth.internal(e))?;
     let registrations = dispatch::web_registrations(&req)
         .await
         .map_err(|e| auth.internal(e))?;
     let saved = db::notifications::preferences(&req)
         .await
         .map_err(|e| problem(&auth, e))?;
+    let email = db::notifications::email_preferences(&req)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let email_available = email_available(&req.actor);
+    let address = req.actor.account_email.clone();
     let title = crate::page::translator_for_actor(&req.actor).t("inbox-alert-preferences");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let page = PreferencesPage {
@@ -88,7 +92,14 @@ async fn show(
         no_actions: vec![],
         back: base(&req.actor),
         command: uuid_v7((cfg.now_ms)()),
-        email_enabled: preferences.email_enabled,
+        email_available,
+        email_note: if !email_available {
+            tr.t("notification-email-unavailable")
+        } else if address.is_empty() {
+            String::new()
+        } else {
+            tr.t_args("notification-email-address", &Args::new().str("email", address))
+        },
         demo: cfg!(feature = "demo"),
         registrations,
         categories: Category::ALL.into_iter()
@@ -98,6 +109,7 @@ async fn show(
                 label: tr.t(value.label_key()),
                 mandatory: value.mandatory(),
                 enabled: value.enabled(saved.iter().find(|(kind, _)| *kind == value).map(|(_, enabled)| *enabled)),
+                email: email.contains(&(value, true)),
             })
             .collect(),
         public_key: key.map(|Extension(key)| key.0),
@@ -145,24 +157,14 @@ async fn clear_lost_push(auth: Auth, Extension(db): Extension<Db>, body: Bytes) 
     Ok(no_store(StatusCode::NO_CONTENT.into_response()))
 }
 
-async fn email(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
-    let form = Form::parse(&body);
-    let enabled = match form.get("enabled") {
-        Some("true") => true,
-        Some("false") => false,
-        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
-    };
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = auth.begin(&mut conn).await?;
-    dispatch::set_email(&req, enabled, command(&form, &auth)?)
-        .await
-        .map_err(|e| problem(&auth, e))?;
-    return_after(req, &auth).await
-}
-
 async fn category(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
     let form = Form::parse(&body);
-    let category = form.get("category").and_then(Category::parse).filter(|value| !value.mandatory())
+    let email = match form.get("channel") {
+        Some("push") => false,
+        Some("email") => true,
+        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+    };
+    let category = form.get("category").and_then(Category::parse).filter(|value| email || !value.mandatory())
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     let enabled = match form.get("enabled") {
         Some("true") => true,
@@ -171,11 +173,14 @@ async fn category(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Resu
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if !category.in_settings(req.actor.role) {
+    if !category.in_settings(req.actor.role) || (email && enabled && !email_available(&req.actor)) {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
-    db::notifications::set_preference(&req, category, enabled)
-        .await
+    if email {
+        db::notifications::set_email_preference(&req, category, enabled).await
+    } else {
+        db::notifications::set_preference(&req, category, enabled).await
+    }
         .map_err(|e| problem(&auth, e))?;
     return_after(req, &auth).await
 }

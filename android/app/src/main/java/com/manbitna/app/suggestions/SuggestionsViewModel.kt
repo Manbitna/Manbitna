@@ -30,6 +30,7 @@ internal fun uuidV7(now: Long = System.currentTimeMillis(), random: SecureRandom
  */
 internal class SuggestionDraft(private val api: SuggestionsApi, private val newId: () -> String = { uuidV7() }) {
     var text by mutableStateOf("")
+    var title by mutableStateOf("")
     var id by mutableStateOf(newId())
         private set
     var sending by mutableStateOf(false)
@@ -42,13 +43,17 @@ internal class SuggestionDraft(private val api: SuggestionsApi, private val newI
     suspend fun send(): Boolean {
         if (sending || !sendable(text)) return false
         val submitted = text.trim()
+        val subject = title.trim().ifEmpty { null }
         sending = true
         failure = null
         sent = false
         return try {
-            val receipt = api.send(id, submitted)
+            val receipt = api.send(id, submitted, subject)
             // The receipt of an earlier, unconfirmed send may hold older text: keep what was typed since.
-            if (receipt.text.trim() == submitted) text = ""
+            if (receipt.text.trim() == submitted) {
+                text = ""
+                title = ""
+            }
             id = newId()
             sent = true
             true

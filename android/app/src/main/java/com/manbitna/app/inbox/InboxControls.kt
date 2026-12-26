@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import androidx.annotation.StringRes
@@ -185,6 +186,15 @@ internal fun InboxHeading(@StringRes title: Int) {
         style = LocalMbType.current.bodyStrong,
         color = LocalMbColors.current.fg,
         modifier = Modifier.semantics { heading() },
+    )
+}
+
+/** 050 FR-019, FR-022: the optional title, with the warning that it is read on lock screens. */
+@Composable
+internal fun InboxTitleField(value: String, enabled: Boolean, onChange: (String) -> Unit) {
+    MbTextField(
+        value, { onChange(it.take(120)) }, stringResource(R.string.item_title_label),
+        help = stringResource(R.string.item_title_hint), enabled = enabled,
     )
 }
 

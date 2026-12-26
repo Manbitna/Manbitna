@@ -3,6 +3,7 @@
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 {% if let Some(name) = label %}<h2 class="t-heading"><bdi>{{ name }}</bdi></h2>{% endif %}
+{% if let Some(subject) = subject %}<p class="t-body" dir="auto">{{ subject }}</p>{% endif %}
 {% if !entries.is_empty() %}
 <ul class="stack" data-testid="inbox-thread-entries">
   {% for entry in entries %}

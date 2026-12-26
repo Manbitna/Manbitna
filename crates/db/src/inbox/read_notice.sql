@@ -41,6 +41,7 @@ readable AS (
               AND app.current_actor_role() <> 'student') AS discussion_conversation_id,
            r.sequence, r.important, r.request_acknowledgement, r.pin_until, r.kind = 'archived' AS archived,
            coalesce(r.kind <> 'archived' AND r.pin_until >= n.school_day, false) AS pinned,
+           r.title,
            coalesce(r.body, (
                SELECT previous.body FROM inbox_notice_revisions previous
                WHERE previous.school_id = n.school_id AND previous.notice_id = n.id AND previous.body IS NOT NULL

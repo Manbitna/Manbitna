@@ -1,5 +1,6 @@
 package com.manbitna.app.suggestions
 
+import com.manbitna.app.inbox.InboxTitleField
 import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.ui.components.MbBottomSheet
 import androidx.compose.foundation.layout.padding
@@ -215,7 +216,7 @@ internal fun SuggestionBox(
             val date = formatMoment(item.sentAt, identity.timezone, language, identity.monthNames, digits)
             MbDataRow(
                 id = item.id,
-                title = isolate(item.text),
+                title = isolate(item.title ?: item.text),
                 second = listOfNotNull(date, item.authorName?.takeIf { access.canReview }?.let(::isolate)).joinToString(" · "),
                 chip = if (item.unseen) MbDataChip(MbStatusKind.Late, unseen)
                 else MbDataChip(MbStatusKind.Neutral, states[item.state] ?: item.state),
@@ -239,6 +240,7 @@ private fun SuggestionComposer(identity: SuggestionIdentity, draft: SuggestionDr
         )
         BasicText(stringResource(R.string.suggestions_privacy), style = noteStyle())
         BasicText(stringResource(R.string.suggestions_warning), style = noteStyle())
+        InboxTitleField(draft.title, !draft.sending) { draft.title = it }
         MbTextArea(
             draft.text, { draft.text = it }, stringResource(R.string.suggestions_field),
             enabled = !draft.sending,
@@ -318,6 +320,7 @@ private fun SuggestionDetailView(state: SuggestionDetail, identity: SuggestionId
             Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
                 BasicText(metaOf(item, identity), style = noteStyle())
                 MbStatusChip(MbStatusKind.Neutral, stateLabel(item.state))
+                item.title?.let { BasicText(it, Modifier.fillMaxWidth(), style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg)) }
                 BasicText(item.text, Modifier.fillMaxWidth(), style = textStyle())
             }
         }

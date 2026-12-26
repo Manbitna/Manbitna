@@ -527,6 +527,66 @@ async fn going_to_a_notice_opens_it_and_acknowledging_is_one_act_that_also_recor
     assert_eq!(all_receipts(&db, notice.id).await, 4);
 }
 
+/// 050 FR-019 to FR-021: a title is optional, travels with the notice and its thread, and a
+/// correction keeps it unless it says otherwise.
+#[tokio::test]
+async fn a_notice_and_a_private_thread_can_carry_a_title() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    db.owner.execute(
+        "UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'id_card'
+         WHERE school_id = $2 AND guardian_id = $3",
+        &[&ids::MEMBERSHIP_SIDR_DIRECTOR, &ids::SIDR, &family::GUARDIAN_FATIMA],
+    ).await.unwrap();
+    let db = Arc::new(db);
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let teacher = session(&db, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let guardian = session(&db, family::MEMBERSHIP_SIDR_FATIMA).await;
+    let teacher_inbox = format!("/api/v1/m/{}/inbox", ids::MEMBERSHIP_SIDR_AMINA_TEACHER);
+    let guardian_inbox = format!("/api/v1/m/{}/inbox", family::MEMBERSHIP_SIDR_FATIMA);
+    let (status, draft) = api(&router, "POST", &format!("{teacher_inbox}/drafts"), &teacher, json!({
+        "title": " اجتماع أولياء الأمور ", "body": "يوم الخميس",
+        "selection": {"mode": "groups", "groupIds": [group::SIDR_FIRST_A], "groupRecipients": "guardians"},
+        "flags": {"important": false, "requestAcknowledgement": false, "pinUntil": null}
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{draft}");
+    assert_eq!(draft["content"]["title"], "اجتماع أولياء الأمور");
+    let path = format!("{teacher_inbox}/drafts/{}", draft["id"].as_str().unwrap());
+    let (_, preview) = api(&router, "POST", &format!("{path}/preview"), &teacher, Value::Null).await;
+    let (status, sent) = api(&router, "POST", &format!("{path}/publish"), &teacher, json!({
+        "draftRevision": preview["draftRevision"], "audienceDigest": preview["audienceDigest"]
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{sent}");
+    let notice = sent["id"].as_str().unwrap();
+    let detail = format!("{guardian_inbox}/notices/{notice}");
+    let (_, item) = api(&router, "GET", &detail, &guardian, Value::Null).await;
+    assert_eq!(item["item"]["title"], "اجتماع أولياء الأمور", "{item}");
+
+    let corrections = format!("{teacher_inbox}/notices/{notice}/corrections");
+    for (sequence, title, expected) in [(1, None, json!("اجتماع أولياء الأمور")), (2, Some(""), Value::Null)] {
+        let mut body = json!({"sequence": sequence, "kind": "minor_correction", "body": "يوم الأحد",
+            "reason": "تاريخ", "freshAcknowledgement": false});
+        if let Some(title) = title {
+            body["title"] = json!(title);
+        }
+        let (status, done) = api(&router, "POST", &corrections, &teacher, body).await;
+        assert_eq!(status, StatusCode::CREATED, "{done}");
+        let (_, item) = api(&router, "GET", &detail, &guardian, Value::Null).await;
+        assert_eq!(item["item"]["title"], expected, "{item}");
+    }
+
+    let (_, item) = api(&router, "GET", &detail, &guardian, Value::Null).await;
+    let (status, thread) = api(&router, "POST", &format!("{guardian_inbox}/threads"), &guardian, json!({
+        "kind": "notice_reply", "noticeId": notice, "childId": item["replyChildren"][0]["id"],
+        "title": "موعد الاجتماع", "body": "متى يبدأ؟"
+    })).await;
+    assert_eq!(status, StatusCode::CREATED, "{thread}");
+    let path = format!("{guardian_inbox}/threads/{}", thread["id"].as_str().unwrap());
+    let (_, thread) = api(&router, "GET", &path, &guardian, Value::Null).await;
+    assert_eq!(thread["thread"]["title"], "موعد الاجتماع", "{thread}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn teacher_can_preview_and_publish_from_a_plain_html_form() {
     let Some(db) = TestDb::start().await else {
@@ -758,12 +818,17 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     let recipient = fixtures::notice_recipient(&db, notice.id, family::MEMBERSHIP_SIDR_KARIM).await;
     let link = format!("https://sidr.example.test/inbox/open/{}", delivery::locator(family::MEMBERSHIP_SIDR_KARIM, recipient));
     let emails = mailer.outbox();
-    assert_eq!(emails.len(), 1, "no duplicate or fallback email for the recipient with push");
+    assert_eq!(emails.len(), 2, "one email each for the two who turned email on, push or not, and no duplicate");
+    let emails: Vec<_> = emails.into_iter().filter(|e| e.text.contains(&link)).collect();
+    assert_eq!(emails.len(), 1);
     assert!(emails[0].html.contains(&link) && emails[0].text.contains(&link));
     assert!(emails[0].html.contains(design::palette("sidr").unwrap().light.main));
     assert!(emails[0].html.contains(&format!("https://sidr.example.test/logos/{logo}")));
     assert!(emails[0].html.contains("بدعم من منبتنا"));
     assert!(!emails[0].html.contains("مدرسة النور"));
+    // 050 US3: the preferences of the recipient's school role, behind sign-in.
+    let preferences = "https://sidr.example.test/guardian/notifications/preferences";
+    assert!(emails[0].html.contains(preferences) && emails[0].text.contains(preferences), "{}", emails[0].text);
     db.owner
         .execute(
             "UPDATE inbox_dispatches SET due_at = now() WHERE id = $1",
@@ -822,13 +887,13 @@ async fn notification_categories_are_scoped_and_mandatory_categories_cannot_be_d
     let (status, body) = api(&router, "GET", &path, &fatima, Value::Null).await;
     assert_eq!(status, StatusCode::OK);
     let categories = body["categories"].as_array().unwrap();
-    assert_eq!(categories.len(), 9);
+    assert_eq!(categories.len(), 11);
     assert!(categories.iter().all(|c| c["enabled"] == true));
     let (status, body) = api(&router, "PUT", &path, &fatima, json!({"category":"school_notices", "enabled":false})).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["categories"].as_array().unwrap().iter().find(|c| c["category"] == "school_notices").unwrap()["enabled"], false);
-    // 2026-12-20: the urgent category is mandatory; teacher notes are not listed until 040 delivers them.
-    for category in ["essential_notices", "cover_action", "urgent_presence_requests", "teacher_notes", "unknown"] {
+    // Mandatory push categories cannot be switched off (037 FR-002).
+    for category in ["essential_notices", "cover_action", "urgent_presence_requests", "extra_sessions", "unknown"] {
         let (status, _) = api(&router, "PUT", &path, &fatima, json!({"category":category, "enabled":false})).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
     }
@@ -991,4 +1056,260 @@ async fn recipients_take_a_view_and_count_it_when_asked() {
     }
     let (_, html) = page(&router, "GET", &format!("{web}?view=opened"), &director, &NAVIGATION).await;
     assert!(!html.contains("data-testid=\"recipient-"));
+}
+
+/// 050 FR-014, US3: a link in an email never grants access; once it has ended, sign-in leads to a
+/// page that shows nothing of the item. FR-016: an email that waits past its deadline for quota is
+/// dropped and counted for the operator.
+#[cfg(not(feature = "demo"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ended_access_shows_nothing_and_a_quota_drop_is_counted() {
+    use access_tests::inbox as fixtures;
+    use app::inbox::delivery::{self, MailTransport, Outbound, Push, PushAlert, Work};
+    use app::mail::{DevMailer, MailError};
+    use app::services::Settings;
+    use db::inbox::dispatch;
+    use domain::inbox::{Flags, Selection};
+
+    struct NoPush;
+    impl Push for NoPush {
+        fn send<'a>(&'a self, _: &'a PushAlert<'_>) -> BoxFuture<'a, Result<(), MailError>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    let Some(db) = TestDb::start().await else { return };
+    let db = Arc::new(db);
+    fixtures::verify_sidr_guardians(&db).await;
+    let mut conn = db.app().await;
+    let req = db.act_as(&mut conn, family::MEMBERSHIP_SIDR_KARIM).await;
+    dispatch::set_email(&req, true, new_id()).await.unwrap();
+    req.commit().await.unwrap();
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let notice = fixtures::publish(&req, Selection::AllGuardians, Flags::default()).await;
+    let intent = dispatch::intent_for_revision(&req, notice.id, notice.sequence).await.unwrap().unwrap();
+    req.commit().await.unwrap();
+
+    // The day's quota, the sign-in reserve aside, is taken; the next one starts after the deadline.
+    let now = app::mail::next_quota_day_ms((app::Config::default().now_ms)()) - 86_400_000 + 1_000;
+    let day = app::jobs::quota_date(now);
+    db.owner.execute(
+        "INSERT INTO mail_quota_reservations (day, kind, id) SELECT $1, 'inbox', app.uuid_v7() FROM generate_series(1, 80)",
+        &[&day],
+    ).await.unwrap();
+    let mailer = Arc::new(DevMailer::new(|_| {}));
+    let ports = Outbound { push: Arc::new(NoPush), email: Arc::new(MailTransport(mailer.clone())) };
+    let source = Db::new(FromTestDb(db.clone()));
+    let settings = Settings {
+        app_origin: "http://localhost:8787".into(),
+        otp_pepper: "fictional-pepper".into(), check_in_secret: "fictional-check-in-secret".into(),
+    };
+    let mut work = vec![Work::InboxFanout { school_id: ids::SIDR, intent_id: intent }];
+    while let Some(next) = work.pop() {
+        work.extend(delivery::process(&source, &ports, &settings, next, now).await.unwrap());
+    }
+    assert!(mailer.outbox().is_empty(), "nothing is sent past the quota");
+    let dropped: i64 = db.owner.query_one(
+        "SELECT value FROM usage_daily WHERE day = $1 AND metric = 'emails_skipped'", &[&day],
+    ).await.unwrap().get(0);
+    assert_eq!(dropped, 1);
+
+    // Access ends after the email went out: its link shows nothing of the notice.
+    let recipient = fixtures::notice_recipient(&db, notice.id, family::MEMBERSHIP_SIDR_KARIM).await;
+    let link = format!("/inbox/open/{}", delivery::locator(family::MEMBERSHIP_SIDR_KARIM, recipient));
+    let karim = session(&db, family::MEMBERSHIP_SIDR_KARIM).await;
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    assert_eq!(redirect(&router, &link, &karim).await.0, StatusCode::SEE_OTHER);
+    db.owner.execute(
+        "UPDATE memberships SET status = 'ended', ends_on = current_date, ended_reason = 'test' WHERE id = $1",
+        &[&family::MEMBERSHIP_SIDR_KARIM],
+    ).await.unwrap();
+    let (status, html) = page(&router, "GET", &link, &karim, &NAVIGATION).await;
+    assert!(status.is_client_error(), "{status}");
+    assert!(!html.contains(&notice.id.to_string()), "{html}");
+}
+
+#[cfg(not(feature = "demo"))]
+mod email_delivery {
+    use super::*;
+    use app::inbox::delivery::{self, InboxEmail, Outbound, Push, PushAlert, ScopedEmail, Work};
+    use app::mail::MailError;
+    use app::services::Settings;
+    use db::inbox::dispatch;
+    use domain::inbox::{Flags, Selection};
+    use domain::notifications::Category;
+    use std::sync::Mutex;
+
+    struct NoPush;
+    impl Push for NoPush {
+        fn send<'a>(&'a self, _: &'a PushAlert<'_>) -> BoxFuture<'a, Result<(), MailError>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    /// Keeps every attempt as (address, idempotency key); `down` refuses them all for now.
+    #[derive(Default)]
+    struct Mail {
+        sent: Mutex<Vec<(String, Option<String>)>>,
+        down: bool,
+    }
+    impl InboxEmail for Mail {
+        fn send<'a>(&'a self, email: &'a ScopedEmail<'_>) -> BoxFuture<'a, Result<(), MailError>> {
+            Box::pin(async move {
+                self.sent.lock().unwrap().push((email.message.to.clone(), email.message.idempotency_key.clone()));
+                if self.down {
+                    Err(MailError::Transient { retry_after_secs: None, detail: "down in test".into() })
+                } else {
+                    Ok(())
+                }
+            })
+        }
+    }
+
+    struct Delivery {
+        source: Db,
+        ports: Outbound,
+        mail: Arc<Mail>,
+    }
+
+    impl Delivery {
+        fn new(db: &Arc<TestDb>, down: bool) -> Delivery {
+            let mail = Arc::new(Mail { down, ..Mail::default() });
+            Delivery {
+                source: Db::new(FromTestDb(db.clone())),
+                ports: Outbound { push: Arc::new(NoPush), email: mail.clone() },
+                mail,
+            }
+        }
+
+        async fn process(&self, work: Work) -> Vec<Work> {
+            let settings = Settings {
+                app_origin: "http://localhost:8787".into(),
+                otp_pepper: "fictional-pepper".into(),
+                check_in_secret: "fictional-check-in-secret".into(),
+            };
+            delivery::process(&self.source, &self.ports, &settings, work, (app::Config::default().now_ms)()).await.unwrap()
+        }
+
+        async fn drain(&self, intent: uuid::Uuid) {
+            let mut work = vec![Work::InboxFanout { school_id: ids::SIDR, intent_id: intent }];
+            while let Some(next) = work.pop() {
+                work.extend(self.process(next).await);
+            }
+        }
+
+        fn sent(&self) -> Vec<(String, Option<String>)> {
+            self.mail.sent.lock().unwrap().clone()
+        }
+    }
+
+    async fn email_on(db: &TestDb, conn: &mut db::tokio_postgres::Client, membership: uuid::Uuid, category: Category) {
+        let req = db.act_as(conn, membership).await;
+        db::notifications::set_email_preference(&req, category, true).await.unwrap();
+        req.commit().await.unwrap();
+    }
+
+    async fn notice(db: &TestDb, conn: &mut db::tokio_postgres::Client) -> uuid::Uuid {
+        let req = db.act_as(conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let notice = access_tests::inbox::publish(&req, Selection::AllGuardians, Flags::default()).await;
+        let intent = dispatch::intent_for_revision(&req, notice.id, notice.sequence).await.unwrap().unwrap();
+        req.commit().await.unwrap();
+        intent
+    }
+
+    /// 050 FR-015: one email per event and recipient; a provider outage is retried six times in all.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn one_email_per_event_and_recipient_with_limited_retries() {
+        let Some(db) = TestDb::start().await else { return };
+        let db = Arc::new(db);
+        access_tests::inbox::verify_sidr_guardians(&db).await;
+        let mut conn = db.app().await;
+        for guardian in [family::MEMBERSHIP_SIDR_FATIMA, family::MEMBERSHIP_SIDR_KARIM] {
+            email_on(&db, &mut conn, guardian, Category::SchoolNotices).await;
+        }
+        let ok = Delivery::new(&db, false);
+        let intent = notice(&db, &mut conn).await;
+        ok.drain(intent).await;
+        ok.drain(intent).await;
+        let sent = ok.sent();
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        assert!(sent[0].0 != sent[1].0 && sent[0].1 != sent[1].1);
+
+        let down = Delivery::new(&db, true);
+        let intent = notice(&db, &mut conn).await;
+        let work = down.process(Work::InboxFanout { school_id: ids::SIDR, intent_id: intent }).await;
+        for _ in 0..8 {
+            db.owner.execute("UPDATE inbox_dispatches SET due_at = now() WHERE state = 'pending'", &[]).await.unwrap();
+            for batch in &work {
+                down.process(batch.clone()).await;
+            }
+        }
+        assert_eq!(down.sent().len(), 2 * 6);
+        let failed: i64 = db.owner.query_one(
+            "SELECT count(*) FROM inbox_dispatches WHERE intent_id = $1 AND state = 'failed' AND attempts = 6", &[&intent],
+        ).await.unwrap().get(0);
+        assert_eq!(failed, 2);
+    }
+
+    /// 050 FR-015: what push groups in 15 minutes is one email too.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn suggestions_of_one_window_make_one_email() {
+        let Some(db) = TestDb::start().await else { return };
+        let db = Arc::new(db);
+        let mut conn = db.app().await;
+        email_on(&db, &mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR, Category::Suggestions).await;
+        let mail = Delivery::new(&db, false);
+        // Two in the first window, then one after it closed.
+        for (sent, emails) in [(2, 1), (1, 2)] {
+            let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+            for _ in 0..sent {
+                db::suggestions::send(&req, new_id(), "اقتراح خيالي", None).await.unwrap();
+            }
+            req.commit().await.unwrap();
+            let intent: uuid::Uuid = db.owner.query_one(
+                "UPDATE inbox_alert_intents SET feature_ready_at = now() - interval '1 second'
+                 WHERE feature_kind = 'suggestion_submission' AND NOT complete RETURNING id", &[],
+            ).await.unwrap().get(0);
+            mail.drain(intent).await;
+            assert_eq!(mail.sent().len(), emails);
+        }
+    }
+
+    /// 050 FR-015: an email still waiting 23 hours after its event is dropped, notices and staff alerts alike.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn nothing_is_emailed_after_23_hours() {
+        use db::staff_alerts::{StaffAlertTarget, enqueue_staff_alert};
+        let Some(db) = TestDb::start().await else { return };
+        let db = Arc::new(db);
+        access_tests::inbox::verify_sidr_guardians(&db).await;
+        let mut conn = db.app().await;
+        let teacher = ids::MEMBERSHIP_SIDR_AMINA_TEACHER;
+        email_on(&db, &mut conn, family::MEMBERSHIP_SIDR_FATIMA, Category::SchoolNotices).await;
+        email_on(&db, &mut conn, teacher, Category::TeacherNotes).await;
+        let mail = Delivery::new(&db, false);
+
+        let intent = notice(&db, &mut conn).await;
+        let work = mail.process(Work::InboxFanout { school_id: ids::SIDR, intent_id: intent }).await;
+        let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let alerts = enqueue_staff_alert(
+            &req, &[teacher], domain::notifications::Event::NoteToDirection,
+            StaffAlertTarget { route: "behaviour_note", id: new_id() },
+        ).await.unwrap();
+        req.commit().await.unwrap();
+        let staff = mail.process(Work::StaffAlerts { school_id: ids::SIDR, alert_ids: alerts }).await;
+        assert_eq!((work.len(), staff.len()), (1, 1));
+        for table in ["inbox_alert_intents", "staff_alerts"] {
+            db.owner.execute(&format!("UPDATE {table} SET created_at = now() - interval '23 hours 1 minute'"), &[]).await.unwrap();
+        }
+        for batch in work.into_iter().chain(staff) {
+            mail.process(batch).await;
+        }
+        assert!(mail.sent().is_empty());
+        for table in ["inbox_dispatches", "staff_alert_dispatches"] {
+            let skipped: i64 = db.owner.query_one(
+                &format!("SELECT count(*) FROM {table} WHERE channel = 'email' AND state = 'skipped'"), &[],
+            ).await.unwrap().get(0);
+            assert_eq!(skipped, 1, "{table}");
+        }
+    }
 }

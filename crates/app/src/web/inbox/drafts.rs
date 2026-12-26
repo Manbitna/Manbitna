@@ -27,7 +27,7 @@ pub(crate) fn spec(tr: Translator, base: String) -> Spec {
 }
 
 fn excerpt(tr: Translator, d: &Draft) -> String {
-    if d.content.body.trim().is_empty() { tr.t("inbox-empty-draft") } else { d.content.body.chars().take(120).collect() }
+    if let Some(title) = &d.content.title { title.clone() } else if d.content.body.trim().is_empty() { tr.t("inbox-empty-draft") } else { d.content.body.chars().take(120).collect() }
 }
 
 /// The caller's drafts, never anyone else's (the query is scoped to the membership).

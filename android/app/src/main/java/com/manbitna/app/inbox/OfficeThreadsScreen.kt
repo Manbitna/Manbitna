@@ -98,6 +98,7 @@ private fun NewThreadForm(
     var child by remember(children) { mutableStateOf(children.singleOrNull()?.id) }
     var family by remember { mutableStateOf<FamilyOption?>(null) }
     var body by remember { mutableStateOf("") }
+    var subject by remember { mutableStateOf("") }
     InboxHeading(title)
     InboxFeedback(actions)
     if (teacher) {
@@ -111,11 +112,12 @@ private fun NewThreadForm(
             InboxChoice(choice.label, child == choice.id) { child = choice.id }
         }
     }
+    InboxTitleField(subject, !actions.busy) { subject = it }
     MbTextArea(body, { body = it }, stringResource(R.string.inbox_post), maxChars = 4000, enabled = !actions.busy)
     val selected = if (teacher) family?.child?.id else child
     InboxButton(R.string.inbox_send, !actions.busy && body.isNotBlank() && selected != null) {
         val kind = if (teacher) ThreadInput.Kind.TEACHER_CONTACT else ThreadInput.Kind.OFFICE_ENQUIRY
-        val input = ThreadInput(kind, body, childId = selected, guardianId = family?.guardian?.id)
+        val input = ThreadInput(kind, body, childId = selected, guardianId = family?.guardian?.id, title = subject.ifBlank { null })
         actions.write { key -> onSent(membership.startThread(input, key).id) }
     }
 }

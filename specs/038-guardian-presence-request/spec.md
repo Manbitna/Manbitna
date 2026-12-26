@@ -10,6 +10,8 @@ the hand-over. Source of truth: the approved mockups `design/mockups/038-guardia
 (index.html, NOTES.md) and the review page `design/mockups/038-040-review/index.html` ("Decided in
 review" and "Founder design rules", 2026-12-20).
 
+**Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) replaces the no-child-name limit on pushes (SC-005): the child's first name shows; reasons and notes still never do. Not built yet.
+
 ## Clarifications
 
 ### Session 2026-12-20

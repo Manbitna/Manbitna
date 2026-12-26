@@ -43,7 +43,7 @@ pub async fn child_items(
             SELECT r.id, ci.student_id, ci.item_type, ci.urgent,
                    ci.closed_at IS NULL AND NOT r.archived
                      AND NOT (ci.item_type = ANY ($3) AND r.state = 'acknowledged') AS open,
-                   r.body, r.published_at, ci.closed_at,
+                   r.title, r.body, r.published_at, ci.closed_at,
                    r.request_acknowledgement, r.state = 'acknowledged' AS acknowledged, r.last_reminded_at
             FROM readable r
             JOIN inbox_child_items ci ON ci.school_id = app.current_school_id() AND ci.notice_id = r.id
@@ -70,7 +70,7 @@ pub async fn child_items(
             item_type: r.get("item_type"),
             urgent: r.get("urgent"),
             open: r.get("open"),
-            title: title(r.get("body")),
+            title: r.get::<_, Option<String>>("title").unwrap_or_else(|| title(r.get("body"))),
             sent_at: r.get("published_at"),
             closed_at: r.get("closed_at"),
             acknowledgement_requested: r.get("request_acknowledgement"),

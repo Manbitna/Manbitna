@@ -1,0 +1,9 @@
+{# 050 FR-019, FR-022: the optional title of a notice, private thread or suggestion, and the warning
+   that it is read on lock screens. #}
+{% macro field(id, value, label, hint) %}
+<div class="field">
+  <label class="field-label" for="{{ id }}">{{ label }}</label>
+  <div class="field-wrap"><input class="field-input" type="text" name="title" id="{{ id }}" value="{{ value }}" maxlength="120" dir="auto" aria-describedby="{{ id }}-hint"></div>
+  <p class="t-small" id="{{ id }}-hint">{{ hint }}</p>
+</div>
+{% endmacro %}

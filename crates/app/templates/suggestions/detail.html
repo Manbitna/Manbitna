@@ -11,6 +11,7 @@
 <article class="of-panel of-pad of-page">
   <p class="t-small">{{ meta }}</p>
   <p><span class="chip" data-kind="neutral" data-testid="state">{{ state }}</span></p>
+  {% if let Some(subject) = subject %}<h2 class="t-heading" dir="auto">{{ subject }}</h2>{% endif %}
   <p class="of-message" dir="auto">{{ text }}</p>
 </article>
 {% if !events.is_empty() %}

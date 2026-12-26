@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 
 private class DirectorBox : SuggestionsApi {
     override suspend fun access() = SuggestionAccess(visible = true, canSend = false, canReview = true, staffEnabled = true, guardiansEnabled = false)
-    override suspend fun send(id: String, text: String): Suggestion = throw NotImplementedError()
+    override suspend fun send(id: String, text: String, title: String?): Suggestion = throw NotImplementedError()
     override suspend fun detail(id: String): Suggestion = throw NotImplementedError()
     override suspend fun act(id: String, version: Int, state: String, explanation: String?, correctionReason: String?): Suggestion =
         throw NotImplementedError()

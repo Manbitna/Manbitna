@@ -14,6 +14,8 @@ use crate::inbox::{
 
 pub enum Change<'a> {
     Correct {
+        /// `None` keeps the current title (old apps), blank removes it.
+        title: Option<&'a str>,
         body: &'a str,
         significant: bool,
         fresh_acknowledgement: bool,
@@ -43,8 +45,9 @@ pub async fn change_notice(
         .checked_add(1)
         .filter(|n| *n > 1)
         .ok_or(Refusal::Invalid)?;
-    let (kind, body, fresh, operation) = match change {
+    let (kind, title, body, fresh, operation) = match change {
         Change::Correct {
+            title,
             body,
             significant,
             fresh_acknowledgement,
@@ -61,15 +64,19 @@ pub async fn change_notice(
             } else {
                 "minor_correction"
             };
-            (kind, Some(body), fresh_acknowledgement, "inbox.correct")
+            let title = match title {
+                Some(t) => Some(domain::inbox::title(Some(t)).map_err(|()| Refusal::Invalid)?.unwrap_or_default()),
+                None => None,
+            };
+            (kind, title, Some(body), fresh_acknowledgement, "inbox.correct")
         }
-        Change::Archive => ("archived", None, false, "inbox.archive"),
+        Change::Archive => ("archived", None, None, false, "inbox.archive"),
     };
     let receipt = reserve(
         req,
         operation,
         key,
-        &json!([id, expected, kind, body, reason, fresh]),
+        &json!([id, expected, kind, body, reason, fresh, title]),
         Some(id),
         next,
     )
@@ -78,7 +85,7 @@ pub async fn change_notice(
     let sql = format!("{PUBLISH_SCOPE},
         allowed AS (
             SELECT n.school_id, n.id, r.sequence, r.kind, r.important, r.request_acknowledgement,
-                   r.pin_until, r.ack_epoch, ctx.membership_id
+                   r.pin_until, r.ack_epoch, ctx.membership_id, r.title
             FROM context ctx JOIN inbox_notices n ON n.school_id = ctx.school_id AND n.id = $1
             CROSS JOIN LATERAL (
                 SELECT * FROM inbox_notice_revisions r WHERE r.school_id = n.school_id AND r.notice_id = n.id
@@ -93,10 +100,10 @@ pub async fn change_notice(
                         OR EXISTS (SELECT FROM teacher_pupil_notices t WHERE t.notice_id = n.id AND t.all_in_reach)))
         ), written AS (
             INSERT INTO inbox_notice_revisions (id, school_id, notice_id, sequence, kind, body, important,
-                request_acknowledgement, pin_until, ack_epoch, actor_id, reason)
+                request_acknowledgement, pin_until, ack_epoch, actor_id, reason, title)
             SELECT app.uuid_v7(), a.school_id, a.id, a.sequence + 1, $3, $4, a.important,
                    (a.request_acknowledgement OR $5), a.pin_until, a.ack_epoch + CASE WHEN $5 THEN 1 ELSE 0 END,
-                   a.membership_id, $6
+                   a.membership_id, $6, CASE WHEN $8::text IS NULL THEN a.title ELSE nullif($8, '') END
             FROM allowed a WHERE NOT $7 AND a.sequence = $2 AND a.kind <> 'archived'
             RETURNING school_id, notice_id, sequence, kind
         ), intent AS (
@@ -117,6 +124,7 @@ pub async fn change_notice(
                 (&fresh, Type::BOOL),
                 (&reason, Type::TEXT),
                 (&receipt.replay, Type::BOOL),
+                (&title, Type::TEXT),
             ],
         )
         .await?;

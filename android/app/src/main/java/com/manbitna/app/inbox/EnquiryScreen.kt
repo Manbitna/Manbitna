@@ -46,6 +46,7 @@ fun EnquiryScreen(
     val actions = rememberInboxActions()
     var chosen by rememberSaveable(childId) { mutableStateOf<String?>(null) }
     var body by rememberScreenDraft("enquiry-body") { mutableStateOf("") }
+    var subject by rememberSaveable { mutableStateOf("") }
     BackHandler(onBack = onBack)
 
     InboxPage(R.string.inbox_office_enquiry, modifier, onBack) {
@@ -64,6 +65,7 @@ fun EnquiryScreen(
             } else {
                 InboxText(stringResource(R.string.android_enquiry_about_one, options.first().label))
             }
+            InboxTitleField(subject, !actions.busy) { subject = it }
             MbTextArea(
                 value = body,
                 onValueChange = { body = it },
@@ -72,10 +74,11 @@ fun EnquiryScreen(
                 enabled = !actions.busy,
             )
             InboxButton(R.string.inbox_send, !actions.busy && body.isNotBlank() && selected != null) {
-                val input = ThreadInput(ThreadInput.Kind.OFFICE_ENQUIRY, body, childId = selected)
+                val input = ThreadInput(ThreadInput.Kind.OFFICE_ENQUIRY, body, childId = selected, title = subject.ifBlank { null })
                 actions.write { key ->
                     val thread = membership.startThread(input, key)
                     body = ""
+                    subject = ""
                     onOpenThread(thread.id)
                 }
             }

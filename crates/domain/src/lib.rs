@@ -24,6 +24,7 @@ pub mod inbox;
 pub mod inventory;
 pub mod import;
 pub mod logo;
+pub mod message;
 pub mod money;
 pub mod notifications;
 pub mod phone;

@@ -102,6 +102,10 @@ def main():
         del deploy["otlp_destinations"]
 
     deploy = fixture("staging")
+    deploy["email_daily_limit"] = 3000
+    assert render(deploy)["vars"]["EMAIL_DAILY_LIMIT"] == "3000"
+
+    deploy = fixture("staging")
     del deploy["profile_photos_bucket"]
     assert render(deploy)["r2_buckets"] == [
         {"binding": "LOGOS", "bucket_name": deploy["logos_bucket"]},

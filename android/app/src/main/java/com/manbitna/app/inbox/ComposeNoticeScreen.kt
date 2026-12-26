@@ -103,7 +103,7 @@ internal fun ComposeNoticeScreen(
                 }
                 val hasNewEdits = value.content != pending.content
                 value = DraftEdit(
-                    if (hasNewEdits) value.content else draft.content, draft.id, draft.revision,
+                    if (hasNewEdits) value.content else draft.content.copy(title = value.content.title), draft.id, draft.revision,
                     dirty = hasNewEdits,
                 )
                 update(value)
@@ -279,6 +279,7 @@ internal fun NoticeForm(
             if (pupilNames.isNotEmpty()) InboxText(pupilNames.joinToString("، "))
             InboxText(stringResource(R.string.inbox_audience_pupils_web_hint))
         }
+        InboxTitleField(input.title.orEmpty(), canEdit) { onChange(input.copy(title = it.ifBlank { null })) }
         MbTextArea(input.body, { onChange(input.copy(body = it)) }, stringResource(R.string.inbox_body), maxChars = 4000, enabled = canEdit)
         val flags = input.flags
         MbCheckbox(flags.important, { onChange(input.copy(flags = flags.copy(important = it))) }, stringResource(R.string.inbox_important), enabled = canEdit)
