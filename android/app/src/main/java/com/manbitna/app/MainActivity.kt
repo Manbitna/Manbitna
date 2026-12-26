@@ -131,12 +131,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.widthIn
 import com.manbitna.app.home.DRAWER_ROLES
+import com.manbitna.app.home.AdminScreen
+import com.manbitna.app.home.LocalMenuCounts
+import com.manbitna.app.home.PlaceTabs
+import com.manbitna.app.home.adminGroups
+import com.manbitna.app.home.barBadge
+import com.manbitna.app.home.placeTabs
+import com.manbitna.app.home.schoolList
+import com.manbitna.app.home.sheetEntries
+import com.manbitna.app.home.sheetOwner
+import com.manbitna.app.api.MenuCounts
 import com.manbitna.app.home.OfficeDrawerSheet
 import com.manbitna.app.home.OfficeHomeScreen
 import com.manbitna.app.home.SearchScreen
-import com.manbitna.app.home.sheetSections
-import com.manbitna.app.home.schoolSections
-import com.manbitna.app.home.favouriteEntries
 import com.manbitna.app.home.SchoolHubScreen
 import com.manbitna.app.home.MessagesSegmentRow
 import com.manbitna.app.home.rememberMessagesSummary
@@ -682,12 +689,34 @@ private fun SignedInSchool(
     val kept = remember(stateKey) { KeptScreens() }
     val identity = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}"
     val hasDrawer = context.role in DRAWER_ROLES
+    // 051 FR-015: what waits behind each entry, asked again as the page changes.
+    val counts by androidx.compose.runtime.produceState(MenuCounts(), stateKey, route.page) {
+        if (context.role != "guardian" && context.role != "student") {
+            value = try {
+                clients.office.menuCounts()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                value // The last answer stays; a count is never worth an error.
+            }
+        }
+    }
     // Tablets, unfolded foldables and landscape tablets: the drawer stays open beside the page (022 FR-014).
     val twoPane = hasDrawer && LocalConfiguration.current.screenWidthDp >= TWO_PANE_DP
     // Phones have the bottom bar and المزيد (028 M01); a wide screen keeps the menu beside the page (022 FR-014).
-    val hasBar = hasDrawer && !twoPane
+    // A teacher's pages outside the role shell keep the bar when they were reached from it.
+    val hasBar = hasDrawer && !twoPane || context.role == "teacher" && navigation.current.root && route.page !in shellPages
     // Sub-pages carry no school · role line: the home's green band names the school once (the drawer still does).
-    val shell = MbShell(rootBack = back.takeIf { navigation.current.root })
+    // 051 FR-017: a saved «المدرسة» of a role that lost the tab falls back to the home.
+    LaunchedEffect(route.page, access) {
+        if (route.page == SchoolPage.School && !access.allows(SchoolPage.School)) navigator.top(SchoolRoute(SchoolPage.Home))
+    }
+    // The entry's tab row shows on its pages reached from the bar, «المدرسة» or another tab.
+    val entryTabs = placeTabs(access, route.page).takeIf { navigation.current.root }.orEmpty()
+    val shell = MbShell(
+        rootBack = back.takeIf { navigation.current.root },
+        tabs = if (entryTabs.isEmpty()) null else ({ PlaceTabs(entryTabs, route.page, counts) { navigator.top(it) } }),
+    )
     val masterDetail = twoPane && masterOf(route.page) != null && access.allows(masterOf(route.page)!!)
     val childItemsSource = remember(api, session, membership, context.settings.timezone) {
         val inbox = api.inbox.withSession(session).forMembership(membership)
@@ -719,6 +748,7 @@ private fun SignedInSchool(
                 LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
                 LocalKept provides KeptOwner(kept, route),
                 LocalMbShell provides shell,
+                LocalMenuCounts provides counts,
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
             ) {
                 val backAction = back.takeIf { navigation.hasPrevious }
@@ -733,6 +763,7 @@ private fun SignedInSchool(
                         onSelectChild = onSelectChild, open = open, back = back,
                         onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 },
                         replace = replace,
+                        top = { navigator.top(it) },
                     )
                     hasDrawer && route.page == SchoolPage.Home -> OfficeHomeScreen(
                         office = clients.office,
@@ -940,12 +971,14 @@ private fun SignedInSchool(
                             }
                             SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
                             SchoolPage.School -> SchoolHubScreen(
-                                remember(access) { schoolSections(access) },
-                                remember(access) { favouriteEntries(access) },
-                                { open(SchoolRoute(it)) },
+                                remember(access) { schoolList(access) },
+                                // A row of «المدرسة» is a destination of its own, so its tabs show.
+                                { if (it.page == SchoolPage.Search) open(it) else navigator.top(it) },
                                 onSwitchContext.takeIf { state.memberships.size > 1 },
                                 modifier,
+                                counts,
                             )
+                            SchoolPage.Admin -> AdminScreen(remember(access) { adminGroups(access) }, open, backAction, modifier)
                             SchoolPage.Search -> SearchScreen(
                                 clients.office, context.role, access::allows, open, modifier,
                                 behaviour = clients.behaviour.takeIf { context.role == "teacher" || context.role == "director" },
@@ -977,7 +1010,8 @@ private fun SignedInSchool(
                                         LoadEffect("session-count", api) {
                                             runCatching { api.listMySessions().size }.getOrNull()?.let { sessionCount = it }
                                         }
-                                        AccountScreen(it, { page -> open(SchoolRoute(SchoolPage.Account, page)) }, { onSignOut(false) }, modifier, sessionCount)
+                                        AccountScreen(it, { page -> open(SchoolRoute(SchoolPage.Account, page)) }, { onSignOut(false) }, modifier, sessionCount,
+                                            onOwnRecord = { open(SchoolRoute(SchoolPage.OwnStaff)) }.takeIf { context.role == "teacher" })
                                     }
                                 }
                             }
@@ -1075,10 +1109,10 @@ private fun SignedInSchool(
         }
     }
     if (twoPane) {
-        val sections = remember(access) { sheetSections(access) }
+        val entries = remember(access) { sheetEntries(access) }
         Row(Modifier.fillMaxSize()) {
             OfficeDrawerSheet(
-                sections, route.page, identity,
+                entries, sheetOwner(access, route.page), route.page, identity,
                 onSelect = { page -> navigator.top(SchoolRoute(page)) },
                 onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 },
                 modifier = Modifier.width(320.dp).fillMaxHeight(),
@@ -1098,7 +1132,8 @@ private fun SignedInSchool(
                 MbBottomBar(
                     items = tabs.map {
                         MbNavItem(
-                            it.page.name, stringResource(it.label), it.icon, badgeCount = messages.total.takeIf { _ -> it.page == messagesRoot(access) },
+                            it.page.name, stringResource(it.label), it.icon,
+                            badgeCount = messages.total.takeIf { _ -> it.page == messagesRoot(access) } ?: barBadge(access, it.page, counts),
                             emphasized = it.page == SchoolPage.Scan,
                         )
                     },

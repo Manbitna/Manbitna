@@ -5,6 +5,7 @@
    is one. #}
 {% import "components/home.html" as home %}
 {% import "components/install.html" as install %}
+{% block page_head %}<script src="/js/menu-note.js" defer></script>{% endblock %}
 {% block page %}
 {{ home::band(date, greeting, "", "", band_actions) }}
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}

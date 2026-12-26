@@ -210,8 +210,6 @@ async fn show(
     let frame = Frame {
         actions: vec![HeaderAction { icon: "sun".into(), label: tr.t("today-title"), href: format!("{root}/office/today") }],
         sub: tr.t("outstanding-sub"),
-        // A view of today's sessions, not a tab of its own (046 FR-008).
-        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "today"),
         notice,
         problem: asked("problem").filter(|k| k.starts_with("problem-") || *k == "dv-nothing-selected").map(|k| tr.t(k)),
         ..Frame::default()

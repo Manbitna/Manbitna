@@ -21,7 +21,7 @@ use uuid::Uuid;
 use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
-use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row as DvRow, RowActions};
+use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row as DvRow, RowActions, ViewTab};
 use crate::queue::{self, Frame, Item, Spec};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
@@ -33,7 +33,7 @@ use crate::web::attendance_ui::{
     absence_status_chip, allow_action, date_time_input, format_datetime_local,
     format_school_datetime, now_utc, parse_school_datetime, private_no_store, school_today,
 };
-use crate::web::students::common::{chrome, date_cfg, home_path};
+use crate::web::students::common::{chrome, date_cfg};
 use crate::web::{render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -406,11 +406,11 @@ async fn list(
     let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let (items, _) = load(&req, tr, &state, now).await.map_err(|e| auth.internal(e))?;
     let base = base_for(&req.actor);
-    let list = queue::data_view(tr, &fmt, &state, &spec(tr, base.clone()), &SORTS, &items);
+    let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, base.clone()), &SORTS, &items);
+    // The other half of the tab (051 FR-011).
+    list.views.insert(0, ViewTab { label: tr.t("place-cover-decide"), href: super::cover::cover_root(&req.actor), ..ViewTab::default() });
     let frame = Frame {
-        back_href: home_path(&req.actor),
         actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("absence-on-behalf-title"), href: format!("{base}/new") }],
-        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "absences"),
         notice: query.iter().find(|(k, _)| k == "notice").map(|(_, v)| tr.t(v)),
         ..Frame::default()
     };

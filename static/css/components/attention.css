@@ -17,13 +17,6 @@
   block-size: 124px;
   padding: var(--mb-space-3) var(--mb-space-6);
   border-block-start: var(--mb-hair) solid var(--mb-line);
-  border-inline-start: 4px solid transparent;
-}
-.attn-card[data-urgent="true"] {
-  border-inline-start-color: var(--mb-late);
-}
-.attn-card[data-escalated="true"] {
-  border-inline-start-width: 8px;
 }
 .attn-card:hover {
   background-color: color-mix(in srgb, var(--mb-main) 6%, var(--mb-surface));

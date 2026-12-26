@@ -1,7 +1,9 @@
 {% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% block page_head %}<link rel="stylesheet" href="/css/conversations.css"><script src="/js/conversations.js" defer></script>{% endblock %}
 {% block page %}
+{% include "layouts/_place_tabs.html" %}
 <div class="conv-frame {% if detail_mode %}is-detail{% endif %}"
      data-conv-root
      data-conv-id="{% if let Some(a) = active %}{{ a.summary.id }}{% else %}list{% endif %}"

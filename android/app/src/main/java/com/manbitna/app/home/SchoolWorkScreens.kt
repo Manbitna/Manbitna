@@ -242,7 +242,12 @@ internal fun SchedulingDestination(
             onCancelSession = { open(SchoolRoute(SchoolPage.SessionCancellation, it)) },
             modifier = modifier,
         )
-        SchoolPage.Week -> WeekAgendaScreen(
+        SchoolPage.Week -> if (!access.office) {
+            val vm = rememberKept("teacher-week", api) { com.manbitna.app.schedule.ScheduleViewModel(api) }
+            com.manbitna.app.schedule.TeacherWeekScreen(
+                vm, today, weekendDays, monthNames, arabicIndic, onOpenSession = { open(sessionRoute(it)) }, modifier = modifier,
+            )
+        } else WeekAgendaScreen(
             api, now = { LocalDateTime.now(zone) }, weekendDays = weekendDays, monthNames = monthNames,
             loadOutstanding = outstanding,
             onOpenSession = { open(sessionRoute(it)) },
@@ -298,7 +303,7 @@ internal fun SchedulingDestination(
         }
         SchoolPage.Calendar -> {
             val vm = rememberKept("calendar", api) { CalendarViewModel(api) }
-            CalendarScreen(vm, requireNotNull(attendance), back, modifier, onOpenRoomWeek = { open(subjectWeek(SubjectKind.Room, it)) })
+            CalendarScreen(vm, requireNotNull(attendance), back, modifier, onOpenRoomWeek = { open(subjectWeek(SubjectKind.Room, it)) }, section = route.relatedId)
         }
         SchoolPage.SubjectWeek -> {
             val kind = requireNotNull(SubjectKindRoute.of(route.relatedId))

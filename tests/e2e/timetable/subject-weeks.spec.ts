@@ -48,7 +48,7 @@ test('the office opens a group, a teacher, a room and a pupil week from their pa
 
   // The group page's header action opens the group's week, in the groups section.
   await page.goto(`${GROUPS}/${FIRST_A}`);
-  await page.getByRole('main').getByRole('link', { name: 'الجدول' }).click();
+  await page.getByTestId('group-timetable-link').click();
   await expect(page).toHaveURL(new RegExp(`/office/groups/${FIRST_A}/timetable`));
   await expectWeek(page);
   await page.goto(`${GROUPS}/${FIRST_A}/timetable?week=${week}`);

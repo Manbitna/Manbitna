@@ -1,80 +1,60 @@
 import Testing
 @testable import Manbitna
 
-/// 033 FR-003 to FR-005 and SC-002: every page in one section, nothing refused, nothing dropped.
+/// 051: the entries, tabs and rows of contracts/navigation.md; a page has one place and nothing is refused.
 /// Same rows as Android `home/SchoolSectionsTest.kt`.
 @Suite struct SchoolSectionsTests {
     private let director = SchoolAccess(role: "director", permissions: ["manage_roles", "tuition", "contact_visibility"], suggestionBox: true)
+    private let administrator = SchoolAccess(role: "administrator", permissions: [])
     private let teacher = SchoolAccess(role: "teacher", permissions: [])
     private let finance = SchoolAccess(role: "finance_officer", permissions: ["tuition"])
-    private let finance0 = SchoolAccess(role: "finance_officer", permissions: [])
 
-    private func pages(_ access: SchoolAccess, scanEntrance: Bool = true) -> [SchoolPage] {
-        SchoolSections.sections(for: access, scanEntrance: scanEntrance).flatMap(\.pages)
+    private func ids(_ access: SchoolAccess) -> [String] { SchoolSections.places(access).map(\.id) }
+    private func tabs(_ access: SchoolAccess, _ id: String) -> [String] {
+        SchoolSections.places(access).first { $0.id == id }?.tabs.map(\.id) ?? []
     }
 
-    @Test func aPageIsInAtMostOneSection() {
-        let all = pages(director)
-        #expect(all.count == Set(all).count)
+    @Test func theDirectorsEntriesAndTabsAreTheContracts() {
+        #expect(ids(director) == ["notification-center", "today", "week", "students", "groups", "staff", "employees", "tuition"])
+        #expect(tabs(director, "today") == ["today", "late-registers", "absent", "cover", "release"])
+        #expect(tabs(director, "week") == ["timetable", "activities", "closures", "changes"])
+        #expect(tabs(director, "students") == ["students", "guardians", "behaviour-notes"])
+        #expect(tabs(administrator, "students") == ["students", "guardians"])
     }
 
-    @Test func theSectionsKeepTheContractOrder() {
-        #expect(SchoolSections.sections(for: director, scanEntrance: true).map(\.titleKey) == [
-            "nav-section-community", "nav-section-planning", "nav-section-attendance", "nav-section-finance", "nav-section-admin",
+    @Test func theOtherRolesHaveTheirOwn() {
+        #expect(ids(teacher) == ["week", "groups"])
+        #expect(tabs(teacher, "week") == ["my-week", "registers", "my-absences"])
+        #expect(tabs(teacher, "groups") == ["my-groups", "my-behaviour-notes"])
+        #expect(ids(finance) == ["tuition", "students"])
+        #expect(ids(SchoolAccess(role: "guardian", permissions: [])).isEmpty)
+    }
+
+    @Test func theAdministrationRowsFollowWhatThePersonMayOpen() {
+        let rows = { (a: SchoolAccess) in SchoolSections.adminGroups(a).flatMap(\.rows).map(\.tab.id) }
+        #expect(rows(director) == [
+            "settings", "campuses", "inventory", "years", "programmes", "rooms", "people", "grants", "support", "audit",
+            "attendance-settings",
         ])
+        #expect(!rows(administrator).contains("people"))
+        #expect(SchoolSections.adminGroups(administrator).allSatisfy { !$0.rows.isEmpty })
+        #expect(rows(teacher).isEmpty && rows(finance).isEmpty)
     }
 
-    @Test func theDirectorReachesEveryPageTheOldMoreListed() {
-        // the pages of the removed 028 More directory, less Home, Inbox, Conversations, Account and Search, which
-        // are the bar, Messages, the foot and the search row
-        let expected: Set<SchoolPage> = [
-            .Today, .OfficeAbsences, .CoverDesk, .AbsentPupils, .Outstanding, .ReleaseQueue, .Week, .Timetables,
-            .Calendar, .Changes, .AttendanceSettings, .Students, .Guardians, .Groups, .Staff, .PeopleAdmin,
-            .Employees, .Inventory, .Tuition, .Settings, .Campuses, .Grants, .Audit, .Support, .Scan,
-        ]
-        let got = Set(pages(director))
-        #expect(expected.isSubset(of: got), "missing \(expected.subtracting(got))")
+    @Test func theSchoolListIsWhatTheBarHasNoRoomForThenTheAdministration() {
+        #expect(SchoolSections.schoolList(director).map(\.place.id) == ["week", "students", "groups", "staff", "employees", "tuition", "admin"])
+        #expect(SchoolSections.schoolList(teacher).isEmpty)
     }
 
-    @Test func messagingPagesAreNotSections() {
-        let all = pages(director)
-        #expect(!all.contains(.Inbox))
-        #expect(!all.contains(.Conversations))
+    @Test func aPageMarksTheEntryItBelongsTo() {
+        #expect(MessagesSegments.barOwner(.Outstanding, access: director) == .Today)
+        #expect(MessagesSegments.barOwner(.Guardians, access: director) == .School)
+        #expect(MessagesSegments.barOwner(.Grants, access: director) == .School)
+        #expect(MessagesSegments.barOwner(.Registers, access: teacher) == .Week)
     }
 
-    @Test func everyListedPageIsOneTheRoleOpensAndNoSectionIsEmpty() {
-        for access in [director, teacher, finance, finance0, SchoolAccess(role: "administrator", permissions: [])] {
-            #expect(pages(access).allSatisfy(access.allows), "\(access.role)")
-            #expect(SchoolSections.sections(for: access, scanEntrance: true).allSatisfy { !$0.pages.isEmpty })
-        }
-    }
-
-    @Test func theScannerIsListedOnlyOnceTheSchoolAllowsIt() {
-        #expect(pages(director, scanEntrance: true).contains(.Scan))
-        #expect(!pages(director, scanEntrance: false).contains(.Scan))
-    }
-
-    @Test func aTeacherSeesTheirOwnWorkAndNoOfficePages() {
-        let p = pages(teacher)
-        #expect(p.contains(.Registers) && p.contains(.MyAbsences) && p.contains(.Groups))
-        #expect(!(p.contains(.Settings) || p.contains(.CoverDesk) || p.contains(.Tuition)))
-    }
-
-    @Test func theFinanceOfficerKeepsStudentsFinanceAndTheirOwnRecord() {
-        let p = pages(finance)
-        #expect(p.contains(.Tuition) && p.contains(.Students) && p.contains(.OwnStaff))
-        #expect(!pages(finance0).contains(.Tuition))
-        #expect(!p.contains(.Inventory))
-    }
-
-    @Test func familiesAndUnknownRolesHaveNoSchoolTabSections() {
-        for role in ["guardian", "student", "operator"] {
-            #expect(SchoolSections.sections(for: SchoolAccess(role: role, permissions: []), scanEntrance: true).isEmpty)
-        }
-    }
-
-    @Test func theSuggestionBoxFollowsTheSchoolOptIn() {
-        #expect(pages(director).contains(.Suggestions))
-        #expect(!pages(SchoolAccess(role: "director", permissions: [])).contains(.Suggestions))
+    @Test func aTabRowShowsOnlyWithMoreThanOneTab() {
+        #expect(SchoolSections.placeTabs(director, .ExtraSessions).map(\.id).first == "today")
+        #expect(SchoolSections.placeTabs(director, .Groups).isEmpty)
     }
 }

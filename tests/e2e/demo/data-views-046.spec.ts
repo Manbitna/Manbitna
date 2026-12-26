@@ -23,7 +23,7 @@ const EMPTY: Record<string, string> = {
   ...(SIDR_WEEKEND ? { 'office/today ': 'no lesson on a weekend' } : {}),
 };
 /** Lists that follow something else on their page (tasks.md, deviations). */
-const LOWER = ['office/timetables', 'me'];
+const LOWER = ['office/timetables/versions', 'me'];
 
 const LISTS: Record<string, string[]> = {
   director: [
@@ -32,7 +32,7 @@ const LISTS: Record<string, string[]> = {
     'attendance/absent', 'inbox/drafts', 'suggestions', 'inbox?view=sent', 'inbox/threads',
     'notifications', 'behaviour-notes', 'finance/tuition', 'finance/tuition/payers', 'finance/tuition/schedules',
     'finance/tuition/reconciliation', 'students/import', 'admin/audit', 'admin/campuses', 'admin/grants', 'admin/support',
-    'admin/settings/extra-session-types', 'office/calendar', 'office/timetables', 'office/publications',
+    'admin/settings/extra-session-types', 'office/calendar', 'office/timetables/versions', 'office/publications',
   ],
   teacher: ['groups', 'groups/*', 'registers', 'absences', 'me'],
   administrator: ['inbox/threads'],

@@ -2,5 +2,5 @@
    Included once by layouts/app.html, which also places the phone bar #19 after the page. Variable: `shell`. #}
 {% import "components/navigation.html" as nav %}
 {% if let Some(n) = shell.nav %}
-{{ nav::side_nav(n.label, &n.side, n.more_label) }}
+{{ nav::side_nav(n.label, &n.side, n.counts_src, n.tabs) }}
 {% endif %}

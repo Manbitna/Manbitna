@@ -15,7 +15,8 @@
 </form>{% endif %}</div>
 {% endif %}
 </header>
-{{ nav::tabs(title, tabs) }}
+{% include "layouts/_place_tabs.html" %}
+{{ nav::views_row(title, tabs) }}
 <div data-testid="inbox-notices">{{ dv::data_view(list) }}</div>
 {% include "inbox/_settings.html" %}
 </div>

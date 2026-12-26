@@ -262,7 +262,9 @@ struct BehaviourComposeTests {
         let feed = roles.filter { SchoolAccess(role: $0, permissions: ["manage_roles"]).allows(.BehaviourNotes) }
         let mine = roles.filter { SchoolAccess(role: $0, permissions: []).allows(.MyBehaviourNotes) }
         #expect(feed == ["director", "teacher"] && mine == ["teacher"], "no administrator, finance officer or family")
-        let listed = { (role: String) in SchoolSections.sections(for: SchoolAccess(role: role, permissions: []), scanEntrance: true).flatMap(\.pages) }
+        let listed = { (role: String) in
+            SchoolSections.places(SchoolAccess(role: role, permissions: [])).flatMap(\.tabs).map(\.page)
+        }
         #expect(listed("director").contains(.BehaviourNotes) && !listed("director").contains(.MyBehaviourNotes))
         #expect(listed("teacher").contains(.MyBehaviourNotes) && !listed("teacher").contains(.BehaviourNotes))
         #expect(!listed("administrator").contains(.BehaviourNotes))

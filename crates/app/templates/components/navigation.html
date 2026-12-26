@@ -46,6 +46,7 @@
       {% endfor %}
     </ul>
     <ul class="switch-links">
+      {% if !cs.me_href.is_empty() %}<li><a class="switch-link" href="{{ cs.me_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-id-card"/></svg>{{ cs.me_label }}</a></li>{% endif %}
       {% if !cs.account_href.is_empty() %}<li><a class="switch-link" href="{{ cs.account_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user"/></svg>{{ cs.account_label }}</a></li>{% endif %}
       <li><a class="switch-link" href="{{ cs.signout_href }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-log-out"/></svg>{{ cs.signout_label }}</a></li>
     </ul>
@@ -84,33 +85,35 @@
    over). 3 to 5 destinations; `items` is a list of ui::NavItem. A badge is announced with its
    item through `badge_label`. An item whose `href` is `#id` opens the sheet `id` (the bar's "more":
    with JavaScript as a modal, without it through the sheet's :target). #}
-{% macro bottom_bar(label, items) %}
+{% macro bottom_bar(label, items, counts_src="", tabs="") %}
 <nav class="bottom-bar" aria-label="{{ label }}">
   {% for i in items %}
   <a class="bar-item" href="{{ i.href }}"{% if i.href.starts_with("#") %} data-sheet-open="{{ i.href.trim_start_matches("#") }}"{% endif %}{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>
-    <span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}{% if !i.badge_src.is_empty() %}<span class="bar-count" hx-get="{{ i.badge_src }}" hx-trigger="intersect once" hx-swap="outerHTML"></span>{% endif %}</span>
+    <span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}{% if !i.slot.is_empty() %}<span class="bar-count" id="count-bar-{{ i.slot }}"></span>{% endif %}</span>
     <span class="bar-label t-caption">{{ i.label }}</span>
   </a>
   {% endfor %}
+  {#- Asked once the bar is on screen, so a computer, which hides it, never asks (051 R6). #}
+  {% if !counts_src.is_empty() %}<span class="counts-ask" hx-get="{{ counts_src }}?tabs={{ tabs }}&place={% for i in items %}{% if !i.slot.is_empty() %}bar:{{ i.slot }},{% endif %}{% endfor %}" hx-trigger="intersect once" hx-swap="none"></span>{% endif %}
 </nav>
 {% endmacro %}
 
 {# Side navigation #20 (012 FR-014, FR-015): from 600 px, inside the shell's rail. `groups` is a list
    of nav::NavGroup: the unsectioned entries (empty label) then one run per labelled section. #}
-{% macro side_nav(label, groups, more_label="") %}
+{% macro side_nav(label, groups, counts_src="", tabs="") %}
 <nav class="side-nav" aria-label="{{ label }}">
   {% for g in groups %}
-  {% if g.fold_start %}<details{% if g.fold_open %} open{% endif %}><summary class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="#i-ellipsis"/></svg><span class="side-label">{{ more_label }}</span></summary>{% endif %}
   {% if !g.label.is_empty() %}<p class="side-h">{{ g.label }}</p>{% endif %}
-  <ul class="side-items">
+  <ul class="side-items"{% if g.foot %} data-foot{% endif %}>
     {% for i in g.items %}
     <li><a class="side-item" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>
-      <svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg><span class="side-label">{{ i.label }}</span>{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}
+      <svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg><span class="side-label">{{ i.label }}</span>{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}{% if !i.slot.is_empty() %}<span id="count-{{ i.slot }}"></span>{% endif %}
     </a></li>
     {% endfor %}
   </ul>
-  {% if g.fold_end %}</details>{% endif %}
   {% endfor %}
+  {#- Asked once the rail is on screen, so a phone, which hides it, never asks (051 R6). #}
+  {% if !counts_src.is_empty() %}<span class="counts-ask" hx-get="{{ counts_src }}?tabs={{ tabs }}" hx-trigger="intersect once" hx-swap="none"></span>{% endif %}
 </nav>
 {% endmacro %}
 
@@ -167,4 +170,23 @@
     {% for a in actions %}{% if labelled %}{{ header_action(a, true) }}{% else %}<a class="icon-btn" data-variant="on_main" href="{{ a.href }}" aria-label="{{ a.label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg></a>{% endif %}{% endfor %}
   </div>{% endif %}
 </header>
+{% endmacro %}
+
+{# A further choice inside a tab (051 FR-014): links drawn as a data view's views, never a second tab row.
+   `views` is a list of ui::Tab. #}
+{% macro views_row(label, views) %}
+<nav class="dv-views views-row" aria-label="{{ label }}">
+  {% for t in views %}<a class="dv-view" href="{{ t.href }}"{% if t.selected %} aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
+</nav>
+{% endmacro %}
+
+{# The tab row of an entry (051): page links with a slot for each tab's count. `tabs` is a list of
+   page::PlaceTab. #}
+{% macro place_tabs(label, tabs) %}
+<script src="/js/tabs.js" defer></script>
+<nav class="tabs" aria-label="{{ label }}">
+  {% for t in tabs %}
+  <a class="tab" href="{{ t.href }}"{% if t.selected %} aria-current="page" data-selected="true"{% endif %}><span>{{ t.label }}</span><span id="count-tab-{{ t.id }}"></span></a>
+  {% endfor %}
+</nav>
 {% endmacro %}

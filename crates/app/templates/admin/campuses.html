@@ -9,8 +9,7 @@
 {% import "components/list-sheets.html" as sheets %}
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, "", "", "", false, true) }}
-{{ nav::tabs(tabs_label, tabs) }}
+{{ nav::page_header(title, no_actions, shell.row_back, shell.back_label, "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 {{ dv::data_view(list) }}

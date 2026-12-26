@@ -26,7 +26,7 @@ use uuid::Uuid;
 use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Token};
-use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row as DvRow, RowActions};
+use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row as DvRow, RowActions, ViewTab};
 use crate::queue::{self, Frame, Item, Spec};
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
@@ -37,7 +37,7 @@ use crate::ui::{Cell, HeaderAction};
 use crate::web::attendance_ui::{
     allow_action, now_utc, private_no_store, school_today,
 };
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::chrome;
 use crate::web::{listing, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -105,7 +105,7 @@ struct CancelConfirmPage {
     note: String,
 }
 
-fn cover_root(actor: &db::context::Actor) -> String {
+pub(super) fn cover_root(actor: &db::context::Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}/cover", actor.role.as_str()))
 }
 
@@ -227,13 +227,12 @@ async fn desk(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let state = ListState::parse(DESK, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let (items, _) = desk_load(&req, tr, &state, today).await.map_err(|e| auth.internal(e))?;
-    let list = queue::data_view(tr, &fmt, &state, &desk_spec(tr, cover_root(&req.actor)), &DESK_SORTS, &items);
+    let mut list = queue::data_view(tr, &fmt, &state, &desk_spec(tr, cover_root(&req.actor)), &DESK_SORTS, &items);
+    // The absences are the other half of the tab (051 FR-011): their own list, one click away.
+    list.views.push(ViewTab { label: tr.t("place-cover-absences"), href: absences_root(&req.actor), ..ViewTab::default() });
     let date = NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").unwrap_or(today);
     let frame = Frame {
-        back_href: home_path(&req.actor),
-        actions: vec![HeaderAction { icon: "calendar".into(), label: tr.t("absence-office-title"), href: absences_root(&req.actor) }],
         sub: fmt.date(date),
-        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "cover"),
         notice: query.iter().find(|(k, _)| k == "notice").map(|(_, v)| tr.t(v)),
         ..Frame::default()
     };

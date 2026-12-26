@@ -21,7 +21,7 @@ for (const persona of ['teacher', 'guardian', 'director', 'student', 'adult_lear
       expect(child).toBeTruthy();
       await page.goto(`${child}/schedule?day=6`);
     } else if (persona === 'director') {
-      await page.goto(`${root}/office/timetables?day=6`);
+      await page.goto(`${root}/office/timetables/versions?day=6`);
       await expect(page.locator('[data-testid=tt-row][data-state=current]')).toHaveCount(1);
       if (shots) await page.screenshot({ path: `${shots}/A-index-${phone ? 'phone' : 'desktop'}.png`, scale: 'css' });
       await page.locator('[data-testid=tt-row][data-state=current] a.dv-id').click();

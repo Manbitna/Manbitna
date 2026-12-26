@@ -100,10 +100,9 @@ pub(crate) async fn show(
     }
     let title = tr.t("notification-center-title");
     let (tr, layout, shell) = chrome(&request, &auth, &title).await?;
-    let badge = center::badge(&request).await.map_err(|e| auth.internal(e))?;
     let base = view::base(&request.actor);
     let page = Page {
-        layout, shell: shell.with_notification_badge(badge), tr, title, list,
+        layout, shell, tr, title, list,
         actions: vec![HeaderAction { icon: "settings".into(), label: tr.t("inbox-alert-preferences"), href: format!("{base}/preferences") }],
         home: crate::page::home_path(&request.actor.school.slug, request.actor.role),
         base, command: uuid_v7((cfg.now_ms)()),

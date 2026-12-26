@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{# «إدارة المدرسة» (051 FR-008): four groups of rows, each opening its page. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{{ nav::page_header(title, no_actions, "", "", "", false, true) }}
+<div class="admin-groups">
+  {% for (name, links) in groups %}
+  <section class="card admin-group" aria-label="{{ name }}">
+    <h2 class="t-heading">{{ name }}</h2>
+    <ul class="rows">{% for l in links %}{{ content::row(l.label, l.hint, l.href, l.icon, chevron=true) }}{% endfor %}</ul>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

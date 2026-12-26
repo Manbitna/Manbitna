@@ -3,7 +3,7 @@
 {% import "components/week_grid.html" as wg %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
-{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
+{% include "layouts/_place_tabs.html" %}
 <p><a class="link" href="{{ back_href }}">{{ tr.t("sessions-list-view") }}</a></p>
 <div class="office-week-calendar">{{ wg::week_grid(grid) }}</div>
 {% endblock %}

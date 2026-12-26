@@ -500,57 +500,140 @@ nav.tabs[data-fit="tight"] > .tab[data-selected] {
   color: var(--mb-bg);
 }
 
-/* The Messages segments are the phone's; the rail lists the three pages from 600 px (033 FR-025). */
-@media (min-width: 600px) {
-  .message-tabs {
+/* «إدارة المدرسة» (051): four groups, two abreast when there is room. */
+.admin-groups {
+  display: grid;
+  gap: var(--mb-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  align-items: start;
+}
+
+.side-items[data-foot] {
+  margin-block-start: auto;
+  padding-block-start: var(--mb-space-2);
+  border-block-start: var(--mb-hair) solid var(--mb-line-strong);
+}
+
+.counts-ask {
+  display: block;
+  block-size: 1px;
+}
+
+.menu-note {
+  justify-content: space-between;
+}
+
+@media (max-width: 599px) {
+  .menu-note[data-family] {
     display: none;
   }
 }
 
-/* ---- The School page (033 FR-022) ---- */
+/* The menu carries notifications from 600 px (051): the home's bell is the phone's. */
+.home-greet {
+  position: relative;
+}
+
+.home-bell {
+  position: absolute;
+  inset-block-start: var(--mb-space-3);
+  inset-inline-end: var(--mb-space-3);
+}
+
+@media (min-width: 600px) {
+  .home-bell {
+    display: none;
+  }
+}
+
+/* ---- Phones look like the apps (051 FR-028) ---- */
+@media (max-width: 599px) {
+  /* Only a home carries the school and the green band; every other page opens on a plain title bar. */
+  .app-shell:not(:has(.home-band, .fam-band)) .app-rail > .school-header {
+    display: none;
+  }
+
+  .app-page .page-header:not(.home-band, .fam-band, .reg-band),
+  .app-page .band:not(.home-band, .fam-band, .reg-band) {
+    /* Whatever the header draws in these two follows: title, facts and buttons stay readable. */
+    --mb-on-main: var(--mb-fg);
+    --mb-main: var(--mb-surface);
+    background: var(--mb-surface);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+    padding-block: var(--mb-space-3);
+  }
+
+  .app-page .page-header:not(.home-band, .fam-band, .reg-band) .t-display {
+    font-size: var(--mb-title-size);
+    line-height: var(--mb-title-line);
+  }
+
+  .app-page .page-header:not(.home-band, .fam-band, .reg-band)::before,
+  .app-page .band:not(.home-band, .fam-band, .reg-band)::before {
+    content: none;
+  }
+
+  /* A title bar's actions are icons, as in the apps; the name stays on the link for readers. */
+  .app-page .header-action > span,
+  .app-page .page-header:not(.home-band, .fam-band, .reg-band) .btn-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* The bell sits in the greeting's corner; the words stop short of it. */
+  .home-greet:has(> .home-bell) .page-titles {
+    padding-inline-end: var(--mb-target);
+  }
+
+  /* The greeting's actions are icons beside the bell, as in the apps. */
+  .home-greet > .page-header {
+    margin-block-start: calc(-1 * var(--mb-space-6));
+    margin-inline: calc(-1 * var(--mb-gutter));
+  }
+
+  .home-greet .page-actions .btn-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* The tabs never widen the page. */
+  .app-page > *,
+  .app-page > * > *,
+  .app-page :has(> nav.tabs) {
+    min-inline-size: 0;
+  }
+
+  .school-hub .rows {
+    background: var(--mb-surface);
+    border-radius: var(--mb-radius-panel);
+    box-shadow: var(--mb-shadow-card);
+    overflow: hidden;
+  }
+
+  .school-hub .row:last-child::after {
+    display: none;
+  }
+
+  .school-hub .row-lead,
+  .admin-groups .row-lead {
+    box-sizing: content-box;
+    padding: var(--mb-space-2);
+    border-radius: var(--mb-radius-control);
+    background: var(--mb-main-tint);
+    color: var(--mb-main-text);
+  }
+}
+
+/* ---- «المدرسة», the office's phone list (051 FR-018) ---- */
 .school-hub {
   display: grid;
   gap: var(--mb-space-3);
-}
-
-.school-filter[hidden],
-.school-section [data-key][hidden] {
-  display: none;
-}
-
-.school-favourites {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: var(--mb-space-2);
-  padding: 0;
-  list-style: none;
-}
-
-.school-favourites .school-favourite {
-  display: grid;
-  justify-items: center;
-  gap: var(--mb-space-1);
-  padding: var(--mb-space-3) var(--mb-space-1);
-  border: var(--mb-hair) solid var(--mb-line);
-  border-radius: var(--mb-space-3);
-  color: var(--mb-fg);
-  text-align: center;
-  text-decoration: none;
-}
-
-.school-section summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-block-size: 48px;
-  cursor: pointer;
-  list-style: none;
-  font-weight: 600;
-}
-
-.school-section[open] summary .icon {
-  transform: rotate(180deg);
 }
 
 @media (min-width: 600px) {

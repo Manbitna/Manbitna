@@ -5,7 +5,8 @@
 {% import "components/week_grid.html" as wg %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, false, true) }}
-{% if !versions.is_empty() %}<div data-testid="version-switch">{{ nav::tabs(tr.t("subject-week-versions"), versions) }}</div>{% endif %}
+{% include "layouts/_place_tabs.html" %}
+{% if !versions.is_empty() %}<div data-testid="version-switch">{{ nav::views_row(tr.t("subject-week-versions"), versions) }}</div>{% endif %}
 {% if let Some(gw) = group_week %}
 <div class="of-page">
 <section class="of-panel" aria-labelledby="week-h" data-testid="subject-week">

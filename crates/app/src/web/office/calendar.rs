@@ -41,7 +41,7 @@ use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
 use crate::data_view::{Action as RowAction, DataView, DvColumn, ListDef, ListState, Row, RowActions};
 use crate::services::Services;
-use crate::ui::{Cell, HeaderAction, Tab};
+use crate::ui::{Cell, HeaderAction};
 use crate::web::listing;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::students::common::{allow, chrome, date_cfg};
@@ -193,7 +193,6 @@ struct CalendarPage {
     no_actions: Vec<HeaderAction>,
     back_href: String,
     list: DataView,
-    tabs: Vec<Tab>,
     notice: Option<String>,
     problem: Option<String>,
     tab: &'static str,
@@ -550,14 +549,10 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState) -
     let internal = |e: db::Error| auth.internal(e);
     let tr_title = crate::page::translator_for_actor(actor).t("calendar-title");
     let (tr, layout, shell) = chrome(req, auth, &tr_title).await?;
+    let shell = if view.tab == "exceptions" { shell.within("closures") } else { shell };
     let manage = may(actor, Action::ManageCalendar);
     let b = office(actor);
     let cal = format!("{b}/calendar");
-
-    let tabs = TABS
-        .iter()
-        .map(|(id, key)| Tab { label: tr.t(key), href: format!("{cal}?tab={id}"), selected: *id == view.tab, badge: String::new() })
-        .collect();
 
     let tx = &req.tx;
     let programmes = db::calendar::programmes::list(tx, true).await.map_err(internal)?;
@@ -609,7 +604,7 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState) -
         layout,
         tr,
         shell,
-        title: tr.t("calendar-title"),
+        title: tr.t(&format!("calendar-tab-{}", view.tab)),
         no_actions: if manage {
             // The header names the tab: a term on the years tab (of the current year), a holiday on closures, a programme, a room.
             let (id, key) = match view.tab {
@@ -625,7 +620,6 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState) -
         } else { Vec::new() },
         back_href: String::new(),
         list,
-        tabs,
         notice: view.notice.map(|k| tr.t(&format!("calendar-notice-{k}"))),
         problem: view.problem.clone(),
         tab: view.tab,

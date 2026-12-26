@@ -44,16 +44,17 @@ import Testing
         #expect(MessagesSegments.barOwner(.Suggestions, access: teacher) == .Conversations)
         #expect(MessagesSegments.barOwner(.Inbox, access: SchoolAccess(role: "student", permissions: [])) == .Inbox)
         #expect(MessagesSegments.barOwner(.Week, access: teacher) == .Week)
+        #expect(MessagesSegments.barOwner(.MyAbsences, access: teacher) == .Week)
     }
 
     /// 033 FR-001: a chat or record opened from a tab keeps that tab marked.
     @Test func aPushedPageKeepsItsTabSelected() {
         let director = SchoolAccess(role: "director", permissions: [])
-        let tabs: [SchoolPage] = [.Home, .Week, .Conversations, .School]
+        let tabs: [SchoolPage] = [.Home, .Today, .Conversations, .School]
         #expect(MessagesSegments.selectedTab([.Home, .Conversations, .ConversationDetail], tabs: tabs, access: director) == .Conversations)
         #expect(MessagesSegments.selectedTab([.Home, .Inbox, .ConversationDetail], tabs: tabs, access: director) == .Conversations)
         #expect(MessagesSegments.selectedTab([.Home, .School, .Students, .StudentRecord], tabs: tabs, access: director) == .School)
-        #expect(MessagesSegments.selectedTab([.Home, .Outstanding], tabs: tabs, access: director) == .Home)
+        #expect(MessagesSegments.selectedTab([.Home, .Outstanding], tabs: tabs, access: director) == .Today)
     }
 
     /// T019: a deep link to a notice opens on top of the stack and Back returns to where it came from.

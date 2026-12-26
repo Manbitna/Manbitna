@@ -160,6 +160,29 @@ interface OfficeApi {
     /** Every role of the person in this school; [acting] is the one a task or record belongs to (FR-023). */
     suspend fun spotlight(q: String, task: String? = null, record: String? = null, all: Boolean = false, acting: String? = null): SpotlightAnswer
     suspend fun remind(sessionId: String)
+    /** 051: what waits behind each entry; a figure the person may not have is absent. */
+    suspend fun menuCounts(): MenuCounts = MenuCounts()
+}
+
+/** Counts by tab id (contracts/navigation.md); [messages] is announcements and chat. */
+data class MenuCounts(val tabs: Map<String, Int> = emptyMap(), val messages: Int = 0) {
+    /** The figure of an entry: the sum of its tabs'. */
+    fun entry(tabIds: List<String>): Int = tabIds.sumOf { tabs[it] ?: 0 }
+}
+
+internal fun parseMenuCounts(o: JSONObject): MenuCounts {
+    val tabs = mutableMapOf<String, Int>()
+    fun put(id: String, from: JSONObject?, key: String) {
+        if (from != null && from.has(key)) tabs[id] = from.getInt(key)
+    }
+    put("notification-center", o, "notifications")
+    val today = o.obj("today")
+    put("late-registers", today, "lateRegisters")
+    put("absent", today, "absentToCall")
+    put("cover", today, "uncovered")
+    put("behaviour-notes", o, "behaviourNotes")
+    put("registers", o, "myRegisters")
+    return MenuCounts(tabs, o.optInt("messages"))
 }
 
 class HttpOfficeApi(
@@ -173,8 +196,10 @@ class HttpOfficeApi(
     override suspend fun homeSummary(): HomeSummary = parseHomeSummary(http.get("/home/summary"))
 
     override suspend fun spotlight(q: String, task: String?, record: String?, all: Boolean, acting: String?): SpotlightAnswer = parseSpotlight(
-        http.get("/spotlight", "q" to q, "task" to task, "record" to record, "all" to "true".takeIf { all }, "roles" to "all", "as" to acting),
+        http.get("/spotlight", "q" to q, "task" to task, "record" to record, "all" to "true".takeIf { all }, "roles" to "all", "as" to acting, "places" to "1"),
     )
+
+    override suspend fun menuCounts(): MenuCounts = parseMenuCounts(http.get("/menu/counts"))
 
     override suspend fun remind(sessionId: String) {
         http.request("POST", "/sessions/$sessionId/register/remind", JSONObject())

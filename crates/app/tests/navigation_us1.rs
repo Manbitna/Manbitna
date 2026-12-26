@@ -223,8 +223,8 @@ async fn every_role_sees_a_navigation_whose_addresses_all_open_for_it() {
         assert!(home.body.contains("href=\"/account/sign-out\""), "{}", p.name);
         assert!(home.body.contains(&format!("href=\"{}\"", p.home)), "{}", p.name);
         assert!(!home.body.contains("data-school-install"), "legacy main-site paths do not promote installation");
-        // 033 FR-023: on a phone every page of the side navigation is a bar destination, a row of the
-        // School page or, for the simple layout, a link on the home.
+        // 051 FR-017, FR-018: on a phone every entry of the menu is in the bar, on «المدرسة», the home's bell
+        // or, for the simple layout, a link on the home.
         let school = format!("{}school", p.home);
         let mut reach = phone.clone();
         if phone.contains(&school) {
@@ -238,13 +238,20 @@ async fn every_role_sees_a_navigation_whose_addresses_all_open_for_it() {
                 reach.insert(href);
             }
         } else {
-            assert_eq!(site.get(&school, &p.cookie).await.status, StatusCode::FORBIDDEN, "{}: no School page", p.name);
+            // 303 to the home for a teacher and a finance officer, 403 for everyone else.
+            let answer = if p.home.contains("/teacher/") || p.home.contains("/finance_officer/") { StatusCode::SEE_OTHER } else { StatusCode::FORBIDDEN };
+            assert_eq!(site.get(&school, &p.cookie).await.status, answer, "{}: no School page", p.name);
             reach.extend(school_hrefs(&home.body[home.body.find("<main").unwrap_or(0)..]));
         }
-        // The Messages destination also reaches its segments (FR-025).
+        // 051 FR-019: the notifications are a bell on the home.
+        if let Some(at) = home.body.find("home-bell") {
+            let from = home.body[..at].rfind('<').unwrap_or(0);
+            reach.extend(school_hrefs(&home.body[from..at + 300.min(home.body.len() - at)]));
+        }
+        // The Messages destination also reaches the other tabs of the entry.
         if let Some(messages) = phone.iter().find(|h| h.ends_with("/conversations") || h.ends_with("/inbox")) {
             let page = site.get(messages, &p.cookie).await;
-            if let Some(at) = page.body.find(r#"class="message-tabs""#) {
+            if let Some(at) = page.body.find(r#"class="place-tabs""#) {
                 reach.extend(school_hrefs(&page.body[at..at + page.body[at..].find("</nav>").unwrap_or(0)]));
             }
         }
@@ -300,7 +307,7 @@ async fn the_items_of_each_role_and_the_current_page() {
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let home = site.get("/s/sidr/director/", &director).await;
     let side = nav_html(&home.body, "side-nav");
-    for page in ["office/today", "students", "office/staff", "office/groups", "office/timetables", "office/calendar", "admin/people", "admin/settings"] {
+    for page in ["notifications", "office/today", "office/timetables", "students", "office/groups", "office/staff", "admin/employees", "inbox", "admin"] {
         assert!(side.contains(&format!(r#"href="/s/sidr/director/{page}""#)), "director: {page} in {side}");
     }
     assert!(side.contains(r#"aria-current="page""#) && side.contains(r#"href="/s/sidr/director/" aria-current="page""#), "the home is the current page of the home");
@@ -314,13 +321,13 @@ async fn the_items_of_each_role_and_the_current_page() {
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let home = site.get("/s/sidr/teacher/", &teacher).await;
     let teacher_side = ids_of(&home.body);
-    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/behaviour-notes", "/s/sidr/teacher/conversations", "/s/sidr/teacher/groups", "/s/sidr/teacher/inbox", "/s/sidr/teacher/me", "/s/sidr/teacher/schedule", "/s/sidr/teacher/suggestions"]);
+    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/inbox", "/s/sidr/teacher/schedule"]);
 
     // A guardian: home, inbox, conversations and the children's timetable (019 US4, 031 FR-004); the children themselves are a switcher,
     // never entries (012 FR-017).
     let fatima = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
     let home = site.get("/s/sidr/guardian/", &fatima).await;
-    assert_eq!(ids_of(&home.body), ["/s/sidr/guardian/", "/s/sidr/guardian/conversations", "/s/sidr/guardian/inbox", "/s/sidr/guardian/schedule"]);
+    assert_eq!(ids_of(&home.body), ["/s/sidr/guardian/", "/s/sidr/guardian/attendance", "/s/sidr/guardian/inbox", "/s/sidr/guardian/schedule"]);
     assert!(!nav_html(&home.body, "side-nav").contains("/child/") && !nav_html(&home.body, "bottom-bar").contains("/child/"));
 }
 
@@ -500,4 +507,82 @@ async fn office_lists_open_with_summary_numbers() {
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let body = site.get("/s/sidr/teacher/students", &teacher).await.body;
     assert!(!body.contains(r#"<dl class="stats">"#));
+}
+
+/// The tab row of a page (051): the links inside `<div class="place-tabs">`.
+fn tab_hrefs(body: &str) -> BTreeSet<String> {
+    let Some(start) = body.find(r#"<div class="place-tabs""#) else { return BTreeSet::new() };
+    let rest = &body[start..];
+    school_hrefs(&rest[..rest.find("</nav>").unwrap_or(rest.len())])
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_tab_opens_for_the_person_who_sees_it() {
+    // 051 FR-003, FR-021, FR-025: the menu leads to pages whose tabs never answer 403.
+    let Some(site) = site().await else { return };
+    let mut rows = 0;
+    for p in people(&site).await {
+        let home = site.get(p.home, &p.cookie).await;
+        let (side, _) = nav_hrefs(&home.body);
+        let mut queue: Vec<String> = side.into_iter().collect();
+        let mut seen = BTreeSet::new();
+        while let Some(href) = queue.pop() {
+            if !seen.insert(href.clone()) {
+                continue;
+            }
+            let mut page = site.get(&href, &p.cookie).await;
+            if page.status == StatusCode::SEE_OTHER {
+                page = site.get(&page.location, &p.cookie).await;
+            }
+            assert_eq!(page.status, StatusCode::OK, "{}: {href}", p.name);
+            let tabs = tab_hrefs(&page.body);
+            rows += usize::from(!tabs.is_empty());
+            queue.extend(tabs);
+        }
+    }
+    assert!(rows > 10, "the pages of the navigation show their tabs");
+    // The late registers have a tab at last, and the search of sessions is the day list.
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let today = site.get("/s/sidr/director/office/today", &director).await;
+    assert!(tab_hrefs(&today.body).contains("/s/sidr/director/registers/outstanding"));
+    let search = site.get("/s/sidr/director/office/sessions?from=2026-12-01&from_to=2026-12-05", &director).await;
+    assert_eq!(search.status, StatusCode::OK);
+    assert!(tab_hrefs(&search.body).contains("/s/sidr/director/office/today"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_administration_page_lists_what_each_office_role_may_open() {
+    // 051 FR-003, FR-008, FR-025: every row opens, no group is empty, and only the office has the page.
+    let Some(site) = site().await else { return };
+    for p in people(&site).await {
+        let page = site.get(&format!("{}admin", p.home), &p.cookie).await;
+        let office = p.home.ends_with("/director/") || p.home.ends_with("/administrator/");
+        if !office {
+            assert_eq!(page.status, StatusCode::FORBIDDEN, "{}", p.name);
+            continue;
+        }
+        assert_eq!(page.status, StatusCode::OK, "{}", p.name);
+        let main = &page.body[page.body.find("<main").unwrap_or(0)..page.body.find("</main>").unwrap_or(page.body.len())];
+        let rows = school_hrefs(main);
+        assert!(rows.len() > 4, "{}: {rows:?}", p.name);
+        for href in &rows {
+            let opened = site.get(href, &p.cookie).await;
+            assert_eq!(opened.status, StatusCode::OK, "{}: {href}", p.name);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_years_programmes_and_rooms_stay_two_clicks_from_the_menu() {
+    // 051 research R11: the calendar lost its tabs, so «إدارة المدرسة» must be in the old menu already.
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let home = site.get("/s/sidr/director/", &director).await;
+    assert!(nav_html(&home.body, "side-nav").contains(r#"href="/s/sidr/director/admin""#));
+    let admin = site.get("/s/sidr/director/admin", &director).await;
+    for tab in ["years", "programmes", "rooms"] {
+        let href = format!("/s/sidr/director/office/calendar?tab={tab}");
+        assert!(school_hrefs(&admin.body).contains(&href), "{tab}");
+        assert!(site.get(&href, &director).await.body.contains(r#"href="/s/sidr/director/admin""#), "{tab} goes back");
+    }
 }

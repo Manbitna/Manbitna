@@ -31,12 +31,6 @@ struct RecipientSelectionTests {
         #expect(!ArabicSearch.matches("الفجر", "الإتقان"))
         #expect(ArabicSearch.matches("anything", "  "))
     }
-
-    @Test func theSchoolTabListsTheSuggestionBoxWithTheCommunity() {
-        let access = SchoolAccess(role: "director", permissions: [], suggestionBox: true)
-        let community = SchoolSections.sections(for: access, scanEntrance: false).first { $0.titleKey == "nav-section-community" }
-        #expect(community?.pages.contains(.Suggestions) == true)
-    }
 }
 
 /// 028 SC-008 (T058): the suggestion box shows only as its own entry, and only while the school's answer for this
@@ -46,7 +40,6 @@ struct SuggestionBoxExposureTests {
         for role in ["director", "teacher", "guardian", "student"] {
             let access = SchoolAccess(role: role, permissions: [], suggestionBox: false)
             #expect(!access.allows(.Suggestions))
-            #expect(!SchoolSections.sections(for: access, scanEntrance: true).contains { $0.pages.contains(.Suggestions) })
             #expect(!MessagesSegments.segments(access).contains(.Suggestions))
         }
     }
@@ -58,8 +51,7 @@ struct SuggestionBoxExposureTests {
 
     @Test func searchAndBarsNameNoSuggestionPage() {
         let office = SchoolAccess(role: "director", permissions: [], suggestionBox: true)
-        // Search is its own page and the bar carries no suggestion entry (it is reached from Messages or School).
+        // Search is its own page and the bar carries no suggestion entry (it is reached from Messages).
         #expect(!RoleLayout.barPages(office, scanEntrance: true).contains(.Suggestions))
-        #expect(!RoleLayout.favourites(office).contains(.Suggestions))
     }
 }

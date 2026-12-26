@@ -5,6 +5,7 @@
 {% import "components/week_grid.html" as wg %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, false, true) }}
+{% include "layouts/_place_tabs.html" %}
 {% if !banner.is_empty() %}<div data-testid="extra-banner">{{ fb::banner("success", banner) }}</div>{% endif %}
 {% if !switch.is_empty() %}<div data-testid="child-switch">{{ nav::tabs(switch_label, switch) }}</div>{% endif %}
 {% if notice.is_empty() %}

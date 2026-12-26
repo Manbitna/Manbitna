@@ -133,7 +133,7 @@ suggestion box.
 
 | # | Block | Contract | Android type | iPhone type | Status |
 |---|---|---|---|---|---|
-| S01 | Navigation model: office roles get the same grouped entries as the web rail (012 FR-015), phone bottom bar of five at most (FR-017); 033 School tab sections and role layouts | — | `OfficeDrawerSheet`, `schoolSections`, `barPages` | `SchoolSections, RoleLayout, MbNavigationRail` | built |
+| S01 | Navigation model: the same entries, tabs and administration rows as the web's table of places (051 FR-020), phone bottom bar of five at most (012 FR-017) | — | `OfficeDrawerSheet`, `places`, `adminGroups`, `barPages` | `SchoolSections, RoleLayout, MbNavigationRail` | built |
 | S02 | Header band: school identity, greeting, date, quick actions (012 FR-021) | `012:quickActions` | `OfficeHomeScreen` | `OfficeHomeView` | built |
 | S03 | Back pattern: a pushed screen offers back, the arrow mirrors in RTL | — | `SchoolBackHandler`, `MbTopBar` | `MbTaskScaffold` | built |
 | H01 | Decision block with count, detail, action and the filled first row (FR-044, FR-045) | `012:decisions` | `MbDecisionList` | `OfficeHomeView` | built |

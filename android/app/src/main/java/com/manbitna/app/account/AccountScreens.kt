@@ -101,9 +101,14 @@ fun AccountScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
     sessionCount: Int? = null,
+    /** 051 FR-006: a teacher's own record «بياناتي», under the person. */
+    onOwnRecord: (() -> Unit)? = null,
 ) {
     AccountColumn(modifier) {
         MbListCard {
+            onOwnRecord?.let {
+                MbListRow(primary = stringResource(R.string.android_own_staff_record), icon = R.drawable.ic_id_card, chevron = true, onClick = it)
+            }
             MbListRow(
                 primary = stringResource(R.string.account_details), secondary = me.email,
                 icon = R.drawable.ic_user, chevron = true, onClick = { onOpen(AccountPage.DETAILS) },

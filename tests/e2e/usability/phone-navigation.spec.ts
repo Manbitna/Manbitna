@@ -32,7 +32,6 @@ for (const text of ['100%', '200%']) {
     ['the office day-to-day pages', '/s/sidr/director/office/today'],
     ['the office attendance pages', '/s/sidr/director/attendance/absent'],
     ['the inbox', '/s/sidr/director/inbox'],
-    ['the school administration', '/s/sidr/director/admin/people'],
   ] as const) {
     test(`${label}: every destination is on screen, in reading order, at ${text} text`, async ({ browser, baseURL, page }, info) => {
       test.skip(info.project.name !== 'desktop', 'this spec sets its own phone viewport');
@@ -76,7 +75,7 @@ test('the office staff-absences destination is found on a phone without swiping'
   test.skip(info.project.name !== 'desktop', 'this spec sets its own phone viewport');
   await signIn(browser, baseURL!, page, DIRECTOR);
   await page.goto('/s/sidr/director/office/today');
-  const absences = page.locator('main nav.tabs a.tab[href$="/absences"]');
+  const absences = page.locator('main nav.tabs a.tab[href$="/cover"]');
   // One line, the rest under «المزيد» (046 FR-007): named, not found by swiping.
   const more = page.locator('main nav.tabs .tab-more summary');
   if (!(await absences.isVisible())) await more.click();
@@ -85,8 +84,8 @@ test('the office staff-absences destination is found on a phone without swiping'
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width);
   await absences.click();
-  await expect(page).toHaveURL(/\/absences$/);
-  await expect(page.locator('main nav.tabs a[aria-current="page"]')).toHaveAttribute('href', /\/absences$/);
+  await expect(page).toHaveURL(/\/cover$/);
+  await expect(page.locator('main nav.tabs a[aria-current="page"]')).toHaveAttribute('href', /\/cover$/);
 });
 
 for (const [who, email, path] of [
@@ -152,7 +151,7 @@ test('at 200% text the teacher bar names every tab in full and the page ends abo
     // An Arabic word is never split into letters: a one-word label is one line.
     if (!/\s/.test(name)) expect(l.height, `${name} stays on one line`).toBeLessThan((await label.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))) * 1.5);
   }
-  await expect(bar.getByRole('link', { name: 'المدرسة' })).toBeVisible();
+  await expect(bar.getByRole('link', { name: 'مجموعاتي' })).toBeVisible();
 
   // The bar is in the flow and sticks to the bottom edge: the page ends exactly where it begins.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

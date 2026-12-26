@@ -5,6 +5,7 @@
 {% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, actions, home, tr.t("action-back")) }}
+{% include "layouts/_place_tabs.html" %}
 <form method="post" action="{{ base }}/read-all">
   <input type="hidden" name="command" value="{{ command }}">
   <button class="btn" data-variant="secondary" type="submit">{{ tr.t("notification-center-read-all") }}</button>

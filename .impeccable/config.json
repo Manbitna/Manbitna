@@ -73,6 +73,15 @@
         "rule": "cream-palette",
         "value": "*",
         "files": [
+          "design/mockups/051-simpler-navigation/index.html"
+        ],
+        "createdAt": "2026-12-25T18:03:27.701Z",
+        "reason": "Agent decision: DESIGN.md defines the warm sand page as the Waha palette, and the page chrome matches mockups 046 to 048"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
           "design/mockups/050-email-notifications/index.html"
         ],
         "createdAt": "2026-12-25T18:46:44.799Z",

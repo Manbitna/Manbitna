@@ -48,8 +48,7 @@ import com.manbitna.app.home.RegisterCount
 import com.manbitna.app.home.SchoolAccess
 import com.manbitna.app.home.SchoolPage
 import com.manbitna.app.home.SchoolHubScreen
-import com.manbitna.app.home.favouriteEntries
-import com.manbitna.app.home.schoolSections
+import com.manbitna.app.home.schoolList
 import com.manbitna.app.home.family.FamilyHomeContent
 import com.manbitna.app.home.family.FamilyHomeData
 import com.manbitna.app.home.family.FamilyNotice
@@ -228,7 +227,7 @@ class StoreShotsTest {
         val access = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"), suggestionBox = true)
         Column(Modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
             MbTopBar(title = stringResource(R.string.nav_school))
-            Box(Modifier.weight(1f)) { SchoolHubScreen(schoolSections(access), favouriteEntries(access), {}, {}) }
+            Box(Modifier.weight(1f)) { SchoolHubScreen(schoolList(access), {}, {}) }
             MbBottomBar(officeTabs(access).map { MbNavItem(it.page.name, stringResource(it.label), it.icon) }, SchoolPage.School.name, {})
         }
     }

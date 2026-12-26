@@ -51,11 +51,13 @@ fun CalendarScreen(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onOpenRoomWeek: ((String) -> Unit)? = null,
+    /** 051: one section alone (`years`, `exceptions`, `programmes`, `rooms`); null shows the four as tabs. */
+    section: String? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var tab by rememberSaveable { mutableStateOf("years") }
+    var tab by rememberSaveable { mutableStateOf(section ?: "years") }
 
     LoadEffect("calendar", vm) { if (!vm.loadAll()) markFailed() }
 
@@ -68,11 +70,11 @@ fun CalendarScreen(
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
-            title = stringResource(R.string.calendar_title),
+            title = tabs.firstOrNull { it.id == section }?.label ?: stringResource(R.string.calendar_title),
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
         )
-        MbTabs(tabs = tabs, selectedId = tab, onSelect = { tab = it })
+        if (section == null) MbTabs(tabs = tabs, selectedId = tab, onSelect = { tab = it })
 
         vm.problem?.let { p ->
             MbBanner(

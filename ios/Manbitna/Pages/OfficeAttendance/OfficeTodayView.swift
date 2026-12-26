@@ -9,6 +9,8 @@ struct OfficeTodayView: View {
     let registers: any OfficeRegistersService
     let open: (SchoolRoute) -> Void
     @State private var model: OfficeTodayModel
+    /// 051 FR-009: the one day chosen; nil is today.
+    @State private var chosen: LocalDate?
     /// nil until read, so nothing is claimed late or done.
     @State private var outstanding: [OutstandingRegister]?
 
@@ -33,6 +35,10 @@ struct OfficeTodayView: View {
                 if let problem = model.problem {
                     AbsenceProblemBanner(error: problem) { Task { await load() } }
                 }
+                MbDatePicker(label: l10n.t("ui-col-date"), value: chosen ?? model.today.flatMap { LocalDate(iso: $0.date) }) { day in
+                    chosen = day
+                    Task { await load() }
+                }
                 if let today = model.today {
                     content(today)
                 } else if !model.loaded {
@@ -46,7 +52,7 @@ struct OfficeTodayView: View {
     }
 
     private func load() async {
-        await model.load(date: date)
+        await model.load(date: chosen.map(FamilyWeekLogic.iso) ?? date)
         outstanding = try? await registers.outstanding()
     }
 

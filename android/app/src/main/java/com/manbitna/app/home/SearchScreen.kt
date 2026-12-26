@@ -124,7 +124,9 @@ internal fun spotlightRoute(target: Target): SchoolRoute? {
 }
 
 /** The app page behind a navigation id of the server (`nav.rs`). */
-private fun pageRoute(id: String?): SchoolRoute? = when (id) {
+private fun pageRoute(id: String?): SchoolRoute? =
+    // 051: a section of the calendar is named by the page id.
+    calendarSection(id)?.let { SchoolRoute(SchoolPage.Calendar, relatedId = it) } ?: when (id) {
     "inbox" -> SchoolPage.Inbox
     "profile" -> SchoolPage.OwnStudentProfile
     "today" -> SchoolPage.Today
@@ -148,12 +150,32 @@ private fun pageRoute(id: String?): SchoolRoute? = when (id) {
     "tuition" -> SchoolPage.Tuition
     "pay" -> SchoolPage.Statement
     "settings" -> SchoolPage.Settings
+    "admin" -> SchoolPage.Admin
+    "changes" -> SchoolPage.Timetables
+    "guardians" -> SchoolPage.Guardians
+    "absent" -> SchoolPage.AbsentPupils
+    "cover" -> SchoolPage.CoverDesk
+    "release" -> SchoolPage.ReleaseQueue
+    "registers" -> SchoolPage.Registers
+    "my-absences" -> SchoolPage.MyAbsences
+    "my-week" -> SchoolPage.Week
+    "campuses" -> SchoolPage.Campuses
+    "grants" -> SchoolPage.Grants
+    "support" -> SchoolPage.Support
+    "audit" -> SchoolPage.Audit
+    "attendance-settings" -> SchoolPage.AttendanceSettings
     else -> null
 }?.let { SchoolRoute(it) }
 
-/** `my-week` is the teacher's registers and the family's week; `sessions` the office's lesson search. */
+private fun calendarSection(id: String?): String? = when (id) {
+    "years", "programmes", "rooms" -> id
+    "closures" -> "exceptions"
+    else -> null
+}
+
+/** `my-week` is the teacher's and the family's week; `sessions` the office's lesson search. */
 private fun pageRoute(target: Target, role: String): SchoolRoute? = when (target.query["page"]) {
-    "my-week" -> SchoolRoute(if (role == "teacher") SchoolPage.Registers else SchoolPage.FamilyWeek)
+    "my-week" -> SchoolRoute(if (role == "teacher") SchoolPage.Week else SchoolPage.FamilyWeek)
     "sessions" -> SchoolRoute(SchoolPage.Today)
     else -> spotlightRoute(target)
 }

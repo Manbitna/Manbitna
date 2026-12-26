@@ -13,8 +13,7 @@
 {% block page_head %}<script src="/js/data-view.js" defer></script><script src="/js/date-picker.js" defer></script>{% if can_invite %}<script src="/js/profile-photo.js" defer></script>{% endif %}{% endblock %}
 {% import "components/data-view.html" as dv %}
 {% block page %}
-{{ nav::page_header(title, no_actions, "", "", tr.t("erg-directory-subtitle"), false, true) }}
-{{ nav::tabs(admin_nav_label, admin_tabs) }}
+{{ nav::page_header(title, no_actions, shell.row_back, shell.back_label, tr.t("erg-directory-subtitle"), false, true) }}
 {% if let Some(text) = notice %}{% if saved_href.is_empty() %}{{ fb::banner("success", text, "", "", close_label) }}{% else %}{{ fb::banner("success", text, tr.t("erg-view-saved-person"), saved_href, close_label) }}{% endif %}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 

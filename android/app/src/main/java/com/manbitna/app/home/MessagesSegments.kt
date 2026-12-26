@@ -78,9 +78,19 @@ internal fun messageSegments(access: SchoolAccess, summary: MessagesSummary = Me
         }
     }
 
-/** The Messages tab a page belongs to: the segments are one tab (the bar marks a root page only). */
-internal fun barOwner(page: SchoolPage, access: SchoolAccess): SchoolPage =
-    if (page == SchoolPage.Inbox || page == SchoolPage.Conversations || page == SchoolPage.Suggestions) messagesRoot(access) else page
+/** The bar tab a page belongs to: its entry's, or «المدرسة» for what the office's bar has no room for. */
+internal fun barOwner(page: SchoolPage, access: SchoolAccess): SchoolPage {
+    if (page == SchoolPage.Inbox || page == SchoolPage.Conversations || page == SchoolPage.Suggestions) return messagesRoot(access)
+    val bar = barPages(access)
+    val owner = viewOwner(drawerOwner(page))
+    if (owner in bar) return owner
+    // The notifications are a bell on the home.
+    if (owner == SchoolPage.NotificationCenter) return SchoolPage.Home
+    val entry = places(access).firstOrNull { p -> p.tabs.any { it.page == owner } }?.tabs?.first()?.page
+    if (entry != null && entry in bar) return entry
+    val listed = entry != null || owner == SchoolPage.Admin || adminGroups(access).any { g -> g.rows.any { it.tab.page == owner } }
+    return if (listed && SchoolPage.School in bar) SchoolPage.School else page
+}
 
 /**
  * The tab to mark for a stack: the nearest page, from the top, that a tab owns, so a chat opened from

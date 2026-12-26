@@ -43,10 +43,9 @@ use crate::support::{
 use crate::data_view::{Action as RowAction, DataView, DvColumn, ListDef, ListState, Row, RowActions};
 use crate::render::SchoolFormat;
 use crate::services::Services;
-use crate::ui::{Cell, HeaderAction, Tab};
+use crate::ui::{Cell, HeaderAction};
 use crate::web::listing;
 use crate::ui_forms::Choice;
-use crate::web::admin::nav;
 use crate::web::{no_store, render, see_other};
 
 const LIST_LIMIT: i64 = 100;
@@ -103,8 +102,6 @@ struct SupportPage {
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
-    admin_nav_label: String,
-    admin_tabs: Vec<Tab>,
     notice: Option<String>,
     problem: Option<String>,
     close_label: String,
@@ -269,8 +266,6 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown, state: &ListState)
         shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t("support-title"),
         no_actions: vec![HeaderAction { href: "#new-support".into(), icon: "plus".into(), label: tr.t("support-submit") }],
-        admin_nav_label: tr.t("admin-nav-label"),
-        admin_tabs: nav::tabs(actor, tr, "support"),
         notice: shown.notice.map(|k| tr.t(k)),
         problem: shown.problem.clone(),
         close_label: tr.t("action-close"),

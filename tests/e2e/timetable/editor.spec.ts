@@ -51,9 +51,9 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
       let editor = '';
       try {
         // The versions page: Arabic, right to left, the seeded regular timetable is not offered for editing here.
-        await page.goto('/s/sidr/director/office/timetables');
+        await page.goto('/s/sidr/director/office/timetables/versions');
         await expectRtl(page);
-        await expect(page.getByRole('heading', { level: 1, name: 'الجداول الأسبوعية' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: 'النسخ والمسوّدات' })).toBeVisible();
 
         editor = await createSpecial(page, `رمضان ${stamp}`, 8, 40);
         await expectRtl(page);

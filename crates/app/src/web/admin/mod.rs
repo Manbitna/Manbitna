@@ -7,8 +7,8 @@ use crate::Config;
 
 pub mod audit;
 pub mod grants;
+pub mod home;
 pub mod memberships;
-pub mod nav;
 pub mod support;
 pub mod campuses;
 pub mod people;
@@ -16,6 +16,7 @@ pub mod settings;
 
 pub fn routes() -> Router<Config> {
     Router::new()
+        .merge(home::routes())
         .merge(people::routes())
         .merge(memberships::routes())
         .merge(audit::routes())

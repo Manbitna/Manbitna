@@ -7,11 +7,7 @@ test('direction reaches the center and preferences without web push', async ({ b
   if (info.project.name === 'phone') await page.setViewportSize({ width: 320, height: 760 });
   await page.goto('/s/sidr/director/');
   if (info.project.name === 'phone') {
-    const home = page.locator('.center-home-entry');
-    await expect(home).toBeVisible();
-    await page.locator('.bottom-bar a[href$="/director/school"]').click();
-    await page.locator('.school-section summary', { hasText: 'المجتمع المدرسي' }).click();
-    await page.locator('.school-section a[href$="/director/notifications"]').click();
+    await page.locator('.home-bell').click();
   } else {
     await page.locator('.side-nav a[href$="/director/notifications"]').click();
   }

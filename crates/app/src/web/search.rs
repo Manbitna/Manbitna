@@ -110,6 +110,8 @@ async fn search(
     let mut params = Params::read(&query);
     // Every role of the person in this school (FR-023): a row's link names its role, which switches to it.
     params.all_roles = true;
+    // The web knows every page of the menu (051).
+    params.places = true;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();

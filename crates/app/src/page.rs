@@ -15,6 +15,7 @@ use crate::school_host::school_path;
 use crate::http::request_nonce;
 use crate::layout::Layout;
 use crate::nav::{self, NavView};
+use crate::places;
 use crate::ui::{FormFailure, Membership, Switcher};
 
 /// The language and digits of a signed-in person: their own language preference, else the
@@ -183,6 +184,15 @@ pub fn role_title(tr: Translator, role: Role, form_of_address: Option<&str>) -> 
     tr.t_args(&format!("{}-gendered", role.message_key()), &Args::new().gender(gender))
 }
 
+/// One tab of the page's entry.
+#[derive(Clone, Debug)]
+pub struct PlaceTab {
+    pub id: &'static str,
+    pub label: String,
+    pub href: String,
+    pub selected: bool,
+}
+
 /// The header of a signed-in page: the school, the active role and the person (FR-013), and the
 /// context switcher the header opens.
 #[derive(Clone, Debug)]
@@ -217,11 +227,23 @@ pub struct Shell {
     pub settings_href: String,
     /// The side navigation and the phone tab bar (FR-012); `None` when the role has only a home.
     pub nav: Option<NavView>,
-    entries: Vec<nav::Entry>,
-    bar: Vec<nav::Entry>,
+    bar: Vec<places::Entry>,
+    scan: bool,
     chat: bool,
     /// The address being shown ([`Shell::at`]).
     path: String,
+    member: Member,
+    slug: String,
+    suggestions: bool,
+    /// The tab row of the page (051 FR-014): empty without a second tab. `layouts/_place_tabs.html` prints it.
+    pub tabs: Vec<PlaceTab>,
+    /// The note about the new menu (051 FR-022), on the home only.
+    pub menu_note: bool,
+    /// The accessible name of that row.
+    pub tabs_label: String,
+    /// Where the back arrow of a page under «إدارة المدرسة» leads (051); empty on every other page.
+    pub row_back: String,
+    pub back_label: String,
     pub tr: Translator,
 }
 
@@ -276,22 +298,26 @@ impl Shell {
         } else {
             String::new()
         };
-        let mut entries = nav::items(&member(actor), &actor.school.slug);
-        entries.retain(|e| e.id != "suggestions" || actor.suggestion_box);
-        // 040 behaviour notes: the director's unread count on «ملاحظات السلوك» (FR-019).
-        if let Some(e) = entries.iter_mut().find(|e| e.id == "behaviour-notes") {
-            e.badge = u32::try_from(actor.behaviour_unread).unwrap_or(u32::MAX);
-        }
         // 033 FR-015: without the school's opt-in the chat segment is absent. Whoever turns it on does so
         // on that page, so they keep it.
         let chat = actor.group_chat || (actor.role.is_office() && actor.has_permission(domain::Permission::ManageRoles));
-        let bar = nav::phone_bar(&member(actor), &actor.school.slug, &entries, crate::web::office::scan::entrance_capable(actor), chat);
+        let scan = crate::web::office::scan::entrance_capable(actor);
+        let facts = places::Facts { chat, suggestions: actor.suggestion_box };
+        let bar = places::bar(&member(actor), &actor.school.slug, facts, scan, "");
         Shell {
-            nav: nav::view(&entries, &bar, tr),
-            entries,
+            nav: nav::view(&places::menu(&member(actor), &actor.school.slug, facts, "", None), &bar, tr),
             bar,
+            scan,
             chat,
             path: String::new(),
+            member: member(actor),
+            slug: actor.school.slug.clone(),
+            tabs: Vec::new(),
+            menu_note: false,
+            tabs_label: tr.t("nav-label"),
+            row_back: String::new(),
+            back_label: tr.t("action-back"),
+            suggestions: actor.suggestion_box,
             tr,
             school,
             logo_url: logo_path(actor.school.logo_object_key.as_deref()),
@@ -317,6 +343,16 @@ impl Shell {
                 close_label: tr.t("action-close"),
                 current_label: tr.t("context-current"),
                 memberships: rows,
+                me_label: match actor.role {
+                    Role::Teacher => tr.t("staff-me-title"),
+                    Role::Student => tr.t("family-profile-title"),
+                    _ => String::new(),
+                },
+                me_href: match actor.role {
+                    Role::Teacher => school_path(&actor.school.slug, "/teacher/me"),
+                    Role::Student => school_path(&actor.school.slug, "/student/profile"),
+                    _ => String::new(),
+                },
                 account_label: tr.t("nav-account"),
                 account_href: "/account".to_string(),
                 signout_label: tr.t("action-sign-out"),
@@ -341,35 +377,9 @@ impl Shell {
 }
 
 impl Shell {
-    pub fn with_notification_badge(mut self, count: i64) -> Self {
-        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == "notification-center") {
-            entry.badge = u32::try_from(count).unwrap_or(u32::MAX);
-            self.nav = nav::view(&self.entries, &self.bar, self.tr);
-        }
-        self
-    }
-
-    /// The School page's sections (033 FR-022): each title with its rows, badges included.
-    pub fn school_sections(&self, actor: &Actor) -> Vec<(String, Vec<nav::Entry>)> {
-        let scan = crate::web::office::scan::entrance_capable(actor);
-        nav::school_sections(&member(actor), &actor.school.slug, &self.entries, scan)
-            .into_iter()
-            .map(|(key, rows)| (self.tr.t(key), rows))
-            .collect()
-    }
-
-    /// The Messages segments of a phone (033 FR-025): one row on the announcements, conversations
-    /// and suggestion box list pages, empty elsewhere (a thread or a draft has its back arrow) or when the role has only one of them.
-    pub fn message_tabs(&self) -> Vec<crate::ui::Tab> {
-        let rows: Vec<crate::ui::Tab> = nav::message_segments(&self.entries, self.chat)
-            .into_iter()
-            .map(|(key, e)| crate::ui::Tab { label: self.tr.t(key), href: e.href.clone(), selected: e.href == self.path, badge: String::new() })
-            .collect();
-        if rows.len() > 1 && rows.iter().any(|t| t.selected) { rows } else { Vec::new() }
-    }
-
-    pub fn messages_label(&self) -> String {
-        self.tr.t("nav-messages")
+    /// A guardian or a student, whose phone menu did not change with 050.
+    pub fn family(&self) -> bool {
+        matches!(self.member.role, Role::Guardian | Role::Student)
     }
 
     pub fn install_label(&self) -> String {
@@ -379,10 +389,54 @@ impl Shell {
     /// Marks the navigation entry of the page at `path` (the request's path).
     #[must_use]
     pub fn at(mut self, path: &str) -> Shell {
-        nav::mark(&mut self.entries, path);
-        nav::mark(&mut self.bar, path);
         self.path = path.trim_end_matches('/').to_string();
-        self.nav = nav::view(&self.entries, &self.bar, self.tr);
+        let root = home_path(&self.slug, self.member.role);
+        self.row_back = if places::is_row(self.member.role, &root, &self.path) {
+            format!("{root}admin")
+        } else if self.member.role == Role::FinanceOfficer && self.path.ends_with("/admin/settings/tuition") {
+            // The finance officer has no «إدارة المدرسة»: the fee settings belong to the fee page (FR-008).
+            format!("{root}finance/tuition")
+        } else {
+            String::new()
+        };
+        self.menu_note = self.path == root.trim_end_matches('/');
+        self.with_tabs(None)
+    }
+
+    /// Names the page's tab when its address belongs to several (`office/calendar?tab=`).
+    #[must_use]
+    pub fn within(self, tab: &str) -> Shell {
+        self.with_tabs(Some(tab))
+    }
+
+    fn facts(&self) -> places::Facts {
+        places::Facts { chat: self.chat, suggestions: self.suggestions }
+    }
+
+    fn rebuild(&mut self, within: Option<&str>) {
+        let menu = places::menu(&self.member, &self.slug, self.facts(), &self.path, within);
+        self.bar = places::bar(&self.member, &self.slug, self.facts(), self.scan, &self.path);
+        self.nav = nav::view(&menu, &self.bar, self.tr);
+    }
+
+    fn with_tabs(mut self, within: Option<&str>) -> Shell {
+        self.rebuild(within);
+        let facts = self.facts();
+        self.tabs = places::tabs(&self.member, &self.slug, facts, &self.path, within)
+            .into_iter()
+            .map(|(t, selected)| PlaceTab { id: t.id, label: self.tr.t(t.label), href: t.href, selected })
+            .collect();
+        // The row is a landmark of its own, so it must not share the side menu's name.
+        if let Some(t) = self.tabs.iter().find(|t| t.selected) {
+            self.tabs_label = t.label.clone();
+        }
+        // The counts answer only for the tabs on screen (051): each badge needs its place.
+        if let Some(nav) = &mut self.nav
+            && !self.tabs.is_empty()
+        {
+            let ids: Vec<&str> = self.tabs.iter().map(|t| t.id).collect();
+            nav.tabs = ids.join(",");
+        }
         self
     }
 }

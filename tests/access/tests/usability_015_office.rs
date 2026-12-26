@@ -84,27 +84,24 @@ async fn count(site: &AttendanceSite, sql: &str, params: &[&(dyn db::tokio_postg
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinator() {
-    // FR-003: Today and Sessions are offered, and open, on all six office attendance pages, and the
-    // coordinator keeps the two tabs that are hers.
+    // FR-003, amended by 051: the daily pages show the row of «اليوم», late registers included, and the
+    // coordinator's desk sits in her «جدولي». Attendance settings moved to «إدارة المدرسة».
     let Some(site) = AttendanceSite::start().await else {
         return;
     };
-    let pages = ["cover", "registers/outstanding", "attendance/absent", "absences", "registers/release", "admin/attendance-settings"];
+    let pages = [("cover", "cover"), ("registers/outstanding", "registers/outstanding"), ("attendance/absent", "attendance/absent"), ("absences", "cover"), ("registers/release", "registers/release")];
     for (who, role) in [(Who::Director, "director"), (Who::DeskAdmin, "administrator")] {
-        for page in pages {
+        for (page, tab) in pages {
             let url = format!("/s/sidr/{role}/{page}");
             let reply = site.web(who, Method::GET, &url, None).await;
             assert_eq!(reply.status, StatusCode::OK, "{role}: {url}");
             let bar = tabs(&reply.body);
             let hrefs: Vec<&str> = bar.iter().map(|(href, _)| href.as_str()).collect();
-            for wanted in ["office/today", "office/sessions"] {
+            for wanted in ["office/today", "registers/outstanding"] {
                 assert!(hrefs.contains(&format!("/s/sidr/{role}/{wanted}").as_str()), "{role}: {url} lacks {wanted} in {hrefs:?}");
             }
             let current: Vec<&str> = bar.iter().filter(|(_, selected)| *selected).map(|(href, _)| href.as_str()).collect();
-            assert_eq!(current.len(), 1, "{role}: {url} marks one tab: {current:?}");
-            // 046 FR-008: late registers is a view of the queue, reached from Today, not a tab.
-            let tab = if page == "registers/outstanding" { "office/today" } else { page };
-            assert!(current[0].ends_with(tab), "{role}: {url} marks {current:?}");
+            assert_eq!(current, [format!("/s/sidr/{role}/{tab}")], "{role}: {url} marks one tab");
             for href in hrefs {
                 let tab = site.web(who, Method::GET, href, None).await;
                 assert_eq!(tab.status, StatusCode::OK, "{role}: {url} offers {href}");
@@ -112,13 +109,16 @@ async fn every_daily_operations_tab_opens_for_the_office_and_the_cover_coordinat
         }
     }
 
-    for (page, current) in [("cover", "/s/sidr/teacher/cover"), ("cover/absences", "/s/sidr/teacher/cover/absences")] {
+    for page in ["cover", "cover/absences"] {
         let reply = site.web(Who::Coordinator, Method::GET, &format!("/s/sidr/teacher/{page}"), None).await;
         assert_eq!(reply.status, StatusCode::OK, "coordinator: {page}");
         let bar = tabs(&reply.body);
         let hrefs: Vec<&str> = bar.iter().map(|(href, _)| href.as_str()).collect();
-        assert_eq!(hrefs, ["/s/sidr/teacher/cover", "/s/sidr/teacher/cover/absences"], "nothing else of the office");
-        assert_eq!(bar.iter().filter(|(_, selected)| *selected).map(|(href, _)| href.as_str()).collect::<Vec<_>>(), [current]);
+        assert!(hrefs.iter().all(|h| !h.contains("/office/") && !h.contains("/admin/")), "nothing of the office: {hrefs:?}");
+        assert_eq!(bar.iter().filter(|(_, selected)| *selected).map(|(href, _)| href.as_str()).collect::<Vec<_>>(), ["/s/sidr/teacher/cover"]);
+        // The other half of the desk is one click away.
+        let other = if page == "cover" { "/s/sidr/teacher/cover/absences" } else { "/s/sidr/teacher/cover" };
+        assert!(reply.body.contains(&format!(r#"href="{other}""#)), "coordinator: {page} links to {other}");
         for href in hrefs {
             assert_eq!(site.web(Who::Coordinator, Method::GET, href, None).await.status, StatusCode::OK, "coordinator: {href}");
         }

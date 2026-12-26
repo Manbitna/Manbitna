@@ -442,13 +442,6 @@ gap: var(--mb-space-4);
 block-size: 124px;
 padding: var(--mb-space-3) var(--mb-space-6);
 border-block-start: var(--mb-hair) solid var(--mb-line);
-border-inline-start: 4px solid transparent;
-}
-.attn-card[data-urgent="true"] {
-border-inline-start-color: var(--mb-late);
-}
-.attn-card[data-escalated="true"] {
-border-inline-start-width: 8px;
 }
 .attn-card:hover {
 background-color: color-mix(in srgb, var(--mb-main) 6%, var(--mb-surface));
@@ -883,42 +876,6 @@ cursor: not-allowed;
 }
 .switch-input:disabled:checked {
 background-color: var(--mb-stone);
-}
-/* A switch that submits its own form is a button, so it works without script (050). */
-button.switch-input {
-padding: 0;
-border: 0;
-}
-.switch-input[aria-checked="true"] {
-background-color: var(--mb-main);
-}
-.switch-input[aria-checked="true"]::before {
-inset-inline-start: 22px;
-}
-.switch-input[aria-checked="true"]:disabled {
-background-color: var(--mb-stone);
-}
-.channel-row {
-display: grid;
-grid-template-columns: minmax(0, 1fr) 64px 64px;
-align-items: center;
-justify-items: center;
-gap: var(--mb-space-2);
-min-block-size: var(--mb-target);
-padding-block: var(--mb-space-2);
-}
-.channel-row > :first-child {
-justify-self: start;
-}
-.channel-row .t-small {
-display: block;
-color: var(--mb-fg2);
-}
-.channel-row + .channel-row {
-border-block-start: var(--mb-hair) solid var(--mb-line);
-}
-.channel-head {
-color: var(--mb-fg2);
 }
 .seg {
 min-inline-size: 0;
@@ -3027,7 +2984,7 @@ display: contents;
 .of-grid > [data-block="timeline"] {
 display: none;
 }
-.of-page > .home-band {
+.of-page > .home-greet {
 order: -3;
 }
 .of-page > [data-block="attention"] {
@@ -4175,49 +4132,110 @@ border-radius: 50%;
 background-color: var(--mb-main);
 color: var(--mb-bg);
 }
-@media (min-width: 600px) {
-.message-tabs {
+.admin-groups {
+display: grid;
+gap: var(--mb-space-4);
+grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+align-items: start;
+}
+.side-items[data-foot] {
+margin-block-start: auto;
+padding-block-start: var(--mb-space-2);
+border-block-start: var(--mb-hair) solid var(--mb-line-strong);
+}
+.counts-ask {
+display: block;
+block-size: 1px;
+}
+.menu-note {
+justify-content: space-between;
+}
+@media (max-width: 599px) {
+.menu-note[data-family] {
 display: none;
+}
+}
+.home-greet {
+position: relative;
+}
+.home-bell {
+position: absolute;
+inset-block-start: var(--mb-space-3);
+inset-inline-end: var(--mb-space-3);
+}
+@media (min-width: 600px) {
+.home-bell {
+display: none;
+}
+}
+@media (max-width: 599px) {
+.app-shell:not(:has(.home-band, .fam-band)) .app-rail > .school-header {
+display: none;
+}
+.app-page .page-header:not(.home-band, .fam-band, .reg-band),
+.app-page .band:not(.home-band, .fam-band, .reg-band) {
+--mb-on-main: var(--mb-fg);
+--mb-main: var(--mb-surface);
+background: var(--mb-surface);
+border-block-end: var(--mb-hair) solid var(--mb-line);
+padding-block: var(--mb-space-3);
+}
+.app-page .page-header:not(.home-band, .fam-band, .reg-band) .t-display {
+font-size: var(--mb-title-size);
+line-height: var(--mb-title-line);
+}
+.app-page .page-header:not(.home-band, .fam-band, .reg-band)::before,
+.app-page .band:not(.home-band, .fam-band, .reg-band)::before {
+content: none;
+}
+.app-page .header-action > span,
+.app-page .page-header:not(.home-band, .fam-band, .reg-band) .btn-label {
+position: absolute;
+inline-size: 1px;
+block-size: 1px;
+overflow: hidden;
+clip-path: inset(50%);
+}
+.home-greet:has(> .home-bell) .page-titles {
+padding-inline-end: var(--mb-target);
+}
+.home-greet > .page-header {
+margin-block-start: calc(-1 * var(--mb-space-6));
+margin-inline: calc(-1 * var(--mb-gutter));
+}
+.home-greet .page-actions .btn-label {
+position: absolute;
+inline-size: 1px;
+block-size: 1px;
+overflow: hidden;
+clip-path: inset(50%);
+}
+.app-page > *,
+.app-page > * > *,
+.app-page :has(> nav.tabs) {
+min-inline-size: 0;
+}
+.school-hub .rows {
+background: var(--mb-surface);
+border-radius: var(--mb-radius-panel);
+box-shadow: var(--mb-shadow-card);
+overflow: hidden;
+}
+.school-hub .row:last-child::after {
+display: none;
+}
+.school-hub .row-lead,
+.admin-groups .row-lead {
+box-sizing: content-box;
+padding: var(--mb-space-2);
+border-radius: var(--mb-radius-control);
+background: var(--mb-main-tint);
+color: var(--mb-main-text);
 }
 }
 .school-hub {
 display: grid;
 gap: var(--mb-space-3);
-}
-.school-filter[hidden],
-.school-section [data-key][hidden] {
-display: none;
-}
-.school-favourites {
-display: grid;
-grid-auto-flow: column;
-grid-auto-columns: 1fr;
-gap: var(--mb-space-2);
-padding: 0;
-list-style: none;
-}
-.school-favourites .school-favourite {
-display: grid;
-justify-items: center;
-gap: var(--mb-space-1);
-padding: var(--mb-space-3) var(--mb-space-1);
-border: var(--mb-hair) solid var(--mb-line);
-border-radius: var(--mb-space-3);
-color: var(--mb-fg);
-text-align: center;
-text-decoration: none;
-}
-.school-section summary {
-display: flex;
-align-items: center;
-justify-content: space-between;
-min-block-size: 48px;
-cursor: pointer;
-list-style: none;
-font-weight: 600;
-}
-.school-section[open] summary .icon {
-transform: rotate(180deg);
 }
 @media (min-width: 600px) {
 .bottom-bar {
@@ -4839,12 +4857,10 @@ unicode-bidi: isolate;
 .sched-edit {
 flex: 1 1 100%;
 }
-.staff-card{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--mb-space-4)}
-.staff-groups{padding-block:0}
-.staff-groups .row:last-child::after{display:none}
-.staff-cells{display:grid;flex:1 1 16rem;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:var(--mb-space-4) var(--mb-space-5);min-inline-size:0;margin:0}
-.staff-cells dt{color:var(--mb-fg2)}
-.staff-cells dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.staff-head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--mb-space-4)}
+.staff-head-facts{flex:1 1 16rem;min-inline-size:0}
+.staff-head .details{display:flex;flex-wrap:wrap;column-gap:var(--mb-space-5)}
+.staff-head .details-row{display:flex;gap:var(--mb-space-2);border:0;padding-block:var(--mb-space-1)}
 .record-split{display:grid;gap:var(--mb-space-5);align-items:start}
 @media (min-width:900px){.record-split:has(>:nth-child(2)){grid-template-columns:minmax(0,18rem) minmax(0,1fr)}}
 .freeweek-save{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--mb-space-3)}

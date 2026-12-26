@@ -226,7 +226,7 @@ async fn conversations_api_live_wakes_and_no_partnership_route() {
                 .await
                 .unwrap();
             let request = Request::builder()
-                .uri(format!("/s/sidr/{role}/messages/badge"))
+                .uri(format!("/s/sidr/{role}/menu/counts?place=bar:messages"))
                 .header("cookie", format!("__Host-mb_session={}", token.encode()))
                 .body(Body::empty())
                 .unwrap();

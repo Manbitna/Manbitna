@@ -37,7 +37,7 @@ use crate::web::attendance_ui::{
     allow_action, mark_label, now_utc, private_no_store, school_today,
 };
 use crate::web::students::call::{CallSheet, call_sheet as guardian_sheet};
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::chrome;
 use crate::data_view::{Action as DvAction, ListDef, ListState, Row as DvRow, RowActions};
 use crate::queue::{self, Frame, Item, Spec};
 use crate::ui::Cell;
@@ -185,7 +185,7 @@ async fn absent_list(
     let (items, _) = absent_load(&req, tr, &state, school_today(&req.actor, now_utc(&config))).await.map_err(|e| auth.internal(e))?;
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let list = queue::data_view(tr, &fmt, &state, &absent_spec(tr, format!("{root}/attendance/absent")), &ABSENT_SORTS, &items);
-    let frame = Frame { back_href: home_path(&req.actor), tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "absent"), ..Frame::default() };
+    let frame = Frame::default();
     queue::respond(&req, &auth, &headers, list, "contact-absent-title", frame).await
 }
 

@@ -1,0 +1,4 @@
+{# The tab row of the page's entry (051 FR-014), under the page header. Nothing for a single tab. The page
+   imports components/navigation.html as `nav`. Phones keep the Messages row of 033 above the header, so this one
+   hides there. #}
+{% if !shell.tabs.is_empty() %}<div class="place-tabs">{{ nav::place_tabs(shell.tabs_label, shell.tabs) }}</div>{% endif %}

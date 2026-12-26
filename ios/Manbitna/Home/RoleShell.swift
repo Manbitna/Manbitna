@@ -12,6 +12,7 @@ extension SchoolPage {
         switch self {
         case .Home: "house"
         case .School: "layout-grid"
+        case .Admin: "settings"
         case .Inbox, .Suggestions: "inbox"
         case .Conversations, .ConversationDetail: "message-circle"
         case .Account: "user"
@@ -100,8 +101,8 @@ private struct ShellContent: View {
     @State private var showingSwitcher = false
     /// Unread announcements and unread unmuted rooms, for the Messages tab and its segments (033 FR-016).
     @State private var messages = MessagesSummary()
-    /// The School tab's open sections; dropped with the shell on a role, school or session change (033 R7).
-    @State private var schoolExpanded: Set<String> = []
+    /// What waits behind each entry, asked again as the page changes (051 FR-015).
+    @State private var counts = MenuCounts()
     @State private var logo: SchoolLogo?
     /// What the person may scan; the scan entry shows only once the school said so (028 T028).
     @State private var scanAccess = ScanAccess()
@@ -140,11 +141,13 @@ private struct ShellContent: View {
         let page = navigation.current.route.page
         // Phone search is a surface of its own, without the app's bars (044 FR-002).
         guard page != .Search else { return false }
-        return isOffice ? page != .Register && page != .Correction : hasBottomBarRole && shellPages.contains(page)
+        // A teacher's pages outside `shellPages` keep the bar when they were reached from it.
+        let atRoot = access.role == "teacher" && navigation.current.key == navigation.path.first?.key
+        return isOffice ? page != .Register && page != .Correction : hasBottomBarRole && (shellPages.contains(page) || atRoot)
     }
 
     /// The pages the office bar opens; as a tab they show no back button.
-    private static let officeTabs: [SchoolPage] = [.Week, .Scan, .Conversations, .Inbox, .School]
+    private static let officeTabs: [SchoolPage] = [.Today, .Students, .Tuition, .Scan, .Conversations, .Inbox, .School]
 
     private var logoPath: String? {
         guard let context = app.context else { return nil }
@@ -195,6 +198,12 @@ private struct ShellContent: View {
             if hasBottomBar { bottomBar.accessibilityHidden(gateBlocksShell) }
         }
         .background(theme.colors.bg)
+        .environment(\.menuCounts, counts)
+        .task(id: navigation.current.route.page) { await loadCounts() }
+        // A saved «المدرسة» of a role that lost the tab falls back to the home (FR-017).
+        .onChange(of: navigation.current.route.page, initial: true) { _, page in
+            if page == .School, !access.allows(.School) { go(to: .Home) }
+        }
         .task { await resumeSpotlight() }
         // The app bar's green runs up under the status bar on the office Home, as a full-width bar would.
         .background(alignment: .top) {
@@ -359,6 +368,13 @@ private struct ShellContent: View {
         )
     }
 
+    /// A failed read keeps the last answer; a count is never worth an error.
+    private func loadCounts() async {
+        guard !["guardian", "student"].contains(access.role), let membershipId = app.context?.membershipId else { return }
+        let source = LiveQueueSource(api: app.api, membershipId: membershipId)
+        if let data = try? await source.page("/menu/counts", query: []), let answer = MenuCounts(json: data) { counts = answer }
+    }
+
     // MARK: - Header
 
     /// The current school and role; tapping the name opens the context switcher.
@@ -448,7 +464,7 @@ private struct ShellContent: View {
     }
 
     /// Bottom bar destinations are the top of the stack above Home: Home is the root itself.
-    private func go(to page: SchoolPage) {
+    private func go(to page: SchoolPage, relatedId: String? = nil) {
         let root = SchoolNavigation(scope: navigation.scope)
         guard page != .Home else {
             navigation = root
@@ -457,7 +473,7 @@ private struct ShellContent: View {
         guard access.allows(page) else { return }
         let id = access.role == "guardian" && (page == .FamilyAttendance || page == .FamilyWeek)
             ? home.content?.children.first?.id : nil
-        navigation = root.push(SchoolRoute(page, id: id))
+        navigation = root.push(SchoolRoute(page, id: id, relatedId: relatedId))
     }
 
     // MARK: - Destinations
@@ -494,13 +510,18 @@ private struct ShellContent: View {
                 case .appearance: AccountPreferenceView(model: app, page: .appearance)
                 case .devices: AccountDevicesView(model: app)
                 case nil:
-                    AccountView(model: app, open: { open(SchoolRoute(.Account, relatedId: $0.rawValue)) })
+                    AccountView(
+                        model: app, onOwnRecord: access.role == "teacher" ? { open(SchoolRoute(.OwnStaff)) } : nil,
+                        open: { open(SchoolRoute(.Account, relatedId: $0.rawValue)) }
+                    )
                 }
             case .School:
                 SchoolHubView(
-                    access: access, scanEntrance: scanAccess.entrance, person: personLine, expanded: $schoolExpanded,
-                    open: open, onSwitchSchool: { showingSwitcher = true }
+                    access: access, person: personLine, counts: counts, open: open,
+                    go: { go(to: $0) }, onSwitchSchool: { showingSwitcher = true }
                 )
+            case .Admin:
+                AdminHomeView(access: access, open: open)
             case .Conversations, .Suggestions:
                 // The segment row is the page's header, as on Android: no bar above it (028 M06).
                 MessagesHubView(access: access, summary: messages, current: page, onSelect: { go(to: $0) }) {
@@ -513,7 +534,19 @@ private struct ShellContent: View {
                 }
                 .toolbar(.hidden, for: .navigationBar)
             default:
-                routed(entry)
+                // The entry's tab row shows on its pages reached from the bar, «المدرسة» or another tab.
+                let tabs = entry.key == navigation.path.first?.key ? SchoolSections.placeTabs(access, page) : []
+                if tabs.isEmpty {
+                    routed(entry)
+                } else {
+                    VStack(spacing: 0) {
+                        PlaceTabs(tabs: tabs, page: page) { tab in
+                            // «العطل والإغلاق» is one section of the calendar.
+                            go(to: tab.page, relatedId: tab.id == "closures" ? tab.id : nil)
+                        }
+                        routed(entry).frame(maxHeight: .infinity)
+                    }
+                }
             }
         }
     }
@@ -534,12 +567,18 @@ private struct ShellContent: View {
     private var bottomBar: some View {
         let pages = RoleLayout.barPages(access, scanEntrance: scanAccess.entrance)
         let items: [MbNavItem] = pages.map { page in
+            let entry = SchoolSections.places(access).first { $0.tabs.first?.page == page }
+            let waiting = entry.map { counts.entry($0.tabs.map(\.id)) }.flatMap { $0 > 0 ? $0 : nil }
             switch page {
-            case .Scan: scanItem
-            case .Week: navItem(.Week, label: "nav-timetable")
-            case .Conversations, .Inbox: navItem(page, label: "nav-messages", badge: messages.total)
-            case .School: navItem(.School, label: "nav-school")
-            default: navItem(page)
+            case .Scan: return scanItem
+            case .Today: return navItem(.Today, label: "place-today", badge: waiting)
+            case .Week: return navItem(.Week, label: "schedule-teacher-title", badge: waiting)
+            case .Groups: return navItem(.Groups, label: "groups-teacher-title", badge: waiting)
+            case .Tuition: return navItem(.Tuition, label: "nav-section-finance", badge: waiting)
+            case .Students: return navItem(.Students, label: "students-directory-title", badge: waiting)
+            case .Conversations, .Inbox: return navItem(page, label: "nav-messages", badge: messages.total)
+            case .School: return navItem(.School, label: "nav-school")
+            default: return navItem(page)
             }
         }
         let current = navigation.current.route.page

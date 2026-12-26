@@ -32,7 +32,7 @@ use crate::jobs::TimetableQueue;
 use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
-use crate::ui::{Detail as Fact, HeaderAction, Tab};
+use crate::ui::{Detail as Fact, HeaderAction};
 use crate::web::office::sessions::{begin, id_of, office_root, shown};
 use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render, see_other};
@@ -141,7 +141,6 @@ struct ListPage {
     title: String,
     no_actions: Vec<HeaderAction>,
     back_href: String,
-    ops_tabs: Vec<Tab>,
     notice: Option<String>,
     problem: Option<String>,
     empty: bool,
@@ -189,7 +188,6 @@ async fn build_list(req: &Request<'_>, auth: &Auth, notice: Option<String>, prob
         title: tr.t("changes-title"),
         no_actions: Vec::new(),
         back_href: format!("{root}/sessions"),
-        ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"),
         notice,
         problem,
         empty: changes.is_empty() && exceptions.is_empty(),

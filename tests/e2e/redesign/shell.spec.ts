@@ -25,20 +25,14 @@ test.describe('027: the office shell', () => {
     }
   });
 
-  test('the side navigation groups the office pages and keeps every destination', async ({ browser, baseURL }) => {
+  test('the side navigation names every place and keeps every destination', async ({ browser, baseURL }) => {
     const page = await asDirector(browser, baseURL ?? 'http://localhost:8787');
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/s/sidr/director/');
     const nav = page.locator('.side-nav');
-    await expect(nav.locator('.side-h')).not.toHaveCount(0);
-    for (const tail of ['/office/today', '/office/sessions', '/office/timetables', '/office/groups', '/inbox']) {
+    for (const tail of ['/office/today', '/students', '/office/timetables', '/office/groups', '/inbox', '/admin']) {
       await expect(nav.locator(`a[href$="${tail}"]`).first(), tail).toBeVisible();
     }
-    // The late registers sit behind المزيد (screens.md "Shared layout").
-    const late = nav.locator('a[href$="/registers/outstanding"]');
-    await expect(late).toBeHidden();
-    await nav.locator('summary').click();
-    await expect(late).toBeVisible();
   });
 
   test('keyboard focus reaches the main heading area before the page content', async ({ browser, baseURL }) => {
@@ -49,7 +43,7 @@ test.describe('027: the office shell', () => {
     expect(first.length).toBeGreaterThan(0);
   });
 
-  test('031 FR-005 and 027 FR-002: short conversation viewport keeps the composer and expanded navigation reachable', async ({ browser, baseURL }) => {
+  test('031 FR-005 and 027 FR-002: short conversation viewport keeps the composer and the navigation reachable', async ({ browser, baseURL }) => {
     const page = await asDirector(browser, baseURL ?? 'http://localhost:8787');
     await page.setViewportSize({ width: 1280, height: 600 });
     // The fixture school has group chat off and no rooms (031 FR-011), so the director switches it on and opens one
@@ -70,9 +64,8 @@ test.describe('027: the office shell', () => {
     const bounds = await composer.boundingBox();
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(600);
     const nav = page.locator('.side-nav');
-    await nav.locator('summary').click();
-    const late = nav.locator('a[href$="/registers/outstanding"]');
-    await late.scrollIntoViewIfNeeded();
-    await expect(late).toBeInViewport();
+    const last = nav.locator('a[href$="/director/admin"]');
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
   });
 });

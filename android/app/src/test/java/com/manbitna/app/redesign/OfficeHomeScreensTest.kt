@@ -28,13 +28,12 @@ import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density as ResourceDensity
 import com.manbitna.app.R
 import com.manbitna.app.home.SchoolHubScreen
-import com.manbitna.app.home.favouriteEntries
 import com.manbitna.app.home.OfficeFixtures
 import com.manbitna.app.home.OfficeHomeContent
 import com.manbitna.app.home.RegisterCount
 import com.manbitna.app.home.SchoolAccess
 import com.manbitna.app.home.SchoolPage
-import com.manbitna.app.home.schoolSections
+import com.manbitna.app.home.schoolList
 import com.manbitna.app.home.officeTabs
 import com.manbitna.app.ui.components.MbBottomBar
 import com.manbitna.app.ui.components.MbMark
@@ -95,7 +94,7 @@ class OfficeHomeScreensTest {
     @Composable
     private fun School() = Column(Modifier.fillMaxSize()) {
         MbTopBar(title = stringResource(R.string.nav_school))
-        SchoolHubScreen(schoolSections(access), favouriteEntries(access), {}, {})
+        SchoolHubScreen(schoolList(access), {}, {})
     }
 
     @Test fun homeLight() = snap("office_home_390_light", SchoolPage.Home, MbAppearance.Light) { Home() }

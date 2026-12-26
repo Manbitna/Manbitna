@@ -38,6 +38,7 @@ pub mod cover;
 pub mod family;
 pub mod groups;
 pub mod home;
+mod menu_counts;
 pub mod inbox;
 mod notification_center;
 pub mod inventory;
@@ -70,6 +71,7 @@ pub fn routes() -> Router<Config> {
         .merge(staff::routes())
         .merge(groups::routes())
         .merge(home::routes())
+        .merge(menu_counts::routes())
         .merge(inbox::routes())
         .merge(notification_center::routes())
         .merge(conversations::routes())

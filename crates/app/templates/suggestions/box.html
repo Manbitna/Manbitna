@@ -10,6 +10,7 @@
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, actions, "", "", "", false, true) }}
+{% include "layouts/_place_tabs.html" %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}<div role="alert" data-report-problem="feedback_error">{{ fb::banner("warning", text) }}</div>{% endif %}
 {% if can_send %}

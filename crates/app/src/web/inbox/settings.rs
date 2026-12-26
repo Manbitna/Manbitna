@@ -18,7 +18,7 @@ use crate::{
     http::{Db, Problem, ProblemCode, uuid_v7},
     layout::Layout,
     page::Shell,
-    ui::{HeaderAction, Tab},
+    ui::HeaderAction,
 };
 
 use super::{BASE, Choice, base, command};
@@ -40,9 +40,7 @@ struct SettingsPage {
     tr: Translator,
     shell: Shell,
     no_actions: Vec<HeaderAction>,
-    tabs: Vec<Tab>,
     title: String,
-    back: String,
     action: String,
     command: Uuid,
     duties: Vec<Duty>,
@@ -104,10 +102,8 @@ async fn settings(
         tr,
         shell,
         no_actions: vec![],
-        tabs: super::tabs(&req.actor, tr, "settings"),
         title,
         action: format!("{back}/settings"),
-        back,
         command: uuid_v7((cfg.now_ms)()),
         duties,
         student_ages: arabic::digits::localise_digits(&ages, tr.digits),

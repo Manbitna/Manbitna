@@ -4,17 +4,21 @@
 {% import "components/actions.html" as actions %}
 {% import "components/data-view.html" as dv %}
 {% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
 {% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/date-picker.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <header class="band lattice">
   <div class="band-titles"><h1 class="band-title t-display">{{ title }}</h1></div>
-  {% if manage %}<div class="band-actions">
+  {% if manage && versions_page %}<div class="band-actions">
     <a class="hdr-btn header-action" href="#prepare-sheet" data-sheet-open aria-haspopup="dialog"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ tr.t("tt-prepare") }}</span></a>
   </div>{% endif %}
 </header>
+{% include "layouts/_place_tabs.html" %}
+{% if versions_page %}<p><a class="btn" data-variant="secondary" href="{{ drafts_href }}">{{ tr.t("changes-drafts-link") }}</a></p>{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
+{% if !versions_page %}
 <div class="of-page">
 <section class="of-panel" data-testid="week-overview" aria-labelledby="overview-h">
   <div class="of-panel-head"><h2 id="overview-h">{{ overview.heading }}</h2><a class="btn" data-variant="secondary" href="{{ groups_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-users"/></svg><span>{{ tr.t("tt-overview-groups") }}</span></a></div>
@@ -40,6 +44,7 @@
 </section>
 {% endif %}
 </div>
+{% else %}
 <div class="of-page tt-versions">
 {{ dv::data_view(list) }}
 <details class="tt-index-history" data-testid="tt-history">
@@ -48,8 +53,9 @@
 </details>
 <p><a class="btn" data-variant="secondary" href="{{ publications_href }}">{{ tr.t("publication-title") }}</a></p>
 </div>
+{% endif %}
 
-{% if manage %}
+{% if manage && versions_page %}
 {% call fb::sheet("prepare-sheet", tr.t("tt-prepare"), tr.t("action-close"), "action", create_open, create.action) %}
     {% if no_source %}<p>{{ tr.t("tt-no-source") }}</p>{% endif %}
     {% if regular_draft %}<p>{{ tr.t("tt-regular-draft") }} <a class="link" href="{{ regular_draft_href }}">{{ tr.t("tt-continue-draft") }}</a></p>{% endif %}

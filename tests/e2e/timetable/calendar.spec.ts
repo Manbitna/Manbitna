@@ -62,9 +62,7 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     await page.goto(SIDR);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-    await expect(page.getByRole('heading', { level: 1, name: 'التقويم والبنية' })).toBeVisible();
-    // The calendar's sections are page navigation (015 FR-007): links with the current one marked, not tabs.
-    await expect(page.getByRole('navigation', { name: 'أقسام التقويم' }).getByRole('link', { name: 'السنوات والفصول' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { level: 1, name: 'السنوات والفصول' })).toBeVisible();
     await noHorizontalScroll(page);
 
     // The seeded year and its three terms are there (the full seed is on in this run).
@@ -107,7 +105,6 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
 
     // --- a holiday draft: five days, the form asks for the last one
     await page.goto(`${SIDR}?tab=exceptions`);
-    await expect(page.getByRole('navigation', { name: 'أقسام التقويم' }).getByRole('link', { name: 'العطل والإغلاق' })).toHaveAttribute('aria-current', 'page');
     const exForm = page.locator('form[action$="/calendar/exceptions"]');
     // Before today is refused with the effective-date message.
     await fillForm(exForm, { label: `ماضٍ ${stamp}`, starts_on: inDays(-3), ends_on: inDays(1) });
@@ -231,7 +228,7 @@ test('V23 the two schools: Sidr starts its week on Sunday, Nour on Monday, in it
 test('a teacher reads the calendar and cannot change it; a guardian is refused', async ({ browser, baseURL, page }) => {
   await page.context().addCookies(await sessionCookies(browser, baseURL!, AMINA));
   await page.goto('/s/sidr/teacher/office/calendar');
-  await expect(page.getByRole('heading', { level: 1, name: 'التقويم والبنية' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'السنوات والفصول' })).toBeVisible();
   await expect(page.locator('[data-testid=year]').first()).toBeVisible();
   await expect(page.locator('form[action$="/calendar/years"]')).toHaveCount(0);
   await expect(page.locator('main').getByRole('button', { name: 'إضافة' })).toHaveCount(0);

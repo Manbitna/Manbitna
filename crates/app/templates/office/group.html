@@ -18,6 +18,7 @@
 {% block page %}
 <div class="of-page">
 {{ nav::page_header(title, no_actions, "", tr.t("action-back"), subtitle, false, true) }}
+{% include "layouts/_place_tabs.html" %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <div class="of-group-page">

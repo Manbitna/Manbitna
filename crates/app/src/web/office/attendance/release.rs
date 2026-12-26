@@ -26,7 +26,6 @@ use crate::school_host::school_path;
 use crate::ui::Cell;
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
 use crate::web::see_other;
-use crate::web::students::common::home_path;
 
 pub fn routes() -> Router<Config> {
     Router::new()
@@ -109,8 +108,6 @@ async fn show(
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let list = queue::data_view(tr, &fmt, &state, &spec(tr, format!("{root}/registers/release")), &SORTS, &items);
     let frame = Frame {
-        back_href: home_path(&req.actor),
-        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "release"),
         notice: query.iter().find(|(k, v)| k == "notice" && v.starts_with("release-")).map(|(_, v)| tr.t(v)),
         ..Frame::default()
     };

@@ -54,7 +54,7 @@ test('the island drags, resizes and moves slots by keyboard, shows a clash as a 
       await expect(page.locator('.wg-wrap')).not.toHaveAttribute('data-ready', '');
       await page.setViewportSize(wide);
       await expect(page.locator('.wg-wrap')).toHaveAttribute('data-ready', '');
-      await page.goto('/s/sidr/director/office/timetables');
+      await page.goto('/s/sidr/director/office/timetables/versions');
       await expect(page.locator('script[src$="timetable-grid.js"]')).toHaveCount(0);
 
       // Budgets: the island at most 4 KB compressed, the editor page's JavaScript at most 30 KB.

@@ -103,16 +103,13 @@ pub struct OfficeHome {
     pub groups_full: i64,
 }
 
-fn sql() -> String {
-    let reach = crate::inbox::notice_reach_ctes();
-    let marks = crate::registers::TODAY_MARKS_CTE;
-    let contracts = crate::staff::CONTRACTS_ENDING_CTE;
-    let attention = crate::search::ATTENTION;
+/// The registers already due and not sent, `$1` the school's date and `$2` the clock. The home and the menu's
+/// count share it (051).
+pub(crate) fn outstanding_cte() -> String {
     let overdue = crate::registers::overdue_clause("$2");
     let lookback = crate::registers::OVERDUE_LOOKBACK_DAYS;
     format!(
-        "{reach}, {marks}, {contracts},
-        outstanding AS (
+        "outstanding AS (
             SELECT g.label, e.register_date, s.start_time, s.end_time, s.id AS session_id
               FROM app.expected_registers($1 - {lookback}, $1 + 1) e
               JOIN sessions s ON s.school_id = (SELECT app.current_school_id()) AND s.id = e.session_id
@@ -121,13 +118,12 @@ fn sql() -> String {
               LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id
              -- The shared definition (027 FR-003): unsubmitted and strictly past the deadline, so a
              -- session still to come today is not late (012 FR-044).
-             WHERE {overdue}),
-        applicants AS (
-            SELECT coalesce(p.name_ar, p.name_latin) AS name, a.unverified_phone OR a.unverified_link AS unverified
-              FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id
-              {attention}
-             WHERE s.school_id = (SELECT app.current_school_id()) AND s.status = 'applicant'),
-        uncovered AS (
+             WHERE {overdue})"
+    )
+}
+
+/// Today's sessions (`$1`) the cover desk still has open.
+pub(crate) const UNCOVERED_CTE: &str = "uncovered AS (
             -- The cover desk's open sessions (004 FR-005): today's sessions whose teacher of record is
             -- away (reported or confirmed), with no decision yet or one that left them uncovered.
             SELECT DISTINCT s.id, s.start_time, s.end_time, g.label
@@ -143,7 +139,24 @@ fn sql() -> String {
                    && tstzrange((s.session_date + s.start_time) AT TIME ZONE sc.timezone,
                                 (s.session_date + s.end_time) AT TIME ZONE sc.timezone)
                AND ((tr.staff_id = a.staff_id AND s.status IN ('scheduled', 'changed')) OR d.id IS NOT NULL)
-               AND (d.id IS NULL OR d.kind::text = 'uncovered')),
+               AND (d.id IS NULL OR d.kind::text = 'uncovered'))";
+
+fn sql() -> String {
+    let reach = crate::inbox::notice_reach_ctes();
+    let marks = crate::registers::TODAY_MARKS_CTE;
+    let contracts = crate::staff::CONTRACTS_ENDING_CTE;
+    let attention = crate::search::ATTENTION;
+    let outstanding = outstanding_cte();
+    let uncovered = UNCOVERED_CTE;
+    format!(
+        "{reach}, {marks}, {contracts},
+        {outstanding},
+        applicants AS (
+            SELECT coalesce(p.name_ar, p.name_latin) AS name, a.unverified_phone OR a.unverified_link AS unverified
+              FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id
+              {attention}
+             WHERE s.school_id = (SELECT app.current_school_id()) AND s.status = 'applicant'),
+        {uncovered},
         day_sessions AS (
             SELECT s.id, s.group_id, s.start_time, s.end_time, g.label, rm.name AS room, coalesce(tp.name_ar, tp.name_latin) AS teacher,
                    (s.session_date + s.end_time) AT TIME ZONE sc.timezone <= $2 AS done
