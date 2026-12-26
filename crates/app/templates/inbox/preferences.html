@@ -34,32 +34,27 @@
 {% if !categories.is_empty() %}
 <section class="stack" aria-labelledby="push-categories-title">
   <h2 id="push-categories-title" class="t-heading">{{ tr.t("web-push-categories") }}</h2>
-  {% for category in categories %}
-    <div class="cluster">
-      <span>{{ category.label }}</span>
-      {% if category.mandatory %}
-        <span>{{ tr.t("notification-category-required") }}</span>
-      {% else %}
-        <form method="post" action="{{ back }}/preferences/category">
-          <input type="hidden" name="category" value="{{ category.code }}">
-          <button class="btn" data-variant="secondary" type="submit" name="enabled" value="{% if category.enabled %}false{% else %}true{% endif %}" aria-label="{% if category.enabled %}{{ tr.t("web-push-category-disable") }}{% else %}{{ tr.t("web-push-category-enable") }}{% endif %} · {{ category.label }}">
-          {% if category.enabled %}{{ tr.t("web-push-category-disable") }}{% else %}{{ tr.t("web-push-category-enable") }}{% endif %}
-          </button>
-        </form>
-      {% endif %}
+  {% if !email_note.is_empty() %}<p id="email-note">{{ email_note }}</p>{% endif %}
+  <div class="card">
+    <div class="channel-row channel-head" aria-hidden="true">
+      <span></span><span>{{ tr.t("notification-channel-push") }}</span><span>{{ tr.t("notification-channel-email") }}</span>
     </div>
-  {% endfor %}
+    {% for category in categories %}
+    <div class="channel-row">
+      <div>{{ category.label }}{% if category.mandatory %}<span class="t-small">{{ tr.t("notification-category-required") }}</span>{% endif %}</div>
+      <form method="post" action="{{ back }}/preferences/category">
+        <input type="hidden" name="category" value="{{ category.code }}">
+        <input type="hidden" name="channel" value="push">
+        <button class="switch-input" type="submit" role="switch" name="enabled" value="{% if category.enabled %}false{% else %}true{% endif %}" aria-checked="{{ category.enabled }}" aria-label="{{ tr.t("notification-channel-push") }} · {{ category.label }}"{% if category.mandatory %} disabled{% endif %}></button>
+      </form>
+      <form method="post" action="{{ back }}/preferences/category">
+        <input type="hidden" name="category" value="{{ category.code }}">
+        <input type="hidden" name="channel" value="email">
+        <button class="switch-input" type="submit" role="switch" name="enabled" value="{% if category.email %}false{% else %}true{% endif %}" aria-checked="{{ category.email }}" aria-label="{{ tr.t("notification-channel-email") }} · {{ category.label }}"{% if !email_available %} disabled aria-describedby="email-note"{% endif %}></button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
 </section>
 {% endif %}
-<section class="stack" aria-labelledby="push-email-title">
-  <h2 id="push-email-title" class="t-heading">{{ tr.t("web-push-email") }}</h2>
-  <form method="post" action="{{ back }}/preferences/email" class="cluster form-body">
-    <input type="hidden" name="command" value="{{ command }}">
-    {% if email_enabled %}
-    <button class="btn" data-variant="secondary" type="submit" name="enabled" value="false">{{ tr.t("inbox-email-disable") }}</button>
-    {% else %}
-    <button class="btn" data-variant="secondary" type="submit" name="enabled" value="true">{{ tr.t("inbox-email-enable") }}</button>
-    {% endif %}
-  </form>
-</section>
 {% endblock %}

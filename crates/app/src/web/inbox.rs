@@ -1109,10 +1109,15 @@ async fn link(
         Err(p) => return Err(p),
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    // 050 US3: a live session with no role left is told so, not sent to sign in again.
+    let signed_in = db::account::my_account(&*conn, &auth.token.hash())
+        .await
+        .map_err(|e| auth.internal(e))?
+        .is_some();
     let req = match auth.begin(&mut conn).await {
         Ok(req) => req,
-        Err(p) if p.code == ProblemCode::Unauthenticated => return Ok(sign_in()),
-        Err(p) if p.code == ProblemCode::Forbidden => {
+        Err(p) if p.code == ProblemCode::Unauthenticated && !signed_in => return Ok(sign_in()),
+        Err(p) if matches!(p.code, ProblemCode::Forbidden | ProblemCode::Unauthenticated) => {
             let tr = auth.translator;
             let page = LinkAccount {
                 layout: crate::page::layout_public(tr, tr.t("inbox-alert-open")),

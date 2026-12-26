@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::{TestDb, new_id};
 
 /// Feature 005 tenant tables. The demo template and story fixtures exercise their data separately.
-pub const INBOX_TABLES: [(&str, &str); 29] = [
+pub const INBOX_TABLES: [(&str, &str); 30] = [
     ("inbox_alert_intents", "school_id"),
     ("inbox_command_receipts", "school_id"),
     ("inbox_devices", "school_id"),
@@ -32,6 +32,8 @@ pub const INBOX_TABLES: [(&str, &str); 29] = [
     ("inbox_pupil_choices", "school_id"),
     // 037's membership-scoped preferences (0083), missing from every inventory until now.
     ("notification_preferences", "school_id"),
+    // 050 email switches (0106).
+    ("notification_email_preferences", "school_id"),
     // Foundation 038–040 (2026-12-20): staff alerts
     ("staff_alerts", "school_id"),
     ("staff_alert_dispatches", "school_id"),

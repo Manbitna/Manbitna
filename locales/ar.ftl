@@ -5017,6 +5017,7 @@ spotlight-register-submitted = هذا السجل مُرسَل. التصحيح ي
 # Feature 045: printable documents.
 ops-metric-browser-ms = ساعة المتصفح (ملّي ثانية)
 ops-metric-pdf-refused = مستندات رُفضت لنفاد الحصة
+ops-metric-emails-skipped = رسائل تنبيه أُسقطت لنفاد الحصة
 pdf-busy = تعذّر تجهيز المستند الآن. أعد المحاولة بعد قليل.
 pdf-footer = وثيقة داخلية · طبعها: { $name } · { $at }
 pdf-page = صفحة
@@ -5606,3 +5607,13 @@ insurance-changed = { $count ->
    *[other] تغيّرت حالة { $count } شخصًا
 }
 audit-action-insurance-set = تعديل حالة التأمين
+
+# 050 email channel
+notification-channel-push = إشعار
+notification-channel-email = بريد
+notification-email-address = يصل البريد إلى { $email }
+notification-email-unavailable = أضف بريدًا إلكترونيًا موثّقًا لحسابك لتصلك الرسائل على البريد.
+notify-email-open = فتح في منبتنا
+notify-email-reason = وصلك هذا البريد لأنك فعّلت البريد لفئة «{ $category }».
+notify-email-preferences = تفضيلات التنبيهات
+notify-email-powered = بدعم من منبتنا

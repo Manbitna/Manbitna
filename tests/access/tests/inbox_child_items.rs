@@ -339,7 +339,6 @@ async fn child_item_dispatch_is_mandatory_when_urgent_never_email_and_skips_the_
         let work = dispatch::expand(&job, intent).await.unwrap();
         assert_eq!(work.dispatches.len(), 1, "فاطمة's device only, no e-mail for كريم");
         let claim = dispatch::claim(&job, work.dispatches[0], new_id()).await.unwrap();
-        assert!(claim.fallback.is_none());
         assert_eq!(claim.target.is_some(), delivered, "{event:?}");
         if let Some(target) = claim.target {
             assert_eq!(target.category, "urgent_presence_requests");

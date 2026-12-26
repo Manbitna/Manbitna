@@ -1047,7 +1047,7 @@ components:
       additionalProperties: false
     CategoryPreference:
       type: "object"
-      required: ["category","mandatory","enabled"]
+      required: ["category","mandatory","enabled","emailEnabled"]
       properties:
         category: {"type":"string"}
         mandatory: {"type":"boolean"}
@@ -1055,8 +1055,9 @@ components:
       additionalProperties: false
     CategoryPreferences:
       type: "object"
-      required: ["categories"]
+      required: ["categories","emailAvailable"]
       properties:
+        emailAvailable: {type: "boolean"}
         categories: {"type":"array","items":{"$ref":"#/components/schemas/CategoryPreference"}}
       additionalProperties: false
     CategoryChange:
@@ -1065,6 +1066,7 @@ components:
       properties:
         category: {"type":"string"}
         enabled: {"type":"boolean"}
+        channel: {type: "string", enum: ["push","email"]}
       additionalProperties: false
     ChildItemRef:
       type: "object"

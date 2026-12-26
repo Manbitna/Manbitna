@@ -43,32 +43,32 @@ Blocks US1: several approved lines name a title.
 **Goal**: email switch per category and role, off by default.
 **Test**: email on for one category; only its events reach the demo mailbox.
 
-- [ ] T020 [US2] Migration `migrations/0105_email_preferences.sql`: table and RLS per `data-model.md`; `staff_alert_dispatches` channel; drop the push-only check on feature dispatches; backfill per research R3
-- [ ] T021 [US2] Read and write email preferences in `crates/db/src/notifications.rs`; category policy (mandatory push locked, email free) with test in `crates/domain/src/notifications.rs`
-- [ ] T022 [US2] Email rows beside push rows, no fallback, in `crates/db/src/inbox/{dispatch,feature_scope.sql,dispatch_scope.sql}` (keep the registration cursor correct)
-- [ ] T023 [US2] Email rows, claim and recovery for staff alerts in `crates/db/src/inbox/staff_dispatch.rs`
-- [ ] T024 [US2] Send and record email for all paths in `crates/app/src/inbox/delivery.rs`; replace fallback tests in `crates/app/tests/inbox.rs`
-- [ ] T025 [US2] API per `contracts/openapi.yaml`, retiring the old `inbox/preferences/email` write without breaking installed apps, in `crates/app/src/api/inbox.rs`
-- [ ] T026 [P] [US2] Web switches in `crates/app/templates/inbox/preferences.html` and `crates/app/src/web/inbox/preferences.rs`, as in the mockup; switches disabled with the reason when there is no verified address (FR-006)
-- [ ] T027 [P] [US2] Android switches in `android/app/src/main/java/com/manbitna/app/inbox/NotificationPreferencesScreen.kt`; switches disabled with the reason when there is no verified address (FR-006)
-- [ ] T028 [P] [US2] iPhone switches in `ios/Manbitna/Pages/Inbox/InboxSettingsViews.swift`; switches disabled with the reason when there is no verified address (FR-006)
-- [ ] T029 [P] [US2] Connector tools `notification_preferences_get` and `_set` in `crates/app/src/mcp/`
-- [ ] T030 [US2] Demo preferences in `tools/seed/src/demo/inbox.rs`; every event's email in the demo mailbox (`crates/app/tests/demo_mailbox.rs`)
-- [ ] T031 [US2] Access tests for preferences and email eligibility in `tests/access/tests/notification_content.rs`
-- [ ] T032 [US2] Tests in `crates/app/tests/inbox.rs`: one email per event and recipient, 15-minute grouping, retry limits, nothing sent after 23 hours (FR-015)
+- [X] T020 [US2] Migration `migrations/0106_email_preferences.sql`: table and RLS per `data-model.md`; `staff_alert_dispatches` channel; drop the push-only check on feature dispatches; backfill per research R3
+- [X] T021 [US2] Read and write email preferences in `crates/db/src/notifications.rs`; category policy (mandatory push locked, email free) with test in `crates/domain/src/notifications.rs`
+- [X] T022 [US2] Email rows beside push rows, no fallback, in `crates/db/src/inbox/{dispatch,feature_scope.sql,dispatch_scope.sql}` (keep the registration cursor correct)
+- [X] T023 [US2] Email rows, claim and recovery for staff alerts in `crates/db/src/inbox/staff_dispatch.rs`
+- [X] T024 [US2] Send and record email for all paths in `crates/app/src/inbox/delivery.rs`; replace fallback tests in `crates/app/tests/inbox.rs`
+- [X] T025 [US2] API per `contracts/openapi.yaml`, retiring the old `inbox/preferences/email` write without breaking installed apps, in `crates/app/src/api/inbox.rs`
+- [X] T026 [P] [US2] Web switches in `crates/app/templates/inbox/preferences.html` and `crates/app/src/web/inbox/preferences.rs`, as in the mockup; switches disabled with the reason when there is no verified address (FR-006)
+- [X] T027 [P] [US2] Android switches in `android/app/src/main/java/com/manbitna/app/inbox/NotificationPreferencesScreen.kt`; switches disabled with the reason when there is no verified address (FR-006)
+- [X] T028 [P] [US2] iPhone switches in `ios/Manbitna/Pages/Inbox/InboxSettingsViews.swift`; switches disabled with the reason when there is no verified address (FR-006)
+- [X] T029 [P] [US2] Connector tools `notification_preferences_get` and `_set` in `crates/app/src/mcp/`
+- [X] T030 [US2] Demo preferences in `tools/seed/src/demo/inbox.rs`; every event's email in the demo mailbox (`crates/app/tests/demo_mailbox.rs`)
+- [X] T031 [US2] Access tests for preferences and email eligibility in `tests/access/tests/notification_content.rs`
+- [X] T032 [US2] Tests in `crates/app/tests/inbox.rs`: one email per event and recipient, 15-minute grouping, retry limits, nothing sent after 23 hours (FR-015)
 
 ## Phase 5: US3 - Details and leaving (P3)
 
 **Goal**: subject, details, button and footer as approved.
 **Test**: open each email in the demo mailbox; follow both links.
 
-- [ ] T033 [US3] Detail table, button «فتح في منبتنا», category line and preference link in `crates/app/templates/email/inbox.html` and `render_inbox_alert` in `crates/app/src/mail.rs` (text part too)
-- [ ] T034 [US3] Preference link per role and safe "unavailable" page after access ends, tests in `crates/app/tests/inbox.rs`
+- [X] T033 [US3] Detail table, button «فتح في منبتنا», category line and preference link in `crates/app/templates/email/inbox.html` and `render_inbox_alert` in `crates/app/src/mail.rs` (text part too)
+- [X] T034 [US3] Preference link per role and safe "unavailable" page after access ends, tests in `crates/app/tests/inbox.rs`
 
 ## Phase 6: Release gates and polish
 
-- [ ] T035 Daily email limit from a Worker variable (research R5) in `crates/app/src/{mail.rs,ops.rs}`, `crates/worker/src/{runtime.rs,consumer.rs}`, `infra/`
-- [ ] T036 Skipped-for-quota emails visible in the operator console without content (FR-016) in `crates/app/src/ops.rs` and `crates/app/src/web/ops.rs`
+- [X] T035 Daily email limit from a Worker variable (research R5) in `crates/app/src/{mail.rs,ops.rs}`, `crates/worker/src/{runtime.rs,consumer.rs}`, `infra/`
+- [X] T036 Skipped-for-quota emails visible in the operator console without content (FR-016) in `crates/app/src/ops.rs` and `crates/app/src/web/ops.rs`
 - [ ] T037 Run `quickstart.md`, `cargo run -p tokens -- parity`, Android and iPhone tests; measure subrequests and CPU of one dispatch batch
 - [ ] T038 Gates before real use, recorded in `specs/050-email-notifications/plan.md`: paid email plan with its price, Arabic review by a school user, data-handling decision
 

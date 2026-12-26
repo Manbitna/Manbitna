@@ -4893,6 +4893,7 @@ spotlight-register-submitted = This register is submitted. A correction needs a 
 # Feature 045: printable documents.
 ops-metric-browser-ms = Browser time (ms)
 ops-metric-pdf-refused = Documents refused, allowance used up
+ops-metric-emails-skipped = Alert emails dropped, allowance used up
 pdf-busy = The document could not be prepared just now. Try again shortly.
 pdf-footer = Internal document · printed by { $name } · { $at }
 pdf-page = Page
@@ -5418,3 +5419,13 @@ insurance-changed = { $count ->
    *[other] { $count } people changed
 }
 audit-action-insurance-set = Insurance status changed
+
+# 050 email channel
+notification-channel-push = Push
+notification-channel-email = Email
+notification-email-address = Emails go to { $email }
+notification-email-unavailable = Add a verified email address to your account to receive emails.
+notify-email-open = Open in Manbitna
+notify-email-reason = You received this email because you turned on email for “{ $category }”.
+notify-email-preferences = Alert preferences
+notify-email-powered = Powered by Manbitna

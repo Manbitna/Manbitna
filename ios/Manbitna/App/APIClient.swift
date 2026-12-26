@@ -355,18 +355,23 @@ struct API: Sendable {
         }
     }
 
-    func notificationCategories(membershipId: String, change: (String, Bool, String)? = nil) async throws(APIError) -> [NotificationCategory] {
+    func notificationCategories(membershipId: String, change: (String, NotificationChannel, Bool, String)? = nil) async throws(APIError) -> NotificationCategories {
         try await Self.run {
             let result: Notifications037.Components.Schemas.Preferences
-            if let (category, enabled, key) = change {
+            if let (category, channel, enabled, key) = change {
                 result = try await notifications.setNotificationCategory(
                     path: .init(membershipId: membershipId), headers: .init(idempotencyKey: key),
-                    body: .json(.init(category: category, enabled: enabled))
+                    body: .json(.init(category: category, enabled: enabled, channel: channel == .email ? .email : .push))
                 ).ok.body.json
             } else {
                 result = try await notifications.listNotificationCategories(path: .init(membershipId: membershipId)).ok.body.json
             }
-            return result.categories.map { NotificationCategory(id: $0.category, mandatory: $0.mandatory, enabled: $0.enabled) }
+            return NotificationCategories(
+                categories: result.categories.map {
+                    NotificationCategory(id: $0.category, mandatory: $0.mandatory, enabled: $0.enabled, emailEnabled: $0.emailEnabled)
+                },
+                emailAvailable: result.emailAvailable
+            )
         }
     }
 

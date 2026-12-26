@@ -10,8 +10,14 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,17 +26,23 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.manbitna.api.inbox.InboxApi
 import com.manbitna.api.inbox.NotificationCategories
 import com.manbitna.api.inbox.generated.models.NotificationPreferences
 import com.manbitna.app.BuildConfig
 import com.manbitna.app.R
+import com.manbitna.app.ui.components.MbListCard
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -86,21 +98,25 @@ private fun NotificationPreferencesContent(
             preferences
         }) { first, _ ->
             val preferences = updated ?: first
-            val emailAction = if (preferences.emailEnabled) R.string.inbox_email_disable else R.string.inbox_email_enable
-            InboxButton(emailAction, !actions.busy) {
-                actions.write { key ->
-                    membership.email(!preferences.emailEnabled, key)
-                    updated = membership.preferences()
-                }
-            }
-            categories?.categories?.forEach { category ->
+            categories?.let { loaded ->
                 // Show only categories already enforced by the current dispatch pipeline.
-                val label = notificationCategoryLabel(category.category)
-                if (label != null) {
-                    val categoryLabel = stringResource(label)
-                    NotificationCategoryRow(categoryLabel, category.mandatory, category.enabled, !actions.busy) { enabled ->
-                        actions.write { key ->
-                            categories = membership.setNotificationCategory(category.category, enabled, key)
+                val shown = loaded.categories.mapNotNull { category ->
+                    notificationCategoryLabel(category.category)?.let { category to it }
+                }
+                if (!loaded.emailAvailable) InboxText(stringResource(R.string.notification_email_unavailable))
+                if (shown.isNotEmpty()) {
+                    MbListCard {
+                        NotificationChannelHeader()
+                        shown.forEach { (category, label) ->
+                            fun set(channel: String, enabled: Boolean) = actions.write { key ->
+                                categories = membership.setNotificationCategory(category.category, enabled, channel, key)
+                            }
+                            HorizontalDivider(color = LocalMbColors.current.line)
+                            NotificationCategoryRow(
+                                stringResource(label), category.mandatory, category.enabled, category.emailEnabled,
+                                !actions.busy, loaded.emailAvailable,
+                                onPush = { set("push", it) }, onEmail = { set("email", it) },
+                            )
                         }
                     }
                 }
@@ -131,18 +147,61 @@ private fun NotificationPreferencesContent(
     }
 }
 
+private val ChannelColumn = 64.dp
+
 @Composable
-internal fun NotificationCategoryRow(label: String, mandatory: Boolean, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun NotificationChannelHeader() {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Spacer(Modifier.weight(1f))
+        listOf(R.string.notification_channel_push, R.string.notification_channel_email).forEach {
+            Text(
+                stringResource(it), Modifier.width(ChannelColumn), textAlign = TextAlign.Center,
+                style = LocalMbType.current.caption, color = LocalMbColors.current.fg2,
+            )
+        }
+    }
+}
+
+/** One category with its push and email switches (050). Mandatory locks push only. */
+@Composable
+internal fun NotificationCategoryRow(
+    label: String,
+    mandatory: Boolean,
+    push: Boolean,
+    email: Boolean,
+    enabled: Boolean,
+    emailAvailable: Boolean,
+    onPush: (Boolean) -> Unit,
+    onEmail: (Boolean) -> Unit,
+) {
     val required = stringResource(R.string.notification_category_required)
-    val description = if (mandatory) "$label, $required" else label
-    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f))
-        Switch(
-            modifier = Modifier.semantics { contentDescription = description },
-            checked = mandatory || checked,
-            enabled = enabled && !mandatory,
-            onCheckedChange = onChange,
-        )
+    val pushDescription = "${stringResource(R.string.notification_channel_push)}, $label" +
+        if (mandatory) ", $required" else ""
+    val emailDescription = "${stringResource(R.string.notification_channel_email)}, $label"
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = LocalMbType.current.body, color = LocalMbColors.current.fg)
+            if (mandatory) Text(required, style = LocalMbType.current.caption, color = LocalMbColors.current.fg2)
+        }
+        Box(Modifier.width(ChannelColumn), contentAlignment = Alignment.Center) {
+            Switch(
+                modifier = Modifier.semantics { contentDescription = pushDescription },
+                checked = mandatory || push,
+                enabled = enabled && !mandatory,
+                onCheckedChange = onPush,
+            )
+        }
+        Box(Modifier.width(ChannelColumn), contentAlignment = Alignment.Center) {
+            Switch(
+                modifier = Modifier.semantics { contentDescription = emailDescription },
+                checked = email,
+                enabled = enabled && emailAvailable,
+                onCheckedChange = onEmail,
+            )
+        }
     }
 }
 

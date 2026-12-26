@@ -4486,6 +4486,7 @@
     <string name="spotlight_register_submitted">هذا السجل مُرسَل. التصحيح يحتاج سببًا.</string>
     <string name="ops_metric_browser_ms">ساعة المتصفح (ملّي ثانية)</string>
     <string name="ops_metric_pdf_refused">مستندات رُفضت لنفاد الحصة</string>
+    <string name="ops_metric_emails_skipped">رسائل تنبيه أُسقطت لنفاد الحصة</string>
     <string name="pdf_busy">تعذّر تجهيز المستند الآن. أعد المحاولة بعد قليل.</string>
     <string name="pdf_footer">وثيقة داخلية · طبعها: %1$s · %2$s</string>
     <string name="pdf_page">صفحة</string>
@@ -4876,4 +4877,8 @@
         <item quantity="other">تغيّرت حالة %1$d شخصًا</item>
     </plurals>
     <string name="audit_action_insurance_set">تعديل حالة التأمين</string>
+    <string name="notification_channel_push">إشعار</string>
+    <string name="notification_channel_email">بريد</string>
+    <string name="notification_email_address">يصل البريد إلى %1$s</string>
+    <string name="notification_email_unavailable">أضف بريدًا إلكترونيًا موثّقًا لحسابك لتصلك الرسائل على البريد.</string>
 </resources>

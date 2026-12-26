@@ -364,12 +364,19 @@ pub fn decode_locator(value: &str) -> Option<(Uuid, Uuid)> {
 
 fn render_email(
     target: &Target,
-    title: &str,
-    prompt: &str,
+    line: &str,
+    details: &[(String, String)],
     tr: i18n::Translator,
-    url: &str,
-    origin: &str,
+    path: &str,
+    settings: &Settings,
 ) -> Result<Email, JobError> {
+    let origin = settings.app_origin.for_school(&target.school_slug);
+    let url = format!("{}{path}", origin.trim_end_matches('/'));
+    // 050 US3: the preferences of the role that received it, behind sign-in.
+    let preferences_url = domain::Role::parse(&target.role).map_or_else(
+        || url.clone(),
+        |role| format!("{}notifications/preferences", settings.app_origin.school_home_url(&target.school_slug, role)),
+    );
     let address = if cfg!(feature = "demo") {
         &target.demo_label
     } else {
@@ -390,10 +397,14 @@ fn render_email(
     crate::mail::render_inbox_alert(
         address,
         &school,
-        title,
-        prompt,
+        &crate::mail::InboxAlert {
+            line,
+            details,
+            category: &target.category,
+            url: &url,
+            preferences_url: &preferences_url,
+        },
         tr,
-        url,
         format!("inbox/{}", target.dispatch_id),
     )
     .map_err(|_| JobError("inbox email rendering failed".into()))
@@ -410,18 +421,16 @@ async fn deliver(
 ) -> Result<Option<Uuid>, JobError> {
     let mut conn = db.lease().await.map_err(|_| database_unavailable())?;
     let job = begin_job(&mut conn, school_id, job_id(now_ms)).await?;
-    // A staff alert is push only: no e-mail fallback (037 T053).
     let claimed = if staff {
         dispatch::Claim {
             target: db::inbox::staff_dispatch::claim(&job, id, uuid_v7(now_ms)).await?,
-            fallback: None,
         }
     } else {
         dispatch::claim(&job, id, uuid_v7(now_ms)).await?
     };
     let Some(target) = claimed.target else {
         job.commit().await?;
-        return Ok(claimed.fallback);
+        return Ok(None);
     };
     let tr = i18n::Translator::new(
         i18n::Lang::parse(&target.language).unwrap_or(i18n::Lang::DEFAULT),
@@ -437,11 +446,12 @@ async fn deliver(
     } else {
         db::inbox::facts::for_dispatch(&job, id, target.membership_id, target.feature).await?
     };
-    let line = found.and_then(|found| {
+    let message = found.and_then(|found| {
         let fmt = crate::render::SchoolFormat::of(tr, &found.month_names, &found.calendar_display, &found.timezone);
         let today = chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(i64::MAX)).unwrap_or_default();
-        super::message::render(found.kind, &found.facts, tr, &fmt, fmt.local_date(today)).map(|message| message.line)
+        super::message::render(found.kind, &found.facts, tr, &fmt, fmt.local_date(today))
     });
+    let (line, details) = message.map_or_else(Default::default, |m| (Some(m.line), m.details));
     let prompt = line.unwrap_or_else(|| {
         tr.t_args(
             if target.feature {
@@ -452,6 +462,12 @@ async fn deliver(
             &i18n::Args::new().str("school", target.school.clone()),
         )
     });
+    // An account without a verified address is never emailed (050 FR-006); demo builds use the mailbox.
+    if target.kind.is_none() && !cfg!(feature = "demo") && target.email.is_empty() {
+        finish(&job, &target, staff, Completion::Skipped("no_address")).await?;
+        job.commit().await?;
+        return Ok(None);
+    }
     let email = if target.kind.is_none() {
         #[cfg(not(feature = "demo"))]
         {
@@ -464,6 +480,8 @@ async fn deliver(
                 let outcome = if retry < target.ttl_seconds {
                     Completion::Retry(retry)
                 } else {
+                    // 050 FR-016: the operator sees how many, never which.
+                    usage::record_usage(&job.tx, day, "emails_skipped", 1).await?;
                     Completion::Skipped("quota_expired")
                 };
                 finish(&job, &target, staff, outcome).await?;
@@ -471,9 +489,7 @@ async fn deliver(
                 return Ok(None);
             }
         }
-        let origin = settings.app_origin.for_school(&target.school_slug);
-        let url = format!("{}{}", origin.trim_end_matches('/'), path);
-        let email = render_email(&target, &target.school, &prompt, tr, &url, &origin)?;
+        let email = render_email(&target, &prompt, &details, tr, &path, settings)?;
         let request = serde_json::json!([
             email.to,
             email.subject,
@@ -485,7 +501,12 @@ async fn deliver(
             settings.otp_pepper.as_bytes(),
             format!("inbox/email/{request}").as_bytes(),
         );
-        if !dispatch::store_fingerprint(&job, &target, &fingerprint).await? {
+        let same = if staff {
+            db::inbox::staff_dispatch::store_fingerprint(&job, &target, &fingerprint).await?
+        } else {
+            dispatch::store_fingerprint(&job, &target, &fingerprint).await?
+        };
+        if !same {
             finish(&job, &target, staff, Completion::Skipped("request_changed")).await?;
             job.commit().await?;
             return Ok(None);

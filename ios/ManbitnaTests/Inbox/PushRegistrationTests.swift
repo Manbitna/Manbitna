@@ -274,8 +274,9 @@ struct PushRegistrationTests {
                 NotificationCategory(id: "extra_sessions", mandatory: false, enabled: false),
             ]
             var puts: [String] = []
-            func categories() async throws(APIError) -> [NotificationCategory] { all }
-            func set(category: String, enabled: Bool, key: String) async throws(APIError) {
+            func categories() async throws(APIError) -> NotificationCategories { .init(categories: all) }
+            func set(category: String, channel: NotificationChannel, enabled: Bool, key: String) async throws(APIError) {
+                #expect(channel == .push, "the button never touches email")
                 puts.append("\(category)=\(enabled)")
                 if let i = all.firstIndex(where: { $0.id == category }) { all[i].enabled = enabled }
             }

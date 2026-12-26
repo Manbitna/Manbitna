@@ -24,13 +24,19 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 @Serializable
-data class NotificationCategory(val category: String, val mandatory: Boolean, val enabled: Boolean)
+data class NotificationCategory(
+    val category: String,
+    val mandatory: Boolean,
+    /** Push. */
+    val enabled: Boolean,
+    val emailEnabled: Boolean,
+)
 
 @Serializable
-data class NotificationCategories(val categories: List<NotificationCategory>)
+data class NotificationCategories(val categories: List<NotificationCategory>, val emailAvailable: Boolean)
 
 @Serializable
-private data class NotificationCategoryUpdate(val category: String, val enabled: Boolean)
+private data class NotificationCategoryUpdate(val category: String, val enabled: Boolean, val channel: String)
 
 class InboxApi internal constructor(
     private val base: String,
@@ -111,13 +117,11 @@ class InboxApi internal constructor(
 
         suspend fun notificationCategories(): NotificationCategories =
             read("${path.removeSuffix("/inbox")}/notification-preferences")
-        suspend fun setNotificationCategory(category: String, enabled: Boolean, key: String): NotificationCategories =
+        /** [channel] is `push` or `email` (050). */
+        suspend fun setNotificationCategory(category: String, enabled: Boolean, channel: String, key: String): NotificationCategories =
             write(HttpMethod.Put, "${path.removeSuffix("/inbox")}/notification-preferences", key,
-                NotificationCategoryUpdate(category, enabled))
+                NotificationCategoryUpdate(category, enabled, channel))
         suspend fun preferences(): NotificationPreferences = read("$path/preferences")
-        suspend fun email(enabled: Boolean, key: String) {
-            write<EmailPreference, Unit>(HttpMethod.Put, "$path/preferences/email", key, EmailPreference(enabled))
-        }
         suspend fun registerDevice(fcmToken: String?, key: String): DeviceResult {
             val device = buildJsonObject {
                 put("kind", if (fcmToken == null) "demo" else "fcm")

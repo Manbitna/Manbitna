@@ -16,11 +16,13 @@ pub const ALERT_PERCENT: i64 = 70;
 pub const WINDOW_DAYS: i64 = 14;
 
 /// The free limit of a metric, per day: Workers Free 100k requests, Hyperdrive Free 100k queries,
-/// the email provider's 100 a day (`mail::DAILY_LIMIT`) and 10k Queues operations (plan.md).
+/// the email provider's 100 a day (`mail::daily_limit`) and 10k Queues operations (plan.md).
 pub fn free_limit(metric: &str) -> Option<i64> {
     match metric {
         "worker_requests" | "hyperdrive_queries" => Some(100_000),
-        "emails_sent" => Some(i64::from(crate::mail::DAILY_LIMIT)),
+        "emails_sent" => Some(i64::from(crate::mail::daily_limit())),
+        // 050 FR-016: one notification email dropped for lack of quota is already the signal to pay.
+        "emails_skipped" => Some(1),
         "queue_ops" => Some(10_000),
         // Browser Run Free: 10 minutes a day. A refusal means a person was turned away, so a
         // handful in a day is already the signal to pay (045).
@@ -36,6 +38,7 @@ pub fn metric_key(metric: &str) -> &'static str {
         "worker_requests" => "ops-metric-worker-requests",
         "hyperdrive_queries" => "ops-metric-hyperdrive-queries",
         "emails_sent" => "ops-metric-emails-sent",
+        "emails_skipped" => "ops-metric-emails-skipped",
         "browser_ms" => "ops-metric-browser-ms",
         "pdf_refused" => "ops-metric-pdf-refused",
         _ => "ops-metric-queue-ops",

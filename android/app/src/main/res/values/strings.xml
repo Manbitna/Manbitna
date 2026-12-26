@@ -4378,6 +4378,7 @@
     <string name="spotlight_register_submitted">This register is submitted. A correction needs a reason.</string>
     <string name="ops_metric_browser_ms">Browser time (ms)</string>
     <string name="ops_metric_pdf_refused">Documents refused, allowance used up</string>
+    <string name="ops_metric_emails_skipped">Alert emails dropped, allowance used up</string>
     <string name="pdf_busy">The document could not be prepared just now. Try again shortly.</string>
     <string name="pdf_footer">Internal document · printed by %1$s · %2$s</string>
     <string name="pdf_page">Page</string>
@@ -4760,4 +4761,8 @@
         <item quantity="other">%1$d people changed</item>
     </plurals>
     <string name="audit_action_insurance_set">Insurance status changed</string>
+    <string name="notification_channel_push">Push</string>
+    <string name="notification_channel_email">Email</string>
+    <string name="notification_email_address">Emails go to %1$s</string>
+    <string name="notification_email_unavailable">Add a verified email address to your account to receive emails.</string>
 </resources>

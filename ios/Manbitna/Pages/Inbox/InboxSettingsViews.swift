@@ -194,7 +194,7 @@ private struct InboxSettingsForm: View {
 
 // MARK: Alert preferences
 
-/// Email fallback and push alerts for this role (005, 017 FR-016, FR-019). Turning push on is where the
+/// Push and email alerts for this role (050, 017 FR-016, FR-019). Turning push on is where the
 /// system permission is asked for; after a refusal the phone's own settings are the only way back, so the
 /// screen says alerts are unavailable and offers them, while the inbox itself stays fully usable.
 struct NotificationPreferencesView: View {
@@ -207,6 +207,7 @@ struct NotificationPreferencesView: View {
     @State private var optionalAlerts: OptionalAlertsModel
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
 
     init(env: InboxEnv, onBack: @escaping () -> Void) {
         self.env = env
@@ -246,29 +247,7 @@ struct NotificationPreferencesView: View {
     }
 
     @ViewBuilder private func content(_ preferences: InboxSchemas.NotificationPreferences) -> some View {
-        InboxButton(
-            l10n.t(preferences.emailEnabled ? "inbox-email-disable" : "inbox-email-enable"), enabled: !actions.busy
-        ) {
-            actions.write { [env] key in
-                try await env.service.setEmail(enabled: !preferences.emailEnabled, key: key)
-                self.preferences = try await env.service.preferences()
-            }
-        }
-        ForEach(optionalAlerts.categories ?? []) { category in
-            if let key = categoryLabel(category.id) {
-                Toggle(isOn: Binding(
-                    get: { category.mandatory || category.enabled },
-                    set: { enabled in
-                        guard !category.mandatory else { return }
-                        actions.write { key in
-                            try await optionalAlerts.set(category: category.id, enabled: enabled, key: key)
-                        }
-                    }
-                )) { Text(verbatim: l10n.t(key)) }
-                .disabled(category.mandatory || actions.busy)
-                .accessibilityHint(category.mandatory ? Text(verbatim: l10n.t("notification-category-required")) : Text(""))
-            }
-        }
+        if let categories = optionalAlerts.categories { channelSwitches(categories) }
         if preferences.demo != Self.isDemo {
             InboxText(text: l10n.t("inbox-push-unavailable"))
         } else if let push = env.push {
@@ -305,6 +284,55 @@ struct NotificationPreferencesView: View {
                 }
             }
         }
+    }
+
+    /// One push and one email switch per category (050 FR-006). Mandatory categories lock push only.
+    @ViewBuilder private func channelSwitches(_ categories: [NotificationCategory]) -> some View {
+        MbListCard {
+            Grid(horizontalSpacing: Tokens.Space.s3, verticalSpacing: Tokens.Space.s1) {
+                GridRow {
+                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                    ForEach([NotificationChannel.push, .email], id: \.self) { channel in
+                        Text(verbatim: l10n.t("notification-channel-" + channel.rawValue))
+                            .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                            .accessibilityHidden(true)
+                    }
+                }
+                ForEach(categories) { category in
+                    if let key = categoryLabel(category.id) {
+                        GridRow {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(verbatim: l10n.t(key)).mbText(theme.type.body)
+                                if category.mandatory {
+                                    Text(verbatim: l10n.t("notification-category-required"))
+                                        .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            channelSwitch(category, .push, name: l10n.t(key))
+                            channelSwitch(category, .email, name: l10n.t(key))
+                        }
+                    }
+                }
+            }
+            .padding(Tokens.Space.s4)
+        }
+        if !optionalAlerts.emailAvailable { InboxText(text: l10n.t("notification-email-unavailable")) }
+    }
+
+    private func channelSwitch(_ category: NotificationCategory, _ channel: NotificationChannel, name: String) -> some View {
+        let locked = channel == .push ? category.mandatory : !optionalAlerts.emailAvailable
+        let on = channel == .push ? category.mandatory || category.enabled : category.emailEnabled
+        return MbSwitch(
+            label: l10n.t("notification-channel-" + channel.rawValue) + " · " + name,
+            isOn: Binding(get: { on }, set: { enabled in
+                actions.write { [optionalAlerts] key in
+                    try await optionalAlerts.set(category: category.id, channel: channel, enabled: enabled, key: key)
+                }
+            }),
+            enabled: !locked && !actions.busy, showsLabel: false
+        )
+        .accessibilityIdentifier("settings.\(channel.rawValue).\(category.id)")
     }
 
     private func categoryLabel(_ category: String) -> String? {

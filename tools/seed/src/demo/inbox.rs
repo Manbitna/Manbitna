@@ -306,6 +306,13 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
         "INSERT INTO notification_preferences (school_id, membership_id, category, enabled) VALUES ($1, $2, 'attendance', true)",
         &[&SCHOOL, &membership],
     ).await?;
+    // 050 FR-017: the guardian persona has email on for the notices and attendance, so what a copy
+    // sends to them shows in its mailbox; every other switch stays off.
+    tx.execute(
+        "INSERT INTO notification_email_preferences (school_id, membership_id, category, enabled)
+         SELECT $1, $2, c, true FROM unnest(ARRAY['essential_notices', 'school_notices', 'attendance']) c",
+        &[&SCHOOL, &membership],
+    ).await?;
     tx.execute(
         "INSERT INTO inbox_email_preferences (id, school_id, membership_id, enabled_at) VALUES ($1, $2, $3, $4::text::timestamptz)",
         &[&ids.consent, &SCHOOL, &membership, &when],

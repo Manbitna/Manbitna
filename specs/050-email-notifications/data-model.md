@@ -33,5 +33,8 @@ Nullable `title` text, trimmed, 1 to 120 characters, on `inbox_notice_revisions`
 | substitute, absent teacher, session count | cover decision and teacher absence |
 Never read: reasons, notes, message or post bodies, marks, amounts, contacts.
 
+## Skipped emails
+Migration 0107 adds the `emails_skipped` usage metric: a count per day, never which message.
+
 ## Dispatch states
 Unchanged: pending, leased, accepted, skipped, failed. An email past capacity stays pending until the next quota day, then `skipped: quota_expired` after 23 hours.
