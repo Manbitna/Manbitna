@@ -278,9 +278,27 @@ async fn fetch_inner(
                     );
                 }
             }
-            // The cause text of an internal error can quote data (a database error names the value
-            // that clashed), so the log keeps only its class (feature 032 FR-006).
-            if (response.status().is_server_error()
+            // Use typed provider errors. A database's free-form cause can quote request data.
+            if let Some(failure) = response
+                .extensions()
+                .get::<app::web::voice_lessons::VoiceProviderFailure>()
+            {
+                use app::realtimekit::Error;
+                let entry = match failure.error {
+                    Error::Transport => Entry::error(ErrorClass::Transport),
+                    Error::Response => Entry::error(ErrorClass::Unreadable),
+                    Error::UnsafePreset => Entry::error(ErrorClass::ProviderRefused)
+                        .problem_code("provider_preset"),
+                    Error::Status(status) => Entry::error(ErrorClass::ProviderRefused)
+                        .provider_status(status),
+                };
+                log.emit(
+                    &entry
+                        .what(failure.operation)
+                        .req(id.0)
+                        .status(response.status().as_u16()),
+                );
+            } else if (response.status().is_server_error()
                 || response
                     .extensions()
                     .get::<app::http::InternalCause>()
