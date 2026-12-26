@@ -159,6 +159,7 @@ macro_rules! home_page {
             band_actions: Vec<crate::homes::BandAction>,
             /// 047: the person's own supervisions.
             duties: Vec<crate::web::activities::supervisor::Card>,
+            voice_groups: Vec<crate::web::voice_lessons::HomeCard>,
         }
     };
 }
@@ -251,8 +252,8 @@ async fn home(
     let request = auth.begin(&mut conn).await?;
     // The family homes ask the relationship policy for their data (feature 001 T060).
     match request.actor.role {
-        Role::Guardian => return crate::web::family::guardian_home(&auth, request, query.get("child").map(String::as_str), now_utc(&config)).await,
-        Role::Student => return crate::web::family::student_home(&auth, request, now_utc(&config)).await,
+        Role::Guardian => return crate::web::family::guardian_home(&auth, request, query.get("child").map(String::as_str), now_utc(&config), config.voice_live).await,
+        Role::Student => return crate::web::family::student_home(&auth, request, now_utc(&config), config.voice_live).await,
         Role::Director | Role::Administrator | Role::FinanceOfficer => return office_home(&auth, &config, &attention.map(|Extension(a)| a).unwrap_or_default(), request).await,
         Role::Teacher => {}
     }
@@ -296,6 +297,7 @@ async fn home(
         Vec::new()
     };
     let duties = crate::web::activities::supervisor::cards(&request, tr, now.timestamp_millis() as u64).await.map_err(|e| auth.internal(e))?;
+    let voice_groups = crate::web::voice_lessons::teacher_links(&request, &auth, config.voice_live).await?;
     request.commit().await.map_err(|e| auth.internal(e))?;
 
     let queue: Vec<QueueRow> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
@@ -377,7 +379,7 @@ async fn home(
     };
     let response = render(
         StatusCode::OK,
-        &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href, date, greeting, band_actions, duties },
+        &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href, date, greeting, band_actions, duties, voice_groups },
         &headers,
     )?;
     Ok(no_store(response))

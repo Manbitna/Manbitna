@@ -1,0 +1,2 @@
+# Keep the published RealtimeKit bundle byte-for-byte, including its whitespace.
+static/js/vendor/realtimekit-2.2.0/browser.js -text -whitespace linguist-vendored

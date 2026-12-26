@@ -1,0 +1,16 @@
+{% macro header(title, back_href, back_label, subtitle) %}
+<header class="page-header band lattice">
+  {% if !back_href.is_empty() %}
+  <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ back_label }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
+  {% endif %}
+  <div class="page-titles band-titles">
+    <h1 class="page-title t-title">{{ title }}</h1>
+    {% if !subtitle.is_empty() %}<p class="page-sub t-small">{{ subtitle }}</p>{% endif %}
+  </div>
+</header>
+{% endmacro %}
+
+{% macro seat(child, generation) %}
+<input type="hidden" name="child" value="{{ child }}">
+<input type="hidden" name="generation" value="{{ generation }}">
+{% endmacro %}

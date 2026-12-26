@@ -94,6 +94,7 @@ This inventory covers the currently specified product through 036, and 038, 039 
 | Someone other than the session's teacher (usually the office) adds, changes or cancels an extra session for that teacher | That teacher while currently assigned, excluding the actor | Extra sessions | Optional; 039 FR-034; amended 2026-12-20 |
 | Ordinary session cancelled, families' notice ticked | Guardians with an active link to a pupil in the group on the session's date, except those sent the group presence request for the same cancellation | School notices | Optional; 038 FR-055, FR-056; amended 2026-12-22 |
 | Cancelled session restored | Guardians who received the cancellation notice and are still linked | School notices | Optional; 038 FR-059; amended 2026-12-22 |
+| A teacher starts a live voice lesson (052 FR-006–008) | Invited students with active accounts and their verified guardians, separately per child, excluding the actor | Voice lessons | Optional, on by default. Open the authorised Home invitation. |
 | A teacher cancels their own ordinary session | Current director and administrators | Cover action | Mandatory; 038 FR-058; amended 2026-12-22 |
 | The office cancels or restores an ordinary session | The session's teacher and its substitute if covered, while currently authorised, excluding the actor | Cover action | Mandatory; 038 FR-028; amended 2026-12-22 |
 

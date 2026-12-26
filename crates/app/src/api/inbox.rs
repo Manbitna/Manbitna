@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use axum::body::Bytes;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -1341,7 +1341,7 @@ pub(crate) fn email_available(actor: &db::context::Actor) -> bool {
 
 /// The categories the role's settings list (a category appears once its delivery exists, 037
 /// FR-002), with the effective push and email values. Mandatory push is always on.
-async fn category_list(req: &db::context::Request<'_>, auth: &Auth) -> Result<Value, Problem> {
+async fn category_list(req: &db::context::Request<'_>, auth: &Auth, voice_live: bool) -> Result<Value, Problem> {
     let push = db::notifications::preferences(req)
         .await
         .map_err(|e| problem(auth, e))?;
@@ -1350,7 +1350,7 @@ async fn category_list(req: &db::context::Request<'_>, auth: &Auth) -> Result<Va
         .map_err(|e| problem(auth, e))?;
     let categories: Vec<Value> = domain::notifications::Category::ALL
         .into_iter()
-        .filter(|category| category.in_settings(req.actor.role))
+        .filter(|category| crate::web::voice_lessons::notification_available(*category, req.actor.role, voice_live))
         .map(|category| {
             let value = push.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
             json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value),
@@ -1362,11 +1362,12 @@ async fn category_list(req: &db::context::Request<'_>, auth: &Auth) -> Result<Va
 
 async fn notification_categories(
     auth: Auth,
+    State(config): State<Config>,
     Extension(db): Extension<Db>,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let body = category_list(&req, &auth).await?;
+    let body = category_list(&req, &auth, config.voice_live).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }
@@ -1390,6 +1391,7 @@ struct NotificationCategoryInput {
 
 async fn set_notification_category(
     auth: Auth,
+    State(config): State<Config>,
     Extension(db): Extension<Db>,
     headers: HeaderMap,
     body: Bytes,
@@ -1410,7 +1412,7 @@ async fn set_notification_category(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     // A category the settings do not list for this role cannot be changed either (037 FR-002).
-    if !category.in_settings(req.actor.role) {
+    if !crate::web::voice_lessons::notification_available(category, req.actor.role, config.voice_live) {
         return Ok(invalid());
     }
     match input.channel {
@@ -1422,7 +1424,7 @@ async fn set_notification_category(
         Channel::Email => db::notifications::set_email_preference(&req, category, input.enabled).await,
     }
     .map_err(|e| problem(&auth, e))?;
-    let body = category_list(&req, &auth).await?;
+    let body = category_list(&req, &auth, config.voice_live).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }

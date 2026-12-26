@@ -121,7 +121,20 @@ fn time_text(tr: Translator, zone: &str, at: chrono::DateTime<Utc>) -> String {
     localise_digits(&local, tr.digits)
 }
 
-fn message_view(tr: Translator, zone: &str, m: &MailboxMessage) -> MessageView {
+fn voice_invitation_link(line: &str, school_slug: &str) -> bool {
+    let Some((path, child)) = line.split_once("?child=") else {
+        return false;
+    };
+    let mut parts = path.split('/');
+    match (parts.next(), parts.next(), parts.next(), parts.next(), parts.next(), parts.next(), parts.next()) {
+        (Some(""), Some("s"), Some(slug), Some("student" | "guardian"), Some("voice-lessons"), Some(lesson), None) => {
+            slug == school_slug && Uuid::parse_str(lesson).is_ok() && Uuid::parse_str(child).is_ok()
+        }
+        _ => false,
+    }
+}
+
+fn message_view(tr: Translator, zone: &str, school_slug: &str, m: &MailboxMessage) -> MessageView {
     let lines = m
         .body
         .lines()
@@ -129,7 +142,7 @@ fn message_view(tr: Translator, zone: &str, m: &MailboxMessage) -> MessageView {
             let text = line.trim_end().to_string();
             let inbox = text.strip_prefix("/inbox/open/").is_some_and(|locator| crate::inbox::delivery::decode_locator(locator).is_some());
             let absolute = (text.starts_with("https://") || text.starts_with("http://")) && !text.contains(char::is_whitespace);
-            let is_link = inbox || absolute;
+            let is_link = inbox || absolute || voice_invitation_link(&text, school_slug);
             LineView { href: is_link.then(|| text.clone()), text }
         })
         .collect();
@@ -187,7 +200,7 @@ pub async fn message(session: Session, headers: HeaderMap, Path(id): Path<Uuid>,
     req.commit().await.map_err(|e| session.internal(e))?;
     let Some(found) = found else { return Err(session.problem(ProblemCode::NotFound)) };
     let tr = translator_for_actor(&actor);
-    let view = message_view(tr, &actor.school.timezone, &found);
+    let view = message_view(tr, &actor.school.timezone, &actor.school.slug, &found);
     if headers.contains_key("hx-request") {
         return Ok(no_store(render(StatusCode::OK, &MessageFragment { message: view }, &HeaderMap::new())?));
     }

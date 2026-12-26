@@ -21,6 +21,12 @@ fn feature_scope(intent: &str, member_filter: &str, dispatch: bool) -> String {
         .replace("FEATURE_DISPATCH", if dispatch { "true" } else { "false" })
         .replace("CONVERSATION_SCOPE", LIVE_ELIGIBLE_RELATIONSHIPS)
         .replace("THREAD_SCOPE", &format!("{THREAD_SCOPE}{OFFICE_DUTIES}{HANDOVER_SCOPE}"))
+        .replace("VOICE_ROOM_BASE", crate::voice_lessons::ROOM_BASE)
+        .replace("VOICE_RECIPIENT_JOINS", crate::voice_lessons::RECIPIENT_JOINS)
+        .replace("VOICE_INVITEE_CURRENT", crate::voice_lessons::INVITEE_CURRENT)
+        .replace("VOICE_RECIPIENT_CURRENT", crate::voice_lessons::RECIPIENT_CURRENT)
+        .replace("VOICE_HOST_CURRENT", crate::voice_lessons::HOST_CURRENT)
+        .replace("VOICE_CLOSED", crate::voice_lessons::CLOSED)
 }
 
 fn scope(intent: &str, member_filter: &str) -> String {
@@ -297,6 +303,7 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
                 SELECT e.recipient_id, e.feature_membership_id, e.feature_pupil_id, d.id AS registration_id, d.id AS target_cursor
                 FROM eligible e JOIN live_devices d ON d.school_id = e.school_id AND d.membership_id = e.membership_id
                 WHERE e.intent_id = $1 AND (e.feature_membership_id IS NULL OR e.push_enabled)
+                  AND (e.category <> 'voice_lessons' OR d.kind = 'web_push')
                 UNION ALL
                 -- 050 FR-005: the email row, whatever push does. Its cursor is the membership, which
                 -- two readers about one pupil do not share.
@@ -561,4 +568,51 @@ pub async fn linked_feature(req: &Request<'_>, dispatch: Uuid) -> Result<Option<
     ORDER BY a.destination_kind DESC LIMIT 1");
     Ok(req.tx.query_typed(&sql, &[(&dispatch, Type::UUID)]).await?
         .first().map(|r| (r.get(0), r.get(1))))
+}
+
+/// Records the start alert in the same transaction that activates a live voice lesson.
+pub async fn voice_started(req: &Request<'_>, lesson: Uuid) -> Result<Option<Uuid>> {
+    let rows = req.tx.query_typed(
+        "WITH intent AS (
+             INSERT INTO inbox_alert_intents (id, school_id, revision, kind, feature_kind, feature_ready_at, event, category, actor_id)
+             VALUES (app.uuid_v7(), app.current_school_id(), 1, 'publication', 'voice_lesson',
+                     statement_timestamp(), 'voice_lesson_started', 'voice_lessons', app.current_membership_id())
+             RETURNING school_id, id
+         ), source AS (
+             INSERT INTO inbox_feature_sources (school_id, intent_id, source_table, source_id)
+             SELECT school_id, id, 'voice_lessons', $1 FROM intent RETURNING intent_id
+         ) SELECT intent_id FROM source",
+        &[(&lesson, Type::UUID)],
+    ).await?;
+    Ok(rows.first().map(|row| row.get(0)))
+}
+
+pub async fn linked_feature_pupil(req: &Request<'_>, dispatch: Uuid) -> Result<Option<Uuid>> {
+    Ok(req.tx.query_typed(
+        "SELECT feature_pupil_id FROM inbox_dispatches WHERE school_id = app.current_school_id()
+         AND id = $1 AND feature_membership_id = app.current_membership_id()",
+        &[(&dispatch, Type::UUID)],
+    ).await?.first().and_then(|row| row.get(0)))
+}
+
+pub struct VoiceAlertWords {
+    pub pupil: String,
+    pub group: String,
+    pub teacher: String,
+}
+
+pub async fn voice_alert_words(job: &Job<'_>, dispatch: Uuid) -> Result<Option<VoiceAlertWords>> {
+    let rows = job.tx.query_typed(
+        "SELECT coalesce(p.name_ar, p.name_latin, ''), g.label, coalesce(h.name_ar, h.name_latin, '')
+         FROM inbox_dispatches d JOIN inbox_feature_sources f
+            ON (d.school_id, d.intent_id) = (f.school_id, f.intent_id) AND f.source_table = 'voice_lessons'
+         JOIN voice_lessons l ON (l.school_id, l.id) = (f.school_id, f.source_id)
+         JOIN groups g ON (g.school_id, g.id) = (l.school_id, l.group_id)
+         JOIN persons h ON (h.school_id, h.id) = (l.school_id, l.host_person_id)
+         JOIN students s ON (s.school_id, s.id) = (d.school_id, d.feature_pupil_id)
+         JOIN persons p ON (p.school_id, p.id) = (s.school_id, s.person_id)
+         WHERE d.school_id = app.current_school_id() AND d.id = $1",
+        &[(&dispatch, Type::UUID)],
+    ).await?;
+    Ok(rows.first().map(|r| VoiceAlertWords { pupil: r.get(0), group: r.get(1), teacher: r.get(2) }))
 }

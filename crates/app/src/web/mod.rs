@@ -49,6 +49,7 @@ pub mod suggestions;
 pub mod teacher;
 pub mod privacy;
 pub mod well_known;
+pub mod voice_lessons;
 // 038 guardian presence request
 pub mod presence;
 pub mod session_cancel;
@@ -89,6 +90,7 @@ pub fn routes() -> Router<Config> {
         .merge(session_cancel::routes())
         // 040 behaviour notes
         .merge(behaviour::routes())
+        .merge(voice_lessons::routes())
 }
 
 /// A web error for a request that has no signed-in person: in the language of its

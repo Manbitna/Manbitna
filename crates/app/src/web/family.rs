@@ -97,6 +97,7 @@ struct FamilyHome {
     behaviour: Vec<crate::web::behaviour::HomeCard>,
     /// 038 FR-018: open presence requests, pinned above the child's day.
     presence: Vec<crate::web::presence::GuardianCard>,
+    voice_cards: Vec<crate::web::voice_lessons::HomeCard>,
     /// 047: the invitations of activities to come.
     activities: Vec<crate::web::activities::family::Card>,
     /// 047: the person's own supervisions.
@@ -141,6 +142,7 @@ struct ChildPage {
     // 040 behaviour notes: «ملاحظات المعلّمين» under «طلبات المدرسة» (040 FR-015).
     behaviour: Vec<crate::web::behaviour::FamilyRow>,
     presence: Vec<crate::web::presence::GuardianCard>,
+    voice_cards: Vec<crate::web::voice_lessons::HomeCard>,
     /// 047 FR-009: «الأنشطة», this child's invitations, past ones included.
     activities: Vec<crate::web::activities::family::Card>,
 }
@@ -148,7 +150,7 @@ struct ChildPage {
 /// The guardian's home (012 US3): the children as a switcher and the selected child's day. `child`
 /// is the `?child=` query, honoured only for a child linked to the guardian today (T061). The request
 /// is committed here.
-pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
+pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, now: chrono::DateTime<chrono::Utc>, voice_live: bool) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let today = actor.school.today;
     let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
@@ -182,6 +184,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
     // 006: the statement link, also for someone billed who is no longer anyone's payer today.
     let pays = linked.iter().any(|c| c.is_payer)
         || db::tuition::reads::has_account(&req.tx, actor.person_id).await.map_err(|e| auth.internal(e))?;
+    let voice_cards = crate::web::voice_lessons::cards(&req, auth, chosen, voice_live).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let children = linked
@@ -202,7 +205,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
         crate::page::role_title(tr, actor.role, actor.form_of_address.as_deref()),
         children.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join("، ")
     );
-    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays, presence, behaviour, activities, duties)
+    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays, presence, voice_cards, behaviour, activities, duties)
 }
 
 async fn enquiry_for(req: &Request<'_>, auth: &Auth, child: Option<Uuid>) -> Result<Option<Uuid>, Problem> {
@@ -258,6 +261,7 @@ fn page(
     now: chrono::DateTime<chrono::Utc>,
     pays: bool,
     presence: Vec<crate::web::presence::GuardianCard>,
+    voice_cards: Vec<crate::web::voice_lessons::HomeCard>,
     behaviour: Vec<crate::web::behaviour::HomeCard>, // 040 behaviour notes
     activities: Vec<crate::web::activities::family::Card>, // 047
     duties: Vec<crate::web::activities::supervisor::Card>,
@@ -285,6 +289,7 @@ fn page(
         notices_href: format!("{root}/inbox"),
         empty,
         presence,
+        voice_cards,
         behaviour,
         activities,
         duties,
@@ -295,7 +300,7 @@ fn page(
 
 /// The student's (and adult learner's) home: the guardian layout for their own record (FR-024). The
 /// request is committed here.
-pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
+pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<chrono::Utc>, voice_live: bool) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let today = actor.school.today;
     let own = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))?;
@@ -314,9 +319,10 @@ pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<c
         family = Some(v);
     }
     let enquiry_child = enquiry_for(&req, auth, own.as_ref().map(|o| o.record.student_id)).await?;
+    let voice_cards = crate::web::voice_lessons::cards(&req, auth, own.as_ref().map(|o| o.record.student_id), voice_live).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
-    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false, Vec::new(), Vec::new(), Vec::new(), Vec::new())
+    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false, Vec::new(), voice_cards, Vec::new(), Vec::new(), Vec::new())
 }
 
 /// The details list of a student record, for the family pages.
@@ -385,6 +391,7 @@ async fn child(
     let activities = crate::web::activities::family::cards(&req, translator_for_actor(&actor), Some(student_id), &[], false, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
     // 040 behaviour notes (FR-015)
     let behaviour = crate::web::behaviour::family_rows(&req, translator_for_actor(&actor), student_id).await.unwrap_or_default();
+    let voice_cards = crate::web::voice_lessons::cards(&req, &auth, Some(student_id), config.voice_live).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
@@ -425,6 +432,7 @@ async fn child(
         statement_columns,
         statement_rows,
         presence,
+        voice_cards,
         activities,
         behaviour,
     };

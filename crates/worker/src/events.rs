@@ -146,6 +146,14 @@ pub async fn handle<T>(batch: MessageBatch<T>, env: Env) -> worker::Result<()> {
                 continue;
             }
         };
+        #[cfg(not(feature = "demo"))]
+        if let Work::VoiceExpiry { school_id, lesson_id } = work {
+            match crate::runtime::realtimekit(&env) {
+                Some(provider) if crate::voice_lessons::expire(&db, &provider, school_id, lesson_id, crate::runtime::now_ms()).await.is_ok() => message.ack(),
+                _ => message.retry(),
+            }
+            continue;
+        }
         match delivery::process(&db, &outbound, &settings, work, crate::runtime::now_ms()).await {
             Ok(next) if next.is_empty() => message.ack(),
             Ok(next) if producer.send_inbox(&next).await.is_ok() => message.ack(),

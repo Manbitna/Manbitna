@@ -751,3 +751,25 @@ out and warns. A manual production run does not: it fails without a credential.
    fictional account publish a notice to that role. A generic notification arrives and opens the notice.
 
 If the apply fails part way, set a fresh token and run it again.
+
+
+## RealtimeKit for web voice lessons (052)
+
+The owner manages RealtimeKit spending for each environment. Use a separate RealtimeKit app
+for staging, with fictional accounts. Before enabling production, record the school’s
+approved processing locations, retention and transfer decision.
+
+Store the scoped RealtimeKit API token as the GitHub environment secret
+`REALTIMEKIT_API_TOKEN`. Set `REALTIMEKIT_APP_ID`, `REALTIMEKIT_HOST_PRESET_ID`,
+`REALTIMEKIT_LISTENER_PRESET_ID` and `REALTIMEKIT_SPEAKER_PRESET_ID` as environment variables.
+Declare the app and presets through the approved infrastructure workflow. Where the
+provider has no managed resource, record their configuration and apply it through CI.
+Use Audio meeting type for each preset. Enable audio publishing only for host and speaker.
+Disable video, screen share, chat and recording. The server validates media presets at admission.
+
+Once the owner approves staging usage, set `VOICE_LIVE_ENABLED=1` in staging and have the
+director enable voice in the fictional school's settings. Complete the staging walkthrough
+before setting the flag in production. CI uploads the flag only to the non-demo Worker.
+Set `VOICE_LIVE_ENABLED=0` to stop new calls and revoke live rooms on the cleanup tick.
+Retain the provider credentials until cleanup is confirmed. These settings cannot enable media
+in the separately built demo Worker.

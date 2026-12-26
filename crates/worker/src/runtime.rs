@@ -290,12 +290,38 @@ pub fn usage_source(env: &Env) -> Arc<dyn UsageSource> {
     Arc::new(CloudflareUsage::new(Arc::new(FetchClient), config))
 }
 
+/// The provider remains available for ending rooms after new admissions are disabled.
+pub(crate) fn realtimekit(env: &Env) -> Option<app::realtimekit::RealtimeKit> {
+    #[cfg(feature = "demo")]
+    {
+        let _ = env;
+        None
+    }
+    #[cfg(not(feature = "demo"))]
+    {
+        let uuid = |name| setting(env, name).ok()?.parse().ok();
+        app::realtimekit::RealtimeKit::new(
+            Arc::new(FetchClient),
+            &setting(env, "CLOUDFLARE_ACCOUNT_ID").ok()?,
+            uuid("REALTIMEKIT_APP_ID")?,
+            &env.secret("REALTIMEKIT_API_TOKEN").ok()?.to_string(),
+            app::realtimekit::Presets {
+                host: uuid("REALTIMEKIT_HOST_PRESET_ID")?,
+                listener: uuid("REALTIMEKIT_LISTENER_PRESET_ID")?,
+                speaker: uuid("REALTIMEKIT_SPEAKER_PRESET_ID")?,
+            },
+        )
+    }
+}
+
 /// The router configuration. `/design` is served outside production: `ENVIRONMENT` is `staging`
 /// (or `dev`); it stays off when the variable is absent (render-wrangler.sh sets it on deploy).
 pub fn config(env: &Env) -> Config {
     let environment = setting(env, "ENVIRONMENT").unwrap_or_default();
     Config {
         design_reference: matches!(environment.as_str(), "staging" | "dev"),
+        voice_live: setting(env, "VOICE_LIVE_ENABLED").is_ok_and(|value| value == "1")
+            && realtimekit(env).is_some(),
         now_ms,
         ..Config::default()
     }
@@ -348,7 +374,14 @@ pub fn router(env: &Env) -> worker::Result<Router> {
         }
         let origin = web_origin(env)?;
         Ok(cell
-            .get_or_init(|| app::router_for_origin(config(env), &origin))
+            .get_or_init(|| {
+                let router = app::router_for_origin(config(env), &origin);
+                if let Some(media) = realtimekit(env) {
+                    router.layer(axum::Extension(media))
+                } else {
+                    router
+                }
+            })
             .clone())
     })
 }

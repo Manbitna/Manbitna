@@ -10,6 +10,16 @@
 {{ home::band(date, greeting, "", "", band_actions) }}
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
 {% if !duties.is_empty() %}<section aria-label="{{ tr.t("activities-duty-section") }}" data-block="activity-duties">{% include "activities/_duty_cards.html" %}</section>{% endif %}
+{% if !voice_groups.is_empty() %}
+<section class="home-section" aria-label="{{ tr.t("voice-title") }}">
+  <h2 class="t-heading">{{ tr.t("voice-title") }}</h2>
+  <ul class="stack">
+  {% for group in voice_groups %}
+    <li class="card home-card"><a class="link" href="{{ group.href }}">{{ group.title }} · {{ tr.t("voice-start") }}</a></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
 <div class="home-grid">
 {% include "homes/_sections.html" %}
 </div>

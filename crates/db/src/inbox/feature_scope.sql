@@ -1,5 +1,10 @@
 , feature_intent AS (
-    SELECT i.school_id, i.id, i.feature_kind, i.event, i.actor_id, i.created_at + interval '23 hours' AS deadline,
+    SELECT i.school_id, i.id, i.feature_kind, i.event, i.actor_id, coalesce((
+               SELECT l.deadline FROM inbox_feature_sources f
+               JOIN voice_lessons l ON (l.school_id, l.id) = (f.school_id, f.source_id)
+               WHERE (f.school_id, f.intent_id) = (i.school_id, i.id)
+                 AND i.feature_kind = 'voice_lesson' AND f.source_table = 'voice_lessons'
+           ), i.created_at + interval '23 hours') AS deadline,
            school.school_day, school.name_ar, school.name_latin, school.default_language,
            school.enabled_languages, school.digit_system,
            coalesce(i.category, CASE i.feature_kind
@@ -76,6 +81,21 @@
       AND (NOT FEATURE_DISPATCH OR e.withdrawn OR NOT EXISTS (SELECT FROM progress_exercises newer
           WHERE newer.school_id = e.school_id AND newer.root_id = e.root_id AND newer.position > e.position AND newer.withdrawn))
 ), feature_audience AS (
+    SELECT fm.id AS membership_id, 'voice_lesson'::text AS destination_kind,
+           eligible.lesson_id AS destination_id, eligible.pupil_id
+    FROM feature_sources f
+    JOIN feature_members fm ON fm.school_id = f.school_id
+    JOIN LATERAL (
+        SELECT l.id AS lesson_id, v.pupil_id
+        VOICE_ROOM_BASE VOICE_RECIPIENT_JOINS
+        JOIN memberships hm ON (hm.school_id, hm.id) = (l.school_id, l.host_membership_id)
+        WHERE (l.school_id, l.id) = (f.school_id, f.source_id)
+          AND r.membership_id = fm.id AND m.account_id <> hm.account_id
+          AND l.realtime AND l.media_live_at IS NOT NULL AND NOT (VOICE_CLOSED)
+          AND (VOICE_INVITEE_CURRENT) AND (VOICE_RECIPIENT_CURRENT) AND (VOICE_HOST_CURRENT)
+    ) eligible ON true
+    WHERE f.feature_kind = 'voice_lesson' AND f.source_table = 'voice_lessons'
+    UNION ALL
     SELECT m.id AS membership_id, 'conversation'::text AS destination_kind, c.id AS destination_id, NULL::uuid AS pupil_id
     FROM feature_sources f JOIN conversation_posts post ON post.school_id = f.school_id AND post.id = f.source_id
     JOIN conversations c ON c.school_id = post.school_id AND c.id = post.conversation_id

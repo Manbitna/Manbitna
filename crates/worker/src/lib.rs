@@ -44,6 +44,8 @@ mod queue;
 mod runtime;
 pub mod schedule;
 pub mod usage;
+#[cfg(not(feature = "demo"))]
+mod voice_lessons;
 
 #[event(start)]
 fn start() {
@@ -329,6 +331,14 @@ async fn queue(
 async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let scheduled_ms = event.schedule() as u64;
     let log = runtime::logger(&env);
+    #[cfg(not(feature = "demo"))]
+    if let Some(provider) = runtime::realtimekit(&env) {
+        if let Ok(db) = runtime::db(&env) {
+            if voice_lessons::sweep(&db, &provider, runtime::config(&env).voice_live, scheduled_ms).await.is_err() {
+                log.emit(&app::obs::Entry::error(app::obs::ErrorClass::Database).what("voice_cleanup"));
+            }
+        }
+    }
     let timetable = match runtime::timetable_queue(&env) {
         Ok(queue) => queue,
         Err(_) => {

@@ -1,0 +1,56 @@
+{% extends "layouts/app.html" %}
+{% import "voice_lessons/_macros.html" as voice %}
+{% import "components/feedback.html" as fb %}
+{% block page_head %}
+<link rel="stylesheet" href="/css/voice-lessons.css">
+<script src="/js/voice-lesson.js" defer></script>
+{% endblock %}
+{% block page %}
+{{ voice::header(title, back_href, tr.t("action-back"), subject) }}
+<dialog class="sheet voice-setup" id="voice-setup-sheet" data-voice-back="{{ back_href }}" open aria-labelledby="voice-setup-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="voice-setup-title">{{ tr.t("voice-start") }}</h2>
+    <a class="sheet-close" href="{{ back_href }}" aria-label="{{ tr.t("action-close") }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></a>
+  </div>
+  <div class="sheet-body">
+    <form method="post" action="{{ action }}" class="stack form-body" data-voice-setup data-testid="voice-setup">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <input type="hidden" name="client_id" value="{{ client_id }}">
+      {% if !notice.is_empty() %}{{ fb::banner("error", notice) }}{% endif %}
+      <p class="t-small"><bdi>{{ title }}</bdi>{% if !subject.is_empty() %} · <bdi>{{ subject }}</bdi>{% endif %}</p>
+      {% if pupils.is_empty() %}
+      {{ fb::empty(tr.t("voice-empty-group")) }}
+      {% else %}
+      <fieldset class="field">
+        <legend class="field-label">{{ tr.t("voice-audience") }}</legend>
+        <label class="choice"><input type="radio" name="audience" value="whole" checked> <span>{{ tr.t("voice-whole") }}</span></label>
+        <label class="choice"><input type="radio" name="audience" value="selected"> <span>{{ tr.t("voice-selected") }}</span></label>
+      </fieldset>
+      <fieldset class="field" data-voice-roster>
+        <legend class="field-label">{{ tr.t("voice-pupils") }}</legend>
+        <div class="field" data-voice-search hidden>
+          <label class="field-label" for="voice-roster-search">{{ tr.t("voice-search") }}</label>
+          <input class="field-input" type="search" id="voice-roster-search" maxlength="100" autocomplete="off" dir="auto">
+        </div>
+        <div class="voice-checklist">
+          {% for pupil in pupils %}
+          <label class="choice" data-voice-pupil>
+            <input type="checkbox" name="pupil" value="{{ pupil.id }}">
+            <span><bdi>{{ pupil.name }}</bdi></span>
+          </label>
+          {% endfor %}
+        </div>
+        <p data-voice-no-match class="t-small" hidden>{{ tr.t("voice-no-match") }}</p>
+      </fieldset>
+      <p class="t-small" data-voice-count data-digits="{{ tr.digits.code() }}" hidden>{{ tr.t("voice-invited-count") }} <output aria-live="polite"></output></p>
+      <p class="t-small">{{ tr.t("voice-audience-hint") }}</p>
+      {% endif %}
+      <div class="sheet-actions">
+        <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-cancel") }}</a>
+        {% if !pupils.is_empty() %}<button class="btn" data-variant="primary" type="submit">{{ tr.t("voice-start") }}</button>{% endif %}
+      </div>
+    </form>
+  </div>
+</dialog>
+{% endblock %}

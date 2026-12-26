@@ -94,6 +94,7 @@ pub mod summaries;
 pub mod timetable;
 pub mod tuition;
 pub mod usage;
+pub mod voice_lessons;
 // 039 exceptional session
 pub mod extra_sessions;
 // 038 guardian presence request
