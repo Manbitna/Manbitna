@@ -159,3 +159,16 @@ under that service's retention.
 Cloudflare's own OTLP export: no SDK, no CPU cost in the request. `terraform_data` creates the two
 destinations through the API (no provider resource in 5.27), production only; the renderer merges their
 names into `observability`. Cloudflare offers no filter, so the export is whole, as FR-041 says.
+
+## Screen replay of web errors (FR-045)
+
+`static/js/replay.js`, injected by the reporter after `load` on pages with a signed-in user. It loads
+`bundle.replay.min.js` 11.29.0 from Sentry's CDN with its integrity hash, with every default integration off,
+in buffer mode (on error only). A custom transport rebuilds the envelope from approved fields, scrubs the
+recording, and hands it to the reporter's sandboxed sender. Recordings are uncompressed so they can be scrubbed
+and tested.
+
+**Constitution check.** Exception of 1.15.0: the recorder is outside the 30 KB budget. Personal data of minors
+on screen is masked before it leaves the device. Sentry's free plan keeps about 50 replays a month.
+
+Server tracing stays in Grafana (FR-041); nothing new is exported to Sentry.

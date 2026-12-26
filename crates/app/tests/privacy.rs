@@ -47,12 +47,19 @@ async fn every_language_has_the_thirteen_sections() {
 }
 
 #[tokio::test]
-async fn version_three_is_current_and_earlier_versions_stay_readable() {
+async fn version_four_is_current_and_earlier_versions_stay_readable() {
     let (_, current) = get("/privacy?lang=en", None).await;
-    assert!(current.contains("Version 3, in effect from 25 December 2026"));
+    assert!(current.contains("Version 4, in effect from 26 December 2026"));
+    assert!(current.contains("a recording of about the last minute"));
+    assert!(current.contains(r#"href="/privacy?lang=en&#38;version=3""#), "{current}");
     assert!(current.contains("your email address") && !current.contains("They contain no personal details"));
     assert!(current.contains(r#"href="/privacy?lang=en&#38;version=2""#), "{current}");
     assert!(current.contains("log monitoring") && current.contains(r#"href="/privacy?lang=en&#38;version=1""#), "{current}");
+
+    let (status, three) = get("/privacy?lang=en&version=3", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(three.contains("Version 3, in effect from 25 December 2026") && three.contains("no longer in effect"));
+    assert!(three.contains("your email address") && !three.contains("a recording of"));
 
     let (status, two) = get("/privacy?lang=en&version=2", None).await;
     assert_eq!(status, StatusCode::OK);
