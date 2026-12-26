@@ -248,7 +248,14 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
             {
                 continue;
             }
-            let key = |alias: &str| format!("{alias}.id");
+            let keys: &[&str] = match table.as_str() {
+                "voice_invitees" => &["lesson_id", "pupil_id"],
+                "voice_recipients" => &["lesson_id", "pupil_id", "membership_id"],
+                _ => &["id"],
+            };
+            let key_match = keys.iter()
+                .map(|column| format!("c.{column} = app.demo_map($3, t.{column})"))
+                .collect::<Vec<_>>().join(" AND ");
             for column in columns(&db.owner, &table, &["date"]).await {
                 // A charge's month moves by whole months, not days (D007); checked below.
                 if table == "charges" && column == "period_month" {
@@ -258,10 +265,8 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
                     .owner
                     .query_one(
                         &format!(
-                            "SELECT count(*) FROM public.{table} t JOIN public.{table} c ON c.school_id = $2 AND {c} = app.demo_map($3, {t}) \
-                              WHERE t.school_id = $1 AND c.{column} IS DISTINCT FROM t.{column} + {days}",
-                            c = key("c"),
-                            t = key("t")
+                            "SELECT count(*) FROM public.{table} t JOIN public.{table} c ON c.school_id = $2 AND {key_match} \
+                              WHERE t.school_id = $1 AND c.{column} IS DISTINCT FROM t.{column} + {days}"
                         ),
                         &[&TEMPLATE, &copy, &salt],
                     )
@@ -276,10 +281,8 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
                     .owner
                     .query_one(
                         &format!(
-                            "SELECT count(*) FROM public.{table} t JOIN public.{table} c ON c.school_id = $2 AND {c} = app.demo_map($3, {t}) \
-                              WHERE t.school_id = $1 AND c.{column} IS DISTINCT FROM t.{column} + interval '{days} days'",
-                            c = key("c"),
-                            t = key("t")
+                            "SELECT count(*) FROM public.{table} t JOIN public.{table} c ON c.school_id = $2 AND {key_match} \
+                              WHERE t.school_id = $1 AND c.{column} IS DISTINCT FROM t.{column} + interval '{days} days'"
                         ),
                         &[&TEMPLATE, &copy, &salt],
                     )
@@ -294,10 +297,8 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
                     .owner
                     .query_one(
                         &format!(
-                            "SELECT count(*) FROM public.{table} t JOIN public.{table} c ON c.school_id = $2 AND {c} = app.demo_map($3, {t}) \
-                              WHERE t.school_id = $1 AND c.{column} IS DISTINCT FROM t.{column}",
-                            c = key("c"),
-                            t = key("t")
+                            "SELECT count(*) FROM public.{table} t JOIN public.{table} c ON c.school_id = $2 AND {key_match} \
+                              WHERE t.school_id = $1 AND c.{column} IS DISTINCT FROM t.{column}"
                         ),
                         &[&TEMPLATE, &copy, &salt],
                     )

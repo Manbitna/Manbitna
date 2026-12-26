@@ -198,10 +198,14 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   subrequests. Target for common requests: at most 5 ms of CPU and 5 database round trips.
 - Work that cannot fit (push and email fan-out, imports, exports) MUST run through queues in
   small, idempotent chunks, or in the browser.
-- Web pages MUST ship at most 30 KB of compressed JavaScript (htmx included) and become usable
-  within 2 seconds on a low-end Android phone over a slow mobile connection. One exception (decided
-  by the founder, 2026-12-26, feature 032 FR-045): signed-in production pages also load Sentry's
-  replay recorder after the page has loaded; it is not counted in the 30 KB.
+- Web pages MUST ship at most 30 KB of compressed JavaScript, including htmx, and become usable
+  within 2 seconds on a low-end Android phone over a slow mobile connection.
+- Signed-in production pages may load Sentry's replay recorder after the page has loaded.
+  The recorder is outside the 30 KB budget (owner decision, 2026-12-26, feature 032 FR-045).
+- The dedicated 052 voice call page may ship up to 220 KB total, including the media SDK and all
+  deferred scripts (owner decision, 2026-12-26). Load the SDK only after the user explicitly starts
+  or joins a call. Skip the replay recorder on the call page. Do not preload the media SDK on Home,
+  group pages or invitations.
 - The Android and iPhone apps MUST each open to a usable home screen within 2 seconds on a
   low-end phone (for iPhone, the oldest supported model), and each download MUST stay under 15 MB.
 

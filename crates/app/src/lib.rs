@@ -72,6 +72,7 @@ pub mod page;
 pub mod places;
 pub mod people;
 mod profile_photos;
+pub mod realtimekit;
 pub mod render;
 pub mod schedule;
 pub mod school;
@@ -86,6 +87,8 @@ pub mod timetable;
 pub mod tuition;
 pub mod ui;
 pub mod ui_forms;
+#[cfg(feature = "demo")]
+pub(crate) mod voice_alerts;
 pub mod web;
 // 039 exceptional session
 pub mod extra_sessions;
@@ -108,6 +111,8 @@ pub type Enrolments<'r, 'c> = db::groups::Enrolments<'r, 'c>;
 /// Runtime configuration of the router.
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
+    /// Real voice access requires provider configuration and explicit environment enablement.
+    pub voice_live: bool,
     /// Serve the `/design` developer reference. True on the devserver and on staging only;
     /// production never serves it (research R9).
     pub design_reference: bool,
@@ -139,6 +144,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             design_reference: false,
+            voice_live: false,
             nonce: http::request_nonce,
             now_ms: system_now_ms,
         }

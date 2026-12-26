@@ -51,6 +51,7 @@ mod insurance;
 pub mod inventory;
 pub mod progress;
 pub mod suggestions;
+mod voice_lessons;
 // 039 exceptional session
 pub mod extra_sessions;
 // 038 guardian presence request
@@ -589,6 +590,7 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     activities::write(tx, r).await?;
     // Feature 049
     insurance::write(tx, r).await?;
+    voice_lessons::write(tx).await?;
     tx.execute(
         "INSERT INTO notification_center_entries
           (school_id, recipient_membership_id, event_kind, occurrence_id, target_id, occurred_at)

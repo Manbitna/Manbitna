@@ -28,39 +28,72 @@ impl HttpClient for FetchClient {
         headers: &'a [(&'a str, String)],
         body: String,
     ) -> BoxFuture<'a, Result<HttpReply, String>> {
-        Box::pin(SendFuture::new(async move {
-            app::obs::subrequest();
-            let request_headers = Headers::new();
-            for (name, value) in headers {
-                request_headers
-                    .set(name, value)
-                    .map_err(|e| e.to_string())?;
-            }
-            let mut init = RequestInit::new();
-            init.with_method(Method::Post)
-                .with_headers(request_headers)
-                .with_body(Some(JsValue::from_str(&body)));
-            let request = Request::new_with_init(url, &init).map_err(|e| e.to_string())?;
-            let mut response = Fetch::Request(request)
-                .send()
-                .await
-                .map_err(|e| e.to_string())?;
-            let retry_after_secs = response
-                .headers()
-                .get("retry-after")
-                .ok()
-                .flatten()
-                .and_then(|v| v.trim().parse::<u32>().ok());
-            let status = response.status_code();
-            // The body only matters for the log line of a refusal; an unreadable one is empty.
-            let body = response.text().await.unwrap_or_default();
-            Ok(HttpReply {
-                status,
-                body,
-                retry_after_secs,
-            })
-        }))
+        fetch_json(Method::Post, url, headers, Some(body), true)
     }
+}
+
+#[cfg(not(feature = "demo"))]
+impl app::realtimekit::Transport for FetchClient {
+    fn request<'a>(
+        &'a self,
+        method: app::realtimekit::Method,
+        url: &'a str,
+        authorization: &'a str,
+        body: Option<String>,
+    ) -> BoxFuture<'a, Result<HttpReply, app::realtimekit::Error>> {
+        use app::realtimekit::Method as Verb;
+
+        Box::pin(async move {
+            let method = match method {
+                Verb::Get => Method::Get,
+                Verb::Post => Method::Post,
+                Verb::Patch => Method::Patch,
+                Verb::Delete => Method::Delete,
+            };
+            let headers = [
+                ("Authorization", authorization.to_string()),
+                ("Content-Type", "application/json".to_string()),
+            ];
+            fetch_json(method, url, &headers, body, false)
+                .await
+                .map_err(|_| app::realtimekit::Error::Transport)
+        })
+    }
+}
+
+fn fetch_json<'a>(
+    method: Method,
+    url: &'a str,
+    headers: &'a [(&'a str, String)],
+    body: Option<String>,
+    follow_redirects: bool,
+) -> BoxFuture<'a, Result<HttpReply, String>> {
+    Box::pin(SendFuture::new(async move {
+        app::obs::subrequest();
+        let request_headers = Headers::new();
+        for (name, value) in headers {
+            request_headers.set(name, value).map_err(|e| e.to_string())?;
+        }
+        let mut init = RequestInit::new();
+        init.with_method(method).with_headers(request_headers);
+        if !follow_redirects {
+            init.with_redirect(worker::RequestRedirect::Error);
+        }
+        if let Some(body) = &body {
+            init.with_body(Some(JsValue::from_str(body)));
+        }
+        let request = Request::new_with_init(url, &init).map_err(|e| e.to_string())?;
+        let mut response = Fetch::Request(request).send().await.map_err(|e| e.to_string())?;
+        let retry_after_secs = response
+            .headers()
+            .get("retry-after")
+            .ok()
+            .flatten()
+            .and_then(|v| v.trim().parse::<u32>().ok());
+        let status = response.status_code();
+        let body = response.text().await.unwrap_or_default();
+        Ok(HttpReply { status, body, retry_after_secs })
+    }))
 }
 
 // ---------------------------------------------------------------------------------------------

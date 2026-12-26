@@ -245,8 +245,8 @@
   }
   scan(document.documentElement);
 
-  // FR-045: the recorder loads after the page, and only for someone signed in.
-  if (user) {
+  // FR-045: load the recorder after the page for signed-in users outside voice calls.
+  if (user && !("skipReplay" in dataset)) {
     window.mbTelemetry = {
       endpoint, release, nonce, user: { id: user, email },
       path: (url) => failure(url).target,
