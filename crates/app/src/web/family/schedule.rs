@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -36,7 +36,7 @@ pub fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/child/{student_id}/schedule", get(guardian_week))
 }
 
-async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>, role: Role, student: Option<Uuid>) -> Result<Response, Problem> {
+async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>, role: Role, student: Option<Uuid>, config: &Config) -> Result<Response, Problem> {
     crate::web::teacher::schedule::dated(&mut query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -73,12 +73,14 @@ async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>,
         views.push(holiday_marker(*date, kind, label));
     }
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Family { reach, student: student_id }, w.from, w.to, None).await.map_err(internal)?;
-    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |_| {
-        match student {
+    let live = crate::web::voice_lessons::cards(&req, &auth, Some(student_id), config).await?;
+    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| schedule::CellLinks {
+        primary: match student {
             Some(id) => school_path(&actor.school.slug, format_args!("/guardian/child/{id}/attendance")),
             None => school_path(&actor.school.slug, "/student/attendance"),
-        }
-        .into()
+        },
+        audio: live.iter().find(|call| call.session == v.id).map(|call| (call.href.clone(), tr.t("voice-live-now"))),
+        ..schedule::CellLinks::default()
     });
     // 019 US4: a guardian of two or more children switches child here, on the same week and day.
     let children = if student.is_some() { crate::family::children(&req, today).await.map_err(internal)? } else { Vec::new() };
@@ -155,8 +157,8 @@ fn holiday_marker(date: chrono::NaiveDate, kind: &str, label: &str) -> db::timet
 }
 
 /// The student's own week (called by the teacher module's `{role}` route).
-pub async fn student_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Result<Response, Problem> {
-    read_and_render(auth, db, query, Role::Student, None).await
+pub async fn student_week(auth: Auth, db: Db, query: HashMap<String, String>, config: &Config) -> Result<Response, Problem> {
+    read_and_render(auth, db, query, Role::Student, None, config).await
 }
 
 /// `GET /s/{slug}/guardian/schedule` (019 US4, contracts "Web routes"): the first child linked today, on the
@@ -209,10 +211,10 @@ pub async fn guardian_first(auth: Auth, db: Db, query: HashMap<String, String>) 
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
-async fn guardian_week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn guardian_week(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     if params.get("role").and_then(|r| Role::parse(r)) != Some(Role::Guardian) {
         return Err(auth.problem(ProblemCode::NotFound));
     }
     let id = params.get("student_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    read_and_render(auth, db, query, Role::Guardian, Some(id)).await
+    read_and_render(auth, db, query, Role::Guardian, Some(id), &config).await
 }

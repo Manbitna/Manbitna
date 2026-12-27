@@ -12,7 +12,64 @@
     playbackBlocked: false,
     takeover: null,
     microphone: false,
+    // The admission to restore after an interruption; null once the user or the room ended it.
+    wanted: null,
+    attempt: 0,
   };
+  let retryTimer;
+  // 052 FR-021: away means this room is hidden while audio continues. The server holds the deadline;
+  // these timers only warn and leave on the same schedule (30 and 32 minutes).
+  const AWAY_WARNING = 30 * 60000;
+  const AWAY_EXPIRY = 32 * 60000;
+  const title = document.title;
+  let sequence = Date.now();
+  let hiddenSince = 0;
+  let warningTimer;
+  let expiryTimer;
+
+  function send(path, fields) {
+    fetch(path, {
+      method: "POST", mode: "same-origin", keepalive: true,
+      body: new URLSearchParams({ child: room.dataset.child, generation: String(live.admission.generation), ...fields }),
+    }).catch(() => {});
+  }
+
+  function report() {
+    if (live.admission) send(room.dataset.livePresence, { view: document.hidden ? "away" : "visible", sequence: String(++sequence) });
+  }
+
+  function leaveSeat() {
+    const action = room.querySelector("form[data-live-controls]")?.action || location.href;
+    if (live.admission) send(action, { command: "leave" });
+    giveUp();
+  }
+
+  function expire() {
+    if (!live.admission) return;
+    leaveSeat();
+    stop("awayExpired");
+  }
+
+  function watchAway() {
+    clearTimeout(warningTimer);
+    clearTimeout(expiryTimer);
+    if (!document.hidden || !live.admission) {
+      // Timers may not have run while the device slept.
+      if (hiddenSince && Date.now() - hiddenSince >= AWAY_EXPIRY) expire();
+      hiddenSince = 0;
+      document.title = title;
+      return;
+    }
+    hiddenSince ||= Date.now();
+    warningTimer = setTimeout(() => {
+      document.title = labels.awayWarning;
+      live.message = "awayWarning";
+      display();
+    }, Math.max(0, hiddenSince + AWAY_WARNING - Date.now()));
+    expiryTimer = setTimeout(expire, Math.max(0, hiddenSince + AWAY_EXPIRY - Date.now()));
+  }
+
+  setInterval(() => { if (!document.hidden) report(); }, 30000);
   const labels = room.querySelector("[data-live-labels]").dataset;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let core;
@@ -54,7 +111,7 @@
       hostMic.textContent = live.microphone ? hostMic.dataset.mute : hostMic.dataset.unmute;
     }
     panel.querySelectorAll("button").forEach(button => { button.disabled = live.busy; });
-    room.querySelectorAll("[data-live-controls]").forEach(control => { control.hidden = !connected; });
+    room.querySelectorAll("[data-live-controls]").forEach(control => { control.hidden = !connected && !live.wanted; });
   }
 
   function stop(message = "", keepContext = false) {
@@ -75,6 +132,30 @@
       client.leave().catch(() => {});
     }
     display();
+  }
+
+  // 052 FR-014: retry with bounded backoff while online; recovery asks for the generation this device
+  // held, so a newer device answers with a takeover prompt instead of being replaced.
+  function retry() {
+    clearTimeout(retryTimer);
+    if (!live.wanted || !navigator.onLine || live.takeover !== null || room.dataset.ended === "true") return;
+    const delay = 1000 * 2 ** Math.min(live.attempt, 4);
+    retryTimer = setTimeout(() => {
+      if (live.busy) return retry();
+      live.attempt++;
+      run(() => connect("reconnect", live.wanted));
+    }, delay);
+  }
+
+  function giveUp() {
+    clearTimeout(retryTimer);
+    live.wanted = null;
+    live.attempt = 0;
+  }
+
+  function interrupt() {
+    stop("interrupted");
+    retry();
   }
 
   function meter() {
@@ -140,10 +221,15 @@
       && item.form?.elements.pupil?.value === focused.form?.elements.pupil?.value);
     room.replaceWith(next);
     room = next;
-    if (live.admission && (room.dataset.ended === "true" || room.dataset.joined !== "true"
-      || Number(room.dataset.generation) !== live.admission.generation
-      || (room.dataset.host !== "true" && live.admission.maySpeak && room.dataset.pupilSpeaking !== "true"))) {
-      stop(room.dataset.ended === "true" ? "" : "interrupted");
+    const over = room.dataset.ended === "true";
+    if (over) giveUp();
+    if (live.admission && (over || room.dataset.joined !== "true"
+      || Number(room.dataset.generation) !== live.admission.generation)) {
+      giveUp();
+      stop(over ? "" : "interrupted");
+    } else if (live.admission && room.dataset.host !== "true" && live.admission.maySpeak
+      && room.dataset.pupilSpeaking !== "true") {
+      interrupt();
     }
     display();
     if (focusOwned) (focus || document.getElementById("main"))?.focus({ preventScroll: true });
@@ -157,6 +243,7 @@
       return;
     }
     if ([401, 403, 404, 410].includes(response.status)) {
+      giveUp();
       stop();
       location.reload();
       return;
@@ -179,7 +266,7 @@
         });
         if (!live.busy) await updateFrom(response, epoch);
       } catch {
-        if (epoch === live.epoch && live.admission) stop("interrupted");
+        if (epoch === live.epoch && live.admission) interrupt();
       }
     }
     if (room.dataset.ended !== "true") refreshTimer = setTimeout(refresh, 8000);
@@ -202,11 +289,11 @@
     }
   }
 
-  async function connect(command) {
+  async function connect(command, held) {
     let candidate;
     const body = new URLSearchParams({
       command, child: room.dataset.child,
-      generation: command === "takeover" ? String(live.takeover) : room.dataset.generation,
+      generation: command === "takeover" ? String(live.takeover) : String(held ?? room.dataset.generation),
     });
     try {
       prepareMeter();
@@ -226,11 +313,19 @@
       if (response.status === 409) {
         const problem = await response.json();
         if (problem.code === "takeover_required" && Number.isSafeInteger(problem.generation)) {
+          giveUp();
           live.takeover = problem.generation;
           live.message = "takeover";
           return;
         }
         live.message = "conflict";
+        retry();
+        return;
+      }
+      // Access or the broadcast is gone: show the server's answer instead of retrying.
+      if ([401, 403, 404, 410].includes(response.status)) {
+        giveUp();
+        location.reload();
         return;
       }
       if (!response.ok) throw new Error("Admission refused");
@@ -245,7 +340,7 @@
       });
       live.client = candidate;
       let joined = false;
-      const interrupted = () => { if (live.client === candidate) stop("interrupted"); };
+      const interrupted = () => { if (live.client === candidate) interrupt(); };
       candidate.self.on("roomLeft", interrupted);
       candidate.self.on("autoplayError", () => {
         if (live.client === candidate) { live.playbackBlocked = true; display(); }
@@ -270,7 +365,11 @@
       live.admission = { generation, maySpeak: maySpeak === true };
       live.reconnect = false;
       live.takeover = null;
+      live.wanted = generation;
+      live.attempt = 0;
       live.message = "connected";
+      report();
+      watchAway();
       if (command === "accept" && live.admission.maySpeak) {
         try {
           await candidate.self.enableAudio();
@@ -283,6 +382,7 @@
       meter();
     } catch {
       stop("unavailable");
+      retry();
     }
   }
 
@@ -304,6 +404,7 @@
     const button = event.target.closest("button, a");
     if (!button || !room.contains(button)) return;
     if (button.matches("[data-live-join], [data-live-reconnect]")) {
+      clearTimeout(retryTimer);
       run(() => connect(room.dataset.joined === "true" ? "reconnect" : "join"));
     } else if (button.matches("[data-live-takeover]")) {
       run(() => connect("takeover"));
@@ -337,7 +438,7 @@
       run(() => connect("accept"));
     } else {
       run(async () => {
-        if (command === "leave" || command === "end") stop();
+        if (command === "leave" || command === "end") { giveUp(); stop(); }
         if (command === "mute" && live.client) {
           live.client.self.audioTrack?.stop();
           live.microphone = false;
@@ -354,8 +455,16 @@
     }
   });
 
-  window.addEventListener("pagehide", () => stop());
+  window.addEventListener("pagehide", () => { leaveSeat(); stop(); });
+  window.addEventListener("offline", () => {
+    clearTimeout(retryTimer);
+    if (live.admission) stop("interrupted");
+  });
+  window.addEventListener("online", () => { live.attempt = 0; retry(); });
   document.addEventListener("visibilitychange", () => {
+    watchAway();
+    report();
+    if (live.message === "awayWarning" && !document.hidden) { live.message = "connected"; display(); }
     if (!document.hidden) { refresh(); meter(); }
   });
   reducedMotion.addEventListener("change", () => { display(); meter(); });

@@ -47,6 +47,9 @@ pub struct CellLinks {
     pub overlap: bool,
     /// «إلغاء الحصة» on the block (038 FR-052); empty when the viewer may not cancel it.
     pub cancel: String,
+    /// 052 FR-002, FR-008: this session's audio link and its words: the running broadcast for an invited
+    /// family, or the teacher's start action. `None` when there is none.
+    pub audio: Option<(String, String)>,
 }
 
 impl From<String> for CellLinks {
@@ -166,7 +169,7 @@ pub fn week_grid_with_holidays(
                 .map(|v| {
                     let r = row(v, tr, fmt, "");
                     let mut marks = session_marks(v);
-                    let CellLinks { primary, subjects, overlap, cancel } = links(v);
+                    let CellLinks { primary, subjects, overlap, cancel, audio } = links(v);
                     if overlap {
                         marks.push(SessionMark::Overlap);
                     }
@@ -194,6 +197,8 @@ pub fn week_grid_with_holidays(
                         id: v.id.to_string(),
                         href: primary,
                         cancel_href: cancel,
+                        audio_href: audio.as_ref().map(|a| a.0.clone()).unwrap_or_default(),
+                        audio_label: audio.map(|a| a.1).unwrap_or_default(),
                         weekday,
                         title,
                         sub,

@@ -288,6 +288,8 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("since", "3")
         .str("name", "3")
         // 050 email
+        // 052 audio lessons
+        .str("order", "3")
         .str("email", "3")
         .str("category", "3")
         .str("status", "3")

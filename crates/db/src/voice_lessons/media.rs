@@ -210,7 +210,8 @@ pub async fn finish_admission(
         let floor = (admission.preset == Preset::Speaker).then_some("speaking");
         req.tx.query_typed(
             "UPDATE voice_invitees SET generation = $3, acting_membership_id = $4, session_id = $5,
-                provider_id = $6, provider_alias = $7, floor = $8, hand_at = NULL
+                provider_id = $6, provider_alias = $7, floor = $8, hand_at = NULL,
+                view_sequence = 0, away_since = NULL, seen_at = statement_timestamp()
              WHERE school_id = app.current_school_id() AND lesson_id = $1 AND pupil_id = $2",
             &[(&id, Type::UUID), (&pupil, Type::UUID), (&admission.generation, Type::INT8),
               (&req.actor.membership_id, Type::UUID), (&admission.session, Type::UUID),
@@ -220,7 +221,8 @@ pub async fn finish_admission(
         req.tx
             .query_typed(
                 "UPDATE voice_lessons SET host_generation = $2, host_session_id = $3,
-                host_provider_id = $4, host_provider_alias = $5, host_muted = true
+                host_provider_id = $4, host_provider_alias = $5, host_muted = true,
+                host_view_sequence = 0, host_away_since = NULL, host_seen_at = statement_timestamp()
              WHERE school_id = app.current_school_id() AND id = $1",
                 &[
                     (&id, Type::UUID),
@@ -234,6 +236,44 @@ pub async fn finish_admission(
     }
     release(req, id, admission.operation).await?;
     log_action(req, id, "admitted", admission.pupil).await
+}
+
+/// 052 FR-020–022: the device holding a seat says whether its room is on screen. Server receipt time
+/// starts the away interval; older reports, older devices and expired seats change nothing.
+pub async fn presence(
+    req: &Request<'_>,
+    id: Uuid,
+    child: Option<Uuid>,
+    generation: i64,
+    sequence: i64,
+    away: bool,
+) -> Outcome<()> {
+    let room = current(req, id, child).await?;
+    if !room.joined || room.generation != generation {
+        return Err(Refusal::Stale);
+    }
+    let expiry = domain::voice_lessons::AWAY_EXPIRES_AFTER.num_seconds() as f64;
+    if room.host {
+        req.tx.query_typed(
+            "UPDATE voice_lessons SET host_view_sequence = $2, host_seen_at = statement_timestamp(),
+                host_away_since = CASE WHEN $3 THEN coalesce(host_away_since, statement_timestamp()) END
+             WHERE school_id = app.current_school_id() AND id = $1 AND host_view_sequence < $2
+               AND (host_away_since IS NULL OR host_away_since > statement_timestamp() - make_interval(secs => $4))",
+            &[(&id, Type::UUID), (&sequence, Type::INT8), (&away, Type::BOOL), (&expiry, Type::FLOAT8)],
+        ).await?;
+    } else {
+        let pupil = room.card.pupil.ok_or(Refusal::NotFound)?.id;
+        req.tx.query_typed(
+            "UPDATE voice_invitees SET view_sequence = $3, seen_at = statement_timestamp(),
+                away_since = CASE WHEN $4 THEN coalesce(away_since, statement_timestamp()) END
+             WHERE school_id = app.current_school_id() AND lesson_id = $1 AND pupil_id = $2
+               AND view_sequence < $3
+               AND (away_since IS NULL OR away_since > statement_timestamp() - make_interval(secs => $5))",
+            &[(&id, Type::UUID), (&pupil, Type::UUID), (&sequence, Type::INT8), (&away, Type::BOOL),
+              (&expiry, Type::FLOAT8)],
+        ).await?;
+    }
+    Ok(())
 }
 
 pub async fn abort_admission(req: &Request<'_>, id: Uuid, admission: &Admission) -> Outcome<()> {
@@ -267,13 +307,7 @@ pub async fn activate(req: &Request<'_>, id: Uuid, generation: i64) -> Outcome<b
         .tx
         .query_typed(
             "UPDATE voice_lessons l
-         SET media_live_at = statement_timestamp(), started_at = statement_timestamp(),
-             deadline = least(statement_timestamp() + interval '30 minutes', coalesce(
-              (SELECT (s.session_date + s.end_time) AT TIME ZONE sc.timezone
-               FROM cover_assignments ca
-               JOIN sessions s ON (s.school_id, s.id) = (ca.school_id, ca.session_id)
-               JOIN schools sc ON sc.id = s.school_id
-               WHERE (ca.school_id, ca.id) = (l.school_id, l.cover_assignment_id)), 'infinity'))
+         SET media_live_at = statement_timestamp(), started_at = statement_timestamp()
          WHERE l.school_id = app.current_school_id() AND l.id = $1 AND l.media_live_at IS NULL
          RETURNING id",
             &[(&id, Type::UUID)],
@@ -295,7 +329,7 @@ fn moderation_allowed(room: &Room, action: Action, generation: Option<i64>) -> O
             if room
                 .pupils
                 .iter()
-                .any(|s| s.pupil.id == pupil && s.joined && s.hand) =>
+                .any(|s| s.pupil.id == pupil && s.joined) =>
         {
             Ok(())
         }
@@ -307,6 +341,7 @@ fn moderation_allowed(room: &Room, action: Action, generation: Option<i64>) -> O
         (true, Action::ToggleHostMute | Action::End | Action::Leave) => Ok(()),
         (false, Action::Raise) if !room.offered && !room.speaking => Ok(()),
         (false, Action::Mute) if room.speaking => Ok(()),
+        (false, Action::Decline) if room.offered => Ok(()),
         (false, Action::Lower | Action::Leave) => Ok(()),
         _ => Err(Refusal::Conflict),
     }
@@ -400,6 +435,10 @@ pub async fn apply_moderation(
             ).await?;
             update_pupil(req, id, pupil, "floor = 'offered', hand_at = NULL").await?;
         }
+        Action::Decline => {
+            let pupil = room.card.pupil.ok_or(Refusal::NotFound)?.id;
+            update_pupil(req, id, pupil, "floor = NULL").await?;
+        }
         Action::EndTurn(pupil) => update_pupil(req, id, pupil, "floor = NULL").await?,
         Action::Remove(pupil) => {
             update_pupil(req, id, pupil, "removed_at = clock_timestamp()").await?
@@ -482,13 +521,40 @@ async fn clear_real_seats(tx: &impl GenericClient, id: Uuid) -> Outcome<()> {
     Ok(())
 }
 
-/// Closed, expired, disabled or unauthorised meetings still requiring provider cleanup.
+macro_rules! nobody_connected {
+    () => {
+        "l.host_provider_id IS NULL AND NOT EXISTS (SELECT 1 FROM voice_invitees e
+           WHERE (e.school_id, e.lesson_id) = (l.school_id, l.id) AND e.provider_id IS NOT NULL)"
+    };
+}
+
+/// Starts or clears the empty interval of each live room (052 FR-022).
+pub async fn mark_empty(job: &Job<'_>) -> Outcome<()> {
+    job.tx
+        .query_typed(
+            concat!(
+                "UPDATE voice_lessons l SET empty_since = CASE WHEN ",
+                nobody_connected!(),
+                " THEN coalesce(l.empty_since, statement_timestamp()) END
+                 WHERE l.school_id = app.current_school_id() AND l.realtime
+                   AND l.media_live_at IS NOT NULL AND l.closed_at IS NULL"
+            ),
+            &[],
+        )
+        .await?;
+    Ok(())
+}
+
+/// Closed, expired, disabled, abandoned or unauthorised meetings still requiring provider cleanup.
 pub async fn due_rooms(job: &Job<'_>, limit: i64) -> Outcome<Vec<(Uuid, Uuid)>> {
+    let grace = domain::voice_lessons::EMPTY_ROOM_GRACE.num_seconds();
+    let empty = nobody_connected!();
     let sql = format!(
         "SELECT l.id, l.provider_meeting_id {ROOM_BASE}
          WHERE l.school_id = app.current_school_id() AND l.realtime
            AND l.provider_meeting_id IS NOT NULL AND NOT l.media_inactive
-           AND (({CLOSED}) OR NOT ({HOST_CURRENT}))
+           AND (({CLOSED}) OR NOT ({HOST_CURRENT})
+             OR (l.empty_since <= statement_timestamp() - interval '{grace} seconds' AND {empty}))
          ORDER BY l.deadline, l.id LIMIT $1"
     );
     job.tx
@@ -505,7 +571,9 @@ pub async fn mark_inactive(job: &Job<'_>, id: Uuid, meeting: Uuid) -> Outcome<()
             host_provider_id = NULL, host_provider_alias = NULL, host_session_id = NULL,
             closed_at = coalesce(l.closed_at, statement_timestamp()), close_reason = coalesce(
               l.close_reason, CASE WHEN NOT details.enabled THEN 'opted_out'
-                WHEN details.host_current THEN 'deadline' ELSE 'authority_lost' END)
+                WHEN NOT details.host_current THEN 'authority_lost'
+                WHEN l.empty_since IS NOT NULL AND statement_timestamp() < l.deadline THEN 'empty'
+                ELSE 'deadline' END)
          FROM (SELECT l.id, policy.enabled, ({HOST_CURRENT}) AS host_current {ROOM_BASE}
                WHERE l.school_id = app.current_school_id() AND l.id = $1
                  AND l.provider_meeting_id = $2) details
@@ -539,9 +607,12 @@ pub struct ExpiredParticipant {
 
 /// Current provider connections whose authorising guardian or pupil path has ended.
 pub async fn expired_participants(job: &Job<'_>, limit: i64) -> Outcome<Vec<ExpiredParticipant>> {
+    let away = domain::voice_lessons::AWAY_EXPIRES_AFTER.num_seconds();
+    let dead = domain::voice_lessons::DEAD_CLIENT_AFTER.num_seconds();
     let sql = format!(
         "WITH active AS (
-           SELECT l.id, l.school_id, l.provider_meeting_id {ROOM_BASE}
+           SELECT l.id, l.school_id, l.provider_meeting_id, l.host_provider_id, l.host_away_since,
+             l.host_seen_at {ROOM_BASE}
            WHERE l.school_id = app.current_school_id() AND l.provider_meeting_id IS NOT NULL
              AND l.realtime AND NOT l.media_inactive AND NOT ({CLOSED}) AND ({HOST_CURRENT})
          ), current_seats AS (
@@ -553,7 +624,15 @@ pub async fn expired_participants(job: &Job<'_>, limit: i64) -> Outcome<Vec<Expi
          SELECT a.id, a.provider_meeting_id, v.provider_id FROM active a
          JOIN voice_invitees v ON (v.school_id, v.lesson_id) = (a.school_id, a.id)
          LEFT JOIN current_seats c ON (c.lesson_id, c.pupil_id, c.provider_id) = (v.lesson_id, v.pupil_id, v.provider_id)
-         WHERE v.provider_id IS NOT NULL AND c.pupil_id IS NULL ORDER BY a.id, v.pupil_id LIMIT $1"
+         WHERE v.provider_id IS NOT NULL AND (c.pupil_id IS NULL
+           OR v.away_since <= statement_timestamp() - interval '{away} seconds'
+           OR (v.away_since IS NULL AND v.seen_at <= statement_timestamp() - interval '{dead} seconds'))
+         UNION ALL
+         SELECT a.id, a.provider_meeting_id, a.host_provider_id FROM active a
+         WHERE a.host_provider_id IS NOT NULL
+           AND (a.host_away_since <= statement_timestamp() - interval '{away} seconds'
+             OR (a.host_away_since IS NULL AND a.host_seen_at <= statement_timestamp() - interval '{dead} seconds'))
+         ORDER BY 1, 3 LIMIT $1"
     );
     job.tx
         .query_typed(&sql, &[(&limit, Type::INT8)])
@@ -572,8 +651,17 @@ pub async fn expired_participants(job: &Job<'_>, limit: i64) -> Outcome<Vec<Expi
 pub async fn mark_participant_revoked(job: &Job<'_>, expired: ExpiredParticipant) -> Outcome<()> {
     job.tx
         .query_typed(
+            "UPDATE voice_lessons SET host_provider_id = NULL, host_provider_alias = NULL,
+                host_session_id = NULL, host_away_since = NULL, host_seen_at = NULL
+             WHERE school_id = app.current_school_id() AND id = $1 AND host_provider_id = $2",
+            &[(&expired.lesson, Type::UUID), (&expired.participant, Type::UUID)],
+        )
+        .await?;
+    job.tx
+        .query_typed(
             "UPDATE voice_invitees SET session_id = NULL, acting_membership_id = NULL,
-            hand_at = NULL, floor = NULL, provider_id = NULL, provider_alias = NULL
+            hand_at = NULL, floor = NULL, provider_id = NULL, provider_alias = NULL,
+            away_since = NULL, seen_at = NULL
          WHERE school_id = app.current_school_id() AND lesson_id = $1 AND provider_id = $2",
             &[
                 (&expired.lesson, Type::UUID),

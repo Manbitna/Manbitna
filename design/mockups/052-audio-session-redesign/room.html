@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en" data-style="waha" data-palette="sidr" data-theme="light">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>052 · Session audio</title><link rel="stylesheet" href="../../../static/css/tokens.css">
+<style>
+@font-face{font-family:"Noto Kufi Arabic";src:url("../../../static/fonts/noto-kufi-arabic.woff2");font-weight:400 700}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-400.woff2");font-weight:400}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-600.woff2");font-weight:600}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mb-surface);color:var(--mb-fg);font:15px system-ui}
+nav,main{max-width:1760px;margin:auto;padding:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav strong{margin-inline-end:auto}main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);align-items:start;gap:20px}
+figure{margin:0;min-width:0}figcaption{margin-bottom:10px;font-weight:600;color:var(--mb-fg2)}
+section,dialog{font:16px/1.6 'IBM Plex Sans Arabic',sans-serif;background:var(--mb-bg);border:1px solid var(--mb-line-strong);border-radius:20px;color:inherit;overflow:hidden}
+section{display:flex;flex-direction:column;height:min(810px,calc(100dvh - 144px));min-height:520px;container-type:inline-size}
+header{background:var(--mb-main);color:var(--mb-on-main);position:relative;padding:18px 20px}
+header:before{content:"";position:absolute;inset:0 62% 0 0;background:url(../../../static/img/lattice.svg);opacity:.14}
+h1,h2{font:600 19px/1.7 "Noto Kufi Arabic";margin:0}
+header div,footer,aside,.actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+article{overflow:auto;flex:1;padding:16px}
+aside{margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tile{border:1px solid var(--mb-line-strong);background:var(--mb-surface);border-radius:18px;padding:14px 10px 10px;text-align:center;position:relative;display:flex;flex-direction:column;align-items:center;overflow-wrap:anywhere}
+.active{border-color:var(--mb-main);box-shadow:inset 0 0 0 1px var(--mb-main)}
+.avatar{background:var(--mb-main-tint);color:var(--mb-main-text);font:600 22px/54px "Noto Kufi Arabic";width:54px;border-radius:50%;margin:2px auto 8px}
+.active .avatar{background:var(--mb-main);color:var(--mb-on-main)}
+small{font-size:14px;display:flex;align-items:center;gap:5px;color:var(--mb-fg2);margin:4px 0 12px}
+svg{width:20px;height:20px;flex:none}
+button{color:inherit;background:var(--mb-surface);border:1px solid var(--mb-line-strong);border-radius:10px;display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:48px;min-width:44px;font:inherit;font-weight:600;cursor:pointer;padding:6px 12px}
+button:hover{filter:brightness(.94)}
+[aria-pressed=true],.grant{background:var(--mb-main-tint);color:var(--mb-main-text);border-color:transparent}
+.tile button:last-child{width:100%;margin-top:auto;padding-inline:4px}
+.more{position:absolute;inset-inline-end:0;top:0;border:none;background:transparent;font-size:20px}
+.hand{color:var(--mb-late);font-weight:600}
+.primary{background:var(--mb-main);color:var(--mb-on-main);border-color:transparent}
+.danger{color:var(--mb-absent)}
+footer{padding:12px 16px;background:var(--mb-surface);border-top:1px solid var(--mb-line)}footer button{flex:auto}
+dialog{max-width:min(420px,100%);padding:24px}dialog::backdrop{background:#12141766}
+@container(max-width:570px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}article,footer{padding:12px}footer button{padding-inline:6px}.tile{padding:8px 6px}.avatar{font-size:19px;width:44px;line-height:44px;margin:0 auto 4px}small{margin:2px 0 6px}}
+@container(max-width:315px){.grid{grid-template-columns:1fr}}
+@media(max-width:1280px){main{grid-template-columns:1fr 1fr;max-width:900px}figure:first-child{grid-column:1/-1}figure:first-child section{height:auto;max-height:85dvh}}
+@media(max-width:680px){main{grid-template-columns:1fr;padding:8px}dialog{margin:auto auto 0;border-radius:24px 24px 0 0;width:100%}nav{gap:4px}nav strong{width:100%}nav button{font-size:14px}}
+nav select{font:inherit;padding:8px;min-height:44px;background:var(--mb-surface);border:1px solid var(--mb-line-strong);border-radius:10px;color:inherit;max-width:100%}
+.notice{color:var(--mb-main-text);background:var(--mb-main-tint);border-radius:10px;padding:12px;margin:0 0 12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.interruption{display:grid;place-items:center}
+.connection{width:min(100%,410px);text-align:center;background:var(--mb-surface);border:1px solid var(--mb-line-strong);border-radius:18px;padding:24px 16px}
+.connection .avatar{display:grid;place-items:center;aspect-ratio:1}
+.connection p{color:var(--mb-fg2);margin:8px 0 16px}
+.connection .actions{justify-content:center}
+.connected{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.connected svg{width:18px;height:18px}
+.confirmPresence{padding:16px 20px;background:var(--mb-surface);border-block-start:1px solid var(--mb-line-strong)}
+.confirmPresence h2{font-size:17px}
+.confirmPresence p{font-size:15px;margin:6px 0 14px;color:var(--mb-fg2)}
+.confirmPresence button{flex:auto}
+.confirmPresence .clock{font:600 19px/1.5 ui-monospace,monospace;color:var(--mb-main-text);background:var(--mb-main-tint);border-radius:10px;padding:4px 10px}
+.confirmPresence aside{margin:0}
+@container(max-width:570px){.confirmPresence{padding:12px 16px}.confirmPresence h2{font-size:16px}}
+.daySlot{background:var(--mb-surface);border:1px solid var(--mb-line-strong);border-radius:18px;padding:18px;margin-block:12px 20px}
+.daySlot .confirmPresence{padding:18px 0 0}.daySlot .connected{color:var(--mb-main-text)}
+@container(max-width:570px){.daySlot{padding:14px}.daySlot .confirmPresence{padding:14px 0 0}}
+</style>
+<nav><strong>052 · Session audio preview</strong><a href="index.html" style="color:var(--mb-main-text)">Timetable</a><button onclick="view(true)">Teacher</button><button onclick="view(false)">Pupil · لينا</button><label for="simulation">Connection</label><select id="simulation" aria-label="Connection simulation" onchange="simulate(this.value)">
+<option value="ok">Connected</option><option value="away">Outside room</option><option value="check">Away · 30 min</option><option value="expired">Away · timeout</option><option value="handoff">Other device</option><option value="drop">Brief interruption</option><option value="slow">Repeated timeouts</option><option value="offline">Offline</option><option value="denied">Access lost</option><option value="closed">Broadcast ended</option><option value="newer">New broadcast</option></select>
+<button onclick="location.reload()">Reset</button></nav>
+<p class="sr" role="status" lang="ar" dir="rtl" aria-atomic="true"></p><main></main><dialog dir="rtl" lang="ar" aria-labelledby="question"></dialog>
+<script src="session.js"></script><script>
+const names=['لينا منصور','عمر سالم','ريم عبد الله بن سليمان','يوسف علي','سارة ناصر']
+const dialog=document.querySelector('dialog')
+let teacher=true, muted=false, turn=1, micOpen=true, hands=[0,3], present=[0,1,2,3,4]
+const entry=new URLSearchParams(location.search)
+if(entry.has('view')){
+ teacher=entry.get('view')==='teacher';muted=teacher
+ turn=-1; micOpen=false; hands=[]
+ if(teacher&&entry.has('seats'))present=present.filter(i=>entry.get('seats').split(',').includes(String(i)))
+}
+const paths={
+mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6',
+off:'M3 3l18 18M9 5a3 3 0 0 1 6 0v6M9 9v3a3 3 0 0 0 5 2M5 11a7 7 0 0 0 12 5M19 11v2M12 18v4M9 22h6',
+sound:'M3 11v2M7 7v10M12 3v18M17 8v8M21 10v4',
+hand:'M6 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v10a7 7 0 0 1-13 3l-3-6q0-3 4 1Z'}
+function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'}
+function btn(label,action,style='',a11y=''){return `<button class="${style}" onclick="${action}" ${a11y?'aria-label="'+a11y+'"':''}>${label}</button>`}
+function floor(i){turn=i;micOpen=false;hands=hands.filter(x=>x!==i);render()}
+let network='ok',retryTimer,attempts=0,recovered=false
+let presenceTimer,expiresAt=0,lastWarning=false,warning=false,hiddenFromRoom=false
+function stopClock(){
+ clearInterval(presenceTimer);expiresAt=0;lastWarning=false;warning=false;hiddenFromRoom=false
+}
+function tick(){
+ if(!expiresAt)return
+ const seconds=Math.ceil((expiresAt-Date.now())/1000)
+ if(seconds<=0){exitAudio(false,true);return}
+ if(seconds<=120&&!warning){
+  warning=true
+  if(network==='ok')mode.value='check'
+  render()
+ }
+ const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+ document.querySelectorAll('.clock').forEach(el=>el.textContent=time)
+ if(seconds<=30&&!lastWarning){
+  lastWarning=true
+  document.querySelector('.sr').textContent='تبقّت ثلاثون ثانية للعودة إلى الحصّة.'
+ }
+}
+function beginAway(remaining=1920){
+ stopClock()
+ expiresAt=Date.now()+remaining*1000
+ warning=remaining<=120
+ render()
+ presenceTimer=setInterval(tick,1000)
+}
+function returnToRoom(){
+ if(!expiresAt||Date.now()>=expiresAt){tick();return}
+ stopClock();mode.value='ok';render()
+ document.querySelector('.sr').textContent='عدتِ إلى الحصّة.'
+}
+function awayScreen(){
+ const speaking=teacher?!muted:turn===0&&micOpen
+ const mute=speaking?btn('كتم صوتي',teacher?'muted=true;render()':'floor(-1)'):''
+ const title=warning?'سينقطع اتصالك قريبًا':'ما زلتِ متصلة بالصوت'
+ const note=warning?(teacher?'عودي إلى الحصّة قبل انتهاء المهلة. سينقطع اتصالك وحدك وسيستمر البث للتلاميذ.':'عودي إلى الحصّة قبل انتهاء المهلة لمواصلة الاستماع.'):'يمكنك العودة إلى الحصّة أو مغادرة البث.'
+ const timer=warning?'<bdi class="clock" role="timer" aria-label="الوقت المتبقي" aria-live="off"></bdi>':''
+ const status='<span class="connected">'+icon(speaking?'mic':'off')+(speaking?'الميكروفون مفتوح':'الميكروفون مغلق')+'</span>'
+ const panel='<div class="confirmPresence"><aside><h2>'+title+'</h2>'+timer+'</aside><p>'+note+'</p><div class="actions">'+btn('العودة إلى الحصّة','returnToRoom()','primary')+mute+btn('مغادرة','exitAudio()')+'</div></div>'
+ return '<header><h1>جدول اليوم</h1><div>'+session.date+'<b>'+(teacher?session.teacher:names[0])+'</b></div></header><article><div class="daySlot"><aside><b>'+session.title+'</b>'+session.time+'</aside><aside><span>'+session.room+'</span>'+status+'</aside>'+panel+'</div><h2>الحصّة التالية</h2><div class="daySlot"><aside><b>العلوم · الخامسة أ</b><bdi>11:00 – 11:45</bdi></aside><span>المخبر · نادية سالم</span></div></article>'
+}
+const mode=document.querySelector('select')
+const terminal=['denied','closed','newer','handoff']
+function view(t){
+ stopClock();clearTimeout(retryTimer);network='ok';mode.disabled=false;mode.value='ok';recovered=false;teacher=t;render()
+}
+function simulate(next){
+ clearTimeout(retryTimer);dialog.close()
+ if(terminal.includes(network))return
+ if(next==='check'||next==='away'){network='ok';recovered=false;beginAway(next==='check'?120:1920);return}
+ if(next==='expired'){exitAudio(false,true);return}
+ if(next==='closed'){exitAudio(true);return}
+ attempts=0;recovered=false
+ if(next==='ok'){if(expiresAt&&network==='ok'){returnToRoom();return}network='drop';retry();return}
+ network=next;muted=true;micOpen=false;turn=-1;hands=[]
+ if(terminal.includes(next)){stopClock();mode.disabled=true}
+ scheduleRetry()
+}
+function scheduleRetry(){
+ render()
+ if(network==='drop'||network==='slow'){
+  retryTimer=setTimeout(retry,Math.min(2**attempts,16)*1000)
+ }
+}
+function retry(){
+ clearTimeout(retryTimer)
+ if(network==='drop'||network==='slow'){
+  attempts++
+  if(network==='drop'||attempts>3){
+   network='ok';mode.value=expiresAt?(warning?'check':'away'):'ok';recovered=true
+   muted=true;micOpen=false;turn=-1;hands=[]
+  }
+  scheduleRetry()
+ }
+}
+function connectionText(){
+ return {
+  ok:recovered?'عاد الاتصال. الميكروفون مغلق.':'',
+  drop:'انقطع الاتصال. نحاول الاتصال مجددًا…',
+  slow:'تعذّر الاتصال. سنحاول مجددًا تلقائيًا.',
+  offline:'لا يوجد اتصال بالإنترنت. سنعيد الاتصال تلقائيًا عند عودة الشبكة.',
+  handoff:'انتقل الاتصال إلى جهاز آخر.',
+  denied:'لم يعد بإمكانك الانضمام.',
+  closed:'انتهى البث الصوتي.',
+  newer:'انتهى البث السابق. افتحي الحصّة للانضمام إلى البث الحالي.'
+ }[network]
+}
+function connectionPanel(role){
+ const denied=network==='denied',endedHere=terminal.includes(network)
+ const back='index.html#'+role+'/'+(network==='closed'?'closed':denied&&!teacher?'none':'week')
+ const leaveButton=btn(endedHere?'العودة إلى الجدول':'مغادرة',endedHere?`location.replace('${back}')`:'exitAudio()')
+ const action=endedHere||network==='offline'?'':btn('إعادة المحاولة','retry()','primary')
+ const title=endedHere?connectionText():network==='offline'?'لا يوجد اتصال بالإنترنت':'انقطع الاتصال'
+ const hint=endedHere?'':network==='offline'?'سنحاول مجددًا عند عودة الشبكة. سيبقى الميكروفون مغلقًا.':'نحاول الاتصال مجددًا. سيبقى الميكروفون مغلقًا عند عودتك.'
+ const info=denied?'':'<div>'+session.date+session.time+'</div>'
+ return '<header><h1>'+(denied?'الصوت':session.title)+'</h1>'+info+'</header><article class="interruption"><div class="connection"><div class="avatar">'+icon('off')+'</div><h2>'+title+'</h2><p>'+hint+'</p><div class="actions">'+action+leaveButton+'</div></div></article>'
+}
+function pupil(i){
+ const name=names[i], mine=!teacher, granted=turn===i, speaking=granted&&micOpen, hand=hands.indexOf(i)+1
+ const status=speaking?'يتحدث الآن':granted?'بانتظار فتح الميكروفون':hand?(mine?'طلبت الكلام':'رفع اليد · '+hand):'مكتوم'
+ const action=speaking?'كتم الصوت':granted?'إلغاء الإذن':'السماح بالكلام'
+ return `<div class="tile ${speaking?'active':''}">${mine?'':btn('⋯','ask('+i+')','more','خيارات '+name)}<div class="avatar">${name[0]}</div><b>${name}${mine?' (أنت)':''}</b><small class="${hand?'hand':''}">${icon(speaking?'sound':hand?'hand':'off')}${status}</small>${mine?'':btn(action,'floor('+(granted?-1:i)+')',hand?'grant':'',action+' · '+name)}</div>`
+}
+function lesson(){
+ const transmitting=teacher?!muted:turn===0&&micOpen
+ const indicator='<span class="connected">'+icon(transmitting?'mic':'off')+(transmitting?'متصلة · الميكروفون مفتوح':'متصلة · الميكروفون مغلق')+'</span>'
+ const header='<header><h1>'+session.title+'</h1><div>'+session.date+session.time+'</div><div>'+session.room+indicator+'</div></header>'
+ const role=teacher?'teacher':entry.get('role')==='guardian'?'guardian':'pupil'
+ if(network!=='ok')return connectionPanel(role)
+ if(expiresAt)return awayScreen()
+ if(!teacher&&!present.includes(0))return '<header><h1>الصوت</h1></header><article><p class="notice">لم يعد بإمكانك الانضمام.</p></article>'+btn('العودة إلى الجدول',"location.replace('index.html#pupil/none')")
+ const host=`<div class="tile"><div class="avatar">ن</div><b>نادية سالم · المعلّمة</b><small>${icon(muted?'off':'mic')}${muted?'مكتوم':'الميكروفون مفتوح'}</small></div>`
+ const controls=teacher?btn(icon(muted?'mic':'off')+(muted?'فتح الميكروفون':'كتم صوتي'),'muted=!muted;render()','primary')+btn('مغادرة','exitAudio()')+btn('إيقاف الحصّة','ask(-1)','danger'):
+ (turn===0?(micOpen?btn(icon('off')+'كتم صوتي','floor(-1)','primary'):btn(icon('mic')+'فتح الميكروفون','micOpen=true;render()','primary')+btn('رفض','floor(-1)')):btn(icon('hand')+(hands.includes(0)?'خفض يدي':'رفع يدي'),'toggleHand()','primary'))+btn('مغادرة','exitAudio()','danger')
+ const other=turn>0&&micOpen?'<div class="tile"><div class="avatar">'+icon('sound')+'</div><b>تلميذ آخر</b><small>يتحدث الآن</small></div>':''
+ return header+'<article>'+(recovered?'<p class="notice">'+connectionText()+'</p>':'')+'<aside>'+(teacher?'<b>المشاركون · '+(present.length+1)+'</b><span class="hand">طلبات الكلام · '+hands.length+'</span>':turn===0&&!micOpen?'سمحت لك المعلّمة بالكلام. سيسمعك الجميع إذا فتحت الميكروفون.':'<b>المشاركون</b>')+'</aside><div class="grid">'+host+(teacher?present.map(pupil).join(''):pupil(0)+other)+'</div></article>'+'<footer>'+controls+'</footer>'
+}
+function toggleHand(){hands=hands.includes(0)?hands.filter(i=>i!==0):[...hands,0];render()}
+function leave(i){present=present.filter(x=>x!==i);hands=hands.filter(x=>x!==i);if(turn===i)floor(-1);else render()}
+function exitAudio(stopped=false,idle=false){
+ stopClock()
+ clearTimeout(retryTimer)
+ muted=true;micOpen=false;turn=-1;hands=[]
+ const role=teacher?'teacher':entry.get('role')==='guardian'?'guardian':'pupil'
+ const back=new URLSearchParams({broadcast:entry.get('broadcast')||'example'})
+ if(teacher&&entry.has('subset'))back.set('subset',entry.get('subset'))
+ location.replace('index.html?'+back+'#'+role+'/'+(stopped?'closed':idle?'idle':'left'))
+}
+function ask(i){
+ const end=i===-1
+ dialog.innerHTML='<h2 id="question">'+(end?'إيقاف الحصّة؟':'إخراج '+names[i]+'؟')+'</h2><p>'+(end?'سيتوقّف البث الصوتي للجميع. ستبقى الحصّة في الجدول ولن يتغيّر سجلّ الحضور.':'لن يتمكّن هذا التلميذ من العودة إلى البث الصوتي.')+'</p><div class="actions">'+btn('إلغاء','dialog.close()')+btn(end?'إيقاف الحصّة':'إخراج','dialog.close();'+(end?'exitAudio(true)':'leave('+i+')'),'danger')+'</div>'
+ dialog.showModal()
+}
+function render(){
+ document.querySelector('.sr').textContent=warning&&network==='ok'?'عودي إلى الحصّة قبل انتهاء المهلة.':connectionText()
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===Number(!teacher)))
+ const root=document.querySelector('main'),old=[...root.querySelectorAll('article')].map(a=>a.scrollTop)
+ root.innerHTML=['Web','Android','iPhone'].map(f=>'<figure><figcaption>'+f+' · '+(teacher?'Teacher':'Pupil')+'</figcaption><section data-session="'+session.id+'" dir="rtl" lang="ar">'+lesson()+'</section></figure>').join('')
+ root.querySelectorAll('article').forEach((a,i)=>a.scrollTop=old[i]||0)
+ if(expiresAt)tick()
+}
+window.addEventListener('pagehide',()=>{clearTimeout(retryTimer);stopClock()})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&network==='ok'&&!expiresAt){
+  beginAway();hiddenFromRoom=true
+ }else if(!document.hidden&&hiddenFromRoom&&network==='ok')returnToRoom()
+ else tick()
+})
+render()
+if(location.hash==='#away'){mode.value='away';simulate('away')}
+if(location.hash==='#check'){mode.value='check';simulate('check')}
+if(location.hash==='#retry'){mode.value='slow';simulate('slow')}
+if(location.hash==='#offline'){mode.value='offline';simulate('offline')}
+</script></html>

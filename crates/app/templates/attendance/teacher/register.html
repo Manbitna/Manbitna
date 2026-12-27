@@ -58,6 +58,7 @@
 
   {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
   {# 040 (FR-003): notes queued offline and refusals at replay; static/js/behaviour-register.js fills it. #}
+  {% if let Some((href, label)) = voice %}<div class="cluster"><a class="btn" data-variant="primary" href="{{ href }}" data-testid="btn-voice">{{ label }}</a></div>{% endif %}
   {% if !actions.cancel_href.is_empty() %}<div class="cluster">{% call sa::buttons(actions, tr) %}{% endcall %}</div>{% endif %}
   {% call sa::notes(actions, tr) %}{% endcall %}
   <p class="banner" data-kind="warning" role="status" data-bn-queue data-session="{{ session_id }}" data-queued="{{ tr.t("behaviour-compose-queued") }}" data-refused="" hidden></p>

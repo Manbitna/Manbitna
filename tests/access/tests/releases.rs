@@ -11,14 +11,25 @@ use uuid::Uuid;
 
 /// The director opts the school in and the teacher starts a lesson for their first group.
 async fn live_lesson(db: &TestDb, director: Uuid, teacher: Uuid) -> Uuid {
+    let (group, staff): (Uuid, Uuid) = {
+        let row = db.owner.query_one(
+            "SELECT a.group_id, st.id FROM memberships m
+               JOIN staff st ON (st.school_id, st.person_id) = (m.school_id, m.person_id)
+               JOIN teaching_assignments a ON (a.school_id, a.staff_id) = (st.school_id, st.id)
+              WHERE m.id = $1 AND a.ends_on IS NULL ORDER BY a.group_id LIMIT 1",
+            &[&teacher],
+        ).await.unwrap();
+        (row.get(0), row.get(1))
+    };
+    let school: Uuid = db.owner.query_one("SELECT school_id FROM memberships WHERE id = $1", &[&teacher]).await.unwrap().get(0);
+    let session = crate::voice_lessons::session_now(db, school, group, staff).await;
     let mut app = db.app().await;
     let request = db.act_as(&mut app, director).await;
     voice_lessons::set_enabled(&request, true).await.unwrap();
     request.commit().await.unwrap();
     let request = db.act_as(&mut app, teacher).await;
-    let group = voice_lessons::teacher_groups(&request).await.unwrap()[0].id;
-    let audience = voice_lessons::audience(&request, group).await.unwrap();
-    let started = voice_lessons::start(&request, group, new_id(), &audience.revision, None).await.unwrap();
+    let audience = voice_lessons::audience(&request, session).await.unwrap();
+    let started = voice_lessons::start(&request, session, new_id(), &audience.revision, None).await.unwrap();
     request.commit().await.unwrap();
     started.id
 }
@@ -70,10 +81,10 @@ async fn the_sweep_closes_a_lesson_only_when_its_host_is_explicitly_released_off
     };
 
     // A lesson that already expired is not the release's to close, even though nothing stamped it.
-    db.owner.execute("UPDATE voice_lessons SET suspended_at = now() - interval '2 minutes' WHERE id = $1", &[&lesson]).await.unwrap();
+    db.owner.execute("UPDATE voice_lessons SET started_at = now() - interval '2 minutes', deadline = now() - interval '1 minute' WHERE id = $1", &[&lesson]).await.unwrap();
     sweep(Releases::fixed(|_, _| Some(false))).await;
     assert!(open().await);
-    db.owner.execute("UPDATE voice_lessons SET suspended_at = NULL WHERE id = $1", &[&lesson]).await.unwrap();
+    db.owner.execute("UPDATE voice_lessons SET deadline = now() + interval '1 hour' WHERE id = $1", &[&lesson]).await.unwrap();
 
     // Unknown, and another teacher excluded: the lesson stays.
     sweep(Releases::fixed(|_, _| None)).await;

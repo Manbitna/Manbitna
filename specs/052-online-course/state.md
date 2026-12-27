@@ -32,3 +32,23 @@ Owner took responsibility for RealtimeKit spending. The web pilot uses explicit 
 
 
 The live web path now provisions a provider meeting on explicit admission, activates it after confirmed teacher presence, rotates provider participants for device takeover and speaking permissions, and uses the existing alert queue. Scheduled reconciliation and delayed closure jobs are wired. Provider event webhooks are deferred in this web slice. Run real browser acceptance in configured staging before rollout.
+
+## Revision 2 · Audio on existing sessions
+
+The founder approved the [session walkthrough](../../design/mockups/052-audio-session-redesign/index.html) and simplified room controls. The revised specification, plan, data model and API describe the target. The current web pilot still uses group starts. No product implementation or deployment is included in this revision.
+
+The coordinator owns review and delivery. A documentation worker updated 052 and packaged the mockups. Tasks T038–T043 cover the transition. Revision 3 supersedes the earlier timing assumptions.
+
+## Revision 3 · Restart and recover
+
+The owner requested repeated starts until session end and recovery from disconnections. T044–T046 cover independent broadcasts, one alert per eligible recipient per confirmed start and muted recovery within the same broadcast. The simplified walkthrough uses one teacher sheet and a direct pupil join. Next, test session identity, cancellation, restarts and dropped connections against the existing access suite.
+
+## Forgotten connections · proposed defaults
+
+The owner clarified that visible rooms never time out for inactivity. FR-020–022 and T047–T048 now apply absence checks only outside the room or in the background. Review the proposed 30 minutes continuously away, 2-minute return window and 5-minute verified empty period. No change to session end or authority limits.
+
+## Revision 3 implementation
+
+2026-12-27. `/speckit-analyze` found no critical issue. Owner chose web only, 30 / 2 / 5 minute away timings and commits on PR 155. Native clients follow. Real media stays gated on T001 and T002 in staging.
+
+The web round is implemented on PR 155: audio on timetable sessions with restart, live markers, participant grid, reconnect, away expiry and empty-room closure. See "Progress on the web round" in tasks.md for what is still open. Next: browser tests against the real provider in staging, then native clients.

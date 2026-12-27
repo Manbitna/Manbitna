@@ -80,6 +80,7 @@ async fn sweep_school(
     let job = begin_job(&mut conn, school, app::http::uuid_v7(now))
         .await
         .map_err(|_| "school context")?;
+    media::mark_empty(&job).await.map_err(|_| "voice empty rooms")?;
     // 055 FR-007: an explicit off closes the lesson here; its room is then due below.
     withdraw_lessons(&job, school, releases).await.map_err(|_| "voice withdrawal")?;
     let due = media::due_rooms(&job, 4)

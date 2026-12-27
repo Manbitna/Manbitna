@@ -1,84 +1,17 @@
-//! Timing and seat admission rules for voice lessons (052 FR-004, FR-009, FR-013 and FR-018).
+//! Timing and seat admission rules for voice lessons (052 FR-009, FR-018 and FR-022).
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-const LESSON_LENGTH: TimeDelta = TimeDelta::minutes(30);
-const CONNECTION_GRACE: TimeDelta = TimeDelta::seconds(60);
+/// Continuous time outside the room before the warning (052 FR-022, pilot timing).
+pub const AWAY_WARNING_AFTER: TimeDelta = TimeDelta::minutes(30);
+/// Continuous time away before the seat expires.
+pub const AWAY_EXPIRES_AFTER: TimeDelta = TimeDelta::minutes(32);
+/// How long a room stays open with nobody verified in it.
+pub const EMPTY_ROOM_GRACE: TimeDelta = TimeDelta::minutes(5);
+/// A visible client that stops reporting for this long is treated as gone.
+pub const DEAD_CLIENT_AFTER: TimeDelta = TimeDelta::minutes(3);
 const DEMO_WINDOW: TimeDelta = TimeDelta::minutes(10);
 const DEMO_START_LIMIT: usize = 3;
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum LessonState {
-    Preparing {
-        created_at: DateTime<Utc>,
-    },
-    Live {
-        deadline: DateTime<Utc>,
-    },
-    Suspended {
-        deadline: DateTime<Utc>,
-        grace_until: DateTime<Utc>,
-    },
-    Closing,
-    Closed,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CloseReason {
-    PreparationExpired,
-    Deadline,
-    HostAbsent,
-}
-
-impl LessonState {
-    /// Call after the host's confirmed presence and current authority have been checked.
-    pub fn confirm_host(self, now: DateTime<Utc>) -> Option<Self> {
-        match self {
-            Self::Preparing { created_at }
-                if now >= created_at && self.close_due(now).is_none() =>
-            {
-                let deadline = now.checked_add_signed(LESSON_LENGTH)?;
-                Some(Self::Live { deadline })
-            }
-            Self::Suspended { deadline, .. } if self.close_due(now).is_none() => {
-                Some(Self::Live { deadline })
-            }
-            _ => None,
-        }
-    }
-
-    pub fn lose_host(self, now: DateTime<Utc>) -> Option<Self> {
-        match self {
-            Self::Live { deadline } if now < deadline => {
-                let grace_until = now.checked_add_signed(CONNECTION_GRACE)?.min(deadline);
-                Some(Self::Suspended {
-                    deadline,
-                    grace_until,
-                })
-            }
-            _ => None,
-        }
-    }
-
-    pub fn close_due(self, now: DateTime<Utc>) -> Option<CloseReason> {
-        match self {
-            Self::Preparing { created_at } if now - created_at >= CONNECTION_GRACE => {
-                Some(CloseReason::PreparationExpired)
-            }
-            Self::Live { deadline } | Self::Suspended { deadline, .. } if now >= deadline => {
-                Some(CloseReason::Deadline)
-            }
-            Self::Suspended { grace_until, .. } if now >= grace_until => {
-                Some(CloseReason::HostAbsent)
-            }
-            _ => None,
-        }
-    }
-
-    pub fn confirm_inactive(self) -> Option<Self> {
-        (self == Self::Closing).then_some(Self::Closed)
-    }
-}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SeatAdmission {
@@ -149,47 +82,6 @@ mod tests {
 
     fn at(seconds: i64) -> DateTime<Utc> {
         DateTime::from_timestamp(seconds, 0).unwrap()
-    }
-
-    #[test]
-    fn only_a_confirmed_host_starts_the_lesson_clock() {
-        let preparing = LessonState::Preparing { created_at: at(0) };
-        assert_eq!(
-            preparing.confirm_host(at(59)),
-            Some(LessonState::Live { deadline: at(1859) })
-        );
-        assert_eq!(preparing.confirm_host(at(60)), None);
-        assert_eq!(
-            preparing.close_due(at(60)),
-            Some(CloseReason::PreparationExpired)
-        );
-    }
-
-    #[test]
-    fn host_return_preserves_the_original_lesson_deadline() {
-        let live = LessonState::Live { deadline: at(1800) };
-        let suspended = live.lose_host(at(800)).unwrap();
-        assert_eq!(suspended.confirm_host(at(859)), Some(live));
-        assert_eq!(suspended.confirm_host(at(860)), None);
-        assert_eq!(suspended.close_due(at(860)), Some(CloseReason::HostAbsent));
-    }
-
-    #[test]
-    fn original_deadline_can_end_the_reconnect_window_early() {
-        let live = LessonState::Live { deadline: at(1800) };
-        let suspended = live.lose_host(at(1790)).unwrap();
-        assert_eq!(suspended.confirm_host(at(1800)), None);
-        assert_eq!(suspended.close_due(at(1800)), Some(CloseReason::Deadline));
-    }
-
-    #[test]
-    fn closing_is_terminal_for_admission() {
-        let closing = LessonState::Closing;
-        assert_eq!(closing.confirm_host(at(0)), None);
-        assert_eq!(closing.lose_host(at(0)), None);
-        assert_eq!(closing.confirm_inactive(), Some(LessonState::Closed));
-        assert_eq!(LessonState::Closed.confirm_host(at(0)), None);
-        assert_eq!(LessonState::Closed.confirm_inactive(), None);
     }
 
     #[test]

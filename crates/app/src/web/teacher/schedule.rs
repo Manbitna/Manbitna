@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use askama::Template;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
@@ -97,16 +97,16 @@ pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDa
     }
 }
 
-async fn week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn week(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     match params.get("role").and_then(|r| Role::parse(r)) {
-        Some(Role::Teacher) => teacher_week(auth, db, query).await,
-        Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query).await,
+        Some(Role::Teacher) => teacher_week(auth, db, query, &config).await,
+        Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query, &config).await,
         Some(Role::Guardian) => crate::web::family::schedule::guardian_first(auth, db, query).await,
         _ => Err(auth.problem(ProblemCode::NotFound)),
     }
 }
 
-async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Result<Response, Problem> {
+async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>, config: &Config) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewOwnSchedule)?;
@@ -128,6 +128,15 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
     } else {
         Default::default()
     };
+    // 052 FR-002: the audio action sits on the session itself, so a school with one register a day has it too.
+    let mut audio = HashMap::new();
+    if crate::web::voice_lessons::available(config.voice_live) {
+        for v in views.iter().filter(|v| v.date == today && v.status != "cancelled") {
+            if let Some(action) = crate::web::voice_lessons::session_action(&req, &auth, config, tr, v.id).await? {
+                audio.insert(v.id, action);
+            }
+        }
+    }
     let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| schedule::CellLinks {
         primary: if own_extra.contains(&v.id) {
             school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/{}/edit", v.id))
@@ -135,6 +144,7 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
             school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id))
         },
         subjects: Some(schedule::SubjectLinks { group: links.group(v.group_id, w.from), teacher: schedule::Name::Hidden, room: schedule::Name::Plain }),
+        audio: audio.get(&v.id).cloned(),
         ..schedule::CellLinks::default()
     });
     let page = WeekPage {

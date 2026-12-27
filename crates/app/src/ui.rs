@@ -279,6 +279,9 @@ pub struct GridSlot {
     pub href: String,
     /// «إلغاء الحصة» in the block's corner (038 FR-052), empty when there is none.
     pub cancel_href: String,
+    /// 052: the live-audio marker's target, empty when there is none.
+    pub audio_href: String,
+    pub audio_label: String,
     pub weekday: i16,
     /// The group, the main line.
     pub title: String,

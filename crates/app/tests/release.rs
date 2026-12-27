@@ -218,28 +218,27 @@ async fn a_release_offers_voice_by_school_then_teacher_and_a_withdrawal_stops_ne
         flags.set(school, &[]);
         assert_eq!(site.get(&policy, &director).await.status, StatusCode::NOT_FOUND);
         assert_eq!(site.form(&policy, &director, &[("enabled", "1")]).await.status, StatusCode::NOT_FOUND);
-        assert!(!site.get(&format!("/s/{slug}/teacher/"), &teacher).await.body.contains("/voice-lesson"));
+        assert!(!site.get(&format!("/s/{slug}/teacher/schedule"), &teacher).await.body.contains("/voice-lesson"));
     }
 
     flags.set(Some(true), &[]);
     assert_eq!(site.form(&policy, &director, &[("enabled", "1")]).await.status, StatusCode::SEE_OTHER);
     let mut app = site.db.app().await;
-    let request = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
-    let group = voice_lessons::teacher_groups(&request).await.unwrap()[0].id;
-    request.commit().await.unwrap();
-    let setup = format!("/s/{slug}/teacher/groups/{group}/voice-lesson");
+    let (group, session) = running_session(&site.db, ids::SIDR, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let setup = format!("/s/{slug}/teacher/sessions/{session}/voice-lesson");
+    let week = format!("/s/{slug}/teacher/schedule");
     // A start needs a known release (FR-007).
     for school in [Some(false), None] {
         flags.set(school, &[]);
         assert_eq!(site.form(&setup, &teacher, &[("client_id", &new_id().to_string()), ("audience", "whole")]).await.status, StatusCode::NOT_FOUND);
     }
     flags.set(Some(true), &[]);
-    assert!(site.get(&format!("/s/{slug}/teacher/"), &teacher).await.body.contains(&setup));
+    assert!(site.get(&week, &teacher).await.body.contains(&setup));
     assert_eq!(site.get(&setup, &teacher).await.status, StatusCode::OK);
 
     // Narrowed away from this teacher: no entry, but the school's setting stays (FR-003).
     flags.set(Some(true), &[ids::MEMBERSHIP_SIDR_AMINA_TEACHER]);
-    assert!(!site.get(&format!("/s/{slug}/teacher/"), &teacher).await.body.contains(&setup));
+    assert!(!site.get(&week, &teacher).await.body.contains(&setup));
     assert_eq!(site.get(&setup, &teacher).await.status, StatusCode::NOT_FOUND);
     assert_eq!(site.form(&setup, &teacher, &[("client_id", &new_id().to_string()), ("audience", "whole")]).await.status, StatusCode::NOT_FOUND);
     assert_eq!(site.get(&policy, &director).await.status, StatusCode::OK);
@@ -259,8 +258,8 @@ async fn a_release_offers_voice_by_school_then_teacher_and_a_withdrawal_stops_ne
         .await
         .unwrap();
     let request = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
-    let audience = voice_lessons::audience(&request, group).await.unwrap();
-    let lesson = voice_lessons::start(&request, group, new_id(), &audience.revision, None).await.unwrap().id;
+    let audience = voice_lessons::audience(&request, session).await.unwrap();
+    let lesson = voice_lessons::start(&request, session, new_id(), &audience.revision, None).await.unwrap().id;
     request.commit().await.unwrap();
     let pupil: Uuid = owner
         .query_one("SELECT pupil_id FROM voice_recipients WHERE lesson_id = $1 AND membership_id = $2", &[&lesson, &member])
@@ -299,8 +298,8 @@ async fn a_release_offers_voice_by_school_then_teacher_and_a_withdrawal_stops_ne
     for released in [true, false] {
         owner.execute("UPDATE voice_lessons SET closed_at = now(), close_reason = 'teacher_ended' WHERE id = $1 AND closed_at IS NULL", &[&real]).await.unwrap();
         let request = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
-        let audience = voice_lessons::audience(&request, group).await.unwrap();
-        real = voice_lessons::start_real(&request, group, new_id(), &audience.revision, None).await.unwrap().id;
+        let audience = voice_lessons::audience(&request, session).await.unwrap();
+        real = voice_lessons::start_real(&request, session, new_id(), &audience.revision, None).await.unwrap().id;
         request.commit().await.unwrap();
         owner.execute("UPDATE voice_lessons SET media_live_at = now(), provider_meeting_id = $2 WHERE id = $1", &[&real, &new_id()]).await.unwrap();
         flags.set(Some(released), &[]);
@@ -321,8 +320,8 @@ async fn a_release_offers_voice_by_school_then_teacher_and_a_withdrawal_stops_ne
 }
 
 /// Today, all day: أمينة is absent and the second teacher covers one of أمينة's groups, the one
-/// أمين is in. Returns the group.
-async fn cover_today(db: &TestDb) -> Uuid {
+/// أمين is in. Returns the group and the covered session.
+async fn cover_today(db: &TestDb) -> (Uuid, Uuid) {
     let owner = &db.owner;
     let row = owner
         .query_one(
@@ -385,14 +384,14 @@ async fn cover_today(db: &TestDb) -> Uuid {
         )
         .await
         .unwrap();
-    group
+    (group, session)
 }
 
 #[tokio::test]
 async fn a_substitute_is_released_as_themselves_and_their_pupils_guardian_joins() {
     let flags = Flags::default();
     let Some(db) = access_tests::attendance::start().await else { return };
-    let group = cover_today(&db).await;
+    let (_, session) = cover_today(&db).await;
     let site = site_on(db, flags.releases());
     let owner = &site.db.owner;
     let slug: String = owner.query_one("SELECT slug FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get(0);
@@ -405,7 +404,7 @@ async fn a_substitute_is_released_as_themselves_and_their_pupils_guardian_joins(
     assert_eq!(site.form(&policy, &director, &[("enabled", "1")]).await.status, StatusCode::SEE_OTHER);
 
     // The substitute's own membership decides, not the absent teacher's (FR-002, FR-004).
-    let setup = format!("/s/{slug}/teacher/groups/{group}/voice-lesson");
+    let setup = format!("/s/{slug}/teacher/sessions/{session}/voice-lesson");
     flags.set(Some(true), &[substitute]);
     assert_eq!(site.get(&setup, &teacher).await.status, StatusCode::NOT_FOUND);
     flags.set(Some(true), &[ids::MEMBERSHIP_SIDR_AMINA_TEACHER]);
@@ -413,8 +412,8 @@ async fn a_substitute_is_released_as_themselves_and_their_pupils_guardian_joins(
 
     let mut app = site.db.app().await;
     let request = site.db.act_as(&mut app, substitute).await;
-    let audience = voice_lessons::audience(&request, group).await.unwrap();
-    let lesson = voice_lessons::start_real(&request, group, new_id(), &audience.revision, None).await.unwrap().id;
+    let audience = voice_lessons::audience(&request, session).await.unwrap();
+    let lesson = voice_lessons::start_real(&request, session, new_id(), &audience.revision, None).await.unwrap().id;
     request.commit().await.unwrap();
     owner.execute("UPDATE voice_lessons SET media_live_at = now(), provider_meeting_id = $2 WHERE id = $1", &[&lesson, &new_id()]).await.unwrap();
 
@@ -435,6 +434,40 @@ async fn a_substitute_is_released_as_themselves_and_their_pupils_guardian_joins(
     assert!(!site.get(&home, &guardian).await.body.contains(&card));
     assert_eq!(with_provider.form(&admit, &guardian, &join).await.status, StatusCode::NOT_FOUND);
     assert_eq!(provider.0.load(Ordering::SeqCst), 1);
+}
+
+/// A lesson of one of the teacher's groups, running now; the school's other lessons today are cancelled.
+async fn running_session(db: &TestDb, school: Uuid, teacher: Uuid) -> (Uuid, Uuid) {
+    let row = db.owner.query_one(
+        "SELECT a.group_id, st.id FROM memberships m
+           JOIN staff st ON (st.school_id, st.person_id) = (m.school_id, m.person_id)
+           JOIN teaching_assignments a ON (a.school_id, a.staff_id) = (st.school_id, st.id)
+           JOIN group_enrolments e ON (e.school_id, e.group_id) = (a.school_id, a.group_id)
+          WHERE m.id = $1 AND a.ends_on IS NULL AND e.ends_on IS NULL
+          GROUP BY 1, 2 ORDER BY count(*) DESC, 1 LIMIT 1",
+        &[&teacher],
+    ).await.unwrap();
+    let (group, staff): (Uuid, Uuid) = (row.get(0), row.get(1));
+    db.owner.execute(
+        "UPDATE sessions s SET status = 'cancelled', cancel_reason = 'office' FROM schools sc
+          WHERE sc.id = s.school_id AND s.school_id = $1 AND s.status IN ('scheduled', 'changed')
+            AND s.session_date = (now() AT TIME ZONE sc.timezone)::date",
+        &[&school],
+    ).await.unwrap();
+    let session = new_id();
+    db.owner.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, source)
+         SELECT $1, sc.id, $3, local.at::date,
+                CASE WHEN (local.at - interval '10 minutes')::date = local.at::date
+                     THEN (local.at - interval '10 minutes')::time ELSE time '00:00' END,
+                CASE WHEN (local.at + interval '50 minutes')::date = local.at::date
+                     THEN (local.at + interval '50 minutes')::time ELSE time '23:59:59' END,
+                $4, 'one_off'
+           FROM schools sc, LATERAL (SELECT now() AT TIME ZONE sc.timezone AS at) local
+          WHERE sc.id = $2",
+        &[&session, &school, &group, &staff],
+    ).await.unwrap();
+    (group, session)
 }
 
 fn enc(s: &str) -> String {

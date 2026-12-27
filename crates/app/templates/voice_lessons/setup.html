@@ -18,7 +18,7 @@
       <input type="hidden" name="revision" value="{{ revision }}">
       <input type="hidden" name="client_id" value="{{ client_id }}">
       {% if !notice.is_empty() %}{{ fb::banner("error", notice) }}{% endif %}
-      <p class="t-small"><bdi>{{ title }}</bdi>{% if !subject.is_empty() %} · <bdi>{{ subject }}</bdi>{% endif %}</p>
+      <p class="t-small"><bdi>{{ title }}</bdi>{% if !subject.is_empty() %} · <bdi>{{ subject }}</bdi>{% endif %} · {{ tr.t("voice-deadline") }} <bdi>{{ ends }}</bdi></p>
       {% if pupils.is_empty() %}
       {{ fb::empty(tr.t("voice-empty-group")) }}
       {% else %}

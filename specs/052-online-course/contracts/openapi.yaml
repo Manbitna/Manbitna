@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Manbitna voice lessons
-  version: 0.1.0
+  version: 0.5.0
   description: |
     School and active role come from the verified membership and session.
     All responses use Cache-Control no-store. Never log credentials.
@@ -40,10 +40,10 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Policy'}
         default: {$ref: '#/components/responses/Problem'}
-  /m/{membershipId}/groups/{groupId}/voice-audience:
+  /m/{membershipId}/sessions/{sessionId}/voice-audience:
     parameters:
       - {$ref: '#/components/parameters/Membership'}
-      - {name: groupId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: sessionId, in: path, required: true, schema: {type: string, format: uuid}}
     get:
       operationId: getVoiceAudience
       summary: Review the current roster before starting
@@ -59,7 +59,7 @@ paths:
       - {$ref: '#/components/parameters/Membership'}
     get:
       operationId: listVoiceLessons
-      summary: List authorised cards for the active role
+      summary: Return authorised audio markers keyed by scheduled session and pupil
       parameters:
         - {name: pupil_id, in: query, description: Required for guardian reads of one child, schema: {type: string, format: uuid}}
       responses:
@@ -71,8 +71,8 @@ paths:
         default: {$ref: '#/components/responses/Problem'}
     post:
       operationId: startVoiceLesson
-      description: Demo copies share a rolling limit on new simulated lessons. Existing lessons and idempotent returns remain accessible.
-      summary: Reserve a lesson and prepare host admission
+      description: A deliberate restart requires a fresh review and client_id after closure. Retries stay bound to the original broadcast. Demo copies share a rolling limit on new simulated lessons. Existing lessons and idempotent returns remain accessible.
+      summary: Start or restart audio for the reviewed timetable occurrence
       requestBody:
         required: true
         content:
@@ -173,6 +173,7 @@ paths:
     post:
       operationId: actOnVoiceLesson
       summary: Apply a versioned action for the current host or seat
+      description: Visibility requires the same admitted device, actor, current generation, view_state and increasing view_sequence. No other action accepts view fields. Visibility never grants admission or enables a microphone.
       requestBody:
         required: true
         content:
@@ -209,11 +210,10 @@ components:
     Id: {type: string, format: uuid}
     Policy:
       type: object
-      required: [enabled, revision, duration_minutes]
+      required: [enabled, revision]
       properties:
         enabled: {type: boolean}
         revision: {type: integer}
-        duration_minutes: {type: integer, minimum: 1}
     SetPolicy:
       type: object
       additionalProperties: false
@@ -230,27 +230,31 @@ components:
         name: {type: string}
     Audience:
       type: object
-      required: [revision, pupils, duration_minutes, subjects]
+      required: [revision, pupils, deadline, session]
       properties:
         revision: {type: string}
-        duration_minutes: {type: integer}
+        deadline: {type: string, format: date-time, description: Scheduled end shortened by earlier authority expiry}
         pupils: {type: array, items: {$ref: '#/components/schemas/Pupil'}}
-        subjects:
-          type: array
-          items:
-            type: object
-            required: [id, label]
-            properties:
-              id: {$ref: '#/components/schemas/Id'}
-              label: {type: string}
+        session: {$ref: '#/components/schemas/Occurrence'}
+    Occurrence:
+      type: object
+      description: Existing 003 timetable session. The server derives all display fields from this record.
+      required: [session_id, group, subject, teacher, starts_at, ends_at]
+      properties:
+        session_id: {$ref: '#/components/schemas/Id'}
+        group: {type: string}
+        subject: {type: string}
+        teacher: {type: string}
+        room: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
     Start:
       type: object
       additionalProperties: false
-      required: [client_id, group_id, subject_id, revision, audience]
+      required: [client_id, session_id, revision, audience]
       properties:
         client_id: {$ref: '#/components/schemas/Id'}
-        group_id: {$ref: '#/components/schemas/Id'}
-        subject_id: {$ref: '#/components/schemas/Id'}
+        session_id: {$ref: '#/components/schemas/Id'}
         revision: {type: string}
         audience: {type: string, enum: [whole, selected]}
         pupil_ids:
@@ -266,8 +270,10 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/Lesson'}}
     Lesson:
       type: object
-      required: [lesson_id, version, state, group, subject, teacher, duration_minutes]
+      description: One broadcast. Each restart gets a new lesson_id with the same session_id.
+      required: [lesson_id, session, version, state, group, subject, teacher, deadline]
       properties:
+        session: {$ref: '#/components/schemas/Occurrence'}
         lesson_id: {$ref: '#/components/schemas/Id'}
         version: {type: integer}
         state: {type: string, enum: [preparing, live, closing, closed]}
@@ -275,12 +281,15 @@ components:
         subject: {type: string}
         teacher: {type: string}
         pupil: {$ref: '#/components/schemas/Pupil'}
-        duration_minutes: {type: integer}
         started_at: {type: string, format: date-time}
         deadline: {type: string, format: date-time}
         my_hand: {type: boolean}
         my_grant: {type: integer}
         my_generation: {type: integer}
+        my_view: {type: string, enum: [visible, away], description: Only the current admission may read its own view state}
+        my_view_sequence: {type: integer, format: int64, minimum: 1}
+        away_warning_at: {type: string, format: date-time, description: Present only while this admission is away}
+        disconnect_at: {type: string, format: date-time, description: Away expiry only. Absent in a visible room}
     Roster:
       type: object
       required: [version, seats]
@@ -298,6 +307,7 @@ components:
               alias: {type: string}
     Admission:
       type: object
+      description: Reconnect only to the same live lesson and prior seat. Require fresh authority and a new muted generation. Never transfer a grant or take over silently.
       additionalProperties: false
       required: [client_id, intent]
       properties:
@@ -323,7 +333,9 @@ components:
       properties:
         client_id: {$ref: '#/components/schemas/Id'}
         version: {type: integer}
-        action: {type: string, enum: [raise, lower, offer, end_turn, remove, leave, end]}
+        action: {type: string, enum: [raise, lower, offer, decline, end_turn, remove, visibility, leave, end]}
+        view_state: {type: string, enum: [visible, away]}
+        view_sequence: {type: integer, format: int64, minimum: 1}
         pupil_id: {$ref: '#/components/schemas/Id'}
         generation: {type: integer}
         confirmed: {type: boolean, description: Must be true for end}
