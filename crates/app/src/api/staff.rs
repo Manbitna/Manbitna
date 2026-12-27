@@ -276,7 +276,7 @@ async fn print_selection(
     let directory = query.get("directory").map_or(Some(db::staff::Directory::Teachers), |v| db::staff::Directory::parse(v))
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     let body: crate::web::listing::ApiPrint = read_json(&headers, &body)?;
-    crate::web::office::staff::print_directory(auth, &db, &services, directory, &body.form(&["kind", "on", "insurance"]), false).await
+    crate::web::office::staff::print_directory(auth, &db, &services, directory, &axum::http::HeaderMap::new(), &body.form(&["kind", "on", "insurance"]), false).await
 }
 
 /// `POST /staff/insurance?directory=` (049): marks the selected records, or every result of the state.
@@ -583,5 +583,5 @@ pub async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services)
         .find(|(k, _)| k == "directory")
         .map_or(Some(db::staff::Directory::Teachers), |(_, v)| db::staff::Directory::parse(&v))
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-    crate::web::office::staff::print_directory(auth, &db, &services, directory, &crate::forms::Form::parse(query.as_bytes()), true).await
+    crate::web::office::staff::print_directory(auth, &db, &services, directory, &axum::http::HeaderMap::new(), &crate::forms::Form::parse(query.as_bytes()), true).await
 }

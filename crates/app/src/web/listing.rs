@@ -11,7 +11,7 @@ use i18n::Translator;
 use uuid::Uuid;
 
 use crate::auth::Auth;
-use crate::data_view::{Action as RowAction, Bulk, DataView, DvColumn, Empty, Filter, Fragment, ListState, Row, ViewTab};
+use crate::data_view::{Action as RowAction, Bulk, DataView, DvColumn, FieldKind, Empty, Filter, Fragment, ListState, Row, ViewTab};
 use crate::forms::Form;
 use crate::http::Problem;
 use crate::layout::Layout;
@@ -38,7 +38,12 @@ pub(crate) fn insurance_filter(tr: Translator) -> Filter {
 }
 
 pub(crate) fn insurance_column(tr: Translator) -> DvColumn {
-    column(tr, "insurance", "insurance-col", 16)
+    DvColumn { kind: FieldKind::Additional, ..column(tr, "insurance", "insurance-col", 16) }
+}
+
+/// A column a person may take off the list (056).
+pub(crate) fn recommended(column: DvColumn) -> DvColumn {
+    DvColumn { kind: FieldKind::Recommended, ..column }
 }
 
 /// `None` is a person who cannot be insured (a guardian only, say).
@@ -187,6 +192,7 @@ pub(crate) fn empty_list(tr: Translator, id: &str, label: String, base: String, 
         filters: Vec::new(),
         heading: String::new(),
         columns: Vec::new(),
+        fields: Vec::new(),
         rows: Vec::new(),
         more: Vec::new(),
         totals: Vec::new(),
@@ -467,6 +473,9 @@ pub(crate) struct ApiPrint {
     pub q: Option<String>,
     pub sort: Option<String>,
     pub title: Option<String>,
+    /// The columns the screen shows (056 FR-016).
+    #[serde(default)]
+    pub columns: Vec<String>,
     #[serde(default)]
     pub filters: std::collections::HashMap<String, String>,
     #[serde(default)]
@@ -483,6 +492,9 @@ impl ApiPrint {
             if let Some(value) = value {
                 out.append_pair(name, value);
             }
+        }
+        if !self.columns.is_empty() {
+            out.append_pair("columns", &self.columns.join(","));
         }
         for name in filters {
             if let Some(value) = self.filters.get(*name) {

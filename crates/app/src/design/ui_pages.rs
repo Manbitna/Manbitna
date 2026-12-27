@@ -753,6 +753,7 @@ fn sample_list(id: &str, label: &str) -> DataView {
         heading: String::new(),
         more: Vec::new(),
         columns: vec![name, column("group", "المجموعة"), column("guardian", "وليّ الأمر"), DvColumn { trail: true, ..column("status", "الحالة") }],
+        fields: Vec::new(),
         rows,
         totals: Vec::new(),
         total: 96,

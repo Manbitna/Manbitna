@@ -34,6 +34,8 @@ pub struct ListState {
     pub sort: String,
     pub desc: bool,
     pub cursor: Option<String>,
+    /// The columns this device keeps (056); set by the lists that have a picker.
+    pub choice: crate::columns::Choice,
 }
 
 impl ListState {
@@ -60,6 +62,7 @@ impl ListState {
             sort,
             desc,
             cursor: first("cursor").map(str::to_string),
+            choice: Default::default(),
         }
     }
 
@@ -287,6 +290,7 @@ pub(crate) fn sort_printed(rows: &mut Vec<Vec<String>>, at: usize, desc: bool, f
 impl DataView {
     /// The links and marks of the headings alone, for rows that are already in order.
     pub fn link_headings(&mut self, state: &ListState) {
+        self.choose(state);
         let base = self.action.clone();
         link(&base, state, &mut self.columns);
         for part in &mut self.more {
@@ -297,6 +301,7 @@ impl DataView {
     /// Gives every data heading its sort link and, when the address names a column of a table, sorts
     /// that table's rows. Call it on every row of the state, before cutting a page.
     pub fn order(&mut self, state: &ListState, fmt: &crate::render::SchoolFormat) {
+        self.choose(state);
         let months = month_names(fmt);
         let base = self.action.clone();
         order_table(&base, state, &months, &mut self.columns, &mut self.rows);
@@ -375,8 +380,18 @@ impl Filter {
     }
 }
 
+/// Whether a column can be taken off a list (056 FR-002).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FieldKind {
+    #[default]
+    Fixed,
+    Recommended,
+    Additional,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct DvColumn {
+    pub kind: FieldKind,
     pub key: String,
     /// Label, sort link and `aria-sort`; `numeric` lines up on the right.
     pub column: Column,
@@ -494,6 +509,8 @@ pub struct DataView {
     /// The first table's heading; empty when the page has one table.
     pub heading: String,
     pub columns: Vec<DvColumn>,
+    /// Every column of a list with a picker, chosen or not; empty without one.
+    pub fields: Vec<crate::columns::Field>,
     pub rows: Vec<Row>,
     /// The other tables of the page.
     pub more: Vec<Part>,

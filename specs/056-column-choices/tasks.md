@@ -22,11 +22,11 @@ Milestones from [plan.md](plan.md). Each phase ships on its own.
 
 ## Phase 3 (M2): picker on the four directories (US1, US2, US4)
 
-- [ ] T013 [US1] Field kinds and saved-choice reading (data-model.md `Field.kind`, `Saved choice.chosen keys`) in `crates/app/src/data_view.rs`, with tests
-- [ ] T014 [US1] `POST {list}/columns` and cookie in `crates/app/src/web/listing.rs`, `crates/app/src/http.rs`
-- [ ] T015 [US1] Columns button and dialog with sample in `crates/app/templates/components/data-view.html`, script and CSS
-- [ ] T016 [US1] Students, Teachers, Employees, People declare their fields in `crates/app/src/web/`
-- [ ] T017 [US4] Insurance optional on screen and in print (`columns` in print bodies) in `crates/app/src/web/` and `crates/app/src/api/`
+- [x] T013 [US1] Field kinds and saved-choice reading (data-model.md `Field.kind`, `Saved choice.chosen keys`) in `crates/app/src/data_view.rs`, with tests
+- [x] T014 [US1] `POST {list}/columns` and cookie in `crates/app/src/web/listing.rs`, `crates/app/src/http.rs`
+- [x] T015 [US1] Columns button and dialog with sample in `crates/app/templates/components/data-view.html`, script and CSS
+- [x] T016 [US1] Students, Teachers, Employees, People declare their fields in `crates/app/src/web/`
+- [x] T017 [US4] Insurance optional on screen and in print (`columns` in print bodies) in `crates/app/src/web/` and `crates/app/src/api/`
 - [ ] T018 [US2] Keyed row details, picker sheet and preference store on Android (`ui/components/DataView.kt`) and the four directories
 - [ ] T019 [US2] The same on iPhone (`ios/Manbitna/UI/Components/DataView.swift`)
 - [ ] T020 [US1] Access tests in `tests/access/tests/data_views.rs`: forbidden keys ignored, no insurance for other roles

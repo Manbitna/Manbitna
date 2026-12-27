@@ -183,6 +183,8 @@ struct State_ {
     marked: Option<String>,
     offset: i64,
     sort: String,
+    /// The columns this device keeps (056).
+    choice: crate::columns::Choice,
     notice: Option<&'static str>,
     problem: Option<String>,
     person: PersonForm,
@@ -656,10 +658,12 @@ fn list_state(state: &State_) -> ListState {
         ("sort", state.sort.as_str()),
         ("cursor", if state.offset > 0 { cursor.as_str() } else { "" }),
     ];
-    ListState::parse(
+    let mut list = ListState::parse(
         ListDef { views: &VIEWS.map(|(key, _)| key), filters: &["show", "role", "insurance"], aliases: &[] },
         pairs,
-    )
+    );
+    list.choice = state.choice.clone();
+    list
 }
 
 fn view(list: listing::Listing, tr: Translator, actor: &Actor, state: &State_) -> DataView {
@@ -720,9 +724,6 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
                 row.cells.insert(3, listing::insurance_cell(tr, mine));
                 if let Some(mine) = mine {
                     row.actions.items.push(listing::insurance_action(tr, &base, p.person_id, mine, &list_state(state)));
-                    if mine {
-                        row.second = [row.second.as_str(), &tr.t("insurance-yes")].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
-                    }
                 }
             }
             row
@@ -753,8 +754,8 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
         filters: if office { vec![show, role, listing::insurance_filter(tr)] } else { vec![show, role] },
         columns: vec![
             listing::column(tr, "name", "people-col-name", 24),
-            listing::column(tr, "relation", "erg-person-relation", 18),
-            email,
+            listing::recommended(listing::column(tr, "relation", "erg-person-relation", 18)),
+            listing::recommended(email),
             access,
         ].into_iter().enumerate().fold(Vec::new(), |mut all, (i, column)| {
             // 049: where form of address was.
@@ -840,17 +841,18 @@ pub(crate) async fn mark(req: Request<'_>, auth: &Auth, form: &Form, insured: bo
     Ok((href, changed))
 }
 
-async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+async fn print(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewPeople)?;
-    print_people(req, &auth, &services, &Form::parse(&body)).await
+    print_people(req, &auth, &services, &headers, &Form::parse(&body)).await
 }
 
 /// The web's and the API's print of the list.
-pub(crate) async fn print_people(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+pub(crate) async fn print_people(req: Request<'_>, auth: &Auth, services: &Services, headers: &HeaderMap, form: &Form) -> Result<Response, Problem> {
     let tr = translator_for_actor(&req.actor);
-    let state = listed(|name| form.get(name));
+    let mut state = listed(|name| form.get(name));
+    state.choice = crate::columns::Choice::printing(headers, form, "people", &req.actor);
     let list = listing(&req, auth, tr, &state, None).await?;
     listing::print_listing(list, req, auth, services, tr, &list_state(&state), form).await
 }
@@ -879,6 +881,7 @@ async fn list(
     let state = State_ {
         saved: query.get("saved").and_then(|v| Uuid::parse_str(v).ok()),
         notice: query.get("notice").and_then(|n| notice_key(n)),
+        choice: crate::columns::Choice::of(&headers, "people", &req.actor),
         ..listed(|name| query.get(name).map(String::as_str))
     };
     page_response(&req, &auth, &state, headers.contains_key("hx-request"), StatusCode::OK).await

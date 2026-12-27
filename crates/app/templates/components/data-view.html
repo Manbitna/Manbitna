@@ -50,11 +50,38 @@
     {% else %}
     <button type="submit" class="visually-hidden" tabindex="-1">{{ v.tr.t("dv-apply") }}</button>
     {% endif %}
+    {% if !v.fields.is_empty() %}
+    <button type="button" class="dv-tool is-icon is-end dv-cbtn" popovertarget="dv-c-{{ v.id }}" aria-label="{{ v.tr.t("dv-columns") }}"{% if v.chose() %} data-on="true"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-columns"/></svg></button>
+    {% endif %}
     {% if !v.print.is_empty() %}
-    <button type="submit" class="dv-tool is-icon is-end" form="dv-print-{{ v.id }}" aria-label="{{ v.tr.t("dv-print") }}" title="{{ v.tr.t("dv-print") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>
+    <button type="submit" class="dv-tool is-icon{% if v.fields.is_empty() %} is-end{% endif %}" form="dv-print-{{ v.id }}" aria-label="{{ v.tr.t("dv-print") }}" title="{{ v.tr.t("dv-print") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg></button>
     <label class="dv-tool is-icon dv-picker" title="{{ v.tr.t("dv-select") }}"><input type="checkbox" class="dv-pick visually-hidden" aria-label="{{ v.tr.t("dv-select") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg></label>
     {% endif %}
   </form>
+  {% if !v.fields.is_empty() %}
+  {# 056 FR-005: one form per layout; the style sheet shows the one of the width. #}
+  <div class="dv-cols" id="dv-c-{{ v.id }}" popover aria-label="{{ v.tr.t("dv-columns") }}">
+    <p class="dv-cols-title">{{ v.tr.t("dv-columns") }}</p>
+    {% for layout in ["is-wide", "is-compact"] %}
+    <form method="post" action="{{ v.action }}/columns" class="{{ layout }}">
+      <input type="hidden" name="list" value="{{ v.id }}">
+      {% if *layout == "is-compact" %}<input type="hidden" name="layout" value="compact">{% endif %}
+      <input type="hidden" name="back" value="{{ v.href }}">
+      {% for f in v.fields %}
+      {% if !f.fixed %}<input type="hidden" name="known" value="{{ f.key }}">{% endif %}
+      {% if f.recommended %}<input type="hidden" name="rec" value="{{ f.key }}">{% endif %}
+      <label class="dv-col"><input type="checkbox" name="col" value="{{ f.key }}" data-sample="{{ f.sample }}"{% if f.on(layout) %} checked{% endif %}{% if f.fixed %} disabled{% endif %}> <span>{{ f.label }}</span>{% if f.recommended %} <small>{{ v.tr.t("dv-columns-recommended") }}</small>{% endif %}</label>
+      {% endfor %}
+      <output class="dv-sample" aria-label="{{ v.tr.t("dv-columns-sample") }}">{% for f in v.fields %}{% if f.on(layout) && !f.sample.is_empty() %}<bdi>{{ f.sample }}</bdi> {% endif %}{% endfor %}</output>
+      <div class="dv-fok">
+        <button type="submit" class="btn" data-variant="primary">{{ v.tr.t("dv-columns-save") }}</button>
+        <button type="submit" class="btn" data-variant="secondary" name="reset" value="1">{{ v.tr.t("dv-columns-reset") }}</button>
+        <button type="button" class="btn" data-variant="secondary" popovertarget="dv-c-{{ v.id }}" popovertargetaction="hide">{{ v.tr.t("action-cancel") }}</button>
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
   {% if v.filters_on() > 0 %}
   <div class="dv-chips">
     {% for f in v.filters %}{% if !f.value.is_empty() %}<a class="dv-chip" href="{{ f.remove_href }}" aria-label="{{ v.tr.t("dv-remove") }} {{ f.label }}: {{ f.chosen() }}">{{ f.label }}: <bdi>{{ f.chosen() }}</bdi><svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"/></svg></a>{% endif %}{% endfor %}

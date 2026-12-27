@@ -172,6 +172,9 @@ pub struct ListPrint {
     pub q: Option<String>,
     pub sort: Option<String>,
     pub title: Option<String>,
+    /// The columns the screen shows (056 FR-016).
+    #[serde(default)]
+    pub columns: Vec<String>,
     #[serde(default)]
     pub filters: std::collections::HashMap<String, String>,
     #[serde(default)]
@@ -188,6 +191,9 @@ impl ListPrint {
             if let Some(value) = value {
                 out.append_pair(name, &value);
             }
+        }
+        if !self.columns.is_empty() {
+            out.append_pair("columns", &self.columns.join(","));
         }
         for (name, value) in self.filters.iter().filter(|(name, _)| !matches!(name.as_str(), "id" | "all" | "view" | "q" | "sort")) {
             out.append_pair(name, value);

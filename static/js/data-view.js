@@ -50,6 +50,7 @@
     const dv = e.target.closest("[data-dv]");
     if (!dv) return;
     const t = e.target;
+    if (t.closest(".dv-cols")) return sample(t.form);
     if (t.matches("select, [type=date]")) {
       if (inBar(dv)) return t.form.requestSubmit();
       // In the panel the choice waits for «عرض النتائج», which says how many it would show.
@@ -88,6 +89,30 @@
     dialog.close();
   };
   document.addEventListener("close", (e) => e.target.matches?.(".dv-title-dlg") && (one(e.target, "input").value = ""), true);
+  // 056: the picker's sample follows the draft; closing it any other way than Save discards it.
+  const sample = (form) =>
+    one(form, ".dv-sample").replaceChildren(
+      ...[...form.querySelectorAll('[name="col"]:checked')].filter((box) => box.dataset.sample).flatMap((box) => {
+        const value = document.createElement("bdi");
+        value.textContent = box.dataset.sample;
+        return [value, " "];
+      }),
+    );
+  document.addEventListener("click", (e) => {
+    const reset = e.target.closest?.('.dv-cols [name="reset"]');
+    if (!reset) return;
+    e.preventDefault();
+    const recommended = [...reset.form.querySelectorAll('[name="rec"]')].map((input) => input.value);
+    for (const box of reset.form.querySelectorAll('[name="col"]:not(:disabled)')) box.checked = recommended.includes(box.value);
+    sample(reset.form);
+  });
+  document.addEventListener("toggle", (e) => {
+    if (!e.target.matches?.(".dv-cols") || e.newState !== "closed") return;
+    for (const form of e.target.querySelectorAll("form")) {
+      form.reset();
+      sample(form);
+    }
+  }, true);
   // A heading is a link; Space presses it as Enter does (056 FR-013).
   document.addEventListener("keydown", (e) => {
     if (e.key !== " " || !e.target.matches("a.dv-sort")) return;
