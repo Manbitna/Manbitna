@@ -982,7 +982,7 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
     assert!(page.body.contains("أمينة بوزيد") && page.body.contains("Amina Bouzid"));
     assert!(page.body.contains("amina@example.test"));
     assert!(page.body.contains(r##"href="#add-person" data-sheet-open"##));
-    // 055: the header action opens the one invite form; no permission starts ticked.
+    // 057: the header action opens the one invite form; no permission starts ticked.
     assert!(page.body.contains("/s/sidr/director/invite?back="));
     let form = site.get("/s/sidr/director/invite", &director).await;
     assert_eq!(form.status, StatusCode::OK);
@@ -1034,7 +1034,7 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
         .unwrap()
         .get(0);
     assert_eq!(granted, 1);
-    // 055 FR-007: inviting again while one waits changes nothing.
+    // 057 FR-007: inviting again while one waits changes nothing.
     let twice = site
         .form("/s/sidr/director/invite", &director, &format!("back=/s/sidr/director/admin/people&person_id={person}&role=finance_officer"))
         .await;
@@ -1281,7 +1281,7 @@ async fn without_the_reviewer_setting_sign_in_is_unchanged() {
     assert_eq!(ok.status, StatusCode::OK);
 }
 
-/// 055 US1 and US2: the chip and button on the lists, one tap with its toast, the form's
+/// 057 US1 and US2: the chip and button on the lists, one tap with its toast, the form's
 /// suggestions and permissions, and nothing at all for someone who may not invite.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_person_is_invited_from_where_they_are_seen() {

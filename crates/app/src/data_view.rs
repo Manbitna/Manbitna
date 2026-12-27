@@ -238,9 +238,9 @@ pub struct Action {
     pub post: String,
     pub fields: Vec<(String, String)>,
     pub danger: bool,
-    /// Posted in place: the answer is a toast and a refresh (055).
+    /// Posted in place: the answer is a toast and a refresh (057).
     pub hx: bool,
-    /// The link opens its page as a sheet over this one (055).
+    /// The link opens its page as a sheet over this one (057).
     pub sheet: bool,
 }
 
@@ -360,7 +360,7 @@ impl DataView {
         self.filters.iter().filter(|f| !f.value.is_empty()).count()
     }
 
-    /// Whether a row invites (055): the list then loads the sheet and toast scripts.
+    /// Whether a row invites (057): the list then loads the sheet and toast scripts.
     pub fn invites(&self) -> bool {
         self.rows.iter().flat_map(|r| r.actions.button.iter().chain(&r.actions.items)).any(|a| a.hx || a.sheet)
     }

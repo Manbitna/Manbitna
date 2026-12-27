@@ -111,7 +111,7 @@ for a known person, so it has no type-ahead (FR-014).
 ## Phase 10: Polish
 
 - [ ] T050 Run `cargo test -p app --features demo --test demo_mailbox` and the access module `demo_template::`
-- [ ] T051 Walk `specs/055-invite-anywhere/quickstart.md` on a demo build at 360 px and desktop, dark mode and 200% text
+- [ ] T051 Walk `specs/057-invite-anywhere/quickstart.md` on a demo build at 360 px and desktop, dark mode and 200% text
 - [ ] T052 Arabic review of the new strings with the founder; mark implemented in `specs/README.md`
 
 ## Dependencies

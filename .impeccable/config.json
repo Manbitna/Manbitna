@@ -100,7 +100,7 @@
         "rule": "cream-palette",
         "value": "*",
         "files": [
-          "design/mockups/055-invite-anywhere/index.html"
+          "design/mockups/057-invite-anywhere/index.html"
         ],
         "createdAt": "2026-12-27T17:23:50.051Z",
         "reason": "DESIGN.md: sand page is the shipped Waha product background; mockup reuses it"

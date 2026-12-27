@@ -98,7 +98,7 @@ pub const OUTSIDE: [Outside; 3] = [
 ];
 
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
-    // 055: someone with an address and no invitation yet, so the invite button sends in one tap.
+    // 057: someone with an address and no invitation yet, so the invite button sends in one tap.
     tx.execute(
         "UPDATE public.persons SET email = 'rachida.amrani@example.test' WHERE school_id = $1 AND name_latin = 'Rachida Amrani'",
         &[&SCHOOL],

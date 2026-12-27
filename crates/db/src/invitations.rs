@@ -104,7 +104,7 @@ pub enum InviteError {
     NotFound,
     /// The invitation is not open any more (accepted, revoked, expired where pending is needed).
     NotOpen,
-    /// A permission that means nothing for the role (055 FR-016).
+    /// A permission that means nothing for the role (057 FR-016).
     PermissionNotApplicable,
     Db(Error),
 }
@@ -196,7 +196,7 @@ pub struct InvitationRecord {
     pub queued_until: Option<DateTime<Utc>>,
 }
 
-/// What an inviter may know about a person's account (055 data-model `AccountState`).
+/// What an inviter may know about a person's account (057 data-model `AccountState`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AccountRow {
     pub has_email: bool,

@@ -37,7 +37,7 @@
     <div class="guardian-row-contact">
       {% if let Some(c) = g.call %}<a class="btn" data-variant="secondary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>{% endif %}
       {% if let Some(a) = &g.invite.button %}{{ inviting::action(a, "secondary", false) }}{% endif %}
-    {# 055 layout C: call and invite stay visible, everything else is under ⋯. #}
+    {# 057 layout C: call and invite stay visible, everything else is under ⋯. #}
     {% if guardians.presence.is_some() || g.write.is_some() || !g.invite.items.is_empty() || g.change.is_some() || g.end.is_some() || g.up.is_some() || g.down.is_some() %}
     <button type="button" class="dv-more" popovertarget="guardian-more-{{ g.id }}" aria-label="{{ tr.t("dv-more-actions") }} · {{ g.name }}" title="{{ tr.t("dv-more-actions") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
     <div class="dv-menu" id="guardian-more-{{ g.id }}" popover>

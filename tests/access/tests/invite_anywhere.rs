@@ -1,4 +1,4 @@
-//! 055: what an inviter learns of a person's account, and only in their own school.
+//! 057: what an inviter learns of a person's account, and only in their own school.
 
 use access_tests::seed::{self, ids};
 use access_tests::TestDb;

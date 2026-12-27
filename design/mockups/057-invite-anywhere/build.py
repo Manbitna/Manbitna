@@ -364,7 +364,7 @@ sections = [
 data = json.dumps({"pages": pages, "sections": sections}, ensure_ascii=False).replace("</", "<\\/")
 
 out.write_text("""<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Manbitna · 055 · Invite from anywhere (mockup)</title>
+<title>Manbitna · 057 · Invite from anywhere (mockup)</title>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>body{margin:0;background:#FAF9F7;color:#1C1B19;font-family:Figtree,system-ui,sans-serif}
 main{max-width:1330px;margin:0 auto;padding:40px 24px 100px}h1{font-size:32px;margin:0}h2{font-size:23px;margin:56px 0 4px}
@@ -373,7 +373,7 @@ figure{margin:24px 0 0}figcaption{font-weight:600;margin-bottom:8px}.scroll{over
 iframe{display:block;border:1px solid #D8D2C6;border-radius:12px;background:#fff}iframe.web{width:1280px;height:760px}
 iframe.phone{width:375px;height:780px;border:8px solid #1C1B19;border-radius:40px}
 .phones{display:flex;flex-wrap:wrap;gap:24px}.phones figcaption{text-align:center}</style></head><body><main id="m">
-<h1>055 · Invite from anywhere</h1><p>Real pages captured from the demo school, with only the invite controls added. Account states are invented for the mockup.</p></main>
+<h1>057 · Invite from anywhere</h1><p>Real pages captured from the demo school, with only the invite controls added. Account states are invented for the mockup.</p></main>
 <script type="application/json" id="data">""" + data + """</script>
 <script>
 const D=JSON.parse(document.getElementById('data').textContent),m=document.getElementById('m');

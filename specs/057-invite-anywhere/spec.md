@@ -1,6 +1,6 @@
 # Feature Specification: Invite from anywhere
 
-**Feature Branch**: `055-invite-anywhere`
+**Feature Branch**: `057-invite-anywhere`
 
 **Created**: 2026-12-27
 
@@ -8,8 +8,8 @@
 
 **Input**: User description: "The direction and office staff invite any person without an account in one or two taps from every place that person appears, on web, Android and iPhone, with one redesigned invite form."
 
-**Approved screens**: [mockup](../../design/mockups/055-invite-anywhere/index.html) and its
-[notes](../../design/mockups/055-invite-anywhere/NOTES.md) (founder, round 6, 2026-12-27).
+**Approved screens**: [mockup](../../design/mockups/057-invite-anywhere/index.html) and its
+[notes](../../design/mockups/057-invite-anywhere/NOTES.md) (founder, round 6, 2026-12-27).
 
 Throughout, an **inviter** is someone allowed to manage invitations today. This feature gives no one
 new rights and changes no access rule.

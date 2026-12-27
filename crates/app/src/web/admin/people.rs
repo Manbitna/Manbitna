@@ -866,7 +866,7 @@ async fn list(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewPeople)?;
-    // Old links to the invitation sheet open the form itself (055).
+    // Old links to the invitation sheet open the form itself (057).
     if let Some(person) = query.get("invite").and_then(|v| Uuid::parse_str(v).ok()) {
         let to = school_path(&req.actor.school.slug, format_args!("/{}/invite?person={person}&back={}", req.actor.role.as_str(), url_encode(&people_path(&req.actor))));
         return Ok(see_other(&to));
