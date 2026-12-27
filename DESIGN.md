@@ -329,6 +329,11 @@ Rules from the founder's review of the pupil, teacher and progress screens (048)
 
 - **Say each thing once.** The page title is in the app bar, never a heading in the body. A header carries who or what the page is about; facts below do not repeat its name, number or status.
 - **One school-coloured block.** A record's header holds identity, its main actions or figures. Do not stack a name band and a card of the same colour.
+- **Never stack buttons.** A sheet or dialog ends in one row: Cancel beside the primary action at the end, any
+  other action (restore, clear) as a quiet button at the start. A lone action spans the width. A column of two
+  or more buttons, or buttons of different widths piled up, is not acceptable on any platform.
+- **Build the approved mockup.** When a feature has mockups, compare each built screen with them side by side;
+  a difference is a bug unless it was agreed.
 - **Fill the width or move to the bar.** A button never sits alone at one side with empty space beside it. A list's add action is «+» in the app bar; a tab's main action spans the page; export and print are icons.
 - **Row actions start where the name starts.** The one or two frequent ones are labelled buttons of equal width; the rest, and anything destructive, sit behind «⋮». No rows of bare icons, and no text link beside them.
 - **Short facts go side by side,** in one card of two columns. Full-width label and value rows are for long values.

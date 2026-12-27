@@ -252,7 +252,7 @@ struct MbDataView<Header: View>: View {
                 )
                 .submitLabel(.done)
                 .onSubmit(printNamed)
-                MbButton(l10n.t("progress-print-action"), action: printNamed)
+                MbButton(l10n.t("progress-print-action"), size: .wide, action: printNamed)
             }
             .padding(Tokens.Space.s4)
         }

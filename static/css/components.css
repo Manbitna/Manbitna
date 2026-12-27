@@ -1647,7 +1647,11 @@ margin: 0;
 }
 .dv-cols { padding: 16px; white-space: normal; }
 .dv-cols form.is-compact { display: none; }
-.dv-col { display: block; min-block-size: 44px; }
+.dv-cfoot [name="reset"] { order: -1; margin-inline-end: auto; }
+.dv-cfoot [data-variant="primary"] { order: 1; }
+.dv-col { display: flex; align-items: center; gap: 8px; min-block-size: 44px; border-block-end: var(--mb-hair) solid var(--mb-line); }
+.dv-col small { margin-inline-start: auto; color: var(--mb-fg2); }
+.dv-sample { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-block: 8px 12px; padding: 12px; border-radius: var(--mb-radius-control); background: var(--mb-bg); }
 @media (max-width: 599px) {
 .dv-cols form.is-compact { display: block; }
 .dv-cols form.is-wide { display: none; }

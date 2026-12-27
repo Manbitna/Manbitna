@@ -68,9 +68,12 @@ struct MbColumnsPicker: View {
                 Text(verbatim: draft.isEmpty ? sample.second : sample.joined(fields, draft))
                     .mbText(theme.type.body).foregroundStyle(theme.colors.fg).lineLimit(1)
             }
-            MbButton(l10n.t("dv-columns-save")) { onSave(draft) }
-            MbButton(l10n.t("dv-columns-reset"), variant: .secondary) { draft = "" }
-            MbButton(l10n.t("action-cancel"), variant: .secondary, action: onCancel)
+            HStack(spacing: Tokens.Space.s2) {
+                MbButton(l10n.t("dv-columns-reset"), variant: .quiet) { draft = "" }
+                Spacer(minLength: 0)
+                MbButton(l10n.t("action-cancel"), variant: .secondary, action: onCancel)
+                MbButton(l10n.t("dv-columns-save")) { onSave(draft) }
+            }
         }
         .padding(Tokens.Space.s4)
     }
