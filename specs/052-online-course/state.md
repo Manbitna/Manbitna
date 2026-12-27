@@ -50,3 +50,5 @@ The owner clarified that visible rooms never time out for inactivity. FR-020–0
 ## Revision 3 implementation
 
 2026-12-27. `/speckit-analyze` found no critical issue. Owner chose web only, 30 / 2 / 5 minute away timings and commits on PR 155. Native clients follow. Real media stays gated on T001 and T002 in staging.
+
+The web round is implemented on PR 155: audio on timetable sessions with restart, live markers, participant grid, reconnect, away expiry and empty-room closure. See "Progress on the web round" in tasks.md for what is still open. Next: browser tests against the real provider in staging, then native clients.

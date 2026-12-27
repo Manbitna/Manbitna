@@ -76,8 +76,8 @@ Paths are relative to the repository root. Proposed new files are named where ne
 Apply these changes to the existing web pilot before porting its flows to native clients.
 
 - [ ] T038 [US1] Test occurrence identity, cancelled and reassigned sessions, expired cover, duplicate starts, stale reviews and mismatched schools in `tests/access/tests/voice_lessons.rs`. Race cancellation with host confirmation and verify zero sends (FR-001–005).
-- [ ] T039 [US1] Add the school and session reference (`Voice lesson.timetable session reference` and `Voice lesson.reviewed session revision` in [data-model.md](data-model.md)), preserve unlinked history and enforce open-room uniqueness in `migrations/`. Drop the 30-minute deadline check from `0114_voice_lessons.sql` with a new migration and remove the 60-second host-absent suspension from `crates/domain/src/voice_lessons.rs` and `crates/db/src/voice_lessons.rs`. Bind start, roster, expiry, revocation and cleanup to the session in `crates/db/src/voice_lessons.rs` and `crates/db/src/voice_lessons/media.rs` (FR-001, FR-004, FR-005, FR-013, FR-016).
-- [ ] T040 [US1] Replace group setup routes and shortcuts in `crates/app/src/web/voice_lessons.rs`, `crates/app/src/web/teacher/groups.rs` and `crates/app/templates/homes/teacher.html`. Wire the register or session action in both attendance modes. Regenerate clients against the revised OpenAPI contract for T016–017 (FR-002, FR-003, FR-017).
+- [x] T039 [US1] Add the school and session reference (`Voice lesson.timetable session reference` and `Voice lesson.reviewed session revision` in [data-model.md](data-model.md)), preserve unlinked history and enforce open-room uniqueness in `migrations/`. Drop the 30-minute deadline check from `0114_voice_lessons.sql` with a new migration and remove the 60-second host-absent suspension from `crates/domain/src/voice_lessons.rs` and `crates/db/src/voice_lessons.rs`. Bind start, roster, expiry, revocation and cleanup to the session in `crates/db/src/voice_lessons.rs` and `crates/db/src/voice_lessons/media.rs` (FR-001, FR-004, FR-005, FR-013, FR-016).
+- [x] T040 [US1] Replace group setup routes and shortcuts in `crates/app/src/web/voice_lessons.rs`, `crates/app/src/web/teacher/groups.rs` and `crates/app/templates/homes/teacher.html`. Wire the register or session action in both attendance modes. Regenerate clients against the revised OpenAPI contract for T016–017 (FR-002, FR-003, FR-017).
 - [ ] T041 [US2] Test an unselected classmate, shared guardian, revoked link and two same-group sessions in `crates/app/tests/voice_lessons.rs`. Replace separate cards with authorised session markers in `crates/app/src/web/family.rs` and `crates/app/templates/components/week_grid.html`. Route `crates/app/src/voice_alerts.rs` destinations through session details and verify muted join (FR-005–009).
 - [ ] T042 [US3] Test and implement the teacher grid, offer without a raised hand, decline, confirmed mute, neutral pupil view and return to session in `crates/app/templates/voice_lessons/call.html`, `static/js/realtime-voice.js` and `crates/db/src/voice_lessons.rs`. Verify ending audio never changes the session or register (FR-010–015).
 - [ ] T043 [US3] Attach fictional audio to existing sessions in `tools/seed/src/demo/`. Exercise all three stories in `android/`, `ios/Manbitna/` and web, including session changes, access loss, demo mailbox isolation and budgets. Record results in `specs/052-online-course/checklists/provider-validation.md` before cutover (FR-017–019, SC-001–006).
@@ -96,6 +96,17 @@ Owner decision. This round implements web only. Android and iPhone voice screens
 T040 supersedes T015. T041 supersedes T022 and the card reads in T021. T042 supersedes T030. T044–T048 extend T028 and T029. Close a superseded task together with the task that replaces it.
 
 - [ ] T049 [US3] Web part of T043, T046 and T048. Demo audio on existing sessions, in-place recovery, connection status, away countdown and leave in `tools/seed/src/demo/`, `static/js/` and `tests/e2e/` (FR-009–014, FR-018, FR-020–022, SC-006, SC-007).
+
+### Progress on the web round
+
+T039 and T040 are built. These stay open:
+
+- T038, T044: tests cover one broadcast per session, restart, cancellation, teacher of record, selection, other schools and decline. No concurrency races or cover-expiry cases yet.
+- T041: markers are on Home and the child's schedule. The tests are in `tests/access/tests/voice_lessons.rs` and `crates/app/tests/demo_mailbox.rs`. The row links to the lesson page, where the pupil joins, instead of joining from the row.
+- T042, T046, T048, T049: built on web. The live client (reconnect, away warning, leave on close) has no automated test and has not run against a real provider. There is no end-to-end test.
+- T045: restart creates a new alert through the existing path. Changed subsets and stale destinations are untested.
+- T047: built and tested in the database, without the race cases.
+- T049: demo data holds one past lesson on a session. A visitor can start live audio only while a session of theirs is running.
 
 ## Dependencies and execution
 
