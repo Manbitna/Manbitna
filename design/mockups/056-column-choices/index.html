@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>056 · Choosing what to show</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap');
+body{background:#faf9f6;color:#201f1d;margin:0 auto;padding:32px 3vw 70px;max-width:1280px;font:16px/1.5 Figtree,system-ui,sans-serif}
+h1,h2,p,figure{margin:0}h1{font-size:clamp(26px,3vw,36px);letter-spacing:-.03em}h2{margin-top:48px}
+p{color:#58554f;max-width:78ch;margin:5px 0 20px}a{color:#22614c}
+figcaption,small{font:13px/1.6 'JetBrains Mono',ui-monospace,monospace;color:#59564f}
+iframe{display:block;border:1px solid #d5d3cc;border-radius:14px;width:100%;height:900px;background:white;box-sizing:border-box}
+section{display:flex;gap:32px;flex-wrap:wrap}figure{width:min(392px,100%)}figure iframe{border-radius:34px;height:846px;margin-top:8px}
+.wide{overflow:auto}.wide iframe{min-width:1000px}header{display:flex;justify-content:space-between;align-items:center}
+</style>
+<header><small>056 / STUDENT DIRECTORY</small><a href="#phones">Phone layouts ↓</a></header>
+<h1>Which details do you need today?</h1>
+<p>Use the columns icon beside Print or <a href="#picker">see the open picker</a>. Click any column heading three times to try ascending, descending and original order. Switch to <b lang="ar">يحتاجون متابعة</b> to see what stays visible when a record needs attention.</p>
+<div class="wide"></div>
+<h2 id="phones">One line under the name</h2>
+<p>Tap the columns icon beside Print. Check each detail separately. Follow-up always shows what’s missing.</p>
+<section><figure><figcaption>Android · Directory</figcaption></figure><figure><figcaption>iPhone · Detail picker</figcaption></figure></section>
+<h2 id="picker">Desktop column picker</h2>
+<p>Check individual fields to preview a row. Save to update both desktop examples.</p>
+<div class="wide"></div>
+<template>
+<link rel="stylesheet" href="../../../static/css/tokens.css"><link rel="stylesheet" href="../../../static/css/base.css"><link rel="stylesheet" href="../../../static/css/components.css">
+<style>
+@font-face{font-family:"Noto Kufi Arabic";src:url("../../../static/fonts/noto-kufi-arabic.woff2") format("woff2");font-weight:400 700}@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400}@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600 700}
+body{margin:0;font:16px/1.6 var(--mb-font-ui);display:flex;min-height:100vh;color:var(--mb-fg);background:var(--mb-bg)}
+button{cursor:pointer}button.dv-view,button.dv-sort,.reset{border:none;background:none;font-family:inherit}.reset{font-size:15px}.dv-view[aria-current]{background:var(--mb-main-tint)}.dv-tool[hidden]{display:none}
+svg.icon{width:20px;height:20px;flex:none}
+aside{width:200px;background:var(--mb-rail);padding:16px 12px;border-inline-end:1px solid var(--mb-line-strong);flex:none}
+aside div,.band,.chooser-head,.item,.sample,.chooser-actions,.pair{display:flex;align-items:center;gap:10px}
+aside div{border-radius:12px;padding:0 12px;height:44px;color:var(--mb-fg2)}
+aside strong{display:flex;gap:10px;align-items:center;padding:0 6px 24px}aside small{display:block;margin:20px 12px 4px;color:var(--mb-fg2)}
+aside .active{color:var(--mb-main-text);font-weight:600;background:var(--mb-surface);box-shadow:var(--mb-shadow-card)}
+main{padding:20px;flex:1;min-width:0}
+.band{background:var(--mb-main);color:white;border-radius:20px;padding:20px 24px;margin-bottom:16px}
+h1,h2{font:700 23px/1.65 var(--mb-font-heading);margin:0}
+h1,.grow{flex:1}.band .pair{background:white;color:var(--mb-main-text);padding:0 16px;height:44px;border-radius:var(--mb-radius-control);font-weight:600}
+.select-wrap{position:relative;display:inline-flex;align-items:center}
+.select-wrap .select-chevron{inset-inline-end:8px}
+.select-wrap select.dv-tool{appearance:none;padding-inline:14px 36px}
+.dv-sort{font:inherit;padding:0}.dv-sort .icon{width:16px;height:16px}
+.dv-sort:hover,th[aria-sort] .dv-sort{color:var(--mb-main-text)}
+.dv-search{flex:1}.dv-bar{flex-wrap:nowrap}.dv-view{flex:none}
+.scroll{overflow:auto;scrollbar-width:thin}.scroll::-webkit-scrollbar{display:block;height:7px}
+.dv .chip{font-size:14px}.good{color:var(--mb-main-text);background:var(--mb-main-tint);border-radius:9px;padding:4px 10px;display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:600}
+.good svg.icon,.muted svg.icon{width:16px;height:16px}
+.muted,small{color:var(--mb-fg2);font-size:14px}
+dialog{border:none;border-radius:22px;width:min(560px,96%);padding:0;background:var(--mb-raised);color:inherit;margin:auto;max-height:90vh;overflow:auto}
+dialog::backdrop{background:rgb(18 20 23 / .36)}
+#heading:focus{outline:none}.chooser-head{padding:16px 20px 10px}h2{font-size:20px}
+.sample{background:var(--mb-sunken);border-radius:14px;margin:0 20px 12px;padding:12px 16px;flex-wrap:wrap;gap:10px 16px}
+.sample span{display:grid;font-size:15px}.sample small{font-size:13px}
+.item{min-height:48px;margin:0 20px;border-bottom:1px solid var(--mb-line);cursor:pointer}
+.item input{width:20px;height:20px;accent-color:var(--mb-main);margin:0}
+.item:hover{color:var(--mb-main-text)}.item:has(:disabled){cursor:default}
+.item .muted{display:flex;gap:6px;align-items:center}
+.chooser-actions{padding:14px 20px 20px}.reset{font-weight:600;color:var(--mb-main-text);min-height:44px}.reset:disabled{color:var(--mb-fg2);cursor:default}
+.hint{margin:12px 20px 0;color:var(--mb-fg2);font-size:14px}
+.phone main{padding:0 10px;display:flex;flex-direction:column;height:100vh}
+.phone .band{margin:0 -10px 12px;border-radius:0;padding:12px 18px 18px;flex-wrap:wrap}
+.status{width:100%;display:flex;justify-content:space-between;font:600 13px system-ui;padding:2px 6px 8px}
+.phone .dv{overflow:auto;flex:1}.phone .dv-bar{gap:6px;padding-inline:8px}
+.phone .dv-view{padding-inline:10px}.phone dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0}
+.phone .sample{flex-wrap:nowrap}.phone .sample>div{min-width:0}.phone .sample .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.phone .sample .good{flex:none}.phone .item{min-height:54px}.phone .sample{justify-content:space-between}.phone .sample .good{display:flex}
+footer{display:flex;padding:10px 0 20px;justify-content:space-around;font-size:12px}footer span{display:grid;justify-items:center;gap:3px}footer span:last-child{color:var(--mb-main-text);font-weight:600}
+.phone .dv-second{max-width:100%}.phone .dv-id{overflow:hidden;text-overflow:ellipsis}
+.phone .chooser-actions{padding-bottom:26px}
+</style>
+<body>
+<aside></aside><main><div class="band"></div>
+<div class="dv" data-js>
+<nav class="dv-views"></nav><div class="dv-bar"></div><div class="scroll"></div><div class="dv-foot"></div>
+</div></main>
+<dialog aria-labelledby="heading"></dialog>
+<script>
+const $=s=>document.querySelector(s), device=document.documentElement.dataset.device, phone=device==='ios'||device==='android'
+document.body.className=phone?'phone':''
+const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"/></svg>'
+const layout='<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16m6-16v16"/>'
+const glyph='<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">'+layout+'</svg>'
+const pupils=[
+['آدم خليفي','الأولى ب','زينب خليفي','D26-055',true,'رقم غير موثّق'],
+['إبراهيم بلقاسم','الثانية ب','سمية بلقاسم','D26-040',false,''],
+['أحمد بن يحيى','الأولى أ','إيمان بن يحيى','D26-088',true,''],
+['إسحاق العمري','الثانية أ','كريم العمري','D26-021',true,''],
+['إيمان بن علي','الثالثة أ','ليلى بن علي','D26-013',false,'رقم غير موثّق'],
+['بلال حمّادي','الأولى أ','نورة حمّادي','D26-014',true,''],
+['تسنيم مراد','الثانية أ','يوسف مراد','D26-067',true,''],
+['خديجة منصوري','الثالثة أ','—','D26-082',false,'وليّ الأمر'],
+['رائد بوعلام','الأولى ب','آمنة بوعلام','D26-092',true,'']]
+const nav=[['house','الرئيسية'],['calendar-days','الجدول'],['message-circle','الرسائل'],['bell','الإشعارات'],['school','المدرسة']]
+const links=a=>a.map(([i,t])=>'<div class="'+(t==='الطلاب'?'active':'')+'">'+icon(i)+t+'</div>').join('')
+if(phone){
+ $('aside').remove()
+ $('main').insertAdjacentHTML('beforeend','<footer>'+nav.map(([i,t])=>'<span>'+icon(i)+t+'</span>').join('')+'</footer>')
+}else $('aside').innerHTML='<strong><img width="34" src="../../../static/brand/mark-sidr.png">مدرسة النور</strong>'+links(nav.slice(0,4))+'<small>المدرسة</small>'+links([['graduation-cap','الطلاب'],['users','المجموعات'],['user','الفريق'],['wallet','المالية'],['settings','إدارة المدرسة']])
+$('.band').innerHTML=(phone?'<div dir="ltr" class="status"><b>9:41</b><span>▴  Wi-Fi  ▰</span></div>':'')+'<h1>الطلاب</h1><span class="pair">'+icon('user-plus')+'تسجيل طالب</span><span class="hdr-btn">'+icon('ellipsis')+'</span>'
+let attention=false, sortColumn=null, direction=0, draft, saved, failed=false
+const dialog=$('dialog'), defaults=[0,1,2,5], key='056:nour:office:director:students:v2:'+(phone?device:'web')
+const label=['الاسم','المجموعة','وليّ الأمر','الرقم المدرسي','التأمين','الحالة']
+const same=a=>String(a)===String(defaults)
+try{saved=JSON.parse(localStorage.getItem(key))||defaults}catch{saved=defaults;failed=true}
+const selected=new Set()
+$('.dv-bar').innerHTML='<div class="dv-search">'+icon('search')+'<input type="search" aria-label="بحث" placeholder="'+(phone?'بحث':'اسم الطالب أو وليّ الأمر أو الرقم المدرسي')+'"></div>'+(phone?'':'<span class="select-wrap"><select class="dv-tool" aria-label="المجموعة"><option value="">كل المجموعات</option>'+[...new Set(pupils.map(r=>r[1]))].map(g=>'<option>'+g+'</option>').join('')+'</select><span class="select-chevron" aria-hidden="true">'+icon('chevron-down')+'</span></span>')+'<span class="dv-tool is-icon">'+icon('funnel')+'</span><button id="choose" class="dv-tool is-icon" aria-label="اختيار الأعمدة" aria-haspopup="dialog">'+glyph+'</button><span class="dv-tool is-icon">'+icon('printer')+'</span>'
+const value=(r,i)=>i===4?r[i]?'مؤمَّن':'غير مؤمَّن':i===5?attention?r[5]:'مسجّل':'<bdi>'+r[i]+'</bdi>'
+const status=r=>'<span class="good">'+icon('check')+'مسجّل</span>'
+const detail=(r,a)=>attention?r[5]:a.filter(i=>i>0&&i<5).map(i=>value(r,i)).join(' · ')
+const rows=()=>pupils.filter(r=>(!attention||r[5])&&r.join(' ').toLowerCase().includes($('input').value.trim().toLowerCase())&&(!$('.dv-bar select')?.value||r[1]===$('select').value))
+const collator=new Intl.Collator('ar',{numeric:true})
+function heading(i){
+ const state=i===sortColumn?direction:0
+ const arrow=['arrow-up-down','arrow-up','arrow-down'][state]
+ const action=['ترتيب تصاعدي','ترتيب تنازلي','إلغاء الترتيب'][state]
+ const aria=state?' aria-sort="'+(state===1?'ascending':'descending')+'"':''
+ return '<th scope="col"'+aria+'><button class="dv-sort" data-col="'+i+'" aria-label="'+label[i]+'، '+action+'">'+label[i]+icon(arrow)+'</button></th>'
+}
+function render(){
+ label[5]=attention?'الناقص':'الحالة'
+ const list=rows()
+ if(!saved.includes(sortColumn)){sortColumn=null;direction=0}
+ if(direction){
+  const field=r=>sortColumn===5&&!attention?'مسجّل':sortColumn===4?value(r,4):r[sortColumn]
+  list.sort((a,b)=>collator.compare(field(a),field(b))*(direction===1?1:-1))
+ }
+ $('#choose').dataset.on=!same(saved)
+ $('#choose').hidden=phone&&attention
+ $('.dv-views').innerHTML=['المسجّلون','يحتاجون متابعة'].map((t,i)=>'<button class="dv-view" '+(i===+attention?'aria-current="page"':'')+'>'+t+' <bdi>'+(i?3:9)+'</bdi></button>').join('')
+ document.querySelectorAll('.dv-view').forEach((b,i)=>b.onclick=()=>{attention=!!i;selected.clear();render()})
+ const check=(id,on)=>'<label class="dv-ck"><input type="checkbox" aria-label="'+id+'" '+(on?'checked':'')+'></label>'
+ const widths=[175,122,165,148,116,140]
+ $('.scroll').innerHTML=list.length?'<table style="min-width:'+(phone?0:saved.reduce((n,i)=>n+widths[i],120))+'px"><colgroup><col class="dv-cck">'+saved.map(i=>'<col style="width:'+widths[i]+'px">').join('')+'<col class="dv-cact"></colgroup><thead><tr><th class="dv-ckc">'+check('تحديد الكل',list.every(r=>selected.has(r)))+'</th>'+(phone?[]:saved).map(heading).join('')+'<th></th></tr></thead><tbody>'+list.map(r=>'<tr class="dv-r"><td class="dv-ckc">'+check(r[0],selected.has(r))+'</td>'+(phone?[0,5]:saved).map(i=>i===0?'<td class="dv-title"><span class="dv-id">'+r[0]+'</span><span class="dv-second">'+(phone?detail(r,saved):'')+'</span></td>':'<td class="'+(i===5&&!attention?'dv-trail':'')+'">'+(i===5&&!attention?status(r):value(r,i))+'</td>').join('')+'<td class="dv-end"><div class="dv-acts"><span class="dv-more">'+icon('ellipsis')+'</span></div></td></tr>').join('')+'</tbody></table>':'<p class="dv-none">لا توجد نتائج</p>'
+ $('.dv-foot').textContent=failed?'تعذّر حفظ الاختيار على هذا الجهاز':selected.size?'عدد المحدّدين '+selected.size:'عدد الطلاب '+list.length
+ if(!list.length||phone)return
+ document.querySelectorAll('.dv-sort').forEach(button=>button.onclick=()=>{
+  const col=Number(button.dataset.col)
+  direction=sortColumn===col?(direction+1)%3:1
+  sortColumn=direction?col:null
+  const scroll=$('.scroll').scrollLeft
+  render()
+  $('.scroll').scrollLeft=scroll
+  $('.dv-sort[data-col="'+col+'"]').focus({preventScroll:true})
+ })
+ document.querySelectorAll('.dv-ck input').forEach((b,i)=>b.onchange=()=>{for(const r of i?[list[i-1]]:list)b.checked?selected.add(r):selected.delete(r);render()})
+}
+$('input').oninput=()=>{selected.clear();render()}
+if(!phone)$('select').onchange=$('input').oninput
+function preview(){
+ const r=rows()[0]||pupils.find(r=>!attention||r[5])
+ $('.sample').innerHTML=phone?'<div><b>'+r[0]+'</b><div class="muted">'+detail(r,draft)+'</div></div>'+status(r):draft.map(i=>'<span><small>'+label[i]+'</small>'+value(r,i)+'</span>').join('')
+ $('.reset').disabled=same(draft)
+ document.querySelectorAll('.item input').forEach(b=>b.checked=draft.includes(+b.value))
+}
+function openPicker(){
+ draft=[...saved]
+ dialog.innerHTML='<div class="chooser-head"><h2 class="grow" tabindex="-1" autofocus id="heading">'+'أعمدة الطلاب'+'</h2><button class="dv-more" aria-label="إغلاق">'+icon('x')+'</button></div><div class="sample" aria-live="polite"></div>'+
+ [0,1,2,3,4,5].map(i=>{
+ const fixed=i===0||i===5
+ return '<label class="item"><input type="checkbox" name="field" value="'+i+'" '+(fixed?'disabled':'')+'><span class="grow">'+label[i]+'</span><span class="muted">'+(fixed?icon('lock')+'ثابت':defaults.includes(i)?'مقترح':'')+'</span></label>'
+ }).join('')+'<p class="hint">يُحفظ اختيارك لقائمة الطلاب على هذا الجهاز.</p><div class="chooser-actions"><button class="reset">استعادة المقترح</button><span class="grow"></span><button class="dv-tool cancel">إلغاء</button><button class="btn" data-variant="primary">حفظ</button></div>'
+ dialog.querySelector('.dv-more').onclick=$('.cancel').onclick=()=>dialog.close()
+ dialog.onchange=()=>{draft=Array.from(dialog.querySelectorAll('input:checked'),b=>+b.value);preview()}
+ $('.reset').onclick=()=>{draft=[...defaults];preview()}
+ $('.chooser-actions .btn').onclick=()=>{
+ saved=draft
+ try{if(same(saved))localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(saved));failed=false}catch{failed=true}
+ dialog.close();render()
+ }
+ preview();dialog.showModal()
+}
+window.addEventListener('storage',e=>{
+ if(e.key===key){saved=JSON.parse(e.newValue)||defaults;render();if(dialog.open){draft=[...saved];preview()}}
+})
+$('#choose').onclick=openPicker
+render()
+if(device==='picker')openPicker()
+if(device==='ios'&&same(saved)){
+ try{if(!sessionStorage.getItem('056:seen')){sessionStorage.setItem('056:seen','1');openPicker()}}catch{openPicker()}
+}
+</script>
+</body>
+</template>
+<script>
+const sprite="<svg style=\"position:absolute\" width=\"0\" height=\"0\"><symbol id=\"i-message-circle\" viewBox=\"0 0 24 24\" data-mirror=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/></symbol><symbol id=\"i-user-plus\" viewBox=\"0 0 24 24\" data-mirror=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><line x1=\"19\" x2=\"19\" y1=\"8\" y2=\"14\"/><line x1=\"22\" x2=\"16\" y1=\"11\" y2=\"11\"/></symbol><symbol id=\"i-arrow-up\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/></symbol><symbol id=\"i-arrow-down\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/></symbol><symbol id=\"i-check\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></symbol><symbol id=\"i-x\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></symbol><symbol id=\"i-search\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/></symbol><symbol id=\"i-ellipsis\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/></symbol><symbol id=\"i-house\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></symbol><symbol id=\"i-settings\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></symbol><symbol id=\"i-user\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/></symbol><symbol id=\"i-users\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/></symbol><symbol id=\"i-bell\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/></symbol><symbol id=\"i-printer\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"/><path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"/><rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"/></symbol><symbol id=\"i-phone\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/></symbol><symbol id=\"i-calendar-days\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 2v3\"/><path d=\"M16 2v3\"/><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M8 13h.01\"/><path d=\"M12 13h.01\"/><path d=\"M16 13h.01\"/><path d=\"M8 17h.01\"/><path d=\"M12 17h.01\"/><path d=\"M16 17h.01\"/></symbol><symbol id=\"i-school\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 21v-3a2 2 0 0 0-4 0v3\"/><path d=\"M18 4.933V21\"/><path d=\"m4 6 7.106-3.79a2 2 0 0 1 1.788 0L20 6\"/><path d=\"m6 11-3.52 2.147a1 1 0 0 0-.48.854V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a1 1 0 0 0-.48-.853L18 11\"/><path d=\"M6 4.933V21\"/><circle cx=\"12\" cy=\"9\" r=\"2\"/></symbol><symbol id=\"i-graduation-cap\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/></symbol><symbol id=\"i-wallet\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/><path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/></symbol><symbol id=\"i-lock\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></symbol><symbol id=\"i-funnel\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z\"/></symbol><symbol id=\"i-chevron-down\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></symbol><symbol id=\"i-arrow-up-down\" viewBox=\"0 0 24 24\" data-mirror=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m21 16-4 4-4-4\"/><path d=\"M17 20V4\"/><path d=\"m3 8 4-4 4 4\"/><path d=\"M7 4v16\"/></symbol></svg>"
+for(const [i,target] of document.querySelectorAll('.wide,figure').entries()){
+ const frame=document.createElement('iframe')
+ frame.title=['Web · Students','Android · Students','iPhone · Students','Web · Column picker'][i]
+ frame.srcdoc='<!doctype html><html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light" data-device="'+['web','android','ios','picker'][i]+'">'+document.querySelector('template').innerHTML.replace('<aside>',sprite+'<aside>')+'</html>'
+ target.append(frame)
+}
+</script>
+</html>
