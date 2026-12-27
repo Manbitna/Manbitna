@@ -262,16 +262,11 @@ dialog.sheet:not([open]):target {
   justify-items: end;
 }
 
-.guardian-row-contact,
-.guardian-row-actions {
+.guardian-row-contact {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-1) var(--mb-space-2);
-}
-
-.guardian-row-actions form {
-  margin: 0;
 }
 
 /* On a phone the end column goes under the guardian, over the whole row. */

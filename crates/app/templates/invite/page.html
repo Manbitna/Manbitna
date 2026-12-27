@@ -1,0 +1,63 @@
+{% extends "layouts/app.html" %}
+{# The invite form (055 FR-009 to FR-016): a page of its own without the script, a centred sheet over
+   the page it was opened from with it (static/js/invite.js shows `#invite-sheet`). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
+{% import "components/date.html" as dates %}
+{% import "components/feedback.html" as fb %}
+{% import "components/profile_photo.html" as portrait %}
+{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script><script src="/js/profile-photo.js" defer></script>{% endblock %}
+{% block page %}
+{% call fb::sheet("invite-sheet", tr.t("invite-title"), tr.t("action-close"), "default", true, close_href) %}
+{% if who.is_none() %}
+<div class="stack">
+  {% if !errors.person.is_empty() %}{{ fb::banner("error", errors.person) }}{% endif %}
+  <div class="field">
+    <label class="field-label" for="invite-q">{{ tr.t("invite-who") }}</label>
+    <span class="field-wrap"><input class="field-input" id="invite-q" name="q" type="search" dir="auto" autocomplete="off" autofocus placeholder="{{ tr.t("invite-who-placeholder") }}"
+      hx-get="{{ action }}/people?back={{ back_query }}" hx-trigger="input changed delay:250ms, search" hx-target="#invite-choices" hx-sync="this:replace"></span>
+  </div>
+  <div id="invite-choices" aria-live="polite"></div>
+</div>
+{% else %}
+<form method="post" action="{{ action }}" enctype="multipart/form-data" class="stack" novalidate data-profile-photo-invite
+      hx-post="{{ action }}" hx-encoding="multipart/form-data" hx-swap="none">
+  <input type="hidden" name="person_id" value="{{ person_id }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  {% if !errors.form.is_empty() %}{{ fb::banner("error", errors.form) }}{% endif %}
+  {% if let Some(w) = who %}
+  <div class="invite-who"><div><strong>{{ w.name }}</strong><p class="t-small">{{ w.kinds }}</p></div>
+    <a class="btn" data-variant="secondary" data-size="small" href="{{ change_href }}" hx-get="{{ change_href }}" hx-target="#invite-sheet" hx-select="#invite-sheet" hx-swap="outerHTML ignoreTitle:true">{{ tr.t("invite-change-person") }}</a></div>
+  {% endif %}
+  {% if ask_email %}
+  <div id="invite-email-{{ person_id }}" hx-preserve="true">{% call inputs::field("email", tr.t("field-email"), "ltr", email, "", errors.email, false, false, false, "", "email", "email") %}{% endcall %}</div>
+  {% else if !email.is_empty() %}
+  <p><bdi class="ltr">{{ email }}</bdi></p>
+  {% else if email_refused %}
+  {{ fb::banner("warning", tr.t("invite-email-guardian")) }}
+  {% endif %}
+  {% if !ask_email && !errors.email.is_empty() %}{{ fb::banner("error", errors.email) }}{% endif %}
+  <div hx-get="{{ action }}" hx-trigger="change from:#role" hx-include="closest form" hx-params="person_id,role,back,grants" hx-target="#invite-sheet" hx-select="#invite-sheet" hx-swap="outerHTML ignoreTitle:true">
+    {% call inputs::select("role", tr.t("invite-role-label"), roles, role, "", errors.role, true) %}{% endcall %}
+  </div>
+  <details{% if !errors.starts_on.is_empty() || !errors.ends_on.is_empty() %} open{% endif %}>
+    <summary>{{ tr.t("invite-more") }}</summary>
+    <div class="stack">
+      <p class="t-small">{{ tr.t("invite-more-note") }}</p>
+      {% if !permits.is_empty() %}
+      <fieldset class="stack invite-grants">
+        <legend class="field-label">{{ tr.t("invite-initial-grants-label") }}</legend>
+        {% for p in permits %}{{ choices::checkbox("grants", p.label, p.checked, false, false, "", p.value, p.hint) }}{% endfor %}
+      </fieldset>
+      {% endif %}
+      {{ portrait::picker(tr) }}
+      {% call dates::date("starts_on", tr.t("invite-starts-on"), date_cfg, starts_on, false, "", "", errors.starts_on) %}{% endcall %}
+      {% call dates::date("ends_on", tr.t("invite-ends-on"), date_cfg, ends_on, false, "", tr.t("invite-ends-help"), errors.ends_on) %}{% endcall %}
+    </div>
+  </details>
+  <div class="sheet-actions">{% call actions::button(tr.t("invite-submit"), "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ close_href }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
+</form>
+{% endif %}
+{% endcall %}
+{% endblock %}

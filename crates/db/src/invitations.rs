@@ -104,6 +104,8 @@ pub enum InviteError {
     NotFound,
     /// The invitation is not open any more (accepted, revoked, expired where pending is needed).
     NotOpen,
+    /// A permission that means nothing for the role (055 FR-016).
+    PermissionNotApplicable,
     Db(Error),
 }
 
@@ -115,6 +117,7 @@ impl std::fmt::Display for InviteError {
             InviteError::InvalidWindow => f.write_str("the membership window ends before it starts"),
             InviteError::NotFound => f.write_str("no such invitation or person"),
             InviteError::NotOpen => f.write_str("the invitation is not open"),
+            InviteError::PermissionNotApplicable => f.write_str("a permission does not apply to the role"),
             InviteError::Db(e) => write!(f, "{e}"),
         }
     }
@@ -191,6 +194,67 @@ pub struct InvitationRecord {
     pub state: InvitationState,
     pub expires_at: DateTime<Utc>,
     pub queued_until: Option<DateTime<Utc>>,
+}
+
+/// What an inviter may know about a person's account (055 data-model `AccountState`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct AccountRow {
+    pub has_email: bool,
+    pub has_account: bool,
+    pub guardian: bool,
+    pub student: bool,
+    pub staff: bool,
+    /// A pending, unexpired invitation, sent or held by the daily quota.
+    pub pending: Option<Uuid>,
+}
+
+/// The account state of each of `people`, in one round trip. Request context only.
+pub async fn account_states(
+    tx: &impl GenericClient,
+    people: &[Uuid],
+) -> Result<std::collections::HashMap<Uuid, AccountRow>> {
+    let rows = tx
+        .query_typed(
+            "SELECT p.id, p.email IS NOT NULL, \
+                EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id \
+                         AND m.account_id IS NOT NULL AND m.status <> 'ended'), \
+                EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id), \
+                (SELECT i.id FROM memberships m JOIN invitations i ON i.school_id = m.school_id AND i.membership_id = m.id \
+                  WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.status = 'invited' \
+                    AND i.status = 'pending' AND i.expires_at > now() ORDER BY i.created_at DESC LIMIT 1), \
+                EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id), \
+                EXISTS (SELECT 1 FROM staff s WHERE s.school_id = p.school_id AND s.person_id = p.id) \
+               FROM persons p WHERE p.id = ANY($1) AND p.archived_at IS NULL",
+            &[(&people, Type::UUID_ARRAY)],
+        )
+        .await?;
+    rows.iter()
+        .map(|r| {
+            let row = AccountRow {
+                has_email: r.try_get(1)?,
+                has_account: r.try_get(2)?,
+                guardian: r.try_get(3)?,
+                pending: r.try_get(4)?,
+                student: r.try_get(5)?,
+                staff: r.try_get(6)?,
+            };
+            Ok((r.try_get(0)?, row))
+        })
+        .collect()
+}
+
+/// The invitation of a still-invited membership of this role: its id and whether it has expired.
+pub async fn open_invitation(tx: &impl GenericClient, person: Uuid, role: Role) -> Result<Option<(Uuid, bool, bool)>> {
+    let rows = tx
+        .query_typed(
+            "SELECT i.id, i.expires_at <= now() OR i.status = 'expired', i.status = 'pending' \
+               FROM memberships m JOIN invitations i ON i.school_id = m.school_id AND i.membership_id = m.id \
+              WHERE m.person_id = $1 AND m.role = $2::text::role AND m.status = 'invited' \
+                AND i.status IN ('pending', 'expired') ORDER BY i.created_at DESC LIMIT 1",
+            &[(&person, Type::UUID), (&role.as_str(), Type::TEXT)],
+        )
+        .await?;
+    rows.first().map(|r| Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?))).transpose()
 }
 
 const RECORD_SELECT: &str = "SELECT i.id, i.membership_id, m.person_id, i.email::text, m.role::text, \

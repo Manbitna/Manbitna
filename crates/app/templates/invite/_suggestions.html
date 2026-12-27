@@ -1,0 +1,11 @@
+{# Who can be invited, by name (055 FR-009): at most eight; someone with an account is shown and not
+   selectable. #}
+{% if searched && people.is_empty() %}<p class="t-small">{{ tr.t("invite-no-match") }}</p>{% endif %}
+<ul class="invite-choices">
+{% for p in people %}
+  <li>{% if p.href.is_empty() %}<span class="invite-choice" aria-disabled="true">{% else %}<a class="invite-choice" href="{{ p.href }}" hx-get="{{ p.href }}" hx-target="#invite-sheet" hx-select="#invite-sheet" hx-swap="outerHTML ignoreTitle:true">{% endif %}
+    <span><strong>{{ p.name }}</strong><span class="t-small">{{ p.kinds }}</span></span>
+    <span class="chip" data-kind="{{ p.chip_kind }}">{{ p.chip_label }}</span>
+  {% if p.href.is_empty() %}</span>{% else %}</a>{% endif %}</li>
+{% endfor %}
+</ul>

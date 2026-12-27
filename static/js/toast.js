@@ -8,6 +8,7 @@
    the same event on click (a demo hook; window.mbToast(detail) is the programmatic entry point,
    used by the attendance island). */
 (() => {
+  if (window.mbToast) return; // a swapped list can bring its script tag again
   let timer = 0;
   let left = 0;
   let started = 0;

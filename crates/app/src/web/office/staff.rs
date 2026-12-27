@@ -383,6 +383,9 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
     let ids: Vec<Uuid> = all.iter().map(|(row, _)| row.id).collect();
     let insured = if office { db::insurance::statuses(&req.tx, db::insurance::Rows::Staff, &ids).await? } else { Default::default() };
     let writer = crate::web::conversations::Writer::load(req).await?;
+    let people: Vec<Uuid> = all.iter().map(|(row, _)| row.person_id).collect();
+    let accounts = crate::web::invite::accounts(req, &people).await?;
+    let invite_as = teachers.then_some(domain::Role::Teacher);
     let rows = all
         .iter()
         .filter(|(row, _)| every || view_of(row, state, today) == state.view)
@@ -403,6 +406,12 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             }
             cells.push(if view.chip_label.is_empty() { Cell::plain("–") } else { Cell::chip(view.chip_kind, view.chip_label.clone()) });
             cells.push(Cell::plain(view.title.clone()));
+            // 055: whether they can sign in, and the invitation when they cannot.
+            let known = accounts.get(&row.person_id).filter(|_| view.state != "ended");
+            let invite = crate::web::invite::offer(actor, tr, known, row.person_id, invite_as, &base);
+            if !accounts.is_empty() {
+                cells.push(invite.cell());
+            }
             let second = [view.kind.as_str(), if teachers { &view.groups } else { &view.roles }]
                 .iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
             let second = if mine == Some(true) { format!("{second} · {}", tr.t("insurance-yes")) } else { second };
@@ -417,7 +426,8 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             if office {
                 items.push(listing::insurance_action(tr, &base, row.id, mine == Some(true), state));
             }
-            DvRow { id: row.id.to_string(), name: view.name, href: view.href, cells, second, actions: RowActions { button: None, items }, day: None, selected: false, ..Default::default() }
+            items.extend(invite.items);
+            DvRow { id: row.id.to_string(), name: view.name, href: view.href, cells, second, actions: RowActions { button: invite.button, items }, day: None, selected: false, ..Default::default() }
         })
         .collect();
     let mut name = listing::column(tr, "name", "ui-col-name", 20);
@@ -431,6 +441,9 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
         DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 10) },
         DvColumn { optional: true, ..listing::column(tr, "title", "staff-title-label", 10) },
     ];
+    if !accounts.is_empty() {
+        columns.push(listing::column(tr, "account", "invite-account-column", 16));
+    }
     let mut filters = Vec::new();
     let mut bulk = Vec::new();
     if office {
@@ -849,6 +862,7 @@ pub struct ContactForm {
 #[template(path = "office/staff_detail.html")]
 #[allow(dead_code)]
 struct DetailPage {
+    invite: crate::web::invite::Offer,
     layout: Layout,
     tr: Translator,
     photo: Option<String>,
@@ -972,7 +986,14 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         .await
         .map_err(|e| auth.internal(e))?
         .header(row.person_id, db::conversations::direct::Audience::Staff);
+    let invite = if ended {
+        Default::default()
+    } else {
+        let role = row.teaching.then_some(domain::Role::Teacher);
+        crate::web::invite::offer_for(req, tr, row.person_id, role, &format!("{base}/{id}")).await.map_err(|e| auth.internal(e))?
+    };
     Ok(DetailPage {
+        invite,
         insurance,
         layout,
         tr,

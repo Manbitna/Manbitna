@@ -11,7 +11,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/week_grid.html" as wg %}
-{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/toast.js" defer></script><script nonce="{{ layout.nonce }}" src="/js/timetable-grid.js" defer></script>{% endblock %}
+{% block page_head %}<script src="/js/toast.js" defer></script><script nonce="{{ layout.nonce }}" src="/js/timetable-grid.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
@@ -56,7 +56,6 @@
 </section>
 {% endif %}
 
-{{ fb::toast_region() }}
 {{ wg::week_grid(grid) }}
 
 {% if let Some(s) = sheet %}

@@ -95,6 +95,15 @@
         ],
         "createdAt": "2026-12-26T09:58:12.312Z",
         "reason": "Claude: mockup reuses the product's sand page colour from DESIGN.md (sand-page #F6F2EA)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "design/mockups/055-invite-anywhere/index.html"
+        ],
+        "createdAt": "2026-12-27T17:23:50.051Z",
+        "reason": "DESIGN.md: sand page is the shipped Waha product background; mockup reuses it"
       }
     ]
   }

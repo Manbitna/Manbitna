@@ -345,6 +345,7 @@ pub async fn invite(
     origin: &crate::school_host::WebOrigin,
     now_ms: u64,
 ) -> Result<Sent, InviteError> {
+    check_grants(input)?;
     let token = Token::generate();
     let record = db::invitations::create(
         req,
@@ -363,6 +364,48 @@ pub async fn invite(
     .await?;
     let message = message_for(req, &record, &token, origin, now_ms).await?;
     Ok(Sent { record, message })
+}
+
+/// Refuses a permission the access policy would never honour for the role (055 FR-016).
+fn check_grants(input: &InviteInput) -> Result<(), InviteError> {
+    if input.grants.iter().all(|p| p.applies_to(input.role)) { Ok(()) } else { Err(InviteError::PermissionNotApplicable) }
+}
+
+/// How [`invite_or_resend`] ended.
+pub enum Invited {
+    /// A new invitation, or a new link for an expired one, to [`dispatch`] after the commit.
+    Sent(Box<Sent>),
+    /// One is already waiting: nothing changed.
+    Already(Box<InvitationRecord>),
+}
+
+/// The one way to invite a person who may have been invited before (055 data-model
+/// `Invite.on_sent`, `Invite.on_expired`). A pending invitation is left alone. An expired one is
+/// sent again, or replaced when the caller asks for grants or dates the old membership lacks.
+pub async fn invite_or_resend(
+    req: &Request<'_>,
+    input: &InviteInput,
+    origin: &crate::school_host::WebOrigin,
+    now_ms: u64,
+) -> Result<Invited, InviteError> {
+    check_grants(input)?;
+    let sent = match db::invitations::open_invitation(&req.tx, input.person_id, input.role).await? {
+        Some((id, false, _)) => {
+            let record = db::invitations::get(&req.tx, id).await?.ok_or(InviteError::NotFound)?;
+            return Ok(Invited::Already(Box::new(record)));
+        }
+        Some((id, true, pending)) => {
+            let plain = input.grants.is_empty() && input.starts_on.is_none() && input.ends_on.is_none();
+            if plain || !pending {
+                resend(req, id, origin, now_ms).await?
+            } else {
+                db::invitations::revoke(req, id, "replaced by a new invitation").await?;
+                invite(req, input, origin, now_ms).await?
+            }
+        }
+        None => invite(req, input, origin, now_ms).await?,
+    };
+    Ok(Invited::Sent(Box::new(sent)))
 }
 
 /// Sends a new link for an invitation; the old link stops working. Returns the message to
@@ -412,6 +455,7 @@ pub fn invite_error_message(error: &InviteError) -> Option<(&'static str, &'stat
         InviteError::InvalidWindow => Some(("ends_on", "validation-window-invalid")),
         InviteError::NotFound => Some(("person_id", "not-found-title")),
         InviteError::NotOpen => Some(("", "problem-invitation-unavailable")),
+        InviteError::PermissionNotApplicable => Some(("grants", "validation-choice-invalid")),
         InviteError::Db(_) => None,
     }
 }

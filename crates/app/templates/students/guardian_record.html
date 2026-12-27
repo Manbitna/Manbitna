@@ -7,12 +7,14 @@
    Numbers and emails are rendered only for a caller who holds `contact_visibility`: without it the
    markup is not emitted at all. Nothing asks for a document number. Components #4 field, #10
    checkbox, #11 radio group, #22 list row, #24 chip, #30 details, #33 banner, #35 form sections. #}
+{% import "components/invite.html" as inviting %}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% import "components/choices.html" as choices %}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
@@ -25,8 +27,9 @@
 <section class="stack" aria-labelledby="g-details-h">
   <h2 class="t-heading" id="g-details-h">{{ tr.t("guardians-section-details") }}</h2>
   {{ content::details(details) }}
-  <p>{% if invite_href.is_empty() %}<span data-testid="guardian-invite-ask">{{ tr.t("guardians-invitation-ask") }}</span>{% else %}<a class="link" href="{{ invite_href }}">{{ tr.t("guardians-invitation-link") }}</a>{% endif %}</p>
+  {% if invite.chip_label.is_empty() %}<p><span data-testid="guardian-invite-ask">{{ tr.t("guardians-invitation-ask") }}</span></p>{% endif %}
 </section>
+{{ inviting::record(invite) }}
 
 <section class="stack" aria-labelledby="g-children-h">
   <h2 class="t-heading" id="g-children-h">{{ tr.t("guardians-section-children") }}</h2>

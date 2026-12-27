@@ -1,0 +1,18 @@
+{# 055: the account state of a person and what may be done about it, for record pages. Lists use the
+   data view's row actions instead. #}
+{% import "components/content.html" as content %}
+{% macro action(a, variant, wide) %}
+{% if a.post.is_empty() %}
+<a class="btn" data-variant="{{ variant }}"{% if wide %} data-size="wide"{% endif %} href="{{ a.href }}"{% if a.sheet %} hx-get="{{ a.href }}" hx-target="#invite-slot" hx-select="#invite-sheet" hx-swap="innerHTML ignoreTitle:true"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span class="btn-label">{{ a.label }}</span></a>
+{% else %}
+<form method="post" action="{{ a.post }}" hx-post="{{ a.post }}" hx-swap="none">{% for f in a.fields %}<input type="hidden" name="{{ f.0 }}" value="{{ f.1 }}">{% endfor %}<button type="submit" class="btn" data-variant="{{ variant }}"{% if wide %} data-size="wide"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span class="btn-label">{{ a.label }}</span></button></form>
+{% endif %}
+{% endmacro %}
+{% macro record(o) %}
+{% if !o.chip_label.is_empty() %}
+<div class="invite-record" data-testid="invite-offer">
+  {% if let Some(a) = o.button %}{{ action(a, "primary", true) }}{% endif %}
+  <div class="invite-record-state">{{ content::status(o.chip_kind, o.chip_label) }}{% for a in o.items %}{{ action(a, "quiet", false) }}{% endfor %}</div>
+</div>
+{% endif %}
+{% endmacro %}

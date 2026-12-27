@@ -283,7 +283,7 @@ async fn standalone_invite_and_resend_keep_working_with_one_connection_on_web_an
     let web = "/s/sidr/director/admin/invitations";
     let api = format!("/api/v1/m/{}/admin/invitations", ids::MEMBERSHIP_SIDR_DIRECTOR);
     let person = ids::PERSON_SIDR_DIRECTOR;
-    let added = site.form(web, &cookie, &format!("person_id={person}&role=teacher")).await;
+    let added = site.form("/s/sidr/director/invite", &cookie, &format!("person_id={person}&role=teacher")).await;
     assert!(added.header("location").ends_with("notice=invite-sent"), "{}", added.body);
     let web_id: Uuid = site.db.owner.query_one(
         "SELECT i.id FROM invitations i JOIN memberships m ON m.id=i.membership_id WHERE m.person_id=$1 AND m.role='teacher'",

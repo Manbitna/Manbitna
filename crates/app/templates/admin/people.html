@@ -10,7 +10,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/profile_photo.html" as portrait %}
-{% block page_head %}<script src="/js/data-view.js" defer></script><script src="/js/date-picker.js" defer></script>{% if can_invite %}<script src="/js/profile-photo.js" defer></script>{% endif %}{% endblock %}
+{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/data-view.js" defer></script><script src="/js/date-picker.js" defer></script>{% endblock %}
 {% import "components/data-view.html" as dv %}
 {% block page %}
 {{ nav::page_header(title, no_actions, shell.row_back, shell.back_label, tr.t("erg-directory-subtitle"), false, true) }}
@@ -40,31 +40,4 @@
 {% endcall %}
 {% endif %}
 
-{% if can_invite %}
-{% call fb::sheet("invite-person", invite_form_title, close_label, "action", invite_open, people_action) %}
-<div class="stack">
-  <form method="post" action="{{ invitations_action }}" enctype="multipart/form-data" class="stack picker" data-profile-photo-invite novalidate>
-  <div class="filter-bar" role="search" hx-get="{{ invite.picker.action }}" hx-trigger="input changed delay:250ms, change, search" hx-include="#pq, #pshow" hx-params="pq,pshow" hx-target="#invite-person-choices" hx-select="#invite-person-choices" hx-swap="outerHTML" hx-sync="this:replace">
-    {% for c in list_context %}<input type="hidden" id="invite-list-{{ c.value }}" name="{{ c.value }}" value="{{ c.label }}">{% endfor %}
-    {% call inputs::select("pshow", invite.picker.show_label, invite.picker.shows, invite.picker.show) %}{% endcall %}
-    {{ inputs::search("pq", invite.picker.search_label, "", "", invite.picker.q, "") }}
-    <button class="btn" data-variant="secondary" type="submit" formmethod="get" formaction="{{ invite.picker.action }}" formnovalidate>{{ invite.picker.submit_label }}</button>
-  </div>
-    <div id="invite-person-choices" aria-live="polite">
-    {% call inputs::select("person_id", person_label, invite.people, invite.person_id, "", invite.errors.person_id, true) %}{% endcall %}
-    {% if !invite.picker.more_note.is_empty() %}<p class="t-small person-hint">{{ invite.picker.more_note }}</p>{% endif %}
-    </div>
-    {% call inputs::select("role", role_label, invite.roles, invite.role, "", invite.errors.role, true) %}{% endcall %}
-    {{ portrait::picker(tr) }}
-    <fieldset class="stack invite-grants">
-      <legend class="field-label">{{ grants_label }}</legend>
-      {% for g in invite.grants %}{% call choices::checkbox("grants", g.label, g.checked, false, false, "", g.value, g.hint) %}{% endcall %}{% endfor %}
-    </fieldset>
-    {% call dates::date("starts_on", starts_label, date_cfg, invite.starts_on, false, "", "", invite.errors.starts_on) %}{% endcall %}
-    {% call dates::date("ends_on", ends_label, date_cfg, invite.ends_on, false, "", ends_help, invite.errors.ends_on) %}{% endcall %}
-    <div class="sheet-actions">{% call actions::button(invite_submit, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ people_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
-  </form>
-</div>
-{% endcall %}
-{% endif %}
 {% endblock %}

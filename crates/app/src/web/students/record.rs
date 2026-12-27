@@ -78,6 +78,8 @@ pub struct GuardianRow {
     pub person_id: Uuid,
     /// 054: `(href, label)` of «مراسلة».
     pub write: Option<(String, String)>,
+    /// 055: the guardian's account state and its invitation.
+    pub invite: crate::web::invite::Offer,
     pub priority: String,
     pub priority_label: String,
     pub name: String,
@@ -125,6 +127,7 @@ pub struct GuardiansView {
 #[template(path = "students/record.html")]
 #[allow(dead_code)]
 struct RecordPage {
+    invite: crate::web::invite::Offer,
     photo: Option<String>,
     photo_action: String,
     photo_edit: bool,
@@ -376,6 +379,7 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &st
             GuardianRow {
                 person_id: g.person_id,
                 write: None,
+                invite: Default::default(),
                 record_href: if perms.write { school_path(&ctx.actor.school.slug, format_args!("/{}/guardians/{}", ctx.actor.role.as_str(), g.guardian_id)) } else { String::new() },
                 scheduled,
                 change: writable.then(|| change_form(tr, ctx.actor, student_id, g, loaded.today)),
@@ -666,6 +670,25 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     for row in &mut guardians.rows {
         row.write = writer.link(row.person_id, db::conversations::direct::Audience::Guardian);
     }
+    // 055: each guardian and, under the header, the pupil.
+    let pupil = loaded.record.person_id;
+    let people: Vec<Uuid> = guardians.rows.iter().map(|row| row.person_id).chain([pupil]).collect();
+    let accounts = crate::web::invite::accounts(&req, &people).await.map_err(|e| auth.internal(e))?;
+    for row in &mut guardians.rows {
+        let back = format!("{record_href}?tab=guardians");
+        row.invite = crate::web::invite::offer(actor, tr, accounts.get(&row.person_id), row.person_id, Some(domain::Role::Guardian), &back);
+    }
+    // The pupil's own: a header action like its neighbours, which opens the form (never one tap), and
+    // the waiting invitation under the header.
+    let mut invite = if loaded.record.status.is_archived() {
+        Default::default()
+    } else {
+        crate::web::invite::offer(actor, tr, accounts.get(&pupil), pupil, None, &record_href)
+    };
+    let invite_action = invite.button.take().map(|a| HeaderAction { href: a.href, icon: a.icon, label: a.label });
+    if !invite.sent {
+        invite = Default::default();
+    }
     if !loaded.record.status.is_archived() {
         guardians.presence = crate::web::presence::record_band(&req, tr, student_id).await.map_err(|e| auth.internal(e))?;
     }
@@ -735,6 +758,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         tabs.push(tab_link("behaviour", "behaviour-tab"));
     }
     let page = RecordPage {
+        invite,
         photo: crate::profile_photos::photo_url_of(actor, crate::profile_photos::Subject::Student(student_id), r.photo.map(|(revision, _)| revision)),
         photo_action: crate::profile_photos::photo_path(actor, crate::profile_photos::Subject::Student(student_id)),
         photo_edit: loaded.perms.write,
@@ -763,6 +787,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
                     label: tr.t("behaviour-note-action"),
                 });
             }
+            a.extend(invite_action);
             if !guardians.add_href.is_empty() {
                 a.push(HeaderAction { href: guardians.add_href.clone(), icon: "user-plus".into(), label: tr.t("guardians-add-action") });
             }

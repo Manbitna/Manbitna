@@ -98,6 +98,12 @@ pub const OUTSIDE: [Outside; 3] = [
 ];
 
 pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
+    // 055: someone with an address and no invitation yet, so the invite button sends in one tap.
+    tx.execute(
+        "UPDATE public.persons SET email = 'rachida.amrani@example.test' WHERE school_id = $1 AND name_latin = 'Rachida Amrani'",
+        &[&SCHOOL],
+    )
+    .await?;
     for x in OUTSIDE {
         let person = r.persons.iter().find(|p| p.name_latin == x.latin).expect("built with the staff");
         let ends = day(x.ends.0, x.ends.1, x.ends.2);
