@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Manbitna voice lessons
-  version: 0.2.0
+  version: 0.3.0
   description: |
     School and active role come from the verified membership and session.
     All responses use Cache-Control no-store. Never log credentials.
@@ -71,8 +71,8 @@ paths:
         default: {$ref: '#/components/responses/Problem'}
     post:
       operationId: startVoiceLesson
-      description: Demo copies share a rolling limit on new simulated lessons. Existing lessons and idempotent returns remain accessible.
-      summary: Prepare audio for the reviewed timetable occurrence
+      description: A deliberate restart requires a fresh review and client_id after closure. Retries stay bound to the original broadcast. Demo copies share a rolling limit on new simulated lessons. Existing lessons and idempotent returns remain accessible.
+      summary: Start or restart audio for the reviewed timetable occurrence
       requestBody:
         required: true
         content:
@@ -209,11 +209,10 @@ components:
     Id: {type: string, format: uuid}
     Policy:
       type: object
-      required: [enabled, revision, duration_minutes]
+      required: [enabled, revision]
       properties:
         enabled: {type: boolean}
         revision: {type: integer}
-        duration_minutes: {type: integer, minimum: 1}
     SetPolicy:
       type: object
       additionalProperties: false
@@ -230,10 +229,10 @@ components:
         name: {type: string}
     Audience:
       type: object
-      required: [revision, pupils, duration_minutes, session]
+      required: [revision, pupils, deadline, session]
       properties:
         revision: {type: string}
-        duration_minutes: {type: integer}
+        deadline: {type: string, format: date-time, description: Scheduled end shortened by earlier authority expiry}
         pupils: {type: array, items: {$ref: '#/components/schemas/Pupil'}}
         session: {$ref: '#/components/schemas/Occurrence'}
     Occurrence:
@@ -270,7 +269,8 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/Lesson'}}
     Lesson:
       type: object
-      required: [lesson_id, session, version, state, group, subject, teacher, duration_minutes]
+      description: One broadcast. Each restart gets a new lesson_id with the same session_id.
+      required: [lesson_id, session, version, state, group, subject, teacher, deadline]
       properties:
         session: {$ref: '#/components/schemas/Occurrence'}
         lesson_id: {$ref: '#/components/schemas/Id'}
@@ -280,7 +280,6 @@ components:
         subject: {type: string}
         teacher: {type: string}
         pupil: {$ref: '#/components/schemas/Pupil'}
-        duration_minutes: {type: integer}
         started_at: {type: string, format: date-time}
         deadline: {type: string, format: date-time}
         my_hand: {type: boolean}
@@ -303,6 +302,7 @@ components:
               alias: {type: string}
     Admission:
       type: object
+      description: Reconnect only to the same live lesson and prior seat. Require fresh authority and a new muted generation. Never transfer a grant or take over silently.
       additionalProperties: false
       required: [client_id, intent]
       properties:

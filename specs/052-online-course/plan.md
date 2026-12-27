@@ -2,7 +2,7 @@
 
 [Specification](spec.md) · [Approved screens](../../design/mockups/052-audio-session-redesign/index.html) · [Review state](state.md)
 
-Revision 2 · Approved session design, pending implementation. Revision 1 covered the group-based web pilot.
+Revision 3 · Restarts, session deadlines and interruption recovery, pending implementation. Revision 1 covered the group-based web pilot.
 
 ## Summary
 
@@ -19,7 +19,7 @@ No recording, transcripts, replay, video, chat, shared links, scheduled courses 
 | Backend | Rust 2024 domain and application modules, Workers adapter, Neon PostgreSQL through Hyperdrive. Reuse 001 request and job context, outbox, queues and existing scheduled recovery. |
 | Media | RealtimeKit Core behind a Rust provider port and a small adapter per client. One opaque meeting per lesson. No media passes through the Worker. |
 | Clients | Askama and htmx with a dedicated call page, Kotlin and Compose on Android API 26+, Swift and SwiftUI on iOS 17+. Generate both API clients from [OpenAPI 3.0.3](contracts/openapi.yaml). |
-| Load | Pilot trial of 25 pupils and one host for 30 minutes. Test whole groups and selected pupils. The owner controls environment enablement. |
+| Load | Pilot trial of 25 pupils and one host for a full 60-minute session, including a stop and restart. Test whole groups and selected pupils. The owner controls environment enablement. |
 | Budgets | 10 ms Worker CPU and 50 subrequests maximum. Aim for 5 ms and five database round trips. Home usable within two seconds. Both app downloads under 15 MB. Dedicated call page at most 220 KB gzip after explicit start or join, 30 KB elsewhere. |
 | Verification | Rust domain, tenant and route tests, simulated provider failures, web RTL and budget checks, native device and parity tests, then a controlled fictional trial. |
 
@@ -52,9 +52,15 @@ No recording, transcripts, replay, video, chat, shared links, scheduled courses 
 ## Session redesign delivery
 
 1. Bind new audio to the school and 003 session in an additive migration. Read the teacher through `app.session_teacher_of_record` and recheck 004 cover. The session supplies the group, subject and school-local times. Include schedule changes in review conflicts. Revalidate after provider work and before dispatch. Test cancellation during preparation, stale writes and a second occurrence for the same group.
-2. Update the [room contract](contracts/room.md) and generated clients together. Join authorised live markers to 019 schedule reads in batches. Replace group starts and independent invitation lists. Keep existing session access separate from permission to hear audio. Verify both attendance modes and use the proposed timing assumptions in [the specification](spec.md) for pilot tests.
+2. Update the [room contract](contracts/room.md) and generated clients together. Join authorised live markers to 019 schedule reads in batches. Replace group starts and independent invitation lists. Keep existing session access separate from permission to hear audio. Use one audience sheet and direct muted join from the session row. Verify both attendance modes.
 3. Ship the approved grid, turn controls and session return on all clients. Verify that only the invited child sees a live marker, no pupil sees another name and a muted microphone never opens remotely. Check web budgets before enabling the new entry points.
 4. Drain legacy rooms before cutover. Keep old audit records unlinked where no session can be proven. Reject stale group starts and old invitations that lack a verified occurrence. On rollback disable new starts, finish cleanup and retain the additive schema. Never infer a session from group and time.
+
+## Restart and recovery
+
+The occurrence supplies the end time. Check the school clock and current authority at preparation and again at host connection. Never extend the deadline on reconnect. After closure, the teacher may start again while the session is active. Each new broadcast has an independent ID, room, invitation snapshot, delivery keys and participant generations. Reject obsolete reviews and commands. Alert once per eligible recipient on each confirmed broadcast. Keep old links tied to their original broadcast.
+
+Implement the [recovery contract](contracts/room.md) on web, Android and iPhone. Use one retry loop per active admission. Simulate lost responses, late provider callbacks, offline transitions and takeover while a retry is pending. Measure reconnect load against the Worker budget. Test that a full session passes the former 30-minute boundary, closes exactly at its authorised end and leaves no media active after revocation.
 
 ## Milestones and acceptance
 

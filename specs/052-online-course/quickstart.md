@@ -11,6 +11,12 @@ git diff --check
 
 Check that all nine operations have distinct IDs, authenticated membership scope, error responses and matching [room rules](contracts/room.md). Verify that only admission can return a token.
 
+## Session restart and recovery acceptance
+
+Use a controlled school clock and a 10:00–11:00 session. Start from the register in one sheet. Confirm audio remains available at 10:35. Stop it, review a smaller audience and restart twice before 11:00. Each restart has a fresh room ID and the same session ID. Replay the original start, stop, grant, delayed cleanup and alert. None may change or join the latest broadcast. Check one alert per eligible recipient for each confirmed start. At 11:00 close audio and reject new starts. Repeat with earlier cover expiry, cancellation and revocation.
+
+On web, Android and iPhone interrupt each role during speech. Verify immediate silence, accessible status, bounded retries and manual retry without overlap. Go offline and restore connectivity. Both roles return muted on fresh admission. The pupil needs a new offer and consent. Check no duplicate sends, no second host, no automatic takeover and no stale credential use. While offline, separately leave, revoke access, switch child, transfer the seat, stop or restart audio. Verify terminal handling and no automatic entry into a new broadcast.
+
 ## Web simulator
 
 Run the demo devserver as described in the [repository README](../../README.md). As director, open school settings and enable voice lessons. The current web pilot still starts from a group. For the revised flow, switch to teacher, open a scheduled session and choose **تشغيل الصوت** in the register or session details. Select the whole group or choose a pupil. Find **صوت مباشر** on that session in the invited child’s timetable or Home. A copy's role picker ends its previous sign-in. The focused integration test uses separate authorised sessions in the same fictional copy to exercise the teacher and guardian call controls together.

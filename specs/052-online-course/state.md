@@ -37,4 +37,8 @@ The live web path now provisions a provider meeting on explicit admission, activ
 
 The founder approved the [session walkthrough](../../design/mockups/052-audio-session-redesign/index.html) and simplified room controls. The revised specification, plan, data model and API describe the target. The current web pilot still uses group starts. No product implementation or deployment is included in this revision.
 
-The coordinator owns review and delivery. A documentation worker updated 052 and packaged the mockups. Tasks T038–T043 cover the transition. Review the timing and second-broadcast assumptions before enforcing them. Next, test session identity and cancellation against the existing access suite.
+The coordinator owns review and delivery. A documentation worker updated 052 and packaged the mockups. Tasks T038–T043 cover the transition. Revision 3 supersedes the earlier timing assumptions.
+
+## Revision 3 · Restart and recover
+
+The owner requested repeated starts until session end and recovery from disconnections. T044–T046 cover independent broadcasts, one alert per eligible recipient per confirmed start and muted recovery within the same broadcast. The simplified walkthrough uses one teacher sheet and a direct pupil join. Next, test session identity, cancellation, restarts and dropped connections against the existing access suite.

@@ -30,4 +30,4 @@
 
 ## Notes
 
-Revision 2 covers session entry and authority in FR-001–005, delivery and discovery in FR-006–009, and the participant grid, consent and closure in FR-010–015. The timing and restart assumptions remain visible in the specification. Implementation and staging verification are pending.
+Revision 3 covers session entry and authority in FR-001–005, delivery and discovery in FR-006–009, and the participant grid, consent and closure in FR-010–015. FR-004, FR-013 and FR-014 distinguish a deliberate restart from recovery within a live broadcast. Implementation and staging verification are pending.
