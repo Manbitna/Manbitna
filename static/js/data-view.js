@@ -194,7 +194,7 @@
     "beforetoggle",
     (e) => {
       const menu = e.target;
-      if (!menu.matches?.(".dv-menu") || e.newState !== "open" || innerWidth < 600) return;
+      if (!menu.matches?.(".dv-menu:not(.dv-cols)") || e.newState !== "open" || innerWidth < 600) return;
       requestAnimationFrame(() => {
         const button = document.querySelector(`[popovertarget="${menu.id}"]`).getBoundingClientRect();
         const left = document.documentElement.dir === "rtl" ? button.left : button.right - menu.offsetWidth;

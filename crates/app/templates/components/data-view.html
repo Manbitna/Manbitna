@@ -60,7 +60,7 @@
   </form>
   {% if !v.fields.is_empty() %}
   {# 056 FR-005: one form per layout; the style sheet shows the one of the width. #}
-  <div class="dv-cols" id="dv-c-{{ v.id }}" popover aria-label="{{ v.tr.t("dv-columns") }}">
+  <div class="dv-menu dv-cols" id="dv-c-{{ v.id }}" popover aria-label="{{ v.tr.t("dv-columns") }}">
     <p class="dv-cols-title">{{ v.tr.t("dv-columns") }}</p>
     {% for layout in ["is-wide", "is-compact"] %}
     <form method="post" action="{{ v.action }}/columns" class="{{ layout }}">
@@ -100,12 +100,14 @@
     <button type="button" class="dv-tool is-icon" data-unselect aria-label="{{ v.tr.t("dv-unselect") }}" title="{{ v.tr.t("dv-unselect") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>
   </form>
   {# 056 FR-019: the script asks for the title first; without it the input stays empty and the usual one prints. #}
-  <dialog class="dv-title-dlg" data-usual="{{ v.label }}" aria-labelledby="dv-t-{{ v.id }}">
+  <dialog class="dialog dv-title-dlg" data-usual="{{ v.label }}" aria-labelledby="dv-t-{{ v.id }}">
+    <div class="dialog-form">
     <label id="dv-t-{{ v.id }}" for="dv-ti-{{ v.id }}">{{ v.tr.t("dv-print-title") }}</label>
-    <input id="dv-ti-{{ v.id }}" type="text" name="title" form="dv-print-{{ v.id }}" maxlength="120" dir="auto" autocomplete="off">
+    <input class="field-input" id="dv-ti-{{ v.id }}" type="text" name="title" form="dv-print-{{ v.id }}" maxlength="120" dir="auto" autocomplete="off">
     <div>
       <button type="button" class="btn" data-variant="primary" data-title-ok>{{ v.tr.t("dv-print") }}</button>
       <button type="button" class="btn" data-variant="secondary" data-title-cancel>{{ v.tr.t("action-cancel") }}</button>
+    </div>
     </div>
   </dialog>
   {% endif %}

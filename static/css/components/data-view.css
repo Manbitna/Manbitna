@@ -38,7 +38,6 @@
 .dv-filter[data-on] { border-color: var(--mb-main); background: var(--mb-main-tint); color: var(--mb-main-text); }
 .dv-filter > span:not(.dv-sel) { padding-inline-start: 12px; color: var(--mb-fg2); white-space: nowrap; }
 .dv-filter[data-on] > span { color: inherit; }
-/* 056 FR-014: a 20px chevron, 8px from the trailing edge, centred, in 36px kept free of the value. */
 .dv-sel { position: relative; display: grid; align-items: center; }
 .dv-sel .icon { position: absolute; inset-inline-end: 8px; inline-size: 20px; block-size: 20px; pointer-events: none; }
 .dv-filter select { appearance: none; text-overflow: ellipsis; }
@@ -176,18 +175,11 @@
   .dv-day th { padding-inline: 16px; block-size: 40px; line-height: 40px; }
 }
 
-/* the columns picker (056): one form per layout */
-.dv-cols:popover-open { position: fixed; inline-size: min(360px, calc(100% - 32px)); max-block-size: 85vh; margin: auto; padding: 16px; overflow: auto; background: var(--mb-raised); color: var(--mb-fg); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-card); box-shadow: var(--mb-shadow-raised); }
-.dv-cols::backdrop { background: var(--mb-scrim); }
-.dv-cols-title { margin: 0 0 8px; font-weight: 600; }
+/* 056 */
+.dv-cols { padding: 16px; white-space: normal; }
 .dv-cols form.is-compact { display: none; }
-.dv-col { display: flex; align-items: center; gap: 8px; min-block-size: 44px; }
-.dv-col input { inline-size: 20px; block-size: 20px; }
-.dv-col small { margin-inline-start: auto; font-size: 13px; opacity: .75; }
-.dv-sample { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block: 8px; padding: 8px 12px; border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-control); }
-.dv-cbtn[data-on] { background: var(--mb-main-tint); }
+.dv-col { display: block; min-block-size: 44px; }
 @media (max-width: 599px) {
-  .dv-cols:popover-open { inset: auto 0 0; inline-size: 100%; max-inline-size: 100%; margin: 0; border-radius: 24px 24px 0 0; }
   .dv-cols form.is-compact { display: block; }
   .dv-cols form.is-wide { display: none; }
 }
@@ -198,14 +190,3 @@
 }
 :is(.dv-menu, .dv-fields)::backdrop { background: var(--mb-scrim); }
 @media (min-width: 600px) { .dv-menu::backdrop { background: transparent; } }
-
-/* 056 FR-019: the print title, centred on a wide screen and a bottom sheet on a phone. */
-.dv-title-dlg { inline-size: min(420px, 100%); padding: 20px; border: 0; border-radius: var(--mb-radius-control); background: var(--mb-surface); color: var(--mb-fg); }
-.dv-title-dlg[open] { display: grid; gap: 12px; }
-.dv-title-dlg::backdrop { background: var(--mb-scrim); }
-.dv-title-dlg label { font-weight: 600; }
-.dv-title-dlg input { min-block-size: 48px; padding: 0 12px; border: var(--mb-hair) solid var(--mb-stone); border-radius: var(--mb-radius-control); background: var(--mb-surface); color: inherit; font: inherit; }
-.dv-title-dlg div { display: flex; gap: 8px; }
-@media (max-width: 599px) {
-  .dv-title-dlg { inline-size: 100%; max-inline-size: 100%; margin-block: auto 0; border-radius: var(--mb-radius-control) var(--mb-radius-control) 0 0; }
-}
