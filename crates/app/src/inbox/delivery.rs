@@ -105,6 +105,7 @@ pub const DESTINATION_EXPIRED: &str = "destination_expired";
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Work {
+    VoiceExpiry { school_id: Uuid, lesson_id: Uuid },
     InboxFanout {
         school_id: Uuid,
         intent_id: Uuid,
@@ -200,7 +201,8 @@ pub async fn process(
             return Err(JobError("inbox demo transport required".into()));
         }
         let school = match &work {
-            Work::InboxFanout { school_id, .. }
+            Work::VoiceExpiry { school_id, .. }
+            | Work::InboxFanout { school_id, .. }
             | Work::InboxDispatch { school_id, .. }
             | Work::PresenceEscalate { school_id, .. }
             | Work::StaffAlerts { school_id, .. }
@@ -215,6 +217,7 @@ pub async fn process(
         }
     }
     match work {
+        Work::VoiceExpiry { .. } => Ok(vec![]),
         Work::InboxFanout {
             school_id,
             intent_id,
@@ -451,7 +454,17 @@ async fn deliver(
         let today = chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(i64::MAX)).unwrap_or_default();
         super::message::render(found.kind, &found.facts, tr, &fmt, fmt.local_date(today))
     });
-    let (line, details) = message.map_or_else(Default::default, |m| (Some(m.line), m.details));
+    let (mut line, details) = message.map_or_else(Default::default, |m| (Some(m.line), m.details));
+    if target.category == "voice_lessons" {
+        let Some(words) = dispatch::voice_alert_words(&job, id).await? else {
+            finish(&job, &target, staff, Completion::Skipped("ineligible")).await?;
+            job.commit().await?;
+            return Ok(None);
+        };
+        let pupil = words.pupil.split_whitespace().next().unwrap_or(&words.pupil);
+        line = Some(tr.t_args("voice-alert-started", &i18n::Args::new()
+            .str("child", pupil).str("group", words.group).str("teacher", words.teacher)));
+    }
     let prompt = line.unwrap_or_else(|| {
         tr.t_args(
             if target.feature {

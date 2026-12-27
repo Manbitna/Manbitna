@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{% import "voice_lessons/_macros.html" as voice %}
+{% block page %}
+{{ voice::header(tr.t("voice-policy-title"), "", "", "") }}
+<form method="post" action="{{ action }}" class="card stack form-body" data-testid="voice-policy">
+  <p>{{ tr.t("voice-policy-hint") }}</p>
+  <label class="choice">
+    <input type="checkbox" name="enabled" value="1"{% if enabled %} checked{% endif %}>
+    <span>{{ tr.t("voice-policy-enabled") }}</span>
+  </label>
+  <div class="cluster">
+    <button class="btn" data-variant="primary" type="submit">{{ tr.t("action-save") }}</button>
+  </div>
+</form>
+{% endblock %}

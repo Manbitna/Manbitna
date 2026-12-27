@@ -50,7 +50,7 @@ Manbitna is built around one Islamic school's actual operating day, in Arabic fi
 - One school is one tenant. Access comes only from verified relationships and explicit grants, re-checked at read time. Guardian numbers and salaries are separate permissions.
 - History is never rewritten. Corrections are new records with actor, time and reason.
 - Each school picks a named two-colour palette from a curated catalog of eight and one of two styles: Waha (default, warm and calm) or Daftar (crisp workspace). Schools never enter free colours, fonts or styles. School-facing surfaces carry the school's identity, with Manbitna as a small endorsement. Marketing and operator surfaces use the Manbitna master brand.
-- Performance budget: at most 30 KB of compressed JavaScript per web page, usable within 2 seconds on a low-end Android phone over a slow connection; native apps open to a usable home within 2 seconds and download under 15 MB.
+- Performance budget: at most 30 KB of compressed JavaScript per web page, except 220 KB total for the 052 voice call page after explicit start or join. Every page must be usable within 2 seconds on a low-end Android phone over a slow connection; native apps open to a usable home within 2 seconds and download under 15 MB.
 - Everything runs on free tiers (Cloudflare Workers, Neon, a free email tier).
 - Deferred until schools ask for them: online payments, statutory payroll, course content and Qur'an progress tracking, moderated class discussions, SMS, multi-campus reporting.
 

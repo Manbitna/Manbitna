@@ -44,6 +44,8 @@ mod queue;
 mod runtime;
 pub mod schedule;
 pub mod usage;
+#[cfg(not(feature = "demo"))]
+mod voice_lessons;
 
 #[event(start)]
 fn start() {
@@ -276,9 +278,27 @@ async fn fetch_inner(
                     );
                 }
             }
-            // The cause text of an internal error can quote data (a database error names the value
-            // that clashed), so the log keeps only its class (feature 032 FR-006).
-            if (response.status().is_server_error()
+            // Use typed provider errors. A database's free-form cause can quote request data.
+            if let Some(failure) = response
+                .extensions()
+                .get::<app::web::voice_lessons::VoiceProviderFailure>()
+            {
+                use app::realtimekit::Error;
+                let entry = match failure.error {
+                    Error::Transport => Entry::error(ErrorClass::Transport),
+                    Error::Response => Entry::error(ErrorClass::Unreadable),
+                    Error::UnsafePreset => Entry::error(ErrorClass::ProviderRefused)
+                        .problem_code("provider_preset"),
+                    Error::Status(status) => Entry::error(ErrorClass::ProviderRefused)
+                        .provider_status(status),
+                };
+                log.emit(
+                    &entry
+                        .what(failure.operation)
+                        .req(id.0)
+                        .status(response.status().as_u16()),
+                );
+            } else if (response.status().is_server_error()
                 || response
                     .extensions()
                     .get::<app::http::InternalCause>()
@@ -329,6 +349,14 @@ async fn queue(
 async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let scheduled_ms = event.schedule() as u64;
     let log = runtime::logger(&env);
+    #[cfg(not(feature = "demo"))]
+    if let Some(provider) = runtime::realtimekit(&env) {
+        if let Ok(db) = runtime::db(&env) {
+            if voice_lessons::sweep(&db, &provider, runtime::config(&env).voice_live, scheduled_ms).await.is_err() {
+                log.emit(&app::obs::Entry::error(app::obs::ErrorClass::Database).what("voice_cleanup"));
+            }
+        }
+    }
     let timetable = match runtime::timetable_queue(&env) {
         Ok(queue) => queue,
         Err(_) => {

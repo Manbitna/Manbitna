@@ -164,9 +164,15 @@ jobs:
           INBOX_APNS_TOPIC: ${{ vars.INBOX_APNS_TOPIC }}
           INBOX_APNS_HOST: ${{ vars.INBOX_APNS_HOST }}
           IOS_APP_IDS: ${{ vars.IOS_APP_IDS }}
+          VOICE_LIVE_ENABLED: ${{ vars.VOICE_LIVE_ENABLED || '0' }}
+          REALTIMEKIT_APP_ID: ${{ vars.REALTIMEKIT_APP_ID }}
+          REALTIMEKIT_HOST_PRESET_ID: ${{ vars.REALTIMEKIT_HOST_PRESET_ID }}
+          REALTIMEKIT_LISTENER_PRESET_ID: ${{ vars.REALTIMEKIT_LISTENER_PRESET_ID }}
+          REALTIMEKIT_SPEAKER_PRESET_ID: ${{ vars.REALTIMEKIT_SPEAKER_PRESET_ID }}
+          REALTIMEKIT_API_TOKEN: ${{ secrets.REALTIMEKIT_API_TOKEN }}
         run: |
           umask 077
-          jq '.worker_secrets.value + (env | with_entries(select(.key | startswith("INBOX_") or . == "IOS_APP_IDS")) | with_entries(select(.value != "")))' \
+          jq '.worker_secrets.value + (env | with_entries(select(.key | startswith("INBOX_") or startswith("REALTIMEKIT_") or . == "VOICE_LIVE_ENABLED" or . == "CLOUDFLARE_ACCOUNT_ID" or . == "IOS_APP_IDS")) | with_entries(select(.value != "")))' \
             "$RUNNER_TEMP/outputs.json" > "$RUNNER_TEMP/worker-secrets.json"
           npx --yes wrangler@"$WRANGLER_VERSION" secret bulk "$RUNNER_TEMP/worker-secrets.json" --config wrangler.jsonc
           rm -f "$RUNNER_TEMP/worker-secrets.json"

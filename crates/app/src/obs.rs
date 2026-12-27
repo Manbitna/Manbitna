@@ -483,6 +483,10 @@ impl Entry {
         self.number("status", u64::from(status))
     }
 
+    pub fn provider_status(self, status: u16) -> Entry {
+        self.number("provider_status", u64::from(status))
+    }
+
     pub fn ms(self, ms: u64) -> Entry {
         self.number("ms", ms)
     }
