@@ -73,6 +73,7 @@ pub mod places;
 pub mod people;
 mod profile_photos;
 pub mod realtimekit;
+pub mod release;
 pub mod render;
 pub mod schedule;
 pub mod school;
@@ -111,8 +112,9 @@ pub type Enrolments<'r, 'c> = db::groups::Enrolments<'r, 'c>;
 /// Runtime configuration of the router.
 #[derive(Clone, Copy, Debug)]
 pub struct Config {
-    /// Real voice access requires provider configuration and explicit environment enablement.
+    /// The voice provider is configured. Which schools may use it is `releases` (055).
     pub voice_live: bool,
+    pub releases: &'static release::Releases,
     /// Serve the `/design` developer reference. True on the devserver and on staging only;
     /// production never serves it (research R9).
     pub design_reference: bool,
@@ -145,6 +147,7 @@ impl Default for Config {
         Config {
             design_reference: false,
             voice_live: false,
+            releases: &release::NONE,
             nonce: http::request_nonce,
             now_ms: system_now_ms,
         }

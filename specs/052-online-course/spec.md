@@ -82,7 +82,7 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - **FR-016**: Preserve school-scoped, attributable history of audience, start, end, removal and access changes with time and reason. Retain only identifiers and event facts needed for authorisation and audit. No participant names or credentials in operational logs. Agree retention, processing locations and transfer arrangements before real use.
 - **FR-017**: Apply school language, branding, timezone, digits and date preferences. Review Arabic RTL first, including large text and long names. The assistant connector follows the same access and notification preferences. Joining, microphone consent and moderation require an interactive client.
 - **FR-018**: Demo schools MUST simulate live and ended lessons with fictional pupils, speech levels and hand raises. Deliver alerts only to the demo mailbox. No demo microphone capture, external calls or real messages. Demo users MUST never exchange live audio, even within one copy. Limit new simulated lessons per copy across roles and devices. Keep existing lessons accessible when the limit is reached.
-- **FR-019**: Require explicit operator enablement of live voice per environment. The owner manages provider spending. Automatic allowance reservation and enforcement are outside the web pilot.
+- **FR-019**: Require explicit operator enablement of live voice per environment. Since 055 (FR-008), this is the live voice release, per school and teacher. The owner manages provider spending. Automatic allowance reservation and enforcement are outside the web pilot.
 
 ### Key Entities
 

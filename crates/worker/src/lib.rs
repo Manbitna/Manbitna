@@ -45,6 +45,8 @@ mod runtime;
 pub mod schedule;
 pub mod usage;
 #[cfg(not(feature = "demo"))]
+mod flagship;
+#[cfg(not(feature = "demo"))]
 mod voice_lessons;
 
 #[event(start)]
@@ -352,7 +354,7 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     #[cfg(not(feature = "demo"))]
     if let Some(provider) = runtime::realtimekit(&env) {
         if let Ok(db) = runtime::db(&env) {
-            if voice_lessons::sweep(&db, &provider, runtime::config(&env).voice_live, scheduled_ms).await.is_err() {
+            if voice_lessons::sweep(&db, &provider, runtime::releases(&env), scheduled_ms).await.is_err() {
                 log.emit(&app::obs::Entry::error(app::obs::ErrorClass::Database).what("voice_cleanup"));
             }
         }

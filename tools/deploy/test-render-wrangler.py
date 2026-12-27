@@ -61,7 +61,12 @@ def main():
     for environment in ("production", "staging", "demo"):
         deploy = fixture(environment)
         deploy["school_host_route"] = wildcard if environment == "production" else None
+        if environment != "demo":
+            deploy["flagship_app_id"] = f"app-{environment}"
         config = render(deploy)
+        # 055: the Flagship binding follows the output.
+        expected = None if environment == "demo" else [{"binding": "FLAGS", "app_id": f"app-{environment}"}]
+        assert config.get("flagship") == expected
         routes = [{"pattern": deploy["worker_hostname"], "custom_domain": True}]
         variables = {"ENVIRONMENT": environment, "APP_ORIGIN": deploy["app_origin"], "GIT_REVISION": REVISION}
         if environment == "production":

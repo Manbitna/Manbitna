@@ -331,7 +331,7 @@ async fn one(auth: Auth, State(config): State<Config>, headers: HeaderMap, Path(
     // A cell opens its register only for the teacher of record; teacher and room names stay plain.
     let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| links.cell(subject, s, window.from, &base));
     let mut group_actions = vec![HeaderAction { icon: "plus".into(), label: tr.t("extra-add-action"), href: school_path(&actor.school.slug, format_args!("/teacher/extra-sessions/new?group={id}")) }];
-    if crate::web::voice_lessons::available(config.voice_live)
+    if crate::web::voice_lessons::releases_host(&config, &req.actor).await
         && db::voice_lessons::enabled(&req).await.map_err(|error| auth.internal(error))?
     {
         group_actions.insert(0, HeaderAction {

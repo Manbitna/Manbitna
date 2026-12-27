@@ -85,6 +85,7 @@ async fn show(
     let address = req.actor.account_email.clone();
     let title = crate::page::translator_for_actor(&req.actor).t("inbox-alert-preferences");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let voice_offered = crate::web::voice_lessons::offered(&cfg, req.actor.school_id).await;
     let page = PreferencesPage {
         layout,
         tr,
@@ -103,7 +104,7 @@ async fn show(
         demo: cfg!(feature = "demo"),
         registrations,
         categories: Category::ALL.into_iter()
-            .filter(|value| crate::web::voice_lessons::notification_available(*value, req.actor.role, cfg.voice_live))
+            .filter(|value| crate::web::voice_lessons::notification_available(*value, req.actor.role, voice_offered))
             .map(|value| CategoryView {
                 code: value.code(),
                 label: tr.t(value.label_key()),
@@ -173,7 +174,7 @@ async fn category(auth: Auth, State(cfg): State<Config>, Extension(db): Extensio
     };
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if !crate::web::voice_lessons::notification_available(category, req.actor.role, cfg.voice_live) || (email && enabled && !email_available(&req.actor)) {
+    if !crate::web::voice_lessons::notification_available(category, req.actor.role, crate::web::voice_lessons::offered(&cfg, req.actor.school_id).await) || (email && enabled && !email_available(&req.actor)) {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
     if email {

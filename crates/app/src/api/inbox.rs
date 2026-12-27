@@ -1341,7 +1341,8 @@ pub(crate) fn email_available(actor: &db::context::Actor) -> bool {
 
 /// The categories the role's settings list (a category appears once its delivery exists, 037
 /// FR-002), with the effective push and email values. Mandatory push is always on.
-async fn category_list(req: &db::context::Request<'_>, auth: &Auth, voice_live: bool) -> Result<Value, Problem> {
+async fn category_list(req: &db::context::Request<'_>, auth: &Auth, config: &Config) -> Result<Value, Problem> {
+    let voice_offered = crate::web::voice_lessons::offered(config, req.actor.school_id).await;
     let push = db::notifications::preferences(req)
         .await
         .map_err(|e| problem(auth, e))?;
@@ -1350,7 +1351,7 @@ async fn category_list(req: &db::context::Request<'_>, auth: &Auth, voice_live: 
         .map_err(|e| problem(auth, e))?;
     let categories: Vec<Value> = domain::notifications::Category::ALL
         .into_iter()
-        .filter(|category| crate::web::voice_lessons::notification_available(*category, req.actor.role, voice_live))
+        .filter(|category| crate::web::voice_lessons::notification_available(*category, req.actor.role, voice_offered))
         .map(|category| {
             let value = push.iter().find(|(key, _)| *key == category).map(|(_, enabled)| *enabled);
             json!({"category": category.code(), "mandatory": category.mandatory(), "enabled": category.enabled(value),
@@ -1367,7 +1368,7 @@ async fn notification_categories(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let body = category_list(&req, &auth, config.voice_live).await?;
+    let body = category_list(&req, &auth, &config).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }
@@ -1412,7 +1413,7 @@ async fn set_notification_category(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     // A category the settings do not list for this role cannot be changed either (037 FR-002).
-    if !crate::web::voice_lessons::notification_available(category, req.actor.role, config.voice_live) {
+    if !crate::web::voice_lessons::notification_available(category, req.actor.role, crate::web::voice_lessons::offered(&config, req.actor.school_id).await) {
         return Ok(invalid());
     }
     match input.channel {
@@ -1424,7 +1425,7 @@ async fn set_notification_category(
         Channel::Email => db::notifications::set_email_preference(&req, category, input.enabled).await,
     }
     .map_err(|e| problem(&auth, e))?;
-    let body = category_list(&req, &auth, config.voice_live).await?;
+    let body = category_list(&req, &auth, &config).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }
