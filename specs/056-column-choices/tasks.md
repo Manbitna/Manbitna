@@ -13,12 +13,12 @@ Milestones from [plan.md](plan.md). Each phase ships on its own.
 
 ## Phase 2 (M1): print title (US5, FR-019) and dropdown (FR-014)
 
-- [ ] T007 [US5] Optional `title` (trimmed, 120 characters) in print forms and API bodies, applied in `crates/app/src/web/directory_print.rs`; tests in `crates/app/tests/`
-- [ ] T008 [US5] Title dialog on web in `crates/app/templates/components/data-view.html`, `static/js/data-view.js`
+- [x] T007 [US5] Optional `title` (trimmed, 120 characters) in print forms and API bodies, applied in `crates/app/src/web/directory_print.rs`; tests in `crates/app/tests/`
+- [x] T008 [US5] Title dialog on web in `crates/app/templates/components/data-view.html`, `static/js/data-view.js`
 - [ ] T009 [P] [US5] Title prompt on Android in `android/app/src/main/java/com/manbitna/app/home/DataList.kt` and the screens with their own print button
 - [ ] T010 [P] [US5] Title prompt on iPhone in `ios/Manbitna/Pages/Directories/DirectoryPrint.swift` and its callers
-- [ ] T011 [US5] Add `title` to the print operations in `specs/*/contracts/openapi.yaml`
-- [ ] T012 [P] Chevron 20 px, 8 px inset, 36 px reserved in `static/css/components/data-view.css`
+- [x] T011 [US5] Add `title` to the print operations in `specs/*/contracts/openapi.yaml`
+- [x] T012 [P] Chevron 20 px, 8 px inset, 36 px reserved in `static/css/components/data-view.css`
 
 ## Phase 3 (M2): picker on the four directories (US1, US2, US4)
 
