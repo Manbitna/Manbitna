@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Manbitna voice lessons
-  version: 0.4.0
+  version: 0.5.0
   description: |
     School and active role come from the verified membership and session.
     All responses use Cache-Control no-store. Never log credentials.
@@ -173,7 +173,7 @@ paths:
     post:
       operationId: actOnVoiceLesson
       summary: Apply a versioned action for the current host or seat
-      description: Stay requires the same active actor and generation before expiry. Replaying a confirmation never extends twice or enables a microphone.
+      description: Visibility requires the same admitted device, actor, current generation, view_state and increasing view_sequence. No other action accepts view fields. Visibility never grants admission or enables a microphone.
       requestBody:
         required: true
         content:
@@ -286,8 +286,10 @@ components:
         my_hand: {type: boolean}
         my_grant: {type: integer}
         my_generation: {type: integer}
-        check_at: {type: string, format: date-time, description: Warning time for the caller's current admission only}
-        disconnect_at: {type: string, format: date-time, description: Server expiry for an unanswered check on that admission}
+        my_view: {type: string, enum: [visible, away], description: Only the current admission may read its own view state}
+        my_view_sequence: {type: integer, format: int64, minimum: 1}
+        away_warning_at: {type: string, format: date-time, description: Present only while this admission is away}
+        disconnect_at: {type: string, format: date-time, description: Away expiry only. Absent in a visible room}
     Roster:
       type: object
       required: [version, seats]
@@ -331,7 +333,9 @@ components:
       properties:
         client_id: {$ref: '#/components/schemas/Id'}
         version: {type: integer}
-        action: {type: string, enum: [raise, lower, offer, decline, end_turn, remove, stay, leave, end]}
+        action: {type: string, enum: [raise, lower, offer, decline, end_turn, remove, visibility, leave, end]}
+        view_state: {type: string, enum: [visible, away]}
+        view_sequence: {type: integer, format: int64, minimum: 1}
         pupil_id: {$ref: '#/components/schemas/Id'}
         generation: {type: integer}
         confirmed: {type: boolean, description: Must be true for end}

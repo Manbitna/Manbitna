@@ -31,9 +31,9 @@ Each transition compares the expected version under lock. Never hold a database 
 
 ## Presence and cleanup state
 
-Keep the current participation’s last deliberate interaction, check time and expiry, plus the broadcast’s nullable empty-since instant. Store no activity feed, raw device telemetry or audio evidence. Preserve the seat deadline across automatic recovery. Discard transient fields after cleanup. Record expiry and closure as distinct attributed system events under FR-016.
+Keep the current admission’s view state, monotonic view sequence, last visible renewal, nullable away-since instant and nullable warning and expiry times. Visible state has no away timestamps. First departure sets them from server time. Duplicate departures retain them. Returning before expiry clears them. Preserve pending absence across same-seat recovery. The broadcast separately holds a nullable empty-since instant. Discard transient fields after cleanup. Keep no activity feed, raw device telemetry or audio evidence.
 
-Use server time and serialize Stay, expiry, explicit return and admission replacement. A stale cleanup job must match school, broadcast, generation and expected expiry before taking effect. Reject Stay at or after expiry. Invalidate admission before external cleanup. Retry removal and reconcile unknown provider state without holding a database transaction. Empty-room jobs compare the original empty-since instant and verify no current confirmed participants. A host who times out loses only that seat. Never extend the session or cover deadline.
+Serialize visibility updates, expiry, explicit leave and takeover. Scope each stale-client or expiry job to school, broadcast, seat, generation and expected view sequence or expiry. Recheck deadlines under lock and reject late renewals. Never let an old device cancel a successor’s deadline. Reconcile missing heartbeat and provider state separately from confirmed absence. Invalidate admission before external cleanup. Retry removal outside transactions. Empty-room jobs compare the original empty-since instant and verify no current confirmed participants. Record seat expiry and broadcast closure as distinct attributed system events under FR-016. Never extend the session or cover deadline.
 
 ## Demo start limit
 

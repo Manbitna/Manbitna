@@ -55,7 +55,7 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 5. Given a 60-minute session, when the teacher stops at minute 35 and restarts at minute 40, then the new audience receives fresh invitations. The register stays open. At minute 60 audio ends and no further starts succeed.
 6. Given a host or speaking pupil loses connectivity, the room reports progress without navigating away. Restore the network and verify a single muted return to the same broadcast with no new alerts. Revoke access instead and verify that retries stop.
 
-7. Given a teacher and a pupil listening quietly, when only the pupil confirms the check-in, then the pupil stays connected and the teacher may deliberately return muted. If the last person leaves, verify the empty-room grace period and a fresh restart before the scheduled end.
+7. Given a teacher and pupil who keep the room visible, neither receives an absence prompt, even without interaction for the entire class. When only the teacher switches away and times out, the pupil remains connected. Returning to the room before expiry cancels the warning automatically.
 
 ### Edge Cases
 
@@ -91,12 +91,12 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - **FR-019**: Require explicit operator enablement of live voice per environment. The owner manages provider spending. Automatic allowance reservation and enforcement are outside the web pilot.
 
 - **FR-020**: While connected, keep the connection and microphone states visible in words and offer «مغادرة» in one action. If audio continues outside the room view, show a persistent way back and a leave control. On phones use the available system call controls. Give a private local reminder where permitted. Never depend on background delivery.
-- **FR-021**: Ask each connected person to confirm they are still there after prolonged lack of deliberate room interaction. Show the remaining time and explain whose connection will end. Keep listening, mute and leave available. Staying never changes microphone permission or activates a microphone. Silence, speaking, playback and sound levels MUST NOT be used to infer presence. Never sample, record or analyse audio for this check.
-- **FR-022**: On a missed check, the server ends that admission only. Stop media and retries, clear the turn and require deliberate muted re-entry if still eligible. A host timeout alone MUST NOT end audio for connected pupils. Close an abandoned broadcast after a verified empty interval. Session end, cancellation and authority loss always take precedence.
+- **FR-021**: A visible room MUST have no absence timer, warning or check-in. No touches or speech are required. Start the away interval only when the person navigates away from the room while audio continues, hides the tab, backgrounds the app or locks the device. Returning to another screen leaves the interval running. Show any remaining warning there. Returning to the same visible room before expiry cancels the interval and local reminder automatically. Never open a microphone or restore a lost speaking grant on return. Never record or analyse audio for presence.
+- **FR-022**: The server MUST expire only the affected admission after continuous absence. Stop media and retries, clear the turn and require deliberate muted re-entry if still eligible. A host timeout alone MUST NOT end audio for connected pupils. Reconcile dead clients separately from screen visibility. Protect the current device against stale events after handoff. Close an abandoned broadcast after a verified empty interval. Session end, cancellation and authority loss always take precedence.
 
-### Proposed check-in timings for review
+### Proposed away timings for review
 
-Use **30 minutes** since joining or a deliberate room action, then a **2-minute** warning. Quiet classes continue through the warning. Confirming starts a new interval. Close a live broadcast only after **5 consecutive minutes** with no verified participants, unless an earlier mandatory end applies. These are pilot proposals. None imposes a maximum call length.
+After **30 minutes continuously outside the room**, give a **2-minute** warning to return. Expire that seat at 32 minutes away. A later departure starts a new interval. Close a live broadcast after **5 consecutive minutes** with no verified participants, unless an earlier mandatory end applies. These are pilot proposals. None imposes a maximum call length.
 
 ### Key Entities
 
@@ -116,7 +116,7 @@ Use **30 minutes** since joining or a deliberate room action, then a **2-minute*
 - **SC-005**: In two differently configured schools, zero unauthorised reads, alerts, joins or continuing audio in tests for cross-school access, unrelated child, sibling under another payer, unselected classmate, revoked link, expired cover, role switch and ended room.
 - **SC-006**: Across ten interrupted calls, every authorised pupil can retry muted after connectivity returns. Every room closes by its original deadline, including any earlier empty-room cleanup. A lost connection creates zero duplicate notifications or broadcasts. Replaying a closed broadcast’s commands cannot change the active one. No test creates recordings or changes attendance or pay.
 
-- **SC-007**: With a controlled clock, a quiet teacher and listener can each stay through two check-ins. A missed check removes only the idle participant, with no automatic return, extra start alerts or attendance changes. In the empty-room test a confirmed join before expiry prevents cleanup. A genuinely empty broadcast closes at the configured threshold.
+- **SC-007**: With a controlled clock, an uninterrupted visible room shows zero warnings for a full hour without input. A return during the away warning clears it with no microphone change. Expiry disconnects only the absent seat, with no automatic return, extra alerts or attendance changes. In the empty-room test a confirmed join before expiry prevents cleanup.
 
 ## Assumptions
 

@@ -45,4 +45,4 @@ The owner requested repeated starts until session end and recovery from disconne
 
 ## Forgotten connections · proposed defaults
 
-FR-020–022 and T047–T048 add connection status, accessible check-in and server cleanup. Review the proposed 30-minute interval, 2-minute warning and 5-minute verified empty period. No change to session end or authority limits.
+The owner clarified that visible rooms never time out for inactivity. FR-020–022 and T047–T048 now apply absence checks only outside the room or in the background. Review the proposed 30 minutes continuously away, 2-minute return window and 5-minute verified empty period. No change to session end or authority limits.

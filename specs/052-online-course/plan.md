@@ -64,9 +64,9 @@ Implement the [recovery contract](contracts/room.md) on web, Android and iPhone.
 
 ## Prevent forgotten connections
 
-Use the proposed 30-minute interaction interval, 2-minute response window and 5-minute empty-room grace from FR-020–022 as review fixtures. Keep them separate from the scheduled session deadline. Derive check times from server timestamps, reuse the existing room refresh and schedule cleanup by broadcast and admission generation. Sweep missed jobs in each school’s trusted context. Reconcile provider participants before closing an empty room. A suspended tab, missing notification or dead phone cannot keep a stale participant indefinitely.
+Use FR-020–022’s proposed 30 minutes continuously away, 2-minute return window and 5-minute verified empty-room grace. An open, visible room has no absence deadline. Implement ordered, admission-scoped view updates and a lightweight visible-room heartbeat. Coalesce renewals with existing traffic when possible. Keep these writes out of the roster version and notification paths. Reconcile stale clients in the existing trusted jobs. Load-test simultaneous transitions, duplicate signals and cleanup against the Worker budget.
 
-Web and both phone clients keep the current connection and microphone state visible, preserve a direct leave action and render the same accessible check-in. If background audio is supported, use platform call controls and a private local reminder where available. No new school alert, provider or audio processing. Test both outcomes on devices with notifications blocked and the app suspended. Check Worker budgets under concurrent expiry and reconnection.
+Implement the [visibility contract](contracts/room.md) on web, Android and iPhone. Use the actual room route and foreground visibility. When away, provide direct return, mute and leave. Show the remaining countdown on any other in-app screen during the warning. Restore the room without a prompt. Exercise silent foreground listening, background suspension, offline recovery, app death and handoff. Keep the existing session and authority boundaries.
 
 ## Milestones and acceptance
 

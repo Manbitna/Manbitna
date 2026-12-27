@@ -32,10 +32,10 @@ Offer muted re-entry only after checking that the same broadcast is live and the
 
 [Preview pupil return](leave-pupil.png) · [Preview teacher return](leave-teacher.png) · [Preview closure](ended-pupil.png)
 
-## Forgotten connections · proposed defaults
+## Away from the room · proposed defaults
 
-[Try the check-in](room.html#check) · [Teacher](check-teacher.png) · [Pupil](check-pupil.png) · [Missed check](missed-check.png)
+[Outside the room](room.html#away) · [Try the warning](room.html#check) · [Teacher](check-teacher.png) · [Pupil](check-pupil.png) · [Away timeout](missed-check.png)
 
-The header shows connection and microphone state. Choose **Still here?** to jump to the proposed 2-minute warning after 30 minutes without a deliberate room action. Stay keeps the microphone as it is. Leave stops audio immediately. Choose **Check-in missed** to see how one person returns to the session without ending audio for others.
+A visible room has no inactivity countdown, even during a long, quiet class. In the Connection menu choose **Outside room** to view the timetable while connected. **Away · 30 min** jumps to the proposed two-minute warning. Opening the room cancels the countdown automatically. Returning to a different screen keeps it running. **Other device** simulates loss of the current admission after handoff.
 
-Silence and loudness play no part. The proposed 5-minute empty-room timer starts only after everyone is gone. The server must enforce expiry even if a background reminder never appears. This preview simulates the warning clock and outcomes only.
+After 32 minutes continuously away, only that person disconnects. The proposed five-minute empty-room grace starts once everyone has gone. Explicit Leave stops audio immediately. The preview simulates visibility and expiry. It does not send notifications or implement the server heartbeat, provider cleanup or native background services.
