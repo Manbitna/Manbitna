@@ -597,8 +597,10 @@ private fun ActivityPage(
                         api.recordReply(a.id, UUID.randomUUID().toString(), p.id, accepted)
                         onChanged(R.string.activities_notice_answered)
                     }
+                    val write = com.manbitna.app.conversations.rememberWrite(listOf(p.personId), "staff")
                     Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
                         MbListRow(primary = p.name, secondary = listOfNotNull(p.kindLabel, clash).joinToString(" · "), trailing = { MbStatusChip(kind, stringResource(label)) })
+                        write[p.personId]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth()) }
                         if (a.state == "published") {
                             if (p.reply != "accepted") {
                                 MbButton(stringResource(R.string.activities_reply_record_accept), { record(true) }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)

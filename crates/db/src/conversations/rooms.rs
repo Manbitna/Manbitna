@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::audit::{AuditEvent, audit};
 use crate::context::Request;
+use crate::conversations::direct::{self, Peer, Review};
 use crate::conversations::access::{LIVE_ELIGIBLE_CTE, LIVE_ELIGIBLE_RELATIONSHIPS, eligible_membership_ids};
 use crate::conversations::{Refusal, actions, reserve_receipt, settings};
 
@@ -71,6 +72,10 @@ pub struct ConversationSummary {
     pub last_post_pos: i64,
     pub last_change_pos: i64,
     pub updated_at: DateTime<Utc>,
+    /// 054: the other person of a direct conversation; `name` is theirs.
+    pub peer: Option<Peer>,
+    /// 054: the office's reviews of this direct conversation, filled for a single conversation only.
+    pub reviews: Vec<Review>,
 }
 
 pub struct CreateRoomInput {
@@ -513,7 +518,7 @@ pub async fn wake_members(req: &Request<'_>, conversation_id: Uuid) -> Result<Ve
 }
 
 pub async fn get_summary(req: &Request<'_>, conversation_id: Uuid) -> Result<ConversationSummary, Refusal> {
-    let items = list_inner(req, None, true, Some(conversation_id)).await?;
+    let items = list_inner(req, None, true, Some(conversation_id), true).await?;
     items.into_iter().next().ok_or(Refusal::Missing)
 }
 
@@ -523,18 +528,18 @@ const UNREAD_POSTS: &str = r"(
                     SELECT count(*) FROM conversation_posts p
                     WHERE p.school_id = c.school_id AND p.conversation_id = c.id
                       AND p.hidden_at IS NULL
-                      AND p.post_pos >= coalesce(CASE WHEN c.kind = 'notice_discussion' THEN 0 ELSE w.history_from_pos END, c.last_post_pos)
+                      AND p.post_pos >= coalesce(CASE WHEN c.kind <> 'group_room' THEN 0 ELSE w.history_from_pos END, c.last_post_pos)
                       AND p.post_pos > coalesce(cp.last_read_pos, 0)
                 )";
 
-/// The unread posts of the rooms the person may read, muted and archived ones left out (033 FR-016).
+/// The unread conversations of the person, muted and archived ones left out (054 FR-020).
 pub async fn unread_total(req: &Request<'_>) -> Result<i64, Refusal> {
     if req.actor.role == Role::Student {
         return Ok(0);
     }
     let sql = format!(
         "{LIVE_ELIGIBLE_CTE}{LIVE_ELIGIBLE_RELATIONSHIPS}
-         SELECT coalesce(sum({UNREAD_POSTS}), 0)::bigint
+         SELECT count(*) FILTER (WHERE {UNREAD_POSTS} > 0)
          FROM live_eligible_conversations e
          JOIN conversations c ON c.school_id = app.current_school_id() AND c.id = e.conversation_id
          LEFT JOIN conversation_participation cp
@@ -556,7 +561,12 @@ pub async fn list(
     kind: Option<ConversationKind>,
     include_archived: bool,
 ) -> Result<Vec<ConversationSummary>, Refusal> {
-    list_inner(req, kind, include_archived, None).await
+    list_inner(req, kind, include_archived, None, true).await
+}
+
+/// 054 research R6: the rows of the one list, without resolving the members of each room.
+pub(crate) async fn list_rows(req: &Request<'_>) -> Result<Vec<ConversationSummary>, Refusal> {
+    list_inner(req, None, false, None, false).await
 }
 
 async fn list_inner(
@@ -564,6 +574,7 @@ async fn list_inner(
     kind: Option<ConversationKind>,
     include_archived: bool,
     only_id: Option<Uuid>,
+    count_members: bool,
 ) -> Result<Vec<ConversationSummary>, Refusal> {
     if req.actor.role == Role::Student {
         return Err(Refusal::Forbidden);
@@ -573,15 +584,15 @@ async fn list_inner(
 
     let sql = format!(
         "{LIVE_ELIGIBLE_CTE}{LIVE_ELIGIBLE_RELATIONSHIPS}
-         SELECT c.id, c.kind, c.notice_id, c.name, c.purpose, c.state,
+         SELECT c.id, c.kind, c.notice_id, coalesce(c.name, '') AS name, c.purpose, c.state,
                 coalesce(mp.name_ar, mp.name_latin, '') AS moderator_label,
                 e.is_publisher, e.can_moderate,
                 (coalesce(cp.muted, false) OR (c.kind = 'notice_discussion' AND NOT coalesce(cp.push_opted_in, false))) AS muted,
                 coalesce(cp.last_read_pos, 0) AS last_read_pos,
-                coalesce(CASE WHEN c.kind = 'notice_discussion' THEN 0 ELSE w.history_from_pos END, c.last_post_pos) AS floor_pos,
+                coalesce(CASE WHEN c.kind <> 'group_room' THEN 0 ELSE w.history_from_pos END, c.last_post_pos) AS floor_pos,
                 c.pinned_post_id, c.pinned_text,
                 c.last_post_pos, c.last_change_pos, c.updated_at,
-                EXISTS (
+                c.kind = 'direct' OR EXISTS (
                     SELECT FROM memberships m
                     JOIN conv_ctx ctx ON ctx.school_id = m.school_id
                     WHERE m.id = c.moderator_membership_id
@@ -608,15 +619,20 @@ async fn list_inner(
                     SELECT p.body FROM conversation_posts p
                     WHERE p.school_id = c.school_id AND p.conversation_id = c.id
                       AND p.hidden_at IS NULL
-                      AND p.post_pos >= coalesce(CASE WHEN c.kind = 'notice_discussion' THEN 0 ELSE w.history_from_pos END, c.last_post_pos)
+                      AND p.post_pos >= coalesce(CASE WHEN c.kind <> 'group_room' THEN 0 ELSE w.history_from_pos END, c.last_post_pos)
                     ORDER BY p.post_pos DESC LIMIT 1
                 ) AS latest_excerpt,
                 (
                     SELECT p.id FROM conversation_posts p
                     WHERE p.school_id = c.school_id AND p.id = c.pinned_post_id
                       AND p.hidden_at IS NULL
-                      AND p.post_pos >= coalesce(CASE WHEN c.kind = 'notice_discussion' THEN 0 ELSE w.history_from_pos END, c.last_post_pos)
-                ) AS visible_pinned_id
+                      AND p.post_pos >= coalesce(CASE WHEN c.kind <> 'group_room' THEN 0 ELSE w.history_from_pos END, c.last_post_pos)
+                ) AS visible_pinned_id,
+                pm.id AS peer_membership, pm.person_id AS peer_person,
+                coalesce(pp.name_ar, pp.name_latin, '') AS peer_name, pm.role::text AS peer_role,
+                (SELECT st.id FROM staff st WHERE st.school_id = pm.school_id AND st.person_id = pm.person_id
+                  ORDER BY st.starts_on DESC LIMIT 1) AS peer_staff,
+                (SELECT g.id FROM guardians g WHERE g.school_id = pm.school_id AND g.person_id = pm.person_id LIMIT 1) AS peer_guardian
          FROM live_eligible_conversations e
          JOIN conversations c ON c.school_id = app.current_school_id() AND c.id = e.conversation_id
          LEFT JOIN memberships mm ON mm.school_id = c.school_id AND mm.id = c.moderator_membership_id
@@ -628,7 +644,12 @@ async fn list_inner(
            ON w.school_id = c.school_id AND w.conversation_id = c.id
           AND w.membership_id = app.current_membership_id()
           AND w.ended_at IS NULL
+         LEFT JOIN memberships pm ON pm.school_id = c.school_id AND c.kind = 'direct'
+           AND pm.id = CASE WHEN c.direct_low = app.current_membership_id() THEN c.direct_high ELSE c.direct_low END
+         LEFT JOIN persons pp ON pp.school_id = pm.school_id AND pp.id = pm.person_id
          WHERE ($1::text IS NULL OR c.kind = $1)
+           -- 054 FR-007: an empty direct conversation is listed for nobody; its opener reaches it by id.
+           AND (c.kind <> 'direct' OR c.last_post_pos > 0 OR c.id = $3)
            AND ($2::bool OR c.state <> 'archived')
            AND ($3::uuid IS NULL OR c.id = $3)
          ORDER BY c.updated_at DESC, c.id DESC
@@ -661,23 +682,44 @@ async fn list_inner(
         let setting_on = match conv_kind {
             ConversationKind::GroupRoom => cfg.group_chat_enabled,
             ConversationKind::NoticeDiscussion => cfg.notice_discussions_enabled,
+            ConversationKind::Direct => true,
+        };
+        // A direct row never resolves members: there are two (research R6).
+        let peer = match conv_kind {
+            ConversationKind::Direct => Some(direct::Peer {
+                membership_id: row.get("peer_membership"),
+                person_id: row.get("peer_person"),
+                name: row.get("peer_name"),
+                role: Role::parse(row.get::<_, &str>("peer_role")).ok_or(Refusal::Invalid)?,
+                staff_id: row.get("peer_staff"),
+                guardian_id: row.get("peer_guardian"),
+            }),
+            _ => None,
         };
         let visible_pinned_id: Option<Uuid> = row.get(21);
         let pinned_text: Option<String> = row.get(13);
-        let members = eligible_membership_ids(&req.tx, id, false, None, 500).await?;
+        let member_count = match peer {
+            Some(_) => 2,
+            None if count_members => eligible_membership_ids(&req.tx, id, false, None, 500).await?.len() as i64,
+            None => 0,
+        };
+        let (may_write, reviews) = match &peer {
+            Some(p) if only_id.is_some() => (direct::may_converse(req, p).await?, direct::reviews(req, id).await?),
+            _ => (true, Vec::new()),
+        };
 
         out.push(ConversationSummary {
             id,
             kind: conv_kind,
             notice_id: row.get(2),
-            name: row.get(3),
+            name: peer.as_ref().map_or_else(|| row.get(3), |p| p.name.clone()),
             purpose: row.get(4),
             state: effective_state,
             moderator_label: row.get(6),
-            member_count: members.len() as i64,
+            member_count,
             unread_count: row.get(19),
             muted: row.get(9),
-            can_post: effective_state == ConversationState::Active && setting_on,
+            can_post: effective_state == ConversationState::Active && setting_on && may_write,
             can_moderate: row.get(8),
             is_publisher: row.get(7),
             includes_guardians: row.get(18),
@@ -691,6 +733,8 @@ async fn list_inner(
             last_post_pos: row.get(14),
             last_change_pos: row.get(15),
             updated_at: row.get(16),
+            peer,
+            reviews,
         });
     }
     Ok(out)

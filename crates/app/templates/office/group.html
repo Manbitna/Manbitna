@@ -120,6 +120,7 @@
     {% for t in teachers %}
     <li class="sched-row" data-testid="teacher-row" data-state="{% if t.open %}open{% else %}ended{% endif %}">
       <div class="sched-row-main">{% if let Some(href) = t.href %}<a class="row-primary sched-range link" href="{{ href }}"><bdi>{{ t.text }}</bdi></a>{% else %}<span class="row-primary sched-range">{{ t.text }}</span>{% endif %}</div>
+      {% if let Some(w) = &t.write %}<a class="btn" data-variant="secondary" href="{{ w.0 }}" data-testid="write"><svg class="icon icon-md" aria-hidden="true"><use href="#i-message-circle"/></svg><span class="btn-label">{{ w.1 }}</span></a>{% endif %}
       {% if let Some(end) = t.end %}
       <details class="sched-edit"{% if !end.e("effective_on").is_empty() || !end.e("reason").is_empty() %} open{% endif %}>
         <summary class="t-small">{{ tr.t("groups-assignment-end") }}</summary>

@@ -112,6 +112,7 @@ async fn search(
     params.all_roles = true;
     // The web knows every page of the menu (051).
     params.places = true;
+    params.write = true;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();

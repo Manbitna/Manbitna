@@ -29,24 +29,21 @@ enum RoleLayout {
 struct MessagesSummary: Equatable, Sendable {
     var inboxUnread: Int?
     var roomUnread = 0
-    /// Whether the school enabled group chat; nil while unknown, so a slow answer does not hide the segment.
-    var chatEnabled: Bool?
 
     /// The tab's badge; nil until the inbox answers rather than a wrong number.
     var total: Int? { inboxUnread.map { $0 + roomUnread } }
 
-    /// Unread posts of the rooms the person may read; a muted room adds nothing (031 FR-005).
+    /// Unread conversations; a muted one adds nothing (054 FR-020).
     static func roomUnread(_ rooms: [(muted: Bool, unread: Int)]) -> Int {
-        rooms.filter { !$0.muted }.reduce(0) { $0 + $1.unread }
+        rooms.filter { !$0.muted && $0.unread > 0 }.count
     }
 }
 
 enum MessagesSegments {
     /// The permitted inbox, conversations and suggestion segments, in order (033 FR-015).
     static func segments(_ access: SchoolAccess, summary: MessagesSummary = MessagesSummary()) -> [SchoolPage] {
-        return [SchoolPage.Inbox, .Conversations, .Suggestions].filter {
-            access.allows($0) && ($0 != .Conversations || summary.chatEnabled != false)
-        }
+        // Conversations stay when group chat is off: private conversations live there (054 FR-012).
+        return [SchoolPage.Conversations, .Inbox, .Suggestions].filter { access.allows($0) }
     }
 
     /// The bar tab a page belongs to: its entry's, or «المدرسة» for what the office's bar has no room for.

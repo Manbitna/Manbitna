@@ -459,6 +459,7 @@ struct ActivityPageView: View {
                 primary: person.name, secondary: [person.kindLabel, clash].compactMap { $0 }.joined(separator: " · "),
                 trailing: { MbStatusChip(kind: chip.kind, label: chip.label) }
             )
+            WriteButton(id: person.personId, audience: .staff)
             if a.state == "published" {
                 if person.reply != "accepted" {
                     MbButton(l10n.t("activities-reply-record-accept"), variant: .secondary, size: .wide) { record(person.id, true) }

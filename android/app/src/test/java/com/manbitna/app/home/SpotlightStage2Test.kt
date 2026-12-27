@@ -129,4 +129,13 @@ class SpotlightStage2Test {
         assertFalse(saved.contains("5000"))
         assertEquals(SchoolRoute(SchoolPage.RecordPayment, "payer-a"), SchoolNavigation.restore(scope, saved).current.route)
     }
+
+    @Test fun aPushedRouteKeepsItsPrefillWhileTheStackLives() {
+        val scope = navigationScope("session-a", "school-a", "membership-a", "director")
+        val pay = SchoolRoute(SchoolPage.RecordPayment, "payer-a", prefill = mapOf("amount" to "5000"))
+        val live = SchoolNavigation(scope).push(pay)
+        assertEquals(pay, SchoolNavigation.restore(scope, live.save(), live).current.route)
+        // A stack that moved on without it, or another account's, is read from what was saved.
+        assertEquals(SchoolPage.Home, SchoolNavigation.restore(scope, SchoolNavigation(scope).save(), live).current.route.page)
+    }
 }

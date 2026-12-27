@@ -15,6 +15,7 @@ mod receipts;
 mod revisions;
 mod settings;
 mod threads;
+pub(crate) use threads::recent_threads;
 
 pub use access::{
     AudienceOptions, FamilyOption, OptionRow, StaffOption, children, family_options, options, pupil_options,

@@ -80,7 +80,7 @@ pub(crate) fn unverified(hit: &GuardianHit) -> bool {
     hit.number.as_ref().is_some_and(|n| n.verified_at.is_none())
 }
 
-async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListState, hits: &[GuardianHit], contact: bool) -> listing::Listing {
+async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListState, hits: &[GuardianHit], contact: bool, writer: &crate::web::conversations::Writer) -> listing::Listing {
     let actor = &req.actor;
     let region = actor.school.phone_region.clone();
     let base = school_path(&actor.school.slug, format_args!("/{}/guardians", actor.role.as_str()));
@@ -124,6 +124,7 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
                     None => cells.extend([Cell::plain("–"), Cell::plain("–")]),
                 }
             }
+            items.extend(writer.row(hit.person_id, db::conversations::direct::Audience::Guardian));
             DvRow { id: hit.guardian_id.to_string(), name, href, cells, second: second.join(" · "), actions: RowActions { button: None, items }, day: None, selected: false, ..Default::default() }
         })
         .collect();
@@ -159,7 +160,8 @@ async fn load(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, pairs
         return Err(auth.problem(ProblemCode::Forbidden));
     };
     let state = ListState::parse(def(contact), pairs.iter().copied());
-    let list = listing(req, tr, &state, &hits, contact).await;
+    let writer = crate::web::conversations::Writer::load(req).await.map_err(|e| auth.internal(e))?;
+    let list = listing(req, tr, &state, &hits, contact, &writer).await;
     Ok((state, list))
 }
 
@@ -451,7 +453,7 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
         tr,
         shell,
         title: name,
-        no_actions: Vec::new(),
+        no_actions: crate::web::conversations::Writer::load(req).await.map_err(|e| auth.internal(e))?.header(loaded.row.person_id, db::conversations::direct::Audience::Guardian).into_iter().collect(),
         back_href: format!("{base}/guardians"),
         notice: carry.notice.map(|k| tr.t(k)),
         problem: carry.problem,

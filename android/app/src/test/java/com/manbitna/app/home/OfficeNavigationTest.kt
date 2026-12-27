@@ -52,7 +52,7 @@ class OfficeNavigationTest {
         assertTrue(SchoolPage.Inbox in messageSegments(director.copy(suggestionBox = true)))
         assertTrue(SchoolPage.Inbox in messageSegments(SchoolAccess("teacher", emptyList())))
         assertEquals(
-            listOf(SchoolPage.Inbox, SchoolPage.Conversations, SchoolPage.Suggestions),
+            listOf(SchoolPage.Conversations, SchoolPage.Inbox, SchoolPage.Suggestions),
             messageSegments(SchoolAccess("guardian", emptyList(), suggestionBox = true)),
         )
     }

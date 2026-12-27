@@ -197,6 +197,7 @@ data class RosterEntry(
     val status: StudentStatus? = null,
     val guardianName: String? = null,
     val relationship: Relationship? = null,
+    val guardianId: String? = null,
 )
 
 data class GroupRoster(

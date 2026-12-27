@@ -27,6 +27,13 @@ pub struct Data {
     pub mod_event_id: Uuid,
     pub outbox_id: Uuid,
     pub receipt_client_id: Uuid,
+    pub direct_staff_id: Uuid,
+    pub direct_guardian_id: Uuid,
+    pub dm1_id: Uuid,
+    pub dm2_id: Uuid,
+    pub dm3_id: Uuid,
+    pub dm_report_id: Uuid,
+    pub review_id: Uuid,
 }
 
 impl Default for Data {
@@ -49,6 +56,13 @@ impl Default for Data {
             mod_event_id: Uuid::nil(),
             outbox_id: Uuid::nil(),
             receipt_client_id: Uuid::nil(),
+            direct_staff_id: Uuid::nil(),
+            direct_guardian_id: Uuid::nil(),
+            dm1_id: Uuid::nil(),
+            dm2_id: Uuid::nil(),
+            dm3_id: Uuid::nil(),
+            dm_report_id: Uuid::nil(),
+            review_id: Uuid::nil(),
         }
     }
 }
@@ -72,6 +86,13 @@ pub fn build(ids: &mut Ids) -> Data {
         mod_event_id: ids.id(),
         outbox_id: ids.id(),
         receipt_client_id: ids.id(),
+        direct_staff_id: ids.id(),
+        direct_guardian_id: ids.id(),
+        dm1_id: ids.id(),
+        dm2_id: ids.id(),
+        dm3_id: ids.id(),
+        dm_report_id: ids.id(),
+        review_id: ids.id(),
     }
 }
 
@@ -461,6 +482,67 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             "INSERT INTO public.conversation_changes (school_id, conversation_id, change_pos, change_kind, post_id, recorded_at)
              VALUES ($1, $2, 1, 'post_created', $3, $4::text::timestamptz)",
             &[&SCHOOL, &d.guardians_room_id, &d.guard_msg_id, &t2],
+        )
+        .await?;
+    }
+
+    // 5. 054 direct messages: the director and a teacher, the teacher and a guardian. The guardian reported
+    // one message and the administration read the conversation once.
+    if let Some(g_mid) = guardian_mid {
+        for (conversation, other, posts) in [
+            (d.direct_staff_id, r.director, vec![(d.dm1_id, r.director, "director", "هل يمكنكِ المرور بالمكتب بعد الحصّة؟")]),
+            (
+                d.direct_guardian_id,
+                g_mid,
+                vec![
+                    (d.dm2_id, teacher_mid, "teacher", "أحضر التلميذ دفتر الرسم اليوم، شكرًا."),
+                    (d.dm3_id, g_mid, "guardian", "شكرًا، سنحضر البقيّة غدًا."),
+                ],
+            ),
+        ] {
+            let count = posts.len() as i64;
+            tx.execute(
+                "INSERT INTO public.conversations (
+                    id, school_id, kind, created_by_membership_id, direct_low, direct_high, state,
+                    last_change_pos, last_post_pos, created_at, updated_at
+                 )
+                 VALUES ($1, $2, 'direct', $3, least($3::uuid, $4::uuid), greatest($3::uuid, $4::uuid), 'active', $5, $5,
+                         $6::text::timestamptz, $7::text::timestamptz)",
+                &[&conversation, &SCHOOL, &teacher_mid, &other, &count, &t0, &t3],
+            )
+            .await?;
+            for (pos, (post, author, role, body)) in (1_i64..).zip(posts) {
+                tx.execute(
+                    "INSERT INTO public.conversation_posts (
+                        id, school_id, conversation_id, post_pos, kind,
+                        author_membership_id, author_role, author_name_snapshot,
+                        body, body_norm, created_at
+                     )
+                     VALUES ($1, $2, $3, $4, 'message', $5, $6::text::role,
+                             (SELECT coalesce(p.name_ar, p.name_latin, '') FROM public.memberships m
+                              JOIN public.persons p ON p.id = m.person_id WHERE m.id = $5),
+                             $7, $8, $9::text::timestamptz)",
+                    &[&post, &SCHOOL, &conversation, &pos, &author, &role, &body, &arabic::normalise(body), &t2],
+                )
+                .await?;
+                tx.execute(
+                    "INSERT INTO public.conversation_changes (school_id, conversation_id, change_pos, change_kind, post_id, recorded_at)
+                     VALUES ($1, $2, $3, 'post_created', $4, $5::text::timestamptz)",
+                    &[&SCHOOL, &conversation, &pos, &post, &t2],
+                )
+                .await?;
+            }
+        }
+        tx.execute(
+            "INSERT INTO public.conversation_reports (id, school_id, conversation_id, post_id, reporter_membership_id, reason, status, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, 'open', $7::text::timestamptz)",
+            &[&d.dm_report_id, &SCHOOL, &d.direct_guardian_id, &d.dm2_id, &g_mid, &"أرجو الاطّلاع على هذه الرسالة", &t3],
+        )
+        .await?;
+        tx.execute(
+            "INSERT INTO public.conversation_reviews (id, school_id, conversation_id, actor_membership_id, reason, up_to_post_pos, recorded_at)
+             VALUES ($1, $2, $3, $4, $5, 2, $6::text::timestamptz)",
+            &[&d.review_id, &SCHOOL, &d.direct_guardian_id, &r.administrator, &"متابعة بلاغ وليّ الأمر", &t3],
         )
         .await?;
     }

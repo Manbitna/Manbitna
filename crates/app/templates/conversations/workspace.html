@@ -21,13 +21,14 @@
       <div class="conv-row">
         <h1 class="conv-title">{{ tr.t("conversations-title") }}</h1>
         <div class="cluster">
-          {% if can_manage_settings %}
-          <button type="button" class="conv-ghost-btn" data-open-dialog="conv-settings-dialog" aria-label="{{ tr.t("conversations-settings-title") }}" title="{{ tr.t("conversations-settings-title") }}">
-            <svg aria-hidden="true"><use href="#i-settings"/></svg>
-          </button>
+          {% if can_write %}
+          <a class="btn" data-variant="primary" href="{{ base }}?new=1" data-testid="conv-new-message">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-message-circle"/></svg>
+            {{ tr.t("conversations-direct-new") }}
+          </a>
           {% endif %}
-          {% if options.can_create_room && settings.group_chat_enabled %}
-          <button type="button" class="btn" data-variant="primary" data-open-dialog="new-group-dialog">
+          {% if !can_write && options.can_create_room && settings.group_chat_enabled %}
+          <button type="button" class="btn" data-variant="secondary" data-open-dialog="new-group-dialog">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg>
             {{ tr.t("conversations-create") }}
           </button>
@@ -35,11 +36,41 @@
         </div>
       </div>
 
+      {% if can_review && open_reports > 0 %}
+      <a class="conv-pin" href="{{ base }}?reports=1" data-testid="conv-direct-reports-link">
+        <svg aria-hidden="true"><use href="#i-info"/></svg>
+        <span>{{ tr.t("conversations-direct-reports") }} (<bdi>{{ open_reports }}</bdi>)</span>
+      </a>
+      {% endif %}
+
+      <div class="conv-filter-row">
       <form class="conv-search-box" method="get" action="{{ base }}" role="search">
         <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
         <label class="visually-hidden" for="conv-q">{{ tr.t("conversations-search-placeholder") }}</label>
         <input id="conv-q" name="q" type="search" dir="auto" value="{{ query }}" placeholder="{{ tr.t("conversations-search-placeholder") }}">
       </form>
+      {% if !filters.is_empty() %}
+      <details class="conv-menu conv-filter" data-testid="conv-filter">
+        <summary class="{% if !only.is_empty() %}on{% endif %}" aria-label="{{ tr.t("conversations-filter-button") }}" title="{{ tr.t("conversations-filter-button") }}">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="#i-funnel"/></svg>
+        </summary>
+        <div class="conv-menu-pop">
+          {% for f in filters %}
+          <a class="conv-filter-item" href="{% if f.selected %}{{ base }}{% else %}{{ f.href }}{% endif %}"{% if f.selected %} aria-current="true"{% endif %}>
+            <span class="conv-tile conv-c0"><svg aria-hidden="true"><use href="#i-{{ f.icon }}"/></svg></span>
+            <span>{{ f.label }}</span>
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if f.selected %}check{% else %}chevron-left{% endif %}"/></svg>
+          </a>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
+      {% if can_manage_settings %}
+      <button type="button" class="conv-ghost-btn" data-open-dialog="conv-settings-dialog" aria-label="{{ tr.t("conversations-settings-title") }}" title="{{ tr.t("conversations-settings-title") }}">
+        <svg aria-hidden="true"><use href="#i-settings"/></svg>
+      </button>
+      {% endif %}
+      </div>
 
       <div class="conv-tabs" role="tablist" aria-label="{{ tr.t("conversations-title") }}">
         {% for t in tabs %}
@@ -50,9 +81,19 @@
 
     <nav class="conv-nav" aria-label="{{ tr.t("conversations-title") }}" data-testid="conversations-list">
       {% if !query.is_empty() %}
-        {% if search_hits.is_empty() %}
+        {% if search_rows.is_empty() && search_people.is_empty() && search_hits.is_empty() %}
           <p class="conv-empty-pane">{{ tr.t("conversations-search-empty") }}</p>
-        {% else %}
+        {% endif %}
+        {% if !search_rows.is_empty() %}
+          <h2 class="conv-section">{{ tr.t("conversations-search-conversations") }}</h2>
+          {% for item in search_rows %}{% include "conversations/_row.html" %}{% endfor %}
+        {% endif %}
+        {% if !search_people.is_empty() %}
+          <h2 class="conv-section">{{ tr.t("conversations-search-people") }}</h2>
+          {% for r in search_people %}{% include "conversations/_person.html" %}{% endfor %}
+        {% endif %}
+        {% if !search_hits.is_empty() %}
+          <h2 class="conv-section">{{ tr.t("conversations-search-messages") }}</h2>
           {% for h in search_hits %}
           <a class="conv-entry" href="{{ h.href }}">
             <span class="conv-tile conv-c3"><svg aria-hidden="true"><use href="#i-search"/></svg></span>
@@ -67,21 +108,8 @@
       {% else if items.is_empty() %}
         <p class="conv-empty-pane">{{ tr.t("conversations-empty") }}</p>
       {% else %}
-        {% for item in items %}
-        <a class="conv-entry {% if item.selected %}selected{% endif %}" href="{{ item.href }}" data-testid="conv-row-{{ item.id }}">
-          <span class="conv-tile {{ item.tile_class }}"><svg aria-hidden="true"><use href="#i-{{ item.icon }}"/></svg></span>
-          <span class="conv-entry-body">
-            <span class="conv-entry-top">
-              <span class="conv-entry-name" dir="auto">{{ item.name }}</span>
-              <time class="conv-entry-time" title="{{ item.updated_full }}"><bdi>{{ item.updated }}</bdi></time>
-            </span>
-            <span class="conv-entry-bottom">
-              <span class="conv-entry-excerpt" dir="auto">{{ item.excerpt }}</span>
-              {% if item.unread_count > 0 %}<span class="conv-unread" aria-label="{{ tr.t("conversations-unread") }}"><bdi>{{ item.unread_count }}</bdi></span>{% endif %}
-            </span>
-          </span>
-        </a>
-        {% endfor %}
+        {% for item in items %}{% include "conversations/_row.html" %}{% endfor %}
+        {% if let Some(href) = next_href %}<a class="btn conv-older" data-variant="quiet" href="{{ href }}">{{ tr.t("conversations-older") }}</a>{% endif %}
       {% endif %}
     </nav>
   </aside>
@@ -91,7 +119,45 @@
     {% if let Some(text) = notice %}<div class="conv-flash">{{ fb::banner("success", text, "", "", tr.t("action-close")) }}</div>{% endif %}
     {% if let Some(text) = problem %}<div class="conv-flash" role="alert" data-report-problem="feedback_error">{{ fb::banner("warning", text) }}</div>{% endif %}
 
-    {% if let Some(a) = active %}
+    {% if let Some(rows) = reports %}
+    <div class="conv-bar">
+      <a class="conv-ghost-btn conv-back" href="{{ base }}" aria-label="{{ tr.t("action-back") }}"><svg aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+      <div class="conv-bar-info"><h2 class="conv-bar-title">{{ tr.t("conversations-direct-reports") }}</h2>
+        <p class="conv-bar-sub">{{ tr.t("conversations-direct-review-warning") }}</p></div>
+    </div>
+    <div class="conv-stream"><div class="conv-inner">
+      {% if rows.is_empty() %}<p class="conv-empty-pane">{{ tr.t("conversations-direct-reports-empty") }}</p>{% endif %}
+      {% for r in rows %}
+      <article class="conv-qa" data-testid="conv-direct-report">
+        <div class="conv-by"><span class="conv-by-name"><bdi>{{ r.participants }}</bdi></span><span class="conv-time"><bdi>{{ r.when }}</bdi></span></div>
+        <p class="conv-text" dir="auto">{{ r.reason }}</p>
+        <form method="post" action="{{ base }}/{{ r.conversation_id }}/review" class="conv-menu-form">
+          <input type="hidden" name="key" value="{{ r.key }}">
+          <input class="field-input" name="reason" dir="auto" maxlength="500" placeholder="{{ tr.t("conversations-direct-review-reason") }}" aria-label="{{ tr.t("conversations-direct-review-reason") }}" required>
+          <button class="btn" data-variant="primary" type="submit">{{ tr.t("conversations-direct-review") }}</button>
+        </form>
+        <div class="cluster">
+          <form method="post" action="{{ base }}/reports/{{ r.id }}"><input type="hidden" name="status" value="reviewed"><button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-direct-report-reviewed") }}</button></form>
+          <form method="post" action="{{ base }}/reports/{{ r.id }}"><input type="hidden" name="status" value="dismissed"><button class="btn" data-variant="quiet" type="submit">{{ tr.t("conversations-direct-report-dismissed") }}</button></form>
+        </div>
+      </article>
+      {% endfor %}
+    </div></div>
+    {% else if let Some(v) = review %}
+    <div class="conv-bar">
+      <a class="conv-ghost-btn conv-back" href="{{ base }}?reports=1" aria-label="{{ tr.t("action-back") }}"><svg aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+      <div class="conv-bar-info"><h2 class="conv-bar-title"><bdi>{{ v.participants }}</bdi></h2>
+        <p class="conv-bar-sub">{{ tr.t("conversations-direct-review-upto") }}</p></div>
+    </div>
+    <div class="conv-stream is-chat"><div class="conv-inner">
+      {% for p in v.posts %}
+      <div class="conv-bubble" data-testid="conv-review-post">
+        <div class="conv-by"><span class="conv-by-name"><bdi>{{ p.author_label }}</bdi></span><span class="conv-time"><bdi>{{ p.when_full }}</bdi></span></div>
+        <p class="conv-text" dir="auto">{{ p.body }}</p>
+      </div>
+      {% endfor %}
+    </div></div>
+    {% else if let Some(a) = active %}
     <div class="conv-bar">
       <a class="conv-ghost-btn conv-back" href="{{ base }}" aria-label="{{ tr.t("action-back") }}">
         <svg aria-hidden="true"><use href="#i-arrow-right"/></svg>
@@ -100,12 +166,17 @@
       <div class="conv-bar-info">
         <h2 class="conv-bar-title" dir="auto">{{ a.summary.name }}</h2>
         <p class="conv-bar-sub">
+          {% if a.is_direct %}{{ a.peer_role }}{% else %}
           <bdi>{{ a.summary.member_count }}</bdi> {{ tr.t("conversations-members-count") }}
           {% if !a.summary.purpose.is_empty() %} · <span dir="auto">{{ a.summary.purpose }}</span>{% endif %}
           {% if !a.summary.moderator_label.is_empty() %} · {{ tr.t("conversations-moderator") }}: <bdi>{{ a.summary.moderator_label }}</bdi>{% endif %}
+          {% endif %}
         </p>
       </div>
       <div class="conv-bar-actions">
+        {% if let Some(href) = &a.profile_href %}
+        <a class="conv-ghost-btn" href="{{ href }}" data-testid="conv-profile"><svg aria-hidden="true"><use href="#i-user"/></svg><span>{{ tr.t("conversations-profile") }}</span></a>
+        {% endif %}
         {% if a.is_room %}
         <form method="post" action="{{ a.detail_base }}/me">
           <input type="hidden" name="muted" value="{% if a.summary.muted %}0{% else %}1{% endif %}">
@@ -173,6 +244,19 @@
           <svg aria-hidden="true"><use href="#i-info"/></svg>
           <span>{{ banner }}</span>
         </div>
+        {% endif %}
+
+        {% if a.is_direct %}
+        <div class="conv-pin" data-testid="conv-private-banner">
+          <svg aria-hidden="true"><use href="#i-lock"/></svg>
+          <span>{{ tr.t("conversations-direct-private") }}</span>
+        </div>
+        {% for r in a.reviews %}
+        <div class="conv-pin" role="status" data-testid="conv-review-notice">
+          <svg aria-hidden="true"><use href="#i-eye"/></svg>
+          <span dir="auto">{{ r.text }}</span>
+        </div>
+        {% endfor %}
         {% endif %}
 
         {% if a.summary.includes_guardians %}
@@ -345,6 +429,7 @@
                   <svg aria-hidden="true"><use href="#i-reply"/></svg>
                 </button>
                 {% endif %}
+                {% if !a.is_direct %}
                 <form method="post" action="{{ a.detail_base }}/vote">
                   <input type="hidden" name="post_id" value="{{ p.id }}">
                   <input type="hidden" name="vote_kind" value="like">
@@ -354,6 +439,7 @@
                     {% if p.like_count > 0 %}<span><bdi>{{ p.like_count }}</bdi></span>{% endif %}
                   </button>
                 </form>
+                {% endif %}
                 <details class="conv-menu">
                   <summary aria-label="{{ tr.t("action-more") }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-ellipsis"/></svg></summary>
                   <div class="conv-menu-pop">
@@ -362,7 +448,7 @@
                       <input class="field-input" name="reason" dir="auto" placeholder="{{ tr.t("conversations-report-reason") }}" required>
                       <button class="btn" data-variant="secondary" type="submit">{{ tr.t("conversations-report") }}</button>
                     </form>
-                    {% if p.is_own || a.summary.can_moderate %}
+                    {% if (p.is_own || a.summary.can_moderate) && !a.is_direct %}
                     <form method="post" action="{{ a.detail_base }}/actions" class="conv-menu-form">
                       <input type="hidden" name="action" value="correction">
                       <input type="hidden" name="target_post_id" value="{{ p.id }}">
@@ -406,13 +492,13 @@
         <input type="hidden" name="parent_post_id" value="" data-parent-input>
         <input type="hidden" name="quoted_post_id" value="" data-quote-input>
         <div class="conv-send-row">
-          {% if a.is_room %}
+          {% if a.is_room && !a.is_direct %}
           <button type="button" class="conv-composer-btn" data-open-dialog="new-poll-dialog" title="{{ tr.t("conversations-poll-create") }}" aria-label="{{ tr.t("conversations-poll-create") }}">
             <svg aria-hidden="true"><use href="#i-chart-bar"/></svg>
           </button>
           {% endif %}
-          <label class="visually-hidden" for="conv-text">{% if a.is_room %}{{ tr.t("conversations-placeholder-chat") }}{% else %}{{ tr.t("conversations-placeholder-question") }}{% endif %}</label>
-          <textarea id="conv-text" name="text" dir="auto" rows="1" maxlength="2000" required placeholder="{% if a.is_room %}{{ tr.t("conversations-placeholder-chat") }}{% else %}{{ tr.t("conversations-placeholder-question") }}{% endif %}" data-conv-draft></textarea>
+          <label class="visually-hidden" for="conv-text">{% if a.is_direct %}{{ tr.t("conversations-placeholder-private") }}{% elif a.is_room %}{{ tr.t("conversations-placeholder-chat") }}{% else %}{{ tr.t("conversations-placeholder-question") }}{% endif %}</label>
+          <textarea id="conv-text" name="text" dir="auto" rows="1" maxlength="2000" required placeholder="{% if a.is_direct %}{{ tr.t("conversations-placeholder-private") }}{% elif a.is_room %}{{ tr.t("conversations-placeholder-chat") }}{% else %}{{ tr.t("conversations-placeholder-question") }}{% endif %}" data-conv-draft></textarea>
           <button class="conv-composer-btn" type="submit" title="{% if a.is_room %}{{ tr.t("conversations-send-chat") }}{% else %}{{ tr.t("conversations-send-public") }}{% endif %}" aria-label="{% if a.is_room %}{{ tr.t("conversations-send-chat") }}{% else %}{{ tr.t("conversations-send-public") }}{% endif %}">
             <svg aria-hidden="true"><use href="#i-send"/></svg>
           </button>
@@ -426,7 +512,7 @@
       </form>
     </footer>
 
-    {% if a.is_room %}
+    {% if a.is_room && !a.is_direct %}
     <dialog class="dialog" id="new-poll-dialog" aria-labelledby="new-poll-title">
       <form class="dialog-form" method="post" action="{{ a.detail_base }}/posts">
         <h2 class="dialog-title t-title" id="new-poll-title">{{ tr.t("conversations-poll-create") }}</h2>
@@ -451,6 +537,49 @@
     {% endif %}
   </section>
 
+  {% if let Some(pk) = picker %}
+  <dialog class="dialog" id="new-message-dialog" aria-labelledby="new-message-title" open data-autoopen>
+    <div class="dialog-form">
+      <h2 class="dialog-title t-title" id="new-message-title">{{ tr.t("conversations-new-title") }}</h2>
+      <form class="conv-search-box" method="get" action="{{ base }}" role="search">
+        <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="hidden" name="new" value="1">
+        <label class="visually-hidden" for="conv-rq">{{ tr.t("conversations-direct-search") }}</label>
+        <input id="conv-rq" name="rq" type="search" dir="auto" value="{{ pk.query }}" placeholder="{{ tr.t("conversations-direct-search") }}">
+      </form>
+      <div class="conv-picker">
+        {# 054 FR-022: what can be made, then people; typing leaves only people. #}
+        {% if pk.query.is_empty() %}
+        {% if options.can_create_room && settings.group_chat_enabled %}
+        <button type="button" class="conv-entry" data-open-dialog="new-group-dialog" data-testid="conv-create-group">
+          <span class="conv-tile conv-c0"><svg aria-hidden="true"><use href="#i-users"/></svg></span>
+          <span class="conv-entry-body"><span class="conv-entry-name">{{ tr.t("conversations-new-group") }}</span><span class="conv-entry-excerpt">{{ tr.t("conversations-new-group-hint") }}</span></span>
+        </button>
+        {% endif %}
+        {% if let Some(href) = &pk.notice_href %}
+        <a class="conv-entry" href="{{ href }}" data-testid="conv-create-notice">
+          <span class="conv-tile conv-c0"><svg aria-hidden="true"><use href="#i-file-text"/></svg></span>
+          <span class="conv-entry-body"><span class="conv-entry-name">{{ tr.t("conversations-new-notice") }}</span><span class="conv-entry-excerpt">{{ tr.t("conversations-new-notice-hint") }}</span></span>
+        </a>
+        <a class="conv-entry" href="{{ href }}?discussion=1" data-testid="conv-create-discussion">
+          <span class="conv-tile conv-c0"><svg aria-hidden="true"><use href="#i-message-circle"/></svg></span>
+          <span class="conv-entry-body"><span class="conv-entry-name">{{ tr.t("conversations-kind-discussion") }}</span><span class="conv-entry-excerpt">{{ tr.t("conversations-new-discussion-hint") }}</span></span>
+        </a>
+        {% endif %}
+        {% endif %}
+        {% if pk.sections.is_empty() %}<p class="conv-empty-pane">{{ tr.t("conversations-direct-none") }}</p>{% endif %}
+        {% for section in pk.sections %}
+        <h3 class="t-small">{{ section.0 }}</h3>
+        {% for r in section.1 %}{% include "conversations/_person.html" %}
+        {% endfor %}
+        {% endfor %}
+        {% if pk.more %}<p class="t-small">{{ tr.t("conversations-direct-more") }}</p>{% endif %}
+      </div>
+      <div class="dialog-actions"><a class="btn" data-variant="secondary" href="{{ base }}">{{ tr.t("action-cancel") }}</a></div>
+    </div>
+  </dialog>
+  {% endif %}
+
   {% if options.can_create_room && settings.group_chat_enabled %}
   <dialog class="dialog" id="new-group-dialog" aria-labelledby="new-group-title">
     <form class="dialog-form" method="post" action="{{ base }}" data-conv-create-form>
@@ -468,22 +597,37 @@
       </div>
       <fieldset class="stack">
         <legend class="field-label">{{ tr.t("conversations-room-segments") }}</legend>
+        <div class="conv-chips" data-audience-chips aria-live="polite"></div>
         {% if options.can_target_all_staff %}
         <label class="check"><input class="check-input" type="checkbox" name="seg_all_staff" value="1"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-seg-all-staff") }}</span></label>
+        {% endif %}
+        {% if !options.staff.is_empty() %}
+        <details class="conv-audience">
+          <summary class="t-small">{{ tr.t("conversations-seg-committee") }}</summary>
+          <div class="stack" data-audience-staff>
+            {% for s in options.staff %}
+            <label class="check"><input class="check-input" type="checkbox" name="seg_committee" value="{{ s.membership_id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label"><bdi>{{ s.label }}</bdi></span></label>
+            {% endfor %}
+          </div>
+        </details>
         {% endif %}
         {% if options.can_target_teachers_only %}
         <label class="check"><input class="check-input" type="checkbox" name="seg_teachers_only" value="1"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-seg-teachers-only") }}</span></label>
         {% endif %}
-        {% for g in options.groups %}
-        <label class="check"><input class="check-input" type="checkbox" name="seg_group_teachers" value="{{ g.id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-seg-group-teachers") }} · <bdi>{{ g.label }}</bdi></span></label>
-        <label class="check"><input class="check-input" type="checkbox" name="seg_group_guardians" value="{{ g.id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("conversations-seg-group-guardians") }} · <bdi>{{ g.label }}</bdi></span></label>
-        {% endfor %}
-        {% if !options.staff.is_empty() %}
-        <details>
-          <summary class="t-small">{{ tr.t("conversations-seg-committee") }}</summary>
+        {% if !options.groups.is_empty() %}
+        <details class="conv-audience">
+          <summary class="t-small">{{ tr.t("conversations-audience-guardians") }}</summary>
           <div class="stack">
-            {% for s in options.staff %}
-            <label class="check"><input class="check-input" type="checkbox" name="seg_committee" value="{{ s.membership_id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label"><bdi>{{ s.label }}</bdi></span></label>
+            {% for g in options.groups %}
+            <label class="check"><input class="check-input" type="checkbox" name="seg_group_guardians" value="{{ g.id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label"><span class="visually-hidden">{{ tr.t("conversations-seg-group-guardians") }} · </span><bdi>{{ g.label }}</bdi></span></label>
+            {% endfor %}
+          </div>
+        </details>
+        <details class="conv-audience">
+          <summary class="t-small">{{ tr.t("conversations-audience-teachers") }}</summary>
+          <div class="stack">
+            {% for g in options.groups %}
+            <label class="check"><input class="check-input" type="checkbox" name="seg_group_teachers" value="{{ g.id }}"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg></span><span class="check-label"><span class="visually-hidden">{{ tr.t("conversations-seg-group-teachers") }} · </span><bdi>{{ g.label }}</bdi></span></label>
             {% endfor %}
           </div>
         </details>

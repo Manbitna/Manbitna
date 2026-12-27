@@ -79,9 +79,60 @@ protocol ConversationsService: Sendable {
         reason: String
     ) async throws(APIError) -> ConvWire.ConversationSettings?
     func liveRequest() async -> URLRequest?
+    func messages(kind: String, only: String?, before: Date?) async throws(APIError) -> ConvPage?
+    func searchMessages(query: String) async throws(APIError) -> ConvFound?
+    func recipients(query: String) async throws(APIError) -> ConvRecipients?
+    /// The conversation to open, or nil when the person has not joined yet.
+    func openDirect(personId: String, audience: ConvRecipient.AsPayload) async throws(APIError) -> String?
+    /// 054 FR-014: which of these people, staff or guardian records may be written to.
+    func writable(ids: [String]) async throws(APIError) -> [ConvRecipient]
+    func directReports() async throws(APIError) -> [ConvDirectReport]
+    func closeDirectReport(reportId: String, reviewed: Bool) async throws(APIError)
+    func reviewDirect(conversationId: String, reason: String, key: String) async throws(APIError) -> [ConvWire.ConversationPost]
+}
+
+typealias ConvRecipients = Operations.ListMessageRecipients.Output.Ok.Body.JsonPayload
+typealias ConvRecipient = ConvWire.MessageRecipient
+typealias ConvPage = Operations.ListAllMessages.Output.Ok.Body.JsonPayload
+typealias ConvFound = Operations.SearchAllMessages.Output.Ok.Body.JsonPayload
+
+/// 054: one row of the list: a conversation, or an older private thread.
+enum ConvRow: Identifiable, Equatable {
+    case conversation(ConvWire.ConversationSummary)
+    case thread(ConvWire.MessageItem.ThreadPayload)
+
+    var id: String {
+        switch self {
+        case .conversation(let c): c.id
+        case .thread(let t): t.id
+        }
+    }
+
+    init?(_ item: ConvWire.MessageItem) {
+        if let c = item.conversation { self = .conversation(c) }
+        else if let t = item.thread { self = .thread(t) }
+        else { return nil }
+    }
+}
+
+typealias ConvDirectReport = Operations.ListDirectReports.Output.Ok.Body.JsonPayload.ItemsPayloadPayload
+
+extension ConvWire.ConversationSummary {
+    var isDirect: Bool { kind == .direct }
+    /// A direct conversation is titled with the other person's name.
+    var title: String { peer?.name ?? name }
 }
 
 extension ConversationsService {
+    func messages(kind: String, only: String?, before: Date?) async throws(APIError) -> ConvPage? { nil }
+    func searchMessages(query: String) async throws(APIError) -> ConvFound? { nil }
+    func recipients(query: String) async throws(APIError) -> ConvRecipients? { nil }
+    func openDirect(personId: String, audience: ConvRecipient.AsPayload) async throws(APIError) -> String? { nil }
+    func writable(ids: [String]) async throws(APIError) -> [ConvRecipient] { [] }
+    func directReports() async throws(APIError) -> [ConvDirectReport] { [] }
+    func closeDirectReport(reportId: String, reviewed: Bool) async throws(APIError) {}
+    func reviewDirect(conversationId: String, reason: String, key: String) async throws(APIError) -> [ConvWire.ConversationPost] { [] }
+
     func voteReturning(
         conversationId: String,
         postId: String,
@@ -141,8 +192,76 @@ struct LiveConversationsService: ConversationsService {
             let parsedKind = Operations.ListConversations.Input.Query.KindPayload(rawValue: kind)
             return try await client.listConversations(
                 path: .init(membershipId: id),
-                query: .init(kind: parsedKind)
+                query: .init(kind: parsedKind, includeDirect: true)
             ).ok.body.json
+        }
+    }
+
+    func messages(kind: String, only: String?, before: Date?) async throws(APIError) -> ConvPage? {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.listAllMessages(
+                path: .init(membershipId: id),
+                query: .init(kind: .init(rawValue: kind), only: only.flatMap { .init(rawValue: $0) }, before: before)
+            ).ok.body.json
+        }
+    }
+
+    func searchMessages(query: String) async throws(APIError) -> ConvFound? {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.searchAllMessages(path: .init(membershipId: id), query: .init(q: query)).ok.body.json
+        }
+    }
+
+    func recipients(query: String) async throws(APIError) -> ConvRecipients? {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.listMessageRecipients(path: .init(membershipId: id), query: .init(q: query)).ok.body.json
+        }
+    }
+
+    func writable(ids: [String]) async throws(APIError) -> [ConvRecipient] {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.listMessageRecipients(path: .init(membershipId: id), query: .init(ids: ids.joined(separator: ","))).ok.body.json.items
+        }
+    }
+
+    func openDirect(personId: String, audience: ConvRecipient.AsPayload) async throws(APIError) -> String? {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.openDirectConversation(
+                path: .init(membershipId: id),
+                body: .json(.init(personId: personId, _as: audience == .guardian ? .guardian : .staff))
+            ).ok.body.json.conversationId
+        }
+    }
+
+    func directReports() async throws(APIError) -> [ConvDirectReport] {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.listDirectReports(path: .init(membershipId: id)).ok.body.json.items
+        }
+    }
+
+    func closeDirectReport(reportId: String, reviewed: Bool) async throws(APIError) {
+        let (client, id) = (client, membershipId)
+        _ = try await API.run {
+            try await client.closeDirectReport(
+                path: .init(membershipId: id, reportId: reportId),
+                body: .json(.init(status: reviewed ? .reviewed : .dismissed))
+            ).ok
+        }
+    }
+
+    func reviewDirect(conversationId: String, reason: String, key: String) async throws(APIError) -> [ConvWire.ConversationPost] {
+        let (client, id) = (client, membershipId)
+        return try await API.run {
+            try await client.reviewDirectConversation(
+                path: .init(membershipId: id, conversationId: conversationId),
+                body: .json(.init(reason: reason, key: key))
+            ).ok.body.json.posts
         }
     }
 
@@ -392,6 +511,14 @@ final class ConversationsModel {
     var settings: ConvWire.ConversationSettings?
     var options: ConvWire.ConversationOptions?
     var searchHits: [ConvWire.SearchHit] = []
+    var rows: [ConvRow] = []
+    var nextBefore: Date?
+    /// "unread", "enquiries", "handover" or nil.
+    var only: String?
+    var hasEnquiries = false
+    var hasHandover = false
+    var searchRows: [ConvRow] = []
+    var searchPeople: [ConvRecipient] = []
     var activeSummary: ConvWire.ConversationSummary?
     var posts: [ConvWire.ConversationPost] = []
     var cursor: String?
@@ -402,6 +529,9 @@ final class ConversationsModel {
     var lastError: String?
     var pendingSends: [PendingConversationSend] = []
     private var drafts: [ConversationDraftKey: String] = [:]
+    var recipients: ConvRecipients?
+    var reports: [ConvDirectReport] = []
+    var reviewed: [ConvWire.ConversationPost]?
 
     init(
         service: any ConversationsService,
@@ -431,6 +561,13 @@ final class ConversationsModel {
     func clearAllState() {
         items = []
         searchHits = []
+        rows = []
+        nextBefore = nil
+        searchRows = []
+        searchPeople = []
+        recipients = nil
+        reports = []
+        reviewed = nil
         activeSummary = nil
         posts = []
         cursor = nil
@@ -441,19 +578,91 @@ final class ConversationsModel {
     func loadList(kind: String? = nil, silent: Bool = false) async {
         if let kind { filterKind = kind }
         if !silent {
-            isLoading = items.isEmpty
+            isLoading = rows.isEmpty
             lastError = nil
         }
         defer { isLoading = false }
         do {
-            let res = try await service.list(kind: filterKind)
+            let res = try await service.list(kind: "all")
             items = res.items
             settings = res.settings
             liveEnabled = res.liveEnabled
+            if let page = try await service.messages(kind: filterKind, only: only, before: nil) {
+                rows = page.items.compactMap(ConvRow.init)
+                nextBefore = page.nextBefore
+                hasEnquiries = page.filters.enquiries
+                hasHandover = page.filters.handover
+            } else {
+                rows = res.items.map(ConvRow.conversation)
+            }
             accessDenied = false
             lastError = nil
         } catch {
             handleFailure(error, silent: silent)
+        }
+    }
+
+    /// 054 FR-018: choosing the filter in force takes it off.
+    func filter(_ value: String) async {
+        only = value == only ? nil : value
+        await loadList()
+    }
+
+    func loadOlder() async {
+        guard let before = nextBefore else { return }
+        do throws(APIError) {
+            guard let page = try await service.messages(kind: filterKind, only: only, before: before) else { return }
+            rows += page.items.compactMap(ConvRow.init)
+            nextBefore = page.nextBefore
+        } catch {
+            handleFailure(error)
+        }
+    }
+
+    /// Students never write to people, and guardians only answer (054).
+    var canWrite: Bool { ["director", "administrator", "finance_officer", "teacher"].contains(role) }
+
+    func loadRecipients(_ query: String) async {
+        do {
+            recipients = try await service.recipients(query: query)
+        } catch {
+            lastError = friendlyMessage(error)
+        }
+    }
+
+    /// The conversation with this person, or nil when they have not joined or the request was refused.
+    func openDirect(_ person: ConvRecipient) async -> String? {
+        do {
+            return try await service.openDirect(personId: person.personId, audience: person._as)
+        } catch {
+            lastError = friendlyMessage(error)
+            return nil
+        }
+    }
+
+    /// Only the director and administrators have a report list.
+    func loadReports() async {
+        guard role == "director" || role == "administrator" else { return }
+        reports = (try? await service.directReports()) ?? reports
+    }
+
+    func closeReport(_ reportId: String, reviewed handled: Bool) async -> Bool {
+        do {
+            try await service.closeDirectReport(reportId: reportId, reviewed: handled)
+            reviewed = nil
+            await loadReports()
+            return true
+        } catch {
+            lastError = friendlyMessage(error)
+            return false
+        }
+    }
+
+    func review(conversationId: String, reason: String) async {
+        do {
+            reviewed = try await service.reviewDirect(conversationId: conversationId, reason: reason, key: newUuid())
+        } catch {
+            lastError = friendlyMessage(error)
         }
     }
 
@@ -527,10 +736,18 @@ final class ConversationsModel {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             searchHits = []
+            searchRows = []
+            searchPeople = []
             return
         }
         do {
-            searchHits = try await service.search(query: trimmed).items
+            if let found = try await service.searchMessages(query: trimmed) {
+                searchRows = found.conversations.compactMap(ConvRow.init)
+                searchPeople = found.people
+                searchHits = found.posts
+            } else {
+                searchHits = try await service.search(query: trimmed).items
+            }
         } catch {
             handleFailure(error)
         }

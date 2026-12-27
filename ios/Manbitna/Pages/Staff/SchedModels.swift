@@ -84,6 +84,7 @@ enum Sched {
 
     struct Assignment: Identifiable, Equatable, Sendable {
         var id: String
+        var staffId: String = ""
         var staffName: String
         var startsOn: String
         var endsOn: String?
@@ -126,6 +127,7 @@ enum Sched {
         var status: String?
         var guardianName: String?
         var relationship: String?
+        var guardianId: String?
     }
 
     // MARK: Timetables

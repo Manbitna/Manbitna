@@ -6,6 +6,8 @@
 //! and delivery dispatch.
 
 pub mod access;
+pub mod direct;
+pub mod messages;
 pub mod moderation;
 pub mod outbox;
 pub mod posts;

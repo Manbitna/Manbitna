@@ -727,6 +727,7 @@ struct SupervisorLine {
     detail: String,
     chip_kind: &'static str,
     chip_label: String,
+    write: Option<(String, String)>,
 }
 
 #[derive(Template)]
@@ -920,6 +921,7 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
     let mut clashing = false;
     let open = open(&req.actor, &a);
     let can_ask = open && supervisors.iter().any(|s| !s.asked);
+    let writer = crate::web::conversations::Writer::load(&req).await.map_err(|e| auth.internal(e))?;
     let supervisors: Vec<SupervisorLine> = supervisors
         .into_iter()
         .map(|s| {
@@ -940,6 +942,7 @@ async fn show(auth: Auth, headers: HeaderMap, State(config): State<Config>, Exte
                 None => ("neutral", "activities-reply-not-asked"),
             };
             SupervisorLine {
+                write: writer.link(s.person_id, db::conversations::direct::Audience::Staff).or_else(|| writer.link(s.person_id, db::conversations::direct::Audience::Guardian)),
                 id: s.id,
                 client_id: uuid_v7((config.now_ms)()),
                 accept: open && s.accepted != Some(true),

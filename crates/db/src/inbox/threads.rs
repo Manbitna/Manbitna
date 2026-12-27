@@ -325,6 +325,53 @@ pub async fn list_thread_view(
         .collect())
 }
 
+/// 054: a view ordered by newest activity, for the one list, which pages by time.
+pub(crate) async fn recent_threads(
+    req: &Request<'_>,
+    view: ThreadView,
+    before: Option<DateTime<Utc>>,
+    limit: i64,
+) -> Result<Vec<ThreadSummary>, Refusal> {
+    let inner = match view {
+        ThreadView::Mine => format!("{PUBLISH_SCOPE}{THREAD_SCOPE},
+            listed AS ({SUMMARY})"),
+        ThreadView::Office => format!("{PUBLISH_SCOPE}{THREAD_SCOPE},
+            listed AS ({SUMMARY} AND t.teacher_membership_id IS NULL AND t.assignee_id = ctx.membership_id)"),
+        ThreadView::Handover => {
+            if !req.actor.role.is_office() {
+                return Ok(Vec::new());
+            }
+            format!("{PUBLISH_SCOPE}{THREAD_SCOPE}{OFFICE_DUTIES}{HANDOVER_SCOPE},
+            listed AS (
+                SELECT t.id, NULL::text AS title, ''::text AS participant_name,
+                       CASE WHEN t.assignee_id IS NULL THEN 'unassigned' ELSE t.state END AS state,
+                       false AS can_resolve, true AS can_assign, false AS can_reply,
+                       greatest(t.created_at,
+                          (SELECT max(m.sent_at) FROM inbox_messages m WHERE m.school_id = t.school_id AND m.thread_id = t.id),
+                          (SELECT max(e.recorded_at) FROM inbox_thread_events e WHERE e.school_id = t.school_id AND e.thread_id = t.id))
+                       AS updated_at
+                FROM handover_scope t)")
+        }
+    };
+    let sql = format!("{inner}
+        SELECT * FROM listed WHERE $1::timestamptz IS NULL OR updated_at < $1
+        ORDER BY updated_at DESC, id DESC LIMIT $2");
+    let rows = req
+        .tx
+        .query_typed(&sql, &[(&before, Type::TIMESTAMPTZ), (&limit, Type::INT8)])
+        .await?;
+    let allowed =
+        req.actor.role != Role::Student || super::student_question_scope(req).await?.is_some();
+    Ok(rows
+        .iter()
+        .map(|row| {
+            let mut item = summary(row);
+            item.can_reply &= allowed;
+            item
+        })
+        .collect())
+}
+
 pub async fn get_thread(
     req: &Request<'_>,
     id: Uuid,

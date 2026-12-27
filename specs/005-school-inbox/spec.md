@@ -1,5 +1,7 @@
 # Feature Specification: School Inbox, Notices and Parent App
 
+> **Amended by [054](../054-direct-messages/spec.md)** (FR-013, FR-014): staff also hold direct conversations with colleagues and guardians; guardians reply but do not start one; the director or an administrator reads one only after a report, with a recorded reason.
+
 **Feature Branch**: `005-school-inbox`
 
 **Created**: 2026-11-30

@@ -92,6 +92,9 @@ const val COMPOSE_ID = "compose"
  * 044 FR-017: the composer audience a Spotlight target names: groups with their recipients, or one pupil's guardians.
  * Null when it names none, so the composer starts as from the inbox.
  */
+/** 054 FR-025: the composer opened as an official discussion. A route's `relatedId`, which is saved with the stack. */
+const val COMPOSE_DISCUSSION = "discussion"
+
 fun composeSelection(query: Map<String, String>): Selection? {
     val groups = query["groups"]?.split(',')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty()
     val recipients = Selection.GroupRecipients.entries.firstOrNull { it.value == query["recipients"] }
@@ -187,6 +190,7 @@ fun InboxScreen(
                     when (val sheet = route) {
                         is InboxRoute.Compose -> ComposeNoticeScreen(
                             membership, recovery, sheet.id, office, back,
+                            initialDiscussion = initialDestination == COMPOSE_DISCUSSION && sheet.id == null,
                             initialSelection = initialSelection.takeIf { sheet.id == null && initialNotice == COMPOSE_ID },
                         ) { route = InboxRoute.Notice(it) }
                         is InboxRoute.Notice -> MbBottomSheet(onDismiss = back, title = stringResource(R.string.inbox_notice)) {

@@ -20,7 +20,7 @@ extension NoticeDraftContent {
             ),
             flags: NoticeDraftFlags(
                 important: content.flags.important, requestAcknowledgement: content.flags.requestAcknowledgement,
-                pinUntil: content.flags.pinUntil
+                pinUntil: content.flags.pinUntil, discussionEnabled: content.flags.discussionEnabled
             ),
             title: content.title
         )
@@ -39,7 +39,8 @@ extension NoticeDraftContent {
                 studentIds: selection.studentIds
             ),
             flags: InboxSchemas.Flags(
-                important: flags.important, requestAcknowledgement: flags.requestAcknowledgement, pinUntil: flags.pinUntil
+                important: flags.important, requestAcknowledgement: flags.requestAcknowledgement, pinUntil: flags.pinUntil,
+                discussionEnabled: flags.discussionEnabled
             )
         )
     }
@@ -60,9 +61,10 @@ extension NoticeDraftContent {
             )
         } else if let student = query["student"] {
             content.selection = NoticeDraftSelection(mode: .pupils, studentIds: [student])
-        } else {
+        } else if query["discussion"] != "1" {
             return nil
         }
+        if query["discussion"] == "1" { content.flags.discussionEnabled = true }
         return content
     }
 }
@@ -440,6 +442,19 @@ struct ComposeNoticeView: View {
                 .accessibilityIdentifier("compose.recipients")
             }
             .disabled(!canEdit)
+        }
+        // 054 FR-025: announcement or official discussion; the server refuses a discussion the school has off.
+        MbSegmented(
+            options: [
+                MbOption(id: "notice", label: l10n.t("conversations-new-notice")),
+                MbOption(id: "discussion", label: l10n.t("conversations-kind-discussion")),
+            ],
+            selectedId: content.flags.discussionEnabled == true ? "discussion" : "notice",
+            enabled: canEdit && content.selection.mode != .pupils
+        ) { id in
+            var next = content
+            next.flags.discussionEnabled = id == "discussion"
+            model.change(next)
         }
         InboxTitleField(
             text: Binding(get: { content.title ?? "" }, set: { var next = content; next.title = $0.isEmpty ? nil : $0; model.change(next) }),

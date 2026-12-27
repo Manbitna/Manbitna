@@ -19,6 +19,8 @@ pub const MAX_CHANGE_PAGE: usize = 50;
 pub enum ConversationKind {
     NoticeDiscussion,
     GroupRoom,
+    /// 054: two school members.
+    Direct,
 }
 
 impl ConversationKind {
@@ -26,6 +28,7 @@ impl ConversationKind {
         match self {
             Self::NoticeDiscussion => "notice_discussion",
             Self::GroupRoom => "group_room",
+            Self::Direct => "direct",
         }
     }
 
@@ -33,6 +36,7 @@ impl ConversationKind {
         match value {
             "notice_discussion" => Some(Self::NoticeDiscussion),
             "group_room" => Some(Self::GroupRoom),
+            "direct" => Some(Self::Direct),
             _ => None,
         }
     }
@@ -111,6 +115,7 @@ impl PostKind {
             ConversationKind::GroupRoom => {
                 matches!(self, Self::Message | Self::Poll | Self::Correction)
             }
+            ConversationKind::Direct => self == Self::Message,
         }
     }
 }
@@ -316,6 +321,21 @@ pub fn format_author_label(
     }
 }
 
+/// 054 FR-001 to FR-004: whether `from` may start a direct message to `to`. `teaches` is true when the
+/// teacher of the pair teaches or covers today a pupil of the guardian. Once a conversation exists,
+/// either direction holding lets both send (FR-005).
+pub fn may_message(from: Role, to: Role, teaches: bool) -> bool {
+    match from {
+        Role::Director | Role::Administrator | Role::FinanceOfficer => to != Role::Student,
+        Role::Teacher => match to {
+            Role::Guardian => teaches,
+            Role::Student => false,
+            _ => true,
+        },
+        Role::Guardian | Role::Student => false,
+    }
+}
+
 /// Whether `role` is allowed to enter shared school conversations (FR-004: adults only).
 pub fn is_adult_conversation_role(role: Role) -> bool {
     role != Role::Student
@@ -484,6 +504,26 @@ mod tests {
         assert!(SegmentRule::CommitteeMember(g).permitted_for_organiser(Role::Teacher));
         assert!(!SegmentRule::GroupGuardians(g).permitted_for_organiser(Role::Guardian));
         assert!(!SegmentRule::AllStaff.permitted_for_organiser(Role::Student));
+    }
+
+    #[test]
+    fn may_message_follows_who_the_two_are() {
+        use Role::*;
+        for office in [Director, Administrator, FinanceOfficer] {
+            for to in [Director, Administrator, FinanceOfficer, Teacher, Guardian] {
+                assert!(may_message(office, to, false));
+            }
+            assert!(!may_message(office, Student, false));
+        }
+        assert!(may_message(Teacher, Teacher, false));
+        assert!(may_message(Teacher, FinanceOfficer, false));
+        assert!(may_message(Teacher, Guardian, true));
+        assert!(!may_message(Teacher, Guardian, false));
+        assert!(!may_message(Teacher, Student, true));
+        for to in [Director, Teacher, Guardian, Student] {
+            assert!(!may_message(Guardian, to, true));
+            assert!(!may_message(Student, to, true));
+        }
     }
 
     #[test]

@@ -31,7 +31,8 @@ pub struct AccessContext {
     pub kind: ConversationKind,
     pub notice_id: Option<Uuid>,
     pub state: ConversationState,
-    pub moderator_membership_id: Uuid,
+    /// `None` for a direct conversation.
+    pub moderator_membership_id: Option<Uuid>,
     pub moderator_active: bool,
     pub access_generation: i64,
     pub last_change_pos: i64,
@@ -55,7 +56,7 @@ pub async fn require_access(
          SELECT c.id, c.kind, c.notice_id, c.state, c.moderator_membership_id,
                 c.access_generation, c.last_change_pos, c.last_post_pos,
                 e.is_publisher, e.can_moderate,
-                EXISTS (
+                c.kind = 'direct' OR EXISTS (
                     SELECT FROM memberships m
                     JOIN conv_ctx ctx ON ctx.school_id = m.school_id
                     WHERE m.id = c.moderator_membership_id
@@ -87,7 +88,7 @@ pub async fn require_access(
     let state = ConversationState::parse(row.get::<_, &str>(3)).ok_or(Refusal::Invalid)?;
     let last_post_pos: i64 = row.get(7);
 
-    let history_from_pos: i64 = if kind == ConversationKind::NoticeDiscussion {
+    let history_from_pos: i64 = if kind != ConversationKind::GroupRoom {
         0
     } else {
         let win = req
@@ -219,7 +220,7 @@ pub async fn eligible_membership_ids(
                 FROM schools s WHERE s.id = (SELECT app.current_school_id())
             ),
             conv AS (
-                SELECT c.id, c.school_id, c.kind, c.notice_id, c.moderator_membership_id
+                SELECT c.id, c.school_id, c.kind, c.notice_id, c.moderator_membership_id, c.direct_low, c.direct_high
                 FROM conversations c
                 WHERE c.school_id = (SELECT school_id FROM school_ctx) AND c.id = $1
             ),
@@ -230,6 +231,16 @@ pub async fn eligible_membership_ids(
                 JOIN memberships m ON m.school_id = c.school_id AND m.id = c.moderator_membership_id
                 WHERE m.status = 'active' AND m.role <> 'student'
                   AND daterange(m.starts_on, m.ends_on) @> ctx.school_day
+                UNION
+                SELECT m.id
+                FROM conv c
+                JOIN school_ctx ctx ON ctx.school_id = c.school_id
+                JOIN memberships m ON m.school_id = c.school_id AND m.id IN (c.direct_low, c.direct_high)
+                WHERE c.kind = 'direct' AND m.status = 'active' AND daterange(m.starts_on, m.ends_on) @> ctx.school_day
+                  AND (m.role <> 'guardian' OR EXISTS (
+                      SELECT FROM guardians ga JOIN guardian_links gl ON gl.school_id = ga.school_id AND gl.guardian_id = ga.id
+                      WHERE ga.school_id = m.school_id AND ga.person_id = m.person_id AND gl.verified_at IS NOT NULL
+                        AND daterange(gl.starts_on, gl.ends_on) @> ctx.school_day))
                 UNION
                 SELECT n.author_id
                 FROM conv c

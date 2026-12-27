@@ -382,6 +382,7 @@ struct StudentRecordPage: View {
                 if current.permissions.canEdit { guardianMenu(current, index: index, link: link) }
             }
             .padding(Tokens.Space.s3)
+            WriteButton(id: link.guardianId, audience: .guardian).padding(.horizontal, Tokens.Space.s3)
             if canDial || canAsk {
                 HStack(spacing: Tokens.Space.s2) {
                     if canDial {

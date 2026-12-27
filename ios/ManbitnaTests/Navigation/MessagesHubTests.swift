@@ -5,7 +5,7 @@ import Testing
 /// Mirrors Android `home/MessagesHubTest.kt` (T018, T019).
 @Suite struct MessagesHubTests {
     @Test func theTabCountAddsUnreadAnnouncementsAndUnreadUnmutedRooms() {
-        #expect(MessagesSummary.roomUnread([(false, 2), (false, 3), (true, 40)]) == 5)
+        #expect(MessagesSummary.roomUnread([(false, 2), (false, 3), (false, 0), (true, 40)]) == 2)
         #expect(MessagesSummary(inboxUnread: 2, roomUnread: 5).total == 7)
     }
 
@@ -15,11 +15,9 @@ import Testing
 
     @Test func segmentsFollowTheRoleAndTheSchoolOptIns() {
         let guardian = SchoolAccess(role: "guardian", permissions: [], suggestionBox: true)
-        #expect(MessagesSegments.segments(guardian) == [.Inbox, .Conversations, .Suggestions])
-        // the school did not enable group chat: no chat segment
-        #expect(MessagesSegments.segments(guardian, summary: MessagesSummary(chatEnabled: false)) == [.Inbox, .Suggestions])
+        #expect(MessagesSegments.segments(guardian) == [.Conversations, .Inbox, .Suggestions])
         // a guardian whose school offers no suggestion box has chat only, so no row
-        #expect(MessagesSegments.segments(SchoolAccess(role: "guardian", permissions: [])) == [.Inbox, .Conversations])
+        #expect(MessagesSegments.segments(SchoolAccess(role: "guardian", permissions: [])) == [.Conversations, .Inbox])
     }
 
     @Test func aStudentHasOnlyAnnouncementsSoNoRowIsShown() {

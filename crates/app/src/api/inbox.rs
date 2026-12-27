@@ -771,7 +771,7 @@ struct MessageInput {
     body: String,
 }
 
-fn thread_json(t: &inbox::ThreadSummary) -> Value {
+pub(crate) fn thread_json(t: &inbox::ThreadSummary) -> Value {
     let mut out = json!({ "id": t.id, "label": t.label, "state": if t.unassigned { "unassigned" } else if t.resolved { "resolved" } else { "open" },
         "updatedAt": t.updated_at.to_rfc3339(), "canReply": t.can_reply, "canAssign": t.can_assign, "canResolve": t.can_resolve });
     titled(&mut out, t.title.as_deref());

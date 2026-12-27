@@ -502,6 +502,7 @@ class HttpSchedulingApi(
                 it.getString("student_id"), it.getString("name"), enrolmentId = it.text("enrolment_id"),
                 endsOn = it.text("ends_on"), dateOfBirth = it.text("date_of_birth"), status = StudentStatus.fromWire(it.text("status")),
                 guardianName = guardian?.text("name"), relationship = guardian?.text("relationship")?.let(Relationship::fromWire),
+                guardianId = guardian?.text("guardian_id"),
             )
         }
         val views = body.getJSONArray("views").mapObjects { it.getString("key") to it.getInt("count") }

@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Guardian search and directory on the data view (Android `GuardianListScreen`; 002 T066; 046; FR-009, FR-012).
 struct GuardianListPage: View {
+    @State private var writable: [String: String] = [:]
+    @Environment(\.writer) private var writer
     let page: StudentPageContext
 
     @State private var data: MbDataList<StudentSchemas.GuardianSummary>
@@ -38,6 +40,7 @@ struct GuardianListPage: View {
             document: { [service = page.service] state throws(APIError) in try await service.printGuardians(state) }
         )
         .background(theme.colors.bg)
+        .writable(data.page.items.map(\.guardianId), .guardian, into: $writable)
     }
 
     private func row(_ guardian: StudentSchemas.GuardianSummary) -> MbDataRow {
@@ -47,6 +50,9 @@ struct GuardianListPage: View {
         // The number first: a long line is cut at its end.
         if let phone { parts.insert(studentIsolate(phone), at: 0) }
         var menu: [MbDataAction] = []
+        if let person = writable[guardian.guardianId] {
+            menu.append(MbDataAction(label: l10n.t("conversations-write"), icon: "message-circle") { writer?.write(person, .guardian) })
+        }
         if let phone {
             menu.append(MbDataAction(label: l10n.t("students-action-call"), icon: "phone") {
                 if let url = URL(string: "tel:" + phone.filter { $0.isNumber || $0 == "+" }) { openURL(url) }
@@ -143,6 +149,7 @@ struct GuardianRecordPage: View {
     @ViewBuilder private func content(_ current: StudentSchemas.GuardianDetail) -> some View {
         MbSectionHeader(text: l10n.t("guardians-section-details"))
         MbDetails(rows: detailRows(current)).padding(.horizontal, Tokens.Space.s4)
+        WriteButton(id: current.guardianId, audience: .guardian).padding(.horizontal, Tokens.Space.s4)
 
         MbChipFlowLayout {
             MbButton(l10n.t("guardians-verify-open"), variant: .secondary) { verifySheet = GuardianSheetFlag() }

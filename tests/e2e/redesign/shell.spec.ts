@@ -30,7 +30,7 @@ test.describe('027: the office shell', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/s/sidr/director/');
     const nav = page.locator('.side-nav');
-    for (const tail of ['/office/today', '/students', '/office/timetables', '/office/groups', '/inbox', '/admin']) {
+    for (const tail of ['/office/today', '/students', '/office/timetables', '/office/groups', '/conversations', '/admin']) {
       await expect(nav.locator(`a[href$="${tail}"]`).first(), tail).toBeVisible();
     }
   });
