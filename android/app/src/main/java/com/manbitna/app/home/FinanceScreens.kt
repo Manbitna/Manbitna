@@ -126,9 +126,9 @@ internal fun AccountView(
     onCharge: ((String) -> Unit)?,
     onReverse: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
-    printTitle: String = "",
     onPrint: (MbDataViewState) -> Unit = {},
     printFailure: String? = null,
+    printTitle: String = "",
     /** The guardian's statement (046): views on the charges and a child filter. */
     statement: Boolean = false,
 ) {
@@ -402,9 +402,9 @@ internal fun ChargeView(
     currency: String,
     modifier: Modifier = Modifier,
     onOpenPayer: (() -> Unit)? = null,
-    printTitle: String = "",
     onPrint: (MbDataViewState) -> Unit = {},
     printFailure: String? = null,
+    printTitle: String = "",
 ) {
     val space = LocalMbSpacing.current
     var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
