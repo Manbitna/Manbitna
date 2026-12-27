@@ -53,7 +53,8 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashM
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let region = req.actor.school.phone_region.as_str();
-    let body: Vec<Value> = loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region, &loaded.scheduled)).collect();
+    let mut body: Vec<Value> = loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region, &loaded.scheduled)).collect();
+    crate::web::invite::add_accounts(&req, &mut body).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &Value::Array(body)))
 }
 

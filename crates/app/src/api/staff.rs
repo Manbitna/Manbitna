@@ -172,6 +172,7 @@ async fn detail_with_photo(req: &Request<'_>, auth: &Auth, detail: &Detail) -> R
         body["photo_revision"] = json!(revision);
     }
     crate::api::students::students::add_insured(req, detail.row.person_id, &mut body).await.map_err(|e| auth.internal(e))?;
+    crate::web::invite::add_accounts(req, std::slice::from_mut(&mut body)).await.map_err(|e| auth.internal(e))?;
     Ok(body)
 }
 
@@ -240,13 +241,14 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     let skip = usize::try_from(offset).unwrap_or_default();
     let ids: Vec<Uuid> = shown.iter().skip(skip).take(size).map(|(row, _)| row.id).collect();
     let insured = if may(&req.actor, Action::ManageInsurance) { db::insurance::statuses(&req.tx, db::insurance::Rows::Staff, &ids).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
-    let items: Vec<Value> = shown.iter().skip(skip).take(size).map(|(row, groups)| {
+    let mut items: Vec<Value> = shown.iter().skip(skip).take(size).map(|(row, groups)| {
         let mut item = summary_json(row, Some(groups));
         if let Some(status) = insured.get(&row.id) {
             item["insured"] = json!(status.insured);
         }
         item
     }).collect();
+    crate::web::invite::add_accounts(&req, &mut items).await.map_err(|e| auth.internal(e))?;
     let next = (skip + size < shown.len()).then(|| (skip + size).to_string());
     let views: Vec<Value> = STAFF_VIEWS.iter().map(|key| json!({ "key": key, "count": all.iter().filter(|(row, _)| view_of(row) == *key).count() })).collect();
     Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next, "views": views, "total": shown.len() })))
@@ -313,6 +315,7 @@ async fn detail_with_inline_photo(req: &Request<'_>, auth: &Auth, services: &cra
         body["photo"] = json!(photo);
     }
     crate::api::students::students::add_insured(req, detail.row.person_id, &mut body).await.map_err(|e| auth.internal(e))?;
+    crate::web::invite::add_accounts(req, std::slice::from_mut(&mut body)).await.map_err(|e| auth.internal(e))?;
     Ok(body)
 }
 

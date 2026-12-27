@@ -86,6 +86,33 @@ pub(crate) async fn accounts(req: &Request<'_>, people: &[Uuid]) -> db::Result<H
     Ok(rows.iter().map(|(id, row)| (*id, Known { account: account_of(row, contacts), role: role_of(row) })).collect())
 }
 
+/// The JSON API's `account` (contracts/invite.md), merged into every item that names a `person_id`.
+/// Someone who may not invite gets no field. `role` is the person's one kind, when there is one.
+pub(crate) async fn add_accounts(req: &Request<'_>, items: &mut [serde_json::Value]) -> db::Result<()> {
+    let id = |item: &serde_json::Value| item["person_id"].as_str().and_then(|p| Uuid::parse_str(p).ok());
+    let people: Vec<Uuid> = items.iter().filter_map(id).collect();
+    let known = accounts(req, &people).await?;
+    for item in items {
+        let Some(Known { account, role }) = id(item).and_then(|p| known.get(&p)) else { continue };
+        let (state, invitation) = match account {
+            Account::Has => ("account", None),
+            Account::Sent(id) => ("sent", Some(*id)),
+            Account::NoEmail => ("no_email", None),
+            Account::None => ("none", None),
+        };
+        // The guardian record already has an `account` object: these keys are added to it.
+        let out = &mut item["account"];
+        out["state"] = serde_json::json!(state);
+        if let Some(invitation) = invitation {
+            out["invitation_id"] = serde_json::json!(invitation);
+        }
+        if let Some(role) = role {
+            out["role"] = serde_json::json!(role.as_str());
+        }
+    }
+    Ok(())
+}
+
 /// The chip and the controls of one person in one place.
 #[derive(Clone, Debug, Default)]
 pub struct Offer {

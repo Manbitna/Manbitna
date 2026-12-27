@@ -83,8 +83,10 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         views.push(json!({ "key": "unverified", "count": hits.iter().filter(|h| unverified(h)).count() }));
     }
     let region = req.actor.school.phone_region.as_str();
+    let mut items: Vec<Value> = shown.iter().skip(offset).take(limit).map(|h| hit_json(h, contact, region)).collect();
+    crate::web::invite::add_accounts(&req, &mut items).await.map_err(|e| auth.internal(e))?;
     let body = json!({
-        "items": shown.iter().skip(offset).take(limit).map(|h| hit_json(h, contact, region)).collect::<Vec<_>>(),
+        "items": items,
         "next_cursor": (offset + limit < shown.len()).then(|| format!("o:{}", offset + limit)),
         "views": views,
         "total": shown.len(),
@@ -233,7 +235,9 @@ async fn detail_of(auth: &Auth, req: &db::context::Request<'_>, guardian_id: uui
     let Some(loaded) = crate::links::load_guardian(req, guardian_id).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    Ok(guardian_detail_json(&loaded, req.actor.school.phone_region.as_str()))
+    let mut body = guardian_detail_json(&loaded, req.actor.school.phone_region.as_str());
+    crate::web::invite::add_accounts(req, std::slice::from_mut(&mut body)).await.map_err(|e| auth.internal(e))?;
+    Ok(body)
 }
 
 /// `GET /guardians/{guardianId}`: director and administrator.

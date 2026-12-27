@@ -304,7 +304,18 @@ pub fn scheduled_json(c: &db::relationships::ScheduledLinkChange) -> Value {
 /// openapi `StudentSummary` plus the fields of `StudentDetail`.
 pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnings: &[&str]) -> db::Result<Value> {
     let groups = groups_json(req, loaded.record.student_id).await?;
-    Ok(detail_json_with_groups(req, loaded, warnings, groups))
+    let mut body = detail_json_with_groups(req, loaded, warnings, groups);
+    add_invite_states(req, &mut body).await?;
+    Ok(body)
+}
+
+/// 055: the pupil's own `account`, and each guardian's.
+async fn add_invite_states(req: &db::context::Request<'_>, body: &mut Value) -> db::Result<()> {
+    crate::web::invite::add_accounts(req, std::slice::from_mut(body)).await?;
+    if let Some(guardians) = body["guardians"].as_array_mut() {
+        crate::web::invite::add_accounts(req, guardians).await?;
+    }
+    Ok(())
 }
 
 /// 049: a record's status, for the office; anyone else gets no field.
@@ -616,6 +627,7 @@ async fn read(auth: Auth, Extension(db): Extension<Db>, Extension(services): Ext
     let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
     let groups = groups_json(&req, student_id).await.map_err(|e| auth.internal(e))?;
     let mut body = detail_json_with_groups(&req, &loaded, &[], groups);
+    add_invite_states(&req, &mut body).await.map_err(|e| auth.internal(e))?;
     if let Some(photo) = crate::profile_photos::inline_media(&req.actor, &services, loaded.record.person_id, loaded.record.photo).await {
         body["photo"] = json!(photo);
     }
