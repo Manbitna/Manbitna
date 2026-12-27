@@ -71,6 +71,8 @@
   // 056 FR-019: print asks for the document's title. A bulk action (formaction) does not print.
   let titled = false;
   document.addEventListener("submit", (e) => {
+    // 056 FR-016: a phone's document takes only the insurance choice of the phone layout.
+    if (e.target.matches(".dv-bulk")) e.target.elements.layout.value = matchMedia("(max-width: 599px)").matches ? "compact" : "";
     if (titled || !e.target.matches(".dv-bulk") || e.submitter?.hasAttribute("formaction")) return;
     e.preventDefault();
     const dialog = one(e.target.parentElement, ".dv-title-dlg");
