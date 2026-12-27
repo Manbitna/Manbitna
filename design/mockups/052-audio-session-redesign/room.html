@@ -137,7 +137,7 @@ function lesson(){
  if(network!=='ok')return connectionPanel(role)
  if(!teacher&&!present.includes(0))return '<header><h1>الصوت</h1></header><article><p class="notice">لم يعد بإمكانك الانضمام.</p></article>'+btn('العودة إلى الجدول',"location.replace('index.html#pupil/none')")
  const host=`<div class="tile"><div class="avatar">ن</div><b>نادية سالم · المعلّمة</b><small>${icon(muted?'off':'mic')}${muted?'مكتوم':'الميكروفون مفتوح'}</small></div>`
- const controls=teacher?btn(icon(muted?'mic':'off')+(muted?'فتح الميكروفون':'كتم صوتي'),'muted=!muted;render()','primary')+btn('مغادرة','exitAudio()')+btn('إيقاف الصوت','ask(-1)','danger'):
+ const controls=teacher?btn(icon(muted?'mic':'off')+(muted?'فتح الميكروفون':'كتم صوتي'),'muted=!muted;render()','primary')+btn('مغادرة','exitAudio()')+btn('إيقاف الحصّة','ask(-1)','danger'):
  (turn===0?(micOpen?btn(icon('off')+'كتم صوتي','floor(-1)','primary'):btn(icon('mic')+'فتح الميكروفون','micOpen=true;render()','primary')+btn('رفض','floor(-1)')):btn(icon('hand')+(hands.includes(0)?'خفض يدي':'رفع يدي'),'toggleHand()','primary'))+btn('مغادرة','exitAudio()','danger')
  const other=turn>0&&micOpen?'<div class="tile"><div class="avatar">'+icon('sound')+'</div><b>تلميذ آخر</b><small>يتحدث الآن</small></div>':''
  return header+'<article>'+(recovered?'<p class="notice">'+connectionText()+'</p>':'')+'<aside>'+(teacher?'<b>المشاركون · '+(present.length+1)+'</b><span class="hand">طلبات الكلام · '+hands.length+'</span>':turn===0&&!micOpen?'سمحت لك المعلّمة بالكلام. سيسمعك الجميع إذا فتحت الميكروفون.':'<b>المشاركون</b>')+'</aside><div class="grid">'+host+(teacher?present.map(pupil).join(''):pupil(0)+other)+'</div></article><footer>'+controls+'</footer>'
@@ -154,7 +154,7 @@ function exitAudio(stopped=false){
 }
 function ask(i){
  const end=i===-1
- dialog.innerHTML='<h2 id="question">'+(end?'إيقاف الصوت للجميع؟':'إخراج '+names[i]+'؟')+'</h2><p>'+(end?'سينقطع الصوت عن الجميع. يمكنك تشغيله مجددًا حتى نهاية الحصّة.':'لن يتمكّن هذا التلميذ من العودة إلى البث الصوتي.')+'</p><div class="actions">'+btn('إلغاء','dialog.close()')+btn(end?'إيقاف الصوت':'إخراج','dialog.close();'+(end?'exitAudio(true)':'leave('+i+')'),'danger')+'</div>'
+ dialog.innerHTML='<h2 id="question">'+(end?'إيقاف الحصّة؟':'إخراج '+names[i]+'؟')+'</h2><p>'+(end?'سيتوقّف البث الصوتي للجميع. ستبقى الحصّة في الجدول ولن يتغيّر سجلّ الحضور.':'لن يتمكّن هذا التلميذ من العودة إلى البث الصوتي.')+'</p><div class="actions">'+btn('إلغاء','dialog.close()')+btn(end?'إيقاف الحصّة':'إخراج','dialog.close();'+(end?'exitAudio(true)':'leave('+i+')'),'danger')+'</div>'
  dialog.showModal()
 }
 function render(){

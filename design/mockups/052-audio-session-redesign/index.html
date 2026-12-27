@@ -178,7 +178,7 @@ function audioSummary(){
  const detail=left?(staff?'الميكروفون مغلق. البث مستمرّ للتلاميذ.':'توقّف الاستماع والميكروفون مغلق.'):(staff?'يمكنك تشغيله مجددًا حتى نهاية الحصّة.':'لا حاجة لإعادة الاتصال.')
  const state='<div class="summary" role="status"><span>'+icon('off')+'</span><div><b>'+title+'</b><p>'+detail+'</p></div></div>'
  const context=staff?row('<b>'+session.room+'</b>',status):row(schedule,status)+'<div><h2>'+group+'</h2><p>المعلّمة '+teacherName+' · '+session.room+'</p></div>'
- const controls=left?rejoinButton()+(staff?go('إيقاف الصوت للجميع','confirmStop','danger'):''):staff?primary(icon('mic')+'إعادة تشغيل الصوت','setup'):''
+ const controls=left?rejoinButton()+(staff?go('إيقاف الحصّة','confirmStop','danger'):''):staff?primary(icon('mic')+'إعادة تشغيل الصوت','setup'):''
  const consent=!staff&&left?'<p>ستعودين باسم لينا منصور. إذا فتحتِ الميكروفون، سيسمعك الجميع.</p>':''
  return '<div class="sessionFocus">'+context+state+consent+(controls?'<div class="buttons">'+controls+'</div>':'')+'</div>'
 }
@@ -232,8 +232,8 @@ function teacherScreen(){
  const base=register()
  if(['left','session','cancelled','closed','expired'].includes(stage))return base
  if(stage==='confirmStop'){
-  const actions=footer(go('إلغاء','left'),button('إيقاف الصوت',"left=false;restarting=true;show('closed')",'danger'))
-  return '<div inert style="display:contents">'+base+'</div>'+sheet('إيقاف الصوت للجميع؟','سينقطع الصوت عن الجميع. يمكنك تشغيله مجددًا حتى نهاية الحصّة.',actions)
+  const actions=footer(go('إلغاء','left'),button('إيقاف الحصّة',"left=false;restarting=true;show('closed')",'danger'))
+  return '<div inert style="display:contents">'+base+'</div>'+sheet('إيقاف الحصّة؟','سيتوقّف البث الصوتي للجميع. ستبقى الحصّة في الجدول ولن يتغيّر سجلّ الحضور.',actions)
  }
  let modal
  if(['setup','changed','denied'].includes(stage))modal=audience()
