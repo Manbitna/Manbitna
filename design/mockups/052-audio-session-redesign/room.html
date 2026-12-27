@@ -56,10 +56,10 @@ nav select{font:inherit;padding:8px;min-height:44px;background:var(--mb-surface)
 <script src="session.js"></script><script>
 const names=['لينا منصور','عمر سالم','ريم عبد الله بن سليمان','يوسف علي','سارة ناصر']
 const dialog=document.querySelector('dialog')
-let teacher=true, muted=false, turn=1, micOpen=true, hands=[0,3], present=[0,1,2,3,4], ended=false, away=false
+let teacher=true, muted=false, turn=1, micOpen=true, hands=[0,3], present=[0,1,2,3,4]
 const entry=new URLSearchParams(location.search)
 if(entry.has('view')){
- teacher=entry.get('view')==='teacher'
+ teacher=entry.get('view')==='teacher';muted=teacher
  turn=-1; micOpen=false; hands=[]
  if(teacher&&entry.has('seats'))present=present.filter(i=>entry.get('seats').split(',').includes(String(i)))
 }
@@ -80,6 +80,7 @@ function view(t){
 function simulate(next){
  clearTimeout(retryTimer);dialog.close()
  if(terminal.includes(network))return
+ if(next==='closed'){exitAudio(true);return}
  attempts=0;recovered=false
  if(next==='ok'){network='drop';retry();return}
  network=next;muted=true;micOpen=false;turn=-1;hands=[]
@@ -116,8 +117,8 @@ function connectionText(){
 }
 function connectionPanel(role){
  const denied=network==='denied',endedHere=terminal.includes(network)
- const back='index.html#'+role+'/'+(network==='closed'?'closed':'week')
- const leaveButton=btn(endedHere?'العودة إلى الجدول':'مغادرة',`location.replace('${back}')`)
+ const back='index.html#'+role+'/'+(network==='closed'?'closed':denied&&!teacher?'none':'week')
+ const leaveButton=btn(endedHere?'العودة إلى الجدول':'مغادرة',endedHere?`location.replace('${back}')`:'exitAudio()')
  const action=endedHere||network==='offline'?'':btn('إعادة المحاولة','retry()','primary')
  const title=endedHere?connectionText():network==='offline'?'لا يوجد اتصال بالإنترنت':'انقطع الاتصال'
  const hint=endedHere?'':network==='offline'?'سنحاول مجددًا عند عودة الشبكة. سيبقى الميكروفون مغلقًا.':'نحاول الاتصال مجددًا. سيبقى الميكروفون مغلقًا عند عودتك.'
@@ -131,27 +132,29 @@ function pupil(i){
  return `<div class="tile ${speaking?'active':''}">${mine?'':btn('⋯','ask('+i+')','more','خيارات '+name)}<div class="avatar">${name[0]}</div><b>${name}${mine?' (أنت)':''}</b><small class="${hand?'hand':''}">${icon(speaking?'sound':hand?'hand':'off')}${status}</small>${mine?'':btn(action,'floor('+(granted?-1:i)+')',hand?'grant':'',action+' · '+name)}</div>`
 }
 function lesson(){
- const header='<header><h1>'+session.title+'</h1><div>'+session.date+session.time+'</div><div>'+session.room+' · '+(ended?'توقّف الصوت':'صوت مباشر')+'</div></header>'
+ const header='<header><h1>'+session.title+'</h1><div>'+session.date+session.time+'</div><div>'+session.room+' · صوت مباشر</div></header>'
  const role=teacher?'teacher':entry.get('role')==='guardian'?'guardian':'pupil'
  if(network!=='ok')return connectionPanel(role)
- const back='index.html#'+role+'/'+(ended?'closed':teacher?'session':'week')
- if(ended||(!teacher&&!present.includes(0))||(teacher&&away))return header+'<article><h2>'+(ended?'انتهى البث الصوتي':'غادرت البث الصوتي')+'</h2>'+(teacher&&away&&!ended?btn('العودة إلى الصوت','away=false;muted=true;render()'):'')+'</article><footer>'+btn(teacher?'العودة إلى سجلّ الحصّة':'العودة إلى الحصّة',`location.href='${back}'`,'primary')+'</footer>'
- const host=`<div class="tile"><div class="avatar">ن</div><b>نادية سالم · المعلّمة</b><small>${icon(muted||away?'off':'mic')}${away?'غير متصلة':muted?'مكتوم':'الميكروفون مفتوح'}</small></div>`
- const controls=teacher?btn(icon(muted?'mic':'off')+(muted?'فتح الميكروفون':'كتم صوتي'),'muted=!muted;render()','primary')+btn('مغادرة','away=true;render()')+btn('إيقاف الصوت','ask(-1)','danger'):
- (turn===0?(micOpen?btn(icon('off')+'كتم صوتي','floor(-1)','primary'):btn(icon('mic')+'فتح الميكروفون','micOpen=true;render()','primary')+btn('رفض','floor(-1)')):btn(icon('hand')+(hands.includes(0)?'خفض يدي':'رفع يدي'),'toggleHand()','primary'))+btn('مغادرة','leave(0)','danger')
+ if(!teacher&&!present.includes(0))return '<header><h1>الصوت</h1></header><article><p class="notice">لم يعد بإمكانك الانضمام.</p></article>'+btn('العودة إلى الجدول',"location.replace('index.html#pupil/none')")
+ const host=`<div class="tile"><div class="avatar">ن</div><b>نادية سالم · المعلّمة</b><small>${icon(muted?'off':'mic')}${muted?'مكتوم':'الميكروفون مفتوح'}</small></div>`
+ const controls=teacher?btn(icon(muted?'mic':'off')+(muted?'فتح الميكروفون':'كتم صوتي'),'muted=!muted;render()','primary')+btn('مغادرة','exitAudio()')+btn('إيقاف الصوت','ask(-1)','danger'):
+ (turn===0?(micOpen?btn(icon('off')+'كتم صوتي','floor(-1)','primary'):btn(icon('mic')+'فتح الميكروفون','micOpen=true;render()','primary')+btn('رفض','floor(-1)')):btn(icon('hand')+(hands.includes(0)?'خفض يدي':'رفع يدي'),'toggleHand()','primary'))+btn('مغادرة','exitAudio()','danger')
  const other=turn>0&&micOpen?'<div class="tile"><div class="avatar">'+icon('sound')+'</div><b>تلميذ آخر</b><small>يتحدث الآن</small></div>':''
  return header+'<article>'+(recovered?'<p class="notice">'+connectionText()+'</p>':'')+'<aside>'+(teacher?'<b>المشاركون · '+(present.length+1)+'</b><span class="hand">طلبات الكلام · '+hands.length+'</span>':turn===0&&!micOpen?'سمحت لك المعلّمة بالكلام. سيسمعك الجميع إذا فتحت الميكروفون.':'<b>المشاركون</b>')+'</aside><div class="grid">'+host+(teacher?present.map(pupil).join(''):pupil(0)+other)+'</div></article><footer>'+controls+'</footer>'
 }
 function toggleHand(){hands=hands.includes(0)?hands.filter(i=>i!==0):[...hands,0];render()}
 function leave(i){present=present.filter(x=>x!==i);hands=hands.filter(x=>x!==i);if(turn===i)floor(-1);else render()}
-function stopAudio(){
- const back=new URLSearchParams()
- if(entry.has('subset'))back.set('subset',entry.get('subset'))
- location.replace('index.html'+(back.size?'?'+back:'')+'#teacher/closed')
+function exitAudio(stopped=false){
+ clearTimeout(retryTimer)
+ muted=true;micOpen=false;turn=-1;hands=[]
+ const role=teacher?'teacher':entry.get('role')==='guardian'?'guardian':'pupil'
+ const back=new URLSearchParams({broadcast:entry.get('broadcast')||'example'})
+ if(teacher&&entry.has('subset'))back.set('subset',entry.get('subset'))
+ location.replace('index.html?'+back+'#'+role+'/'+(stopped?'closed':'left'))
 }
 function ask(i){
  const end=i===-1
- dialog.innerHTML='<h2 id="question">'+(end?'إيقاف الصوت للجميع؟':'إخراج '+names[i]+'؟')+'</h2><p>'+(end?'سينقطع الصوت عن الجميع. يمكنك تشغيله مجددًا حتى نهاية الحصّة.':'لن يتمكّن هذا التلميذ من العودة إلى البث الصوتي.')+'</p><div class="actions">'+btn('إلغاء','dialog.close()')+btn(end?'إيقاف الصوت':'إخراج','dialog.close();'+(end?'stopAudio()':'leave('+i+')'),'danger')+'</div>'
+ dialog.innerHTML='<h2 id="question">'+(end?'إيقاف الصوت للجميع؟':'إخراج '+names[i]+'؟')+'</h2><p>'+(end?'سينقطع الصوت عن الجميع. يمكنك تشغيله مجددًا حتى نهاية الحصّة.':'لن يتمكّن هذا التلميذ من العودة إلى البث الصوتي.')+'</p><div class="actions">'+btn('إلغاء','dialog.close()')+btn(end?'إيقاف الصوت':'إخراج','dialog.close();'+(end?'exitAudio(true)':'leave('+i+')'),'danger')+'</div>'
  dialog.showModal()
 }
 function render(){

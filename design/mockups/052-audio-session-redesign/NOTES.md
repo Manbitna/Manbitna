@@ -21,3 +21,13 @@ Web and phone frames share state. The role and scenario controls load fictional 
 [Stopped with restart available](restart.png) · [Offline](offline.png) · [Retrying](recovery.png) · [Reconnected and muted](reconnected.png)
 
 Choose **Restart** or **Reconnect** in the walkthrough toolbar. In the room, select **Offline** in the Connection menu, then **Connected**. The preview also offers a [direct offline example](room.html#offline).
+
+## Leaving audio
+
+[After a pupil leaves](index.html#pupil/left) · [After a teacher leaves](index.html#teacher/left) · [After the broadcast ends](index.html#pupil/closed)
+
+«مغادرة» stops listening and microphone capture immediately and cancels recovery. Pupils return to today's schedule with Maths in focus and the next class below. Teachers return to the register with separate controls to rejoin or confirm stopping audio for everyone. The teacher’s attendance roster remains separate from the live participant list.
+
+Offer muted re-entry only after checking that the same broadcast is live and the viewer is still eligible. A deliberate return takes a fresh admission with no speaking grant. After closure, pupils see the session without a return button. An eligible teacher may restart from the register until the session ends.
+
+[Preview pupil return](leave-pupil.png) · [Preview teacher return](leave-teacher.png) · [Preview closure](ended-pupil.png)
