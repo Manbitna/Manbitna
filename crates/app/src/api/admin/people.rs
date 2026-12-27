@@ -137,14 +137,16 @@ async fn list(
         .into_iter()
         .map(|(key, count)| json!({"key": key, "count": count}))
         .collect::<Vec<_>>();
+    let mut items = entries.iter().map(|p| {
+        let mut item = person_json(&req.actor, p);
+        if let Some(status) = insured.get(&p.person_id) {
+            item["insured"] = json!(status.insured);
+        }
+        item
+    }).collect::<Vec<_>>();
+    crate::web::invite::add_accounts(&req, &mut items).await.map_err(|e| auth.internal(e))?;
     let body = json!({
-        "items": entries.iter().map(|p| {
-            let mut item = person_json(&req.actor, p);
-            if let Some(status) = insured.get(&p.person_id) {
-                item["insured"] = json!(status.insured);
-            }
-            item
-        }).collect::<Vec<_>>(),
+        "items": items,
         "next_cursor": more.then(|| (offset + PAGE_SIZE).to_string()),
         "views": views,
         "total": match q.filter {

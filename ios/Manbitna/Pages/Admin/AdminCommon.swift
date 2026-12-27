@@ -33,17 +33,6 @@ enum AdminWords {
         }
     }
 
-    static func invitationStatus(_ status: String, _ l10n: L10n) -> String? {
-        switch status {
-        case "pending": l10n.t("invite-status-pending")
-        case "queued": l10n.t("invite-status-queued")
-        case "accepted": l10n.t("invite-status-accepted")
-        case "expired": l10n.t("invite-status-expired")
-        case "revoked": l10n.t("invite-status-revoked")
-        default: nil
-        }
-    }
-
     static func membershipStatus(_ status: String, _ l10n: L10n) -> String? {
         switch status {
         case "active": l10n.t("status-active")
@@ -82,10 +71,6 @@ enum AdminWords {
     static func peopleNotice(_ notice: PeopleNotice?, _ l10n: L10n) -> String? {
         switch notice {
         case .personCreated: l10n.t("person-created")
-        case .inviteSent: l10n.t("invite-sent")
-        case .inviteQueued: l10n.t("invite-queued")
-        case .inviteRevoked: l10n.t("invite-revoked")
-        case .inviteResent: l10n.t("invite-resent")
         case .saved: l10n.t("saved-notice")
         case nil: nil
         }

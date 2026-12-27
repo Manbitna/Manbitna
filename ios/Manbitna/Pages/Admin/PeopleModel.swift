@@ -16,9 +16,9 @@ extension String {
     var isAdminReason: Bool { trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 }
 }
 
-/// What a saved change tells the person (Fluent `person-created`, `invite-*`, `saved-notice`).
+/// What a saved change tells the person (Fluent `person-created`, `saved-notice`).
 enum PeopleNotice: Equatable {
-    case personCreated, inviteSent, inviteQueued, inviteRevoked, inviteResent, saved
+    case personCreated, saved
 }
 
 /// Roles an invitation can offer, and the permissions it can start with, in the order the forms list them.
@@ -35,12 +35,11 @@ func adminEndsBeforeStart(start: LocalDate?, end: LocalDate?) -> Bool {
     return end < start
 }
 
-/// People and invitations (001 FR-006, FR-007, FR-025).
+/// People (001 FR-006, FR-007, FR-025).
 @Observable @MainActor
 final class PeopleModel: Failing {
     var loading = false
     var failure: APIError?
-    private(set) var recentInvitations: [Admin.Invitation] = []
     private(set) var notice: PeopleNotice?
 
     /// The list on the data view (046). The staff is the unfiltered audience; a role looks across all.
@@ -82,42 +81,6 @@ final class PeopleModel: Failing {
         return ok
     }
 
-    @discardableResult
-    func invite(personId: String, role: String, grants: [String], startsOn: String?, endsOn: String?, photo: String? = nil) async -> Bool {
-        notice = nil
-        let ok = await attempt {
-            let sent = try await service.invite(Admin.InvitationRequest(
-                personId: personId, role: role, grants: grants, startsOn: startsOn?.adminNilIfBlank,
-                endsOn: endsOn?.adminNilIfBlank, photo: photo
-            ))
-            notice = sent.status == "queued" ? .inviteQueued : .inviteSent
-            recentInvitations = [sent] + recentInvitations.filter { $0.id != sent.id }
-            await reload()
-        }
-        return ok
-    }
-
-    @discardableResult
-    func revokeInvitation(id: String, reason: String) async -> Bool {
-        notice = nil
-        return await attempt {
-            let updated = try await service.revokeInvitation(id: id, reason: reason.trimmingCharacters(in: .whitespacesAndNewlines))
-            notice = .inviteRevoked
-            recentInvitations = recentInvitations.map { $0.id == updated.id ? updated : $0 }
-            await reload()
-        }
-    }
-
-    @discardableResult
-    func resendInvitation(id: String) async -> Bool {
-        notice = nil
-        return await attempt {
-            let replacement = try await service.resendInvitation(id: id)
-            notice = .inviteResent
-            recentInvitations = [replacement] + recentInvitations.filter { $0.id != id }
-            await reload()
-        }
-    }
 }
 
 /// Ending a role and its sessions (001 US5, FR-018, FR-019), with the person and role the route names.

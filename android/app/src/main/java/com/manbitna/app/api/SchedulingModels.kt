@@ -102,6 +102,7 @@ data class StaffSummary(
     val roles: List<String> = emptyList(),
     val currentGroups: List<GroupRef> = emptyList(),
     val insured: Boolean? = null,
+    val invite: com.manbitna.api.InviteAccount? = null,
 )
 
 data class TeachingAssignment(
@@ -133,6 +134,7 @@ data class StaffDetail(
     val photo: String? = null,
     val invitationStatus: String? = null,
     val insured: Boolean? = null,
+    val invite: com.manbitna.api.InviteAccount? = null,
 )
 
 data class StaffPersonCandidate(val id: String, val name: String)

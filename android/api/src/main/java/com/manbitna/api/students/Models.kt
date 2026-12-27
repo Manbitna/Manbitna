@@ -264,6 +264,7 @@ data class GuardianLinkView(
     val verification: VerificationInfo? = null,
     val scheduledChange: ScheduledChange? = null,
     val contact: ContactInfo? = null,
+    val invite: com.manbitna.api.InviteAccount? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
@@ -310,6 +311,7 @@ data class StudentDetail(
     val invitationStatus: String? = null,
     /** 049: office only; null for everyone else. */
     val insured: Boolean? = null,
+    val invite: com.manbitna.api.InviteAccount? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
@@ -354,6 +356,7 @@ data class GuardianSummary(
     val identityVerified: Boolean = false,
     val phoneDisplay: String? = null,
     val phoneVerified: Boolean? = null,
+    val invite: com.manbitna.api.InviteAccount? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
@@ -400,6 +403,7 @@ data class GuardianDetail(
     val account: AccountState? = null,
     val otherGuardiansOnNumber: List<GuardianBrief> = emptyList(),
     val numberHistory: List<NumberHistoryEntry> = emptyList(),
+    val invite: com.manbitna.api.InviteAccount? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }

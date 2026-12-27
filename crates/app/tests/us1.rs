@@ -1351,6 +1351,12 @@ async fn a_person_is_invited_from_where_they_are_seen() {
     let desk = site.cookie_for(access_tests::seed::students::ids::MEMBERSHIP_SIDR_DESK).await;
     assert_eq!(site.get("/s/sidr/administrator/invite", &desk).await.status, StatusCode::FORBIDDEN);
 
+    // The apps read the same state (contracts/invite.md "JSON API").
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let api = site.send(Request::builder().uri(format!("/api/v1/m/{}/admin/people?show=all&q={}", ids::MEMBERSHIP_SIDR_DIRECTOR, enc("وسيم")))
+        .header("authorization", format!("Bearer {token}")).body(Body::empty()).unwrap()).await;
+    assert!(api.body.contains(r#""state":"none""#), "{}", api.body);
+
     // A permission the role cannot hold is refused and nothing is sent (FR-010).
     let wrong = domain::Permission::ALL.into_iter().find(|p| !p.applies_to(domain::Role::Teacher)).expect("an office permission");
     let body = format!("person_id={person}&role=teacher&grants={}&email=typed%40example.test", wrong.as_str());

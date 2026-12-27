@@ -56,7 +56,8 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
             items: page.items.map {
                 .init(
                     id: $0.id, name: $0.name, kind: $0.kind.rawValue, title: $0.title, startsOn: $0.startsOn, endsOn: $0.endsOn,
-                    groups: ($0.currentGroups ?? []).map(\.label), insured: $0.insured
+                    groups: ($0.currentGroups ?? []).map(\.label), insured: $0.insured, personId: $0.personId,
+                    account: $0.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) }
                 )
             },
             nextCursor: page.nextCursor, views: (page.views ?? []).map { ($0.key, $0.count) }, total: page.total ?? page.items.count
@@ -144,7 +145,8 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
             startsOn: detail.startsOn, endsOn: detail.endsOn,
             phone: detail.contact.map { $0.phoneDisplay ?? $0.phoneE164 },
             availability: detail.availability.map { .init(weekday: $0.weekday, startTime: $0.startTime, endTime: $0.endTime) },
-            photo: detail.photo, invitationStatus: detail.invitationStatus?.rawValue, insured: detail.insured
+            photo: detail.photo, invitationStatus: detail.invitationStatus?.rawValue, insured: detail.insured, personId: detail.personId,
+            account: detail.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) }
         )
     }
 

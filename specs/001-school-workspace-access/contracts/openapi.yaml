@@ -683,6 +683,12 @@ paths:
       responses:
         '401':
           $ref: '#/components/responses/Problem'
+        '200':
+          description: An invitation is already waiting and is returned untouched (057).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
         '201':
           description: Invitation created.
           content:
@@ -1293,6 +1299,19 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    InviteAccount:
+      type: object
+      description: 057. Whether this person can sign in. Every key is absent for someone who may not invite.
+      properties:
+        state:
+          type: string
+          description: '`account`, `sent`, `no_email` or `none`.'
+        invitation_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          description: The person's one kind, when there is one.
     ListRows:
       type: object
       description: One page of a list, as the phone draws it (046). Labels are in the reader's language.
@@ -1975,6 +1994,8 @@ components:
       type: object
       required: [person_id, memberships]
       properties:
+        account:
+          $ref: '#/components/schemas/InviteAccount'
         insured:
           type: boolean
           description: Insurance status (049), for the Director and Administrator only.

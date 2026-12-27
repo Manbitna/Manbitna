@@ -75,6 +75,11 @@ fun GuardianRecordScreen(
         }
     }
 
+    val inviter = com.manbitna.app.ui.LocalInviter.current
+    androidx.compose.runtime.LaunchedEffect(inviter?.revision) {
+        if ((inviter?.revision ?: 0) > 0) (studentRequest { api.getGuardian(membershipId, guardianId) } as? ApiResult.Ok)?.let { detail = it.value }
+    }
+
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         val current = detail
         val write = com.manbitna.app.conversations.rememberWrite(listOf(guardianId), "guardian")
@@ -110,6 +115,7 @@ fun GuardianRecordScreen(
                 }
                 MbDetails(rows = rows, modifier = Modifier.padding(horizontal = space.s4))
                 write[guardianId]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth().padding(horizontal = space.s4)) }
+                com.manbitna.app.ui.InviteRecordAction(current.personId, current.displayName, current.invite, "guardian", Modifier.fillMaxWidth().padding(horizontal = space.s4))
 
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),
