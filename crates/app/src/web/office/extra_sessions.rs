@@ -792,7 +792,7 @@ pub(crate) async fn types_document(req: db::context::Request<'_>, auth: &Auth, s
     let (list, _) = type_list(auth, &req, &state, ids.as_deref(), None).await?;
     let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "extra_session_types", "extra-types-title", Vec::new(), ids.is_some());
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }
 
 async fn types_response(auth: &Auth, req: &db::context::Request<'_>, refused: Option<TypeRefused>, state: &ListState) -> Result<Response, Problem> {

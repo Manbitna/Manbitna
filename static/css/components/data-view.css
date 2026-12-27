@@ -36,9 +36,14 @@
 .dv-fields { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; inset: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible; }
 .dv-filter { display: inline-flex; align-items: center; block-size: 44px; border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); background: var(--mb-surface); font-size: 15px; }
 .dv-filter[data-on] { border-color: var(--mb-main); background: var(--mb-main-tint); color: var(--mb-main-text); }
-.dv-filter > span { padding-inline-start: 12px; color: var(--mb-fg2); white-space: nowrap; }
+.dv-filter > span:not(.dv-sel) { padding-inline-start: 12px; color: var(--mb-fg2); white-space: nowrap; }
 .dv-filter[data-on] > span { color: inherit; }
+/* 056 FR-014: a 20px chevron, 8px from the trailing edge, centred, in 36px kept free of the value. */
+.dv-sel { position: relative; display: grid; align-items: center; }
+.dv-sel .icon { position: absolute; inset-inline-end: 8px; inline-size: 20px; block-size: 20px; pointer-events: none; }
+.dv-filter select { appearance: none; text-overflow: ellipsis; }
 .dv-filter select, .dv-filter input { max-inline-size: 180px; block-size: 42px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 0 8px; cursor: pointer; }
+.dv-filter .dv-sel select { padding-inline-end: 36px; }
 .dv-fok { display: flex; gap: 8px; }
 .dv[data-js] .dv-apply, .dv[data-js] .dv-fok > a { display: none; }
 .dv[data-js] .dv-fok:has(> a) > a { display: inline-flex; inline-size: auto; }
@@ -142,7 +147,7 @@
   .dv-fields:not(:popover-open) { display: none; }
   .dv-fields:popover-open { position: fixed; display: grid; gap: 12px; inline-size: min(360px, calc(100% - 32px)); max-block-size: 85vh; margin: auto; padding: 16px; overflow: auto; background: var(--mb-raised); color: var(--mb-fg); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-card); box-shadow: var(--mb-shadow-raised); }
   .dv-fields .dv-filter { display: grid; block-size: auto; gap: 4px; border: 0; background: none; color: inherit; }
-  .dv-fields .dv-filter > span { padding: 0; color: var(--mb-fg); font-weight: 600; font-size: 14px; }
+  .dv-fields .dv-filter > span:not(.dv-sel) { padding: 0; color: var(--mb-fg); font-weight: 600; font-size: 14px; }
   .dv-fields .dv-filter select { max-inline-size: none; block-size: 48px; border: var(--mb-hair) solid var(--mb-stone); border-radius: var(--mb-radius-control); background: var(--mb-surface); font-weight: 400; }
   .dv[data-js] .dv-fields .dv-apply { display: inline-flex; flex: 1; }
   .dv-fok .dv-apply { flex: 1; }
@@ -177,3 +182,14 @@
 }
 :is(.dv-menu, .dv-fields)::backdrop { background: var(--mb-scrim); }
 @media (min-width: 600px) { .dv-menu::backdrop { background: transparent; } }
+
+/* 056 FR-019: the print title, centred on a wide screen and a bottom sheet on a phone. */
+.dv-title-dlg { inline-size: min(420px, 100%); padding: 20px; border: 0; border-radius: var(--mb-radius-control); background: var(--mb-surface); color: var(--mb-fg); }
+.dv-title-dlg[open] { display: grid; gap: 12px; }
+.dv-title-dlg::backdrop { background: rgb(0 0 0 / .4); }
+.dv-title-dlg label { font-weight: 600; }
+.dv-title-dlg input { min-block-size: 48px; padding: 0 12px; border: var(--mb-hair) solid var(--mb-stone); border-radius: var(--mb-radius-control); background: var(--mb-surface); color: inherit; font: inherit; }
+.dv-title-dlg div { display: flex; gap: 8px; }
+@media (max-width: 599px) {
+  .dv-title-dlg { inline-size: 100%; max-inline-size: 100%; margin-block: auto 0; border-radius: var(--mb-radius-control) var(--mb-radius-control) 0 0; }
+}

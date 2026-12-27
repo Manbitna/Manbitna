@@ -5154,6 +5154,7 @@ dv-clear = مسح التصفية
 dv-remove = إزالة
 dv-print = طباعة
 dv-print-selected = طباعة المحدّد
+dv-print-title = عنوان المستند
 dv-select = تحديد
 dv-select-loaded = تحديد كل الصفوف المعروضة
 dv-selected = المحدّد:

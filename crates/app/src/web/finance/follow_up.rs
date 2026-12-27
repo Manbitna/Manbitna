@@ -224,6 +224,7 @@ pub(crate) async fn print_list(auth: Auth, db: &Db, services: &crate::services::
     let mut table = queue::table_of(tr, &fmt, &state, &spec(tr, String::new()), found.items.iter().collect(), truncated, selected, &found.choices);
     let sum = totals(tr, &money, &state, &found.page).remove(0);
     table.total = vec![sum.0, String::new(), String::new(), sum.2, String::new()];
+    table.title = crate::web::directory_print::typed_title(form);
     crate::web::directory_print::table(req, &auth, services, table).await
 }
 

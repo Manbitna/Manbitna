@@ -713,7 +713,7 @@ pub(crate) async fn document(req: Request<'_>, auth: &Auth, services: &Services,
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let (kind, title) = kind_of(tab);
     let table = listing::printed(&list, &state, &fmt, kind, title, Vec::new(), ids.is_some());
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }
 
 // ---------------------------------------------------------------------------------------------

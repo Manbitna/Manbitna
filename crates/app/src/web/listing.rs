@@ -320,6 +320,7 @@ pub(crate) fn printed(list: &DataView, state: &ListState, fmt: &SchoolFormat, ki
     directory_print::Table {
         kind,
         title_key,
+        title: String::new(),
         chips,
         columns: labels(&list.columns),
         numeric: numbers(&list.columns),
@@ -343,7 +344,8 @@ pub(crate) fn posted(form: &Form) -> impl Iterator<Item = (&str, &str)> {
     form.pairs().filter(|(k, _)| *k != "cursor")
 }
 
-pub(crate) async fn print(req: Request<'_>, auth: &Auth, services: &Services, table: directory_print::Table) -> Result<Response, Problem> {
+pub(crate) async fn print(req: Request<'_>, auth: &Auth, services: &Services, form: &Form, mut table: directory_print::Table) -> Result<Response, Problem> {
+    table.title = directory_print::typed_title(form);
     directory_print::table(req, auth, services, table).await
 }
 
@@ -361,10 +363,11 @@ pub(crate) async fn print_about(req: Request<'_>, auth: &Auth, services: &Servic
     }
     let fmt = SchoolFormat::new(&req.actor.school, list.tr);
     let mut table = printed(&list, state, &fmt, kind, title_key, Vec::new(), ids.is_some());
+    table.title = directory_print::typed_title(form);
     if !who.is_empty() {
         table.chips.insert(0, who.to_string());
     }
-    print(req, auth, services, table).await
+    print(req, auth, services, form, table).await
 }
 
 /// The state of a list with nothing to choose but its page.
@@ -459,6 +462,7 @@ pub(crate) struct ApiPrint {
     pub view: Option<String>,
     pub q: Option<String>,
     pub sort: Option<String>,
+    pub title: Option<String>,
     #[serde(default)]
     pub filters: std::collections::HashMap<String, String>,
     #[serde(default)]
@@ -471,7 +475,7 @@ impl ApiPrint {
     /// The same fields as the web's print form, with only the list's own filter names.
     pub fn form(&self, filters: &[&str]) -> Form {
         let mut out = form_urlencoded::Serializer::new(String::new());
-        for (name, value) in [("view", &self.view), ("q", &self.q), ("sort", &self.sort)] {
+        for (name, value) in [("view", &self.view), ("q", &self.q), ("sort", &self.sort), ("title", &self.title)] {
             if let Some(value) = value {
                 out.append_pair(name, value);
             }

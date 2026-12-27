@@ -231,7 +231,8 @@ async fn print(session: Session, Extension(db): Extension<Db>, Extension(service
     let ids = listing::selection(&form);
     let list = account_list(tr, &sessions, &tokens, !tokens.is_empty(), ids.as_deref());
     let fmt = SchoolFormat::console(tr);
-    let table = listing::printed(&list, &ListState::parse(DEF, std::iter::empty()), &fmt, "account_sessions", "account-title", Vec::new(), ids.is_some());
+    let mut table = listing::printed(&list, &ListState::parse(DEF, std::iter::empty()), &fmt, "account_sessions", "account-title", Vec::new(), ids.is_some());
+    table.title = directory_print::typed_title(&form);
     let html = directory_print::product_document(tr, &fmt, table).map_err(|e| session.internal(e))?;
     // shortcut: a document outside any school is not counted in browser time; a count needs a new SQL function.
     match services.pdf.render(&html).await {

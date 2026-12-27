@@ -29021,6 +29021,29 @@
         }
       }
     },
+    "dv-print-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان المستند"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document title"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titre du document"
+          }
+        }
+      }
+    },
     "dv-remove" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -623,7 +623,8 @@ async fn print_schools(session: Session, Extension(db): Extension<Db>, Extension
     let state = ListState::parse(SCHOOLS, form.pairs().filter(|(k, _)| *k != "cursor"));
     let ids = listing::selection(&form);
     let list = school_list(&session, &db, &state, ids.as_deref()).await?;
-    let table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_schools", "ops-schools-title", Vec::new(), ids.is_some());
+    let mut table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_schools", "ops-schools-title", Vec::new(), ids.is_some());
+    table.title = directory_print::typed_title(&form);
     // shortcut: a document outside any school is not counted in browser time; a count needs a new SQL function.
     let done = services.pdf.render(&document(&session, table)?).await.map_err(|e| pdf_problem(&session, e))?;
     Ok(pdf::file(done.bytes, "ops_schools"))
@@ -857,7 +858,8 @@ async fn print_usage(
     let state = ListState::parse(USAGE, form.pairs().filter(|(k, _)| *k != "cursor"));
     let ids = listing::selection(&form);
     let (list, _, _) = usage_list(&session, &config, &db, &state, ids.as_deref()).await?;
-    let table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_usage", "ops-usage-title", Vec::new(), ids.is_some());
+    let mut table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_usage", "ops-usage-title", Vec::new(), ids.is_some());
+    table.title = directory_print::typed_title(&form);
     let done = services.pdf.render(&document(&session, table)?).await.map_err(|e| pdf_problem(&session, e))?;
     Ok(pdf::file(done.bytes, "ops_usage"))
 }

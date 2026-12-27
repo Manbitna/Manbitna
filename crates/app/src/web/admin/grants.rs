@@ -238,7 +238,7 @@ pub(crate) async fn document(req: Request<'_>, auth: &Auth, services: &Services,
     let (list, _) = grant_list(&req, auth, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "grants", "grants-title", Vec::new(), ids.is_some());
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }
 
 /// A moment on the school's clock, as `2026-12-01 14:30` in the school's digits.

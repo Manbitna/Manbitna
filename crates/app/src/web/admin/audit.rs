@@ -220,7 +220,7 @@ pub(crate) async fn print_events(req: Request<'_>, auth: &Auth, services: &Servi
     let selected = ids.is_some();
     let list = listing(&req, tr, &state, crate::web::directory_print::MAX_ROWS as i64 + 1, ids).await.map_err(|e| auth.internal(e))?;
     let table = listing::printed(&list, &state, &SchoolFormat::new(&req.actor.school, tr), "audit", "audit-title", Vec::new(), selected);
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }
 
 #[cfg(test)]

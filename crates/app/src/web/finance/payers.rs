@@ -374,7 +374,7 @@ pub(crate) async fn print_payer(auth: Auth, db: &Db, services: &Services, payer:
     if let Some(part) = table.more.first_mut() {
         part.total = payments;
     }
-    listing::print(req, &auth, &services, table).await
+    listing::print(req, &auth, &services, form, table).await
 }
 
 #[allow(clippy::too_many_arguments)]

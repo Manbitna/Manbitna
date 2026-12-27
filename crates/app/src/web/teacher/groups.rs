@@ -157,7 +157,7 @@ pub(crate) async fn groups_document(req: Request<'_>, auth: &Auth, services: &Se
     let list = group_list(&req, auth, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "my_groups", "groups-teacher-title", Vec::new(), ids.is_some());
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }
 
 #[derive(Template)]
@@ -294,7 +294,7 @@ pub(crate) async fn roster_document(req: Request<'_>, auth: &Auth, services: &Se
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let mut table = listing::printed(&list, &state, &fmt, "class_roster", "groups-roster-title", Vec::new(), ids.is_some());
     table.chips.insert(0, detail.group.label.clone());
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }
 
 async fn one(auth: Auth, State(config): State<Config>, headers: HeaderMap, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {

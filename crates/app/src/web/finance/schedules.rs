@@ -132,7 +132,7 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Ex
     let (list, _) = schedule_list(&req, &auth, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "fee_schedules", "tuition-schedules-title", Vec::new(), ids.is_some());
-    listing::print(req, &auth, &services, table).await
+    listing::print(req, &auth, &services, &form, table).await
 }
 
 #[allow(clippy::too_many_arguments)]

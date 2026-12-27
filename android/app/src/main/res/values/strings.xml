@@ -4506,6 +4506,7 @@
     <string name="dv_remove">Remove</string>
     <string name="dv_print">Print</string>
     <string name="dv_print_selected">Print selected</string>
+    <string name="dv_print_title">Document title</string>
     <string name="dv_select">Select</string>
     <string name="dv_select_loaded">Select the rows shown</string>
     <string name="dv_selected">Selected:</string>

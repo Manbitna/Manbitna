@@ -328,7 +328,8 @@ pub(crate) async fn print(
 ) -> Result<Response, Problem> {
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let table = table(tr, &fmt, state, spec, items, selection(form).as_deref());
+    let mut table = table(tr, &fmt, state, spec, items, selection(form).as_deref());
+    table.title = directory_print::typed_title(form);
     directory_print::table(req, auth, services, table).await
 }
 
@@ -382,7 +383,7 @@ pub fn filters_json(items: &[Item], names: &[&str]) -> serde_json::Value {
 pub fn print_form(body: &[u8]) -> Form {
     let body: serde_json::Value = serde_json::from_slice(body).unwrap_or_default();
     let mut out = form_urlencoded::Serializer::new(String::new());
-    for name in ["view", "q", "sort"] {
+    for name in ["view", "q", "sort", "title"] {
         if let Some(value) = body[name].as_str() {
             out.append_pair(name, value);
         }

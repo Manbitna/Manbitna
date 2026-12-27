@@ -131,5 +131,5 @@ pub(crate) async fn print_range(req: Request<'_>, auth: &Auth, services: &Servic
     if let Some(part) = table.more.first_mut() {
         part.total = transfer;
     }
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }

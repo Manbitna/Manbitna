@@ -280,7 +280,7 @@ async fn print_roster(
     let fmt = SchoolFormat::new(&req.actor.school, list_translator(&req.actor));
     let mut table = listing::printed(&list, &state, &fmt, "class_progress", "progress-roster", Vec::new(), ids.is_some());
     table.chips.splice(0..0, [list.label.clone()].into_iter().chain(periods.current.as_ref().map(|p| p.label.clone())));
-    listing::print(req, &auth, &services, table).await
+    listing::print(req, &auth, &services, &form, table).await
 }
 
 /// One line of a result on paper.

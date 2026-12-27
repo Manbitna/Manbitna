@@ -232,7 +232,7 @@ pub(crate) async fn print_statement(auth: Auth, db: &Db, services: &Services, fo
     if let Some(part) = table.more.first_mut() {
         part.total = payments;
     }
-    listing::print(req, &auth, services, table).await
+    listing::print(req, &auth, services, form, table).await
 }
 
 /// One receipt, as a copy, for the payer of its payment (anyone else reads no row and gets a 404).

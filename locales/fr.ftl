@@ -5026,6 +5026,7 @@ dv-clear = Effacer les filtres
 dv-remove = Retirer
 dv-print = Imprimer
 dv-print-selected = Imprimer la sélection
+dv-print-title = Titre du document
 dv-select = Sélectionner
 dv-select-loaded = Sélectionner les lignes affichées
 dv-selected = Sélection :

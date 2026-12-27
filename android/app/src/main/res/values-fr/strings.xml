@@ -4506,6 +4506,7 @@
     <string name="dv_remove">Retirer</string>
     <string name="dv_print">Imprimer</string>
     <string name="dv_print_selected">Imprimer la sélection</string>
+    <string name="dv_print_title">Titre du document</string>
     <string name="dv_select">Sélectionner</string>
     <string name="dv_select_loaded">Sélectionner les lignes affichées</string>
     <string name="dv_selected">Sélection :</string>

@@ -5026,6 +5026,7 @@ dv-clear = Clear filters
 dv-remove = Remove
 dv-print = Print
 dv-print-selected = Print selected
+dv-print-title = Document title
 dv-select = Select
 dv-select-loaded = Select the rows shown
 dv-selected = Selected:

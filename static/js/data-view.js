@@ -67,6 +67,38 @@
     sync(dv);
   });
 
+  // 056 FR-019: print asks for the document's title. A bulk action (formaction) does not print.
+  let titled = false;
+  document.addEventListener("submit", (e) => {
+    if (titled || !e.target.matches(".dv-bulk") || e.submitter?.hasAttribute("formaction")) return;
+    e.preventDefault();
+    const dialog = one(e.target.parentElement, ".dv-title-dlg");
+    const input = one(dialog, "input");
+    input.value = dialog.dataset.usual;
+    dialog.showModal();
+    input.select();
+  });
+  const printTitled = (dialog) => {
+    const input = one(dialog, "input");
+    // Unchanged means the list's own document title.
+    if (input.value === dialog.dataset.usual) input.value = "";
+    titled = true;
+    input.form.requestSubmit();
+    titled = false;
+    dialog.close();
+  };
+  document.addEventListener("close", (e) => e.target.matches?.(".dv-title-dlg") && (one(e.target, "input").value = ""), true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.matches?.(".dv-title-dlg input")) return;
+    e.preventDefault();
+    printTitled(e.target.closest("dialog"));
+  });
+  document.addEventListener("click", (e) => {
+    const dialog = e.target.closest?.(".dv-title-dlg");
+    if (e.target.closest?.("[data-title-ok]")) printTitled(dialog);
+    else if (e.target.closest?.("[data-title-cancel]")) dialog.close();
+  });
+
   let held;
   document.addEventListener("pointerdown", (e) => {
     const row = e.target.closest(".dv-r"), dv = row?.closest("[data-dv]");

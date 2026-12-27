@@ -824,4 +824,9 @@ async fn the_audit_trail_lists_who_when_and_why_and_filters_on_web_and_api() {
     assert!(filtered.body.contains("انتهاء العقد"));
     let forged = site.form(printing, &director, "id=01930000-0000-7000-8000-00000000dead").await;
     assert!(!forged.body.contains("انتهاء العقد"));
+    // 056 FR-019: a typed title heads this document only; blank keeps the usual one.
+    let titled = site.form(printing, &director, "title=%D9%88%D8%B1%D9%82%D8%A9+%3Cb%3E").await;
+    assert!(titled.body.contains("ورقة &#60;b&#62;"), "{}", titled.body);
+    let blank = site.form(printing, &director, "title=+").await;
+    assert!(!blank.body.contains("ورقة"));
 }

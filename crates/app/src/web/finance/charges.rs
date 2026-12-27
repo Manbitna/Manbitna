@@ -370,7 +370,7 @@ pub(crate) async fn print_charge(auth: Auth, db: &Db, services: &Services, id: U
     let list = charge_parts(&req, &auth, id, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "charge", "tuition-charge-title", Vec::new(), ids.is_some());
-    listing::print(req, &auth, &services, table).await
+    listing::print(req, &auth, &services, form, table).await
 }
 
 pub(crate) fn status_chip(status: &str) -> &'static str {

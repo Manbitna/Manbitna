@@ -195,6 +195,7 @@ fn table(tr: Translator, fmt: &SchoolFormat, a: &Activity, pupils: &[Pupil], sup
     Table {
         kind: "activity-list",
         title_key: "activities-print-title",
+        title: String::new(),
         chips: vec![a.name.clone(), a.place.clone(), fmt.date(a.day), times(fmt, a)],
         columns,
         numeric: Vec::new(),

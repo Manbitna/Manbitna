@@ -551,6 +551,7 @@ pub struct ApiPrint {
     pub view: Option<String>,
     pub q: Option<String>,
     pub sort: Option<String>,
+    pub title: Option<String>,
     #[serde(default)]
     pub filters: HashMap<String, String>,
     #[serde(default)]
@@ -562,7 +563,7 @@ pub struct ApiPrint {
 /// The same fields as the web's print form.
 fn print_fields(body: ApiPrint) -> String {
     let mut out = form_urlencoded::Serializer::new(String::new());
-    for (name, value) in [("view", body.view), ("q", body.q), ("sort", body.sort)] {
+    for (name, value) in [("view", body.view), ("q", body.q), ("sort", body.sort), ("title", body.title)] {
         if let Some(value) = value {
             out.append_pair(name, &value);
         }
@@ -597,7 +598,7 @@ async fn print_selection(
 async fn mark_insurance(auth: Auth, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
     let input: crate::web::listing::ApiMark = read_json(&headers, &body)?;
     let list = input.list;
-    let fields = print_fields(ApiPrint { view: list.view, q: list.q, sort: list.sort, filters: list.filters, ids: list.ids, all: list.all });
+    let fields = print_fields(ApiPrint { view: list.view, q: list.q, sort: list.sort, title: list.title, filters: list.filters, ids: list.ids, all: list.all });
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let (_, changed) = crate::web::students::directory::mark(req, &auth, &crate::forms::Form::parse(fields.as_bytes()), input.insured).await?;

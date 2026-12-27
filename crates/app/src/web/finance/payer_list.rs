@@ -119,5 +119,5 @@ async fn print_list(auth: Auth, db: &Db, services: &Services, form: &Form) -> Re
     let (list, total) = build(&req, &auth, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "payers", "tuition-pick-payer", total, ids.is_some());
-    listing::print(req, &auth, services, table).await
+    listing::print(req, &auth, services, form, table).await
 }

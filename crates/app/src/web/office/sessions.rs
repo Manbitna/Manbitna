@@ -428,7 +428,7 @@ pub(super) async fn print(
     let mut rows = queue::chosen(&state, &items, ids.as_deref());
     let truncated = rows.len() > crate::web::directory_print::MAX_ROWS;
     rows.truncate(crate::web::directory_print::MAX_ROWS);
-    let table = queue::table_of(
+    let mut table = queue::table_of(
         tr,
         &fmt,
         &state,
@@ -438,6 +438,7 @@ pub(super) async fn print(
         ids.is_some(),
         &days.choices,
     );
+    table.title = crate::web::directory_print::typed_title(&form);
     crate::web::directory_print::table(req, &auth, &services, table).await
 }
 

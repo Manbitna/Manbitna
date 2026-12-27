@@ -113,6 +113,8 @@ pub(crate) struct Part {
 pub(crate) struct Table {
     pub kind: &'static str,
     pub title_key: &'static str,
+    /// The heading typed for this document (056 FR-019); empty for the list's own.
+    pub title: String,
     /// View, filters, search, order and count, under the title ([`crate::data_view::ListState::chips`]).
     pub chips: Vec<String>,
     pub columns: Vec<String>,
@@ -131,6 +133,11 @@ pub(crate) struct Table {
     /// Whether these are the selected rows only.
     pub selected: bool,
     pub truncated: bool,
+}
+
+/// The heading a print asks for (056 FR-019): trimmed, at most 120 characters. Never audited.
+pub(crate) fn typed_title(form: &crate::forms::Form) -> String {
+    form.text("title").chars().take(120).collect()
 }
 
 /// What the audit entry of a print says (046 FR-027).
@@ -199,7 +206,7 @@ pub(crate) fn document(head: Head, tr: i18n::Translator, digits: impl Fn(&str) -
     };
     TableDoc {
         head,
-        title: tr.t(table.title_key),
+        title: if table.title.is_empty() { tr.t(table.title_key) } else { table.title },
         chips: table.chips,
         columns: table.columns,
         numeric: table.numeric,

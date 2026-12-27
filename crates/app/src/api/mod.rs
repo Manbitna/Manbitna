@@ -171,6 +171,7 @@ pub struct ListPrint {
     pub view: Option<String>,
     pub q: Option<String>,
     pub sort: Option<String>,
+    pub title: Option<String>,
     #[serde(default)]
     pub filters: std::collections::HashMap<String, String>,
     #[serde(default)]
@@ -183,7 +184,7 @@ impl ListPrint {
     /// The same fields as the web's print form. A filter a list does not know is dropped by the list.
     pub(crate) fn form(self) -> crate::forms::Form {
         let mut out = form_urlencoded::Serializer::new(String::new());
-        for (name, value) in [("view", self.view), ("q", self.q), ("sort", self.sort)] {
+        for (name, value) in [("view", self.view), ("q", self.q), ("sort", self.sort), ("title", self.title)] {
             if let Some(value) = value {
                 out.append_pair(name, &value);
             }

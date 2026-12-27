@@ -154,7 +154,7 @@ pub(crate) async fn print_recipients(auth: Auth, db: &Db, services: &Services, n
     let list = recipient_list(&req, &auth, notice, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "notice_recipients", "inbox-recipient-status", Vec::new(), ids.is_some());
-    listing::print(req, &auth, services, table).await
+    listing::print(req, &auth, services, form, table).await
 }
 
 async fn remind(

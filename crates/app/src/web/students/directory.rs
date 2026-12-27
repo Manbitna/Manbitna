@@ -645,6 +645,7 @@ async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, 
         let table = directory_print::Table {
             kind: "students",
             title_key: "students-directory-title",
+            title: directory_print::typed_title(form),
             chips,
             columns: keys.iter().map(|key| tr.t(key)).collect(),
             rows,
