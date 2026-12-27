@@ -94,9 +94,9 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - **FR-021**: A visible room MUST have no absence timer, warning or check-in. No touches or speech are required. Start the away interval only when the person navigates away from the room while audio continues, hides the tab, backgrounds the app or locks the device. Returning to another screen leaves the interval running. Show any remaining warning there. Returning to the same visible room before expiry cancels the interval and local reminder automatically. Never open a microphone or restore a lost speaking grant on return. Never record or analyse audio for presence.
 - **FR-022**: The server MUST expire only the affected admission after continuous absence. Stop media and retries, clear the turn and require deliberate muted re-entry if still eligible. A host timeout alone MUST NOT end audio for connected pupils. Reconcile dead clients separately from screen visibility. Protect the current device against stale events after handoff. Close an abandoned broadcast after a verified empty interval. Session end, cancellation and authority loss always take precedence.
 
-### Proposed away timings for review
+### Away timings
 
-After **30 minutes continuously outside the room**, give a **2-minute** warning to return. Expire that seat at 32 minutes away. A later departure starts a new interval. Close a live broadcast after **5 consecutive minutes** with no verified participants, unless an earlier mandatory end applies. These are pilot proposals. None imposes a maximum call length.
+After **30 minutes continuously outside the room**, give a **2-minute** warning to return. Expire that seat at 32 minutes away. A later departure starts a new interval. Close a live broadcast after **5 consecutive minutes** with no verified participants, unless an earlier mandatory end applies. The founder confirmed these pilot timings on 2026-12-27. None imposes a maximum call length.
 
 ### Key Entities
 

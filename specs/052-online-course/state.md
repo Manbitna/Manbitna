@@ -46,3 +46,7 @@ The owner requested repeated starts until session end and recovery from disconne
 ## Forgotten connections · proposed defaults
 
 The owner clarified that visible rooms never time out for inactivity. FR-020–022 and T047–T048 now apply absence checks only outside the room or in the background. Review the proposed 30 minutes continuously away, 2-minute return window and 5-minute verified empty period. No change to session end or authority limits.
+
+## Revision 3 implementation
+
+2026-12-27. `/speckit-analyze` found no critical issue. Owner chose web only, 30 / 2 / 5 minute away timings and commits on PR 155. Native clients follow. Real media stays gated on T001 and T002 in staging.

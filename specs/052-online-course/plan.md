@@ -23,6 +23,10 @@ No recording, transcripts, replay, video, chat, shared links, scheduled courses 
 | Budgets | 10 ms Worker CPU and 50 subrequests maximum. Aim for 5 ms and five database round trips. Home usable within two seconds. Both app downloads under 15 MB. Dedicated call page at most 220 KB gzip after explicit start or join, 30 KB elsewhere. |
 | Verification | Rust domain, tenant and route tests, simulated provider failures, web RTL and budget checks, native device and parity tests, then a controlled fictional trial. |
 
+## Web-only round
+
+Owner decision, 2026-12-27. Revision 3 ships on web first. Voice has no Android or iPhone screens yet, so parity (017 FR-003, FR-002 here) is deferred to a later round rather than partly built. Native clients keep no voice entry point meanwhile.
+
 ## Constitution Check
 
 **Before research.** The 001 school boundary, verified relationships, explicit consent and separate ledgers apply unchanged. No paid service or real data authorised. Check web size, native footprint, provider enforcement and free usage before committing to a live integration.
