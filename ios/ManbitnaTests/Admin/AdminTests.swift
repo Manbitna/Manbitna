@@ -8,7 +8,7 @@ import Testing
 struct AdminTests {
     // MARK: Scripted service
 
-    private final class Service: AdminService, @unchecked Sendable {
+    fileprivate final class Service: AdminService, @unchecked Sendable {
         private let lock = NSLock()
         private var _peopleCalls: [(query: String?, cursor: String?)] = []
         private var _created: [(operatorEmail: String, startsAt: Date, endsAt: Date)] = []
@@ -79,25 +79,6 @@ struct AdminTests {
 
     // MARK: People
 
-    @Test func aQueuedInvitationIsKeptFirstAndTheSendIsToldAsQueued() async {
-        let service = Service()
-        service.inviteStatus = "queued"
-        let model = PeopleModel(service: service)
-        #expect(await model.invite(personId: "p1", role: "teacher", grants: [], startsOn: " ", endsOn: nil))
-        #expect(model.notice == .inviteQueued)
-        #expect(model.recentInvitations.map(\.id) == ["i1"])
-        #expect(model.data.phase == .ready)
-    }
-
-    @Test func sendingAnInvitationAgainReplacesTheOldOne() async {
-        let service = Service()
-        let model = PeopleModel(service: service)
-        await model.invite(personId: "p1", role: "teacher", grants: [], startsOn: nil, endsOn: nil)
-        #expect(await model.resendInvitation(id: "i1"))
-        #expect(model.recentInvitations.map(\.id) == ["i2"])
-        #expect(model.notice == .inviteResent)
-    }
-
     @Test func aBlankSearchAsksForEveryoneAndTextIsTrimmedBeforeItIsSent() async {
         let service = Service()
         let model = PeopleModel(service: service)
@@ -160,5 +141,20 @@ struct AdminTests {
     @Test func anAuditActionLabelIsLookedUpByItsFluentId() {
         #expect(AdminWords.auditActionKey("membership.ended") == "audit-action-membership-ended")
         #expect(AdminWords.auditActionKey("grant_created") == "audit-action-grant-created")
+    }
+}
+
+extension AdminTests {
+    /// 055 FR-008: one tap sends once; an earlier invitation is never offered for undo.
+    @Test func oneTapSendsAndAsksOnlyWhenItMust() async {
+        let inviter = Inviter(service: Service())
+        let l10n = L10n(.en)
+        let account = InviteAccount(state: "none")!
+        await inviter.send(.init(personId: "p", name: "Wassim", account: account, role: "teacher"), role: "teacher", l10n: l10n)
+        #expect(inviter.revision == 1)
+        #expect(inviter.toast.current?.actionLabel != nil)
+        inviter.tap(.init(personId: "p", name: "Wassim", account: account, role: nil), l10n)
+        #expect(inviter.form != nil)
+        #expect(inviteGrants(for: "guardian").isEmpty)
     }
 }

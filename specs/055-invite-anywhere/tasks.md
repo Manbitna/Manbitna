@@ -92,14 +92,21 @@ Before the phone apps.
 
 A screen ships on both together (017 FR-003). Screens an app does not have are left out; record them here when found.
 
-- [ ] T042 [P] Android: shared chip, button, form sheet and undo in `android/app/src/main/java/com/manbitna/app/ui/`; API calls in `android/api/src/main/kotlin/com/manbitna/api/ManbitnaApi.kt`
-- [ ] T043 [P] iPhone: the same in `ios/Manbitna/Pages/Admin/PeopleViews.swift` and `PeopleModel.swift`, moved to a shared view
+- [X] T042 [P] Android: shared chip, button, form sheet and undo in `android/app/src/main/java/com/manbitna/app/ui/`; API calls in `android/api/src/main/kotlin/com/manbitna/api/ManbitnaApi.kt`
+- [X] T043 [P] iPhone: the same in `ios/Manbitna/Pages/Admin/PeopleViews.swift` and `PeopleModel.swift`, moved to a shared view
 - [ ] T044 [P] Android: People, staff, students, guardians and group screens under `android/app/src/main/java/com/manbitna/app/admin/people`, `staff`, `students`, `guardians`, `groups`
 - [ ] T045 [P] iPhone: the same screens under `ios/Manbitna/Pages/Admin`, `Staff`, `Student`
 - [ ] T046 [P] Android: search, message picker, follow-up, notice recipients and home: `android/app/src/main/java/com/manbitna/app/home/SearchScreen.kt`, `conversations/Write.kt`, `followup/`, `inbox/`
 - [ ] T047 [P] iPhone: the same: `ios/Manbitna/Pages/Search`, `Conversations/Write.swift`, `OfficeAttendance`, `Inbox`, `OfficeHome`
-- [ ] T048 [P] Android and iPhone: offline, invite says it needs a connection and queues nothing, in the shared form of `android/app/src/main/java/com/manbitna/app/ui/` and `ios/Manbitna/Pages/Admin/PeopleViews.swift`
-- [ ] T049 Add test classes for the form and one tap under `android/app/src/test/` and `ios/ManbitnaTests/`, and run `cargo run -p tokens -- parity`
+- [X] T048 [P] Android and iPhone: offline, invite says it needs a connection and queues nothing, in the shared form of `android/app/src/main/java/com/manbitna/app/ui/` and `ios/Manbitna/Pages/Admin/PeopleViews.swift`
+- [X] T049 Add test classes for the form and one tap under `android/app/src/test/` and `ios/ManbitnaTests/`, and run `cargo run -p tokens -- parity`
+
+Phones, as built: the shared piece is `ui/Invite.kt` and `UI/Invite.swift`; People, teacher and
+employee lists and records, the guardians list and page, and the guardians and pupil on a student's
+page use it. T040 is half done (`account` on the responses; no roster, no bulk). Left out of
+T044 to T047 and still open: group screens, search, message picker, follow-up, notice recipients and
+home (their responses carry no account state), student list rows, and bulk. The phone form is opened
+for a known person, so it has no type-ahead (FR-014).
 
 ## Phase 10: Polish
 

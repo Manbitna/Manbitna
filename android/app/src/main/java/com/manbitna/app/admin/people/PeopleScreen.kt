@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
-import com.manbitna.api.Invitation
 import com.manbitna.api.Person
 import com.manbitna.api.PersonMembership
 import com.manbitna.app.R
@@ -72,7 +70,6 @@ fun PeopleAdminScreen(
     val state by viewModel.state.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
     var emailTarget by remember { mutableStateOf<Person?>(null) }
-    var revokeTarget by remember { mutableStateOf<Invitation?>(null) }
 
     val data = viewModel.data
     val editEmail = stringResource(R.string.field_email)
@@ -166,10 +163,6 @@ fun PeopleAdminScreen(
             state.noticeCode?.let { code ->
                 val res = when (code) {
                     "person_created" -> R.string.person_created
-                    "invite_sent" -> R.string.invite_sent
-                    "invite_queued" -> R.string.invite_queued
-                    "invite_revoked" -> R.string.invite_revoked
-                    "invite_resent" -> R.string.invite_resent
                     else -> R.string.saved_notice
                 }
                 Text(text = stringResource(res), color = MaterialTheme.colorScheme.primary)
@@ -180,26 +173,6 @@ fun PeopleAdminScreen(
                 Text(text = why, color = MaterialTheme.colorScheme.error)
                 state.fieldErrors.values.forEach { fieldErr ->
                     Text(text = fieldErr, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            state.recentInvitations.forEach { inv ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(MbTokens.Space.s3)) {
-                        Text(text = "${inv.email} · ${roleLabel(inv.role)}", style = MaterialTheme.typography.bodyLarge)
-                        invitationStatusLabel(inv.status)?.let { label ->
-                            Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (inv.status == "pending" || inv.status == "queued") {
-                            Row(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                                TextButton(onClick = { viewModel.resendInvitation(inv.invitationId) }) {
-                                    Text(stringResource(R.string.invite_resend))
-                                }
-                                TextButton(onClick = { revokeTarget = inv }) {
-                                    Text(stringResource(R.string.invite_revoke))
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -234,16 +207,6 @@ fun PeopleAdminScreen(
             onSubmit = { email ->
                 emailTarget = null
                 viewModel.updateEmail(person.personId, email)
-            },
-        )
-    }
-    revokeTarget?.let { inv ->
-        ReasonDialog(
-            title = stringResource(R.string.invite_revoke),
-            onDismiss = { revokeTarget = null },
-            onSubmit = { reason ->
-                revokeTarget = null
-                viewModel.revokeInvitation(inv.invitationId, reason)
             },
         )
     }
@@ -322,17 +285,6 @@ private fun EditEmailDialog(initial: String, onDismiss: () -> Unit, onSubmit: (S
         },
     )
 }
-
-/** An invitation's state in words; null for a state this version does not know, never the raw code. */
-@Composable
-private fun invitationStatusLabel(status: String): String? = when (status) {
-    "pending" -> R.string.invite_status_pending
-    "queued" -> R.string.invite_status_queued
-    "accepted" -> R.string.invite_status_accepted
-    "expired" -> R.string.invite_status_expired
-    "revoked" -> R.string.invite_status_revoked
-    else -> null
-}?.let { stringResource(it) }
 
 /** A role's state in words; null for a state this version does not know, never the raw code. */
 @Composable

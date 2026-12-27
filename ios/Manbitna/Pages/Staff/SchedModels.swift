@@ -24,6 +24,8 @@ enum Sched {
         var endsOn: String?
         var groups: [String] = []
         var insured: Bool? = nil
+        var personId = ""
+        var account: InviteAccount? = nil
     }
 
     struct Window: Equatable, Hashable, Sendable {
@@ -46,6 +48,8 @@ enum Sched {
         var photo: String? = nil
         var invitationStatus: String? = nil
         var insured: Bool? = nil
+        var personId = ""
+        var account: InviteAccount? = nil
     }
 
     struct StaffPersonCandidate: Identifiable, Equatable, Sendable {

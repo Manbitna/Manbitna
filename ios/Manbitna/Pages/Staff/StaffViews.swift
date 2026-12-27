@@ -12,6 +12,7 @@ private func kindKey(_ kind: String) -> String {
 /// Android `StaffDirectoryScreen`: an Arabic search by name and, for the office, the add-staff form.
 struct StaffDirectoryView: View {
     @State private var writable: [String: String] = [:]
+    @Environment(\.inviter) private var inviter
     @Environment(\.writer) private var writer
     @State private var model: StaffModel
     let monthNames: String?
@@ -132,10 +133,13 @@ struct StaffDirectoryView: View {
         if let insured = member.insured {
             menu.append(l10n.insuranceAction(insured) { mark(InsuranceMarker.one(member.id), $0) })
         }
+        let invite = view == "ended" ? InviteParts()
+            : inviter?.parts(member.personId, member.name, member.account, role: teachers ? "teacher" : nil, l10n) ?? InviteParts()
+        menu += invite.menu
         return MbDataRow(
             id: member.id, title: member.name,
             second: [member.insured.map(l10n.insurance) ?? "", l10n.t(kindKey(member.kind)), detail].filter { !$0.isEmpty }.joined(separator: " · "),
-            chip: chip, menu: menu
+            chip: chip ?? invite.chip, button: invite.button, menu: menu
         )
     }
 
@@ -337,6 +341,7 @@ struct StaffDetailView: View {
     @State private var editOpen = false
     /// The end sheet waits for the edit sheet to leave the screen: two sheets cannot swap in one step.
     @State private var endAfterEdit = false
+    @Environment(\.inviter) private var inviter
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
@@ -387,6 +392,9 @@ struct StaffDetailView: View {
                             InsuranceRow(insured: insured) { value in Task { await mark(detail.id, value) } }
                         }
                         if !selfView { WriteButton(id: detail.id, audience: .staff) }
+                        if !selfView && detail.endsOn == nil {
+                            InviteRecordAction(personId: detail.personId, name: detail.name, account: detail.account)
+                        }
                         facts(format)
                         availability(format)
                     } else if model.failure == nil {
@@ -396,6 +404,7 @@ struct StaffDetailView: View {
                 .padding(Tokens.Space.s4)
             }
             .mbPageTitle(selfView ? l10n.t("staff-me-title") : model.detail?.name)
+            .onChange(of: inviter?.revision) { Task { await load() } }
             // An unsaved week is unsent input: a pull would replace it with the school's (028 FR-037).
             .mbLoad(owner: model, name: "detail") {
                 if model.hasUnsavedAvailability { return true }

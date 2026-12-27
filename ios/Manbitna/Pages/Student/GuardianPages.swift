@@ -3,6 +3,7 @@ import SwiftUI
 /// Guardian search and directory on the data view (Android `GuardianListScreen`; 002 T066; 046; FR-009, FR-012).
 struct GuardianListPage: View {
     @State private var writable: [String: String] = [:]
+    @Environment(\.inviter) private var inviter
     @Environment(\.writer) private var writer
     let page: StudentPageContext
 
@@ -41,6 +42,7 @@ struct GuardianListPage: View {
         )
         .background(theme.colors.bg)
         .writable(data.page.items.map(\.guardianId), .guardian, into: $writable)
+        .onChange(of: inviter?.revision) { Task { await data.load() } }
     }
 
     private func row(_ guardian: StudentSchemas.GuardianSummary) -> MbDataRow {
@@ -69,8 +71,14 @@ struct GuardianListPage: View {
         } else if !guardian.identityVerified {
             chip = MbDataChip(kind: .neutral, label: l10n.t("guardians-identity-unverified"))
         }
+        let invite = inviter?.parts(
+            guardian.personId, guardian.displayName,
+            guardian.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
+            role: "guardian", l10n
+        ) ?? InviteParts()
+        menu += invite.menu
         return MbDataRow(
-            id: guardian.guardianId, title: guardian.displayName, second: parts.joined(separator: " · "), chip: chip, menu: menu
+            id: guardian.guardianId, title: guardian.displayName, second: parts.joined(separator: " · "), chip: chip ?? invite.chip, button: invite.button, menu: menu
         )
     }
 }
@@ -89,6 +97,7 @@ struct GuardianRecordPage: View {
     @State private var numberSheet: GuardianSheetFlag?
     @State private var verifySheet: GuardianSheetFlag?
     @State private var callSheet: GuardianSheetFlag?
+    @Environment(\.inviter) private var inviter
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
     @Environment(\.schoolDigits) private var digits
@@ -108,6 +117,7 @@ struct GuardianRecordPage: View {
         .mbPageTitle(detail?.displayName ?? l10n.t("guardians-directory-title"))
         // Back from a child's page reloads only after a change the app sent (028 FR-036).
         .mbLoad(id: guardianId) { await load(); return failure == nil }
+        .onChange(of: inviter?.revision) { Task { await load() } }
         .studentSheet($numberSheet, title: { _ in l10n.t("guardians-number-change") }) { _ in
             if let detail {
                 GuardianNumberSheet(page: page, guardianId: detail.guardianId) { updated in
@@ -150,6 +160,12 @@ struct GuardianRecordPage: View {
         MbSectionHeader(text: l10n.t("guardians-section-details"))
         MbDetails(rows: detailRows(current)).padding(.horizontal, Tokens.Space.s4)
         WriteButton(id: current.guardianId, audience: .guardian).padding(.horizontal, Tokens.Space.s4)
+        InviteRecordAction(
+            personId: current.value1.personId, name: current.displayName,
+            account: current.value2.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
+            role: "guardian"
+        )
+        .padding(.horizontal, Tokens.Space.s4)
 
         MbChipFlowLayout {
             MbButton(l10n.t("guardians-verify-open"), variant: .secondary) { verifySheet = GuardianSheetFlag() }

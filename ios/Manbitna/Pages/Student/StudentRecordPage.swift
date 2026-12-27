@@ -18,6 +18,7 @@ struct StudentRecordPage: View {
     @State private var statusTarget: StudentSchemas.StudentStatus?
     @State private var moveFailure: StudentFailure?
     @State private var photoFailure: APIError?
+    @Environment(\.inviter) private var inviter
     @Environment(\.l10n) private var l10n
     @Environment(\.insuranceMarker) private var marker
     @Environment(\.mbTheme) private var theme
@@ -34,6 +35,14 @@ struct StudentRecordPage: View {
             title: detail?.displayName ?? l10n.t("students-directory-title"),
             onBack: isPushed ? { dismiss() } : nil
         ) {
+            // 055: the pupil's own account is a header action, never a bar over the record.
+            if let current = detail, let invite = inviter?.parts(
+                current.value1.personId, current.displayName,
+                current.value2.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
+                role: "student", l10n
+            ).button {
+                MbBandButton(icon: invite.icon, label: l10n.t("invite-record-action"), action: invite.action)
+            }
             if let current = detail, current.permissions.canEdit {
                 MbBandButton(icon: "pencil", label: l10n.t("students-edit-action")) { page.open(.EditStudent, id: studentId) }
                     .accessibilityIdentifier("student.edit")
@@ -58,6 +67,7 @@ struct StudentRecordPage: View {
         // The history tab inside loads too: one pull runs both (028 FR-037).
         .mbRefreshScope()
         .mbPageTitle(detail?.displayName)
+        .onChange(of: inviter?.revision) { Task { await load() } }
         .mbLoad(id: studentId) { await load(); return failure == nil }
         .studentSheet($callTarget, title: { _ in l10n.t("call-sheet-title") }) { link in
             if let detail, let contact = link.contact, let e164 = contact.phoneE164 {
@@ -383,6 +393,12 @@ struct StudentRecordPage: View {
             }
             .padding(Tokens.Space.s3)
             WriteButton(id: link.guardianId, audience: .guardian).padding(.horizontal, Tokens.Space.s3)
+            InviteRecordAction(
+                personId: link.personId, name: link.displayName,
+                account: link.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
+                role: "guardian"
+            )
+            .padding(.horizontal, Tokens.Space.s3)
             if canDial || canAsk {
                 HStack(spacing: Tokens.Space.s2) {
                     if canDial {
