@@ -217,3 +217,11 @@ module "github" {
     var.sentry_create_ci_token ? { SENTRY_AUTH_TOKEN = module.sentry.ci_auth_token } : {},
   )
 }
+
+# 055: release flags. The deploy binds the app to the Worker as FLAGS (tools/deploy/render-wrangler.sh).
+module "flagship" {
+  source = "../../modules/flagship"
+
+  account_id = var.cloudflare_account_id
+  name       = "manbitna-${local.environment}"
+}

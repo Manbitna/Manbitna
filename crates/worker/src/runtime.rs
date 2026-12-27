@@ -323,14 +323,38 @@ pub(crate) fn realtimekit(env: &Env) -> Option<app::realtimekit::RealtimeKit> {
     }
 }
 
+/// Which features are released (055). A demo build answers on without a provider (FR-012).
+#[cfg(feature = "demo")]
+pub fn releases(_env: &Env) -> &'static app::release::Releases {
+    &app::release::NONE
+}
+
+/// Which features are released (055), one per isolate. Local development may set them with
+/// `RELEASE_OVERRIDES`.
+#[cfg(not(feature = "demo"))]
+pub fn releases(env: &Env) -> &'static app::release::Releases {
+    thread_local! {
+        static RELEASES: OnceCell<&'static app::release::Releases> = const { OnceCell::new() };
+    }
+    RELEASES.with(|cell| {
+        *cell.get_or_init(|| {
+            let dev = setting(env, "ENVIRONMENT").is_ok_and(|value| value == "dev");
+            match setting(env, "RELEASE_OVERRIDES") {
+                Ok(overrides) if dev => app::release::Releases::overrides(&overrides),
+                _ => app::release::Releases::new(crate::flagship::FlagshipProvider::new(env)),
+            }
+        })
+    })
+}
+
 /// The router configuration. `/design` is served outside production: `ENVIRONMENT` is `staging`
 /// (or `dev`); it stays off when the variable is absent (render-wrangler.sh sets it on deploy).
 pub fn config(env: &Env) -> Config {
     let environment = setting(env, "ENVIRONMENT").unwrap_or_default();
     Config {
         design_reference: matches!(environment.as_str(), "staging" | "dev"),
-        voice_live: setting(env, "VOICE_LIVE_ENABLED").is_ok_and(|value| value == "1")
-            && realtimekit(env).is_some(),
+        voice_live: realtimekit(env).is_some(),
+        releases: releases(env),
         now_ms,
         ..Config::default()
     }
@@ -438,6 +462,7 @@ fn logged_outbound(
             log.clone(),
         )),
         email: inner.email,
+        releases: inner.releases,
     }
 }
 
@@ -461,6 +486,7 @@ pub fn inbox_outbound(env: &Env) -> worker::Result<app::inbox::delivery::Outboun
     let log = logger(env);
     Ok(logged_outbound(
         app::inbox::delivery::Outbound {
+            releases: releases(env),
             push: Arc::new(crate::push::Providers::from_env(env)),
             email: Arc::new(app::inbox::delivery::MailTransport(mailer(env)?)),
         },

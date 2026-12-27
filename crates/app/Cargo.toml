@@ -3,7 +3,7 @@ name = "app"
 version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
-description = "Manbitna web application: axum Router, Askama templates, request context and mail layer (no Workers or tokio dependency)."
+description = "Manbitna web application: axum Router, Askama templates, request context and mail layer (no Workers dependency, tokio only for `sync`)."
 
 [features]
 # Feature 010 (research R1): the demo school's entrance, role picker, demo bar and API. Builds without it
@@ -16,6 +16,9 @@ arabic = { path = "../arabic" }
 domain = { path = "../domain" }
 db = { path = "../db" }
 i18n = { path = "../i18n" }
+open-feature = "0.3"
+# Only the cell that builds the OpenFeature client once; open-feature already links it.
+tokio = { version = "1", features = ["sync"] }
 askama = { version = "0.16", default-features = false, features = ["derive", "std"] }
 # No default features: the Router is pure and must build for wasm32-unknown-unknown.
 # `devserver` (native) adds tokio and http1 for serving; the Worker adapter drives the Router itself.

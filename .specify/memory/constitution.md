@@ -311,6 +311,11 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   - GitHub repository settings, and Actions variables and secrets.
 - Changes are planned and applied from CI. Nothing is created or changed by hand in a provider's
   console; a manual fix is followed at once by the matching code change, or reverted.
+- One exception: who a release flag targets (its rules, rollout percentages and on or off state)
+  MAY be changed in the Cloudflare Flagship dashboard. The flag application, the flags and their
+  defaults stay declared in OpenTofu, which MUST NOT undo dashboard targeting. A release flag only
+  offers or hides a feature and never grants access. The exception and its runbook are listed in
+  `infra/README.md`.
 - State lives in a remote backend and is encrypted with OpenTofu state encryption. Secret values
   come from CI secrets and never appear in the repository.
 - Environments (at least `staging` and `production`) are separate state with the same modules.
@@ -360,4 +365,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-26
+**Version**: 2.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-27

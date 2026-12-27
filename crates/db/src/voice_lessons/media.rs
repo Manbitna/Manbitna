@@ -483,16 +483,16 @@ async fn clear_real_seats(tx: &impl GenericClient, id: Uuid) -> Outcome<()> {
 }
 
 /// Closed, expired, disabled or unauthorised meetings still requiring provider cleanup.
-pub async fn due_rooms(job: &Job<'_>, limit: i64, force: bool) -> Outcome<Vec<(Uuid, Uuid)>> {
+pub async fn due_rooms(job: &Job<'_>, limit: i64) -> Outcome<Vec<(Uuid, Uuid)>> {
     let sql = format!(
         "SELECT l.id, l.provider_meeting_id {ROOM_BASE}
          WHERE l.school_id = app.current_school_id() AND l.realtime
            AND l.provider_meeting_id IS NOT NULL AND NOT l.media_inactive
-           AND ($2 OR ({CLOSED}) OR NOT ({HOST_CURRENT}))
+           AND (({CLOSED}) OR NOT ({HOST_CURRENT}))
          ORDER BY l.deadline, l.id LIMIT $1"
     );
     job.tx
-        .query_typed(&sql, &[(&limit, Type::INT8), (&force, Type::BOOL)])
+        .query_typed(&sql, &[(&limit, Type::INT8)])
         .await?
         .iter()
         .map(|r| Ok((r.try_get(0)?, r.try_get(1)?)))

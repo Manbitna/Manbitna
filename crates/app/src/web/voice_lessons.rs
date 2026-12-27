@@ -16,6 +16,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::Config;
+use crate::release::Release;
 use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
@@ -56,13 +57,33 @@ pub const fn available(live: bool) -> bool {
     cfg!(feature = "demo") || live
 }
 
+/// The provider is configured and the school is released: the director's setting and the
+/// notification category follow this, whatever teachers are narrowed to (055 FR-003).
+pub(crate) async fn offered(config: &Config, school: Uuid) -> bool {
+    available(config.voice_live) && config.releases.school(school).await == Release::On
+}
+
 pub fn notification_available(
     category: domain::notifications::Category,
     role: Role,
-    live: bool,
+    offered: bool,
 ) -> bool {
     category.in_settings(role)
-        && (category != domain::notifications::Category::VoiceLessons || available(live))
+        && (category != domain::notifications::Category::VoiceLessons || offered)
+}
+
+/// A teacher may be offered a lesson, or start one.
+pub(crate) async fn releases_host(config: &Config, actor: &Actor) -> bool {
+    available(config.voice_live)
+        && config.releases.lesson(actor.school_id, actor.membership_id).await == Release::On
+}
+
+/// A new join is refused only by an explicit off (055 FR-007).
+async fn refuse_withdrawn(auth: &Auth, config: &Config, school: Uuid, host: Uuid) -> Result<(), Problem> {
+    if config.releases.lesson(school, host).await == Release::Off {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    Ok(())
 }
 
 fn require_voice(auth: &Auth, config: &Config) -> Result<(), Problem> {
@@ -137,7 +158,7 @@ async fn policy(
     require_voice(&auth, &config)?;
     let mut conn = db.lease().await.map_err(|error| auth.internal(error))?;
     let request = auth.begin(&mut conn).await?;
-    if request.actor.role != Role::Director {
+    if request.actor.role != Role::Director || !offered(&config, request.actor.school_id).await {
         return Err(auth.problem(ProblemCode::NotFound));
     }
     let enabled = voice_lessons::enabled(&request)
@@ -172,6 +193,9 @@ async fn save_policy(
     require_voice(&auth, &config)?;
     let mut conn = db.lease().await.map_err(|error| auth.internal(error))?;
     let request = auth.begin(&mut conn).await?;
+    if !offered(&config, request.actor.school_id).await {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
     let form = Form::parse(&body);
     voice_lessons::set_enabled(&request, form.get("enabled") == Some("1"))
         .await
@@ -249,6 +273,9 @@ async fn setup(
     let group = id(&auth, path.get("groupId").map(String::as_str))?;
     let mut conn = db.lease().await.map_err(|error| auth.internal(error))?;
     let request = auth.begin(&mut conn).await?;
+    if !releases_host(&config, &request.actor).await {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
     let audience = voice_lessons::audience(&request, group)
         .await
         .map_err(|error| problem(&auth, error))?;
@@ -279,6 +306,9 @@ async fn start(
     };
     let mut conn = db.lease().await.map_err(|error| auth.internal(error))?;
     let request = auth.begin(&mut conn).await?;
+    if !releases_host(&config, &request.actor).await {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
     let revision = form.text("revision");
     let started = if cfg!(feature = "demo") {
         voice_lessons::start(&request, group, operation, &revision, selected.as_deref()).await
@@ -549,15 +579,22 @@ pub async fn cards(
     request: &Request<'_>,
     auth: &Auth,
     child: Option<Uuid>,
-    live: bool,
+    config: &Config,
 ) -> Result<Vec<HomeCard>, Problem> {
-    if !available(live) || (request.actor.role == Role::Guardian && child.is_none()) {
+    if !available(config.voice_live) || (request.actor.role == Role::Guardian && child.is_none()) {
         return Ok(Vec::new());
     }
     let cards = voice_lessons::cards(request, child)
         .await
         .map_err(|error| problem(auth, error))?;
-    Ok(cards
+    let mut released = Vec::with_capacity(cards.len());
+    for card in cards {
+        // A live lesson stays visible unless the release is explicitly off.
+        if config.releases.lesson(request.actor.school_id, card.host_membership).await != Release::Off {
+            released.push(card);
+        }
+    }
+    Ok(released
         .into_iter()
         .map(|card| HomeCard {
             title: format!("{} · {}", card.subject, card.group),
@@ -570,9 +607,9 @@ pub async fn cards(
 pub async fn teacher_links(
     request: &Request<'_>,
     auth: &Auth,
-    live: bool,
+    config: &Config,
 ) -> Result<Vec<HomeCard>, Problem> {
-    if !available(live)
+    if !releases_host(config, &request.actor).await
         || !voice_lessons::enabled(request)
             .await
             .map_err(|error| auth.internal(error))?
@@ -655,6 +692,7 @@ async fn admit(
     if room.ended || !room.realtime {
         return Err(auth.problem(ProblemCode::NotFound));
     }
+    refuse_withdrawn(&auth, &config, request.actor.school_id, room.card.host_membership).await?;
     let action = match command {
         Some("join") => Action::Join,
         Some("takeover") => {
