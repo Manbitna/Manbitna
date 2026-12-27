@@ -322,7 +322,7 @@ fun MbDataView(
             onPrint(state.copy(title = typed.trim().takeIf { it != printTitle }.orEmpty(), columns = added))
         }
         MbBottomSheet(onDismiss = { naming = null }, title = stringResource(R.string.progress_print_action)) {
-            Column(verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            Column(Modifier.padding(horizontal = space.s4, vertical = space.s2), verticalArrangement = Arrangement.spacedBy(space.s3)) {
                 MbTextField(
                     value = typed,
                     onValueChange = { naming = it.take(120) },
