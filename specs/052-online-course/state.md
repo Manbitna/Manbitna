@@ -42,3 +42,7 @@ The coordinator owns review and delivery. A documentation worker updated 052 and
 ## Revision 3 · Restart and recover
 
 The owner requested repeated starts until session end and recovery from disconnections. T044–T046 cover independent broadcasts, one alert per eligible recipient per confirmed start and muted recovery within the same broadcast. The simplified walkthrough uses one teacher sheet and a direct pupil join. Next, test session identity, cancellation, restarts and dropped connections against the existing access suite.
+
+## Forgotten connections · proposed defaults
+
+FR-020–022 and T047–T048 add connection status, accessible check-in and server cleanup. Review the proposed 30-minute interval, 2-minute warning and 5-minute verified empty period. No change to session end or authority limits.

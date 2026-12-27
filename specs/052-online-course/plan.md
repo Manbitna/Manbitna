@@ -62,6 +62,12 @@ The occurrence supplies the end time. Check the school clock and current authori
 
 Implement the [recovery contract](contracts/room.md) on web, Android and iPhone. Use one retry loop per active admission. Simulate lost responses, late provider callbacks, offline transitions and takeover while a retry is pending. Measure reconnect load against the Worker budget. Test that a full session passes the former 30-minute boundary, closes exactly at its authorised end and leaves no media active after revocation.
 
+## Prevent forgotten connections
+
+Use the proposed 30-minute interaction interval, 2-minute response window and 5-minute empty-room grace from FR-020–022 as review fixtures. Keep them separate from the scheduled session deadline. Derive check times from server timestamps, reuse the existing room refresh and schedule cleanup by broadcast and admission generation. Sweep missed jobs in each school’s trusted context. Reconcile provider participants before closing an empty room. A suspended tab, missing notification or dead phone cannot keep a stale participant indefinitely.
+
+Web and both phone clients keep the current connection and microphone state visible, preserve a direct leave action and render the same accessible check-in. If background audio is supported, use platform call controls and a private local reminder where available. No new school alert, provider or audio processing. Test both outcomes on devices with notifications blocked and the app suspended. Check Worker budgets under concurrent expiry and reconnection.
+
 ## Milestones and acceptance
 
 ### 1 · Prove the media boundary first

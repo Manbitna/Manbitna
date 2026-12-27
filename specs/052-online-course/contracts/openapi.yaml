@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Manbitna voice lessons
-  version: 0.3.0
+  version: 0.4.0
   description: |
     School and active role come from the verified membership and session.
     All responses use Cache-Control no-store. Never log credentials.
@@ -173,6 +173,7 @@ paths:
     post:
       operationId: actOnVoiceLesson
       summary: Apply a versioned action for the current host or seat
+      description: Stay requires the same active actor and generation before expiry. Replaying a confirmation never extends twice or enables a microphone.
       requestBody:
         required: true
         content:
@@ -285,6 +286,8 @@ components:
         my_hand: {type: boolean}
         my_grant: {type: integer}
         my_generation: {type: integer}
+        check_at: {type: string, format: date-time, description: Warning time for the caller's current admission only}
+        disconnect_at: {type: string, format: date-time, description: Server expiry for an unanswered check on that admission}
     Roster:
       type: object
       required: [version, seats]
@@ -328,7 +331,7 @@ components:
       properties:
         client_id: {$ref: '#/components/schemas/Id'}
         version: {type: integer}
-        action: {type: string, enum: [raise, lower, offer, decline, end_turn, remove, leave, end]}
+        action: {type: string, enum: [raise, lower, offer, decline, end_turn, remove, stay, leave, end]}
         pupil_id: {$ref: '#/components/schemas/Id'}
         generation: {type: integer}
         confirmed: {type: boolean, description: Must be true for end}

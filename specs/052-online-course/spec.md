@@ -55,6 +55,8 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 5. Given a 60-minute session, when the teacher stops at minute 35 and restarts at minute 40, then the new audience receives fresh invitations. The register stays open. At minute 60 audio ends and no further starts succeed.
 6. Given a host or speaking pupil loses connectivity, the room reports progress without navigating away. Restore the network and verify a single muted return to the same broadcast with no new alerts. Revoke access instead and verify that retries stop.
 
+7. Given a teacher and a pupil listening quietly, when only the pupil confirms the check-in, then the pupil stays connected and the teacher may deliberately return muted. If the last person leaves, verify the empty-room grace period and a fresh restart before the scheduled end.
+
 ### Edge Cases
 
 - A rescheduled session cannot inherit live audio. A stale alert cannot grant access to the replacement.
@@ -88,6 +90,14 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - **FR-018**: Demo schools MUST attach simulated live and ended audio to existing fictional sessions with fictional pupils, speech levels and hand raises. Deliver alerts only to the demo mailbox. No demo microphone capture, external calls or real messages. Demo users MUST never exchange live audio, even within one copy. Limit new simulated lessons per copy across roles and devices. Keep existing lessons accessible when the limit is reached.
 - **FR-019**: Require explicit operator enablement of live voice per environment. The owner manages provider spending. Automatic allowance reservation and enforcement are outside the web pilot.
 
+- **FR-020**: While connected, keep the connection and microphone states visible in words and offer «مغادرة» in one action. If audio continues outside the room view, show a persistent way back and a leave control. On phones use the available system call controls. Give a private local reminder where permitted. Never depend on background delivery.
+- **FR-021**: Ask each connected person to confirm they are still there after prolonged lack of deliberate room interaction. Show the remaining time and explain whose connection will end. Keep listening, mute and leave available. Staying never changes microphone permission or activates a microphone. Silence, speaking, playback and sound levels MUST NOT be used to infer presence. Never sample, record or analyse audio for this check.
+- **FR-022**: On a missed check, the server ends that admission only. Stop media and retries, clear the turn and require deliberate muted re-entry if still eligible. A host timeout alone MUST NOT end audio for connected pupils. Close an abandoned broadcast after a verified empty interval. Session end, cancellation and authority loss always take precedence.
+
+### Proposed check-in timings for review
+
+Use **30 minutes** since joining or a deliberate room action, then a **2-minute** warning. Quiet classes continue through the warning. Confirming starts a new interval. Close a live broadcast only after **5 consecutive minutes** with no verified participants, unless an earlier mandatory end applies. These are pilot proposals. None imposes a maximum call length.
+
 ### Key Entities
 
 - **Session audio** — One broadcast tied to an existing school timetable occurrence. It has an authorised host, start, deadline, state and closure reason. The occurrence supplies the teaching group, subject and schedule.
@@ -104,7 +114,9 @@ The pupil sees the teacher speaking, raises a hand and waits for permission. The
 - **SC-003**: At least 9 of 10 families join with one tap from a complete session row when no takeover is needed and complete a speaking turn without assistance. No initial join or reconnect transmits pupil audio.
 - **SC-004**: Across all three clients, speech, silence, mute and reduced motion pass FR-012. During a 60-minute class with 25 pupils, all connected listeners hear the teacher and only the permitted pupil can transmit.
 - **SC-005**: In two differently configured schools, zero unauthorised reads, alerts, joins or continuing audio in tests for cross-school access, unrelated child, sibling under another payer, unselected classmate, revoked link, expired cover, role switch and ended room.
-- **SC-006**: Across ten interrupted calls, every authorised pupil can retry muted after connectivity returns. Every abandoned room closes at its original deadline. A lost connection creates zero duplicate notifications or broadcasts. Replaying a closed broadcast’s commands cannot change the active one. No test creates recordings or changes attendance or pay.
+- **SC-006**: Across ten interrupted calls, every authorised pupil can retry muted after connectivity returns. Every room closes by its original deadline, including any earlier empty-room cleanup. A lost connection creates zero duplicate notifications or broadcasts. Replaying a closed broadcast’s commands cannot change the active one. No test creates recordings or changes attendance or pay.
+
+- **SC-007**: With a controlled clock, a quiet teacher and listener can each stay through two check-ins. A missed check removes only the idle participant, with no automatic return, extra start alerts or attendance changes. In the empty-room test a confirmed join before expiry prevents cleanup. A genuinely empty broadcast closes at the configured threshold.
 
 ## Assumptions
 

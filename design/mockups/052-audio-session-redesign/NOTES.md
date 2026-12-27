@@ -31,3 +31,11 @@ Choose **Restart** or **Reconnect** in the walkthrough toolbar. In the room, sel
 Offer muted re-entry only after checking that the same broadcast is live and the viewer is still eligible. A deliberate return takes a fresh admission with no speaking grant. After closure, pupils see the session without a return button. An eligible teacher may restart from the register until the session ends.
 
 [Preview pupil return](leave-pupil.png) · [Preview teacher return](leave-teacher.png) · [Preview closure](ended-pupil.png)
+
+## Forgotten connections · proposed defaults
+
+[Try the check-in](room.html#check) · [Teacher](check-teacher.png) · [Pupil](check-pupil.png) · [Missed check](missed-check.png)
+
+The header shows connection and microphone state. Choose **Still here?** to jump to the proposed 2-minute warning after 30 minutes without a deliberate room action. Stay keeps the microphone as it is. Leave stops audio immediately. Choose **Check-in missed** to see how one person returns to the session without ending audio for others.
+
+Silence and loudness play no part. The proposed 5-minute empty-room timer starts only after everyone is gone. The server must enforce expiry even if a background reminder never appears. This preview simulates the warning clock and outcomes only.

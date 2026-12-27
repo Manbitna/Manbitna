@@ -17,6 +17,12 @@ Use a controlled school clock and a 10:00–11:00 session. Start from the regist
 
 On web, Android and iPhone interrupt each role during speech. Verify immediate silence, accessible status, bounded retries and manual retry without overlap. Go offline and restore connectivity. Both roles return muted on fresh admission. The pupil needs a new offer and consent. Check no duplicate sends, no second host, no automatic takeover and no stale credential use. While offline, separately leave, revoke access, switch child, transfer the seat, stop or restart audio. Verify terminal handling and no automatic entry into a new broadcast.
 
+## Forgotten connections · proposed timing fixtures
+
+Use a session longer than 65 minutes. On each client keep one pupil quietly listening and a teacher muted. At 29:59 expect no warning. At 30:00 check the 2-minute timer and announcement. At 31:30 hear one reminder. Confirm only the pupil stays. At 32:00 verify teacher-only expiry, revocation and no automatic retry. Repeat with the roles reversed. Confirm twice across two intervals and verify no microphone change. Leave during a warning. A delayed confirmation, stale job or reconnect must not resurrect the seat.
+
+Repeat with a locked phone, suspended app, hidden tab, blocked notifications, lost network and a killed client. Verify no audio is inspected for presence and no names appear in local notifications. A muted participant prevents empty cleanup. With all participants gone, advance 4:59 and confirm a return cancels closure. Empty the room again for 5:00 and verify closure. Race a pending join, an old provider peer and a new broadcast. Check that the absolute deadline and access loss override every grace period. No extra mailbox messages, start alerts or attendance changes.
+
 ## Web simulator
 
 Run the demo devserver as described in the [repository README](../../README.md). As director, open school settings and enable voice lessons. The current web pilot still starts from a group. For the revised flow, switch to teacher, open a scheduled session and choose **تشغيل الصوت** in the register or session details. Select the whole group or choose a pupil. Find **صوت مباشر** on that session in the invited child’s timetable or Home. A copy's role picker ends its previous sign-in. The focused integration test uses separate authorised sessions in the same fictional copy to exercise the teacher and guardian call controls together.

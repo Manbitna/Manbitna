@@ -48,9 +48,18 @@ nav select{font:inherit;padding:8px;min-height:44px;background:var(--mb-surface)
 .connection .avatar{display:grid;place-items:center;aspect-ratio:1}
 .connection p{color:var(--mb-fg2);margin:8px 0 16px}
 .connection .actions{justify-content:center}
+.connected{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.connected svg{width:18px;height:18px}
+.confirmPresence{padding:16px 20px;background:var(--mb-surface);border-block-start:1px solid var(--mb-line-strong)}
+.confirmPresence h2{font-size:17px}
+.confirmPresence p{font-size:15px;margin:6px 0 14px;color:var(--mb-fg2)}
+.confirmPresence button{flex:auto}
+.confirmPresence .clock{font:600 19px/1.5 ui-monospace,monospace;color:var(--mb-main-text);background:var(--mb-main-tint);border-radius:10px;padding:4px 10px}
+.confirmPresence aside{margin:0}
+@container(max-width:570px){.confirmPresence{padding:12px 16px}.confirmPresence h2{font-size:16px}}
 </style>
 <nav><strong>052 · Session audio preview</strong><a href="index.html" style="color:var(--mb-main-text)">Timetable</a><button onclick="view(true)">Teacher</button><button onclick="view(false)">Pupil · لينا</button><label for="simulation">Connection</label><select id="simulation" aria-label="Connection simulation" onchange="simulate(this.value)">
-<option value="ok">Connected</option><option value="drop">Brief interruption</option><option value="slow">Repeated timeouts</option><option value="offline">Offline</option><option value="denied">Access lost</option><option value="closed">Broadcast ended</option><option value="newer">New broadcast</option></select>
+<option value="ok">Connected</option><option value="check">Still here?</option><option value="expired">Check-in missed</option><option value="drop">Brief interruption</option><option value="slow">Repeated timeouts</option><option value="offline">Offline</option><option value="denied">Access lost</option><option value="closed">Broadcast ended</option><option value="newer">New broadcast</option></select>
 <button onclick="location.reload()">Reset</button></nav>
 <p class="sr" role="status" lang="ar" dir="rtl" aria-atomic="true"></p><main></main><dialog dir="rtl" lang="ar" aria-labelledby="question"></dialog>
 <script src="session.js"></script><script>
@@ -72,19 +81,52 @@ function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"
 function btn(label,action,style='',a11y=''){return `<button class="${style}" onclick="${action}" ${a11y?'aria-label="'+a11y+'"':''}>${label}</button>`}
 function floor(i){turn=i;micOpen=false;hands=hands.filter(x=>x!==i);render()}
 let network='ok',retryTimer,attempts=0,recovered=false
+let presenceTimer,expiresAt=0,lastWarning=false
+function stopClock(){
+ clearInterval(presenceTimer);expiresAt=0;lastWarning=false
+}
+function tick(){
+ if(!expiresAt)return
+ const seconds=Math.ceil((expiresAt-Date.now())/1000)
+ if(seconds<=0){exitAudio(false,true);return}
+ const time=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+ document.querySelectorAll('.clock').forEach(el=>el.textContent=time)
+ if(seconds<=30&&!lastWarning){
+  lastWarning=true
+  document.querySelector('.sr').textContent='تبقّت ثلاثون ثانية لتأكيد البقاء.'
+ }
+}
+function beginCheck(){
+ stopClock()
+ expiresAt=Date.now()+120000
+ render();tick()
+ presenceTimer=setInterval(tick,250)
+}
+function stay(){
+ if(!expiresAt||Date.now()>=expiresAt){tick();return}
+ stopClock();mode.value='ok';render()
+ document.querySelector('.sr').textContent='تم تأكيد البقاء في الحصّة.'
+}
+function checkPanel(){
+ const note=teacher?'إذا لم تؤكدي، سينقطع اتصالك فقط وسيستمر البث للتلاميذ.':'إذا لم تؤكدي، سينقطع اتصالك. يمكنك العودة ما دام البث مستمرًا.'
+ const mute=(teacher?!muted:turn===0&&micOpen)?btn('كتم صوتي',teacher?'muted=true;render()':'floor(-1)'):''
+ return '<div class="confirmPresence"><aside><h2>هل ما زلتِ معنا؟</h2><bdi class="clock" role="timer" aria-label="الوقت المتبقي" aria-live="off"></bdi></aside><p>'+note+'</p><div class="actions">'+btn('نعم، سأبقى','stay()','primary')+mute+btn('مغادرة','exitAudio()')+'</div></div>'
+}
 const mode=document.querySelector('select')
 const terminal=['denied','closed','newer']
 function view(t){
- clearTimeout(retryTimer);network='ok';mode.disabled=false;mode.value='ok';recovered=false;teacher=t;render()
+ stopClock();clearTimeout(retryTimer);network='ok';mode.disabled=false;mode.value='ok';recovered=false;teacher=t;render()
 }
 function simulate(next){
  clearTimeout(retryTimer);dialog.close()
  if(terminal.includes(network))return
+ if(next==='check'){network='ok';recovered=false;beginCheck();return}
+ if(next==='expired'){exitAudio(false,true);return}
  if(next==='closed'){exitAudio(true);return}
  attempts=0;recovered=false
  if(next==='ok'){network='drop';retry();return}
  network=next;muted=true;micOpen=false;turn=-1;hands=[]
- if(terminal.includes(next))mode.disabled=true
+ if(terminal.includes(next)){stopClock();mode.disabled=true}
  scheduleRetry()
 }
 function scheduleRetry(){
@@ -132,7 +174,9 @@ function pupil(i){
  return `<div class="tile ${speaking?'active':''}">${mine?'':btn('⋯','ask('+i+')','more','خيارات '+name)}<div class="avatar">${name[0]}</div><b>${name}${mine?' (أنت)':''}</b><small class="${hand?'hand':''}">${icon(speaking?'sound':hand?'hand':'off')}${status}</small>${mine?'':btn(action,'floor('+(granted?-1:i)+')',hand?'grant':'',action+' · '+name)}</div>`
 }
 function lesson(){
- const header='<header><h1>'+session.title+'</h1><div>'+session.date+session.time+'</div><div>'+session.room+' · صوت مباشر</div></header>'
+ const transmitting=teacher?!muted:turn===0&&micOpen
+ const indicator='<span class="connected">'+icon(transmitting?'mic':'off')+(transmitting?'متصلة · الميكروفون مفتوح':'متصلة · الميكروفون مغلق')+'</span>'
+ const header='<header><h1>'+session.title+'</h1><div>'+session.date+session.time+'</div><div>'+session.room+indicator+'</div></header>'
  const role=teacher?'teacher':entry.get('role')==='guardian'?'guardian':'pupil'
  if(network!=='ok')return connectionPanel(role)
  if(!teacher&&!present.includes(0))return '<header><h1>الصوت</h1></header><article><p class="notice">لم يعد بإمكانك الانضمام.</p></article>'+btn('العودة إلى الجدول',"location.replace('index.html#pupil/none')")
@@ -140,17 +184,18 @@ function lesson(){
  const controls=teacher?btn(icon(muted?'mic':'off')+(muted?'فتح الميكروفون':'كتم صوتي'),'muted=!muted;render()','primary')+btn('مغادرة','exitAudio()')+btn('إيقاف الحصّة','ask(-1)','danger'):
  (turn===0?(micOpen?btn(icon('off')+'كتم صوتي','floor(-1)','primary'):btn(icon('mic')+'فتح الميكروفون','micOpen=true;render()','primary')+btn('رفض','floor(-1)')):btn(icon('hand')+(hands.includes(0)?'خفض يدي':'رفع يدي'),'toggleHand()','primary'))+btn('مغادرة','exitAudio()','danger')
  const other=turn>0&&micOpen?'<div class="tile"><div class="avatar">'+icon('sound')+'</div><b>تلميذ آخر</b><small>يتحدث الآن</small></div>':''
- return header+'<article>'+(recovered?'<p class="notice">'+connectionText()+'</p>':'')+'<aside>'+(teacher?'<b>المشاركون · '+(present.length+1)+'</b><span class="hand">طلبات الكلام · '+hands.length+'</span>':turn===0&&!micOpen?'سمحت لك المعلّمة بالكلام. سيسمعك الجميع إذا فتحت الميكروفون.':'<b>المشاركون</b>')+'</aside><div class="grid">'+host+(teacher?present.map(pupil).join(''):pupil(0)+other)+'</div></article><footer>'+controls+'</footer>'
+ return header+'<article>'+(recovered?'<p class="notice">'+connectionText()+'</p>':'')+'<aside>'+(teacher?'<b>المشاركون · '+(present.length+1)+'</b><span class="hand">طلبات الكلام · '+hands.length+'</span>':turn===0&&!micOpen?'سمحت لك المعلّمة بالكلام. سيسمعك الجميع إذا فتحت الميكروفون.':'<b>المشاركون</b>')+'</aside><div class="grid">'+host+(teacher?present.map(pupil).join(''):pupil(0)+other)+'</div></article>'+(expiresAt?checkPanel():'<footer>'+controls+'</footer>')
 }
 function toggleHand(){hands=hands.includes(0)?hands.filter(i=>i!==0):[...hands,0];render()}
 function leave(i){present=present.filter(x=>x!==i);hands=hands.filter(x=>x!==i);if(turn===i)floor(-1);else render()}
-function exitAudio(stopped=false){
+function exitAudio(stopped=false,idle=false){
+ stopClock()
  clearTimeout(retryTimer)
  muted=true;micOpen=false;turn=-1;hands=[]
  const role=teacher?'teacher':entry.get('role')==='guardian'?'guardian':'pupil'
  const back=new URLSearchParams({broadcast:entry.get('broadcast')||'example'})
  if(teacher&&entry.has('subset'))back.set('subset',entry.get('subset'))
- location.replace('index.html?'+back+'#'+role+'/'+(stopped?'closed':'left'))
+ location.replace('index.html?'+back+'#'+role+'/'+(stopped?'closed':idle?'idle':'left'))
 }
 function ask(i){
  const end=i===-1
@@ -158,14 +203,17 @@ function ask(i){
  dialog.showModal()
 }
 function render(){
- document.querySelector('.sr').textContent=connectionText()
+ document.querySelector('.sr').textContent=expiresAt&&network==='ok'?'هل ما زلتِ معنا؟ أكدي البقاء قبل انتهاء الوقت.':connectionText()
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===Number(!teacher)))
  const root=document.querySelector('main'),old=[...root.querySelectorAll('article')].map(a=>a.scrollTop)
  root.innerHTML=['Web','Android','iPhone'].map(f=>'<figure><figcaption>'+f+' · '+(teacher?'Teacher':'Pupil')+'</figcaption><section data-session="'+session.id+'" dir="rtl" lang="ar">'+lesson()+'</section></figure>').join('')
  root.querySelectorAll('article').forEach((a,i)=>a.scrollTop=old[i]||0)
+ if(expiresAt)tick()
 }
-window.addEventListener('pagehide',()=>clearTimeout(retryTimer))
+window.addEventListener('pagehide',()=>{clearTimeout(retryTimer);stopClock()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
 render()
+if(location.hash==='#check'){mode.value='check';simulate('check')}
 if(location.hash==='#retry'){mode.value='slow';simulate('slow')}
 if(location.hash==='#offline'){mode.value='offline';simulate('offline')}
 </script></html>

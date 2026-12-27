@@ -91,7 +91,7 @@ small{margin:0}
 <strong>052 · Session audio</strong>
 <div class="role"><button onclick="roleView('teacher')">Teacher</button><button onclick="roleView('pupil')">Pupil</button><button onclick="roleView('guardian')">Guardian</button></div>
 <select aria-label="Scenario" onchange="scenario(this.value)"></select>
-<button onclick="roleView(role)">Reset</button><a href="#teacher/closed">Restart</a><a href="room.html#retry">Reconnect</a><a href="#pupil/left">After leaving</a><a href="room.html">Room</a>
+<button onclick="roleView(role)">Reset</button><a href="#teacher/closed">Restart</a><a href="room.html#retry">Reconnect</a><a href="#pupil/left">After leaving</a><a href="room.html#check">Check-in</a><a href="room.html">Room</a>
 </nav>
 <main></main>
 <script src="session.js"></script><script>
@@ -104,9 +104,9 @@ hand:'M6 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-8a1.5 1.5 0 0 1 3 0v8-6a
 function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'}
 const root=document.querySelector('main'), menu=document.querySelector('select')
 const scenarios={
- teacher:{home:'Teacher Home',week:'Timetable',session:'Session register',setup:'Audio settings',expired:'Session ended',changed:'Roster changed',denied:'Mic unavailable',conflict:'Teacher busy',empty:'Empty register',cancelled:'Cancelled session',left:'Left audio',closed:'Audio stopped'},
- pupil:{home:'Pupil Home',week:'Timetable',alert:'Start alert',invite:'Session details',takeover:'Other device',left:'Left audio',closed:'Audio stopped',stale:'Old alert after restart',none:'No audio access'},
- guardian:{home:'Guardian Home',week:'Timetable',child:'Child profile',alert:'Start alert',invite:'Session details',takeover:'Other device',sibling:'Uninvited sibling',left:'Left audio',closed:'Audio stopped'}
+ teacher:{home:'Teacher Home',week:'Timetable',session:'Session register',setup:'Audio settings',expired:'Session ended',changed:'Roster changed',denied:'Mic unavailable',conflict:'Teacher busy',empty:'Empty register',cancelled:'Cancelled session',idle:'Check-in missed',left:'Left audio',closed:'Audio stopped'},
+ pupil:{home:'Pupil Home',week:'Timetable',alert:'Start alert',invite:'Session details',takeover:'Other device',idle:'Check-in missed',left:'Left audio',closed:'Audio stopped',stale:'Old alert after restart',none:'No audio access'},
+ guardian:{home:'Guardian Home',week:'Timetable',child:'Child profile',alert:'Start alert',invite:'Session details',takeover:'Other device',sibling:'Uninvited sibling',idle:'Check-in missed',left:'Left audio',closed:'Audio stopped'}
 }
 const arrival=new URLSearchParams(location.search)
 let left=false,restarting=false
@@ -130,7 +130,7 @@ function roleView(r){
  scenario('home')
 }
 function scenario(s){
- left=s==='left'
+ left=s==='left'||s==='idle'
  restarting=s==='closed'&&role==='teacher'
  source='home';day=2;inactive=['none','closed','cancelled'].includes(s);sibling=s==='sibling';returnPage='home'
  whole=true;selected=new Set();query='';roster=names.map((_,i)=>i)
@@ -174,8 +174,8 @@ function rejoinButton(){
 function audioSummary(){
  const staff=role==='teacher'
  const status=left?live:'<span class="badge finished">انتهى البث</span>'
- const title=left?'غادرتِ البث الصوتي':'توقّف الصوت للجميع'
- const detail=left?(staff?'الميكروفون مغلق. البث مستمرّ للتلاميذ.':'توقّف الاستماع والميكروفون مغلق.'):(staff?'يمكنك تشغيله مجددًا حتى نهاية الحصّة.':'لا حاجة لإعادة الاتصال.')
+ const title=stage==='idle'?'انتهت مهلة تأكيد البقاء':left?'غادرتِ البث الصوتي':'توقّف الصوت للجميع'
+ const detail=stage==='idle'?'انقطع اتصالك فقط. الميكروفون مغلق.':left?(staff?'الميكروفون مغلق. البث مستمرّ للتلاميذ.':'توقّف الاستماع والميكروفون مغلق.'):(staff?'يمكنك تشغيله مجددًا حتى نهاية الحصّة.':'لا حاجة لإعادة الاتصال.')
  const state='<div class="summary" role="status"><span>'+icon('off')+'</span><div><b>'+title+'</b><p>'+detail+'</p></div></div>'
  const context=staff?row('<b>'+session.room+'</b>',status):row(schedule,status)+'<div><h2>'+group+'</h2><p>المعلّمة '+teacherName+' · '+session.room+'</p></div>'
  const controls=left?rejoinButton()+(staff?go('إيقاف الحصّة','confirmStop','danger'):''):staff?primary(icon('mic')+'إعادة تشغيل الصوت','setup'):''
@@ -230,7 +230,7 @@ function room(host){
 function teacherScreen(){
  if(['home','week'].includes(stage))return agenda()
  const base=register()
- if(['left','session','cancelled','closed','expired'].includes(stage))return base
+ if(['idle','left','session','cancelled','closed','expired'].includes(stage))return base
  if(stage==='confirmStop'){
   const actions=footer(go('إلغاء','left'),button('إيقاف الحصّة',"left=false;restarting=true;show('closed')",'danger'))
   return '<div inert style="display:contents">'+base+'</div>'+sheet('إيقاف الحصّة؟','سيتوقّف البث الصوتي للجميع. ستبقى الحصّة في الجدول ولن يتغيّر سجلّ الحضور.',actions)
@@ -244,7 +244,7 @@ function familyScreen(){
  if(['home','week','none','child','sibling'].includes(stage))return agenda()
  if(stage==='alert')return band('الإشعارات',school)+'<article>'+box(row('<b>'+school+'</b>','<bdi>10:00</bdi>')+'<p>بدأ البث الصوتي في حصّة الرياضيات'+(role==='guardian'?' للينا منصور':'')+'.</p>'+primary('عرض الحصّة','invite'))+go('الرئيسية','home')+'</article>'
  if(stage==='stale')return band(group,session.date+schedule)+'<article>'+box('<p>انتهى البث المرتبط بهذا الإشعار.</p>'+primary('عرض الجدول','week'))+'</article>'
- if(['left','closed'].includes(stage))return afterListening()
+ if(['idle','left','closed'].includes(stage))return afterListening()
  const transfer=stage==='takeover'
  const info=row('<b>'+session.room+'</b>',live)+row('المعلّمة','<b>'+teacherName+'</b>')+row('الدخول باسم','<b>لينا منصور</b>')
  const detail=transfer?'<p class="error">لينا متصلة من جهاز آخر. سيؤدي الانتقال إلى قطع الاتصال على ذلك الجهاز.</p>':''

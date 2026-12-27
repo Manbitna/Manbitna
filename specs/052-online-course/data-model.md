@@ -29,6 +29,12 @@ Require a composite school and session reference for new broadcasts. Preserve hi
 
 Each transition compares the expected version under lock. Never hold a database transaction across a network request. On ambiguous provider creation, reconcile by opaque correlation before retrying. Quarantine unconfirmed resources and deny new admission. A stale completion can only trigger cleanup.
 
+## Presence and cleanup state
+
+Keep the current participation’s last deliberate interaction, check time and expiry, plus the broadcast’s nullable empty-since instant. Store no activity feed, raw device telemetry or audio evidence. Preserve the seat deadline across automatic recovery. Discard transient fields after cleanup. Record expiry and closure as distinct attributed system events under FR-016.
+
+Use server time and serialize Stay, expiry, explicit return and admission replacement. A stale cleanup job must match school, broadcast, generation and expected expiry before taking effect. Reject Stay at or after expiry. Invalidate admission before external cleanup. Retry removal and reconcile unknown provider state without holding a database transaction. Empty-room jobs compare the original empty-since instant and verify no current confirmed participants. A host who times out loses only that seat. Never extend the session or cover deadline.
+
 ## Demo start limit
 
 For a demo start, lock the copy's voice policy row before checking previous starts. Resolve authorised idempotent retries and returns to an open lesson first. Count distinct committed simulator creations in the preceding 600 seconds using the server clock. Ignore seeded lessons and events exactly 600 seconds old. At three, reject a new creation before writing a lesson, invitation or delivery intent. Retry becomes possible when the oldest counted creation expires. Keep the check and insert in the same transaction. A rollback costs no slot. No real usage reservation or provider operation runs in demo mode.

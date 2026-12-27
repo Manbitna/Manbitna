@@ -86,9 +86,12 @@ Apply these changes to the existing web pilot before porting its flows to native
 - [ ] T045 [US2] Bind dispatch, alert links, stale destinations and demo limits to each new broadcast in `crates/app/src/voice_alerts.rs` and `crates/app/tests/voice_lessons.rs`. Test changed subsets, one confirmed delivery per recipient and no alerts on recovery (FR-005–009, FR-018).
 - [ ] T046 [US3] Implement in-place recovery in `static/js/realtime-voice.js`, `android/` and `ios/Manbitna/`. Test single-flight retry, offline return, late credentials, takeover, terminal refusal and muted recovery for both roles. Verify one-sheet start and direct join with screen readers across clients in `tests/e2e/` (FR-009–014, FR-017, SC-003–006).
 
+- [ ] T047 [US3] Test and implement scoped Stay, server expiry, provider reconciliation and conditional empty-room closure in `crates/db/src/voice_lessons.rs`, `crates/db/src/voice_lessons/media.rs` and `tests/access/tests/voice_lessons.rs`. Race replay, expired cover, takeover, host timeout and join against cleanup (FR-005, FR-013, FR-014, FR-016, FR-020–022).
+- [ ] T048 [US3] Add persistent connection status, accessible check-in, local reminders and immediate leave to `static/js/realtime-voice.js`, `android/` and `ios/Manbitna/`. Verify simulated and live timer behavior in `tests/e2e/` and the device matrix in `specs/052-online-course/quickstart.md` (FR-017, FR-018, FR-020–022, SC-007).
+
 ## Dependencies and execution
 
-T038 precedes T039. T040 and T041 depend on T039. T044 extends T039. Complete T045 and T046 against T044. Integrate T042 and restart recovery before T043 cross-client checks.
+T038 precedes T039. T040 and T041 depend on T039. T044 extends T039. Complete T045 and T046 against T044. T047 and T048 extend T046. Integrate T042, recovery and check-in before T043 cross-client checks.
 
 - Obtain operator enablement before any metered part of T001 or T002. Offline size and API checks may proceed independently. Consolidate at T004. Any provider-dependent task or live trial requires the documented feasibility pass and an authorised staging environment.
 - T005–T010 provide the shared contract and simulator. US1 establishes room creation. US2 can develop against a live fixture once the shared foundation exists and integrates after US1. US3 can develop against authorised simulated admissions and integrates after US2.
