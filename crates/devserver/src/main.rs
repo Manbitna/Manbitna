@@ -667,6 +667,7 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
         inbox: Some(app::inbox::delivery::Outbound {
             push: Arc::new(DevPush),
             email: Arc::new(app::inbox::delivery::MailTransport(Arc::new(mailer.clone()))),
+            releases: releases(),
         }),
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer)), Quota::default()),
         profile_photos: Some(Arc::new(DirLogoStore(logos.join("profile-photos")))),
@@ -882,9 +883,16 @@ async fn live_ws(
         }))
 }
 
+/// 055 FR-013: what is released on this machine, from `RELEASE_OVERRIDES`; unknown when unset.
+fn releases() -> &'static app::release::Releases {
+    static RELEASES: std::sync::OnceLock<&'static app::release::Releases> = std::sync::OnceLock::new();
+    RELEASES.get_or_init(|| std::env::var("RELEASE_OVERRIDES").map_or(&app::release::NONE, |text| app::release::Releases::overrides(&text)))
+}
+
 async fn serve(root: &Path) -> Result<(), String> {
     let config = Config {
         design_reference: true,
+        releases: releases(),
         ..Config::default()
     };
     let port = std::env::var("MANBITNA_PORT").unwrap_or_else(|_| DEFAULT_PORT.to_string());

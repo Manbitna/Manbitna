@@ -3,8 +3,9 @@
 output "deploy" {
   description = "Non-secret values for the rendered wrangler.jsonc."
   value = merge(module.cloudflare.deploy, {
-    environment = local.environment
-    app_origin  = "https://${module.cloudflare.worker_hostname}"
+    environment     = local.environment
+    app_origin      = "https://${module.cloudflare.worker_hostname}"
+    flagship_app_id = module.flagship.app_id
   })
 }
 

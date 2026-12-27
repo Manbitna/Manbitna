@@ -26,7 +26,7 @@
   <ul class="ops-access-members" data-testid="access-members">
     {%- for m in members %}
     <li>
-      <span class="ops-access-name"><bdi>{{ m.name }}</bdi><span class="t-small">{{ m.role }}{% if !m.note.is_empty() %} · {{ m.note }}{% endif %}</span></span>
+      <span class="ops-access-name"><bdi>{{ m.name }}</bdi><span class="t-small">{{ m.role }}{% if !m.note.is_empty() %} · {{ m.note }}{% endif %}</span><code class="t-small" dir="ltr">{{ m.membership_id }}</code></span>
       <form method="post" action="/ops/access/{{ access_id }}/enter">
         <input type="hidden" name="membership" value="{{ m.membership_id }}">
         <button type="submit" class="btn" data-variant="secondary" data-size="small"><span class="btn-label">{{ tr.t("ops-access-enter-go") }}</span></button>

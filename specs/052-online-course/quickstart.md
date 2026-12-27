@@ -54,7 +54,7 @@ Extend the demo mailbox wiring test with a provider spy that fails on any call. 
 
 ## Controlled provider rehearsal
 
-Require owner-enabled staging, synthetic identities and approved adult testers. Capture timings and counters only. No pupil data. Verify provider presence checks, duplicate-peer reconciliation and retries after a transient closure failure.
+Require staging with the school released (055, `infra/README.md` "Release flags"), synthetic identities and approved adult testers. Capture timings and counters only. No pupil data. Verify provider presence checks, duplicate-peer reconciliation and retries after a transient closure failure.
 
 Race normal joins from a pupil account and an eligible guardian. Verify exactly one credential is issued. Confirm takeover cannot issue a credential while the old admission is being removed. Use a synthetic second-peer event and verify the current generation is invalidated and revoked, stale events are ignored, and valid rejoin starts muted. Verify a reconnect uses current authority and requires a fresh admission. Confirm the room stops at deadline during control-plane failure. Any failure blocks real use.
 
