@@ -1,6 +1,6 @@
 # Implementation Plan: Invite from anywhere
 
-**Branch**: `055-invite-anywhere` | **Date**: 2026-12-27 | **Spec**: [spec.md](spec.md)
+**Branch**: `057-invite-anywhere` | **Date**: 2026-12-27 | **Spec**: [spec.md](spec.md)
 
 ## Summary
 
@@ -47,7 +47,7 @@ permission, a `back` path of another school.
 ## Project Structure
 
 ```text
-specs/055-invite-anywhere/   plan.md research.md data-model.md quickstart.md contracts/invite.md
+specs/057-invite-anywhere/   plan.md research.md data-model.md quickstart.md contracts/invite.md
 
 crates/db/src/invitations.rs       account_states, create_many
 crates/app/src/people.rs           invite-or-resend, permission check, bulk

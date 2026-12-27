@@ -406,7 +406,7 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             }
             cells.push(if view.chip_label.is_empty() { Cell::plain("–") } else { Cell::chip(view.chip_kind, view.chip_label.clone()) });
             cells.push(Cell::plain(view.title.clone()));
-            // 055: whether they can sign in, and the invitation when they cannot.
+            // 057: whether they can sign in, and the invitation when they cannot.
             let known = accounts.get(&row.person_id).filter(|_| view.state != "ended");
             let invite = crate::web::invite::offer(actor, tr, known, row.person_id, invite_as, &base);
             if !accounts.is_empty() {

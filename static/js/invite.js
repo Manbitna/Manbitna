@@ -1,4 +1,4 @@
-/* Invite from anywhere (055). The invite link swaps the form into #invite-slot and this shows it as a
+/* Invite from anywhere (057). The invite link swaps the form into #invite-slot and this shows it as a
    modal; after a send, resend or cancel (the `invite-done` event of the response) the form closes and
    the page's content is read again, so chips and buttons are current. No words of its own. */
 (() => {

@@ -78,7 +78,7 @@ pub struct GuardianRow {
     pub person_id: Uuid,
     /// 054: `(href, label)` of «مراسلة».
     pub write: Option<(String, String)>,
-    /// 055: the guardian's account state and its invitation.
+    /// 057: the guardian's account state and its invitation.
     pub invite: crate::web::invite::Offer,
     pub priority: String,
     pub priority_label: String,
@@ -670,7 +670,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     for row in &mut guardians.rows {
         row.write = writer.link(row.person_id, db::conversations::direct::Audience::Guardian);
     }
-    // 055: each guardian and, under the header, the pupil.
+    // 057: each guardian and, under the header, the pupil.
     let pupil = loaded.record.person_id;
     let people: Vec<Uuid> = guardians.rows.iter().map(|row| row.person_id).chain([pupil]).collect();
     let accounts = crate::web::invite::accounts(&req, &people).await.map_err(|e| auth.internal(e))?;

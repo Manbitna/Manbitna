@@ -1,4 +1,4 @@
-//! Invite from anywhere (feature 055): the one form, the one-tap post and the state shown beside a
+//! Invite from anywhere (feature 057): the one form, the one-tap post and the state shown beside a
 //! person. Every list and page that offers an invitation takes its chip and buttons from here; the
 //! rules themselves are [`crate::people::invite_or_resend`].
 
@@ -50,7 +50,7 @@ fn base(actor: &Actor) -> String {
 // ---------------------------------------------------------------------------------------------
 // State, for any page that shows people
 
-/// What an inviter sees of a person's account (055 data-model `AccountState.state`).
+/// What an inviter sees of a person's account (057 data-model `AccountState.state`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Account {
     Has,

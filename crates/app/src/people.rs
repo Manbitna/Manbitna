@@ -366,7 +366,7 @@ pub async fn invite(
     Ok(Sent { record, message })
 }
 
-/// Refuses a permission the access policy would never honour for the role (055 FR-016).
+/// Refuses a permission the access policy would never honour for the role (057 FR-016).
 fn check_grants(input: &InviteInput) -> Result<(), InviteError> {
     if input.grants.iter().all(|p| p.applies_to(input.role)) { Ok(()) } else { Err(InviteError::PermissionNotApplicable) }
 }
@@ -379,7 +379,7 @@ pub enum Invited {
     Already(Box<InvitationRecord>),
 }
 
-/// The one way to invite a person who may have been invited before (055 data-model
+/// The one way to invite a person who may have been invited before (057 data-model
 /// `Invite.on_sent`, `Invite.on_expired`). A pending invitation is left alone. An expired one is
 /// sent again, or replaced when the caller asks for grants or dates the old membership lacks.
 pub async fn invite_or_resend(

@@ -258,7 +258,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown, state: &ListState)
         .await
         .map_err(|e| auth.internal(e))?;
 
-    // 055 FR-016: once a holder is chosen, only what means something for their role is offered.
+    // 057 FR-016: once a holder is chosen, only what means something for their role is offered.
     let holder_role = people.iter().flat_map(|p| &p.memberships).find(|m| m.membership_id.to_string() == shown.form.membership_id).map(|m| m.role);
     let mut holders = vec![Choice::new("", tr.t("action-choose"))];
     for p in &people {

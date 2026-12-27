@@ -1,4 +1,4 @@
-# 055 · Invite from anywhere: mockup notes
+# 057 · Invite from anywhere: mockup notes
 
 Status: **approved, founder, round 6 (2026-12-27)**.
 
