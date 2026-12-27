@@ -1625,6 +1625,7 @@ margin: 0;
 .dv-fok .dv-apply { flex: 1; }
 .dv[data-js] .dv-fok > a > span { position: static; inline-size: auto; block-size: auto; clip-path: none; }
 }
+@container dv (min-width: 600px) { .dv .dv-no-wide { display: none; } }
 @container dv (max-width: 599px) {
 .dv table, .dv tbody, .dv .dv-day, .dv .dv-day th { display: block; }
 .dv colgroup { display: none; }
@@ -1634,6 +1635,7 @@ margin: 0;
 .dv tbody tr.dv-r > td { display: none; block-size: auto; padding: 0; border: 0; background: none; }
 .dv tbody tr.dv-r > td.dv-title { display: grid; flex: 1; min-inline-size: 0; }
 .dv tbody tr.dv-r > :is(td.dv-trail, td.dv-end) { display: block; flex: none; }
+.dv tbody tr.dv-r > td.dv-no-phone { display: none; }
 .dv-title > :is(a, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
 .dv-second { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--mb-fg2); font-size: 14px; }
 .dv tbody tr.dv-r:hover > td { background: none; }

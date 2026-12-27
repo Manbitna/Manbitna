@@ -399,6 +399,8 @@ pub struct DvColumn {
     pub optional: bool,
     /// Stays at the end of the phone row (a status chip or an amount).
     pub trail: bool,
+    /// Set when a person chose [`Self::trail`] for one layout only: the class that hides it on the other.
+    pub only: &'static str,
     /// Percent of the width: a step data-view.css knows (the CSP refuses `style`); 0 leaves it to the table.
     pub width: u8,
 }

@@ -142,13 +142,13 @@
     <caption class="visually-hidden">{{ label }}</caption>
     <colgroup>
       {% if !v.print.is_empty() %}<col class="dv-cck">{% endif %}
-      {% for c in columns.iter() %}<col{% if c.optional %} class="c-opt"{% endif %}{% if c.width > 0 %} data-w="{{ c.width }}"{% endif %}>{% endfor %}
+      {% for c in columns.iter() %}<col class="{% if c.optional %}c-opt {% endif %}{{ c.only }}"{% if c.width > 0 %} data-w="{{ c.width }}"{% endif %}>{% endfor %}
       {% if v.has_actions(rows) %}<col class="dv-cact">{% endif %}
     </colgroup>
     <thead role="rowgroup">
       <tr role="row">
         {% if !v.print.is_empty() %}<th role="columnheader" class="dv-ckc"><label class="dv-ck">{% if first %}<input type="checkbox" data-page aria-label="{{ v.tr.t("dv-select-loaded") }}">{% else %}<span class="visually-hidden">{{ v.tr.t("dv-select") }}</span>{% endif %}</label></th>{% endif %}
-        {% for c in columns.iter() %}<th role="columnheader" scope="col" class="{% if c.column.numeric %}is-num {% endif %}{% if c.optional %}c-opt{% endif %}"{% if !c.column.sort.is_empty() %} aria-sort="{{ c.column.sort }}"{% endif %}>
+        {% for c in columns.iter() %}<th role="columnheader" scope="col" class="{% if c.column.numeric %}is-num {% endif %}{% if c.optional %}c-opt {% endif %}{{ c.only }}"{% if !c.column.sort.is_empty() %} aria-sort="{{ c.column.sort }}"{% endif %}>
           {% if !c.column.href.is_empty() %}<a class="dv-sort" href="{{ c.column.href }}"><span>{{ c.column.label }}</span><span class="visually-hidden">{% if c.column.sort == "ascending" %}{{ v.tr.t("dv-sort-desc") }}{% else if c.column.sort == "descending" %}{{ v.tr.t("dv-sort-off") }}{% else %}{{ v.tr.t("dv-sort-asc") }}{% endif %}</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if c.column.sort == "ascending" %}arrow-up{% else if c.column.sort == "descending" %}arrow-down{% else %}arrow-up-down{% endif %}"/></svg></a>{% else %}{{ c.column.label }}{% endif %}
         </th>{% endfor %}
         {% if v.has_actions(rows) %}<th role="columnheader"><span class="visually-hidden">{{ v.tr.t("dv-actions") }}</span></th>{% endif %}
@@ -165,7 +165,7 @@
         {% if loop.first %}
         <td role="cell" class="dv-title" title="{{ cell.text }}">{% if r.href.is_empty() %}<span class="dv-id">{{ cell.text }}</span>{% else %}<a class="dv-id" href="{{ r.href }}">{{ cell.text }}</a>{% endif %}{% if !r.second.is_empty() %}<span class="dv-second">{{ r.second }}</span>{% endif %}</td>
         {% else %}
-        <td role="cell" class="{% if col.column.numeric %}is-num {% endif %}{% if col.optional %}c-opt {% endif %}{% if col.trail %}dv-trail{% endif %}" title="{{ cell.text }}">
+        <td role="cell" class="{% if col.column.numeric %}is-num {% endif %}{% if col.optional %}c-opt {% endif %}{% if col.trail %}dv-trail {{ col.only }}{% endif %}" title="{{ cell.text }}">
           {%- if !cell.chip_kind.is_empty() %}{{ content::status(cell.chip_kind, cell.chip_label) }}
           {%- else if !cell.href.is_empty() %}<a class="dv-cell" href="{{ cell.href }}">{{ cell.text }}</a>
           {%- else if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>

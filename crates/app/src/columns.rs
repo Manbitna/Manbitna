@@ -128,7 +128,11 @@ impl DataView {
                 row.second = details.iter().map(|at| text_of(row, *at)).filter(|t| !matches!(t.as_str(), "" | "–")).collect::<Vec<_>>().join(" · ");
             }
         }
-        let keep: Vec<bool> = self.fields.iter().map(|f| f.wide).collect();
+        // A phone row draws one cell of its own, the trailing one, so the narrow choice keeps it too.
+        let keep: Vec<bool> = self.fields.iter().zip(&self.columns).map(|(f, c)| f.wide || (c.trail && f.compact)).collect();
+        for (c, f) in self.columns.iter_mut().zip(&self.fields).filter(|(c, f)| c.trail && f.wide != f.compact) {
+            c.only = if f.wide { "dv-no-phone" } else { "dv-no-wide" };
+        }
         for row in &mut self.rows {
             let mut at = 0;
             row.cells.retain(|_| {
@@ -165,7 +169,7 @@ pub fn saved_value(form: &Form) -> Option<String> {
 
 /// The lists with a picker.
 pub fn routes() -> Router<Config> {
-    ["students", "office/staff", "admin/employees", "people"]
+    ["students", "office/staff", "admin/employees", "admin/people"]
         .iter()
         .fold(Router::new(), |router, list| router.route(&format!("/s/{{slug}}/{{role}}/{list}/columns"), post(save)))
 }
