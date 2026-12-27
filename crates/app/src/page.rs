@@ -302,9 +302,8 @@ impl Shell {
         } else {
             String::new()
         };
-        // 033 FR-015: without the school's opt-in the chat segment is absent. Whoever turns it on does so
-        // on that page, so they keep it.
-        let chat = actor.group_chat || (actor.role.is_office() && actor.has_permission(domain::Permission::ManageRoles));
+        // 054 FR-012: direct messages ignore the school's chat switches, so the page is always there.
+        let chat = true;
         let scan = crate::web::office::scan::entrance_capable(actor);
         let facts = places::Facts { chat, suggestions: actor.suggestion_box };
         let bar = places::bar(&member(actor), &actor.school.slug, facts, scan, "");

@@ -38,6 +38,8 @@ internal fun StaffDirectoryList(
     val end = stringResource(R.string.staff_end_title)
     val leaving = stringResource(R.string.staff_leaving_chip)
     val ended = stringResource(R.string.staff_ended_chip)
+    val write = com.manbitna.app.conversations.rememberWrite(data.page.items.map { it.id }, "staff")
+    val writeLabel = stringResource(R.string.conversations_write)
     val rows = data.page.items.map { member: StaffSummary ->
         val detail = if (teachers) member.currentGroups.joinToString("، ") { it.label } else member.title.orEmpty()
         MbDataRow(
@@ -50,6 +52,7 @@ internal fun StaffDirectoryList(
                 else -> null
             },
             menu = listOfNotNull(
+                write[member.id]?.let { MbDataAction(writeLabel, R.drawable.ic_message_circle, onClick = it) },
                 if (teachers && onOpenWeek != null) MbDataAction(timetable, R.drawable.ic_calendar) { onOpenWeek(member.id) } else null,
                 if (vm.canCreate && view != "ended") MbDataAction(end, R.drawable.ic_log_out, danger = true) { onOpenStaff(member.id) } else null,
                 member.insured?.let { insured ->

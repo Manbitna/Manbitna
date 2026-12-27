@@ -117,17 +117,29 @@ struct RoomAudiencePicker: View {
                         MbHairline(inset: Tokens.Space.s3)
                         let on = row.id == "all_staff" ? audience.allStaff : audience.teachersOnly
                         checkRow(label: row.label, selected: on) {
-                            if row.id == "all_staff" { audience.allStaff.toggle() } else { audience.teachersOnly.toggle() }
+                            if row.id == "all_staff" {
+                                audience.allStaff.toggle()
+                                if audience.allStaff { audience.teachersOnly = false; audience.committee = [] }
+                            } else if !audience.allStaff {
+                                audience.teachersOnly.toggle()
+                            }
                         }
                     }
                 }
             }
+            // Under «all staff», its parent: chosen with it, and not separately (054 FR-024).
+            if !staff.isEmpty {
+                listSection(
+                    key: "staff", title: l10n.t("conversations-seg-committee"), items: staff,
+                    set: Binding(
+                        get: { audience.allStaff ? Set((options.staff).map { $0.membershipId }) : audience.committee },
+                        set: { if !audience.allStaff { audience.committee = $0 } }
+                    ), selectAll: false
+                )
+            }
             if !groups.isEmpty {
                 classSection(key: "guardians", title: l10n.t("conversations-audience-guardians"), set: $audience.groupGuardians)
                 classSection(key: "teachers", title: l10n.t("conversations-audience-teachers"), set: $audience.groupTeachers)
-            }
-            if !staff.isEmpty {
-                listSection(key: "staff", title: l10n.t("conversations-seg-committee"), items: staff, set: $audience.committee, selectAll: false)
             }
             if searching && schoolRows.isEmpty && groups.isEmpty && staff.isEmpty {
                 MbEmptyState(text: l10n.t("conversations-search-empty"), icon: "search")

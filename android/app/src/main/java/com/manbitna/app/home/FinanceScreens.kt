@@ -227,7 +227,13 @@ internal fun TuitionPayerScreen(
         api.printList("/tuition/payers/$payerId/print", printing.printBody())
     }
     Loaded(payerId to version, { api.payer(payerId) }) { account, _ ->
-        AccountView(account, currency, onRecord, onCharge, onReverse, modifier, { printing = it; printer.print() }, printer.failure)
+        val write = com.manbitna.app.conversations.rememberWrite(listOf(payerId), "guardian")
+        Column(modifier) {
+            write[payerId]?.let {
+                com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth().padding(horizontal = LocalMbSpacing.current.s4, vertical = LocalMbSpacing.current.s2))
+            }
+            AccountView(account, currency, onRecord, onCharge, onReverse, Modifier.weight(1f), { printing = it; printer.print() }, printer.failure)
+        }
     }
 }
 

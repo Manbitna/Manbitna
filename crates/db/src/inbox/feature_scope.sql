@@ -3,7 +3,13 @@
            school.school_day, school.name_ar, school.name_latin, school.default_language,
            school.enabled_languages, school.digit_system,
            coalesce(i.category, CASE i.feature_kind
-               WHEN 'conversation' THEN 'conversations'
+               -- 054: a direct message follows the private-message switches.
+               WHEN 'conversation' THEN CASE WHEN EXISTS (
+                       SELECT FROM inbox_feature_sources f
+                       JOIN conversation_posts post ON post.school_id = f.school_id AND post.id = f.source_id
+                       JOIN conversations c ON c.school_id = post.school_id AND c.id = post.conversation_id
+                       WHERE f.school_id = i.school_id AND f.intent_id = i.id AND c.kind = 'direct'
+                   ) THEN 'private_messages' ELSE 'conversations' END
                WHEN 'message' THEN 'private_messages'
                WHEN 'assignment' THEN 'private_messages'
                WHEN 'progress' THEN 'student_progress'

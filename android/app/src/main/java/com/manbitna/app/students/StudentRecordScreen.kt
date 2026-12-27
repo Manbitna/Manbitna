@@ -425,6 +425,7 @@ private fun GuardiansTab(
         val colors = LocalMbColors.current
         val type = LocalMbType.current
         var menuFor by remember { mutableStateOf<Int?>(null) }
+        val write = com.manbitna.app.conversations.rememberWrite(detail.guardians.map { it.guardianId }, "guardian")
         val moreLabel = stringResource(R.string.nav_more)
         // One card per guardian: who they are and «⋮», then calling and asking them to come (048 FR-016).
         detail.guardians.forEachIndexed { idx, g ->
@@ -456,6 +457,9 @@ private fun GuardiansTab(
                     if (detail.permissions.canEdit) {
                         MbIconButton(icon = R.drawable.ic_ellipsis_vertical, contentDescription = moreLabel, onClick = { menuFor = idx })
                     }
+                }
+                write[g.guardianId]?.let {
+                    com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s3))
                 }
                 if (canDial || onRequestPresence != null) {
                     Row(

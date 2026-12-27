@@ -78,11 +78,11 @@ pub fn routes() -> Router<Config> {
         )
 }
 
-fn base(a: &Actor) -> String {
+pub(crate) fn base(a: &Actor) -> String {
     school_path(&a.school.slug, format_args!("/{}/inbox", a.role.as_str()))
 }
 
-fn composer(a: &Actor) -> bool {
+pub(crate) fn composer(a: &Actor) -> bool {
     a.role == Role::Teacher || a.role.is_office()
 }
 
@@ -400,7 +400,7 @@ async fn compose_unsaved(
     } else {
         Selection::AllGuardians
     };
-    let draft = Draft { id: Uuid::nil(), revision: 0, content: Content { title: None, body: String::new(), selection, flags: Flags::default() } };
+    let draft = Draft { id: Uuid::nil(), revision: 0, content: Content { title: None, body: String::new(), selection, flags: Flags { discussion_enabled: q.contains_key("discussion"), ..Flags::default() } } };
     let mut page = compose_page(&req, &auth, &cfg, draft, None, None).await?;
     page.action = format!("{}/compose", base(&req.actor));
     // No recovery key, so no autosave: it starts on the draft page the first save opens.
@@ -481,6 +481,16 @@ struct ComposePage {
     error: Option<String>,
     recovery_key: String,
     discussions_allowed: bool,
+    /// 054 FR-025: announcement or official discussion, chosen first.
+    kinds: Vec<Kind>,
+    kind: &'static str,
+    settings_href: String,
+}
+
+struct Kind {
+    value: &'static str,
+    label: String,
+    disabled: bool,
 }
 
 fn choices<'a>(
@@ -580,7 +590,18 @@ async fn compose_page(
     let draft_body = draft.content.body.clone();
     let draft_title = draft.content.title.clone();
     let path = format!("{}/drafts", base(&req.actor));
+    let discussions_allowed = db::conversations::settings::get(req)
+        .await
+        .is_ok_and(|s| s.notice_discussions_enabled);
+    let kinds = vec![
+        Kind { value: "", label: tr.t("conversations-new-notice"), disabled: false },
+        Kind { value: "on", label: tr.t("conversations-kind-discussion"), disabled: !discussions_allowed },
+    ];
+    let kind = if draft.content.flags.discussion_enabled && discussions_allowed { "on" } else { "" };
     Ok(ComposePage {
+        kinds,
+        kind,
+        settings_href: school_path(&req.actor.school.slug, format_args!("/{}/conversations", req.actor.role.as_str())),
         layout,
         tr,
         shell,
@@ -643,9 +664,7 @@ async fn compose_page(
         }),
         error,
         recovery_key: auth.token.inbox_draft_key(req.actor.membership_id),
-        discussions_allowed: db::conversations::settings::get(req)
-            .await
-            .is_ok_and(|s| s.notice_discussions_enabled),
+        discussions_allowed,
     })
 }
 
@@ -745,7 +764,7 @@ fn form_content(form: &Form, auth: &Auth) -> Result<Content, Problem> {
             important: form.get("important").is_some(),
             request_acknowledgement: form.get("request_acknowledgement").is_some(),
             pin_until,
-            discussion_enabled: form.get("discussion_enabled").is_some(),
+            discussion_enabled: form.get("discussion_enabled") == Some("on"),
         },
     })
 }

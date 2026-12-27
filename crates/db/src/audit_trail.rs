@@ -79,6 +79,7 @@ pub const KNOWN_ACTIONS: &[&str] = &[
     "conversation.room_created",
     "conversation.moderated",
     "conversation.corrected",
+    "conversation.reviewed",
     "calendar_exception.drafted",
     "calendar_exception.updated",
     "calendar_exception.discarded",

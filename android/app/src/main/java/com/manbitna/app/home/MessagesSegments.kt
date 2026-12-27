@@ -54,25 +54,24 @@ import kotlinx.coroutines.CancellationException
 internal data class MessagesSummary(
     val inboxUnread: Int? = null,
     val roomUnread: Int = 0,
-    /** Whether the school enabled group chat; null while unknown, so the segment is not hidden by a slow answer. */
-    val chatEnabled: Boolean? = null,
 ) {
     val total: Int? get() = inboxUnread?.plus(roomUnread)
 }
 
-/** Unread posts of the rooms the person may read; a muted room adds nothing (031 FR-005). */
-internal fun roomUnread(rooms: List<ConversationSummary>): Int = rooms.filterNot { it.muted }.sumOf { it.unreadCount }
+/** Unread conversations; a muted one adds nothing (054 FR-020). */
+internal fun roomUnread(rooms: List<ConversationSummary>): Int = rooms.count { !it.muted && it.unreadCount > 0 }
 
-/** The segments the person may use, in order; one segment means no row (FR-015). */
 /** Whether the suggestion box is offered to this person: the school opted in, or the person is the director (030). */
 internal fun suggestionsOffered(access: SchoolAccess): Boolean =
     access.allows(SchoolPage.Suggestions) && (access.suggestionBox || access.role == "director")
 
-/** Include the notice inbox alongside conversations and the suggestion box when available. */
+/**
+ * The segments the person may use, in order; one segment means no row (FR-015). Conversations stay when
+ * group chat is off, as private conversations live there (054 FR-012).
+ */
 internal fun messageSegments(access: SchoolAccess, summary: MessagesSummary = MessagesSummary()): List<SchoolPage> =
-    listOf(SchoolPage.Inbox, SchoolPage.Conversations, SchoolPage.Suggestions).filter {
+    listOf(SchoolPage.Conversations, SchoolPage.Inbox, SchoolPage.Suggestions).filter {
         access.allows(it) && when (it) {
-            SchoolPage.Conversations -> summary.chatEnabled != false
             SchoolPage.Suggestions -> suggestionsOffered(access)
             else -> true
         }
@@ -128,7 +127,7 @@ internal fun rememberMessagesSummary(
                 null
             }
         } else null
-        state.value = MessagesSummary(inbox, rooms?.let { roomUnread(it.items) } ?: 0, rooms?.settings?.groupChatEnabled)
+        state.value = MessagesSummary(inbox, rooms?.let { roomUnread(it.items) } ?: 0)
     }
     return state
 }
@@ -251,4 +250,11 @@ private fun RoundAction(@DrawableRes icon: Int, label: String, fill: Color, tint
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
     }
+}
+
+/** 054: where an older private thread of the list opens. Staff read it in the inbox page, families on its own page. */
+internal fun threadRoute(role: String, id: String, handover: Boolean): SchoolRoute = when {
+    role == "guardian" || role == "student" -> SchoolRoute(SchoolPage.FamilyThread, id)
+    handover -> SchoolRoute(SchoolPage.Inbox, relatedId = "handover")
+    else -> SchoolRoute(SchoolPage.Inbox, id = id, relatedId = "thread")
 }

@@ -131,7 +131,9 @@ fun CallSheet(
             (opts.attempts + listOfNotNull(vm.lastAttempt)).firstOrNull { it.id == id }
                 ?.takeIf { it.studentId == studentId && it.attendanceMarkId == attendanceMarkId && it.outcome == null }
         }
+        val write = com.manbitna.app.conversations.rememberWrite(opts.guardians.map { it.guardianId }, "guardian")
         opts.guardians.forEach { g ->
+            write[g.guardianId]?.let { com.manbitna.app.conversations.WriteButton(it) }
             val contact = student.guardians.firstOrNull { it.guardianId == g.guardianId }?.contact
             val number = contact?.phoneDisplay ?: contact?.phoneE164
             val relationship = Relationship.fromWire(g.relationship)

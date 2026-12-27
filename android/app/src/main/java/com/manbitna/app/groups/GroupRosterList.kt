@@ -41,6 +41,8 @@ internal fun GroupRosterScreen(
     val res = LocalContext.current.resources
     val transfer = stringResource(R.string.groups_transfer)
     val end = stringResource(R.string.groups_membership_end)
+    val write = com.manbitna.app.conversations.rememberWrite(list.page.items.mapNotNull { it.guardianId }, "guardian")
+    val writeLabel = stringResource(R.string.conversations_write_guardian)
     val rows = list.page.items.map { entry ->
         // Current rows are one per pupil; a pupil may have left twice, so the others go by membership.
         val current = (list.state.view ?: "current") == "current"
@@ -51,14 +53,15 @@ internal fun GroupRosterScreen(
             chip = entry.status?.let {
                 MbDataChip(if (it == StudentStatus.Enrolled) MbStatusKind.Present else MbStatusKind.Neutral, res.getString(StudentLabels.status(it)))
             },
-            menu = if (entry.enrolmentId == null || (entry.endsOn != null && !current)) {
-                emptyList()
-            } else {
-                listOf(
-                    MbDataAction(transfer, R.drawable.ic_arrow_right) { onTransfer(entry) },
-                    MbDataAction(end, R.drawable.ic_circle_minus, danger = true) { onEnd(entry) },
-                )
-            },
+            menu = listOfNotNull(write[entry.guardianId]?.let { MbDataAction(writeLabel, R.drawable.ic_message_circle, onClick = it) }) +
+                if (entry.enrolmentId == null || (entry.endsOn != null && !current)) {
+                    emptyList()
+                } else {
+                    listOf(
+                        MbDataAction(transfer, R.drawable.ic_arrow_right) { onTransfer(entry) },
+                        MbDataAction(end, R.drawable.ic_circle_minus, danger = true) { onEnd(entry) },
+                    )
+                },
         )
     }
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {

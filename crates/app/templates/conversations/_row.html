@@ -1,0 +1,13 @@
+        <a class="conv-entry {% if item.selected %}selected{% endif %}" href="{{ item.href }}" data-testid="conv-row-{{ item.id }}">
+          <span class="conv-tile {{ item.tile_class }}"><svg aria-hidden="true"><use href="#i-{{ item.icon }}"/></svg></span>
+          <span class="conv-entry-body">
+            <span class="conv-entry-top">
+              <span class="conv-entry-name" dir="auto">{{ item.name }}</span>
+              <time class="conv-entry-time" title="{{ item.updated_full }}"><bdi>{{ item.updated }}</bdi></time>
+            </span>
+            <span class="conv-entry-bottom">
+              <span class="conv-entry-excerpt" dir="auto">{{ item.kind_label }}{% if !item.excerpt.is_empty() %} · {{ item.excerpt }}{% endif %}</span>
+              {% if item.unread_count > 0 %}<span class="conv-unread" aria-label="{{ tr.t("conversations-unread") }}"><bdi>{{ item.unread_count }}</bdi></span>{% endif %}
+            </span>
+          </span>
+        </a>

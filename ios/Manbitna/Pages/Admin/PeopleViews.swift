@@ -1,10 +1,13 @@
 import SwiftUI
+import Conversations031
 
 // People and role management (feature 017 T061; parity P16; 001 US3, US5; 013 one people directory). Port of
 // Android `admin/people/PeopleScreen.kt` and the membership part of `admin/memberships/`.
 
 /// P16 PeopleAdmin: the people of the school with their roles, invitations and the actions on them.
 struct PeopleAdminView: View {
+    @State private var writable: [String: (person: String, audience: ConvRecipient.AsPayload)] = [:]
+    @Environment(\.writer) private var writer
     let kit: AdminKit
     @State private var model: PeopleModel
     @State private var creating = false
@@ -41,6 +44,14 @@ struct PeopleAdminView: View {
                 title: l10n.t("people-title"),
                 document: { [service = kit.service] state throws(APIError) in try await service.printPeople(state) }
             )
+            .task(id: model.data.page.items.map(\.id)) {
+                let ids = model.data.page.items.map(\.id)
+                var found: [String: (person: String, audience: ConvRecipient.AsPayload)] = [:]
+                for audience in [ConvRecipient.AsPayload.guardian, .staff] {
+                    for (id, person) in await writer?.people(ids, audience) ?? [:] { found[id] = (person, audience) }
+                }
+                writable = found
+            }
         }
         .background(theme.colors.bg)
         .mbBottomSheet(isPresented: $creating, title: l10n.t("person-form-title")) {
@@ -157,6 +168,9 @@ struct PeopleAdminView: View {
         if let insured = person.insured {
             roles.insert(l10n.insurance(insured), at: 0)
             menu.append(l10n.insuranceAction(insured) { mark(InsuranceMarker.one(person.id, filters: model.data.state.filters), $0) })
+        }
+        if let found = writable[person.id] {
+            menu.append(MbDataAction(label: l10n.t("conversations-write"), icon: "message-circle") { writer?.write(found.person, found.audience) })
         }
         return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip, menu: menu)
     }

@@ -58,6 +58,7 @@ const FEATURE: &str = "SELECT i.feature_kind, d.role, d.month_names, d.calendar_
     NOT EXISTS (SELECT FROM inbox_messages earlier WHERE earlier.school_id = d.school_id AND earlier.thread_id = t.id
         AND (earlier.sent_at, earlier.id) < (msg.sent_at, msg.id)) AS opens_thread,
     c.name AS conversation_name,
+    c.kind AS conversation_kind,
     sg.title AS suggestion_title, sg.state AS suggestion_state,
     (SELECT count(*) FROM inbox_feature_sources f WHERE f.school_id = i.school_id AND f.intent_id = i.id) AS sources,
     a.role::text AS actor_role, coalesce(p.name_ar, p.name_latin) AS actor_name,
@@ -367,6 +368,10 @@ fn feature_facts(row: &Row) -> Option<(Kind, Facts)> {
     };
     let base = Facts::default();
     Some(match row.get::<_, &str>("feature_kind") {
+        // 054 FR-013: a direct message says only that there is a reply.
+        "conversation" if row.get::<_, Option<&str>>("conversation_kind") == Some("direct") => {
+            (Kind::ThreadReply, Facts { teacher, sender, ..base })
+        }
         "conversation" => {
             let name: Option<String> = row.get("conversation_name");
             (Kind::Conversation, Facts { name: Some(name?), teacher, sender, ..base })

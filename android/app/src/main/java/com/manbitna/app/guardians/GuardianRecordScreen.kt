@@ -77,6 +77,7 @@ fun GuardianRecordScreen(
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         val current = detail
+        val write = com.manbitna.app.conversations.rememberWrite(listOf(guardianId), "guardian")
         MbTopBar(
             title = current?.displayName ?: stringResource(R.string.guardians_directory_title),
             onBack = onBack,
@@ -108,6 +109,7 @@ fun GuardianRecordScreen(
                     }
                 }
                 MbDetails(rows = rows, modifier = Modifier.padding(horizontal = space.s4))
+                write[guardianId]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth().padding(horizontal = space.s4)) }
 
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),

@@ -1,5 +1,7 @@
 # Feature Specification: School conversations
 
+> **Amended by [054](../054-direct-messages/spec.md)** (FR-004, FR-012, FR-013): a third conversation kind, direct, between two members; it does not depend on the group chat or discussion switches.
+
 **Status** Clarified & ready for planning · 2026-12-16 · 031-school-conversations
 **Input** Group chat for school segments, a possible inter-school extension and public or private responses to director and staff notices.
 

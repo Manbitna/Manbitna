@@ -299,6 +299,7 @@ struct GroupDetailView: View {
                         openKey: "groups-assignment-open", rangeKey: "groups-assignment-range", format
                     )
                 )
+                WriteButton(id: assignment.staffId, audience: .staff)
             }
         }
         .padding(.horizontal, -Tokens.Space.s4)
@@ -328,6 +329,8 @@ private struct GroupRosterList: View {
     @State private var reason = ""
     @State private var composing: BehaviourComposeModel?
     @State private var toasts = MbToastState()
+    @State private var writable: [String: String] = [:]
+    @Environment(\.writer) private var writer
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
@@ -351,6 +354,7 @@ private struct GroupRosterList: View {
                 )
             }
             .background(theme.colors.bg)
+            .writable(list.page.items.compactMap(\.guardianId), .guardian, into: $writable)
             .mbBottomSheet(
                 isPresented: Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }), title: l10n.t("groups-membership-end")
             ) {
@@ -415,8 +419,14 @@ private struct GroupRosterList: View {
             MbDataChip(kind: $0 == .enrolled ? .present : .neutral, label: StudentLabels.status($0, l10n))
         }
         var menu: [MbDataAction] = []
+        if let person = entry.guardianId.flatMap({ writable[$0] }) {
+            menu.append(MbDataAction(label: l10n.t("conversations-write-guardian"), icon: "message-circle") {
+                onClose()
+                writer?.write(person, .guardian)
+            })
+        }
         if entry.enrolmentId != nil, current || entry.endsOn == nil {
-            menu = [
+            menu += [
                 MbDataAction(label: l10n.t("groups-transfer"), icon: "arrow-right") { onTransfer(entry.studentId) },
                 MbDataAction(label: l10n.t("groups-membership-end"), icon: "circle-minus", danger: true) {
                     (endOn, reason, ending) = (nil, "", entry)

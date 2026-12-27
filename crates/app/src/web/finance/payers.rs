@@ -398,6 +398,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, state: &Li
     let names = reads::names(&req.tx, &students, &[payer]).await.map_err(|e| auth.internal(e))?;
     let name = |id: &Uuid| names.get(id).cloned().unwrap_or_default();
     f.title = name(&payer);
+    f.actions.extend(crate::web::conversations::Writer::load(req).await.map_err(|e| auth.internal(e))?.header(payer, db::conversations::direct::Audience::Guardian));
     let can_record = may(&req.actor, Action::RecordTuition);
     let open_lines = if can_record && acc.credit > 0 { lines(req, auth, payer, 0, typed).await? } else { Vec::new() };
     let mut children: Vec<String> = students.iter().map(name).filter(|n| !n.is_empty()).collect();

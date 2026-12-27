@@ -75,6 +75,9 @@ pub struct FlagView {
 
 pub struct GuardianRow {
     pub id: Uuid,
+    pub person_id: Uuid,
+    /// 054: `(href, label)` of «مراسلة».
+    pub write: Option<(String, String)>,
     pub priority: String,
     pub priority_label: String,
     pub name: String,
@@ -371,6 +374,8 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &st
                 .unwrap_or_default();
             let writable = perms.write && !loaded.record.status.is_archived();
             GuardianRow {
+                person_id: g.person_id,
+                write: None,
                 record_href: if perms.write { school_path(&ctx.actor.school.slug, format_args!("/{}/guardians/{}", ctx.actor.role.as_str(), g.guardian_id)) } else { String::new() },
                 scheduled,
                 change: writable.then(|| change_form(tr, ctx.actor, student_id, g, loaded.today)),
@@ -657,6 +662,10 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         overview.details.push(Detail { label: tr.t("insurance-col"), value: i.status, ltr: false });
     }
     let mut guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region, &RowContext { actor, fmt: &fmt, scheduled: &loaded.scheduled });
+    let writer = crate::web::conversations::Writer::load(&req).await.map_err(|e| auth.internal(e))?;
+    for row in &mut guardians.rows {
+        row.write = writer.link(row.person_id, db::conversations::direct::Audience::Guardian);
+    }
     if !loaded.record.status.is_archived() {
         guardians.presence = crate::web::presence::record_band(&req, tr, student_id).await.map_err(|e| auth.internal(e))?;
     }

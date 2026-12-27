@@ -438,6 +438,7 @@ pub struct TeacherLink {
 }
 
 pub struct TeacherView {
+    pub write: Option<(String, String)>,
     pub text: String,
     pub href: Option<String>,
     pub open: bool,
@@ -512,6 +513,7 @@ async fn roster_listing(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, d
     let hits = directory::hits_of(req, &ids).await?;
     let guardians = if print && office { db::relationships::family::guardian_names(&req.tx, &ids, actor.school.today).await? } else { HashMap::new() };
     let may_open_guardian = may(actor, Action::SearchGuardians);
+    let writer = crate::web::conversations::Writer::load(req).await?;
     let needle = arabic::normalise(&state.q);
     let current = |e: &&EnrolmentRow| e.starts_on <= d.on && e.ends_on.is_none_or(|end| end > d.on);
     let upcoming: Vec<&EnrolmentRow> = d.history.iter().filter(|e| e.starts_on > d.on).collect();
@@ -523,6 +525,12 @@ async fn roster_listing(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, d
             items.push(DvAction::link("arrow-right", tr.t("groups-transfer"), h.transfer_href.clone()));
             let end = format!("{}?end={}", group_path(actor, group), membership.map(|e| e.id).unwrap_or_default());
             items.push(DvAction { danger: true, ..DvAction::link("circle-minus", tr.t("groups-membership-end"), end) });
+        }
+        // The page's guardians: the menu of a pupil's row writes to the one shown in it.
+        if let Some(id) = hits.get(&student).and_then(|hit| directory::guardian_cell(tr, hit).1)
+            && let Some(action) = writer.row(id, db::conversations::direct::Audience::Guardian)
+        {
+            items.push(DvAction { label: tr.t("conversations-write-guardian"), ..action });
         }
         let mut cells = vec![Cell::plain(name.to_string())];
         let mut second = Vec::new();
@@ -643,6 +651,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
     .overlay(typed);
     let archive = FormView::new("archive", format!("{me}/archive"), &[("reason", String::new())]).overlay(typed);
 
+    let writer = crate::web::conversations::Writer::load(req).await.map_err(|e| auth.internal(e))?;
     let teachers: Vec<TeacherView> = d
         .teachers
         .iter()
@@ -650,6 +659,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
             let open = a.ends_on.is_none_or(|e| e > d.today);
             let prefix = format!("tend-{}", a.id);
             TeacherView {
+                write: writer.link(a.staff_id, db::conversations::direct::Audience::Staff),
                 text: dates_text(tr, &fmt, "groups-assignment-open", "groups-assignment-range", &a.staff_name, a.starts_on, a.ends_on),
                 href: may(actor, Action::ViewStaffDirectory).then(|| super::staff::profile_path(actor, a.staff_id)),
                 open,

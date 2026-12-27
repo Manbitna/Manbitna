@@ -44,6 +44,7 @@ mod calendar;
 mod check_in;
 mod context;
 mod conversations;
+mod direct_messages;
 mod data_views;
 mod data_views_directories_rest;
 mod data_views_queues;

@@ -48,6 +48,7 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldKind
+import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSearchField
@@ -373,8 +374,12 @@ fun GroupDetailScreen(
                 MbSectionHeader(text = stringResource(R.string.groups_teachers_section))
                 if (vm.assignments.isNotEmpty()) MbListCard(Modifier.padding(horizontal = space.s4)) {
                     val res = LocalContext.current.resources
+                    val write = com.manbitna.app.conversations.rememberWrite(vm.assignments.map { it.staffId }, "staff")
+                    val writeLabel = stringResource(R.string.conversations_write)
                     vm.assignments.forEachIndexed { i, a ->
-                        MbListRow(primary = namedPeriod(res, a.staffName, a.startsOn, a.endsOn, R.string.groups_assignment_open, R.string.groups_assignment_range), showDivider = i < vm.assignments.lastIndex)
+                        MbListRow(primary = namedPeriod(res, a.staffName, a.startsOn, a.endsOn, R.string.groups_assignment_open, R.string.groups_assignment_range), trailing = write[a.staffId]?.let { open ->
+                            { MbIconButton(R.drawable.ic_message_circle, writeLabel, open) }
+                        }, showDivider = i < vm.assignments.lastIndex)
                     }
                 }
 

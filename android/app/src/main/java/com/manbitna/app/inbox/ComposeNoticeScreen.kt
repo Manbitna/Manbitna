@@ -55,6 +55,7 @@ internal fun ComposeNoticeScreen(
     back: () -> Unit,
     /** 044: a new composer's audience from Spotlight; it starts clean, so closing it untouched creates no draft (FR-017). */
     initialSelection: Selection? = null,
+    initialDiscussion: Boolean = false,
     onPublished: (String) -> Unit,
 ) {
     val actions = rememberInboxActions()
@@ -62,7 +63,7 @@ internal fun ComposeNoticeScreen(
         // Work never sent to the school is recovered first; one already saved as a draft stays in Drafts.
         val recovered = recovery.load(routeId)?.takeUnless { initialSelection != null && it.id != null }
         mutableStateOf(recovered ?: if (routeId == null) DraftEdit(
-            DraftContent("", initialSelection ?: Selection(Selection.Mode.GROUPS), Flags(false, false, null)),
+            DraftContent("", initialSelection ?: Selection(Selection.Mode.GROUPS), Flags(false, false, null, discussionEnabled = initialDiscussion)),
         ) else null)
     }
     var saved by remember { mutableStateOf(false) }
@@ -279,6 +280,13 @@ internal fun NoticeForm(
             if (pupilNames.isNotEmpty()) InboxText(pupilNames.joinToString("، "))
             InboxText(stringResource(R.string.inbox_audience_pupils_web_hint))
         }
+        // 054 FR-025: announcement or official discussion; the server refuses a discussion the school has off.
+        MbSegmented(
+            listOf(MbOption("notice", stringResource(R.string.conversations_new_notice)), MbOption("discussion", stringResource(R.string.conversations_kind_discussion))),
+            selectedId = if (input.flags.discussionEnabled == true) "discussion" else "notice",
+            onSelect = { onChange(input.copy(flags = input.flags.copy(discussionEnabled = it == "discussion"))) },
+            enabled = canEdit && !pupils,
+        )
         InboxTitleField(input.title.orEmpty(), canEdit) { onChange(input.copy(title = it.ifBlank { null })) }
         MbTextArea(input.body, { onChange(input.copy(body = it)) }, stringResource(R.string.inbox_body), maxChars = 4000, enabled = canEdit)
         val flags = input.flags

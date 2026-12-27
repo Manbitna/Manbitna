@@ -168,11 +168,21 @@
     }
   });
 
+  // 054: the picker arrives already open (it works without script); here it becomes modal.
+  const auto = root.querySelector("dialog[data-autoopen]") || document.querySelector("dialog[data-autoopen]");
+  if (auto && typeof auto.showModal === "function") {
+    auto.close();
+    auto.showModal();
+  }
+
   // Dialog opener buttons (e.g. non-operational partnership storyboard preview).
-  root.addEventListener("click", (ev) => {
+  document.addEventListener("click", (ev) => {
     const opener = ev.target.closest("[data-open-dialog]");
     if (opener) {
       const dlg = document.getElementById(opener.dataset.openDialog);
+      // One dialog at a time: the group form replaces the new-message list.
+      const from = opener.closest("dialog");
+      if (from) from.close();
       if (dlg && typeof dlg.showModal === "function") dlg.showModal();
     }
   });
@@ -213,6 +223,30 @@
         if (tokenEl) tokenEl.value = data.previewToken || "";
       } catch (_) {}
     };
+    // 054 FR-024: «all staff» covers every name under it; what is chosen shows as removable chips.
+    const chips = createForm.querySelector("[data-audience-chips]");
+    const syncAudience = () => {
+      const all = createForm.querySelector('[name="seg_all_staff"]');
+      createForm.querySelectorAll('[name="seg_committee"], [name="seg_teachers_only"]').forEach((box) => {
+        if (all && all.checked) box.checked = false;
+        box.disabled = !!(all && all.checked);
+      });
+      if (!chips) return;
+      chips.replaceChildren(
+        ...[...createForm.querySelectorAll('input[name^="seg_"]:checked')].map((box) => {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "conv-chip";
+          chip.textContent = `${box.closest("label").querySelector(".check-label").textContent.trim()} ×`;
+          chip.addEventListener("click", () => {
+            box.checked = false;
+            box.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          return chip;
+        })
+      );
+    };
+    createForm.addEventListener("change", syncAudience);
     createForm.addEventListener("change", refreshPreview);
   }
 

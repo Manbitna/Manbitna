@@ -193,6 +193,12 @@ private struct ShellContent: View {
                         }
                     }
             }
+            .environment(\.writer, app.context.map { active in
+                Writer(
+                    service: LiveConversationsService(api: app.api, membershipId: active.membershipId),
+                    open: { open(SchoolRoute(.ConversationDetail, id: $0)) }
+                )
+            })
             .accessibilityHidden(gateBlocksShell)
             .overlay { linkGate }
             if hasBottomBar { bottomBar.accessibilityHidden(gateBlocksShell) }
@@ -363,8 +369,7 @@ private struct ShellContent: View {
         guard !Task.isCancelled else { return }
         messages = MessagesSummary(
             inboxUnread: count.map { Int($0) },
-            roomUnread: MessagesSummary.roomUnread(rooms?.items.map { ($0.muted, Int($0.unreadCount)) } ?? []),
-            chatEnabled: rooms?.settings.groupChatEnabled
+            roomUnread: MessagesSummary.roomUnread(rooms?.items.map { ($0.muted, Int($0.unreadCount)) } ?? [])
         )
     }
 

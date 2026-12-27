@@ -57,6 +57,11 @@
       data-pending="{{ tr.t("inbox-pending") }}" data-conflict="{{ tr.t("problem-inbox-revision") }}">
   <input type="hidden" name="command" value="{{ command }}">
   <input type="hidden" name="revision" value="{{ draft.revision }}">
+  <div class="stack inbox-kind" data-testid="inbox-kind">
+    {% call choices::segmented("discussion_enabled", tr.t("conversations-new-title"), kinds, kind) %}{% endcall %}
+    {% if kind == "on" %}<p class="t-small">{{ tr.t("conversations-new-discussion-hint") }}</p>{% endif %}
+    {% if !discussions_allowed %}<p class="t-small">{{ tr.t("conversations-new-discussion-off") }} <a href="{{ settings_href }}">{{ tr.t("conversations-settings-title") }}</a></p>{% endif %}
+  </div>
 {{ ti::field("inbox-title", draft.content.title.as_deref().unwrap_or_default(), tr.t("item-title-label"), tr.t("item-title-hint")) }}
   <div class="field">
     <label class="field-label" for="inbox-body">{{ tr.t("inbox-body") }}</label>
@@ -132,9 +137,6 @@
     <legend class="field-label">{{ tr.t("inbox-display-options") }}</legend>
     {% call choices::checkbox("important", tr.t("inbox-important"), draft.content.flags.important, false, false, "", "on") %}{% endcall %}
     {% call choices::checkbox("request_acknowledgement", tr.t("inbox-request-ack"), draft.content.flags.request_acknowledgement, false, false, "", "on") %}{% endcall %}
-    {% if discussions_allowed %}
-    {% call choices::checkbox("discussion_enabled", tr.t("conversations-policy-discussion"), draft.content.flags.discussion_enabled, false, false, "", "on") %}{% endcall %}
-    {% endif %}
     <div class="field">
       <label class="field-label" for="inbox-pin">{{ tr.t("inbox-pin-until") }}</label>
       <div class="field-wrap"><input class="field-input" type="date" id="inbox-pin" name="pin_until" value="{{ pin_until }}"></div>

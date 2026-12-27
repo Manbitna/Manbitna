@@ -41,7 +41,11 @@ pub async fn search(
     // Apply live eligibility and history floor BEFORE matching, counting, or paginating.
     let sql = format!(
         "{LIVE_ELIGIBLE_CTE}{LIVE_ELIGIBLE_RELATIONSHIPS}
-         SELECT c.id, c.name, c.kind, p.id, p.post_pos,
+         SELECT c.id, coalesce(c.name, (SELECT coalesce(pp.name_ar, pp.name_latin, '') FROM memberships pm
+                    JOIN persons pp ON pp.school_id = pm.school_id AND pp.id = pm.person_id
+                    WHERE pm.school_id = c.school_id
+                      AND pm.id = CASE WHEN c.direct_low = app.current_membership_id() THEN c.direct_high ELSE c.direct_low END), ''),
+                c.kind, p.id, p.post_pos,
                 p.author_role::text, p.author_name_snapshot, left(p.body, 220), p.created_at
          FROM live_eligible_conversations e
          JOIN conversations c ON c.school_id = app.current_school_id() AND c.id = e.conversation_id
@@ -52,7 +56,7 @@ pub async fn search(
          JOIN conversation_posts p
            ON p.school_id = c.school_id AND p.conversation_id = c.id
          WHERE p.hidden_at IS NULL
-           AND p.post_pos >= coalesce(CASE WHEN c.kind = 'notice_discussion' THEN 0 ELSE w.history_from_pos END, c.last_post_pos + 1)
+           AND p.post_pos >= coalesce(CASE WHEN c.kind <> 'group_room' THEN 0 ELSE w.history_from_pos END, c.last_post_pos + 1)
            AND p.body_norm LIKE $1 ESCAPE '\\'
          ORDER BY p.created_at DESC, p.id DESC
          LIMIT $2"

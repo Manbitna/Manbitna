@@ -11,6 +11,8 @@ private func kindKey(_ kind: String) -> String {
 /// P26 Staff (and the teacher picker of "report an absence for a teacher": `selectionOnly`). Port of
 /// Android `StaffDirectoryScreen`: an Arabic search by name and, for the office, the add-staff form.
 struct StaffDirectoryView: View {
+    @State private var writable: [String: String] = [:]
+    @Environment(\.writer) private var writer
     @State private var model: StaffModel
     let monthNames: String?
     var selectionOnly = false
@@ -54,6 +56,7 @@ struct StaffDirectoryView: View {
                 document: { [model] state throws(APIError) in try await model.document(state) }
             )
         }
+        .writable(model.data.page.items.map(\.id), .staff, into: $writable)
         .toolbar { if model.canCreate { ToolbarItem(placement: .topBarTrailing) { MbIconButton(icon: "plus", label: l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add")) { showAdd = true } } } }
         // A page of its own, with the bar's back; the form used to replace the list in place.
         .navigationDestination(isPresented: $showAdd) { addPage }
@@ -117,6 +120,9 @@ struct StaffDirectoryView: View {
         if view == "ending" { chip = MbDataChip(kind: .late, label: l10n.t("staff-leaving-chip")) }
         if view == "ended" { chip = MbDataChip(kind: .neutral, label: l10n.t("staff-ended-chip")) }
         var menu: [MbDataAction] = []
+        if let person = writable[member.id] {
+            menu.append(MbDataAction(label: l10n.t("conversations-write"), icon: "message-circle") { writer?.write(person, .staff) })
+        }
         if teachers, let onOpenWeek {
             menu.append(MbDataAction(label: l10n.t("staff-action-timetable"), icon: "calendar") { onOpenWeek(member.id) })
         }
@@ -380,6 +386,7 @@ struct StaffDetailView: View {
                         if let insured = detail.insured, !selfView {
                             InsuranceRow(insured: insured) { value in Task { await mark(detail.id, value) } }
                         }
+                        if !selfView { WriteButton(id: detail.id, audience: .staff) }
                         facts(format)
                         availability(format)
                     } else if model.failure == nil {

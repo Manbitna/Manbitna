@@ -36,6 +36,7 @@ struct NoticeDraftFlags: Codable, Equatable, Sendable {
     var important: Bool
     var requestAcknowledgement: Bool
     var pinUntil: String?
+    var discussionEnabled: Bool?
 }
 
 /// Mirrors the generated `DraftContent` (`body` up to 4000 characters, `selection`, `flags`), so the

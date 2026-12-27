@@ -197,7 +197,7 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
 
     func teachers(groupId: String) async throws -> [Sched.Assignment] {
         try await scheduling.listGroupTeachers(path: .init(membershipId: membershipId, groupId: groupId))
-            .ok.body.json.map { .init(id: $0.id, staffName: $0.staffName, startsOn: $0.startsOn, endsOn: $0.endsOn) }
+            .ok.body.json.map { .init(id: $0.id, staffId: $0.staffId, staffName: $0.staffName, startsOn: $0.startsOn, endsOn: $0.endsOn) }
     }
 
     func enrolments(groupId: String) async throws -> [Sched.Enrolment] {
@@ -252,7 +252,8 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
                 Sched.RosterRow(
                     studentId: $0.studentId, name: $0.name, enrolmentId: $0.enrolmentId, endsOn: $0.endsOn,
                     dateOfBirth: $0.dateOfBirth, status: $0.status?.rawValue,
-                    guardianName: $0.primaryGuardian?.name, relationship: $0.primaryGuardian?.relationship
+                    guardianName: $0.primaryGuardian?.name, relationship: $0.primaryGuardian?.relationship,
+                    guardianId: $0.primaryGuardian?.guardianId
                 )
             }
             return MbDataPage(items: rows, views: (roster.views ?? []).map { ($0.key, $0.count) }, total: roster.total ?? rows.count)

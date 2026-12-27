@@ -196,7 +196,7 @@ class HttpOfficeApi(
     override suspend fun homeSummary(): HomeSummary = parseHomeSummary(http.get("/home/summary"))
 
     override suspend fun spotlight(q: String, task: String?, record: String?, all: Boolean, acting: String?): SpotlightAnswer = parseSpotlight(
-        http.get("/spotlight", "q" to q, "task" to task, "record" to record, "all" to "true".takeIf { all }, "roles" to "all", "as" to acting, "places" to "1"),
+        http.get("/spotlight", "q" to q, "task" to task, "record" to record, "all" to "true".takeIf { all }, "roles" to "all", "as" to acting, "places" to "1", "write" to "1"),
     )
 
     override suspend fun menuCounts(): MenuCounts = parseMenuCounts(http.get("/menu/counts"))

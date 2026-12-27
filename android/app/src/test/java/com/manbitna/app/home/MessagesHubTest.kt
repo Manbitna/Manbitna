@@ -13,8 +13,8 @@ class MessagesHubTest {
         null, null, null, 0, 0, "2026-12-15T10:00:00Z",
     )
 
-    @Test fun theTabCountAddsUnreadAnnouncementsAndUnreadUnmutedRooms() {
-        assertEquals(5, roomUnread(listOf(room(2), room(3), room(40, muted = true))))
+    @Test fun theTabCountAddsUnreadAnnouncementsAndUnreadUnmutedConversations() {
+        assertEquals(2, roomUnread(listOf(room(2), room(3), room(0), room(40, muted = true))))
         assertEquals(7, MessagesSummary(inboxUnread = 2, roomUnread = 5).total)
     }
 
@@ -24,14 +24,9 @@ class MessagesHubTest {
 
     @Test fun segmentsFollowTheRoleAndTheSchoolOptIns() {
         val guardian = SchoolAccess("guardian", emptyList(), suggestionBox = true)
-        assertEquals(listOf(SchoolPage.Inbox, SchoolPage.Conversations, SchoolPage.Suggestions), messageSegments(guardian))
-        // the school did not enable group chat: no chat segment, announcements unchanged
-        assertEquals(
-            listOf(SchoolPage.Inbox, SchoolPage.Suggestions),
-            messageSegments(guardian, MessagesSummary(chatEnabled = false)),
-        )
+        assertEquals(listOf(SchoolPage.Conversations, SchoolPage.Inbox, SchoolPage.Suggestions), messageSegments(guardian))
         // a guardian whose school offers no suggestion box has chat and announcements
-        assertEquals(listOf(SchoolPage.Inbox, SchoolPage.Conversations), messageSegments(SchoolAccess("guardian", emptyList())))
+        assertEquals(listOf(SchoolPage.Conversations, SchoolPage.Inbox), messageSegments(SchoolAccess("guardian", emptyList())))
     }
 
     @Test fun aStudentHasOnlyAnnouncementsSoNoRowIsShown() {

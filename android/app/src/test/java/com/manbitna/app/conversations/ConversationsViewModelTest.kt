@@ -18,6 +18,9 @@ import org.junit.Test
 class ConversationsViewModelTest {
 
     private class FakeConversationsApi : ConversationsApi {
+        override suspend fun directReports() =
+            listOf(com.manbitna.app.api.DirectReport("r1", "c1", "participants", "reason", "2026-01-01T00:00:00Z"))
+
         var failNextSend = false
         var failNextSync404 = false
         var forceResetOnce = false
@@ -154,5 +157,13 @@ class ConversationsViewModelTest {
         assertTrue(vm.accessDenied)
         assertTrue(vm.posts.isEmpty())
         assertEquals("", vm.draftFor("conv-1", "public"))
+    }
+
+    @Test fun onlyTheDirectorAndAdministratorsAskForTheReportList() = kotlinx.coroutines.runBlocking {
+        for ((role, expected) in listOf("director" to 1, "administrator" to 1, "teacher" to 0, "guardian" to 0)) {
+            val vm = ConversationsViewModel(FakeConversationsApi(), "school-1", role)
+            vm.loadReports()
+            assertEquals(role, expected, vm.reports.size)
+        }
     }
 }

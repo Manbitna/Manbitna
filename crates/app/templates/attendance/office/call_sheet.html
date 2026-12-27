@@ -53,6 +53,7 @@
       </details>
       {% endif %}
     </div>
+    {% if let Some(w) = &g.write %}<a class="btn" data-variant="secondary" href="{{ w.0 }}" data-testid="write"><svg class="icon icon-md" aria-hidden="true"><use href="#i-message-circle"/></svg><span class="btn-label">{{ w.1 }}</span></a>{% endif %}
     {% if let Some(c) = g.sheet %}
     <a class="btn" data-variant="primary" href="tel:{{ c.tel }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-client="{{ g.client_id }}" data-purpose="{{ purpose }}" data-request="{{ presence_request_id }}" aria-label="{{ c.open_aria }}" data-testid="btn-dial"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>
     {% endif %}
