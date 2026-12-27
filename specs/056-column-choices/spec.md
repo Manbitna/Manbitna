@@ -61,6 +61,19 @@ An office worker filters an employee directory for uninsured staff. They can add
 1. **Given** an authorized office user, **when** they filter by insurance with the column hidden, **then** matching rows and counts stay the same when they show or hide it. The PDF names the active filter and includes the insurance column only when chosen.
 2. **Given** a person without insurance access, **when** they open a list previously customized by an office user, **then** insurance is absent from choices, samples, rows, sorting, filters, actions and print.
 
+### User Story 5 - Name a printout (Priority: P2)
+
+An office worker prints an uninsured-pupils list for a meeting and names it for that purpose.
+
+**Why this priority** — The usual list name often does not say why the sheet was printed.
+
+**Independent test** — Print a filtered list with a changed title, then print it again.
+
+**Acceptance scenarios**
+
+1. **Given** any shared list with Print, **when** the user activates Print, edits the title and confirms, **then** the PDF heading is the typed title and the filter line under it is unchanged.
+2. **Given** the previous print, **when** the user prints again, **then** the prompt shows the usual title.
+
 ### Edge Cases
 
 - An empty result still allows column changes. Show field names in the sample without borrowing a row from another search.
@@ -110,6 +123,7 @@ An office worker filters an employee directory for uninsured staff. They can add
 - **FR-015** Insurance MUST be optional and unchecked by default in Students, Teachers, Employees and People on all layouts. Only authorized office users can choose it. Hiding it MUST NOT change anyone’s status, history, permitted actions or filters. A person to whom insurance does not apply has no status. This amends [049](../049-insurance-status/spec.md) FR-006 and FR-013 on visibility and preserves FR-008 and FR-014.
 - **FR-016** Directory PDFs MUST include insurance only when the printing user has access and selected that field in the originating layout. An active insurance filter is still named in the document. Preserve the prescribed student and roster fields, including the student birth date and current guardians. Other wide lists print the chosen fields plus required document fields. Other phone choices leave the standard PDF columns unchanged. Exclude controls. Amends 046 FR-024 and 049 FR-007.
 - **FR-017** Print the selected records or, without a selection, the full authorized filtered result in the active order. Preserve existing print limits, totals, day headings, audit and access checks from [045](../045-printable-documents/spec.md) and 046 FR-023 through FR-027. A hidden field MUST NOT change search matches or counts.
+- **FR-019** Activating Print on a shared list MUST first ask for the document title, prefilled with the list's usual title, in a centered dialog on desktop and a bottom sheet on narrow web and both apps. Confirming prints, and Enter on web confirms. Cancel, close, Escape and platform dismissal print nothing. An empty or blank title uses the usual one. The title is at most 120 characters, applies to that document only and is never saved, put in an address or recorded in the audit entry. Without scripting, Print keeps the usual title. It changes only the heading of list PDFs, not receipts, reports, cards, file names, filters shown under the title, or access. Amends 046 FR-023.
 - **FR-018** Support Arabic RTL first, French and English, keyboard navigation, visible focus, screen readers and the existing web experience without scripting. Android and iPhone MUST ship together under [017](../017-ios-app/spec.md). Keep the first row visible at the reference sizes in 046 FR-002. Use fictional demo data only.
 
 ### Key Entities
