@@ -164,3 +164,4 @@ mod presence;
 mod behaviour_notes;
 
 mod notification_center;
+mod releases;

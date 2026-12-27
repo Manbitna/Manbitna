@@ -98,6 +98,7 @@ impl InboxEmail for DemoInboxEmail {
 pub(super) fn outbound(db: Db, now_ms: fn() -> u64) -> Outbound {
     let mailbox = Mailbox { db, now_ms };
     Outbound {
+        releases: &crate::release::NONE,
         push: Arc::new(DemoPush(mailbox.clone())),
         email: Arc::new(DemoInboxEmail(mailbox)),
     }

@@ -130,3 +130,11 @@ module "github" {
     nonsensitive(var.inbox_apns_private_key != "") ? { INBOX_APNS_PRIVATE_KEY = var.inbox_apns_private_key } : {},
   )
 }
+
+# 055: release flags. The deploy binds the app to the Worker as FLAGS (tools/deploy/render-wrangler.sh).
+module "flagship" {
+  source = "../../modules/flagship"
+
+  account_id = var.cloudflare_account_id
+  name       = "manbitna-${local.environment}"
+}

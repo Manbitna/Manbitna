@@ -71,6 +71,8 @@ variable "account_permissions" {
     "Queues Write",
     "Hyperdrive Write",
     "Account Settings Read",
+    # 055: the release flags.
+    "Flagship Write",
     # No registrar permission yet: "Registrar Domains Write" does not exist for account tokens (first
     # bootstrap, 2026-12-01). The output `registrar_permission_candidates` lists the names that might
     # fit; production keeps manage_registrar = false until one is chosen (infra/README.md).

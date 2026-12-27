@@ -767,9 +767,31 @@ provider has no managed resource, record their configuration and apply it throug
 Use Audio meeting type for each preset. Enable audio publishing only for host and speaker.
 Disable video, screen share, chat and recording. The server validates media presets at admission.
 
-Once the owner approves staging usage, set `VOICE_LIVE_ENABLED=1` in staging and have the
-director enable voice in the fictional school's settings. Complete the staging walkthrough
-before setting the flag in production. CI uploads the flag only to the non-demo Worker.
-Set `VOICE_LIVE_ENABLED=0` to stop new calls and revoke live rooms on the cleanup tick.
-Retain the provider credentials until cleanup is confirmed. These settings cannot enable media
-in the separately built demo Worker.
+Once the owner approves staging usage, release the fictional school (below) and have its director
+enable voice in the school's settings. Complete the staging walkthrough before releasing a school in
+production. Withdrawing the release stops new joins at once and ends live rooms on the cleanup tick.
+Retain the provider credentials until cleanup is confirmed. No release enables media in the
+separately built demo Worker.
+
+## Release flags (055)
+
+OpenTofu declares one Flagship application per environment (`manbitna-staging`,
+`manbitna-production`) and its flags (`infra/modules/flagship`). **Exception to "nothing by hand"**
+(constitution, Infrastructure as code): who a flag targets is changed in the Cloudflare dashboard,
+and OpenTofu ignores `rules` and `enabled`. Keys, variations and defaults change only in code.
+
+Before the first apply, the CI token needs "Flagship Write": run **infra-bootstrap** again after
+`account_permissions` changes, before the change reaches `main`.
+
+In the dashboard, open Flagship, the environment's application, then the flag. A flag serves its
+default until it is enabled. The school id is in the URL of `/ops/schools/{id}`; a teacher's id is
+the membership id shown in that page's member list.
+
+| To | Flag | Rules, in order |
+|---|---|---|
+| Release a school | `voice-lessons` | `schoolId equals <id>` serves `on` |
+| Release a share of schools | `voice-lessons` | rollout on `targetingKey` serves `on` |
+| Limit a school to some teachers | `voice-lessons-teachers` | `schoolId equals <id>` and `teacherId in [...]` serves `on`; then `schoolId equals <id>` serves `off` |
+| Limit a school to a share of teachers | `voice-lessons-teachers` | `schoolId equals <id>` with a rollout on `targetingKey` serves `on`; then `schoolId equals <id>` serves `off` |
+
+To withdraw, remove the rule. To stop everything, disable `voice-lessons`.
