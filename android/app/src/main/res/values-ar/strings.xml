@@ -4999,6 +4999,7 @@
     <string name="voice_deadline">نهاية الحصّة</string>
     <string name="voice_join_hint">تدخل للاستماع. يسمع المشاركون صوتك فقط بعد إذن المعلّم وتشغيل الميكروفون.</string>
     <string name="voice_join">الانضمام للاستماع</string>
+    <string name="voice_live_now">صوت مباشر</string>
     <string name="voice_takeover_hint">أنت منضمّ من جهاز آخر. المتابعة هنا تغلق الاتصال السابق.</string>
     <string name="voice_takeover">المتابعة على هذا الجهاز</string>
     <string name="voice_speaking">يتحدّث الآن</string>

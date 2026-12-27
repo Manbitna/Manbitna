@@ -4883,6 +4883,7 @@
     <string name="voice_deadline">Fin du cours</string>
     <string name="voice_join_hint">Vous entrez avec le micro coupé. Les autres vous entendent lorsque l’enseignant vous donne la parole et que vous activez votre micro.</string>
     <string name="voice_join">Rejoindre pour écouter</string>
+    <string name="voice_live_now">Audio en direct</string>
     <string name="voice_takeover_hint">Vous êtes déjà connecté sur un autre appareil. En rejoignant ici, vous fermerez la connexion précédente.</string>
     <string name="voice_takeover">Rejoindre sur cet appareil</string>
     <string name="voice_speaking">Parle</string>

@@ -596,8 +596,9 @@ pub async fn session_action(
 }
 
 pub struct HomeCard {
+    pub session: Uuid,
     pub title: String,
-    pub teacher: String,
+    pub detail: String,
     pub href: String,
 }
 
@@ -613,12 +614,20 @@ pub async fn cards(
     let cards = voice_lessons::cards(request, child)
         .await
         .map_err(|error| problem(auth, error))?;
+    let tr = translator_for_actor(&request.actor);
     Ok(cards
         .into_iter()
-        .map(|card| HomeCard {
-            title: format!("{} · {}", card.subject, card.group),
-            teacher: card.teacher,
-            href: lesson_href(&request.actor, card.id, card.pupil.map(|pupil| pupil.id)),
+        .map(|card| {
+            let time = card.starts.zip(card.ends).map(|(from, to)| {
+                arabic::digits::localise_digits(&format!("{}–{}", domain::timetable::format_time(from), domain::timetable::format_time(to)), tr.digits)
+            });
+            let child = card.pupil.as_ref().map(|pupil| pupil.name.clone());
+            HomeCard {
+                session: card.session_id,
+                title: format!("{} · {}", card.subject, card.group),
+                detail: [time, card.room, Some(card.teacher), child].into_iter().flatten().collect::<Vec<_>>().join(" · "),
+                href: lesson_href(&request.actor, card.id, card.pupil.map(|pupil| pupil.id)),
+            }
         })
         .collect())
 }

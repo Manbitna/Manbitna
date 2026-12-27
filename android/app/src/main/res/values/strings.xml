@@ -4883,6 +4883,7 @@
     <string name="voice_deadline">Ends at</string>
     <string name="voice_join_hint">You join muted. Others hear you after the teacher offers you a turn and you turn on your microphone.</string>
     <string name="voice_join">Join to listen</string>
+    <string name="voice_live_now">Live audio</string>
     <string name="voice_takeover_hint">You’re connected on another device. Switching here ends that connection.</string>
     <string name="voice_takeover">Switch to this device</string>
     <string name="voice_speaking">Speaking</string>

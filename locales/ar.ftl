@@ -5738,6 +5738,7 @@ voice-child = الطالب
 voice-deadline = نهاية الحصّة
 voice-join-hint = تدخل للاستماع. يسمع المشاركون صوتك فقط بعد إذن المعلّم وتشغيل الميكروفون.
 voice-join = الانضمام للاستماع
+voice-live-now = صوت مباشر
 voice-takeover-hint = أنت منضمّ من جهاز آخر. المتابعة هنا تغلق الاتصال السابق.
 voice-takeover = المتابعة على هذا الجهاز
 voice-speaking = يتحدّث الآن

@@ -71,6 +71,9 @@ pub struct Card {
     pub teacher: String,
     pub pupil: Option<Pupil>,
     pub deadline: DateTime<Utc>,
+    pub starts: Option<chrono::NaiveTime>,
+    pub ends: Option<chrono::NaiveTime>,
+    pub room: Option<String>,
 }
 
 #[derive(Debug)]
@@ -361,7 +364,11 @@ const ROOM_COLUMNS: &str = "
     l.id, l.session_id, l.group_id, g.label AS group_name, pr.name AS subject,
     coalesce(nullif(btrim(hp.name_ar), ''), hp.name_latin, '') AS teacher,
     l.deadline, l.host_generation, l.host_session_id, l.host_muted,
-    l.realtime, l.media_live_at, l.host_provider_id";
+    l.realtime, l.media_live_at, l.host_provider_id,
+    (SELECT s.start_time FROM sessions s WHERE (s.school_id, s.id) = (l.school_id, l.session_id)) AS starts,
+    (SELECT s.end_time FROM sessions s WHERE (s.school_id, s.id) = (l.school_id, l.session_id)) AS ends,
+    (SELECT rm.name FROM sessions s JOIN rooms rm ON (rm.school_id, rm.id) = (s.school_id, s.room_id)
+      WHERE (s.school_id, s.id) = (l.school_id, l.session_id)) AS room";
 
 pub(crate) const CLOSED: &str = "
     NOT policy.enabled OR l.closed_at IS NOT NULL OR d.observed >= l.deadline OR l.session_id IS NULL
@@ -413,6 +420,9 @@ fn card(row: &Row, pupil: Option<Pupil>) -> Outcome<Card> {
         teacher: row.try_get("teacher")?,
         pupil,
         deadline: row.try_get("deadline")?,
+        starts: row.try_get("starts")?,
+        ends: row.try_get("ends")?,
+        room: row.try_get("room")?,
     })
 }
 

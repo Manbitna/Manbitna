@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use askama::Template;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
@@ -97,10 +97,10 @@ pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDa
     }
 }
 
-async fn week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn week(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     match params.get("role").and_then(|r| Role::parse(r)) {
         Some(Role::Teacher) => teacher_week(auth, db, query).await,
-        Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query).await,
+        Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query, config.voice_live).await,
         Some(Role::Guardian) => crate::web::family::schedule::guardian_first(auth, db, query).await,
         _ => Err(auth.problem(ProblemCode::NotFound)),
     }

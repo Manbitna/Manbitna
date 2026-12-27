@@ -1293,6 +1293,11 @@ async fn voice_simulation_uses_the_web_roster_and_copy_mailbox() {
     assert!(site.get(&format!("/demo/mailbox/{message}"), &guardian, false).await.body.contains(&format!("href=\"{guest}\"")));
     assert_eq!(site.get(&guest.replace(&pupil.to_string(), &group.to_string()), &guardian, false).await.status, StatusCode::NOT_FOUND);
     assert_eq!(site.post(&guest, &mut guardian, &format!("command=join&child={pupil}"), address).await.status, StatusCode::SEE_OTHER);
+    // FR-008: the invited child's Home and schedule mark the running lesson.
+    for page in [format!("/s/{slug}/guardian/?child={pupil}"), format!("/s/{slug}/guardian/child/{pupil}/schedule")] {
+        let body = site.get(&page, &guardian, false).await.body;
+        assert!(body.contains("data-testid=\"voice-live\"") && body.contains(&format!("href=\"{guest}\"")), "{page}");
+    }
     let mut second_device = concurrent_session(&site, guardian_account, guardian.visit.clone()).await;
     let attempted = site.post(&guest, &mut second_device, &format!("command=join&child={pupil}"), address).await;
     assert_eq!(attempted.status, StatusCode::CONFLICT);

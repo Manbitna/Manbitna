@@ -1,0 +1,15 @@
+{# 052 FR-008, FR-009: a running broadcast the reader is invited to, on its session. #}
+{% if !voice_cards.is_empty() %}
+<section class="home-section" aria-label="{{ tr.t("voice-live-now") }}">
+  <ul class="stack">
+  {% for call in voice_cards %}
+    <li class="card home-card" data-testid="voice-live">
+      <p><b><bdi>{{ call.title }}</bdi></b> <span class="chip" data-kind="success">{{ tr.t("voice-live-now") }}</span></p>
+      <p class="home-muted"><bdi>{{ call.detail }}</bdi></p>
+      <p class="home-muted">{{ tr.t("voice-join-hint") }}</p>
+      <a class="btn" data-variant="primary" href="{{ call.href }}"><span class="btn-label">{{ tr.t("voice-join") }}</span></a>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}

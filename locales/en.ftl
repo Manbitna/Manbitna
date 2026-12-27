@@ -5550,6 +5550,7 @@ voice-child = Pupil
 voice-deadline = Ends at
 voice-join-hint = You join muted. Others hear you after the teacher offers you a turn and you turn on your microphone.
 voice-join = Join to listen
+voice-live-now = Live audio
 voice-takeover-hint = You’re connected on another device. Switching here ends that connection.
 voice-takeover = Switch to this device
 voice-speaking = Speaking

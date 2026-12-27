@@ -5562,6 +5562,7 @@ voice-child = Élève
 voice-deadline = Fin du cours
 voice-join-hint = Vous entrez avec le micro coupé. Les autres vous entendent lorsque l’enseignant vous donne la parole et que vous activez votre micro.
 voice-join = Rejoindre pour écouter
+voice-live-now = Audio en direct
 voice-takeover-hint = Vous êtes déjà connecté sur un autre appareil. En rejoignant ici, vous fermerez la connexion précédente.
 voice-takeover = Rejoindre sur cet appareil
 voice-speaking = Parle

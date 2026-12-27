@@ -112661,6 +112661,29 @@
         }
       }
     },
+    "voice-live-now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صوت مباشر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio en direct"
+          }
+        }
+      }
+    },
     "voice-lower" : {
       "extractionState" : "manual",
       "localizations" : {
