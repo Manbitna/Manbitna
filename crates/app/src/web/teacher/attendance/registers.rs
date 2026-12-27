@@ -427,6 +427,7 @@ pub(crate) fn register_path(auth: &Auth, actor: &db::context::Actor, session_id:
 async fn render_register_page(
     req: &db::context::Request<'_>,
     auth: &Auth,
+    config: &Config,
     view: &RegisterView,
     notice: Option<String>,
     problem: Option<String>,
@@ -463,7 +464,7 @@ async fn render_register_page(
         let label = if n > 0 { tr.t_args("behaviour-note-button-count", &i18n::Args::new().num("count", n)) } else { tr.t("behaviour-note-button") };
         (crate::web::behaviour::compose_href(&req.actor, &[student], Some(sid), Some(view.session.group_id), &auth.path), label, n > 0)
     };
-    let voice = crate::web::voice_lessons::session_action(req, auth, tr, sid).await?;
+    let voice = crate::web::voice_lessons::session_action(req, auth, config, tr, sid).await?;
     let roster: Vec<PupilRow> = view
         .roster
         .iter()
@@ -595,7 +596,7 @@ pub(crate) async fn show(
     let notice = query.get("notice").map(|k| tr.t(k));
     let undo_ids = query.get("undo").cloned().unwrap_or_default();
     let suggested = suggested(&query, &view, tr);
-    render_register_page(&req, &auth, &view, notice, None, undo_ids, None, corrected_pupil(&query), suggested, StatusCode::OK, &headers).await
+    render_register_page(&req, &auth, &config, &view, notice, None, undo_ids, None, corrected_pupil(&query), suggested, StatusCode::OK, &headers).await
 }
 
 pub(crate) async fn submit_nojs(
@@ -664,7 +665,7 @@ pub(crate) async fn submit_nojs(
             let msg = format!("{} ({})", tr.t("problem-roster-incomplete"), names.join("، "));
             let mut updated_view = view;
             updated_view.roster = roster;
-            render_register_page(&req, &auth, &updated_view, None, Some(msg), String::new(), None, String::new(), Suggested::default(), StatusCode::UNPROCESSABLE_ENTITY, &headers).await
+            render_register_page(&req, &auth, &config, &updated_view, None, Some(msg), String::new(), None, String::new(), Suggested::default(), StatusCode::UNPROCESSABLE_ENTITY, &headers).await
         }
         Err(r) => Err(map_register_refusal(r, &auth)),
     }
@@ -944,7 +945,7 @@ async fn corrections(
         reason: reason.chars().take(280).collect(),
         replacement: replacement.into(),
     };
-    render_register_page(&req, &auth, &view, None, None, String::new(), Some(correction), String::new(), Suggested::default(), status, &headers).await
+    render_register_page(&req, &auth, &config, &view, None, None, String::new(), Some(correction), String::new(), Suggested::default(), status, &headers).await
 }
 
 #[cfg(test)]

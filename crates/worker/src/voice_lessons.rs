@@ -1,5 +1,6 @@
 use app::http::Db;
 use app::realtimekit::RealtimeKit;
+use app::release::{Releases, withdraw_lessons};
 use db::context::{active_school_ids, begin_job};
 use db::voice_lessons::media;
 use uuid::Uuid;
@@ -53,7 +54,7 @@ async fn close(
 pub async fn sweep(
     db: &Db,
     provider: &RealtimeKit,
-    enabled: bool,
+    releases: &Releases,
     now: u64,
 ) -> Result<(), Failure> {
     let conn = db.lease().await.map_err(|_| "database")?;
@@ -61,7 +62,7 @@ pub async fn sweep(
     drop(conn);
     let mut result = Ok(());
     for school in app::jobs::sweep_schools(&schools, now) {
-        if let Err(error) = sweep_school(db, provider, school, enabled, now).await {
+        if let Err(error) = sweep_school(db, provider, school, releases, now).await {
             result = Err(error);
         }
     }
@@ -72,7 +73,7 @@ async fn sweep_school(
     db: &Db,
     provider: &RealtimeKit,
     school: Uuid,
-    enabled: bool,
+    releases: &Releases,
     now: u64,
 ) -> Result<(), Failure> {
     let mut conn = db.lease().await.map_err(|_| "database")?;
@@ -80,19 +81,17 @@ async fn sweep_school(
         .await
         .map_err(|_| "school context")?;
     media::mark_empty(&job).await.map_err(|_| "voice empty rooms")?;
-    let due = media::due_rooms(&job, 4, !enabled)
+    // 055 FR-007: an explicit off closes the lesson here; its room is then due below.
+    withdraw_lessons(&job, school, releases).await.map_err(|_| "voice withdrawal")?;
+    let due = media::due_rooms(&job, 4)
         .await
         .map_err(|_| "voice deadlines")?;
     let expired = media::expired_participants(&job, 8)
         .await
         .map_err(|_| "voice access")?;
-    let peers = if enabled {
-        media::connected_peers(&job, 3)
-            .await
-            .map_err(|_| "voice peers")?
-    } else {
-        Vec::new()
-    };
+    let peers = media::connected_peers(&job, 3)
+        .await
+        .map_err(|_| "voice peers")?;
     job.commit().await.map_err(|_| "database")?;
     drop(conn);
     let mut result = Ok(());

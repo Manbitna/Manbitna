@@ -99,14 +99,14 @@ pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDa
 
 async fn week(auth: Auth, State(config): State<Config>, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     match params.get("role").and_then(|r| Role::parse(r)) {
-        Some(Role::Teacher) => teacher_week(auth, db, query, config.voice_live).await,
-        Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query, config.voice_live).await,
+        Some(Role::Teacher) => teacher_week(auth, db, query, &config).await,
+        Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query, &config).await,
         Some(Role::Guardian) => crate::web::family::schedule::guardian_first(auth, db, query).await,
         _ => Err(auth.problem(ProblemCode::NotFound)),
     }
 }
 
-async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>, voice_live: bool) -> Result<Response, Problem> {
+async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>, config: &Config) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewOwnSchedule)?;
@@ -130,9 +130,9 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>, voice_
     };
     // 052 FR-002: the audio action sits on the session itself, so a school with one register a day has it too.
     let mut audio = HashMap::new();
-    if crate::web::voice_lessons::available(voice_live) {
+    if crate::web::voice_lessons::available(config.voice_live) {
         for v in views.iter().filter(|v| v.date == today && v.status != "cancelled") {
-            if let Some(action) = crate::web::voice_lessons::session_action(&req, &auth, tr, v.id).await? {
+            if let Some(action) = crate::web::voice_lessons::session_action(&req, &auth, config, tr, v.id).await? {
                 audio.insert(v.id, action);
             }
         }

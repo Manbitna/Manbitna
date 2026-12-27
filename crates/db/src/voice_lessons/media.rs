@@ -546,19 +546,19 @@ pub async fn mark_empty(job: &Job<'_>) -> Outcome<()> {
 }
 
 /// Closed, expired, disabled, abandoned or unauthorised meetings still requiring provider cleanup.
-pub async fn due_rooms(job: &Job<'_>, limit: i64, force: bool) -> Outcome<Vec<(Uuid, Uuid)>> {
+pub async fn due_rooms(job: &Job<'_>, limit: i64) -> Outcome<Vec<(Uuid, Uuid)>> {
     let grace = domain::voice_lessons::EMPTY_ROOM_GRACE.num_seconds();
     let empty = nobody_connected!();
     let sql = format!(
         "SELECT l.id, l.provider_meeting_id {ROOM_BASE}
          WHERE l.school_id = app.current_school_id() AND l.realtime
            AND l.provider_meeting_id IS NOT NULL AND NOT l.media_inactive
-           AND ($2 OR ({CLOSED}) OR NOT ({HOST_CURRENT})
+           AND (({CLOSED}) OR NOT ({HOST_CURRENT})
              OR (l.empty_since <= statement_timestamp() - interval '{grace} seconds' AND {empty}))
          ORDER BY l.deadline, l.id LIMIT $1"
     );
     job.tx
-        .query_typed(&sql, &[(&limit, Type::INT8), (&force, Type::BOOL)])
+        .query_typed(&sql, &[(&limit, Type::INT8)])
         .await?
         .iter()
         .map(|r| Ok((r.try_get(0)?, r.try_get(1)?)))

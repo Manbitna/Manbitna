@@ -74,6 +74,8 @@ pub struct Card {
     pub starts: Option<chrono::NaiveTime>,
     pub ends: Option<chrono::NaiveTime>,
     pub room: Option<String>,
+    /// The teacher membership that hosts it, which its release follows (055).
+    pub host_membership: Uuid,
 }
 
 #[derive(Debug)]
@@ -323,6 +325,43 @@ async fn roster(req: &Request<'_>, session_id: Uuid) -> Outcome<Roster> {
     })
 }
 
+/// The school's live lessons with the teacher membership that hosts each, for the release sweep. An
+/// expired lesson can stay unstamped until its group starts again, so `closed_at` alone is not enough.
+pub async fn open_hosts(job: &Job<'_>) -> Outcome<Vec<(Uuid, Uuid)>> {
+    let sql = format!(
+        "SELECT l.id, l.host_membership_id {ROOM_BASE}
+         WHERE l.school_id = app.current_school_id() AND l.closed_at IS NULL AND NOT ({CLOSED})"
+    );
+    job.tx
+        .query_typed(&sql, &[])
+        .await?
+        .iter()
+        .map(|row| Ok((row.try_get(0)?, row.try_get(1)?)))
+        .collect()
+}
+
+/// Closes a lesson whose release was switched off (055 FR-007). Its provider room is closed by the sweep.
+pub async fn withdraw(job: &Job<'_>, id: Uuid) -> Outcome<()> {
+    let changed = job
+        .tx
+        .query_typed(
+            "UPDATE voice_lessons SET closed_at = statement_timestamp(), close_reason = 'withdrawn'
+             WHERE school_id = app.current_school_id() AND id = $1 AND closed_at IS NULL RETURNING id",
+            &[(&id, Type::UUID)],
+        )
+        .await?;
+    if !changed.is_empty() {
+        audit(
+            &job.tx,
+            job,
+            job.request_id,
+            &AuditEvent::new("voice.lesson_ended", "voice_lesson", id).reason("withdrawn"),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
 pub async fn audience(req: &Request<'_>, session_id: Uuid) -> Outcome<Audience> {
     Ok(roster(req, session_id).await?.audience)
 }
@@ -364,7 +403,7 @@ const ROOM_COLUMNS: &str = "
     l.id, l.session_id, l.group_id, g.label AS group_name, pr.name AS subject,
     coalesce(nullif(btrim(hp.name_ar), ''), hp.name_latin, '') AS teacher,
     l.deadline, l.host_generation, l.host_session_id, l.host_muted,
-    l.realtime, l.media_live_at, l.host_provider_id,
+    l.realtime, l.media_live_at, l.host_provider_id, l.host_membership_id,
     (SELECT s.start_time FROM sessions s WHERE (s.school_id, s.id) = (l.school_id, l.session_id)) AS starts,
     (SELECT s.end_time FROM sessions s WHERE (s.school_id, s.id) = (l.school_id, l.session_id)) AS ends,
     (SELECT rm.name FROM sessions s JOIN rooms rm ON (rm.school_id, rm.id) = (s.school_id, s.room_id)
@@ -423,6 +462,7 @@ fn card(row: &Row, pupil: Option<Pupil>) -> Outcome<Card> {
         starts: row.try_get("starts")?,
         ends: row.try_get("ends")?,
         room: row.try_get("room")?,
+        host_membership: row.try_get("host_membership_id")?,
     })
 }
 

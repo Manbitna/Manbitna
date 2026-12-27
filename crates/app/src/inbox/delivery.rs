@@ -85,6 +85,8 @@ pub trait InboxEmail: Send + Sync {
 pub struct Outbound {
     pub push: Arc<dyn Push>,
     pub email: Arc<dyn InboxEmail>,
+    /// 055: lesson alerts stop when the lesson's release is explicitly off.
+    pub releases: &'static crate::release::Releases,
 }
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -461,6 +463,11 @@ async fn deliver(
             job.commit().await?;
             return Ok(None);
         };
+        if ports.releases.lesson(school_id, words.host_membership).await == crate::release::Release::Off {
+            finish(&job, &target, staff, Completion::Skipped("ineligible")).await?;
+            job.commit().await?;
+            return Ok(None);
+        }
         let pupil = words.pupil.split_whitespace().next().unwrap_or(&words.pupil);
         line = Some(tr.t_args("voice-alert-started", &i18n::Args::new()
             .str("child", pupil).str("group", words.group).str("teacher", words.teacher)));

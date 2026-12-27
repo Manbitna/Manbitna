@@ -42,3 +42,7 @@ ENVIRONMENT=dev
 # Optional (feature 036): store reviewer sign-in, `email:code` with a six-digit code. Unset or empty
 # means off. Never in the demo build.
 # REVIEW_SIGN_IN=reviewer@example.test:123456
+
+# 055: which features are released locally (there is no Flagship here). Read only when
+# ENVIRONMENT=dev. A flag not named is unknown, so nothing new is offered.
+RELEASE_OVERRIDES=voice-lessons=on,voice-lessons-teachers=on

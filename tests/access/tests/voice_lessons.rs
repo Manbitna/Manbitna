@@ -66,7 +66,7 @@ async fn school() -> Option<School> {
         .await
         .unwrap();
     let (group, staff): (Uuid, Uuid) = (row.get(0), row.get(1));
-    let session = session_now(&db, group, staff).await;
+    let session = session_now(&db, ids::SIDR, group, staff).await;
     db.owner
         .execute("INSERT INTO voice_policies (school_id, enabled) VALUES ($1, true)", &[&ids::SIDR])
         .await
@@ -74,14 +74,14 @@ async fn school() -> Option<School> {
     Some(School { db, group, staff, session, signed_in: Default::default() })
 }
 
-async fn session_now(db: &TestDb, group: Uuid, staff: Uuid) -> Uuid {
+pub(crate) async fn session_now(db: &TestDb, school: Uuid, group: Uuid, staff: Uuid) -> Uuid {
     let id = new_id();
     db.owner
         .execute(
             "UPDATE sessions s SET status = 'cancelled', cancel_reason = 'office' FROM schools sc
               WHERE sc.id = s.school_id AND s.school_id = $1 AND s.status <> 'cancelled'
                 AND s.session_date = (now() AT TIME ZONE sc.timezone)::date",
-            &[&ids::SIDR],
+            &[&school],
         )
         .await
         .unwrap();
@@ -96,7 +96,7 @@ async fn session_now(db: &TestDb, group: Uuid, staff: Uuid) -> Uuid {
                     $4, 'one_off'
                FROM schools sc, LATERAL (SELECT now() AT TIME ZONE sc.timezone AS at) local
               WHERE sc.id = $2",
-            &[&id, &ids::SIDR, &group, &staff],
+            &[&id, &school, &group, &staff],
         )
         .await
         .unwrap();
@@ -301,7 +301,7 @@ async fn an_away_seat_expires_and_an_abandoned_room_closes() {
         for seat in &seats {
             media::mark_participant_revoked(&job, *seat).await.unwrap();
         }
-        let rooms = media::due_rooms(&job, 4, false).await.unwrap();
+        let rooms = media::due_rooms(&job, 4).await.unwrap();
         job.commit().await.unwrap();
         (seats.len(), rooms.len())
     };

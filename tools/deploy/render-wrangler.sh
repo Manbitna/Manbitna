@@ -150,4 +150,6 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" --arg revision "$revisio
         }
       }) * ($d.otlp_destinations // {}))
     }
+    # 055: the release flags. Absent in the demo, and in state applied before 055.
+    + (if $d.flagship_app_id != null then { flagship: [ { binding: "FLAGS", app_id: $d.flagship_app_id } ] } else {} end)
 ' <<<"$outputs"

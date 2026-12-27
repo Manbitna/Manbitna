@@ -599,11 +599,12 @@ pub struct VoiceAlertWords {
     pub pupil: String,
     pub group: String,
     pub teacher: String,
+    pub host_membership: Uuid,
 }
 
 pub async fn voice_alert_words(job: &Job<'_>, dispatch: Uuid) -> Result<Option<VoiceAlertWords>> {
     let rows = job.tx.query_typed(
-        "SELECT coalesce(p.name_ar, p.name_latin, ''), g.label, coalesce(h.name_ar, h.name_latin, '')
+        "SELECT coalesce(p.name_ar, p.name_latin, ''), g.label, coalesce(h.name_ar, h.name_latin, ''), l.host_membership_id
          FROM inbox_dispatches d JOIN inbox_feature_sources f
             ON (d.school_id, d.intent_id) = (f.school_id, f.intent_id) AND f.source_table = 'voice_lessons'
          JOIN voice_lessons l ON (l.school_id, l.id) = (f.school_id, f.source_id)
@@ -614,5 +615,5 @@ pub async fn voice_alert_words(job: &Job<'_>, dispatch: Uuid) -> Result<Option<V
          WHERE d.school_id = app.current_school_id() AND d.id = $1",
         &[(&dispatch, Type::UUID)],
     ).await?;
-    Ok(rows.first().map(|r| VoiceAlertWords { pupil: r.get(0), group: r.get(1), teacher: r.get(2) }))
+    Ok(rows.first().map(|r| VoiceAlertWords { pupil: r.get(0), group: r.get(1), teacher: r.get(2), host_membership: r.get(3) }))
 }

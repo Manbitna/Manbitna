@@ -27,7 +27,7 @@ END $$;
 ALTER TABLE voice_lessons
     ADD CONSTRAINT voice_lessons_deadline CHECK (deadline > started_at),
     ADD CONSTRAINT voice_lessons_close_reason CHECK (close_reason IN
-        ('teacher_ended', 'opted_out', 'deadline', 'host_absent', 'authority_lost', 'empty'));
+        ('teacher_ended', 'opted_out', 'deadline', 'host_absent', 'authority_lost', 'withdrawn', 'empty'));
 
 CREATE UNIQUE INDEX voice_lessons_open_session ON voice_lessons (school_id, session_id)
     WHERE closed_at IS NULL;

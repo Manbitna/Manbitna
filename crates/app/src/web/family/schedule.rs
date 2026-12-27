@@ -36,7 +36,7 @@ pub fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/child/{student_id}/schedule", get(guardian_week))
 }
 
-async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>, role: Role, student: Option<Uuid>, voice_live: bool) -> Result<Response, Problem> {
+async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>, role: Role, student: Option<Uuid>, config: &Config) -> Result<Response, Problem> {
     crate::web::teacher::schedule::dated(&mut query);
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -73,7 +73,7 @@ async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>,
         views.push(holiday_marker(*date, kind, label));
     }
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Family { reach, student: student_id }, w.from, w.to, None).await.map_err(internal)?;
-    let live = crate::web::voice_lessons::cards(&req, &auth, Some(student_id), voice_live).await?;
+    let live = crate::web::voice_lessons::cards(&req, &auth, Some(student_id), config).await?;
     let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| schedule::CellLinks {
         primary: match student {
             Some(id) => school_path(&actor.school.slug, format_args!("/guardian/child/{id}/attendance")),
@@ -157,8 +157,8 @@ fn holiday_marker(date: chrono::NaiveDate, kind: &str, label: &str) -> db::timet
 }
 
 /// The student's own week (called by the teacher module's `{role}` route).
-pub async fn student_week(auth: Auth, db: Db, query: HashMap<String, String>, voice_live: bool) -> Result<Response, Problem> {
-    read_and_render(auth, db, query, Role::Student, None, voice_live).await
+pub async fn student_week(auth: Auth, db: Db, query: HashMap<String, String>, config: &Config) -> Result<Response, Problem> {
+    read_and_render(auth, db, query, Role::Student, None, config).await
 }
 
 /// `GET /s/{slug}/guardian/schedule` (019 US4, contracts "Web routes"): the first child linked today, on the
@@ -216,5 +216,5 @@ async fn guardian_week(auth: Auth, State(config): State<Config>, Path(params): P
         return Err(auth.problem(ProblemCode::NotFound));
     }
     let id = params.get("student_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    read_and_render(auth, db, query, Role::Guardian, Some(id), config.voice_live).await
+    read_and_render(auth, db, query, Role::Guardian, Some(id), &config).await
 }
