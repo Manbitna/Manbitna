@@ -26,7 +26,7 @@
   overflow-wrap: anywhere;
 }
 
-.account-card .seg-input:checked + .seg-text {
+.account-card .seg-input:checked + .seg-text, .inbox-kind .seg-input:checked + .seg-text {
   background-color: var(--mb-main-tint);
   color: var(--mb-main-text);
 }
