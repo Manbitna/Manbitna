@@ -70,6 +70,7 @@ internal fun GroupRosterScreen(
             name = "group-roster",
             list = list,
             rows = rows,
+            printTitle = title,
             emptyText = stringResource(R.string.sched_empty_roster),
             print = print,
             modifier = Modifier.weight(1f),

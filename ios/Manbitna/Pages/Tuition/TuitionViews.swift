@@ -38,10 +38,11 @@ struct TuitionChargeView: View {
                     state: $listState, rows: rows(charge), total: rows(charge).count,
                     emptyText: l10n.t("tuition-adjustments-empty"),
                     bulk: [],
-                    onPrint: {
+                    printTitle: l10n.t("tuition-charge-title"),
+                    onPrint: { printed in
                         Task {
                             await printing.run(
-                                TuitionPrint(service: service, list: .charge(chargeId), state: listState),
+                                TuitionPrint(service: service, list: .charge(chargeId), state: printed),
                                 title: l10n.t("tuition-charge-title")
                             )
                         }
@@ -338,10 +339,11 @@ struct TuitionAccountView: View {
                 if account.charges.contains(where: { $0.id == row.id }) { open(SchoolRoute(.TuitionCharge, id: row.id)) }
             } : nil,
             bulk: [],
-            onPrint: {
+            printTitle: l10n.t(isStatement ? "tuition-statement-title" : "tuition-payer-title"),
+            onPrint: { printed in
                 Task {
                     await printing.run(
-                        TuitionPrint(service: service, list: isStatement ? .statement : .payer(account.payerId), state: listState),
+                        TuitionPrint(service: service, list: isStatement ? .statement : .payer(account.payerId), state: printed),
                         title: l10n.t(isStatement ? "tuition-statement-title" : "tuition-payer-title")
                     )
                 }

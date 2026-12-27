@@ -180,6 +180,7 @@ fun PeopleAdminScreen(
             name = "people-list",
             list = data,
             rows = rows,
+            printTitle = stringResource(R.string.people_title),
             emptyText = stringResource(R.string.people_empty),
             print = { print("admin/people/print", audience(it)) },
             modifier = Modifier.weight(1f),

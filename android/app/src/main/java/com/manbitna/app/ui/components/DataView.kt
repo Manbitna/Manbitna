@@ -1,5 +1,7 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.activity.compose.BackHandler
@@ -93,6 +95,8 @@ data class MbDataViewState(
     val ids: Set<String> = emptySet(),
     val all: Boolean = false,
     val selecting: Boolean = false,
+    /** The title typed for one printout (056 FR-019); only the state handed to `onPrint` carries it. */
+    val title: String = "",
 ) : Serializable {
     /** A new view, search or filter clears the selection (FR-022); the same value changes nothing. */
     fun withView(key: String?) = if (key == view) this else leaveSelection().copy(view = key)
@@ -178,7 +182,8 @@ fun mbLtr(text: String) = "\u2066$text\u2069"
 /**
  * Views, bar, chips, rows, footer, selection bar and the empty, loading and failed states of a list.
  * It scrolls by itself. [total] counts every result of [state]; [rows] are those loaded.
- * [onPrint] reads [state] (ids, or all, or neither). [views] start with the default.
+ * [onPrint] gets the state to print (ids, or all, or neither, and a typed title); [printTitle] is the usual
+ * title it offers to change. [views] start with the default.
  */
 @Composable
 fun MbDataView(
@@ -187,7 +192,8 @@ fun MbDataView(
     rows: List<MbDataRow>,
     total: Int,
     emptyText: String,
-    onPrint: () -> Unit,
+    printTitle: String,
+    onPrint: (MbDataViewState) -> Unit,
     modifier: Modifier = Modifier,
     views: List<MbViewTab> = emptyList(),
     /** Null on lists without search. */
@@ -215,6 +221,9 @@ fun MbDataView(
     val space = LocalMbSpacing.current
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    // The title being typed before a print; null when nothing is asked.
+    var naming by rememberSaveable { mutableStateOf<String?>(null) }
+    val askTitle = { naming = printTitle }
     var barHeight by rememberSaveable { mutableStateOf(0) }
     BackHandler(enabled = state.selecting) { onStateChange(state.leaveSelection()) }
     val loaded = rows.map { it.id }
@@ -231,10 +240,10 @@ fun MbDataView(
                 }
                 // The two bars trade places at one height and the chips stay, so that no row moves under the finger.
                 if (state.selecting) {
-                    SelectionBar(state, total, bulk, onStateChange, onPrint, Modifier.heightIn(min = maxOf(64.dp, with(LocalDensity.current) { barHeight.toDp() })))
+                    SelectionBar(state, total, bulk, onStateChange, askTitle, Modifier.heightIn(min = maxOf(64.dp, with(LocalDensity.current) { barHeight.toDp() })))
                 } else {
                     Box(Modifier.onSizeChanged { barHeight = it.height }) {
-                        DataBar(state, onStateChange, searchLabel, filters.isNotEmpty() || sorts.isNotEmpty(), onPrint) { sheetOpen = true }
+                        DataBar(state, onStateChange, searchLabel, filters.isNotEmpty() || sorts.isNotEmpty(), askTitle) { sheetOpen = true }
                     }
                 }
                 FilterChips(state, filters, onStateChange)
@@ -289,6 +298,24 @@ fun MbDataView(
         }
     } }
 
+    naming?.let { typed ->
+        val print = {
+            naming = null
+            onPrint(state.copy(title = typed.trim().takeIf { it != printTitle }.orEmpty()))
+        }
+        MbBottomSheet(onDismiss = { naming = null }, title = stringResource(R.string.progress_print_action)) {
+            Column(verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                MbTextField(
+                    value = typed,
+                    onValueChange = { naming = it.take(120) },
+                    label = stringResource(R.string.dv_print_title),
+                    imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { print() }),
+                )
+                MbButton(stringResource(R.string.progress_print_action), print, Modifier.fillMaxWidth())
+            }
+        }
+    }
     rows.firstOrNull { it.id == menuFor }?.let { row ->
         MbBottomSheet(onDismiss = { menuFor = null }, title = row.title) { MbRowMenu(row) { menuFor = null } }
     }

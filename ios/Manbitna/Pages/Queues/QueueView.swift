@@ -45,6 +45,7 @@ func queueSelection(_ state: MbDataViewState, firstView: String?) -> Data? {
         "ids": state.ids.sorted(), "all": state.all,
     ]
     if let sort = state.sort { body["sort"] = sort }
+    if !state.title.isEmpty { body["title"] = state.title }
     return try? JSONSerialization.data(withJSONObject: body)
 }
 
@@ -164,7 +165,10 @@ struct QueueView<Item: Decodable & Sendable>: View {
                 totals.isEmpty ? nil : totals.map { "\($0.label) \(mbLtr($0.text))" }.joined(separator: " · ")
             },
             cut: page?.truncated == true,
-            onPrint: {
+            printTitle: printName,
+            onPrint: { printed in
+                var asked = asked
+                (asked.ids, asked.all, asked.title) = (printed.ids, printed.all, printed.title)
                 run {
                     let pdf = try await source.post(printPath ?? "\(path)/print", json: queueSelection(asked, firstView: first))
                     document = try PrintedPDF.write(pdf, name: printName)
@@ -315,7 +319,7 @@ struct LocalRowsView<Header: View>: View {
     var body: some View {
         MbDataView(
             state: $state, rows: rows, total: rows.count, emptyText: emptyText, views: views, phase: phase, onRetry: onRetry,
-            onOpen: onOpen.map { open in { open($0.id) } }, bulk: [], onPrint: { Task { await printRows() } },
+            onOpen: onOpen.map { open in { open($0.id) } }, bulk: [], printTitle: title, onPrint: { printed in Task { await printRows(printed) } },
             header: {
                 VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                     header()
@@ -331,10 +335,10 @@ struct LocalRowsView<Header: View>: View {
         .quickLookPreview($document)
     }
 
-    private func printRows() async {
+    private func printRows(_ printed: MbDataViewState) async {
         printFailed = false
         do {
-            let pdf = try await source.post(printPath, json: queueSelection(state, firstView: views.first?.key))
+            let pdf = try await source.post(printPath, json: queueSelection(printed, firstView: views.first?.key))
             document = try PrintedPDF.write(pdf, name: title)
         } catch {
             printFailed = true

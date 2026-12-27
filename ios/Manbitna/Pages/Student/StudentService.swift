@@ -121,6 +121,7 @@ struct StudentsService: Sendable, StudentImportService {
         let (client, id) = (client, membershipId)
         let body = StudentSchemas.StudentPrint(
             view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            title: state.title.isEmpty ? nil : state.title,
             filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
         )
         return try await API.run {
@@ -229,6 +230,7 @@ struct StudentsService: Sendable, StudentImportService {
         let (client, id) = (client, membershipId)
         let body = StudentSchemas.ListPrint(
             view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            title: state.title.isEmpty ? nil : state.title,
             filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
         )
         return try await API.run {

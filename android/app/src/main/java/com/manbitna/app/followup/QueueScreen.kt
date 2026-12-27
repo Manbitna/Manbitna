@@ -56,6 +56,7 @@ internal fun queueSelection(state: MbDataViewState, firstView: String?): JSONObj
     .put("ids", org.json.JSONArray(state.ids.toList()))
     .put("all", state.all)
     .apply { state.sort?.let { put("sort", it) } }
+    .apply { if (state.title.isNotEmpty()) put("title", state.title) }
 
 private data class Loaded(
     val rows: List<JSONObject> = emptyList(),
@@ -176,7 +177,8 @@ internal fun QueueScreen(
         total = loaded?.total ?: 0,
         cut = loaded?.cut == true,
         emptyText = emptyText,
-        onPrint = { run { printPdf(context, printName, source.print(printPath, queueSelection(asking, first))) } },
+        printTitle = printName,
+        onPrint = { printing -> run { printPdf(context, printName, source.print(printPath, queueSelection(asking.copy(ids = printing.ids, all = printing.all, title = printing.title), first))) } },
         modifier = modifier,
         header = header,
         totals = loaded?.totals,
@@ -293,11 +295,12 @@ internal fun LocalRows(
         rows = rows,
         total = rows.size,
         emptyText = emptyText,
-        onPrint = {
+        printTitle = title,
+        onPrint = { printing ->
             printFailed = false
             scope.launch {
                 try {
-                    printPdf(context, title, source.print(printPath, queueSelection(state, views.firstOrNull()?.key)))
+                    printPdf(context, title, source.print(printPath, queueSelection(printing, views.firstOrNull()?.key)))
                 } catch (_: ProblemException) {
                     printFailed = true
                 }

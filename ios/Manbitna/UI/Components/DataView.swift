@@ -13,6 +13,8 @@ struct MbDataViewState: Equatable, Hashable, Sendable {
     var ids: Set<String> = []
     var all = false
     var selecting = false
+    /// The title typed for one printout (056 FR-019); only the state handed to `onPrint` carries it.
+    var title = ""
 
     /// A new view, search or filter clears the selection (FR-022); the same value changes nothing.
     func withView(_ key: String?) -> Self {
@@ -171,7 +173,8 @@ private struct MbCardSlice: ViewModifier {
 
 /// Views, bar, chips, rows, footer, selection bar and the empty, loading and failed states of a list.
 /// It scrolls by itself. `total` counts every result of `state`; `rows` are those loaded.
-/// `onPrint` reads the state (ids, or all, or neither). `views` start with the default.
+/// `onPrint` gets the state to print (ids, or all, or neither, and a typed title); `printTitle` is the
+/// usual title it offers to change. `views` start with the default.
 struct MbDataView<Header: View>: View {
     @Binding var state: MbDataViewState
     let rows: [MbDataRow]
@@ -196,7 +199,8 @@ struct MbDataView<Header: View>: View {
     /// The one line of totals of a money list, above the footer (046 FR-003).
     var totals: String?
     var cut = false
-    let onPrint: () -> Void
+    let printTitle: String
+    let onPrint: (MbDataViewState) -> Void
     /// Scrolls above the card: a money total line.
     @ViewBuilder var header: () -> Header
 
@@ -206,6 +210,8 @@ struct MbDataView<Header: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var menuFor: String?
     @State private var sheetOpen = false
+    /// The title being typed before a print; nil when nothing is asked.
+    @State private var naming: String?
     @State private var barHeight: CGFloat = 0
 
     var body: some View {
@@ -224,10 +230,35 @@ struct MbDataView<Header: View>: View {
         .mbBottomSheet(isPresented: menuOpen, title: menuRow?.title) {
             if let row = menuRow { MbRowMenu(row: row) { menuFor = nil } }
         }
+        .mbBottomSheet(
+            isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
+            title: l10n.t("progress-print-action")
+        ) {
+            VStack(spacing: Tokens.Space.s3) {
+                MbTextField(
+                    label: l10n.t("dv-print-title"),
+                    text: Binding(get: { naming ?? "" }, set: { if naming != nil { naming = String($0.prefix(120)) } })
+                )
+                .submitLabel(.done)
+                .onSubmit(printNamed)
+                MbButton(l10n.t("progress-print-action"), action: printNamed)
+            }
+            .padding(Tokens.Space.s4)
+        }
         .modifier(MbFilterSheet(
             isPresented: $sheetOpen, state: $state, filters: filters, sorts: sorts,
             resultCount: draftCount, onDraftChange: onDraftChange
         ))
+    }
+
+    private func askTitle() { naming = printTitle }
+
+    private func printNamed() {
+        guard let typed = naming?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        naming = nil
+        var printing = state
+        printing.title = typed == printTitle ? "" : typed
+        onPrint(printing)
     }
 
     private var menuRow: MbDataRow? { rows.first { $0.id == menuFor } }
@@ -309,7 +340,7 @@ struct MbDataView<Header: View>: View {
             }
             HStack(spacing: Tokens.Space.s1) {
                 if !filters.isEmpty || !sorts.isEmpty { filterButton }
-                MbIconButton(icon: "printer", label: l10n.t("progress-print-action"), action: onPrint)
+                MbIconButton(icon: "printer", label: l10n.t("progress-print-action"), action: askTitle)
                 MbIconButton(icon: "circle-check", label: l10n.t("mobile-data-view-select")) {
                     state = state.startSelecting()
                 }
@@ -359,7 +390,7 @@ struct MbDataView<Header: View>: View {
                     enabled: item.enabled && count > 0, action: item.action
                 )
             }
-            MbIconButton(icon: "printer", label: l10n.t("mobile-data-view-print-selected"), enabled: count > 0, action: onPrint)
+            MbIconButton(icon: "printer", label: l10n.t("mobile-data-view-print-selected"), enabled: count > 0, action: askTitle)
             MbIconButton(icon: "x", label: l10n.t("mobile-data-view-unselect")) { state = state.leaveSelection() }
         }
         .padding(.trailing, Tokens.Space.s3)
@@ -525,13 +556,13 @@ extension MbDataView where Header == EmptyView {
         phase: MbDataPhase = .ready, onRetry: @escaping () -> Void = {}, loadingMore: Bool = false,
         onLoadMore: @escaping () -> Void = {}, onOpen: ((MbDataRow) -> Void)? = nil, bulk: [MbDataAction] = [],
         draftCount: Int? = nil, onDraftChange: @escaping (MbDataViewState) -> Void = { _ in },
-        onPrint: @escaping () -> Void
+        printTitle: String, onPrint: @escaping (MbDataViewState) -> Void
     ) {
         self.init(
             state: state, rows: rows, total: total, emptyText: emptyText, views: views, searchLabel: searchLabel,
             filters: filters, sorts: sorts, phase: phase, onRetry: onRetry, loadingMore: loadingMore,
             onLoadMore: onLoadMore, onOpen: onOpen, bulk: bulk, draftCount: draftCount,
-            onDraftChange: onDraftChange, onPrint: onPrint, header: { EmptyView() }
+            onDraftChange: onDraftChange, printTitle: printTitle, onPrint: onPrint, header: { EmptyView() }
         )
     }
 }

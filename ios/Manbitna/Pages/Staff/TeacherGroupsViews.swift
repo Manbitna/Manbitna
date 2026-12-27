@@ -33,8 +33,9 @@ struct MyGroupsList: View {
             phase: model.answered || model.failure == nil ? (model.answered ? .ready : .loading) : .failed,
             onRetry: { Task { await model.loadGroups() } },
             onOpen: { onOpen($0.id) }, bulk: [],
-            onPrint: {
-                Task { await printing.run(model.printSource(groupId: nil, state: listState), title: l10n.t("groups-teacher-title")) }
+            printTitle: l10n.t("groups-teacher-title"),
+            onPrint: { printed in
+                Task { await printing.run(model.printSource(groupId: nil, state: printed), title: l10n.t("groups-teacher-title")) }
             },
             header: {
                 if let failure = printing.failure { AbsenceProblemBanner(error: failure) }
@@ -87,8 +88,9 @@ struct ClassRosterView: View {
             onRetry: { Task { await load() } },
             onOpen: { onOpenStudent($0.id) },
             bulk: noteService == nil ? [] : [noteAction { listState.all ? Set(pupils.map(\.id)) : listState.ids }],
-            onPrint: {
-                var state = listState
+            printTitle: l10n.t("groups-roster-title"),
+            onPrint: { printed in
+                var state = printed
                 state.view = view
                 Task { await printing.run(model.printSource(groupId: groupId, state: state), title: l10n.t("groups-roster-title")) }
             },

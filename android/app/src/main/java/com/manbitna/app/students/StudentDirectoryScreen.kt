@@ -197,6 +197,7 @@ fun StudentDirectoryScreen(
             name = "students",
             list = data,
             rows = rows,
+            printTitle = stringResource(R.string.students_directory_title),
             emptyText = stringResource(
                 when {
                     data.state.view != null -> R.string.students_empty_filter

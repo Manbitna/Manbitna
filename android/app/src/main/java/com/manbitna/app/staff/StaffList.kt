@@ -81,6 +81,7 @@ internal fun StaffDirectoryList(
         name = "staff-list",
         list = data,
         rows = rows,
+        printTitle = stringResource(if (teachers) R.string.teachers_directory_title else R.string.employees_directory_title),
         emptyText = stringResource(R.string.staff_empty),
         print = { print("staff/print?directory=" + (if (teachers) "teachers" else "employees"), it) },
         modifier = modifier,

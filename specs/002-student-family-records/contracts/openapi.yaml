@@ -1448,6 +1448,9 @@ components:
           type: string
         sort:
           type: string
+        title:
+          type: string
+          maxLength: 120
         filters:
           type: object
           additionalProperties:

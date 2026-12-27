@@ -95,8 +95,8 @@ struct MbDataListView<Item: Sendable>: View {
             searchLabel: searchLabel, filters: filters, phase: list.phase, onRetry: { Task { await list.load() } },
             loadingMore: list.loadingMore, onLoadMore: { Task { await list.more() } }, onOpen: onOpen, bulk: bulk,
             draftCount: draftCount, onDraftChange: { draft = $0 },
-            onPrint: {
-                let state = list.state
+            printTitle: title,
+            onPrint: { state in
                 Task { await printing.run(ListPrint { [document] () async throws(APIError) -> Data in try await document(state) }, title: title) }
             }
         )

@@ -61,6 +61,7 @@ fun MbDataViewState.printBody(): JSONObject = JSONObject().apply {
     put("filters", JSONObject(filters))
     put("ids", JSONArray(ids.toList()))
     put("all", all)
+    if (title.isNotEmpty()) put("title", title)
 }
 
 /** What a list screen holds: its state and the loaded rows. Kept by the screen across a visit to a record. */
@@ -126,6 +127,7 @@ internal fun <T> DataListView(
     list: DataList<T>,
     rows: List<MbDataRow>,
     emptyText: String,
+    printTitle: String,
     print: suspend (JSONObject) -> ByteArray,
     modifier: Modifier = Modifier,
     views: List<MbViewTab> = emptyList(),
@@ -158,8 +160,9 @@ internal fun <T> DataListView(
         rows = rows,
         total = list.page.total,
         emptyText = emptyText,
-        onPrint = {
-            val body = list.state.printBody()
+        printTitle = printTitle,
+        onPrint = { printing ->
+            val body = printing.printBody()
             scope.launch {
                 try {
                     printPdf(context, printLabel, print(body))

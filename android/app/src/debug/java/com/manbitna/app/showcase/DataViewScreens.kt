@@ -102,6 +102,7 @@ fun DataViewDemoScreen(demo: DataViewDemo, modifier: Modifier = Modifier) {
         rows = rows,
         total = if (demo == DataViewDemo.Queue || demo == DataViewDemo.Days) rows.size else if (rows.isEmpty()) 0 else 96,
         emptyText = "لا يوجد طلاب مسجّلون بعد.",
+        printTitle = "الطلاب",
         onPrint = {},
         modifier = modifier.background(LocalMbColors.current.bg).padding(vertical = 8.dp),
         views = if (demo == DataViewDemo.Days) emptyList() else demoViews,
