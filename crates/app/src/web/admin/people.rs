@@ -721,7 +721,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
             row.actions.items.extend(invite.items);
             if office {
                 let mine = insured.get(&p.person_id).map(|s| s.insured);
-                row.cells.insert(3, listing::insurance_cell(tr, mine));
+                row.cells.insert(4, listing::insurance_cell(tr, mine));
                 if let Some(mine) = mine {
                     row.actions.items.push(listing::insurance_action(tr, &base, p.person_id, mine, &list_state(state)));
                 }
@@ -745,6 +745,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
     email.optional = true;
     let mut access = listing::column(tr, "access", "erg-person-access", 18);
     access.trail = true;
+    access.kind = crate::data_view::FieldKind::Additional;
     Ok(listing::Listing {
         id: "people",
         title_key: "people-title",
@@ -754,12 +755,13 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
         filters: if office { vec![show, role, listing::insurance_filter(tr)] } else { vec![show, role] },
         columns: vec![
             listing::column(tr, "name", "people-col-name", 24),
+            listing::recommended(listing::column(tr, "birth", "students-field-dob", 14)),
             listing::recommended(listing::column(tr, "relation", "erg-person-relation", 18)),
             listing::recommended(email),
             access,
         ].into_iter().enumerate().fold(Vec::new(), |mut all, (i, column)| {
             // 049: where form of address was.
-            if i == 3 && office {
+            if i == 4 && office {
                 all.push(listing::insurance_column(tr));
             }
             all.push(column);
@@ -782,7 +784,9 @@ fn row(actor: &Actor, tr: Translator, state: &State_, writer: &crate::web::conve
     } else {
         Cell { ltr: true, ..Cell::plain(person.email.clone()) }
     };
-    let second = [&person.latin, &person.access_reason].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+    let birth = p.date_of_birth.map(|d| crate::web::students::common::day(d, tr)).unwrap_or_default();
+    // The phone row shows the birth date by default (056 FR-020), so it leads the second line.
+    let second = [&person.latin, &birth, &person.access_reason].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
     let edit = may(actor, Action::ManagePeople).then(|| person.edit_href.clone());
     let mut items = Vec::new();
     items.extend(writer.row(p.person_id, db::conversations::direct::Audience::Staff).or_else(|| writer.row(p.person_id, db::conversations::direct::Audience::Guardian)));
@@ -801,6 +805,7 @@ fn row(actor: &Actor, tr: Translator, state: &State_, writer: &crate::web::conve
         href: edit.unwrap_or_default(),
         cells: vec![
             Cell::plain(person.name),
+            Cell::plain(if birth.is_empty() { "–".to_string() } else { birth }),
             Cell::plain(person.relation),
             email,
             Cell::chip(person.access_kind, person.access_label),

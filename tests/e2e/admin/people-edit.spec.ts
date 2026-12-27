@@ -19,6 +19,10 @@ test('013 directory has one list, atomic editing, retained errors and context', 
   const row = page.getByTestId('row');
   await expect(row).toHaveCount(1);
   await expect(page.locator('.people-cards')).toHaveCount(0);
+  // 056 FR-020: access status is off until chosen.
+  await page.locator('.dv [popovertarget^="dv-c-"]').first().click();
+  await page.locator('.dv-cols form:visible').getByLabel('حالة الوصول').check();
+  await page.locator('.dv-cols form:visible').getByRole('button', { name: 'حفظ' }).click();
   await expect(row).toContainText('بلا حساب');
   const opener = row.locator('a.dv-id');
   await opener.click();

@@ -781,6 +781,17 @@ async fn the_office_marks_filters_and_alone_sees_insurance() {
     // People: the column took the place of form of address.
     let people = site.get("/s/sidr/director/admin/people?show=all", &director).await;
     assert!(people.body.contains("التأمين") && !people.body.contains("<th scope=\"col\">صيغة المخاطبة"));
+    // 056 FR-020: the birth date is on by default, the access status is off until chosen.
+    let ticked = |key: &str| {
+        let tag = people.body.split(&format!(r#"name="col" value="{key}""#)).nth(1).expect(key);
+        tag.split('>').next().unwrap().contains(" checked")
+    };
+    assert!(ticked("birth") && !ticked("access"));
+    // Saving the choice is answered on every list that has the picker, not "page not found".
+    for path in ["students", "office/staff", "admin/employees", "admin/people"] {
+        let saved = site.form(&format!("/s/sidr/director/{path}/columns"), &director, &[("list", "people"), ("known", "access"), ("col", "access")]).await;
+        assert_eq!(saved.status, 303, "{path}");
+    }
     let staff = site.get("/s/sidr/director/office/staff", &director).await;
     assert!(staff.body.contains("التأمين"));
     assert!(site.get(&format!("{SIDR_DIRECTOR}/{salma}/edit"), &director).await.body.contains(r#"data-testid="insurance""#));

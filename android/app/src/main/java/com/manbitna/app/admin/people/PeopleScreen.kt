@@ -74,6 +74,7 @@ fun PeopleAdminScreen(
     var emailTarget by remember { mutableStateOf<Person?>(null) }
 
     val data = viewModel.data
+    val digits = com.manbitna.app.ui.LocalMbDigits.current
     val editEmail = stringResource(R.string.field_email)
     val endRole = stringResource(R.string.membership_end_title)
     val needsEmail = stringResource(R.string.person_email_needed_hint)
@@ -100,11 +101,13 @@ fun PeopleAdminScreen(
         val open = person.memberships.filter { it.status == "active" || it.status == "invited" }
         val ends = open.map { m -> roleLabel(m.role).let { role -> (if (open.size > 1) "$endRole · $role" else endRole) to m } }
         val parts = invites(person.personId, person.displayName, person.account, null, person.email)
+        val birth = person.dateOfBirth?.let { mbLtr(digits.format(it)) }.orEmpty()
         MbDataRow(
             id = person.personId,
             title = person.displayName,
-            second = (roles + listOf(person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail)).joinToString(" · "),
+            second = (listOfNotNull(birth.ifEmpty { null }) + roles + listOf(person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail)).joinToString(" · "),
             details = mapOf(
+                "birth" to birth,
                 "relation" to roles.joinToString(" · "),
                 "email" to (person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail),
                 "insurance" to person.insured?.let { if (it) insuredLabel else uninsuredLabel }.orEmpty(),
@@ -121,6 +124,7 @@ fun PeopleAdminScreen(
                     )
                 }
             } ?: parts.chip,
+            chipColumn = "access",
             button = parts.button,
             menu = listOf(MbDataAction(editEmail, R.drawable.ic_pencil) { emailTarget = person }) +
                 listOfNotNull(
@@ -138,10 +142,11 @@ fun PeopleAdminScreen(
     }
     val fields = listOf(
         MbColumn("name", stringResource(R.string.people_col_name), MbColumnKind.Fixed),
+        MbColumn("birth", stringResource(R.string.students_field_dob)),
         MbColumn("relation", stringResource(R.string.erg_person_relation)),
         MbColumn("email", stringResource(R.string.ui_col_email)),
         MbColumn("insurance", stringResource(R.string.insurance_col), MbColumnKind.Additional),
-        MbColumn("access", stringResource(R.string.ui_col_status), MbColumnKind.Fixed),
+        MbColumn("access", stringResource(R.string.erg_person_access), MbColumnKind.Additional),
     )
     val views = data.page.views.map { (key, count) ->
         val label = when (key) {

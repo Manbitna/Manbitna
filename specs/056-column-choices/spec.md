@@ -97,7 +97,8 @@ An office worker prints an uninsured-pupils list for a meeting and names it for 
 | Office students | Name and status | Group, guardian | School ID, insurance |
 | Students needing follow-up | Name and missing requirement | Group, guardian where space permits | School ID, insurance |
 | Office group roster | Name and status | Birth date, guardian | School ID |
-| Teachers, employees and People | Name and any required action state | Existing role or assignment details | Insurance, optional identifiers |
+| Teachers and employees | Name and any required action state | Existing role or assignment details | Insurance, optional identifiers |
+| People | Name | Birth date (FR-020), relation, email | Access status, insurance |
 | Payment queue | Payer and amount due | Due date when available | Secondary references |
 | Day list | Day, time and event identity | Group or location when available | Secondary references |
 
@@ -124,6 +125,7 @@ An office worker prints an uninsured-pupils list for a meeting and names it for 
 - **FR-016** Directory PDFs MUST include insurance only when the printing user has access and selected that field in the originating layout. An active insurance filter is still named in the document. Preserve the prescribed student and roster fields, including the student birth date and current guardians. Other wide lists print the chosen fields plus required document fields. Other phone choices leave the standard PDF columns unchanged. Exclude controls. Amends 046 FR-024 and 049 FR-007.
 - **FR-017** Print the selected records or, without a selection, the full authorized filtered result in the active order. Preserve existing print limits, totals, day headings, audit and access checks from [045](../045-printable-documents/spec.md) and 046 FR-023 through FR-027. A hidden field MUST NOT change search matches or counts.
 - **FR-019** Activating Print on a shared list MUST first ask for the document title, prefilled with the list's usual title, in a centered dialog on desktop and a bottom sheet on narrow web and both apps. Confirming prints, and Enter on web confirms. Cancel, close, Escape and platform dismissal print nothing. An empty or blank title uses the usual one. The title is at most 120 characters, applies to that document only and is never saved, put in an address or recorded in the audit entry. Without scripting, Print keeps the usual title. It changes only the heading of list PDFs, not receipts, reports, cards, file names, filters shown under the title, or access. Amends 046 FR-023.
+- **FR-020** The People list MUST offer the birth date as its second column, right after the name, checked by default and removable. It comes from the person’s student record, shows «–» when there is none, and appears in the phone row by default. Access status («حالة الوصول») MUST be optional and unchecked by default there. Only roles that can already open the People list see either, and the printout follows the choice.
 - **FR-018** Support Arabic RTL first, French and English, keyboard navigation, visible focus, screen readers and the existing web experience without scripting. Android and iPhone MUST ship together under [017](../017-ios-app/spec.md). Keep the first row visible at the reference sizes in 046 FR-002. Use fictional demo data only.
 
 ### Key Entities

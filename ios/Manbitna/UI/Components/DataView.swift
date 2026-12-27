@@ -116,6 +116,8 @@ struct MbDataRow: Identifiable {
     var amount: String?
     var amountDanger = false
     var chip: MbDataChip?
+    /// The column that carries `chip`: the chip goes when a person hides that column.
+    var chipColumn: String? = nil
     var button: MbDataAction?
     var menu: [MbDataAction] = []
     /// Day heading of day lists; a heading is drawn where it changes.
@@ -278,10 +280,11 @@ struct MbDataView<Header: View>: View {
     }
 
     private var shownRows: [MbDataRow] {
-        guard !choice.isEmpty, !fields.isEmpty else { return rows }
+        guard !fields.isEmpty else { return rows }
         return rows.map { row in
             var next = row
-            next.second = row.joined(fields, choice)
+            if !choice.isEmpty { next.second = row.joined(fields, choice) }
+            if fields.contains(where: { $0.key == row.chipColumn && !$0.shown(choice) }) { next.chip = nil }
             return next
         }
     }
@@ -293,7 +296,9 @@ struct MbDataView<Header: View>: View {
         naming = nil
         var printing = state
         printing.title = typed == printTitle ? "" : typed
+        // What the printout adds, and `-key` for each recommended detail a person took off (056 FR-016).
         printing.columns = fields.filter { $0.kind == .additional && $0.shown(choice) }.map(\.key)
+            + fields.filter { $0.kind == .recommended && !$0.shown(choice) }.map { "-\($0.key)" }
         onPrint(printing)
     }
 

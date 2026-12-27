@@ -71,6 +71,9 @@ pub fn person_json(actor: &Actor, p: &PersonEntry) -> Value {
             })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
     });
+    if let Some(day) = p.date_of_birth {
+        out["date_of_birth"] = json!(day.to_string());
+    }
     if !p.is_guardian() || actor.has_permission(Permission::ContactVisibility) {
         out["email"] = json!(p.email);
     }

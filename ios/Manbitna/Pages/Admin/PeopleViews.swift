@@ -16,6 +16,7 @@ struct PeopleAdminView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.insuranceMarker) private var marker
     @Environment(\.inviter) private var inviter
+    @Environment(\.schoolDigits) private var digits
     @Environment(\.mbTheme) private var theme
 
     init(kit: AdminKit) {
@@ -70,10 +71,11 @@ struct PeopleAdminView: View {
     private var fields: [MbColumn] {
         [
             MbColumn(key: "name", label: l10n.t("people-col-name"), kind: .fixed),
+            MbColumn(key: "birth", label: l10n.t("students-field-dob")),
             MbColumn(key: "relation", label: l10n.t("erg-person-relation")),
             MbColumn(key: "email", label: l10n.t("ui-col-email")),
             MbColumn(key: "insurance", label: l10n.t("insurance-col"), kind: .additional),
-            MbColumn(key: "access", label: l10n.t("ui-col-status"), kind: .fixed),
+            MbColumn(key: "access", label: l10n.t("erg-person-access"), kind: .additional),
         ]
     }
 
@@ -145,7 +147,10 @@ struct PeopleAdminView: View {
         if let found = writable[person.id] {
             menu.append(MbDataAction(label: l10n.t("conversations-write"), icon: "message-circle") { writer?.write(found.person, found.audience) })
         }
-        return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip ?? invite.chip, button: invite.button, menu: menu, details: [
+        let birth = person.dateOfBirth.map { mbLTRIsolate(digits.format($0)) } ?? ""
+        if !birth.isEmpty { roles.insert(birth, at: 0) }
+        return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip ?? invite.chip, chipColumn: "access", button: invite.button, menu: menu, details: [
+            "birth": birth,
             "relation": relation,
             "email": person.hasEmail ? mbLTRIsolate(person.email ?? "") : l10n.t("person-email-needed-hint"),
             "insurance": person.insured.map(l10n.insurance) ?? "",

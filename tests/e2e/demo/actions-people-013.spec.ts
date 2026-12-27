@@ -41,6 +41,10 @@ test('013 director action sheets and directory match the approved desktop and ph
   await page.goto(`${root}/admin/people?show=all`);
   await expect(page.locator('main .dv')).toHaveCount(1);
   await shot(page, `people-${phone ? 'phone' : 'desktop'}`);
+  // 056 FR-020: access status is off until chosen.
+  await page.locator('.dv [popovertarget^="dv-c-"]').first().click();
+  await page.locator('.dv-cols form:visible').getByLabel('حالة الوصول').check();
+  await page.locator('.dv-cols form:visible').getByRole('button', { name: 'حفظ' }).click();
   const invite = page.locator('.band-actions a[href="#invite-person"]');
   await expect(invite).toBeInViewport();
   await invite.click();

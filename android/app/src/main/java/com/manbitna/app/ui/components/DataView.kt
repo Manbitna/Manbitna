@@ -157,6 +157,8 @@ data class MbDataRow(
     val amount: String? = null,
     val amountDanger: Boolean = false,
     val chip: MbDataChip? = null,
+    /** The column that carries [chip]: the chip goes when a person hides that column. */
+    val chipColumn: String? = null,
     val button: MbDataAction? = null,
     val menu: List<MbDataAction> = emptyList(),
     /** Day heading of day lists; a heading is drawn where it changes. */
@@ -229,8 +231,13 @@ fun MbDataView(
     val space = LocalMbSpacing.current
     val (choice, saveChoice) = rememberColumnChoice(choiceList)
     var choosing by rememberSaveable { mutableStateOf(false) }
-    val shownRows = if (choice.isEmpty() || fields.isEmpty()) rows else rows.map { it.copy(second = it.joined(fields, choice)) }
-    val added = fields.filter { it.kind == MbColumnKind.Additional && it.shown(choice) }.map { it.key }
+    val shownRows = if (fields.isEmpty()) rows else rows.map { row ->
+        val hidden = fields.any { it.key == row.chipColumn && !it.shown(choice) }
+        row.copy(second = if (choice.isEmpty()) row.second else row.joined(fields, choice), chip = row.chip.takeUnless { hidden })
+    }
+    // What the printout adds, and `-key` for each recommended detail a person took off (056 FR-016).
+    val added = fields.filter { it.kind == MbColumnKind.Additional && it.shown(choice) }.map { it.key } +
+        fields.filter { it.kind == MbColumnKind.Recommended && !it.shown(choice) }.map { "-${it.key}" }
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     // The title being typed before a print; null when nothing is asked.

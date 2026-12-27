@@ -2007,6 +2007,10 @@ components:
         insured:
           type: boolean
           description: Insurance status (049), for the Director and Administrator only.
+        date_of_birth:
+          type: string
+          format: date
+          description: From the person's student record; absent when there is none (056 FR-020).
         person_id:
           type: string
           format: uuid
