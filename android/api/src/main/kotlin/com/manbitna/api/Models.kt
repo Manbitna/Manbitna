@@ -279,7 +279,7 @@ data class PersonMembership(
     val grants: List<Grant> = emptyList(),
 )
 
-/** 055: whether someone can sign in; the server sends it only to those who may invite. */
+/** 057: whether someone can sign in; the server sends it only to those who may invite. */
 @Serializable
 data class InviteAccount(
     /** `account`, `sent`, `no_email` or `none`. */

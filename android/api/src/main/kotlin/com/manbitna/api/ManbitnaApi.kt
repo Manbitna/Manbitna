@@ -72,7 +72,7 @@ interface ManbitnaApi {
     suspend fun updatePersonEmail(membershipId: String, personId: String, email: String?): Person
     suspend fun createInvitation(membershipId: String, body: InvitationCreate): Invitation
 
-    /** As [createInvitation], also saying whether this call made it: an earlier one is returned untouched (055). */
+    /** As [createInvitation], also saying whether this call made it: an earlier one is returned untouched (057). */
     suspend fun inviteOnce(membershipId: String, body: InvitationCreate): Pair<Invitation, Boolean> =
         createInvitation(membershipId, body) to true
     suspend fun revokeInvitation(membershipId: String, invitationId: String, reason: String): Invitation

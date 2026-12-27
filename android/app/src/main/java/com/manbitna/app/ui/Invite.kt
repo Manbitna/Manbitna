@@ -49,7 +49,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Who a place invites, with what it knows about them (055). [role] is null when the place cannot tell. */
+/** Who a place invites, with what it knows about them (057). [role] is null when the place cannot tell. */
 data class InviteTarget(
     val personId: String,
     val name: String,
@@ -76,7 +76,7 @@ fun grantsFor(role: String): List<String> {
 }
 
 /**
- * The one invite of the app (055): one tap with undo, and one form. Every screen uses it, and reloads
+ * The one invite of the app (057): one tap with undo, and one form. Every screen uses it, and reloads
  * when [revision] moves. It needs a connection and queues nothing.
  */
 class Inviter(
@@ -284,7 +284,7 @@ fun rememberInviteParts(): (personId: String, name: String, account: InviteAccou
     }
 }
 
-/** A record's invite, under the person's details (055 FR-005): the button only while it is needed. */
+/** A record's invite, under the person's details (057 FR-005): the button only while it is needed. */
 @Composable
 fun InviteRecordAction(personId: String, name: String, account: InviteAccount?, role: String?, modifier: Modifier = Modifier, email: String? = null) {
     val parts = rememberInviteParts()(personId, name, account, role, email)

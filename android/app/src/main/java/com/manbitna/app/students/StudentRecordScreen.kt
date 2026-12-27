@@ -137,7 +137,7 @@ fun StudentRecordScreen(
     val targets = if (current?.permissions?.canEdit == true) statusVm.allowedTargets(current.status) else emptyList()
     val editLabel = stringResource(R.string.students_edit_action)
     val moreLabel = stringResource(R.string.nav_more)
-    // 055: the pupil's own account is a header action, never a bar over the record.
+    // 057: the pupil's own account is a header action, never a bar over the record.
     val pupilInvite = current?.let { com.manbitna.app.ui.rememberInviteParts()(it.personId, it.displayName, it.invite, "student", null).button }
     val pupilInviteLabel = stringResource(R.string.invite_record_action)
     MbRecordPage(

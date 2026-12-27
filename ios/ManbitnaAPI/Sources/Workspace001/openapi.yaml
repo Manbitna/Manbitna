@@ -684,7 +684,7 @@ paths:
         '401':
           $ref: '#/components/responses/Problem'
         '200':
-          description: An invitation is already waiting and is returned untouched (055).
+          description: An invitation is already waiting and is returned untouched (057).
           content:
             application/json:
               schema:
@@ -1301,7 +1301,7 @@ components:
   schemas:
     InviteAccount:
       type: object
-      description: 055. Whether this person can sign in. Every key is absent for someone who may not invite.
+      description: 057. Whether this person can sign in. Every key is absent for someone who may not invite.
       properties:
         state:
           type: string

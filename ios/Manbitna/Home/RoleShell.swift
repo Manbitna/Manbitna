@@ -106,7 +106,7 @@ private struct ShellContent: View {
     @State private var logo: SchoolLogo?
     /// What the person may scan; the scan entry shows only once the school said so (028 T028).
     @State private var scanAccess = ScanAccess()
-    /// 055: one per school.
+    /// 057: one per school.
     @State private var inviter: Inviter?
     @AppStorage("push_onboarding_answered") private var pushOnboardingAnswered = false
     @State private var showPushOnboarding = false

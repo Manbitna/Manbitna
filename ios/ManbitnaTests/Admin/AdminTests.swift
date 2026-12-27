@@ -145,7 +145,7 @@ struct AdminTests {
 }
 
 extension AdminTests {
-    /// 055 FR-008: one tap sends once; an earlier invitation is never offered for undo.
+    /// 057 FR-008: one tap sends once; an earlier invitation is never offered for undo.
     @Test func oneTapSendsAndAsksOnlyWhenItMust() async {
         let inviter = Inviter(service: Service())
         let l10n = L10n(.en)

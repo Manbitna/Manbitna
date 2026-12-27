@@ -1,6 +1,6 @@
 import SwiftUI
 
-// 055: the one invite of the app. Port of Android `ui/Invite.kt`.
+// 057: the one invite of the app. Port of Android `ui/Invite.kt`.
 
 /// Whether someone can sign in. The server sends it only to those who may invite.
 struct InviteAccount: Equatable, Sendable {
@@ -153,7 +153,7 @@ extension EnvironmentValues {
     @Entry var inviter: Inviter?
 }
 
-/// A record's invite, under the person's details (055 FR-005): the button only while it is needed.
+/// A record's invite, under the person's details (057 FR-005): the button only while it is needed.
 struct InviteRecordAction: View {
     let personId: String
     let name: String

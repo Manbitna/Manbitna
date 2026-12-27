@@ -12,7 +12,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 055: one tap, its undo, and when the form has to ask (FR-008, FR-009). */
+/** 057: one tap, its undo, and when the form has to ask (FR-008, FR-009). */
 class InviterTest {
     private val sent = mutableListOf<InvitationCreate>()
     private var created = true

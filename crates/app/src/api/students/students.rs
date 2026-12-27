@@ -309,7 +309,7 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
     Ok(body)
 }
 
-/// 055: the pupil's own `account`, and each guardian's.
+/// 057: the pupil's own `account`, and each guardian's.
 async fn add_invite_states(req: &db::context::Request<'_>, body: &mut Value) -> db::Result<()> {
     crate::web::invite::add_accounts(req, std::slice::from_mut(body)).await?;
     if let Some(guardians) = body["guardians"].as_array_mut() {

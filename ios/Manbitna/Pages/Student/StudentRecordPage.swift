@@ -35,7 +35,7 @@ struct StudentRecordPage: View {
             title: detail?.displayName ?? l10n.t("students-directory-title"),
             onBack: isPushed ? { dismiss() } : nil
         ) {
-            // 055: the pupil's own account is a header action, never a bar over the record.
+            // 057: the pupil's own account is a header action, never a bar over the record.
             if let current = detail, let invite = inviter?.parts(
                 current.value1.personId, current.displayName,
                 current.value2.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },

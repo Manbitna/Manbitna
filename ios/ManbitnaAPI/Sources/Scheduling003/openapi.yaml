@@ -2727,7 +2727,7 @@ components:
   schemas:
     InviteAccount:
       type: object
-      description: 055. Whether this person can sign in. Every key is absent for someone who may not invite.
+      description: 057. Whether this person can sign in. Every key is absent for someone who may not invite.
       properties:
         state:
           type: string
