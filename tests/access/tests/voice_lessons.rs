@@ -3,7 +3,8 @@
 use access_tests::{TestDb, new_id};
 use db::voice_lessons::{self as voice, Action, Refusal};
 use seed::ids;
-use db::context::{Request, begin_request};
+use db::context::{Request, begin_job, begin_request};
+use db::voice_lessons::media;
 use db::tokio_postgres::Client;
 use uuid::Uuid;
 
@@ -256,4 +257,61 @@ async fn a_turn_needs_no_raised_hand_and_can_be_declined() {
     act(&school, guardian, lesson, Some(child), Action::Decline, Some(1)).await.unwrap();
     let seat = room(&school, guardian, lesson, Some(child)).await.unwrap();
     assert!(!seat.offered && !seat.speaking);
+}
+
+#[tokio::test]
+async fn an_away_seat_expires_and_an_abandoned_room_closes() {
+    let Some(school) = school().await else { return };
+    let lesson = new_id();
+    start(&school, lesson, None).await.unwrap();
+    let (guardian, child) = invited_guardian(&school, lesson).await;
+    act(&school, guardian, lesson, Some(child), Action::Join, None).await.unwrap();
+    // The seat as a live admission leaves it.
+    let owner = |sql: &'static str| async {
+        school.db.owner.execute(sql, &[&lesson]).await.unwrap();
+    };
+    owner("UPDATE voice_lessons SET realtime = true, provider_meeting_id = app.uuid_v7(), media_live_at = now() WHERE id = $1").await;
+    owner("UPDATE voice_invitees SET provider_id = app.uuid_v7(), provider_alias = app.uuid_v7(), seen_at = now() WHERE lesson_id = $1 AND session_id IS NOT NULL").await;
+
+    let report = async |generation: i64, sequence: i64, away: bool| {
+        let mut conn = school.db.app().await;
+        let req = school.act_as(&mut conn, guardian).await;
+        let result = media::presence(&req, lesson, Some(child), generation, sequence, away).await;
+        req.commit().await.unwrap();
+        result
+    };
+    let away_since = async || -> bool {
+        school.db.owner
+            .query_one("SELECT away_since IS NOT NULL FROM voice_invitees WHERE lesson_id = $1 AND pupil_id = $2", &[&lesson, &child])
+            .await.unwrap().get(0)
+    };
+    report(1, 2, true).await.unwrap();
+    // An older report and an older device change nothing.
+    report(1, 1, false).await.unwrap();
+    assert!(matches!(report(0, 3, false).await, Err(Refusal::Stale)));
+    assert!(away_since().await);
+
+    let job = async |run_empty: bool| {
+        let mut conn = school.db.app().await;
+        let job = begin_job(&mut conn, ids::SIDR, new_id()).await.unwrap();
+        if run_empty {
+            media::mark_empty(&job).await.unwrap();
+        }
+        let seats = media::expired_participants(&job, 8).await.unwrap();
+        for seat in &seats {
+            media::mark_participant_revoked(&job, *seat).await.unwrap();
+        }
+        let rooms = media::due_rooms(&job, 4, false).await.unwrap();
+        job.commit().await.unwrap();
+        (seats.len(), rooms.len())
+    };
+    assert_eq!(job(false).await, (0, 0), "a short absence keeps the seat");
+    owner("UPDATE voice_invitees SET away_since = now() - interval '33 minutes' WHERE lesson_id = $1 AND away_since IS NOT NULL").await;
+    // A late return cannot revive an expired seat.
+    report(1, 4, false).await.unwrap();
+    assert!(away_since().await);
+    assert_eq!(job(false).await.0, 1);
+    assert_eq!(job(true).await, (0, 0), "a newly empty room has its grace");
+    owner("UPDATE voice_lessons SET empty_since = now() - interval '6 minutes' WHERE id = $1").await;
+    assert_eq!(job(true).await, (0, 1));
 }

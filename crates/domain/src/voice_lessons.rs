@@ -8,6 +8,8 @@ pub const AWAY_WARNING_AFTER: TimeDelta = TimeDelta::minutes(30);
 pub const AWAY_EXPIRES_AFTER: TimeDelta = TimeDelta::minutes(32);
 /// How long a room stays open with nobody verified in it.
 pub const EMPTY_ROOM_GRACE: TimeDelta = TimeDelta::minutes(5);
+/// A visible client that stops reporting for this long is treated as gone.
+pub const DEAD_CLIENT_AFTER: TimeDelta = TimeDelta::minutes(3);
 const DEMO_WINDOW: TimeDelta = TimeDelta::minutes(10);
 const DEMO_START_LIMIT: usize = 3;
 

@@ -14,7 +14,7 @@
 {% block page %}
 {{ voice::header(title, back_href, tr.t("action-back"), tr.t("voice-title")) }}
 <div class="stack" id="voice-session" data-voice-refresh="{{ lesson_href }}" data-state="{{ state }}" data-ended="{{ ended }}" data-takeover="{{ takeover }}"
-  {% if mode == "realtimekit" %}data-live-admit="{{ admit_href }}" data-live-connected="{{ connected_href }}"
+  {% if mode == "realtimekit" %}data-live-admit="{{ admit_href }}" data-live-connected="{{ connected_href }}" data-live-presence="{{ presence_href }}"
   data-child="{{ child_id }}" data-generation="{{ generation }}" data-joined="{{ joined }}"
   data-host="{{ host }}" data-pupil-speaking="{{ speaking }}"{% endif %} data-testid="voice-call">
   {% if !notice.is_empty() %}{{ fb::banner("warning", notice) }}{% endif %}
@@ -63,7 +63,8 @@
         data-connecting="{{ tr.t("voice-connecting") }}" data-connected="{{ tr.t("voice-connected") }}"
         data-interrupted="{{ tr.t("voice-interrupted") }}" data-unavailable="{{ tr.t("voice-error-unavailable") }}"
         data-conflict="{{ tr.t("voice-error-conflict") }}" data-microphone="{{ tr.t("voice-mic-denied") }}"
-        data-takeover="{{ tr.t("voice-takeover-hint") }}"></template>
+        data-takeover="{{ tr.t("voice-takeover-hint") }}"
+        data-away-warning="{{ tr.t("voice-away-warning") }}" data-away-expired="{{ tr.t("voice-away-expired") }}"></template>
     </div>
     {% endif %}
     {% if !host && joined %}

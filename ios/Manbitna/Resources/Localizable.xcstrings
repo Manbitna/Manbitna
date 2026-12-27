@@ -112017,6 +112017,52 @@
         }
       }
     },
+    "voice-away-expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غادرت الحصّة بعد غياب طويل. انضمّ مجدداً للمتابعة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You left the lesson after a long absence. Join again to continue."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez quitté le cours après une longue absence. Rejoignez-le pour continuer."
+          }
+        }
+      }
+    },
+    "voice-away-warning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عُد إلى الحصّة خلال دقيقتين كي لا تغادرها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return to the lesson within two minutes or you will leave it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenez au cours dans les deux minutes, sinon vous le quitterez."
+          }
+        }
+      }
+    },
     "voice-cancel-offer" : {
       "extractionState" : "manual",
       "localizations" : {

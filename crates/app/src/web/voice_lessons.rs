@@ -50,6 +50,10 @@ pub fn routes() -> Router<Config> {
             "/s/{slug}/{role}/voice-lessons/{lessonId}/connected",
             post(connected),
         )
+        .route(
+            "/s/{slug}/{role}/voice-lessons/{lessonId}/presence",
+            post(presence),
+        )
 }
 
 pub const fn available(live: bool) -> bool {
@@ -351,6 +355,7 @@ struct CallPage {
     preparing: bool,
     admit_href: String,
     connected_href: String,
+    presence_href: String,
     child_id: String,
     child_name: String,
     teacher: String,
@@ -393,6 +398,7 @@ async fn show_call(
     let endpoints = lesson_href.split('?').next().unwrap_or(&lesson_href);
     let admit_href = format!("{endpoints}/admit");
     let connected_href = format!("{endpoints}/connected");
+    let presence_href = format!("{endpoints}/presence");
     let realtime = room.realtime;
     let format = SchoolFormat::new(&request.actor.school, tr);
     let initial = |name: &str| name.chars().next().map(String::from).unwrap_or_default();
@@ -439,6 +445,7 @@ async fn show_call(
         preparing: room.preparing,
         admit_href,
         connected_href,
+        presence_href,
         child_id: child.map(|pupil| pupil.id.to_string()).unwrap_or_default(),
         child_name: child.map(|pupil| pupil.name.clone()).unwrap_or_default(),
         teacher: room.card.teacher,
@@ -867,6 +874,38 @@ async fn connected(
     let queue = queue.as_ref().map(|Extension(value)| value);
     crate::inbox::delivery::announce(queue, school, intent).await;
     schedule_expiry(queue, school, lesson, room.card.deadline, &config).await;
+    Ok(no_store(StatusCode::NO_CONTENT.into_response()))
+}
+
+/// 052 FR-021: visible or away, from the device that holds the seat.
+async fn presence(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(path): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    require_voice(&auth, &config)?;
+    let lesson = id(&auth, path.get("lessonId").map(String::as_str))?;
+    let form = Form::parse(&body);
+    let child = child_of(&auth, form.get("child"))?;
+    let number = |name| {
+        form.get(name)
+            .and_then(|value| value.parse::<i64>().ok())
+            .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
+    };
+    let (generation, sequence) = (number("generation")?, number("sequence")?);
+    let away = match form.get("view") {
+        Some("away") => true,
+        Some("visible") => false,
+        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let request = auth.begin(&mut conn).await?;
+    if let Err(error) = media::presence(&request, lesson, child, generation, sequence, away).await {
+        return media_refused(&auth, error);
+    }
+    request.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(StatusCode::NO_CONTENT.into_response()))
 }
 

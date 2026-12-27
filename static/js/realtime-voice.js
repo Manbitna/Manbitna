@@ -17,6 +17,59 @@
     attempt: 0,
   };
   let retryTimer;
+  // 052 FR-021: away means this room is hidden while audio continues. The server holds the deadline;
+  // these timers only warn and leave on the same schedule (30 and 32 minutes).
+  const AWAY_WARNING = 30 * 60000;
+  const AWAY_EXPIRY = 32 * 60000;
+  const title = document.title;
+  let sequence = Date.now();
+  let hiddenSince = 0;
+  let warningTimer;
+  let expiryTimer;
+
+  function send(path, fields) {
+    fetch(path, {
+      method: "POST", mode: "same-origin", keepalive: true,
+      body: new URLSearchParams({ child: room.dataset.child, generation: String(live.admission.generation), ...fields }),
+    }).catch(() => {});
+  }
+
+  function report() {
+    if (live.admission) send(room.dataset.livePresence, { view: document.hidden ? "away" : "visible", sequence: String(++sequence) });
+  }
+
+  function leaveSeat() {
+    const action = room.querySelector("form[data-live-controls]")?.action || location.href;
+    if (live.admission) send(action, { command: "leave" });
+    giveUp();
+  }
+
+  function expire() {
+    if (!live.admission) return;
+    leaveSeat();
+    stop("awayExpired");
+  }
+
+  function watchAway() {
+    clearTimeout(warningTimer);
+    clearTimeout(expiryTimer);
+    if (!document.hidden || !live.admission) {
+      // Timers may not have run while the device slept.
+      if (hiddenSince && Date.now() - hiddenSince >= AWAY_EXPIRY) expire();
+      hiddenSince = 0;
+      document.title = title;
+      return;
+    }
+    hiddenSince ||= Date.now();
+    warningTimer = setTimeout(() => {
+      document.title = labels.awayWarning;
+      live.message = "awayWarning";
+      display();
+    }, Math.max(0, hiddenSince + AWAY_WARNING - Date.now()));
+    expiryTimer = setTimeout(expire, Math.max(0, hiddenSince + AWAY_EXPIRY - Date.now()));
+  }
+
+  setInterval(() => { if (!document.hidden) report(); }, 30000);
   const labels = room.querySelector("[data-live-labels]").dataset;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let core;
@@ -315,6 +368,8 @@
       live.wanted = generation;
       live.attempt = 0;
       live.message = "connected";
+      report();
+      watchAway();
       if (command === "accept" && live.admission.maySpeak) {
         try {
           await candidate.self.enableAudio();
@@ -400,13 +455,16 @@
     }
   });
 
-  window.addEventListener("pagehide", () => { giveUp(); stop(); });
+  window.addEventListener("pagehide", () => { leaveSeat(); stop(); });
   window.addEventListener("offline", () => {
     clearTimeout(retryTimer);
     if (live.admission) stop("interrupted");
   });
   window.addEventListener("online", () => { live.attempt = 0; retry(); });
   document.addEventListener("visibilitychange", () => {
+    watchAway();
+    report();
+    if (live.message === "awayWarning" && !document.hidden) { live.message = "connected"; display(); }
     if (!document.hidden) { refresh(); meter(); }
   });
   reducedMotion.addEventListener("change", () => { display(); meter(); });

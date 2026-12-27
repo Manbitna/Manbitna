@@ -4917,6 +4917,8 @@
     <string name="voice_connecting">Connecting to the lesson…</string>
     <string name="voice_connected">Connected to the lesson</string>
     <string name="voice_interrupted">The connection ended. Rejoin to continue.</string>
+    <string name="voice_away_warning">Return to the lesson within two minutes or you will leave it.</string>
+    <string name="voice_away_expired">You left the lesson after a long absence. Join again to continue.</string>
     <string name="voice_mic_denied">The microphone is unavailable. You can still listen.</string>
     <string name="voice_play_audio">Enable sound</string>
     <string name="voice_pupil_actions">Pupil actions</string>

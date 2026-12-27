@@ -4917,6 +4917,8 @@
     <string name="voice_connecting">Connexion au cours…</string>
     <string name="voice_connected">Connecté au cours</string>
     <string name="voice_interrupted">La connexion a été interrompue. Rejoignez à nouveau le cours pour continuer.</string>
+    <string name="voice_away_warning">Revenez au cours dans les deux minutes, sinon vous le quitterez.</string>
+    <string name="voice_away_expired">Vous avez quitté le cours après une longue absence. Rejoignez-le pour continuer.</string>
     <string name="voice_mic_denied">Le micro est indisponible. Vous pouvez continuer à écouter.</string>
     <string name="voice_play_audio">Activer le son</string>
     <string name="voice_pupil_actions">Actions pour cet élève</string>
