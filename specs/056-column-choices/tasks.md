@@ -27,8 +27,8 @@ Milestones from [plan.md](plan.md). Each phase ships on its own.
 - [x] T015 [US1] Columns button and dialog with sample in `crates/app/templates/components/data-view.html`, script and CSS
 - [x] T016 [US1] Students, Teachers, Employees, People declare their fields in `crates/app/src/web/`
 - [x] T017 [US4] Insurance optional on screen and in print (`columns` in print bodies) in `crates/app/src/web/` and `crates/app/src/api/`
-- [ ] T018 [US2] Keyed row details, picker sheet and preference store on Android (`ui/components/DataView.kt`) and the four directories
-- [ ] T019 [US2] The same on iPhone (`ios/Manbitna/UI/Components/DataView.swift`)
+- [x] T018 [US2] Keyed row details, picker sheet and preference store on Android (`ui/components/DataView.kt`) and the four directories
+- [x] T019 [US2] The same on iPhone (`ios/Manbitna/UI/Components/DataView.swift`)
 - [ ] T020 [US1] Access tests in `tests/access/tests/data_views.rs`: forbidden keys ignored, no insurance for other roles
 
 ## Phase 4 (M3): every other list

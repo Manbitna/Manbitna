@@ -80,6 +80,8 @@ struct MbDataListView<Item: Sendable>: View {
     var filters: [MbDataFilter] = []
     var onOpen: ((MbDataRow) -> Void)?
     var bulk: [MbDataAction] = []
+    var fields: [MbColumn] = []
+    var choiceList = ""
     /// A failed load reaches the app as well, so a `401` ends the session.
     var onFailure: (Error) -> Void = { _ in }
     let title: String
@@ -95,6 +97,7 @@ struct MbDataListView<Item: Sendable>: View {
             searchLabel: searchLabel, filters: filters, phase: list.phase, onRetry: { Task { await list.load() } },
             loadingMore: list.loadingMore, onLoadMore: { Task { await list.more() } }, onOpen: onOpen, bulk: bulk,
             draftCount: draftCount, onDraftChange: { draft = $0 },
+            fields: fields, choiceList: choiceList,
             printTitle: title,
             onPrint: { state in
                 Task { await printing.run(ListPrint { [document] () async throws(APIError) -> Data in try await document(state) }, title: title) }

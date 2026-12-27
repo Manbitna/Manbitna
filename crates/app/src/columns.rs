@@ -66,16 +66,16 @@ impl Choice {
 
     /// Whether the person picked this column for the document or the table.
     pub fn picked(&self, key: &str) -> bool {
-        self.wide.trim_start_matches('=').split('.').any(|k| k == key)
+        self.wide.split('.').any(|k| k == key)
     }
 
-    /// The choice of a print: the columns an app names, else the cookie of the layout that asked. A
+    /// The choice of a print: the extra columns an app names, else the cookie of the layout that asked. A
     /// phone layout changes only the insurance of a standard document (FR-016).
     pub fn printing(headers: &HeaderMap, form: &Form, list: &str, actor: &Actor) -> Self {
         let named = form.text("columns");
         if !named.is_empty() {
-            // An app names every column it shows, so nothing else comes back by recommendation.
-            return Self { wide: format!("={}", named.replace(',', ".")), compact: String::new() };
+            // A phone names only what it adds to the standard document.
+            return Self { wide: named.replace(',', "."), compact: String::new() };
         }
         let saved = Self::of(headers, list, actor);
         if form.text("layout") != "compact" {
@@ -87,9 +87,6 @@ impl Choice {
 }
 
 fn shown(saved: &str, key: &str, kind: FieldKind) -> bool {
-    if let Some(named) = saved.strip_prefix('=') {
-        return kind == FieldKind::Fixed || named.split('.').any(|k| k == key);
-    }
     match kind {
         FieldKind::Fixed => true,
         _ if saved.split('.').any(|k| k == key) => true,
@@ -200,7 +197,6 @@ mod tests {
     #[test]
     fn a_choice_keeps_fixed_and_follows_the_recommendation_for_the_unknown() {
         assert!(shown("-name", "name", FieldKind::Fixed));
-        assert!(shown("=number", "number", FieldKind::Additional) && !shown("=number", "group", FieldKind::Recommended));
         assert!(!shown("-group", "group", FieldKind::Recommended));
         assert!(shown("number", "number", FieldKind::Additional));
         assert!(shown("-group", "guardian", FieldKind::Recommended) && !shown("zzz", "number", FieldKind::Additional));

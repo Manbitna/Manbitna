@@ -11,5 +11,6 @@ fun MbDataViewState.printBody(): JSONObject {
     sort?.let { body.put("sort", it) }
     if (q.isNotEmpty()) body.put("q", q)
     if (title.isNotEmpty()) body.put("title", title)
+    if (columns.isNotEmpty()) body.put("columns", JSONArray(columns))
     return body
 }

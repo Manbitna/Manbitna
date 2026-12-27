@@ -4509,6 +4509,11 @@
     <string name="dv_sort_asc">Trier en ordre croissant</string>
     <string name="dv_sort_desc">Trier en ordre décroissant</string>
     <string name="dv_sort_off">Revenir à l\'ordre habituel</string>
+    <string name="dv_columns">Choisir les colonnes</string>
+    <string name="dv_columns_recommended">Suggéré</string>
+    <string name="dv_columns_sample">Aperçu</string>
+    <string name="dv_columns_save">Enregistrer</string>
+    <string name="dv_columns_reset">Rétablir la sélection suggérée</string>
     <string name="dv_print_title">Titre du document</string>
     <string name="dv_select">Sélectionner</string>
     <string name="dv_select_loaded">Sélectionner les lignes affichées</string>

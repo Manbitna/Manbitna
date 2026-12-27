@@ -36,6 +36,7 @@ struct PeopleAdminView: View {
                 searchLabel: l10n.t("people-search-label"), filters: filters,
                 onOpen: { row in emailTarget = model.data.page.items.first { $0.id == row.id } },
                 bulk: l10n.insuranceBulk { mark(model.data.state, $0) },
+                fields: fields, choiceList: "people",
                 onFailure: { if let failure = $0 as? APIError { model.failure = failure } },
                 title: l10n.t("people-title"),
                 document: { [service = kit.service] state throws(APIError) in try await service.printPeople(state) }
@@ -65,6 +66,16 @@ struct PeopleAdminView: View {
     }
 
     // MARK: The list
+
+    private var fields: [MbColumn] {
+        [
+            MbColumn(key: "name", label: l10n.t("people-col-name"), kind: .fixed),
+            MbColumn(key: "relation", label: l10n.t("erg-person-relation")),
+            MbColumn(key: "email", label: l10n.t("ui-col-email")),
+            MbColumn(key: "insurance", label: l10n.t("insurance-col"), kind: .additional),
+            MbColumn(key: "access", label: l10n.t("ui-col-status"), kind: .fixed),
+        ]
+    }
 
     private var views: [MbViewTab] {
         model.data.page.views.map { view in
@@ -107,6 +118,7 @@ struct PeopleAdminView: View {
     private func row(_ person: Admin.Person) -> MbDataRow {
         var roles: [String] = []
         for role in person.memberships.map({ AdminWords.role($0.role, l10n) }) where !roles.contains(role) { roles.append(role) }
+        let relation = roles.joined(separator: " · ")
         // The office is told when the person has no email address, so no invitation can go out (US3).
         roles.append(person.hasEmail ? mbLTRIsolate(person.email ?? "") : l10n.t("person-email-needed-hint"))
         let current = person.memberships.first { $0.status == "active" }
@@ -128,13 +140,16 @@ struct PeopleAdminView: View {
             })
         }
         if let insured = person.insured {
-            roles.insert(l10n.insurance(insured), at: 0)
             menu.append(l10n.insuranceAction(insured) { mark(InsuranceMarker.one(person.id, filters: model.data.state.filters), $0) })
         }
         if let found = writable[person.id] {
             menu.append(MbDataAction(label: l10n.t("conversations-write"), icon: "message-circle") { writer?.write(found.person, found.audience) })
         }
-        return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip ?? invite.chip, button: invite.button, menu: menu)
+        return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip ?? invite.chip, button: invite.button, menu: menu, details: [
+            "relation": relation,
+            "email": person.hasEmail ? mbLTRIsolate(person.email ?? "") : l10n.t("person-email-needed-hint"),
+            "insurance": person.insured.map(l10n.insurance) ?? "",
+        ])
     }
 }
 

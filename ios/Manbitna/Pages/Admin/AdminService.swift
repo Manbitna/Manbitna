@@ -204,6 +204,7 @@ struct LiveAdminService: AdminService {
         let body = Wire.ListPrint(
             view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
             title: state.title.isEmpty ? nil : state.title,
+            columns: state.columns.isEmpty ? nil : state.columns,
             filters: .init(additionalProperties: filters), ids: Array(state.ids), all: state.all
         )
         return try await API.run {

@@ -62,6 +62,7 @@ fun MbDataViewState.printBody(): JSONObject = JSONObject().apply {
     put("ids", JSONArray(ids.toList()))
     put("all", all)
     if (title.isNotEmpty()) put("title", title)
+    if (columns.isNotEmpty()) put("columns", JSONArray(columns))
 }
 
 /** What a list screen holds: its state and the loaded rows. Kept by the screen across a visit to a record. */
@@ -135,6 +136,8 @@ internal fun <T> DataListView(
     filters: List<MbDataFilter> = emptyList(),
     onOpen: ((MbDataRow) -> Unit)? = null,
     bulk: List<MbDataAction> = emptyList(),
+    fields: List<com.manbitna.app.ui.components.MbColumn> = emptyList(),
+    choiceList: String = name,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -183,6 +186,8 @@ internal fun <T> DataListView(
         onLoadMore = { scope.launch { list.more() } },
         onOpen = onOpen,
         bulk = bulk,
+        fields = fields,
+        choiceList = choiceList,
         draftCount = draftCount,
         onDraftChange = { draft = it },
     )

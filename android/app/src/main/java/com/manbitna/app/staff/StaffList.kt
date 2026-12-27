@@ -13,6 +13,8 @@ import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
 import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbColumn
+import com.manbitna.app.ui.components.MbColumnKind
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbViewTab
@@ -50,7 +52,12 @@ internal fun StaffDirectoryList(
         MbDataRow(
             id = member.id,
             title = member.name,
-            second = listOf(member.insured?.let { if (it) insuredLabel else uninsuredLabel }.orEmpty(), stringResource(staffKindRes(member.kind)), detail).filter { it.isNotEmpty() }.joinToString(" · "),
+            second = listOf(stringResource(staffKindRes(member.kind)), detail).filter { it.isNotEmpty() }.joinToString(" · "),
+            details = mapOf(
+                "kind" to stringResource(staffKindRes(member.kind)),
+                "with" to detail,
+                "insurance" to member.insured?.let { if (it) insuredLabel else uninsuredLabel }.orEmpty(),
+            ),
             chip = when (view) {
                 "ending" -> MbDataChip(MbStatusKind.Late, leaving)
                 "ended" -> MbDataChip(MbStatusKind.Neutral, ended)
@@ -69,6 +76,13 @@ internal fun StaffDirectoryList(
             ),
         )
     }
+    val fields = listOfNotNull(
+        MbColumn("name", stringResource(R.string.ui_col_name), MbColumnKind.Fixed),
+        MbColumn("kind", stringResource(R.string.staff_kind_label)),
+        MbColumn("with", stringResource(if (teachers) R.string.ui_col_group else R.string.staff_title_label)),
+        if (vm.canCreate) MbColumn("insurance", stringResource(R.string.insurance_col), MbColumnKind.Additional) else null,
+        MbColumn("status", stringResource(R.string.ui_col_status), MbColumnKind.Fixed),
+    )
     val views = data.page.views.map { (key, count) ->
         val label = when (key) {
             "ending" -> R.string.staff_view_ending
@@ -81,6 +95,8 @@ internal fun StaffDirectoryList(
         name = "staff-list",
         list = data,
         rows = rows,
+        fields = fields,
+        choiceList = if (teachers) "teachers" else "employees",
         printTitle = stringResource(if (teachers) R.string.teachers_directory_title else R.string.employees_directory_title),
         emptyText = stringResource(R.string.staff_empty),
         print = { print("staff/print?directory=" + (if (teachers) "teachers" else "employees"), it) },

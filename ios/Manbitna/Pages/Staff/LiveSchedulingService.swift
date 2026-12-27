@@ -69,6 +69,7 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         let body = Directories018.Components.Schemas.ListPrint(
             view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
             title: state.title.isEmpty ? nil : state.title,
+            columns: state.columns.isEmpty ? nil : state.columns,
             filters: .init(additionalProperties: state.filters), ids: Array(state.ids), all: state.all
         )
         return try await API.run { [directories] in

@@ -42,6 +42,8 @@ import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
 import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbColumn
+import com.manbitna.app.ui.components.MbColumnKind
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbViewTab
@@ -101,7 +103,12 @@ fun PeopleAdminScreen(
         MbDataRow(
             id = person.personId,
             title = person.displayName,
-            second = (listOfNotNull(person.insured?.let { if (it) insuredLabel else uninsuredLabel }) + roles + listOf(person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail)).joinToString(" · "),
+            second = (roles + listOf(person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail)).joinToString(" · "),
+            details = mapOf(
+                "relation" to roles.joinToString(" · "),
+                "email" to (person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail),
+                "insurance" to person.insured?.let { if (it) insuredLabel else uninsuredLabel }.orEmpty(),
+            ),
             chip = (current?.status ?: person.memberships.firstOrNull()?.status)?.let { status ->
                 membershipStatusLabel(status)?.let { label ->
                     MbDataChip(
@@ -129,6 +136,13 @@ fun PeopleAdminScreen(
                 ),
         )
     }
+    val fields = listOf(
+        MbColumn("name", stringResource(R.string.people_col_name), MbColumnKind.Fixed),
+        MbColumn("relation", stringResource(R.string.erg_person_relation)),
+        MbColumn("email", stringResource(R.string.ui_col_email)),
+        MbColumn("insurance", stringResource(R.string.insurance_col), MbColumnKind.Additional),
+        MbColumn("access", stringResource(R.string.ui_col_status), MbColumnKind.Fixed),
+    )
     val views = data.page.views.map { (key, count) ->
         val label = when (key) {
             "without-email" -> R.string.people_view_without_email
@@ -180,6 +194,7 @@ fun PeopleAdminScreen(
             name = "people-list",
             list = data,
             rows = rows,
+            fields = fields,
             printTitle = stringResource(R.string.people_title),
             emptyText = stringResource(R.string.people_empty),
             print = { print("admin/people/print", audience(it)) },

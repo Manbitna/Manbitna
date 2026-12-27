@@ -805,6 +805,7 @@ private fun SignedInSchool(
                 LocalMenuCounts provides counts,
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
                 com.manbitna.app.ui.LocalInviter provides inviter,
+                com.manbitna.app.ui.components.LocalColumnScope provides context.membershipId,
                 com.manbitna.app.conversations.LocalWriter provides com.manbitna.app.conversations.Writer(clients.conversations) {
                     open(SchoolRoute(SchoolPage.ConversationDetail, id = it))
                 },

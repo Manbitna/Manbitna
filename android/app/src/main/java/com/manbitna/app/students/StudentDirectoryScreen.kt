@@ -27,6 +27,8 @@ import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
 import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbColumn
+import com.manbitna.app.ui.components.MbColumnKind
 import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbStatusKind
@@ -95,10 +97,13 @@ fun StudentDirectoryScreen(
         MbDataRow(
             id = item.studentId,
             title = item.displayName,
-            second = (
-                listOfNotNull(item.insured?.let { if (it) insuredLabel else uninsuredLabel }) +
-                    (missing + item.groups + listOfNotNull(guardian)).ifEmpty { listOf(mbLtr(item.schoolNumber)) }
-                ).joinToString(" · "),
+            second = (missing + item.groups + listOfNotNull(guardian)).ifEmpty { listOf(mbLtr(item.schoolNumber)) }.joinToString(" · "),
+            details = mapOf(
+                "group" to item.groups.joinToString("، "),
+                "guardian" to guardian.orEmpty(),
+                "number" to mbLtr(item.schoolNumber),
+                "insurance" to item.insured?.let { if (it) insuredLabel else uninsuredLabel }.orEmpty(),
+            ),
             chip = if (data.state.view == "attention") null else MbDataChip(
                 if (item.status == StudentStatus.Enrolled) MbStatusKind.Present else MbStatusKind.Neutral,
                 stringResource(StudentLabels.status(item.status)),
@@ -115,6 +120,15 @@ fun StudentDirectoryScreen(
             ),
         )
     }
+    // Follow-up always shows what is missing, so there is nothing to choose there (FR-009).
+    val fields = if (data.state.view == "attention") emptyList() else listOfNotNull(
+        MbColumn("name", stringResource(R.string.ui_col_name), MbColumnKind.Fixed),
+        MbColumn("group", stringResource(R.string.students_col_group)),
+        MbColumn("guardian", stringResource(R.string.students_col_guardian)),
+        MbColumn("number", stringResource(R.string.ui_col_id), MbColumnKind.Additional),
+        if (isOffice) MbColumn("insurance", stringResource(R.string.insurance_col), MbColumnKind.Additional) else null,
+        MbColumn("status", stringResource(R.string.ui_col_status), MbColumnKind.Fixed),
+    )
     val views = data.page.views.map { (key, count) ->
         val label = when (key) {
             "attention" -> R.string.students_stat_attention
@@ -197,6 +211,7 @@ fun StudentDirectoryScreen(
             name = "students",
             list = data,
             rows = rows,
+            fields = fields,
             printTitle = stringResource(R.string.students_directory_title),
             emptyText = stringResource(
                 when {
