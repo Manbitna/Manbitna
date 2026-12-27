@@ -410,8 +410,8 @@ struct Typed {
 }
 
 /// Two lists of a pupil's pages: the period (`period`, `on`) stays in their state, without a field.
-const LESSONS: ListDef<'static> = ListDef { views: &[], filters: &["period", "on", "date"], sorts: &[], aliases: &[] };
-const ABSENCES: ListDef<'static> = ListDef { views: &[], filters: &["period", "on"], sorts: &[], aliases: &[] };
+const LESSONS: ListDef<'static> = ListDef { views: &[], filters: &["period", "on", "date"], aliases: &[] };
+const ABSENCES: ListDef<'static> = ListDef { views: &[], filters: &["period", "on"], aliases: &[] };
 
 fn state_of(def: ListDef<'_>, query: &HashMap<String, String>) -> ListState {
     ListState::parse(def, query.iter().map(|(k, v)| (k.as_str(), v.as_str())))

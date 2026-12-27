@@ -319,7 +319,7 @@ async fn load_staff_options(tx: &impl db::tokio_postgres::GenericClient, selecte
 }
 
 const SORTS: [&str; 3] = ["order", "name", "starts"];
-pub(crate) const DEF: ListDef<'static> = ListDef { views: &["reported", "confirmed", "past"], filters: &["teacher", "from", "to"], sorts: &SORTS, aliases: &[] };
+pub(crate) const DEF: ListDef<'static> = ListDef { views: &["reported", "confirmed", "past"], filters: &["teacher", "from", "to"], aliases: &[] };
 
 pub(crate) fn spec(tr: Translator, base: String) -> Spec {
     Spec {
@@ -406,7 +406,7 @@ async fn list(
     let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let (items, _) = load(&req, tr, &state, now).await.map_err(|e| auth.internal(e))?;
     let base = base_for(&req.actor);
-    let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, base.clone()), &SORTS, &items);
+    let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, base.clone()), &items);
     // The other half of the tab (051 FR-011).
     list.views.insert(0, ViewTab { label: tr.t("place-cover-decide"), href: super::cover::cover_root(&req.actor), ..ViewTab::default() });
     let frame = Frame {
@@ -562,7 +562,7 @@ async fn create(
 
 #[allow(clippy::too_many_arguments)]
 const AFFECTED_SORTS: [&str; 2] = ["order", "group"];
-pub(crate) const AFFECTED: ListDef<'static> = ListDef { views: &["todecide", "decided"], filters: &[], sorts: &AFFECTED_SORTS, aliases: &[] };
+pub(crate) const AFFECTED: ListDef<'static> = ListDef { views: &["todecide", "decided"], filters: &[], aliases: &[] };
 
 pub(crate) fn affected_spec(tr: Translator, base: String) -> Spec {
     Spec {
@@ -644,7 +644,7 @@ async fn render_detail(
         // Sessions are affected: this view of them alone is empty.
         spec.empty = tr.t(if state.view == "todecide" { "absence-affected-none-open" } else { "absence-affected-none-decided" });
     }
-    let list = queue::data_view(tr, &fmt, &state, &spec, &AFFECTED_SORTS, &items);
+    let list = queue::data_view(tr, &fmt, &state, &spec, &items);
     // Only the list's own reload takes the list alone: a refused confirmation answers with the page.
     if status == StatusCode::OK && headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return Ok(private_no_store(render(status, &crate::data_view::Fragment { v: list }, headers)?));

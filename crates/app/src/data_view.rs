@@ -18,8 +18,6 @@ pub struct ListDef<'a> {
     pub views: &'a [&'a str],
     /// The filter names, in the order of the bar.
     pub filters: &'a [&'a str],
-    /// The sortable column keys; the first is the default order, ascending.
-    pub sorts: &'a [&'a str],
     /// Older names that keep working: `(name, value, name, value)` adds the second pair when the
     /// first is present (`"*"`: any value) and the second name is not.
     pub aliases: &'a [(&'a str, &'a str, &'a str, &'a str)],
@@ -35,7 +33,6 @@ pub struct ListState {
     /// The column of the order, and its direction.
     pub sort: String,
     pub desc: bool,
-    default_sort: String,
     pub cursor: Option<String>,
 }
 
@@ -51,10 +48,10 @@ impl ListState {
         let first = |name: &str| given.iter().find(|(k, _)| *k == name).map(|(_, v)| *v);
         let default_view = def.views.first().copied().unwrap_or_default().to_string();
         let view = first("view").filter(|v| def.views.contains(v)).map_or_else(|| default_view.clone(), str::to_string);
-        let default_sort = def.sorts.first().copied().unwrap_or_default().to_string();
+        // Any column key: a list that has no such column shows its own order.
         let order = first("sort").unwrap_or_default();
         let (key, desc) = order.strip_prefix('-').map_or((order, false), |key| (key, true));
-        let (sort, desc) = if def.sorts.contains(&key) { (key.to_string(), desc) } else { (default_sort.clone(), false) };
+        let (sort, desc) = if !key.is_empty() && key.len() <= 32 && key.chars().all(|c| c.is_ascii_lowercase() || c == '_') { (key.to_string(), desc) } else { (String::new(), false) };
         Self {
             view,
             default_view,
@@ -62,7 +59,6 @@ impl ListState {
             filters: def.filters.iter().filter_map(|name| first(name).map(|v| (name.to_string(), v.to_string()))).collect(),
             sort,
             desc,
-            default_sort,
             cursor: first("cursor").map(str::to_string),
         }
     }
@@ -88,7 +84,7 @@ impl ListState {
     }
 
     pub fn default_order(&self) -> bool {
-        !self.desc && self.sort == self.default_sort
+        self.sort.is_empty()
     }
 
     /// The rows to skip, from the cursor of an order other than the default one.
@@ -131,11 +127,15 @@ impl ListState {
         self.changed(base, |s| s.view = view.to_string())
     }
 
-    /// Ascending by `key`, or descending when it is already ascending by it.
+    /// Ascending by `key`, then descending, then the list's own order (056 FR-010).
     pub fn with_sort(&self, base: &str, key: &str) -> String {
         self.changed(base, |s| {
-            s.desc = s.sort == key && !s.desc;
-            s.sort = key.to_string();
+            let (sort, desc) = match (s.sort == key, s.desc) {
+                (false, _) => (key.to_string(), false),
+                (true, false) => (key.to_string(), true),
+                (true, true) => (String::new(), false),
+            };
+            (s.sort, s.desc) = (sort, desc);
         })
     }
 
@@ -179,6 +179,165 @@ impl ListState {
         }
         out.push(tr.t_args("dv-chip-count", &Args::new().str("count", count)));
         out
+    }
+}
+
+/// The order of two cells' sort keys (056 FR-012): empty ones last in both directions, text by folded
+/// letters with runs of digits as numbers.
+pub(crate) fn compare(a: &str, b: &str, desc: bool) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    match (a.is_empty(), b.is_empty()) {
+        (true, true) => Ordering::Equal,
+        (true, false) => Ordering::Greater,
+        (false, true) => Ordering::Less,
+        _ if desc => natural(a, b).reverse(),
+        _ => natural(a, b),
+    }
+}
+
+fn natural(mut a: &str, mut b: &str) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let digits = |s: &str| s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+    loop {
+        let (x, y) = (digits(a), digits(b));
+        let step = if x > 0 && y > 0 {
+            let (m, n) = (a[..x].trim_start_matches('0'), b[..y].trim_start_matches('0'));
+            let order = m.len().cmp(&n.len()).then_with(|| m.cmp(n));
+            (a, b) = (&a[x..], &b[y..]);
+            order
+        } else {
+            let (p, q) = (a.chars().next(), b.chars().next());
+            match (p, q) {
+                (Some(p), Some(q)) => {
+                    (a, b) = (&a[p.len_utf8()..], &b[q.len_utf8()..]);
+                    p.cmp(&q)
+                }
+                _ => return p.is_some().cmp(&q.is_some()),
+            }
+        };
+        if step != Ordering::Equal {
+            return step;
+        }
+    }
+}
+
+/// What a shown cell sorts by: a date the school wrote goes back to year, month and day, a number of
+/// a numeric column to its digits, anything else to its folded text. A dash is empty.
+pub(crate) fn sort_key(text: &str, numeric: bool, months: &[Vec<String>]) -> String {
+    let folded = arabic::normalise::normalise(&arabic::digits::fold_digits(text.trim())).to_lowercase();
+    if matches!(folded.as_str(), "" | "-" | "–" | "—") {
+        return String::new();
+    }
+    if numeric {
+        // shortcut: assumes one list's amounts carry the same number of decimals.
+        let number: String = folded.chars().filter(char::is_ascii_digit).collect();
+        if !number.is_empty() {
+            // A negative amount sorts before zero: its digits are complemented under a lower prefix.
+            return if folded.contains(['-', '−']) {
+                format!("!{:020}", u64::MAX - number.parse::<u64>().unwrap_or(0))
+            } else {
+                format!("#{number}")
+            };
+        }
+    }
+    let words: Vec<&str> = folded.split_whitespace().collect();
+    for names in months {
+        for (at, name) in names.iter().enumerate().filter(|(_, n)| !n.is_empty()) {
+            let name: Vec<&str> = name.split(' ').collect();
+            let Some(start) = words.windows(name.len()).position(|w| w == name) else { continue };
+            let day = start.checked_sub(1).and_then(|i| words[i].parse::<u32>().ok());
+            let year = words.get(start + name.len()).and_then(|y| y.parse::<u32>().ok());
+            if let (Some(day), Some(year)) = (day, year) {
+                return format!("{year:04}-{:02}-{day:02} {}", at + 1, words[start + name.len() + 1..].join(" "));
+            }
+        }
+    }
+    folded
+}
+
+/// Sorts `rows` by their keys inside each run of one day, leaving the days where they are.
+pub(crate) fn arrange<T>(rows: &mut Vec<T>, desc: bool, day: impl Fn(&T) -> String, key: impl Fn(&T) -> String) {
+    let mut days: Vec<String> = Vec::new();
+    let mut keyed: Vec<(usize, String, T)> = std::mem::take(rows)
+        .into_iter()
+        .map(|row| {
+            let own = day(&row);
+            let at = days.iter().position(|d| *d == own).unwrap_or_else(|| {
+                days.push(own);
+                days.len() - 1
+            });
+            (at, key(&row), row)
+        })
+        .collect();
+    keyed.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| compare(&a.1, &b.1, desc)));
+    rows.extend(keyed.into_iter().map(|(_, _, row)| row));
+}
+
+/// The month names a date of this school can be written with, folded as [`sort_key`] reads them.
+pub(crate) fn month_names(fmt: &crate::render::SchoolFormat) -> Vec<Vec<String>> {
+    fmt.month_names().into_iter().map(|names| names.iter().map(|n| arabic::normalise::normalise(n).to_lowercase()).collect()).collect()
+}
+
+/// Sorts the plain rows of a document by the cells of one column, as the screen sorts them.
+pub(crate) fn sort_printed(rows: &mut Vec<Vec<String>>, at: usize, desc: bool, fmt: &crate::render::SchoolFormat) {
+    let months = month_names(fmt);
+    arrange(rows, desc, |_| String::new(), |r| r.get(at).map(|c| sort_key(c, false, &months)).unwrap_or_default());
+}
+
+impl DataView {
+    /// The links and marks of the headings alone, for rows that are already in order.
+    pub fn link_headings(&mut self, state: &ListState) {
+        let base = self.action.clone();
+        link(&base, state, &mut self.columns);
+        for part in &mut self.more {
+            link(&base, state, &mut part.columns);
+        }
+    }
+
+    /// Gives every data heading its sort link and, when the address names a column of a table, sorts
+    /// that table's rows. Call it on every row of the state, before cutting a page.
+    pub fn order(&mut self, state: &ListState, fmt: &crate::render::SchoolFormat) {
+        let months = month_names(fmt);
+        let base = self.action.clone();
+        order_table(&base, state, &months, &mut self.columns, &mut self.rows);
+        for part in &mut self.more {
+            order_table(&base, state, &months, &mut part.columns, &mut part.rows);
+        }
+    }
+}
+
+fn link(base: &str, state: &ListState, columns: &mut [DvColumn]) {
+    for column in columns.iter_mut().filter(|c| !c.key.is_empty()) {
+        column.column.href = state.with_sort(base, &column.key);
+        column.column.sort = match (state.sort == column.key, state.desc) {
+            (false, _) => "none",
+            (true, false) => "ascending",
+            (true, true) => "descending",
+        }
+        .into();
+    }
+}
+
+fn order_table(base: &str, state: &ListState, months: &[Vec<String>], columns: &mut [DvColumn], rows: &mut Vec<Row>) {
+    link(base, state, columns);
+    let Some(at) = columns.iter().position(|c| !state.sort.is_empty() && c.key == state.sort) else { return };
+    let numeric = columns[at].column.numeric;
+    // A day heading sits on the first row of its run: give it to the whole run, then back to the first.
+    let mut day = None;
+    for row in rows.iter_mut() {
+        day = row.day.clone().or(day);
+        row.day.clone_from(&day);
+    }
+    arrange(rows, state.desc, |r| r.day.as_ref().map(|d| d.0.clone()).unwrap_or_default(), |r| {
+        r.cells.get(at).map(|c| sort_key(if c.chip_kind.is_empty() { &c.text } else { &c.chip_label }, numeric, months)).unwrap_or_default()
+    });
+    let mut last = None;
+    for row in rows {
+        let day = row.day.clone();
+        if day == last {
+            row.day = None;
+        }
+        last = day;
     }
 }
 
@@ -390,6 +549,17 @@ impl DataView {
     }
 }
 
+impl DataView {
+    /// A sorted list read up to the row limit holds only the first `rows`: its total is a lower bound.
+    pub(crate) fn cut_at(&mut self, rows: usize, fmt: &crate::render::SchoolFormat) {
+        self.total = rows as i64;
+        self.counted(fmt);
+        self.total_text.push('+');
+        let loaded = fmt.digits(&(self.rows.len()).to_string());
+        self.count_text = self.tr.t_args("dv-count", &Args::new().str("loaded", loaded).str("total", self.total_text.clone()));
+    }
+}
+
 /// The data view alone: the answer to an htmx request of its search and filters.
 #[derive(Template)]
 #[template(path = "components/_data_view_only.html")]
@@ -453,7 +623,6 @@ mod tests {
     const DEF: ListDef<'static> = ListDef {
         views: &["enrolled", "archived"],
         filters: &["group", "guardian"],
-        sorts: &["name", "number"],
         aliases: &[("status", "archived", "view", "archived")],
     };
 
@@ -473,9 +642,9 @@ mod tests {
 
     #[test]
     fn unknown_names_and_values_never_fail() {
-        let s = parse("view=nope&sort=-nope&other=1&group=&cursor=junk");
+        let s = parse("view=nope&sort=-No%3Cpe&other=1&group=&cursor=junk");
         assert_eq!(s.href("/l"), "/l");
-        assert_eq!((s.view.as_str(), s.sort.as_str(), s.desc, s.offset()), ("enrolled", "name", false, 0));
+        assert_eq!((s.view.as_str(), s.sort.as_str(), s.desc, s.offset()), ("enrolled", "", false, 0));
         assert!(!s.narrowed() && s.default_order());
     }
 
@@ -487,12 +656,27 @@ mod tests {
     }
 
     #[test]
+    fn cells_sort_by_what_they_mean_and_empties_go_last() {
+        let months = vec![["جانفي", "فيفري", "مارس", "افريل"].map(String::from).to_vec()];
+        let key = |t: &str, numeric| sort_key(t, numeric, &months);
+        assert!(compare(&key("٢ أفريل 2026", false), &key("15 جانفي 2027", false), false).is_lt());
+        assert!(compare(&key("9 000 دج", true), &key("12 000 دج", true), false).is_lt());
+        assert!(compare(&key("-50", true), &key("0", true), false).is_lt());
+        assert!(compare(&key("فوج 2", false), &key("فوج 10", false), false).is_lt());
+        assert!(compare(&key("–", false), &key("a", false), false).is_gt() && compare(&key("–", false), &key("a", false), true).is_gt());
+        let mut rows = vec![("b", "2"), ("a", "9"), ("b", "1"), ("a", "3")];
+        arrange(&mut rows, false, |r| r.0.into(), |r| r.1.into());
+        assert_eq!(rows, [("b", "1"), ("b", "2"), ("a", "3"), ("a", "9")], "sorted inside each day, days kept");
+    }
+
+    #[test]
     fn links_change_one_thing() {
         let s = parse("view=archived&q=x&group=g1&guardian=none&cursor=o%3A25");
         assert_eq!(s.with_view("/l", "enrolled"), "/l?q=x&group=g1&guardian=none");
         assert_eq!(s.without("/l", "group"), "/l?view=archived&q=x&guardian=none");
         assert_eq!(s.cleared("/l"), "/l?view=archived");
-        assert_eq!(parse("").with_sort("/l", "name"), "/l?sort=-name");
+        assert_eq!(parse("").with_sort("/l", "name"), "/l?sort=name");
+        assert_eq!(parse("sort=name").with_sort("/l", "name"), "/l?sort=-name");
         assert_eq!(parse("sort=-name").with_sort("/l", "name"), "/l");
         assert_eq!(parse("").with_sort("/l", "number"), "/l?sort=number");
         assert_eq!(parse("q=x").with_cursor("/l", "o:25"), "/l?q=x&cursor=o%3A25");

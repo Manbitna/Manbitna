@@ -41,7 +41,6 @@ const SORTS: [&str; 3] = ["due", "name", "date"];
 pub(crate) const DEF: ListDef<'static> = ListDef {
     views: &VIEWS,
     filters: &["teacher", "date", "progress", "group", "from", "to", "through"],
-    sorts: &SORTS,
     aliases: &[("from", "*", "view", "week"), ("range", "today", "view", "today")],
 };
 
@@ -200,7 +199,7 @@ async fn show(
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let (items, _) = load(&req, tr, &state, now).await.map_err(|e| auth.internal(e))?;
     let base = format!("{root}/registers/outstanding");
-    let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, &fmt, base.clone()), &SORTS, &items);
+    let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, &fmt, base.clone()), &items);
     list.bulk = vec![Bulk { icon: "bell".into(), label: tr.t("outstanding-remind"), action: format!("{base}/remind"), same_tab: true }];
     let asked = |name: &str| query.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str());
     let notice = asked("notice").filter(|k| k.starts_with("outstanding-")).map(|k| {

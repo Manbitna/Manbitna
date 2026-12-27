@@ -120,7 +120,6 @@ const SORTS: [&str; 2] = ["date", "group"];
 pub(crate) const DEF: ListDef<'static> = ListDef {
     views: &["upcoming", "unseen", "past"],
     filters: &["date", "group", "filter", "period", "week"],
-    sorts: &SORTS,
     // 039's chip for the sessions not yet seen.
     aliases: &[("filter", "unseen", "view", "unseen")],
 };
@@ -332,7 +331,8 @@ fn data_view(
         }),
     );
     let spec = spec(tr, base);
-    let all = queue::kept(state, items);
+    let mut all = queue::kept(state, items);
+    queue::sorted(fmt, state, &spec, &mut all);
     let offset = usize::try_from(state.offset()).unwrap_or(0).min(all.len());
     let page = all.iter().skip(offset).take(queue::PAGE).copied().collect();
     let paged = queue::Paged {
@@ -340,7 +340,7 @@ fn data_view(
         total: all.len(),
         counts: queue::counts(state, items, &spec.views),
     };
-    queue::view_of(tr, fmt, state, &spec, &SORTS, page, paged, &choices)
+    queue::view_of(tr, fmt, state, &spec, page, paged, &choices)
 }
 
 async fn list_page(
@@ -724,7 +724,7 @@ struct TypeRefused {
     typed: String,
 }
 
-const TYPES: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name"], aliases: &[] };
+const TYPES: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
 
 /// The session types as one data view (046): those of the state or of the selection, with what their
 /// rename sheets hold.
@@ -743,7 +743,7 @@ async fn type_list(auth: &Auth, req: &db::context::Request<'_>, state: &ListStat
     let mut list = listing::empty_list(tr, "extra-types", tr.t("extra-types-title"), base.clone(), state, tr.t("extra-types-empty"));
     let mut status = listing::column(tr, "status", "ui-col-status", 20);
     status.trail = true;
-    list.columns = vec![listing::sortable(listing::column(tr, "name", "extra-types-label", 40), state, &base), status];
+    list.columns = vec![listing::column(tr, "name", "extra-types-label", 40), status];
     let mut sheets = Vec::new();
     for t in all {
         let label = xs::type_row_label(tr, &t);

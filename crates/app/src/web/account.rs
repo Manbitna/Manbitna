@@ -54,7 +54,7 @@ pub fn routes() -> Router<Config> {
         .route("/account/mcp-tokens/{tokenId}/revoke", post(revoke_mcp_token_web))
 }
 
-const DEF: ListDef = ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
+const DEF: ListDef = ListDef { views: &[], filters: &[], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "account/sessions.html")]

@@ -58,7 +58,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/print"), post(print))
 }
 
-const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name", "date"], aliases: &[] };
+const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
 
 /// What a row's ⋯ opens: the facts that have no column, and the revocation of one in force.
 pub struct GrantView {
@@ -151,23 +151,15 @@ async fn grant_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Opti
     let mut rows = db::grants::list(&req.tx, &actor.school.timezone, LIST_LIMIT).await.map_err(|e| auth.internal(e))?;
     rows.retain(|g| listing::chosen(ids, g.grant_id));
     let holder = |g: &GrantRow| display_name(g.holder_name_ar.as_deref(), g.holder_name_latin.as_deref());
-    match state.sort.as_str() {
-        "name" => rows.sort_by_key(|g| arabic::normalise(&holder(g))),
-        "date" => rows.sort_by_key(|g| g.granted_local),
-        _ => {}
-    }
-    if state.desc {
-        rows.reverse();
-    }
     let path = grants_path(actor);
     let mut list = listing::empty_list(tr, "grants", tr.t("grants-title"), path.clone(), state, tr.t("grants-empty"));
     let mut status = listing::column(tr, "status", "ui-col-status", 14);
     status.trail = true;
     list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "grant-holder-label", 20), state, &path),
+        listing::column(tr, "name", "grant-holder-label", 20),
         listing::column(tr, "permission", "grant-permission-label", 26),
         crate::data_view::DvColumn { optional: true, ..listing::column(tr, "reason", "grant-reason-label", 20) },
-        listing::sortable(listing::column(tr, "date", "grant-col-granted", 16), state, &path),
+        listing::column(tr, "date", "grant-col-granted", 16),
         status,
     ];
     let mut sheets = Vec::new();

@@ -119,7 +119,6 @@ fn def(role: Role) -> ListDef<'static> {
             Role::Teacher => &["group"],
             _ => &[],
         },
-        sorts: &["name"],
         aliases: &ALIASES,
     }
 }
@@ -312,10 +311,19 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
     let actor = &req.actor;
     let base = base_path(actor);
     let root = base.strip_suffix("/students").unwrap_or(&base).to_string();
+    let asked = state.clone();
     let (query, narrow) = query_of(&state, None);
     let forbidden = || auth.problem(ProblemCode::Forbidden);
     let counts = crate::students::directory_counts(req, &query, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
-    let DirectoryPage { hits, next, view } = crate::students::directory_narrowed(req, &query, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
+    let DirectoryPage { mut hits, next, view } = crate::students::directory_narrowed(req, &query, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
+    // A chosen heading sorts the whole list, not the page the query cut.
+    let sorting = !asked.sort.is_empty();
+    let mut cut = false;
+    if sorting {
+        let mut first = asked.clone();
+        first.cursor = None;
+        (hits, cut) = every_hit(req, auth, &first, &Form::parse(b""), None).await?;
+    }
     let ids: Vec<Uuid> = hits.iter().map(|h| h.student_id).collect();
     let grouped = grouped(actor.role);
     let groups = if grouped { db::search::student_groups(&req.tx, &ids, actor.school.today).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
@@ -324,9 +332,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
 
     let missing = state.view == "attention";
     let column = |key: &str, label: &str, width: u8| DvColumn { key: key.into(), column: Column { label: tr.t(label), ..Column::default() }, width, ..DvColumn::default() };
-    let mut name = column("name", "ui-col-name", 26);
-    name.column.href = state.with_sort(&base, "name");
-    name.column.sort = if state.desc { "descending" } else { "ascending" }.into();
+    let name = column("name", "ui-col-name", 26);
     let mut columns = vec![name];
     if grouped {
         columns.push(column("group", "students-col-group", 18));
@@ -471,6 +477,16 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
         action: base,
     };
     data.counted(&fmt);
+    if sorting {
+        data.next_href = None;
+        let mut data = listing::paged(data, &asked, &fmt);
+        if cut {
+            let held = data.total as usize;
+            data.cut_at(held, &fmt);
+        }
+        return Ok(data);
+    }
+    data.link_headings(&asked);
     Ok(data)
 }
 
@@ -636,6 +652,21 @@ async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, 
     let Some(secret) = secret else {
         let (keys, rows) = printed_rows(&req, &auth, tr, &hits).await?;
         let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
+        let mut rows = rows;
+        // The column whose heading was chosen on screen, by its message.
+        let sorted = match state.sort.as_str() {
+            "name" => "ui-col-name",
+            "group" => "students-col-group",
+            "guardian" => "students-col-guardian",
+            "number" => "ui-col-id",
+            "insurance" => "insurance-col",
+            "missing" => "students-col-missing",
+            "status" => "ui-col-status",
+            _ => "",
+        };
+        if let Some(at) = keys.iter().position(|key| *key == sorted) {
+            crate::data_view::sort_printed(&mut rows, at, state.desc, &fmt);
+        }
         let filters = filters_of(&req, tr, &state, &base).await.map_err(|e| auth.internal(e))?;
         let columns = [DvColumn { key: "name".into(), column: Column { label: tr.t("ui-col-name"), ..Column::default() }, ..DvColumn::default() }];
         let mut chips = state.chips(tr, &view_label(tr, &state.view), &filters, &columns, &fmt.digits(&rows.len().to_string()));

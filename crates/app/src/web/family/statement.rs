@@ -94,7 +94,7 @@ struct Page {
     list: DataView,
 }
 
-const STATEMENT: ListDef<'static> = ListDef { views: &["outstanding", "paid", "all"], filters: &["child", "month"], sorts: &["default", "student", "amount", "outstanding", "date", "paid"], aliases: &[] };
+const STATEMENT: ListDef<'static> = ListDef { views: &["outstanding", "paid", "all"], filters: &["child", "month"], aliases: &[] };
 
 pub(crate) fn state<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
     let mut state = ListState::parse(STATEMENT, pairs);

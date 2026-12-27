@@ -150,15 +150,6 @@ pub(crate) fn column(tr: Translator, key: &str, label: &str, width: u8) -> DvCol
     DvColumn { key: key.into(), column: Column { label: tr.t(label), ..Column::default() }, width, ..DvColumn::default() }
 }
 
-/// A column that sorts by its key.
-pub(crate) fn sortable(mut column: DvColumn, state: &ListState, base: &str) -> DvColumn {
-    column.column.href = state.with_sort(base, &column.key);
-    if state.sort == column.key {
-        column.column.sort = if state.desc { "descending" } else { "ascending" }.into();
-    }
-    column
-}
-
 /// A column of amounts or numbers: lined up on the right.
 pub(crate) fn numeric(mut column: DvColumn) -> DvColumn {
     column.column.numeric = true;
@@ -211,8 +202,12 @@ pub(crate) fn empty_list(tr: Translator, id: &str, label: String, base: String, 
     }
 }
 
+/// The most rows a list built whole reads: one more than a document prints.
+pub(crate) const ALL_ROWS: i64 = crate::web::directory_print::MAX_ROWS as i64 + 1;
+
 /// Cuts a list holding every result to the page the state asks for, and counts it.
 pub(crate) fn paged(mut list: DataView, state: &ListState, fmt: &SchoolFormat) -> DataView {
+    list.order(state, fmt);
     let offset = state.offset() as usize;
     list.total = (list.rows.len() + list.more.iter().map(|p| p.rows.len()).sum::<usize>()) as i64;
     if list.more.is_empty() {
@@ -224,6 +219,10 @@ pub(crate) fn paged(mut list: DataView, state: &ListState, fmt: &SchoolFormat) -
         list.rows.drain(..offset.min(list.rows.len()));
     }
     list.counted(fmt);
+    // A list paged by its query hands over one row more than the limit when there are more.
+    if !state.sort.is_empty() && list.total == ALL_ROWS {
+        list.cut_at(crate::web::directory_print::MAX_ROWS, fmt);
+    }
     list
 }
 
@@ -265,7 +264,7 @@ fn settle(filters: &mut [Filter], state: &ListState, base: &str) {
 }
 
 /// The data view of a [`Listing`]; `sorts` are the columns with a sort link.
-pub(crate) fn view_of(list: Listing, tr: Translator, fmt: &SchoolFormat, state: &ListState, sorts: &[&str]) -> DataView {
+pub(crate) fn view_of(list: Listing, tr: Translator, fmt: &SchoolFormat, state: &ListState) -> DataView {
     let Listing { id, title_key, base, search, views: tabs, mut filters, columns, rows, paged: known, empty, bulk } = list;
     settle(&mut filters, state, &base);
     let mut data = empty_list(tr, id, tr.t(title_key), base.clone(), state, empty);
@@ -276,7 +275,7 @@ pub(crate) fn view_of(list: Listing, tr: Translator, fmt: &SchoolFormat, state: 
     data.search = search.map(|label| (label, state.q.clone()));
     let tabs: Vec<_> = tabs.into_iter().map(|(key, label, count)| (key, label, count as usize)).collect();
     data.views = views(state, &base, fmt, &tabs);
-    data.columns = columns.into_iter().map(|c| if sorts.contains(&c.key.as_str()) { sortable(c, state, &base) } else { c }).collect();
+    data.columns = columns;
     data.filters = filters;
     data.rows = rows;
     data.bulk = bulk;
@@ -284,6 +283,8 @@ pub(crate) fn view_of(list: Listing, tr: Translator, fmt: &SchoolFormat, state: 
     let end = state.offset() as usize + data.rows.len();
     data.next_href = (end < total as usize && !data.rows.is_empty()).then(|| state.with_cursor(&base, &format!("o:{end}")));
     data.total = total;
+    // A list paged by its query hands over every row when a heading is chosen (see [`Listing::paged`]).
+    data.link_headings(state);
     data.counted(fmt);
     data
 }
@@ -303,6 +304,9 @@ pub(crate) async fn print_listing(list: Listing, req: Request<'_>, auth: &Auth, 
 
 /// The document of a list holding the rows to print: the columns on screen, their cells as shown.
 pub(crate) fn printed(list: &DataView, state: &ListState, fmt: &SchoolFormat, kind: &'static str, title_key: &'static str, total: Vec<String>, selected: bool) -> directory_print::Table {
+    // In the order of the heading chosen on screen.
+    let mut list = list.clone();
+    list.order(state, fmt);
     let cells = |rows: &[crate::data_view::Row]| -> Vec<Vec<String>> {
         rows.iter()
             .take(directory_print::MAX_ROWS)
@@ -371,7 +375,7 @@ pub(crate) async fn print_about(req: Request<'_>, auth: &Auth, services: &Servic
 }
 
 /// The state of a list with nothing to choose but its page.
-pub(crate) const PLAIN: crate::data_view::ListDef<'static> = crate::data_view::ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
+pub(crate) const PLAIN: crate::data_view::ListDef<'static> = crate::data_view::ListDef { views: &[], filters: &[], aliases: &[] };
 
 /// The id of a row its table does not name: its day, its start and its place among the rows sharing
 /// both, so a selection posted later finds the same row.
@@ -492,5 +496,25 @@ impl ApiPrint {
             out.append_pair("all", "1");
         }
         Form::parse(out.finish().as_bytes())
+    }
+}
+
+#[cfg(test)]
+mod paging_tests {
+    use super::*;
+
+    #[test]
+    fn sorted_pages_neither_skip_nor_repeat() {
+        let tr = Translator::new(i18n::Lang::En, arabic::digits::DigitSystem::Latn);
+        let fmt = SchoolFormat::console(tr);
+        let page = |cursor: &str| {
+            let state = ListState::parse(PLAIN, [("sort", "name"), ("cursor", cursor)]);
+            let mut list = empty_list(tr, "t", String::new(), "/l".into(), &state, String::new());
+            list.columns = vec![column(tr, "name", "ui-col-name", 0)];
+            list.rows = (0..PAGE + 10).rev().map(|n| crate::data_view::Row { cells: vec![Cell::plain(format!("r{n}"))], ..Default::default() }).collect();
+            paged(list, &state, &fmt).rows.into_iter().map(|r| r.cells[0].text.clone()).collect::<Vec<_>>()
+        };
+        let all = [page(""), page(&format!("o:{PAGE}"))].concat();
+        assert_eq!(all, (0..PAGE + 10).map(|n| format!("r{n}")).collect::<Vec<_>>());
     }
 }

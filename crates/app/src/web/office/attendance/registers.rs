@@ -360,7 +360,7 @@ async fn show_register(
 // The office view of a register on the data view (046): everyone, the absent, the late.
 
 pub(crate) fn list_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> ListState {
-    ListState::parse(ListDef { views: &["all", "absent", "late"], filters: &[], sorts: &[], aliases: &[] }, pairs)
+    ListState::parse(ListDef { views: &["all", "absent", "late"], filters: &[], aliases: &[] }, pairs)
 }
 
 fn register_listing(tr: Translator, actor: &Actor, view: &registers::RegisterView, roster: &[OfficePupilRow], state: &ListState) -> listing::Listing {
@@ -631,7 +631,7 @@ pub(crate) async fn render_register_page(
 
     let list = matches!(state, "submitted" | "readonly").then(|| {
         let listed = list_state(auth.filters.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-        listing::view_of(register_listing(tr, &req.actor, view, &roster, &listed), tr, &fmt, &listed, &[])
+        listing::view_of(register_listing(tr, &req.actor, view, &roster, &listed), tr, &fmt, &listed)
     });
     let fragment = headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request");
     let list = match list {

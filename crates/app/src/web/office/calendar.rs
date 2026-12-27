@@ -271,7 +271,7 @@ fn week_days(actor: &Actor) -> Vec<i16> {
     week_order(&actor.school.weekend_days, &[1, 2, 3, 4, 5, 6, 7])
 }
 
-const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name", "date"], aliases: &[] };
+const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
 
 /// One tab's data view (046), with the rows of the state or of the selection, and what its sheets
 /// hold.
@@ -295,18 +295,6 @@ fn kind_of(tab: &str) -> (&'static str, &'static str) {
 fn trail(mut column: DvColumn) -> DvColumn {
     column.trail = true;
     column
-}
-
-/// The order of a list that sorts by name or date; `default` keeps the order read.
-fn ordered<T>(rows: &mut [T], state: &ListState, name: impl Fn(&T) -> String, date: impl Fn(&T) -> chrono::NaiveDate) {
-    match state.sort.as_str() {
-        "name" => rows.sort_by_key(|r| arabic::normalise(&name(r))),
-        "date" => rows.sort_by_key(|r| date(r)),
-        _ => return,
-    }
-    if state.desc {
-        rows.reverse();
-    }
 }
 
 #[allow(clippy::too_many_lines)]
@@ -338,12 +326,11 @@ async fn tabbed(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState, 
             let shown = if may(actor, Action::ViewDraftTimetable) { None } else { Some("published") };
             let mut found = db::calendar::exceptions::list(tx, shown, None, None).await.map_err(internal)?;
             found.retain(|e| listing::chosen(ids, e.id));
-            ordered(&mut found, state, |e| e.label.clone(), |e| e.starts_on);
             list.columns = vec![
-                listing::sortable(listing::column(tr, "name", "ui-col-name", 24), state, &base),
+                listing::column(tr, "name", "ui-col-name", 24),
                 DvColumn { optional: true, ..listing::column(tr, "kind", "calendar-exception-kind", 14) },
                 DvColumn { optional: true, ..listing::column(tr, "programme", "calendar-exception-programme", 18) },
-                listing::sortable(listing::column(tr, "date", "calendar-first-day", 16), state, &base),
+                listing::column(tr, "date", "calendar-first-day", 16),
                 listing::column(tr, "end", "calendar-last-day", 16),
                 trail(listing::column(tr, "status", "ui-col-status", 12)),
             ];
@@ -390,9 +377,8 @@ async fn tabbed(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState, 
         "programmes" => {
             let mut found = db::calendar::programmes::list(tx, true).await.map_err(internal)?;
             found.retain(|p| listing::chosen(ids, p.id));
-            ordered(&mut found, state, |p| p.name.clone(), |_| today);
             list.columns = vec![
-                listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &base),
+                listing::column(tr, "name", "ui-col-name", 30),
                 listing::column(tr, "days", "calendar-programme-days", 40),
                 trail(listing::column(tr, "status", "ui-col-status", 16)),
             ];
@@ -428,9 +414,8 @@ async fn tabbed(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState, 
             let campuses = db::settings::list_campuses(tx).await.map_err(internal)?;
             let mut found = db::calendar::rooms::list(tx, None, true).await.map_err(internal)?;
             found.retain(|r| listing::chosen(ids, r.id));
-            ordered(&mut found, state, |r| r.name.clone(), |_| today);
             list.columns = vec![
-                listing::sortable(listing::column(tr, "name", "ui-col-name", 34), state, &base),
+                listing::column(tr, "name", "ui-col-name", 34),
                 listing::column(tr, "campus", "calendar-room-campus", 30),
                 trail(listing::column(tr, "status", "ui-col-status", 16)),
             ];

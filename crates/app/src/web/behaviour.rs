@@ -654,12 +654,15 @@ fn filter_pairs(f: &read::Filter) -> Vec<(String, String)> {
 fn state_of<'p>(director: bool, pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
     let views: &[&str] = if director { &["all", "unread", "follow_up"] } else { &["all", "unread"] };
     let filters: &[&str] = if director { &["group", "kind", "author", "student"] } else { &["group", "kind", "student"] };
-    ListState::parse(ListDef { views, filters, sorts: &[], aliases: &[("unread", "1", "view", "unread"), ("follow_up", "1", "view", "follow_up")] }, pairs)
+    ListState::parse(ListDef { views, filters, aliases: &[("unread", "1", "view", "unread"), ("follow_up", "1", "view", "follow_up")] }, pairs)
 }
 
 /// The notes of a state, a page or `limit` of them, and the figures above the list.
 async fn note_list(req: &Request<'_>, tr: Translator, state: &ListState, limit: Option<i64>) -> Result<(DataView, read::Filter, read::Summary), Refusal> {
     let a = &req.actor;
+    // A chosen heading sorts the whole list, not one page of the query.
+    let sorting = !state.sort.is_empty() && limit.is_none();
+    let limit = if sorting { Some(listing::ALL_ROWS) } else { limit };
     let director = a.role == domain::Role::Director;
     let id = |name| Uuid::parse_str(state.filter(name)).ok();
     let filter = read::Filter {
@@ -669,7 +672,7 @@ async fn note_list(req: &Request<'_>, tr: Translator, state: &ListState, limit: 
         group: id("group"),
         author: id("author"),
         student: id("student"),
-        before: state.cursor.as_deref().and_then(|c| {
+        before: state.cursor.as_deref().filter(|_| !sorting).and_then(|c| {
             let (t, id) = c.split_once('_')?;
             Some((DateTime::<Utc>::from_timestamp_micros(t.parse().ok()?)?, Uuid::parse_str(id).ok()?))
         }),
@@ -745,6 +748,11 @@ async fn note_list(req: &Request<'_>, tr: Translator, state: &ListState, limit: 
         .collect();
     list.total = if filter.unread { page.summary.unread } else { page.summary.total };
     list.next_href = page.next.map(|(at, id)| state.with_cursor(&here, &format!("{}_{id}", at.timestamp_micros())));
+    if sorting {
+        list.next_href = None;
+        return Ok((listing::paged(list, state, &fmt), filter, page.summary));
+    }
+    list.link_headings(state);
     list.counted(&fmt);
     Ok((list, filter, page.summary))
 }

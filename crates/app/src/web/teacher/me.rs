@@ -40,7 +40,7 @@ pub fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/me", get(me)).route("/s/{slug}/{role}/me/print", post(print))
 }
 
-const DEF: ListDef = ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
+const DEF: ListDef = ListDef { views: &[], filters: &[], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "schedule/teacher_me.html")]

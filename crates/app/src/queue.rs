@@ -18,6 +18,7 @@ use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{Column, HeaderAction};
+use crate::data_view::{arrange, month_names, sort_key};
 use crate::web::directory_print::{self, MAX_ROWS, Table};
 use crate::web::{listing, render};
 
@@ -92,14 +93,30 @@ fn in_view(state: &ListState, item: &Item) -> bool {
 /// The rows of this state, in its order. The default order is the order the query gave.
 pub fn kept<'a>(state: &'a ListState, items: &'a [Item]) -> Vec<&'a Item> {
     let mut out: Vec<&Item> = narrowed(state, items).filter(|item| in_view(state, item)).collect();
-    if !state.default_order() {
-        let key = |item: &&Item| item.sort.iter().find(|(k, _)| *k == state.sort).map(|(_, v)| arabic::normalise::normalise(v)).unwrap_or_default();
-        out.sort_by_cached_key(key);
-        if state.desc {
-            out.reverse();
-        }
+    // A key of the item's own (the order a phone asks for); a heading of the web is sorted by [`sorted`].
+    if out.iter().any(|item| item.sort.iter().any(|(k, _)| *k == state.sort)) {
+        arrange(&mut out, state.desc, |i| day_of(i), |i| own_key(state, i).unwrap_or_default());
     }
     out
+}
+
+fn day_of(item: &Item) -> String {
+    item.row.day.as_ref().map(|d| d.0.clone()).unwrap_or_default()
+}
+
+fn own_key(state: &ListState, item: &Item) -> Option<String> {
+    item.sort.iter().find(|(k, _)| *k == state.sort).map(|(_, v)| arabic::normalise::normalise(v))
+}
+
+/// The rows in the order of the chosen heading: by the item's own key, else by the cell shown.
+pub(crate) fn sorted(fmt: &SchoolFormat, state: &ListState, spec: &Spec, rows: &mut Vec<&Item>) {
+    let Some(at) = spec.columns.iter().position(|c| c.0 == state.sort) else { return };
+    let months = month_names(fmt);
+    arrange(rows, state.desc, |i| day_of(i), |i| {
+        own_key(state, i).unwrap_or_else(|| {
+            i.row.cells.get(at).map(|c| sort_key(if c.chip_kind.is_empty() { &c.text } else { &c.chip_label }, false, &months)).unwrap_or_default()
+        })
+    });
 }
 
 /// `(view key, count)` of every view, under the search and the filters.
@@ -147,20 +164,11 @@ fn filters_of(state: &ListState, spec: &Spec, items: &[Item]) -> Vec<Filter> {
         .collect()
 }
 
-fn columns_of(state: &ListState, spec: &Spec, sorts: &[&str]) -> Vec<DvColumn> {
+fn columns_of(spec: &Spec) -> Vec<DvColumn> {
     spec.columns
         .iter()
         .map(|(key, label, width)| {
-            let mut column = Column { label: label.clone(), ..Column::default() };
-            if sorts.contains(key) {
-                column.href = state.with_sort(&spec.base, key);
-                column.sort = match (state.sort == *key, state.desc) {
-                    (false, _) => "none",
-                    (true, false) => "ascending",
-                    (true, true) => "descending",
-                }
-                .into();
-            }
+            let column = Column { label: label.clone(), ..Column::default() };
             DvColumn { key: key.to_string(), column, width: *width, trail: *key == "status", ..DvColumn::default() }
         })
         .collect()
@@ -168,11 +176,11 @@ fn columns_of(state: &ListState, spec: &Spec, sorts: &[&str]) -> Vec<DvColumn> {
 
 /// A day list gives every row its day; only the first row of a run keeps the heading, and another
 /// order than the list's own has none.
-fn head_days(rows: &mut [Row], state: &ListState) {
+fn head_days(rows: &mut [Row]) {
     let mut last = None;
     for row in rows {
         let day = row.day.clone();
-        if !state.default_order() || day == last {
+        if day == last {
             row.day = None;
         }
         last = day;
@@ -180,12 +188,13 @@ fn head_days(rows: &mut [Row], state: &ListState) {
 }
 
 /// The data view of one page of a queue. The caller sets `bulk` and `totals`.
-pub fn data_view(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, sorts: &[&str], items: &[Item]) -> DataView {
-    let all = kept(state, items);
+pub fn data_view(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, items: &[Item]) -> DataView {
+    let mut all = kept(state, items);
+    sorted(fmt, state, spec, &mut all);
     let offset = usize::try_from(state.offset()).unwrap_or(0).min(all.len());
     let page = all.iter().skip(offset).take(PAGE).copied().collect();
     let paged = Paged { offset, total: all.len(), counts: counts(state, items, &spec.views) };
-    let mut data = view_of(tr, fmt, state, spec, sorts, page, paged, items);
+    let mut data = view_of(tr, fmt, state, spec, page, paged, items);
     if is_cut(items) {
         data.total_text.push('+');
         data.count_text = tr.t_args("dv-count", &i18n::Args::new().str("loaded", fmt.digits(&data.rows.len().to_string())).str("total", data.total_text.clone()));
@@ -210,7 +219,6 @@ pub fn view_of(
     fmt: &SchoolFormat,
     state: &ListState,
     spec: &Spec,
-    sorts: &[&str],
     page: Vec<&Item>,
     paged: Paged,
     choices: &[Item],
@@ -227,7 +235,7 @@ pub fn view_of(
             ..i.row.clone()
         })
         .collect();
-    head_days(&mut rows, state);
+    head_days(&mut rows);
     let next_href = (offset + rows.len() < total)
         .then(|| state.with_cursor(&spec.base, &format!("o:{}", offset + rows.len())));
     let mut state = state.clone();
@@ -237,10 +245,11 @@ pub fn view_of(
     data.search = spec.search_label.clone().map(|label| (label, state.q.clone()));
     data.views = listing::views(&state, &spec.base, fmt, &views);
     data.filters = filters_of(&state, spec, choices);
-    data.columns = columns_of(&state, spec, sorts);
+    data.columns = columns_of(spec);
     data.rows = rows;
     data.total = total as i64;
     data.next_href = next_href;
+    data.link_headings(&state);
     data.counted(fmt);
     data
 }
@@ -248,6 +257,7 @@ pub fn view_of(
 /// The printed document of a queue: the columns on screen, without actions.
 pub(crate) fn table(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, items: &[Item], ids: Option<&[Uuid]>) -> Table {
     let mut rows = chosen(state, items, ids);
+    sorted(fmt, state, spec, &mut rows);
     let truncated = rows.len() > MAX_ROWS;
     rows.truncate(MAX_ROWS);
     table_of(tr, fmt, state, spec, rows, truncated || is_cut(items), ids.is_some(), items)
@@ -256,7 +266,7 @@ pub(crate) fn table(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState,
 /// The printed document of rows already chosen; `truncated` says the list is cut.
 pub(crate) fn table_of(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListState, spec: &Spec, rows: Vec<&Item>, truncated: bool, selected: bool, choices: &[Item]) -> Table {
     let view = spec.views.iter().find(|(key, _)| *key == state.view).map(|(_, l)| l.as_str()).unwrap_or_default();
-    let columns = columns_of(state, spec, &spec.columns.iter().map(|c| c.0).collect::<Vec<_>>());
+    let columns = columns_of(spec);
     let mut chips = state.chips(tr, view, &filters_of(state, spec, choices), &columns, &fmt.digits(&rows.len().to_string()));
     if selected {
         chips.insert(0, tr.t("dv-chip-selected"));
@@ -268,7 +278,7 @@ pub(crate) fn table_of(tr: i18n::Translator, fmt: &SchoolFormat, state: &ListSta
         columns: spec.columns.iter().map(|c| c.1.clone()).collect(),
         days: {
             let mut shown: Vec<Row> = rows.iter().map(|i| i.row.clone()).collect();
-            head_days(&mut shown, state);
+            head_days(&mut shown);
             shown
                 .iter()
                 .enumerate()
@@ -408,7 +418,7 @@ mod tests {
     use super::*;
     use crate::data_view::ListDef;
 
-    const DEF: ListDef<'static> = ListDef { views: &["today", "week"], filters: &["teacher"], sorts: &["name"], aliases: &[] };
+    const DEF: ListDef<'static> = ListDef { views: &["today", "week"], filters: &["teacher"], aliases: &[] };
 
     fn item(n: u128, name: &str, views: &[&'static str], teacher: &str) -> Item {
         Item { id: Uuid::from_u128(n), views: views.to_vec(), filters: vec![("teacher", teacher.into(), teacher.into())], search: name.into(), sort: vec![("name", name.into())], ..Item::default() }

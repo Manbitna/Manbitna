@@ -55,7 +55,7 @@ const VIEWS: [&str; 2] = ["all", "unverified"];
 
 /// The number's state is contact data, so without `contact_visibility` there is one view.
 fn def(contact: bool) -> ListDef<'static> {
-    ListDef { views: if contact { &VIEWS } else { &VIEWS[..1] }, filters: &[], sorts: &["name"], aliases: &[] }
+    ListDef { views: if contact { &VIEWS } else { &VIEWS[..1] }, filters: &[], aliases: &[] }
 }
 
 /// Every guardian matching `q`, up to the print's limit, and whether the caller sees numbers.
@@ -94,9 +94,6 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
         })
         .collect();
     let mut shown: Vec<&GuardianHit> = hits.iter().filter(|h| state.view == "all" || unverified(h)).collect();
-    if state.desc {
-        shown.reverse();
-    }
     let people: Vec<uuid::Uuid> = shown.iter().map(|hit| hit.person_id).collect();
     // A failure here only hides the invitation: the list itself is read already.
     let accounts = crate::web::invite::accounts(req, &people).await.unwrap_or_default();
@@ -189,7 +186,7 @@ async fn index(
     let (state, list) = load(&req, &auth, tr, &query.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect::<Vec<_>>()).await?;
     let (tr, layout, shell) = chrome(&req, &auth, &tr.t("guardians-directory-title")).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let data = listing::view_of(list, tr, &fmt, &state, &["name"]);
+    let data = listing::view_of(list, tr, &fmt, &state);
     listing::respond(&headers, tr, layout, shell, Vec::new(), String::new(), None, data)
 }
 

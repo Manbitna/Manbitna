@@ -4618,6 +4618,9 @@
     <string name="dv_remove">إزالة</string>
     <string name="dv_print">طباعة</string>
     <string name="dv_print_selected">طباعة المحدّد</string>
+    <string name="dv_sort_asc">رتّب تصاعديًا</string>
+    <string name="dv_sort_desc">رتّب تنازليًا</string>
+    <string name="dv_sort_off">عُد إلى الترتيب المعتاد</string>
     <string name="dv_print_title">عنوان المستند</string>
     <string name="dv_select">تحديد</string>
     <string name="dv_select_loaded">تحديد كل الصفوف المعروضة</string>

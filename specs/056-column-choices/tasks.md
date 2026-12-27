@@ -4,19 +4,19 @@ Milestones from [plan.md](plan.md). Each phase ships on its own.
 
 ## Phase 1 (M1): sorting (US3, FR-010 to FR-013)
 
-- [ ] T001 [US3] Order key on cells, natural comparator, sort rows of a `DataView` (empties and "–" last, stable, within day headings) in `crates/app/src/data_view.rs`, with unit tests
-- [ ] T002 [US3] Three-state `with_sort`, absent sort keeps the list's order, any data column key accepted, in `crates/app/src/data_view.rs`
-- [ ] T003 [US3] Give every data heading a sort link and apply the sort before paging and printing in `crates/app/src/web/listing.rs` and the lists that bypass it under `crates/app/src/web/`
-- [ ] T004 [US3] Order keys for date, amount and number cells under `crates/app/src/web/`
-- [ ] T005 [US3] Heading screen-reader text for direction and next action, Space activates, in `crates/app/templates/components/data-view.html`, `static/js/data-view.js`, `locales/*.ftl`
-- [ ] T006 [US3] Route tests in `crates/app/tests/`: three clicks restore the order, pages do not skip or repeat
+- [x] T001 [US3] Order key on cells, natural comparator, sort rows of a `DataView` (empties and "–" last, stable, within day headings) in `crates/app/src/data_view.rs`, with unit tests
+- [x] T002 [US3] Three-state `with_sort`, absent sort keeps the list's order, any data column key accepted, in `crates/app/src/data_view.rs`
+- [x] T003 [US3] Give every data heading a sort link and apply the sort before paging and printing in `crates/app/src/web/listing.rs` and the lists that bypass it under `crates/app/src/web/`
+- [x] T004 [US3] Order keys for date, amount and number cells under `crates/app/src/web/`
+- [x] T005 [US3] Heading screen-reader text for direction and next action, Space activates, in `crates/app/templates/components/data-view.html`, `static/js/data-view.js`, `locales/*.ftl`
+- [x] T006 [US3] Route tests in `crates/app/tests/`: three clicks restore the order, pages do not skip or repeat
 
 ## Phase 2 (M1): print title (US5, FR-019) and dropdown (FR-014)
 
 - [x] T007 [US5] Optional `title` (trimmed, 120 characters) in print forms and API bodies, applied in `crates/app/src/web/directory_print.rs`; tests in `crates/app/tests/`
 - [x] T008 [US5] Title dialog on web in `crates/app/templates/components/data-view.html`, `static/js/data-view.js`
-- [ ] T009 [P] [US5] Title prompt on Android in `android/app/src/main/java/com/manbitna/app/home/DataList.kt` and the screens with their own print button
-- [ ] T010 [P] [US5] Title prompt on iPhone in `ios/Manbitna/Pages/Directories/DirectoryPrint.swift` and its callers
+- [x] T009 [P] [US5] Title prompt on Android in `android/app/src/main/java/com/manbitna/app/home/DataList.kt` and the screens with their own print button
+- [x] T010 [P] [US5] Title prompt on iPhone in `ios/Manbitna/Pages/Directories/DirectoryPrint.swift` and its callers
 - [x] T011 [US5] Add `title` to the print operations in `specs/*/contracts/openapi.yaml`
 - [x] T012 [P] Chevron 20 px, 8 px inset, 36 px reserved in `static/css/components/data-view.css`
 

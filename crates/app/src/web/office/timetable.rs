@@ -261,7 +261,7 @@ fn blocking_line(tr: Translator, fmt: &SchoolFormat, b: &Blocking) -> String {
 // ---------------------------------------------------------------------------------------------
 // The list
 
-const DEF: ListDef = ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
+const DEF: ListDef = ListDef { views: &[], filters: &[], aliases: &[] };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum VersionState {

@@ -385,6 +385,17 @@ async fn the_payer_lists_take_views_filters_and_order_from_their_address() {
     let karim = all.body.find(&format!("/payers/{}", sids::GUARDIAN_KARIM)).unwrap();
     assert!(all.body.find(&format!("/payers/{}", sids::GUARDIAN_FATIMA)).is_none_or(|f| karim < f), "the larger balance first");
 
+    // 056 FR-010: a heading goes ascending, descending, then back to the list's own order.
+    let plain = site.get(&fin("/payers?view=all"), &finance).await;
+    assert!(plain.body.contains("sort=name") && !plain.body.contains("aria-sort=\"ascending\""));
+    let up = site.get(&fin("/payers?view=all&sort=name"), &finance).await;
+    assert!(up.body.contains("aria-sort=\"ascending\"") && up.body.contains("sort=-name"));
+    let down = site.get(&fin("/payers?view=all&sort=-name"), &finance).await;
+    // The third press: the name heading's own link carries no order any more.
+    assert!(down.body.contains("aria-sort=\"descending\""));
+    let link = down.body.split("class=\"dv-sort\"").nth(1).unwrap().split('>').next().unwrap();
+    assert!(!link.contains("sort="), "{link}");
+
     let month = site.get_fragment(&format!("{}?month=2026-10&sort=-date", account_url(sids::GUARDIAN_KARIM)), &finance).await;
     assert!(month.body.contains(&format!("charge-{amine}")) && !month.body.contains("<html"), "{}", month.body);
     let other = site.get_fragment(&format!("{}?month=2026-09", account_url(sids::GUARDIAN_KARIM)), &finance).await;

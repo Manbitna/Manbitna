@@ -32,7 +32,7 @@ pub fn routes() -> Router<Config> {
     Router::new().route(p, get(show)).route(&format!("{p}/print"), post(print))
 }
 
-const LIST: ListDef<'static> = ListDef { views: &[], filters: &["from", "to"], sorts: &[], aliases: &[] };
+const LIST: ListDef<'static> = ListDef { views: &[], filters: &["from", "to"], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "finance/reconciliation.html")]

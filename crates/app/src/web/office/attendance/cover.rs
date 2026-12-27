@@ -147,7 +147,7 @@ fn cand_view(c: &CandidateRow, tr: Translator) -> CandView {
 }
 
 const DESK_SORTS: [&str; 3] = ["order", "group", "teacher"];
-pub(crate) const DESK: ListDef<'static> = ListDef { views: &["todecide", "decided"], filters: &["date", "teacher"], sorts: &DESK_SORTS, aliases: &[] };
+pub(crate) const DESK: ListDef<'static> = ListDef { views: &["todecide", "decided"], filters: &["date", "teacher"], aliases: &[] };
 
 pub(crate) fn desk_spec(tr: Translator, base: String) -> Spec {
     Spec {
@@ -227,7 +227,7 @@ async fn desk(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let state = ListState::parse(DESK, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let (items, _) = desk_load(&req, tr, &state, today).await.map_err(|e| auth.internal(e))?;
-    let mut list = queue::data_view(tr, &fmt, &state, &desk_spec(tr, cover_root(&req.actor)), &DESK_SORTS, &items);
+    let mut list = queue::data_view(tr, &fmt, &state, &desk_spec(tr, cover_root(&req.actor)), &items);
     // The absences are the other half of the tab (051 FR-011): their own list, one click away.
     list.views.push(ViewTab { label: tr.t("place-cover-absences"), href: absences_root(&req.actor), ..ViewTab::default() });
     let date = NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").unwrap_or(today);

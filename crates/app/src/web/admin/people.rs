@@ -182,6 +182,7 @@ struct State_ {
     /// The number a mark just changed, from the address (049).
     marked: Option<String>,
     offset: i64,
+    sort: String,
     notice: Option<&'static str>,
     problem: Option<String>,
     person: PersonForm,
@@ -434,6 +435,7 @@ fn listed<'a>(get: impl Fn(&str) -> Option<&'a str>) -> State_ {
         // Carried as `list_role` by this page's forms: the invitation form has a `role` of its own.
         role: get("list_role").or_else(|| get("role")).and_then(Role::parse),
         insured: get("insurance").and_then(listing::insured_value),
+        sort: get("sort").unwrap_or_default().to_string(),
         marked: get("marked").map(str::to_string),
         offset: get("cursor").and_then(|v| v.trim_start_matches("o:").parse::<i64>().ok()).unwrap_or(0).max(0),
         ..State_::default()
@@ -651,17 +653,18 @@ fn list_state(state: &State_) -> ListState {
         ("role", state.role.map(Role::as_str).unwrap_or_default()),
         ("insurance", insured_text(state.insured)),
         ("q", state.q.as_str()),
+        ("sort", state.sort.as_str()),
         ("cursor", if state.offset > 0 { cursor.as_str() } else { "" }),
     ];
     ListState::parse(
-        ListDef { views: &VIEWS.map(|(key, _)| key), filters: &["show", "role", "insurance"], sorts: &[], aliases: &[] },
+        ListDef { views: &VIEWS.map(|(key, _)| key), filters: &["show", "role", "insurance"], aliases: &[] },
         pairs,
     )
 }
 
 fn view(list: listing::Listing, tr: Translator, actor: &Actor, state: &State_) -> DataView {
     let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
-    listing::view_of(list, tr, &fmt, &list_state(state), &[])
+    listing::view_of(list, tr, &fmt, &list_state(state))
 }
 
 /// The list's rows: one page from `page`, or (`None`, for the print) every result up to the print's
@@ -672,6 +675,8 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
     // A role filter looks across audiences unless one was asked for.
     let audience = state.show.unwrap_or(if state.role.is_some() { Audience::All } else { Audience::Staff });
     let office = may(actor, Action::ManageInsurance);
+    // A chosen heading sorts the whole list, not one page of the query.
+    let page = page.filter(|_| list_state(state).sort.is_empty());
     let mut query = PeopleQuery {
         q: Some(state.q.clone()).filter(|q| !q.trim().is_empty()),
         audience,

@@ -40,7 +40,7 @@ pub fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/admin/audit", get(page)).route("/s/{slug}/{role}/admin/audit/print", post(print))
 }
 
-const LIST: ListDef<'static> = ListDef { views: &[], filters: &["person_id", "action", "from", "to"], sorts: &[], aliases: &[] };
+const LIST: ListDef<'static> = ListDef { views: &[], filters: &["person_id", "action", "from", "to"], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "admin/audit.html")]
@@ -149,7 +149,12 @@ fn query_of(state: &ListState, limit: i64, ids: Option<Vec<Uuid>>) -> AuditQuery
 async fn listing(req: &Request<'_>, tr: Translator, state: &ListState, limit: i64, ids: Option<Vec<Uuid>>) -> db::Result<DataView> {
     let actor = &req.actor;
     let base = school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()));
-    let query = query_of(state, limit, ids);
+    // A chosen heading sorts the whole list, not one page of the query.
+    let sorting = !state.sort.is_empty() && ids.is_none() && limit == listing::PAGE as i64;
+    let mut query = query_of(state, limit, ids);
+    if sorting {
+        (query.limit, query.offset) = (listing::ALL_ROWS, 0);
+    }
     let events = list(&req.tx, &actor.school.timezone, &query).await?;
     let total = count(&req.tx, &actor.school.timezone, &query).await?;
     let people = list_people(&req.tx, &PeopleQuery { limit: 500, ..PeopleQuery::default() }).await?;
@@ -176,7 +181,13 @@ async fn listing(req: &Request<'_>, tr: Translator, state: &ListState, limit: i6
     view.total = total;
     let end = state.offset() + events.len() as i64;
     view.next_href = (end < total).then(|| state.with_cursor(&base, &format!("o:{end}")));
-    view.counted(&SchoolFormat::new(&actor.school, tr));
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    if sorting {
+        view.next_href = None;
+        return Ok(listing::paged(view, state, &fmt));
+    }
+    view.link_headings(state);
+    view.counted(&fmt);
     Ok(view)
 }
 

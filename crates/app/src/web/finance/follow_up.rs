@@ -57,7 +57,6 @@ const SORTS: [&str; 3] = ["order", "student", "amount"];
 pub(crate) const DEF: ListDef<'static> = ListDef {
     views: &["overdue", "month", "paid", "all"],
     filters: &["month", "group"],
-    sorts: &SORTS,
     // 006's addresses filtered by status.
     aliases: &[("status", "overdue", "view", "overdue"), ("status", "due", "view", "month"), ("status", "paid", "view", "paid"), ("status", "*", "view", "all")],
 };
@@ -195,9 +194,23 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, Quer
     let b = base(&req.actor);
     let pairs = || q.iter().map(|(k, v)| (k.as_str(), v.as_str()));
     let state = ListState::parse(DEF, pairs());
-    let found = load(&req, tr, &state, old_params(pairs()), None, state.offset(), queue::PAGE).await.map_err(|e| auth.internal(e))?;
+    // A chosen heading sorts the whole list, not the page the query cut.
+    let sorting = !state.sort.is_empty();
+    let (from, size) = if sorting { (0, crate::web::directory_print::MAX_ROWS) } else { (state.offset(), queue::PAGE) };
+    let mut found = load(&req, tr, &state, old_params(pairs()), None, from, size).await.map_err(|e| auth.internal(e))?;
     let line = totals(tr, &money, &state, &found.page);
-    let mut data = queue::view_of(tr, &fmt, &state, &spec(tr, b), &SORTS, found.items.iter().collect(), found.paged, &found.choices);
+    let spec = spec(tr, b);
+    let mut page: Vec<&queue::Item> = found.items.iter().collect();
+    if sorting {
+        queue::sorted(&fmt, &state, &spec, &mut page);
+        found.paged.offset = usize::try_from(state.offset()).unwrap_or(0).min(page.len());
+        page = page.into_iter().skip(found.paged.offset).take(queue::PAGE).collect();
+    }
+    let held = found.items.len();
+    let mut data = queue::view_of(tr, &fmt, &state, &spec, page, found.paged, &found.choices);
+    if sorting && held >= crate::web::directory_print::MAX_ROWS {
+        data.cut_at(held, &fmt);
+    }
     data.totals = line.into_iter().map(|t| (t.0, t.2)).collect();
     let frame = queue::Frame { actions: f.actions, notice: f.notice, problem: f.problem, ..Default::default() };
     queue::respond(&req, &auth, &headers, data, "tuition-followup-title", frame).await
@@ -221,7 +234,10 @@ pub(crate) async fn print_list(auth: Auth, db: &Db, services: &crate::services::
     let found = load(&req, tr, &state, old_params(pairs()), ids, 0, MAX_ROWS).await.map_err(|e| auth.internal(e))?;
     // Unselected rows are not counted by a view, so a cut list is one that fills the limit and has more.
     let truncated = found.items.len() == MAX_ROWS && (selected || found.paged.total > MAX_ROWS);
-    let mut table = queue::table_of(tr, &fmt, &state, &spec(tr, String::new()), found.items.iter().collect(), truncated, selected, &found.choices);
+    let spec = spec(tr, String::new());
+    let mut rows: Vec<&queue::Item> = found.items.iter().collect();
+    queue::sorted(&fmt, &state, &spec, &mut rows);
+    let mut table = queue::table_of(tr, &fmt, &state, &spec, rows, truncated, selected, &found.choices);
     let sum = totals(tr, &money, &state, &found.page).remove(0);
     table.total = vec![sum.0, String::new(), String::new(), sum.2, String::new()];
     table.title = crate::web::directory_print::typed_title(form);

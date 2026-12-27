@@ -316,7 +316,7 @@ fn parse_session_id(params: &HashMap<String, String>, auth: &Auth) -> Result<Uui
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
-const LIST: ListDef<'static> = ListDef { views: &["todo", "sent"], filters: &["group", "date"], sorts: &[], aliases: &[] };
+const LIST: ListDef<'static> = ListDef { views: &["todo", "sent"], filters: &["group", "date"], aliases: &[] };
 
 /// The registers of today and the next two days, as the state narrows them.
 fn register_list(req: &db::context::Request<'_>, tr: Translator, state: &ListState, items: &[registers::MyRegisterItem]) -> DataView {

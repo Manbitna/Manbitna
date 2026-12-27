@@ -46,7 +46,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/print"), post(print))
 }
 
-const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name"], aliases: &[] };
+const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
 
 pub struct CampusView {
     pub archive_action: String,
@@ -101,16 +101,10 @@ async fn campus_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Opt
     let b = base(actor);
     let mut campuses = list_campuses(&req.tx).await.map_err(|e| auth.internal(e))?;
     campuses.retain(|c| listing::chosen(ids, c.id));
-    if state.sort == "name" {
-        campuses.sort_by_key(|c| arabic::normalise(&c.name));
-        if state.desc {
-            campuses.reverse();
-        }
-    }
     let mut list = listing::empty_list(tr, "campuses", tr.t("campuses-title"), b.clone(), state, tr.t("campuses-empty"));
     let mut status = listing::column(tr, "status", "ui-col-status", 20);
     status.trail = true;
-    list.columns = vec![listing::sortable(listing::column(tr, "name", "campus-name-label", 40), state, &b), status];
+    list.columns = vec![listing::column(tr, "name", "campus-name-label", 40), status];
     let mut dialogs = Vec::new();
     for c in campuses {
         let archived = c.archived_at.is_some();

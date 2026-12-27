@@ -184,21 +184,13 @@ pub struct DemoUsage {
     pub empty_text: String,
 }
 
-const SCHOOLS: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name"], aliases: &[] };
-const USAGE: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default"], aliases: &[] };
+const SCHOOLS: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
+const USAGE: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
 
 fn found(text: &str, q: &str) -> bool {
     arabic::normalise(text).contains(&arabic::normalise(q))
 }
 
-fn sort_rows(rows: &mut [Row], state: &ListState) {
-    if state.sort == "name" {
-        rows.sort_by(|a, b| a.name.cmp(&b.name));
-        if state.desc {
-            rows.reverse();
-        }
-    }
-}
 
 macro_rules! build {
     ($name:ident, $shell:expr, { $($field:ident : $value:expr),* $(,)? }) => {{
@@ -575,7 +567,7 @@ async fn school_list(session: &Session, db: &Db, state: &ListState, ids: Option<
     list.print = "/ops/print".into();
     list.search = Some((tr.t("ops-schools-search"), state.q.clone()));
     list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, "/ops/"),
+        listing::column(tr, "name", "ui-col-name", 30),
         DvColumn { optional: true, ..listing::column(tr, "slug", "ops-school-detail-slug", 16) },
         DvColumn { trail: true, ..listing::column(tr, "status", "ops-school-detail-status", 18) },
     ];
@@ -596,7 +588,6 @@ async fn school_list(session: &Session, db: &Db, state: &ListState, ids: Option<
             }
         })
         .collect();
-    sort_rows(&mut list.rows, state);
     Ok(list)
 }
 

@@ -88,6 +88,12 @@
     dialog.close();
   };
   document.addEventListener("close", (e) => e.target.matches?.(".dv-title-dlg") && (one(e.target, "input").value = ""), true);
+  // A heading is a link; Space presses it as Enter does (056 FR-013).
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== " " || !e.target.matches("a.dv-sort")) return;
+    e.preventDefault();
+    e.target.click();
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !e.target.matches?.(".dv-title-dlg input")) return;
     e.preventDefault();

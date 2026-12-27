@@ -119,7 +119,7 @@
       <tr role="row">
         {% if !v.print.is_empty() %}<th role="columnheader" class="dv-ckc"><label class="dv-ck">{% if first %}<input type="checkbox" data-page aria-label="{{ v.tr.t("dv-select-loaded") }}">{% else %}<span class="visually-hidden">{{ v.tr.t("dv-select") }}</span>{% endif %}</label></th>{% endif %}
         {% for c in columns.iter() %}<th role="columnheader" scope="col" class="{% if c.column.numeric %}is-num {% endif %}{% if c.optional %}c-opt{% endif %}"{% if !c.column.sort.is_empty() %} aria-sort="{{ c.column.sort }}"{% endif %}>
-          {% if !c.column.href.is_empty() %}<a class="dv-sort" href="{{ c.column.href }}"><span>{{ c.column.label }}</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if c.column.sort == "ascending" %}arrow-up{% else if c.column.sort == "descending" %}arrow-down{% else %}arrow-up-down{% endif %}"/></svg></a>{% else %}{{ c.column.label }}{% endif %}
+          {% if !c.column.href.is_empty() %}<a class="dv-sort" href="{{ c.column.href }}"><span>{{ c.column.label }}</span><span class="visually-hidden">{% if c.column.sort == "ascending" %}{{ v.tr.t("dv-sort-desc") }}{% else if c.column.sort == "descending" %}{{ v.tr.t("dv-sort-off") }}{% else %}{{ v.tr.t("dv-sort-asc") }}{% endif %}</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if c.column.sort == "ascending" %}arrow-up{% else if c.column.sort == "descending" %}arrow-down{% else %}arrow-up-down{% endif %}"/></svg></a>{% else %}{{ c.column.label }}{% endif %}
         </th>{% endfor %}
         {% if v.has_actions(rows) %}<th role="columnheader"><span class="visually-hidden">{{ v.tr.t("dv-actions") }}</span></th>{% endif %}
       </tr>

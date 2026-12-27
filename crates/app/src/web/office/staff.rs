@@ -309,7 +309,6 @@ fn def() -> ListDef<'static> {
     ListDef {
         views: &STAFF_VIEWS,
         filters: &["kind", "on", "insurance"],
-        sorts: &["name"],
         aliases: &[("contractsEnding", "*", "view", "ending")],
     }
 }
@@ -353,9 +352,6 @@ pub(crate) async fn records(req: &db::context::Request<'_>, directory: Directory
         let ids: Vec<Uuid> = out.iter().map(|(row, _)| row.id).collect();
         let found = db::insurance::statuses(&req.tx, db::insurance::Rows::Staff, &ids).await?;
         out.retain(|(row, _)| found.get(&row.id).is_some_and(|s| s.insured == wanted));
-    }
-    if state.desc {
-        out.reverse();
     }
     Ok(out)
 }
@@ -430,8 +426,7 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             DvRow { id: row.id.to_string(), name: view.name, href: view.href, cells, second, actions: RowActions { button: invite.button, items }, day: None, selected: false, ..Default::default() }
         })
         .collect();
-    let mut name = listing::column(tr, "name", "ui-col-name", 20);
-    name.column.sort = "ascending".into();
+    let name = listing::column(tr, "name", "ui-col-name", 20);
     let second = if teachers { "ui-col-group" } else { "ui-col-roles" };
     let mut columns = vec![
         name,
@@ -484,7 +479,7 @@ async fn directory(
     let list = listing(&req, tr, directory, &state, false).await.map_err(|e| auth.internal(e))?;
     let base = list.base.clone();
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let data = listing::view_of(list, tr, &fmt, &state, def().sorts);
+    let data = listing::view_of(list, tr, &fmt, &state);
     let actions = if may(&req.actor, Action::ManageStaff) {
         vec![HeaderAction { icon: "user-plus".into(), label: tr.t(add_label(directory)), href: format!("{base}/new") }]
     } else {

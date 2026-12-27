@@ -104,7 +104,7 @@ struct CallSheetPage {
 
 const ABSENT_VIEWS: [&str; 3] = ["tocall", "called", "all"];
 const ABSENT_SORTS: [&str; 3] = ["order", "name", "group"];
-pub(crate) const ABSENT: ListDef<'static> = ListDef { views: &ABSENT_VIEWS, filters: &["date", "group"], sorts: &ABSENT_SORTS, aliases: &[] };
+pub(crate) const ABSENT: ListDef<'static> = ListDef { views: &ABSENT_VIEWS, filters: &["date", "group"], aliases: &[] };
 
 pub(crate) fn absent_spec(tr: Translator, base: String) -> Spec {
     Spec {
@@ -185,7 +185,7 @@ async fn absent_list(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let (items, _) = absent_load(&req, tr, &state, school_today(&req.actor, now_utc(&config))).await.map_err(|e| auth.internal(e))?;
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
-    let list = queue::data_view(tr, &fmt, &state, &absent_spec(tr, format!("{root}/attendance/absent")), &ABSENT_SORTS, &items);
+    let list = queue::data_view(tr, &fmt, &state, &absent_spec(tr, format!("{root}/attendance/absent")), &items);
     let frame = Frame::default();
     queue::respond(&req, &auth, &headers, list, "contact-absent-title", frame).await
 }

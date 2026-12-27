@@ -10,6 +10,8 @@
 **Alternatives**: a width cookie (wrong after a rotation or resize).
 
 ## Sorting
+
+- A list paged by its query is read whole when a heading is chosen, up to the print limit of 1,000 rows. Past it only the first 1,000 in the usual order are sorted and the count reads «1000+». Sorting a longer list in full needs `ORDER BY` per column.
 **Decision**: sort the built rows in Rust, stably, before paging. `Cell` gets an optional order key for dates, amounts and numbers; other cells compare folded text with numeric runs as numbers (`crates/arabic` folding). Empty and "–" come last both ways. Day lists sort within each day. No `sort` parameter means the list's own order.
 **Alternatives**: `ORDER BY` per column per list (dozens of queries, and Postgres collation differs by column); sorting in the browser (only the loaded page, breaks print and no-script).
 

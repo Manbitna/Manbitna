@@ -46,7 +46,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/print"), post(print))
 }
 
-const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name", "date"], aliases: &[] };
+const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "admin/support.html")]
@@ -83,24 +83,16 @@ async fn support_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Op
     let fmt = SchoolFormat::new(&actor.school, tr);
     let mut rows = operator_access::of_school(&req.tx).await.map_err(|e| auth.internal(e))?;
     rows.retain(|a| listing::chosen(ids, a.id));
-    match state.sort.as_str() {
-        "name" => rows.sort_by_key(|a| arabic::normalise(&a.reason)),
-        "date" => rows.sort_by_key(|a| a.opened_at),
-        _ => {}
-    }
-    if state.desc {
-        rows.reverse();
-    }
     let path = support_path(actor);
     let mut list = listing::empty_list(tr, "support-grants", tr.t("support-title"), path.clone(), state, tr.t("support-empty"));
     let mut status = listing::column(tr, "status", "ui-col-status", 14);
     status.trail = true;
     list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "support-purpose-label", 26), state, &path),
+        listing::column(tr, "name", "support-purpose-label", 26),
         DvColumn { optional: true, ..listing::column(tr, "operator", "support-operator-label", 20) },
         DvColumn { optional: true, ..listing::column(tr, "level", "email-operator-level", 14) },
         DvColumn { optional: true, ..listing::column(tr, "as", "support-col-impersonated", 20) },
-        listing::sortable(listing::column(tr, "date", "support-col-from", 16), state, &path),
+        listing::column(tr, "date", "support-col-from", 16),
         listing::column(tr, "until", "support-col-until", 16),
         status,
     ];
