@@ -196,6 +196,7 @@ struct SetupPage {
     action: String,
     revision: String,
     client_id: Uuid,
+    ends: String,
     pupils: Vec<voice_lessons::Pupil>,
     notice: String,
 }
@@ -209,7 +210,9 @@ async fn show_setup(
     retry_after: Option<u32>,
 ) -> Result<Response, Problem> {
     let (tr, layout, shell) = chrome(&request, auth, &audience.group).await?;
+    let ends = SchoolFormat::new(&request.actor.school, tr).local(audience.ends_at).format("%H:%M").to_string();
     let page = SetupPage {
+        ends: arabic::digits::localise_digits(&ends, tr.digits),
         layout,
         tr,
         shell,
