@@ -32,3 +32,9 @@ Owner took responsibility for RealtimeKit spending. The web pilot uses explicit 
 
 
 The live web path now provisions a provider meeting on explicit admission, activates it after confirmed teacher presence, rotates provider participants for device takeover and speaking permissions, and uses the existing alert queue. Scheduled reconciliation and delayed closure jobs are wired. Provider event webhooks are deferred in this web slice. Run real browser acceptance in configured staging before rollout.
+
+## Revision 2 · Audio on existing sessions
+
+The founder approved the [session walkthrough](../../design/mockups/052-audio-session-redesign/index.html) and simplified room controls. The revised specification, plan, data model and API describe the target. The current web pilot still uses group starts. No product implementation or deployment is included in this revision.
+
+The coordinator owns review and delivery. A documentation worker updated 052 and packaged the mockups. Tasks T038–T043 cover the transition. Review the timing and second-broadcast assumptions before enforcing them. Next, test session identity and cancellation against the existing access suite.

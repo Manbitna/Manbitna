@@ -2,7 +2,7 @@
 
 ## Check the design now
 
-Run from the repository root with an OpenAPI validator available. The [approved prototype](../../design/mockups/052-online-course/index.html) works from disk. It simulates the call and does not request microphone access.
+Run from the repository root with an OpenAPI validator available. The [approved prototype](../../design/mockups/052-audio-session-redesign/index.html) works from disk. It simulates the call and does not request microphone access.
 
 ```sh
 openapi-spec-validator specs/052-online-course/contracts/openapi.yaml
@@ -13,7 +13,7 @@ Check that all nine operations have distinct IDs, authenticated membership scope
 
 ## Web simulator
 
-Run the demo devserver as described in the [repository README](../../README.md). As director, open school settings and enable voice lessons. Switch to teacher and use **Start a voice lesson** on Home or in an assigned group. Select the whole group or choose a pupil. Use the guardian's Home or linked child's page to find the invitation. A copy's role picker ends its previous sign-in. The focused integration test uses separate authorised sessions in the same fictional copy to exercise the teacher and guardian call controls together.
+Run the demo devserver as described in the [repository README](../../README.md). As director, open school settings and enable voice lessons. The current web pilot still starts from a group. For the revised flow, switch to teacher, open a scheduled session and choose **تشغيل الصوت** in the register or session details. Select the whole group or choose a pupil. Find **صوت مباشر** on that session in the invited child’s timetable or Home. A copy's role picker ends its previous sign-in. The focused integration test uses separate authorised sessions in the same fictional copy to exercise the teacher and guardian call controls together.
 
 ```sh
 MANBITNA_REQUIRE_DB=1 cargo test -p app --features demo --test demo_mailbox voice_simulation_uses_the_web_roster_and_copy_mailbox
@@ -40,7 +40,7 @@ docker compose up --build
 
 Run the 052 Android and iPhone test classes and the web voice and budget suites for changes on those surfaces. Use separate sessions for teacher, guardian and pupil in the same fictional workspace. Keep a second school open for isolation checks.
 
-1. Enable the school policy as director. Start from Home, cancel, then open the same group under «مجموعاتي». Select three of five. Change the roster before confirmation and require review. Repeat with all pupils. Race two starts and confirm one host, room and reservation.
+1. Enable the school policy as director. Open a scheduled session from Home, cancel the audio setup, then reopen the same occurrence from the timetable. Select three of five. Change the roster before confirmation and require review. Repeat with all pupils. Race two starts and confirm one host, room and reservation.
 2. Fail the host connection. Expect no alerts. Connect successfully and replay the callback. Inspect the demo mailbox for one start per eligible child, role, account and enabled channel. Revoke a relationship before dispatch. Confirm the revoked recipient receives nothing. Check SC-001 and SC-002 in the approved trial.
 3. Switch siblings on Home. Try another school, an unrelated child, an expired substitute, an unselected classmate, a teacher-parent in the wrong role and an old invitation. Check denied responses and absence of identifying details. Reject a second device until confirmed handoff.
 4. Join muted without granting microphone permission. Raise two hands, offer one turn, accept and switch turns. Verify only one pupil publishes. Test mute, silence, reduced motion and Arabic screen-reader labels. Verify no real media or external delivery in demo.
@@ -48,7 +48,7 @@ Run the 052 Android and iPhone test classes and the web voice and budget suites 
 
 ## Public demo abuse checks
 
-Use a fresh demo copy and a controlled clock. Start and end two lessons. Race two valid starts for different teachers and groups in the same copy. Only one may create the third lesson. The other returns 429 with the remaining wait. Repeat after changing roles and devices. Verify no fourth lesson, invitation or mailbox entry. Reopen, join and end the third lesson while limited. A duplicate request must not consume a slot. At 599 seconds after the first creation expect one second left. At 600 seconds allow another start. Check a second copy has its own allowance.
+Use a fresh demo copy and a controlled clock. Use distinct eligible scheduled occurrences. Start and end audio on two of them. Race two valid starts for different teachers and groups in the same copy. Only one may create the third lesson. The other returns 429 with the remaining wait. Repeat after changing roles and devices. Verify no fourth lesson, invitation or mailbox entry. Reopen, join and end the third lesson while limited. A duplicate request must not consume a slot. At 599 seconds after the first creation expect one second left. At 600 seconds allow another start. Check a second copy has its own allowance.
 
 Extend the demo mailbox wiring test with a provider spy that fails on any call. Exercise direct admission, attempted provider selection, policy enablement and callback requests. Assert no live provider, webhook handler, credential, microphone prompt, media connection or external alert. Verify the browser and both phone apps with network inspection. A regular school must never receive the demo throttle.
 

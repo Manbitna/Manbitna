@@ -1,12 +1,12 @@
 # 052 · Live voice lessons with Cloudflare RealtimeKit
 
-[Specification](spec.md) · [Approved screens](../../design/mockups/052-online-course/index.html) · [Review state](state.md)
+[Specification](spec.md) · [Approved screens](../../design/mockups/052-audio-session-redesign/index.html) · [Review state](state.md)
 
-Branch `design/052-online-course` · 2026-12-26 · Revision 1 approved · Demo safeguards added after review
+Revision 2 · Approved session design, pending implementation. Revision 1 covered the group-based web pilot.
 
 ## Summary
 
-A teacher starts a 30-minute lesson from Home or an assigned group. Invited pupils and verified guardians receive a child-specific alert and Home card. A pupil joins muted, raises a hand and chooses whether to speak when offered the floor. The teacher can end the turn or close the lesson for everyone.
+The teacher turns on audio from a scheduled session. Invited pupils and guardians see a live marker on that session and get a child-specific start alert. A pupil joins muted, raises a hand and chooses whether to speak when offered the floor. The teacher can end the turn or close the lesson for everyone.
 
 Manbitna decides who may enter and speak. Cloudflare RealtimeKit Core carries voice between devices. The first milestone tests whether Cloudflare can enforce those decisions. For the pilot, Manbitna serializes admission per seat and confirms revocation before issuing a replacement. A provider-reported duplicate triggers revocation and a fresh join. Cloudflare may briefly accept multiple peers on one credential. Native provider prevention of this case is deferred by owner decision. The owner manages spending. An explicit environment flag enables live service after staging and the owner’s billing decision. Automatic allowance enforcement is out of scope. Automatic suspension on teacher disconnect is outside the pilot scope.
 
@@ -46,8 +46,15 @@ No recording, transcripts, replay, video, chat, shared links, scheduled courses 
 | `crates/domain`, `crates/db`, `migrations/` | Voice state transitions, audience and current eligibility queries, seat ownership, grant revisions and effects. Reuse timetable and cover rules. Revoke new SQL functions from PUBLIC and allowlist only required app calls. |
 | `crates/app`, `crates/worker`, `crates/devserver` | Shared handlers, authenticated web and JSON routes, provider session confirmation and recovery. Reuse the live refresh mechanism in `crates/worker/src/live.rs` with independent voice access checks. |
 | `crates/domain/src/notifications.rs`, `crates/db/src/notifications.rs`, `crates/app/src/jobs.rs` | Add voice category for student and guardian roles, active-recipient dispatch, deduplication and demo delivery. Keep 039's whole-group notice path separate. |
-| `crates/app/templates/`, `static/js/`, `android/`, `ios/Manbitna/`, `locales/` | Teacher group header, Home shortcuts, child-specific invitation, call, retry and closure. Reuse 046 selection and 051 navigation. Match approved designs on all clients. |
+| `crates/app/templates/`, `static/js/`, `android/`, `ios/Manbitna/`, `locales/` | Session register and details, Home and timetable rows, child-specific join confirmation, call, retry and closure. Reuse 046 selection and 051 navigation. Match approved designs on all clients. |
 | `tools/seed/src/demo/`, `tests/access/tests/`, `tests/e2e/`, `infra/` | Seed active and ended rooms, register one access module in main.rs, add isolation, budget and device checks, declare environment-specific resources. |
+
+## Session redesign delivery
+
+1. Bind new audio to the school and 003 session in an additive migration. Read the teacher through `app.session_teacher_of_record` and recheck 004 cover. The session supplies the group, subject and school-local times. Include schedule changes in review conflicts. Revalidate after provider work and before dispatch. Test cancellation during preparation, stale writes and a second occurrence for the same group.
+2. Update the [room contract](contracts/room.md) and generated clients together. Join authorised live markers to 019 schedule reads in batches. Replace group starts and independent invitation lists. Keep existing session access separate from permission to hear audio. Verify both attendance modes and use the proposed timing assumptions in [the specification](spec.md) for pilot tests.
+3. Ship the approved grid, turn controls and session return on all clients. Verify that only the invited child sees a live marker, no pupil sees another name and a muted microphone never opens remotely. Check web budgets before enabling the new entry points.
+4. Drain legacy rooms before cutover. Keep old audit records unlinked where no session can be proven. Reject stale group starts and old invitations that lack a verified occurrence. On rollback disable new starts, finish cleanup and retain the additive schema. Never infer a session from group and time.
 
 ## Milestones and acceptance
 
@@ -59,7 +66,7 @@ Use fictional accounts in a staging environment the owner has enabled. Start wit
 
 ### 2 · Start and deliver a lesson in the demo
 
-Implement policy, current teaching access, snapshot review and atomic start with the simulated adapter. Provision outside database transactions. A verified host join commits the live deadline and the alert outbox together. Replay never triggers a second alert. Push defaults on and email independently off. Recheck each path at dispatch and suppress stale jobs. Store the invitation on Home and the selected child's page. The demo mailbox receives all simulated deliveries.
+Implement policy, current teaching access, snapshot review and atomic start with the simulated adapter. Provision outside database transactions. A verified host join commits the live deadline and the alert outbox together. Replay never triggers a second alert. Push defaults on and email independently off. Recheck each path at dispatch and suppress stale jobs. Join the authorised invitation to its existing Home, timetable and child schedule row. The demo mailbox receives all simulated deliveries.
 
 #### Demo abuse prevention · FR-018
 

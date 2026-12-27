@@ -4,7 +4,7 @@ description: Implementation tasks for 052 live voice lessons
 
 # Tasks for 052 · Live voice lessons
 
-[Specification](spec.md) · [Approved plan](plan.md) · [Data model](data-model.md) · [API](contracts/openapi.yaml) · [Validation](quickstart.md)
+[Specification](spec.md) · [Plan](plan.md) · [Data model](data-model.md) · [API](contracts/openapi.yaml) · [Validation](quickstart.md)
 
 **Web simulator batch.** The current web implementation includes table-backed policy, lesson and seat state, audience review and role-specific pages. It delivers in-app cards and demo mailbox alerts. Live web uses the RealtimeKit adapter, delayed deadline jobs, scheduled reconciliation and the existing alert queue. Staging acceptance and native API and client parity remain open. A mixed web/native or simulator/live task stays unchecked until its full scope is complete.
 
@@ -26,15 +26,15 @@ Paths are relative to the repository root. Proposed new files are named where ne
 - [ ] T009 Revoke PUBLIC from new SQL functions and grant only required calls. Update the allowlist and tenant tests in `tests/access/tests/request_context.rs` and `tests/access/tests/demo_functions.rs`. Register `tests/access/tests/voice_lessons.rs` in `tests/access/tests/main.rs` (FR-005).
 - [ ] T010 Implement shared transition rules and tests in `crates/domain/src/voice_lessons.rs`. Add the media port in `crates/app/src/services.rs` and bind a simulator in demo and local development. Exclude the live adapter, secrets and callbacks from the demo Worker in `crates/worker/src/lib.rs` (FR-015, FR-016, FR-018).
 
-## Phase 3 · US1 · Start from a teaching group (P1)
+## Phase 3 · US1 · Start audio on an existing session (P1)
 
-**Independent test.** In a fictional school with two assigned groups, cancel a whole-group draft, start a subset from the group header and repeat from Home. Check one lesson, exact audience and the unchanged timetable.
+**Independent test.** In a fictional school with two assigned groups, cancel a whole-group draft, start a subset from the session register and revisit that occurrence from Home. Check one lesson, exact audience and the unchanged timetable.
 
 - [ ] T011 [US1] Cover concurrent starts, stale roster, empty selection, failed host join, policy disablement, expiry and the demo throttle in `tests/access/tests/voice_lessons.rs` and `crates/app/tests/voice_lessons.rs` (FR-001, FR-003, FR-004, FR-019).
 - [ ] T012 [US1] Implement teacher and cover scope, policy, roster review, idempotent prepare and host confirmation in `crates/db/src/voice_lessons.rs`. Use the locks and state rules in [data-model.md](data-model.md), including persistence of provider cleanup (FR-001, FR-003, FR-004, FR-005, FR-016, FR-019).
 - [ ] T013 [US1] Enforce the copy-wide simulator throttle in the same start transaction in `crates/db/src/voice_lessons.rs`. Return localised 429 and Retry-After from `crates/app/src/api/voice_lessons.rs` and `crates/app/src/web/voice_lessons.rs`. Cover concurrent fourth start, role and device changes, copy isolation, seeded rooms, existing lesson return and exact expiry in `crates/app/tests/voice_lessons.rs` (FR-018).
 - [ ] T014 [US1] Wire policy, audience, start and host admission routes in `crates/app/src/api/voice_lessons.rs` and `crates/app/src/web/voice_lessons.rs`. Enforce CSRF on web and preserve register access. Add school opt-in controls (FR-001, FR-002, FR-004).
-- [ ] T015 [P] [US1] Add group header, Home shortcut and 046 audience form to `crates/app/templates/schedule/teacher_group.html` and `crates/app/templates/voice_lessons/audience.html` (FR-002, FR-003).
+- [ ] T015 [P] [US1] Add the session action and 046 audience form to `crates/app/templates/attendance/teacher/register.html` and `crates/app/templates/voice_lessons/setup.html` (FR-002, FR-003).
 - [ ] T016 [P] [US1] Add the same teacher and director journeys with the generated client in `android/app/src/main/java/com/manbitna/app/voice/VoiceSetup.kt` (FR-001, FR-002, FR-003, FR-017).
 - [ ] T017 [P] [US1] Add the same teacher and director journeys with the generated client in `ios/Manbitna/Pages/Voice/VoiceSetup.swift` (FR-001, FR-002, FR-003, FR-017).
 - [ ] T018 [US1] Test the teacher journey and timing on all clients using `specs/052-online-course/quickstart.md` (SC-001).
@@ -46,7 +46,7 @@ Paths are relative to the repository root. Proposed new files are named where ne
 - [ ] T019 [US2] Test role and school isolation, unrelated child, sibling under another payer, expired substitute, revoked guardian, teacher-parent role switch, unselected classmate, duplicate delivery and stale links in `tests/access/tests/voice_lessons.rs` and `crates/app/tests/voice_lessons.rs` (FR-005, FR-006, FR-007, FR-008, SC-005).
 - [ ] T020 [US2] Snapshot recipient paths, narrow them on access change and enqueue start alerts atomically at confirmed host join. Recheck each recipient on dispatch. Add the student and guardian category and independent push and email preferences in `crates/domain/src/notifications.rs`, `crates/db/src/notifications.rs`, `crates/db/src/voice_lessons.rs` and `crates/app/src/jobs.rs` (FR-005, FR-006, FR-007, FR-008).
 - [ ] T021 [US2] Implement scoped card and detail reads, invitation destination, child context checks, explicit muted join, atomic seat reservation and versioned takeover in `crates/app/src/api/voice_lessons.rs`, `crates/app/src/web/voice_lessons.rs` and `crates/db/src/voice_lessons.rs`. Cover allowed and denied contract responses (FR-005, FR-008, FR-009).
-- [ ] T022 [P] [US2] Add authorised cards and join confirmation to `crates/app/templates/homes/guardian.html` and `crates/app/templates/voice_lessons/invitation.html` plus the child record entry point (FR-008, FR-009).
+- [ ] T022 [P] [US2] Show authorised live session rows and join confirmation in `crates/app/templates/homes/guardian.html` and `crates/app/templates/voice_lessons/call.html` plus the child record entry point (FR-008, FR-009).
 - [ ] T023 [P] [US2] Add card, child context and alert routing for Android in `android/app/src/main/java/com/manbitna/app/voice/VoiceInvitation.kt` (FR-006, FR-008, FR-009, FR-017).
 - [ ] T024 [P] [US2] Add card, child context and alert routing for iPhone in `ios/Manbitna/Pages/Voice/VoiceInvitation.swift` (FR-006, FR-008, FR-009, FR-017).
 - [ ] T025 [US2] Seed fictional live and ended rooms in `tools/seed/src/demo/`. Check coverage in `tests/access/tests/demo_template.rs` and mailbox-only delivery and zero media traffic or credentials in `crates/app/tests/demo_mailbox.rs` and `crates/app/tests/voice_lessons.rs` (FR-018).
@@ -71,7 +71,20 @@ Paths are relative to the repository root. Proposed new files are named where ne
 - [ ] T036 Declare staging and production infrastructure in `infra/modules/` and `infra/envs/`. Verify preset drift, absence of demo bindings, scoped credentials, owner enablement and no exports. Document applicable provisioning and rollback in `infra/README.md` (FR-015, FR-018, FR-019).
 - [ ] T037 Run targeted suites and verify redaction, audit, retention and school transfer approvals before live enablement. Rehearse cleanup, disablement, delayed expiry replay and provider cleanup with fictional users. Record results in `specs/052-online-course/checklists/provider-validation.md` (FR-005, FR-015, FR-016, FR-017, FR-018, FR-019).
 
+## Session redesign · revision 2
+
+Apply these changes to the existing web pilot before porting its flows to native clients.
+
+- [ ] T038 [US1] Test occurrence identity, cancelled and reassigned sessions, expired cover, duplicate starts, stale reviews and mismatched schools in `tests/access/tests/voice_lessons.rs`. Race cancellation with host confirmation and verify zero sends (FR-001–005).
+- [ ] T039 [US1] Add the school and session reference, preserve unlinked history and enforce open-room uniqueness in `migrations/`. Bind start, roster, expiry, revocation and cleanup to the session in `crates/db/src/voice_lessons.rs` and `crates/db/src/voice_lessons/media.rs` (FR-001, FR-004, FR-005, FR-013, FR-016).
+- [ ] T040 [US1] Replace group setup routes and shortcuts in `crates/app/src/web/voice_lessons.rs`, `crates/app/src/web/teacher/groups.rs` and `crates/app/templates/homes/teacher.html`. Wire the register or session action in both attendance modes. Regenerate clients against the revised OpenAPI contract for T016–017 (FR-002, FR-003, FR-017).
+- [ ] T041 [US2] Test an unselected classmate, shared guardian, revoked link and two same-group sessions in `crates/app/tests/voice_lessons.rs`. Replace separate cards with authorised session markers in `crates/app/src/web/family.rs` and `crates/app/templates/components/week_grid.html`. Route `crates/app/src/voice_alerts.rs` destinations through session details and verify muted join (FR-005–009).
+- [ ] T042 [US3] Test and implement the teacher grid, offer without a raised hand, decline, confirmed mute, neutral pupil view and return to session in `crates/app/templates/voice_lessons/call.html`, `static/js/realtime-voice.js` and `crates/db/src/voice_lessons.rs`. Verify ending audio never changes the session or register (FR-010–015).
+- [ ] T043 [US3] Attach fictional audio to existing sessions in `tools/seed/src/demo/`. Exercise all three stories in `android/`, `ios/Manbitna/` and web, including session changes, access loss, demo mailbox isolation and budgets. Record results in `specs/052-online-course/checklists/provider-validation.md` before cutover (FR-017–019, SC-001–006).
+
 ## Dependencies and execution
+
+T038 precedes T039. T040 and T041 depend on T039. Integrate T042 before the T043 cross-client checks.
 
 - Obtain operator enablement before any metered part of T001 or T002. Offline size and API checks may proceed independently. Consolidate at T004. Any provider-dependent task or live trial requires the documented feasibility pass and an authorised staging environment.
 - T005–T010 provide the shared contract and simulator. US1 establishes room creation. US2 can develop against a live fixture once the shared foundation exists and integrates after US1. US3 can develop against authorised simulated admissions and integrates after US2.

@@ -30,4 +30,4 @@
 
 ## Notes
 
-Reviewed against the approved screens and round 1 feedback. FR-002 covers discovery, FR-006–008 delivery and FR-012 sound feedback. Product validation and vendor feasibility remain work for planning and implementation.
+Revision 2 covers session entry and authority in FR-001–005, delivery and discovery in FR-006–009, and the participant grid, consent and closure in FR-010–015. The timing and restart assumptions remain visible in the specification. Implementation and staging verification are pending.
