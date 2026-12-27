@@ -13,7 +13,7 @@
   {% for m in s.session_marks %}<span class="wg-mark">{% call actions::sym(m.icon(), "sm") %}{% endcall %}<span>{{ tr.t(m.key()) }}</span></span>{% endfor %}
   {% for m in s.marks %}<span class="wg-mark">{% call actions::sym("clock", "sm") %}{% endcall %}<span>{{ m }}</span></span>{% endfor %}
   {% for n in s.notes %}<span class="wg-note"{% if !copy %} data-testid="session-note"{% endif %}><bdi>{{ n }}</bdi></span>{% endfor %}
-  {% if !s.audio_href.is_empty() %}<a class="wg-mark" href="{{ s.audio_href }}" data-testid="voice-live">{% call actions::sym("phone", "sm") %}{% endcall %}<span>{{ tr.t("voice-live-now") }}</span></a>{% endif %}
+  {% if !s.audio_href.is_empty() %}<a class="wg-mark" href="{{ s.audio_href }}" data-testid="voice-live">{% call actions::sym("phone", "sm") %}{% endcall %}<span>{{ s.audio_label }}</span></a>{% endif %}
   {% if !s.cancel_href.is_empty() %}<a class="wg-cancel" href="{{ s.cancel_href }}" aria-label="{{ tr.t("session-cancel-action") }}" title="{{ tr.t("session-cancel-action") }}" data-testid="session-cancel-link">{% call actions::sym("x", "sm") %}{% endcall %}</a>{% endif %}
   {% if g.island && whole && !copy %}<span class="wg-grip" aria-hidden="true"></span>{% endif %}
 {% if whole %}</a>{% else %}</div>{% endif %}

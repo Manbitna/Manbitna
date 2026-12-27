@@ -281,6 +281,7 @@ pub struct GridSlot {
     pub cancel_href: String,
     /// 052: the live-audio marker's target, empty when there is none.
     pub audio_href: String,
+    pub audio_label: String,
     pub weekday: i16,
     /// The group, the main line.
     pub title: String,

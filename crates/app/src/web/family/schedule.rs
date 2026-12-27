@@ -79,7 +79,7 @@ async fn read_and_render(auth: Auth, db: Db, mut query: HashMap<String, String>,
             Some(id) => school_path(&actor.school.slug, format_args!("/guardian/child/{id}/attendance")),
             None => school_path(&actor.school.slug, "/student/attendance"),
         },
-        audio: live.iter().find(|call| call.session == v.id).map(|call| call.href.clone()).unwrap_or_default(),
+        audio: live.iter().find(|call| call.session == v.id).map(|call| (call.href.clone(), tr.t("voice-live-now"))),
         ..schedule::CellLinks::default()
     });
     // 019 US4: a guardian of two or more children switches child here, on the same week and day.
