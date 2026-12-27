@@ -295,6 +295,12 @@ private fun ManbitnaAppRoot(
     val token by store.tokenFlow.collectAsState(initial = null)
     val screenStates = rememberSaveableStateHolder()
     var savedNavigation by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    // Never saved: the pushed stack with its prefills (044 FR-020).
+    var liveNavigation by remember { mutableStateOf<SchoolNavigation?>(null) }
+    fun keep(next: SchoolNavigation) {
+        liveNavigation = next
+        savedNavigation = next.save()
+    }
     var pendingMembership by remember { mutableStateOf<String?>(null) }
     var pendingAlert by remember { mutableStateOf<SchoolRoute?>(null) }
     var pendingLink by remember { mutableStateOf<String?>(null) }
@@ -311,6 +317,7 @@ private fun ManbitnaAppRoot(
             SchoolNavigation.restore(oldScope, old).entries.forEach { screenStates.removeState("$oldScope/${it.key}") }
         }
         savedNavigation = null
+        liveNavigation = null
         selectionScope = null
         selectedChild = null
         drafts.entries.selectScope(null)
@@ -392,7 +399,7 @@ private fun ManbitnaAppRoot(
         }
     }
 
-    val navigation = scopeId?.let { SchoolNavigation.restore(it, savedNavigation.orEmpty()) }
+    val navigation = scopeId?.let { SchoolNavigation.restore(it, savedNavigation.orEmpty(), liveNavigation) }
     val expectedLink = pendingLink != null && pendingLink == locator
     LaunchedEffect(expectedLink, pendingAlert, context?.membershipId, state.loading, scopeId) {
         val alert = pendingAlert ?: return@LaunchedEffect
@@ -401,7 +408,7 @@ private fun ManbitnaAppRoot(
                 SchoolPage.PresenceRequest, SchoolPage.ChildItem -> navigation.jump(SchoolRoute(SchoolPage.Home))
                 else -> navigation
             }
-            savedNavigation = stack.push(alert).save()
+            keep(stack.push(alert))
             pendingMembership = null
             pendingAlert = null
             pendingLink = null
@@ -420,17 +427,17 @@ private fun ManbitnaAppRoot(
         val access = SchoolAccess(context.role, context.permissions)
         // A note form opens over search, which takes the handoff itself.
         if (handoff.target.screen == "behaviour_compose") {
-            savedNavigation = navigation.push(SchoolRoute(SchoolPage.Search)).save()
+            keep(navigation.push(SchoolRoute(SchoolPage.Search)))
             return@LaunchedEffect
         }
-        com.manbitna.app.home.spotlightOpen(handoff.target, context.role, access::allows)?.let { savedNavigation = navigation.push(it).save() }
+        com.manbitna.app.home.spotlightOpen(handoff.target, context.role, access::allows)?.let { keep(navigation.push(it)) }
         spotlightHandoff = null
     }
     val presenceLink by presenceLinks.collectAsState()
     LaunchedEffect(presenceLink, navigation != null, state.loading) {
         val id = presenceLink ?: return@LaunchedEffect
         if (!state.loading && navigation != null) {
-            savedNavigation = navigation.push(SchoolRoute(SchoolPage.PresenceRequest, id)).save()
+            keep(navigation.push(SchoolRoute(SchoolPage.PresenceRequest, id)))
             presenceLinks.value = null
         }
     }
@@ -440,7 +447,7 @@ private fun ManbitnaAppRoot(
         if (expectedLink && !state.loading && context != null && context.membershipId == pendingMembership && navigation != null) {
             val access = SchoolAccess(context.role, context.permissions)
             val target = staffAlertRoute(alertRoute, alertId, com.manbitna.app.extrasessions.staffAlertRoutes(access.office), access::allows)
-            savedNavigation = (if (target != null) navigation.push(target) else navigation.jump(SchoolRoute(SchoolPage.Home))).save()
+            keep(if (target != null) navigation.push(target) else navigation.jump(SchoolRoute(SchoolPage.Home)))
             pendingStaffAlert = null
             pendingMembership = null
             pendingLink = null
@@ -481,7 +488,7 @@ private fun ManbitnaAppRoot(
                             onSwitchRole = { persona ->
                                 demoVm.switchRole(persona, { clearNavigation(); contextVm.onSignedIn() }, contextVm::onDemoReset)
                             },
-                            onOpenMailbox = { savedNavigation = navigation?.push(SchoolRoute(SchoolPage.DemoMailbox))?.save() },
+                            onOpenMailbox = { navigation?.let { keep(it.push(SchoolRoute(SchoolPage.DemoMailbox))) } },
                             onStartOver = { demoVm.startOver({ clearNavigation(); contextVm.onDemoReset() }, contextVm::onDemoReset) },
                         )
                     }
@@ -589,7 +596,7 @@ private fun ManbitnaAppRoot(
                                     navigation = navigation,
                                     stateKey = scopeId,
                                     drafts = drafts,
-                                    updateNavigation = { savedNavigation = it.save() },
+                                    updateNavigation = ::keep,
                                     removeState = { screenStates.removeState("$scopeId/$it") },
                                     provideState = { entry, content -> screenStates.SaveableStateProvider("$scopeId/$entry", content) },
                                     selectedChildId = selectedChild.takeIf { selectionScope == scopeId },
@@ -795,6 +802,9 @@ private fun SignedInSchool(
                 LocalMbShell provides shell,
                 LocalMenuCounts provides counts,
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
+                com.manbitna.app.conversations.LocalWriter provides com.manbitna.app.conversations.Writer(clients.conversations) {
+                    open(SchoolRoute(SchoolPage.ConversationDetail, id = it))
+                },
             ) {
                 val backAction = back.takeIf { navigation.hasPrevious }
                 when {
@@ -935,6 +945,7 @@ private fun SignedInSchool(
                         role = context.role,
                         conversationId = route.requiredId,
                         onBack = backAction,
+                        onProfile = { kind, id -> open(SchoolRoute(if (kind == "staff") SchoolPage.StaffDetail else SchoolPage.GuardianRecord, id)) },
                         modifier = detailInsets,
                     )
                     else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || route.page == SchoolPage.Activities || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
@@ -1009,8 +1020,9 @@ private fun SignedInSchool(
                                     schoolId = context.school.slug,
                                     role = context.role,
                                     onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
+                                    onOpenThread = { id, handover -> open(com.manbitna.app.home.threadRoute(context.role, id, handover)) },
                                     modifier = Modifier.weight(1f),
-                                    onNewNotice = { open(SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID)) }
+                                    onNewNotice = { discussion: Boolean -> open(SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID, com.manbitna.app.inbox.COMPOSE_DISCUSSION.takeIf { discussion })) }
                                         .takeIf { context.role in setOf("director", "administrator", "teacher") },
                                 )
                             }

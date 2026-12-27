@@ -131,7 +131,7 @@ pub const PLACES: &[Place] = &[
     Place { id: "week", label: "nav-week", icon: "calendar-days", roles: STUDENT, tabs: &[
         tab("my-week", "nav-week", "schedule", &[], Action::ViewHome(Role::Student)),
     ] },
-    Place { id: "messages", label: "nav-messages", icon: "message-circle", roles: &Role::ALL, tabs: &[INBOX, CHAT, BOX] },
+    Place { id: "messages", label: "nav-messages", icon: "message-circle", roles: &Role::ALL, tabs: &[CHAT, INBOX, BOX] },
     Place { id: "tuition", label: "nav-section-finance", icon: "banknote", roles: OFFICE, tabs: TUITION },
 ];
 
@@ -396,7 +396,7 @@ mod tests {
             "groups: groups",
             "staff: staff",
             "employees: employees",
-            "messages: inbox conversations suggestions",
+            "messages: conversations inbox suggestions",
             "tuition: tuition tuition-reconciliation tuition-schedules",
         ];
         assert_eq!(map(Role::Director, &Permission::ALL, ALL), director);
@@ -405,14 +405,14 @@ mod tests {
         assert!(admin.contains(&"students: students guardians presence".to_string()) && !admin.iter().any(|e| e.starts_with("tuition")), "{admin:?}");
         assert_eq!(
             map(Role::Teacher, &Permission::ALL, ALL),
-            ["week: my-week registers my-absences", "groups: my-groups my-behaviour-notes", "messages: inbox conversations suggestions"]
+            ["week: my-week registers my-absences", "groups: my-groups my-behaviour-notes", "messages: conversations inbox suggestions"]
         );
         assert_eq!(
             map(Role::FinanceOfficer, &[Permission::Tuition], ALL),
-            ["tuition: tuition tuition-reconciliation tuition-schedules", "students: students", "messages: inbox conversations suggestions"]
+            ["tuition: tuition tuition-reconciliation tuition-schedules", "students: students", "messages: conversations inbox suggestions"]
         );
-        assert_eq!(map(Role::FinanceOfficer, &[], ALL), ["messages: inbox conversations suggestions"]);
-        assert_eq!(map(Role::Guardian, &[], ALL), ["attendance: attendance", "week: children-timetable", "messages: inbox conversations suggestions"]);
+        assert_eq!(map(Role::FinanceOfficer, &[], ALL), ["messages: conversations inbox suggestions"]);
+        assert_eq!(map(Role::Guardian, &[], ALL), ["attendance: attendance", "week: children-timetable", "messages: conversations inbox suggestions"]);
         // A student has no chat, and the box is never theirs.
         assert_eq!(map(Role::Student, &[], Facts::default()), ["attendance: attendance", "week: my-week", "messages: inbox"]);
     }

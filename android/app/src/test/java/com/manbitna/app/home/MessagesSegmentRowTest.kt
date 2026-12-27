@@ -23,7 +23,7 @@ class MessagesSegmentRowTest {
             MessagesSegmentRow(SchoolAccess("teacher", emptyList(), suggestionBox = true),
                 MessagesSummary(), SchoolPage.Conversations, { opened = it })
         }
-        compose.onNodeWithText("Conversations").assertIsSelected()
+        compose.onNodeWithText("Chats").assertIsSelected()
         compose.onNodeWithText("Announcements").performClick()
         compose.runOnIdle { assertEquals(SchoolPage.Inbox, opened) }
     }

@@ -214,7 +214,13 @@ internal fun RoomAudiencePicker(
                     PickerHairline()
                     val on = if (id == "all_staff") audience.allStaff else audience.teachersOnly
                     PickerCheckRow(label, on) {
-                        onChange(if (id == "all_staff") audience.copy(allStaff = !on) else audience.copy(teachersOnly = !on))
+                        onChange(
+                            when {
+                                id == "all_staff" -> audience.copy(allStaff = !on, teachersOnly = false, committee = emptySet())
+                                audience.allStaff -> audience
+                                else -> audience.copy(teachersOnly = !on)
+                            },
+                        )
                     }
                 }
             }
@@ -275,17 +281,19 @@ internal fun RoomAudiencePicker(
             }
         }
 
+        // Under «all staff», its parent: chosen with it, and not separately (054 FR-024).
+        if (staff.isNotEmpty()) {
+            val chosen = if (audience.allStaff) options.staff.map { it.first }.toSet() else audience.committee
+            section("staff", stringResource(R.string.conversations_seg_committee), staff, chosen, options.staff.size, false) {
+                if (!audience.allStaff) onChange(audience.copy(committee = it))
+            }
+        }
         if (groups.isNotEmpty()) {
             section("guardians", stringResource(R.string.conversations_audience_guardians), groups, audience.groupGuardians, options.groups.size, true) {
                 onChange(audience.copy(groupGuardians = it))
             }
             section("teachers", stringResource(R.string.conversations_audience_teachers), groups, audience.groupTeachers, options.groups.size, true) {
                 onChange(audience.copy(groupTeachers = it))
-            }
-        }
-        if (staff.isNotEmpty()) {
-            section("staff", stringResource(R.string.conversations_seg_committee), staff, audience.committee, options.staff.size, false) {
-                onChange(audience.copy(committee = it))
             }
         }
         if (searching && schoolRows.isEmpty() && groups.isEmpty() && staff.isEmpty()) {

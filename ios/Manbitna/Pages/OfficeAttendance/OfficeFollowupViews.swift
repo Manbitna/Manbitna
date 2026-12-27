@@ -95,6 +95,7 @@ struct CallGuardianView: View {
                     .accessibilityLabel(l10n.t("call-action-aria", guardian.name))
                 }
             }
+            WriteButton(id: guardian.guardianId, audience: .guardian).padding(.horizontal, Tokens.Space.s4)
         }
     }
 

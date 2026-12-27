@@ -157,9 +157,19 @@ body:has(.conv-frame) {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--mb-main) 16%, transparent);
 }
 
+.conv-filter-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.conv-filter-row > .conv-search-box {
+  flex: 1;
+}
+
 .conv-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  overflow: auto hidden;
   gap: var(--mb-space-1);
   padding: 3px;
   background: var(--mb-sunken);
@@ -167,11 +177,14 @@ body:has(.conv-frame) {
 }
 
 .conv-tab {
+  flex: 1 0 auto;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-block-size: 36px;
   padding: var(--mb-space-1) var(--mb-space-2);
+  text-align: center;
   border-radius: var(--mb-radius-control);
   font-size: var(--mb-small-size);
   font-weight: 600;
@@ -213,6 +226,15 @@ body:has(.conv-frame) {
   border: var(--mb-hair) solid transparent;
   transition: background var(--mb-dur-fast) var(--mb-ease),
     border-color var(--mb-dur-fast) var(--mb-ease);
+}
+
+/* 054: a person found by search is a form button laid out like a row. */
+button.conv-entry {
+  inline-size: 100%;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
 .conv-entry:hover {
@@ -1105,3 +1127,56 @@ body:has(.conv-frame) {
     padding: var(--mb-space-3);
   }
 }
+
+/* 054: the new-message picker scrolls inside its dialog; rows are whole buttons. */
+.conv-picker { max-block-size: 55vh; overflow: auto; }
+.conv-picker .conv-entry { inline-size: 100%; border: 0; background: none; text-align: start; font: inherit; color: inherit; cursor: pointer; }
+
+.conv-filter > summary {
+  min-inline-size: 40px;
+  min-block-size: 40px;
+  border: 1px solid var(--mb-line);
+}
+
+.conv-filter > summary.on {
+  background: var(--mb-raised);
+  color: var(--mb-main-text);
+}
+
+.conv-filter-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--mb-space-2);
+  padding: var(--mb-space-2);
+  border-radius: var(--mb-radius-control);
+  color: var(--mb-fg);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.conv-filter-item:hover {
+  background: var(--mb-sunken);
+}
+
+.conv-section {
+  margin: 0;
+  padding: var(--mb-space-3) var(--mb-space-3) var(--mb-space-1);
+  font-size: var(--mb-small-size);
+  color: var(--mb-stone);
+}
+
+.conv-older {
+  margin: var(--mb-space-2) auto;
+}
+
+.conv-unread {
+  line-height: 1;
+}
+
+/* 054 FR-024: the audience picker's chosen chips. */
+.conv-chips { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); }
+.conv-chips:empty { display: none; }
+.conv-chips .conv-chip { border: 1px solid var(--mb-line); border-radius: 999px; background: var(--mb-main-tint); color: var(--mb-main-text); font: inherit; padding: var(--mb-space-1) var(--mb-space-3); cursor: pointer; }
+.conv-audience .stack { padding-inline-start: var(--mb-space-4); }
+a.conv-entry { text-decoration: none; color: inherit; }

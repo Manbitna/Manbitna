@@ -1,5 +1,7 @@
 # Feature Specification: Mobile school hub navigation
 
+> **Amended by [054](../054-direct-messages/spec.md)** (FR-015, FR-016): الرسائل also holds direct conversations, their unread posts count in the tab number, and the page stays when chat is switched off.
+
 **Feature Branch**: `claude/peaceful-bose-1597bf`
 
 **Created**: 2026-12-17

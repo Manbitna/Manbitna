@@ -363,6 +363,7 @@ struct TuitionAccountView: View {
             TuitionFigure(label: l10n.t("tuition-credit"), value: words.amount(account.credit)),
         ])
         if canRecord {
+            WriteButton(id: account.payerId, audience: .guardian).padding(.horizontal, Tokens.Space.s4)
             MbButton(l10n.t("tuition-record-payment"), icon: "plus") { open(SchoolRoute(.RecordPayment, id: account.payerId)) }
                 .padding(.horizontal, Tokens.Space.s4)
         }

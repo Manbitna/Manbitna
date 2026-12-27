@@ -1147,3 +1147,25 @@ async fn activity_invitations_are_sent_and_reminded_over_mcp() {
     let groups: i64 = s.db.owner.query_one("SELECT count(*) FROM conversation_segments WHERE activity_id = $1::text::uuid", &[&id.to_string()]).await.unwrap().get(0);
     assert_eq!(groups, 1);
 }
+
+/// 054 FR-027: the director finds a person, opens the private conversation, writes and reads it; no tool reviews
+/// other people's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn director_private_message_tools() {
+    let Some(s) = site().await else { return };
+    let pat = s.director_pat().await;
+    let found = s.tool(&pat, "messages_recipients", json!({})).await;
+    let items = found["structuredContent"]["items"].as_array().unwrap_or_else(|| panic!("{found}"));
+    let person = items.iter().find(|p| p["joined"] == true).unwrap_or_else(|| panic!("{found}"));
+    let opened = s.tool(&pat, "conversation_open_direct", json!({"personId": person["personId"], "as": person["as"]})).await;
+    let id = opened["structuredContent"]["conversationId"].as_str().unwrap_or_else(|| panic!("{opened}")).to_string();
+    let text = "رسالة خيالية من الوكيل";
+    let sent = s.tool(&pat, "conversation_send", json!({"conversationId": id, "clientId": access_tests::new_id(), "text": text})).await;
+    assert_eq!(sent["isError"], false, "{sent}");
+    let read = s.tool(&pat, "conversation_get", json!({"conversationId": id})).await;
+    assert!(read.to_string().contains(text), "{read}");
+    let listed = s.tool(&pat, "messages_list", json!({"kind": "private"})).await;
+    assert!(listed.to_string().contains(&id), "{listed}");
+    let (_, tools) = s.mcp(&pat, json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await;
+    assert!(!tools["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"].as_str().is_some_and(|n| n.starts_with("conversation") && n.contains("review"))));
+}

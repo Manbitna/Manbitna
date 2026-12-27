@@ -93,6 +93,9 @@ fun PeopleAdminScreen(
         if (!chosen.has("show") && !chosen.has("role")) chosen.put("show", "staff")
         body
     }
+    val ids = data.page.items.map { it.personId }
+    val write = com.manbitna.app.conversations.rememberWrite(ids, "guardian") + com.manbitna.app.conversations.rememberWrite(ids, "staff")
+    val writeLabel = stringResource(R.string.conversations_write)
     val rows = data.page.items.map { person ->
         val roles = person.memberships.map { roleLabel(it.role) }.distinct()
         val current = person.memberships.firstOrNull { it.status == "active" } ?: person.memberships.firstOrNull { it.status == "invited" }
@@ -116,6 +119,7 @@ fun PeopleAdminScreen(
             },
             menu = listOf(MbDataAction(editEmail, R.drawable.ic_pencil) { emailTarget = person }) +
                 listOfNotNull(
+                    write[person.personId]?.let { MbDataAction(writeLabel, R.drawable.ic_message_circle, onClick = it) },
                     if (person.email.isNullOrBlank()) null else MbDataAction(inviteLabel, R.drawable.ic_mail) { inviteTarget = person },
                 ) +
                 ends.map { (label, m) -> MbDataAction(label, R.drawable.ic_log_out, danger = true) { onManageMembership(person, m) } } +

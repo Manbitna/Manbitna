@@ -40,6 +40,7 @@
   <li class="card home-card">
     <p><b><bdi>{{ s.name }}</bdi></b> <span class="chip" data-kind="{{ s.chip_kind }}"><span>{{ s.chip_label }}</span></span></p>
     <p class="home-muted">{{ s.detail }}</p>
+    {% if let Some(w) = &s.write %}<p><a class="btn" data-variant="secondary" href="{{ w.0 }}" data-testid="write"><svg class="icon icon-md" aria-hidden="true"><use href="#i-message-circle"/></svg><span class="btn-label">{{ w.1 }}</span></a></p>{% endif %}
     {% if s.accept || s.decline %}
     <form method="post" action="{{ action }}/supervisors/{{ s.id }}/reply" class="cluster">
       <input type="hidden" name="client_id" value="{{ s.client_id }}">

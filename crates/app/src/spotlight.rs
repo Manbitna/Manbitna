@@ -58,6 +58,8 @@ pub struct Params {
     /// `places=1` (051): the client knows the page ids that are new with the shorter menu. Installed apps do
     /// not, so they get only the ids they already open.
     pub places: bool,
+    /// `write=1` (054 FR-014): the client can open «مراسلة» rows.
+    pub write: bool,
 }
 
 impl Params {
@@ -78,6 +80,7 @@ impl Params {
             all_roles: query.get("roles").is_some_and(|v| v == "all"),
             acting: text("as"),
             places: query.get("places").is_some_and(|v| v == "1"),
+            write: query.get("write").is_some_and(|v| v == "1"),
         }
     }
 }
@@ -227,6 +230,8 @@ const TASKS: &[Def] = &[
     def!("timetable", Some(Kind::Student), "calendar-days", "student_timetable", "students/{id}/timetable", STAFF, false),
     def!("guardian-record", Some(Kind::Guardian), "phone", "guardian", "guardians/{id}", OFFICE, false),
     def!("staff-record", Some(Kind::Staff), "calendar-days", "staff_member", "office/staff/{id}", OFFICE, false),
+    def!("write-guardian", Some(Kind::Guardian), "message-circle", "write_guardian", "conversations/write?person={id}&as=guardian", OFFICE, false),
+    def!("write-staff", Some(Kind::Staff), "message-circle", "write_staff", "conversations/write?person={id}&as=staff", OFFICE, false),
     def!("roster", Some(Kind::Group), "users", "group", "office/groups/{id}", OFFICE, false),
     def!("my-roster", Some(Kind::Group), "users", "group", "groups/{id}", TEACHER, false),
     def!("extra-session", Some(Kind::Group), "calendar", "extra_session_form", "extra-sessions/new?group={id}", TEACHER, false),
@@ -297,7 +302,7 @@ fn pages(actor: &db::context::Actor, places: bool) -> Vec<Page> {
 
 /// The tasks this person may be offered, with their localised words. `cover_desk` is the cover desk
 /// permission, which a teacher holds only as the designated coordinator.
-fn defs(req: &Request<'_>, cover_desk: bool) -> Vec<Def> {
+fn defs(req: &Request<'_>, cover_desk: bool, write: bool) -> Vec<Def> {
     let actor = &req.actor;
     let teaches = actor.role == Role::Teacher;
     let mut defs: Vec<Def> = TASKS
@@ -308,6 +313,8 @@ fn defs(req: &Request<'_>, cover_desk: bool) -> Vec<Def> {
             "enrol" => may(actor, Action::WriteStudents),
             "guardians" | "guardian-record" => may(actor, Action::SearchGuardians),
             "staff-record" => may(actor, Action::ViewStaffDirectory),
+            "write-guardian" => write && may(actor, Action::ViewConversations) && may(actor, Action::SearchGuardians),
+            "write-staff" => write && may(actor, Action::ViewConversations) && may(actor, Action::ViewStaffDirectory),
             "roster" => may(actor, Action::ViewGroups),
             "cancel-lesson" | "cancel-group-lesson" => teaches || may(actor, Action::ManageSessionChanges),
             "cancel-teacher-lesson" | "move-lesson" => may(actor, Action::ManageSessionChanges),
@@ -611,7 +618,7 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
     let cover_desk = (!q.is_empty() || !free)
         && matches!(actor.role, Role::Director | Role::Administrator | Role::Teacher)
         && crate::web::attendance_ui::allow_action(req, Action::CoverDesk, &Resource::School(actor.school_id), today).await;
-    let defs = defs(req, cover_desk);
+    let defs = defs(req, cover_desk, params.write);
     let pages = pages(actor, params.places);
     let text = |d: &Def| Task {
         title: tr.t(&format!("spotlight-task-{}", words_key(d.key))),
@@ -742,6 +749,15 @@ pub async fn run(req: &Request<'_>, params: &Params, now: DateTime<Utc>) -> db::
         }
     };
     let task_key = |r: &engine::Ranked| r.task.and_then(|j| defs.get(j)).map(|d| d.key);
+    // 054 FR-014: no «مراسلة» row for oneself or for a person who has not joined.
+    let writes = |r: &engine::Ranked| task_key(r).filter(|k| k.starts_with("write-"));
+    if ranked.iter().any(|r| writes(r).is_some()) {
+        let writer = crate::web::conversations::Writer::load(req).await?;
+        ranked.retain(|r| match (writes(r), r.record.and_then(|i| found.get(i))) {
+            (Some(key), Some(f)) => writer.allows(f.id, key == "write-guardian"),
+            _ => true,
+        });
+    }
     if free {
         // A notice to groups is offered once a message word is typed: a group's name alone does not
         // ask «to whom?» (FR-017).

@@ -10,9 +10,10 @@
                OR (c.kind = 'group_room' AND c.created_by_membership_id = ctx.membership_id)
            ) AS is_publisher,
            (
-               c.moderator_membership_id = ctx.membership_id
-               OR ctx.actor_role IN ('director', 'administrator')
-           ) AS can_moderate
+               c.kind <> 'direct'
+               AND (c.moderator_membership_id = ctx.membership_id
+                    OR ctx.actor_role IN ('director', 'administrator'))
+           ) IS TRUE AS can_moderate
     FROM conv_ctx ctx
     JOIN conversations c ON c.school_id = ctx.school_id
     WHERE ctx.actor_role <> 'student'
@@ -32,6 +33,20 @@
                   AND lp.addressed_role::text = ctx.actor_role
                   AND (lp.staff_membership_id IS NULL OR lp.staff_membership_id = ctx.membership_id)
             )
+        ))
+        OR
+        -- 054: a direct message is for its two members only, while their membership is live; a guardian
+        -- also needs a current verified link.
+        (c.kind = 'direct' AND ctx.membership_id IN (c.direct_low, c.direct_high) AND EXISTS (
+            SELECT FROM memberships own
+            WHERE own.school_id = ctx.school_id AND own.id = ctx.membership_id AND own.status = 'active'
+              AND daterange(own.starts_on, own.ends_on) @> ctx.school_day
+              AND (own.role <> 'guardian' OR EXISTS (
+                  SELECT FROM guardians ga
+                  JOIN guardian_links gl ON gl.school_id = ga.school_id AND gl.guardian_id = ga.id
+                  WHERE ga.school_id = own.school_id AND ga.person_id = own.person_id
+                    AND gl.verified_at IS NOT NULL AND daterange(gl.starts_on, gl.ends_on) @> ctx.school_day
+              ))
         ))
         OR
         -- Group rooms: active moderator or matching an active segment rule today

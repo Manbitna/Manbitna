@@ -135,7 +135,7 @@ pub const PRIVATE_TABLES: [(&str, &str); 16] = [
 ];
 
 /// Feature 031's tenant tables. The conversations suite verifies isolation and live eligibility.
-pub const CONVERSATION_TABLES: [(&str, &str); 13] = [
+pub const CONVERSATION_TABLES: [(&str, &str); 14] = [
     ("conversation_settings", "school_id"),
     ("conversations", "school_id"),
     ("conversation_segments", "school_id"),
@@ -146,6 +146,7 @@ pub const CONVERSATION_TABLES: [(&str, &str); 13] = [
     ("conversation_changes", "school_id"),
     ("conversation_participation", "school_id"),
     ("conversation_reports", "school_id"),
+    ("conversation_reviews", "school_id"),
     ("conversation_moderation_events", "school_id"),
     ("conversation_write_receipts", "school_id"),
     ("conversation_delivery_outbox", "school_id"),

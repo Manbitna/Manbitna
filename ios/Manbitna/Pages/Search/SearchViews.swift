@@ -1,4 +1,5 @@
 import SwiftUI
+import Conversations031
 
 /// The screen a Spotlight target opens, or nil when this app has none.
 func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
@@ -91,6 +92,7 @@ private func spotlightPage(_ id: String?, role: String) -> SchoolPage? {
 /// Spotlight (044): one field over records, tasks and pages. A row only opens a page or a form, it never
 /// saves or sends (FR-014).
 struct SpotlightView: View {
+    @Environment(\.writer) private var writer
     @State var model: SpotlightModel
     let role: String
     let allows: (SchoolPage) -> Bool
@@ -308,6 +310,11 @@ struct SpotlightView: View {
             return
         }
         if compose(target) { return }
+        if target.screen.hasPrefix("write_"), let writer, let id = target.id {
+            let audience: ConvRecipient.AsPayload = target.screen == "write_guardian" ? .guardian : .staff
+            Task { await writer.open(recordId: id, audience) }
+            return
+        }
         if let route = spotlightRoute(target, role: role), allows(route.page) { open(route) }
     }
 

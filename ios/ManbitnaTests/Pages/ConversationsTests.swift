@@ -4,6 +4,10 @@ import Conversations031
 @testable import Manbitna
 
 private actor FakeConversationsService: ConversationsService {
+    func directReports() async throws(APIError) -> [ConvDirectReport] {
+        [.init(id: "r1", conversationId: "c1", participants: "participants", reason: "reason", createdAt: Date())]
+    }
+
     var failNextSend = false
     var failNextSync404 = false
     var forceResetOnce = false
@@ -93,6 +97,14 @@ private actor FakeConversationsService: ConversationsService {
 
 @MainActor
 struct ConversationsTests {
+    @Test func onlyTheDirectorAndAdministratorsAskForTheReportList() async {
+        for (role, expected) in [("director", 1), ("administrator", 1), ("teacher", 0), ("guardian", 0)] {
+            let model = ConversationsModel(service: FakeConversationsService(), schoolId: "s-1", role: role)
+            await model.loadReports()
+            #expect(model.reports.count == expected)
+        }
+    }
+
     @Test func draftsStayIsolatedAcrossVisibilityAndConversations() {
         let model = ConversationsModel(service: FakeConversationsService(), schoolId: "s-1", role: "teacher")
         model.setDraft("سؤال خاص", for: "conv-1", visibility: "private")

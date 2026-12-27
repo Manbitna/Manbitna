@@ -258,15 +258,16 @@ internal fun RoleShell(
                 }
                 SchoolPage.Inbox -> Column(plain) {
                     if (route.id == null) MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
-                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, queue = clients.attendance, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill)) }
+                    Box(Modifier.weight(1f)) { InboxScreen(api, context, session, route.id, back, queue = clients.attendance, initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill)) }
                 }
                 SchoolPage.Conversations -> Column(plain) {
                     MessagesSegmentRow(access, summary, page, { open(SchoolRoute(it)) })
                     ConversationsListScreen(
                         api = clients.conversations, schoolId = context.school.slug, role = context.role,
                         onOpenConversation = { id -> open(SchoolRoute(SchoolPage.ConversationDetail, id = id)) },
+                        onOpenThread = { id, handover -> open(threadRoute(context.role, id, handover)) },
                         modifier = Modifier.weight(1f),
-                        onNewNotice = { open(SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID)) }
+                        onNewNotice = { discussion: Boolean -> open(SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.COMPOSE_ID, com.manbitna.app.inbox.COMPOSE_DISCUSSION.takeIf { discussion })) }
                             .takeIf { context.role in setOf("director", "administrator", "teacher") },
                     )
                 }

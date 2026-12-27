@@ -11,6 +11,8 @@ use axum::routing::{get, post, put};
 use axum::{Extension, Router};
 use db::conversations::{
     self, Refusal,
+    direct::{self, Audience, Opened},
+    messages,
     moderation::{ActionInput, CreateReportInput, Report},
     posts::{CreatePostInput, Post, VoteInput},
     rooms::{ConversationSummary, CreateRoomInput},
@@ -40,6 +42,13 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{BASE}/options"), get(options))
         .route(&format!("{BASE}/preview"), post(preview_room))
         .route(&format!("{BASE}/search"), get(search))
+        .route(&format!("{BASE}/direct"), post(open_direct))
+        .route(&format!("{BASE}/reports"), get(direct_reports))
+        .route(&format!("{BASE}/reports/{{reportId}}"), post(close_direct_report))
+        .route(&format!("{BASE}/{{conversationId}}/review"), post(review_direct))
+        .route("/api/v1/m/{membershipId}/messages", get(all_messages))
+        .route("/api/v1/m/{membershipId}/messages/search", get(search_messages))
+        .route("/api/v1/m/{membershipId}/messages/recipients", get(recipients))
         .route(&format!("{BASE}/{{conversationId}}/changes"), get(changes))
         .route(&format!("{BASE}/{{conversationId}}/posts"), post(create_post))
         .route(&format!("{BASE}/{{conversationId}}/me"), put(update_me))
@@ -77,7 +86,7 @@ fn map_refusal(auth: &Auth, err: Refusal) -> Problem {
     }
 }
 
-fn summary_json(s: &ConversationSummary) -> Value {
+fn summary_json(actor: &db::context::Actor, s: &ConversationSummary) -> Value {
     json!({
         "id": s.id,
         "kind": s.kind.as_str(),
@@ -99,6 +108,35 @@ fn summary_json(s: &ConversationSummary) -> Value {
         "lastPostPos": s.last_post_pos,
         "lastChangePos": s.last_change_pos,
         "updatedAt": s.updated_at.to_rfc3339(),
+        "peer": s.peer.as_ref().map(|p| json!({
+            "personId": p.person_id, "name": p.name, "role": p.role.as_str(),
+            "profile": crate::web::conversations::profile(actor, p).map(|(kind, id)| json!({"kind": kind, "id": id})),
+        })),
+        "reviews": s.reviews.iter().map(|r| json!({"at": r.at.to_rfc3339(), "actor": r.actor, "reason": r.reason})).collect::<Vec<_>>(),
+    })
+}
+
+fn recipient_json(r: &direct::Recipient) -> Value {
+    json!({
+        "personId": r.person_id,
+        "name": r.name,
+        "as": r.audience.as_str(),
+        "role": r.role.map(|role| role.as_str()),
+        "joined": r.joined,
+        "phone": r.phone,
+    })
+}
+
+fn hit_json(h: &conversations::search::SearchHit) -> Value {
+    json!({
+        "conversationId": h.conversation_id,
+        "conversationName": h.conversation_name,
+        "conversationKind": h.conversation_kind.as_str(),
+        "postId": h.post_id,
+        "postPos": h.post_pos,
+        "authorLabel": h.author_label,
+        "excerpt": h.excerpt,
+        "createdAt": h.created_at.to_rfc3339(),
     })
 }
 
@@ -145,6 +183,102 @@ fn report_json(r: &Report) -> Value {
         "status": r.status,
         "createdAt": r.created_at.to_rfc3339(),
     })
+}
+
+/// 054 FR-016: a row of the one list, either a conversation or an older private thread.
+fn item_json(actor: &db::context::Actor, item: &messages::Item) -> Value {
+    match item {
+        messages::Item::Conversation(c) => {
+            json!({"type": "conversation", "updatedAt": c.updated_at.to_rfc3339(), "conversation": summary_json(actor, c)})
+        }
+        messages::Item::Thread(t) => {
+            let mut thread = crate::api::inbox::thread_json(t);
+            // A guardian's own name says nothing about who the thread is with: show its subject.
+            if actor.role.as_str() == "guardian" {
+                let fallback = translator_for_actor(actor).t("conversations-kind-thread");
+                thread["label"] = json!(t.title.as_deref().filter(|v| !v.is_empty()).unwrap_or(&fallback));
+                thread["title"] = Value::Null;
+            }
+            json!({"type": "thread", "updatedAt": t.updated_at.to_rfc3339(), "thread": thread})
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct MessagesQuery {
+    kind: Option<String>,
+    only: Option<String>,
+    before: Option<String>,
+}
+
+async fn all_messages(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<MessagesQuery>,
+) -> Result<Response, Problem> {
+    let invalid = || auth.problem(ProblemCode::ValidationFailed);
+    let kind = match query.kind.as_deref() {
+        None => messages::Kind::All,
+        Some(value) => messages::Kind::parse(value).ok_or_else(invalid)?,
+    };
+    let only = match query.only.as_deref() {
+        None => None,
+        Some(value) => Some(messages::Only::parse(value).ok_or_else(invalid)?),
+    };
+    let before = match query.before.as_deref() {
+        None => None,
+        Some(value) => Some(chrono::DateTime::parse_from_rfc3339(value).map_err(|_| invalid())?.to_utc()),
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let actor = req.actor.clone();
+    let mut page = messages::list(&req, kind, only, before)
+        .await
+        .map_err(|e| map_refusal(&auth, e))?;
+    if only == Some(messages::Only::Handover) {
+        let label = translator_for_actor(&req.actor).t("inbox-office-enquiry");
+        for item in &mut page.items {
+            if let messages::Item::Thread(t) = item {
+                t.label = label.clone();
+            }
+        }
+    }
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({
+            "items": page.items.iter().map(|i| item_json(&actor, i)).collect::<Vec<_>>(),
+            "nextBefore": page.next_before.map(|at| at.to_rfc3339()),
+            "filters": {"enquiries": page.enquiries, "handover": page.handover},
+        }),
+    ))
+}
+
+async fn search_messages(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let text = query.get("q").map(String::as_str).unwrap_or_default();
+    if text.chars().count() > 200 || text.contains('\0') {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    }
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let actor = req.actor.clone();
+    let guardian = translator_for_actor(&req.actor).t("conversations-guardian-label");
+    let found = messages::search(&req, text, &guardian)
+        .await
+        .map_err(|e| map_refusal(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({
+            "conversations": found.conversations.iter().map(|i| item_json(&actor, i)).collect::<Vec<_>>(),
+            "people": found.people.iter().map(recipient_json).collect::<Vec<_>>(),
+            "posts": found.posts.iter().map(hit_json).collect::<Vec<_>>(),
+        }),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -363,6 +497,7 @@ async fn list(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    let actor = req.actor.clone();
     if !may(&req.actor, Action::ViewConversations) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
@@ -380,10 +515,12 @@ async fn list(
     let cfg = settings::get(&req).await.map_err(|e| map_refusal(&auth, e))?;
     let can_manage = settings::can_manage(&req);
     req.commit().await.map_err(|e| auth.internal(e))?;
+    // 054: installed apps decode `kind` as a closed enum, so private conversations are only listed on request.
+    let include_direct = q.get("includeDirect").is_some_and(|v| v == "true");
     Ok(reply(
         StatusCode::OK,
         &json!({
-            "items": items.iter().map(summary_json).collect::<Vec<_>>(),
+            "items": items.iter().filter(|s| include_direct || s.kind != ConversationKind::Direct).map(|s| summary_json(&actor, s)).collect::<Vec<_>>(),
             "settings": {
                 "groupChatEnabled": cfg.group_chat_enabled,
                 "noticeDiscussionsEnabled": cfg.notice_discussions_enabled,
@@ -391,6 +528,140 @@ async fn list(
             },
             "liveEnabled": live.as_ref().is_some_and(|l| l.0.is_enabled()),
         }),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct OpenDirectBody {
+    person_id: Uuid,
+    #[serde(rename = "as")]
+    audience: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CloseReportBody {
+    status: String,
+    note: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewBody {
+    reason: String,
+    key: Uuid,
+}
+
+async fn open_direct(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let input: OpenDirectBody = read_json(&headers, &body)?;
+    let audience = Audience::parse(&input.audience).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::ViewConversations) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let opened = direct::open(&req, input.person_id, audience).await.map_err(|e| map_refusal(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &match opened {
+            Opened::Conversation(id) => json!({"status": "opened", "conversationId": id}),
+            Opened::NotJoined => json!({"status": "not_joined"}),
+        },
+    ))
+}
+
+async fn recipients(auth: Auth, Extension(db): Extension<Db>, Query(q): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    const LIMIT: usize = 50;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::ViewConversations) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    // `ids`: which of the people on a phone's page may be written to; person, staff or guardian ids.
+    if let Some(ids) = q.get("ids") {
+        let ids: Vec<Uuid> = ids.split(',').filter_map(|v| Uuid::parse_str(v.trim()).ok()).take(200).collect();
+        let records: HashMap<Uuid, Uuid> = direct::record_persons(&req).await.map_err(|e| map_refusal(&auth, e))?.into_iter().collect();
+        let found = direct::recipients(&req, "", usize::MAX).await.map_err(|e| map_refusal(&auth, e))?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        let items: Vec<Value> = ids
+            .iter()
+            .flat_map(|id| {
+                let person = records.get(id).copied().unwrap_or(*id);
+                found.iter().filter(move |r| r.joined && r.person_id == person).map(move |r| {
+                    let mut item = recipient_json(r);
+                    item["requestedId"] = json!(id);
+                    item
+                })
+            })
+            .collect();
+        return Ok(reply(StatusCode::OK, &json!({ "items": items, "hasMore": false })));
+    }
+    let query = q.get("q").map(String::as_str).unwrap_or_default();
+    let mut found = direct::recipients(&req, query, LIMIT + 1).await.map_err(|e| map_refusal(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let has_more = found.len() > LIMIT;
+    found.truncate(LIMIT);
+    Ok(reply(
+        StatusCode::OK,
+        &json!({
+            "items": found.iter().map(recipient_json).collect::<Vec<_>>(),
+            "hasMore": has_more,
+        }),
+    ))
+}
+
+async fn direct_reports(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let found = direct::reports(&req).await.map_err(|e| map_refusal(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({"items": found.iter().map(|r| json!({
+            "id": r.id,
+            "conversationId": r.conversation_id,
+            "participants": r.participants,
+            "reason": r.reason,
+            "createdAt": r.created_at.to_rfc3339(),
+        })).collect::<Vec<_>>()}),
+    ))
+}
+
+async fn close_direct_report(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Path((_, report_id)): Path<(Uuid, Uuid)>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: CloseReportBody = read_json(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    direct::close_report(&req, report_id, &input.status, input.note.as_deref()).await.map_err(|e| map_refusal(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({"id": report_id, "status": input.status})))
+}
+
+async fn review_direct(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Path((_, conversation_id)): Path<(Uuid, Uuid)>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: ReviewBody = read_json(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let guardian_label = translator_for_actor(&req.actor).t("conversations-guardian-label");
+    let page = direct::review(&req, conversation_id, &input.reason, input.key, &guardian_label)
+        .await
+        .map_err(|e| map_refusal(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({"participants": page.participants, "posts": page.posts.iter().map(post_json).collect::<Vec<_>>()}),
     ))
 }
 
@@ -409,6 +680,7 @@ async fn create_room(
 
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    let actor = req.actor.clone();
     if !may(&req.actor, Action::CreateConversationRoom) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
@@ -434,7 +706,7 @@ async fn create_room(
         let sec = secret(services.as_ref().map(|s| &s.0));
         hub.wake_members(&sec, school_id, &wake_memberships).await;
     }
-    Ok(reply(StatusCode::CREATED, &summary_json(&summary)))
+    Ok(reply(StatusCode::CREATED, &summary_json(&actor, &summary)))
 }
 
 async fn changes(
@@ -446,6 +718,7 @@ async fn changes(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    let actor = req.actor.clone();
     if !may(&req.actor, Action::ViewConversations) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
@@ -472,7 +745,7 @@ async fn changes(
                 return Ok(reply(
                     StatusCode::OK,
                     &json!({
-                        "conversation": summary_json(&summary),
+                        "conversation": summary_json(&actor, &summary),
                         "posts": [],
                         "changes": [],
                         "nextCursor": null,
@@ -500,7 +773,7 @@ async fn changes(
     Ok(reply(
         StatusCode::OK,
         &json!({
-            "conversation": summary_json(&page.conversation),
+            "conversation": summary_json(&actor, &page.conversation),
             "posts": page.posts.iter().map(post_json).collect::<Vec<_>>(),
             "changes": page.changes.iter().map(|c| json!({
                 "changePos": c.change_pos,
@@ -712,6 +985,7 @@ async fn perform_action(
 
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    let actor = req.actor.clone();
     if !may(&req.actor, Action::ViewConversations) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
@@ -745,7 +1019,7 @@ async fn perform_action(
     Ok(reply(
         StatusCode::OK,
         &json!({
-            "conversation": summary_json(&res.conversation),
+            "conversation": summary_json(&actor, &res.conversation),
             "post": res.post.as_ref().map(post_json),
         }),
     ))
@@ -775,16 +1049,7 @@ async fn search(
     Ok(reply(
         StatusCode::OK,
         &json!({
-            "items": hits.iter().map(|h| json!({
-                "conversationId": h.conversation_id,
-                "conversationName": h.conversation_name,
-                "conversationKind": h.conversation_kind.as_str(),
-                "postId": h.post_id,
-                "postPos": h.post_pos,
-                "authorLabel": h.author_label,
-                "excerpt": h.excerpt,
-                "createdAt": h.created_at.to_rfc3339(),
-            })).collect::<Vec<_>>(),
+            "items": hits.iter().map(hit_json).collect::<Vec<_>>(),
         }),
     ))
 }

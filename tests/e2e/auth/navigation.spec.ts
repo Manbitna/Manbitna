@@ -62,17 +62,13 @@ test('the director: the navigation is there, marks the page, and a click reaches
     await expect(shown.locator('a')).toHaveCount(5);
     await expect(shown.locator('a').last()).toContainText('المدرسة');
   }
-  if (phone(info)) {
-    // 033: the school messages are a segment of الرسائل on the phone.
-    await shown.getByRole('link', { name: 'الرسائل' }).click();
-    await page.locator('nav.tabs a[href="/s/sidr/director/inbox"]').click();
-  } else {
-    await shown.locator('a[href="/s/sidr/director/inbox"]').click();
-  }
+  // 054: الرسائل opens on the conversations; the school messages are its next tab.
+  await shown.locator('a[href="/s/sidr/director/conversations"]').click();
+  await page.locator('nav.tabs a[href="/s/sidr/director/inbox"]').click();
   await expect(page).toHaveURL(/\/s\/sidr\/director\/inbox$/);
   await expect(page.getByRole('heading', { name: 'رسائل المدرسة' })).toBeVisible();
   await expect(shown.locator('[aria-current="page"]')).toHaveCount(1);
-  if (!phone(info)) await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/director/inbox');
+  if (!phone(info)) await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/director/conversations');
 
   await noAxeViolations(page);
   await context.close();
@@ -137,11 +133,9 @@ test('the teacher: only their own pages, current page marked, a click reaches th
 
   // 051: home and the role's places, nothing of the office; the phone bar adds the scanner.
   const hrefs = await shown.locator('a[href^="/s/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  const all = ['/s/sidr/teacher/', '/s/sidr/teacher/schedule', '/s/sidr/teacher/groups', '/s/sidr/teacher/inbox'];
+  const all = ['/s/sidr/teacher/', '/s/sidr/teacher/schedule', '/s/sidr/teacher/groups', '/s/sidr/teacher/conversations'];
   const tabs = ['/s/sidr/teacher/', '/s/sidr/teacher/schedule', '/s/sidr/teacher/office/scan', '/s/sidr/teacher/groups', '/s/sidr/teacher/conversations'];
-  // الرسائل opens the announcements until the school opts in to chat (033 FR-015), which another spec does.
-  const seen = phone(info) ? hrefs.map((h) => h!.replace(/\/inbox$/, '/conversations')) : hrefs;
-  expect(seen).toEqual(phone(info) ? tabs : all);
+  expect(hrefs).toEqual(phone(info) ? tabs : all);
   await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/teacher/');
 
   await shown.getByRole('link', { name: 'مجموعاتي' }).click();

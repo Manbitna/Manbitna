@@ -18,7 +18,7 @@ for (const [who, membership, role, labels] of [
     }
     await expect(page.locator('.bottom-bar .bar-label')).toHaveText([...labels]);
     await page.locator('.bottom-bar .bar-item').filter({ hasText: 'الرسائل' }).click();
-    await expect(page.locator('nav.tabs .tab').first()).toHaveText('الإعلانات');
+    await expect(page.locator('nav.tabs .tab').first()).toHaveText('المحادثات');
     if (role !== 'director') return;
     await page.locator('.bottom-bar a[href$="/director/school"]').click();
     const hrefs = await page.locator('.school-hub a').evaluateAll((all) => all.map((a) => a.getAttribute('href')!));

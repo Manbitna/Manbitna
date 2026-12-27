@@ -33,6 +33,7 @@
     <div class="guardian-row-end">
     <div class="guardian-row-contact">
       {% if let Some(p) = guardians.presence %}<a class="btn" data-variant="secondary" href="{{ p.compose_href }}&amp;guardian={{ g.id }}" data-testid="presence-ask"><svg class="icon icon-md" aria-hidden="true"><use href="#i-bell"/></svg><span class="btn-label">{{ p.row_label }}</span></a>{% endif %}
+      {% if let Some(w) = &g.write %}<a class="btn" data-variant="secondary" href="{{ w.0 }}" data-testid="write"><svg class="icon icon-md" aria-hidden="true"><use href="#i-message-circle"/></svg><span class="btn-label">{{ w.1 }}</span></a>{% endif %}
       {% if let Some(c) = g.call %}<a class="btn" data-variant="secondary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>{% endif %}
     </div>
     {% if g.change.is_some() || g.end.is_some() || g.up.is_some() || g.down.is_some() %}

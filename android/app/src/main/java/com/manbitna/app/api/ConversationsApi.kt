@@ -39,7 +39,60 @@ data class ConversationSummary(
     val lastPostPos: Long,
     val lastChangePos: Long,
     val updatedAt: String,
+    /** 054: the other person of a direct conversation; its name is the conversation's title. */
+    val peerName: String? = null,
+    val peerRole: String? = null,
+    /** 054: the other person's page (`staff` or `guardian`, and its id), only when the viewer may see it. */
+    val peerProfile: Pair<String, String>? = null,
+    /** 054: the administration's readings, shown to both people. */
+    val reviews: List<ConversationReview> = emptyList(),
+) {
+    val isDirect: Boolean get() = kind == "direct"
+    val title: String get() = peerName ?: name
+}
+
+/**
+ * 054: a page of the one list. An older private thread is carried as a row of kind "thread": its label is the
+ * name, its title the excerpt.
+ */
+data class MessagePage(
+    val items: List<ConversationSummary>,
+    val nextBefore: String? = null,
+    val enquiries: Boolean = false,
+    val handover: Boolean = false,
 )
+
+data class MessageSearch(
+    val conversations: List<ConversationSummary> = emptyList(),
+    val people: List<MessageRecipient> = emptyList(),
+    val posts: List<ConversationSearchHit> = emptyList(),
+)
+
+data class ConversationReview(val at: String, val actor: String, val reason: String)
+
+data class MessageRecipient(
+    val personId: String,
+    val name: String,
+    /** "staff" or "guardian". */
+    val audience: String,
+    val role: String?,
+    val joined: Boolean,
+    val phone: String?,
+    /** The id asked for in [ConversationsApi.writable]. */
+    val requestedId: String? = null,
+)
+
+data class RecipientList(val items: List<MessageRecipient>, val hasMore: Boolean)
+
+data class DirectReport(
+    val id: String,
+    val conversationId: String,
+    val participants: String,
+    val reason: String,
+    val createdAt: String,
+)
+
+data class ReviewedConversation(val participants: String, val posts: List<ConversationPostItem>)
 
 data class ConversationListResult(
     val items: List<ConversationSummary>,
@@ -195,6 +248,21 @@ interface ConversationsApi {
         reason: String,
     ): ConversationSettings
     fun liveConnect(onState: (Boolean) -> Unit, onRefresh: () -> Unit): AutoCloseable? = null
+
+    suspend fun messages(kind: String = "all", only: String? = null, before: String? = null): MessagePage =
+        MessagePage(list().items)
+    suspend fun searchMessages(query: String): MessageSearch = MessageSearch(posts = search(query))
+
+    suspend fun recipients(query: String): RecipientList = error("unsupported")
+    /** The conversation to open, or null when the person has not joined yet. */
+    suspend fun openDirect(personId: String, audience: String): String? = error("unsupported")
+
+    /** 054 FR-014: which of these people, staff or guardian records may be written to. */
+    suspend fun writable(ids: List<String>): List<MessageRecipient> = emptyList()
+    suspend fun directReports(): List<DirectReport> = error("unsupported")
+    suspend fun closeDirectReport(reportId: String, status: String): Unit = error("unsupported")
+    suspend fun reviewDirect(conversationId: String, reason: String, key: String): ReviewedConversation =
+        error("unsupported")
 }
 
 class HttpConversationsApi(
@@ -207,13 +275,70 @@ class HttpConversationsApi(
     private val http = MembershipHttp(baseUrl, membershipId, token, language)
 
     override suspend fun list(kind: String): ConversationListResult =
-        http.get("/conversations", "kind" to kind).let { o ->
+        http.get("/conversations", "kind" to kind, "includeDirect" to "true").let { o ->
             ConversationListResult(
                 items = o.list("items").mapJson(::parseSummary),
                 settings = parseSettings(o.getJSONObject("settings")),
                 liveEnabled = o.optBoolean("liveEnabled"),
             )
         }
+
+    override suspend fun recipients(query: String): RecipientList =
+        http.get("/messages/recipients", "q" to query).let { o ->
+            RecipientList(
+                items = o.list("items").mapJson(::parseRecipient),
+                hasMore = o.optBoolean("hasMore"),
+            )
+        }
+
+    override suspend fun messages(kind: String, only: String?, before: String?): MessagePage =
+        http.get("/messages", "kind" to kind, "only" to only, "before" to before).let { o ->
+            val filters = o.optJSONObject("filters")
+            MessagePage(
+                items = o.list("items").mapJson(::parseMessageRow),
+                nextBefore = o.str("nextBefore"),
+                enquiries = filters?.optBoolean("enquiries") == true,
+                handover = filters?.optBoolean("handover") == true,
+            )
+        }
+
+    override suspend fun searchMessages(query: String): MessageSearch =
+        http.get("/messages/search", "q" to query).let { o ->
+            MessageSearch(
+                conversations = o.list("conversations").mapJson(::parseMessageRow),
+                people = o.list("people").mapJson(::parseRecipient),
+                posts = o.list("posts").mapJson(::parseHit),
+            )
+        }
+
+    override suspend fun writable(ids: List<String>): List<MessageRecipient> =
+        http.get("/messages/recipients", "ids" to ids.joinToString(",")).list("items").mapJson(::parseRecipient)
+
+    override suspend fun openDirect(personId: String, audience: String): String? {
+        val body = JSONObject().put("personId", personId).put("as", audience)
+        return JSONObject(http.request("POST", "/conversations/direct", body)).str("conversationId")
+    }
+
+    override suspend fun directReports(): List<DirectReport> =
+        http.get("/conversations/reports").list("items").mapJson { r ->
+            DirectReport(
+                id = r.getString("id"),
+                conversationId = r.getString("conversationId"),
+                participants = r.optString("participants"),
+                reason = r.optString("reason"),
+                createdAt = r.optString("createdAt"),
+            )
+        }
+
+    override suspend fun closeDirectReport(reportId: String, status: String) {
+        http.request("POST", "/conversations/reports/$reportId", JSONObject().put("status", status))
+    }
+
+    override suspend fun reviewDirect(conversationId: String, reason: String, key: String): ReviewedConversation {
+        val body = JSONObject().put("reason", reason).put("key", key)
+        val o = JSONObject(http.request("POST", "/conversations/$conversationId/review", body))
+        return ReviewedConversation(o.optString("participants"), o.list("posts").mapJson(::parsePost))
+    }
 
     override suspend fun options(): ConversationOptionsResult =
         http.get("/conversations/options").let { o ->
@@ -376,18 +501,7 @@ class HttpConversationsApi(
     }
 
     override suspend fun search(query: String): List<ConversationSearchHit> =
-        http.get("/conversations/search", "q" to query).list("items").mapJson { o ->
-            ConversationSearchHit(
-                conversationId = o.getString("conversationId"),
-                conversationName = o.optString("conversationName"),
-                conversationKind = o.optString("conversationKind"),
-                postId = o.getString("postId"),
-                postPos = o.optLong("postPos"),
-                authorLabel = o.optString("authorLabel"),
-                excerpt = o.optString("excerpt"),
-                createdAt = o.optString("createdAt"),
-            )
-        }
+        http.get("/conversations/search", "q" to query).list("items").mapJson(::parseHit)
 
     override suspend fun updateSettings(
         clientId: String,
@@ -504,7 +618,46 @@ private fun parseSummary(o: JSONObject) = ConversationSummary(
     lastPostPos = o.optLong("lastPostPos"),
     lastChangePos = o.optLong("lastChangePos"),
     updatedAt = o.optString("updatedAt"),
+    peerName = o.optJSONObject("peer")?.str("name"),
+    peerRole = o.optJSONObject("peer")?.str("role"),
+    peerProfile = o.optJSONObject("peer")?.optJSONObject("profile")?.let { it.optString("kind") to it.optString("id") },
+    reviews = o.list("reviews").mapJson { r ->
+        ConversationReview(r.optString("at"), r.optString("actor"), r.optString("reason"))
+    },
 )
+
+private fun parseRecipient(r: JSONObject) = MessageRecipient(
+    personId = r.getString("personId"),
+    name = r.optString("name"),
+    audience = r.optString("as"),
+    role = r.str("role"),
+    joined = r.optBoolean("joined"),
+    phone = r.str("phone"),
+    requestedId = r.str("requestedId"),
+)
+
+private fun parseHit(o: JSONObject) = ConversationSearchHit(
+    conversationId = o.getString("conversationId"),
+    conversationName = o.optString("conversationName"),
+    conversationKind = o.optString("conversationKind"),
+    postId = o.getString("postId"),
+    postPos = o.optLong("postPos"),
+    authorLabel = o.optString("authorLabel"),
+    excerpt = o.optString("excerpt"),
+    createdAt = o.optString("createdAt"),
+)
+
+private fun parseMessageRow(o: JSONObject): ConversationSummary {
+    if (o.optString("type") != "thread") return parseSummary(o.getJSONObject("conversation"))
+    val t = o.getJSONObject("thread")
+    return ConversationSummary(
+        id = t.getString("id"), kind = "thread", noticeId = null, name = t.optString("label"), purpose = "",
+        state = t.optString("state"), moderatorLabel = "", memberCount = 2, unreadCount = 0, muted = false,
+        canPost = t.optBoolean("canReply"), canModerate = false, isPublisher = false, includesGuardians = false,
+        pinnedPostId = null, pinnedText = null, latestExcerpt = t.str("title"), lastPostPos = 0, lastChangePos = 0,
+        updatedAt = t.optString("updatedAt"),
+    )
+}
 
 private fun parsePost(o: JSONObject) = ConversationPostItem(
     id = o.getString("id"),

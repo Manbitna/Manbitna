@@ -11,6 +11,10 @@ import com.manbitna.app.api.ConversationSearchHit
 import com.manbitna.app.api.ConversationSettings
 import com.manbitna.app.api.ConversationSummary
 import com.manbitna.app.api.ConversationsApi
+import com.manbitna.app.api.DirectReport
+import com.manbitna.app.api.MessageRecipient
+import com.manbitna.app.api.RecipientList
+import com.manbitna.app.api.ReviewedConversation
 import com.manbitna.app.api.RoomPreviewResult
 import com.manbitna.app.api.SegmentSpec
 import java.util.UUID
@@ -49,6 +53,21 @@ class ConversationsViewModel(
     var items: List<ConversationSummary> by mutableStateOf(emptyList())
         private set
     var settings: ConversationSettings? by mutableStateOf(null)
+        private set
+    var rows: List<ConversationSummary> by mutableStateOf(emptyList())
+        private set
+    var nextBefore: String? by mutableStateOf(null)
+        private set
+    /** "unread", "enquiries", "handover" or null. */
+    var only: String? by mutableStateOf(null)
+        private set
+    var hasEnquiries: Boolean by mutableStateOf(false)
+        private set
+    var hasHandover: Boolean by mutableStateOf(false)
+        private set
+    var searchRows: List<ConversationSummary> by mutableStateOf(emptyList())
+        private set
+    var searchPeople: List<MessageRecipient> by mutableStateOf(emptyList())
         private set
     var options: ConversationOptionsResult? by mutableStateOf(null)
         private set
@@ -110,7 +129,14 @@ class ConversationsViewModel(
     /** Clears all local state, drafts, cursor, and pending sends (FR-010: context switch or revocation). */
     fun clearAllState() {
         items = emptyList()
+        rows = emptyList()
+        nextBefore = null
+        searchRows = emptyList()
+        searchPeople = emptyList()
         searchHits = emptyList()
+        recipients = null
+        reports = emptyList()
+        reviewed = null
         activeSummary = null
         posts = emptyList()
         cursor = null
@@ -122,14 +148,70 @@ class ConversationsViewModel(
         filterKind = kind
         lastError = null
         try {
-            val res = api.list(kind)
+            val res = api.list()
             items = res.items
             settings = res.settings
             liveEnabled = res.liveEnabled
+            val page = api.messages(kind, only)
+            rows = page.items
+            nextBefore = page.nextBefore
+            hasEnquiries = page.enquiries
+            hasHandover = page.handover
             accessDenied = false
         } catch (e: Exception) {
             handleFailure(e)
         }
+    }
+
+    var recipients: RecipientList? by mutableStateOf(null)
+        private set
+    var reports: List<DirectReport> by mutableStateOf(emptyList())
+        private set
+    var reviewed: ReviewedConversation? by mutableStateOf(null)
+        private set
+
+    suspend fun loadRecipients(query: String) {
+        try {
+            recipients = api.recipients(query)
+        } catch (e: Exception) {
+            lastError = e.message
+        }
+    }
+
+    /** The conversation with this person, or null when they have not joined or the request was refused. */
+    suspend fun openDirect(recipient: MessageRecipient): String? = try {
+        api.openDirect(recipient.personId, recipient.audience)
+    } catch (e: Exception) {
+        lastError = e.message
+        null
+    }
+
+    /** Only the director and administrators have a report list; others are refused and keep it empty. */
+    suspend fun loadReports() {
+        if (role != "director" && role != "administrator") return
+        runCatching { reports = api.directReports() }
+    }
+
+    suspend fun closeReport(reportId: String, status: String): Boolean = try {
+        api.closeDirectReport(reportId, status)
+        reviewed = null
+        loadReports()
+        true
+    } catch (e: Exception) {
+        lastError = e.message
+        false
+    }
+
+    suspend fun review(conversationId: String, reason: String) {
+        try {
+            reviewed = api.reviewDirect(conversationId, reason, newUuid())
+        } catch (e: Exception) {
+            lastError = e.message
+        }
+    }
+
+    fun endReview() {
+        reviewed = null
     }
 
     suspend fun loadOptions() {
@@ -161,13 +243,35 @@ class ConversationsViewModel(
         null
     }
 
+    /** 054 FR-018: choosing the filter in force takes it off. */
+    suspend fun filter(value: String) {
+        only = value.takeIf { it != only }
+        loadList()
+    }
+
+    suspend fun loadOlder() {
+        val before = nextBefore ?: return
+        try {
+            val page = api.messages(filterKind, only, before)
+            rows = rows + page.items
+            nextBefore = page.nextBefore
+        } catch (e: Exception) {
+            handleFailure(e)
+        }
+    }
+
     suspend fun search(query: String) {
         if (query.isBlank()) {
             searchHits = emptyList()
+            searchRows = emptyList()
+            searchPeople = emptyList()
             return
         }
         try {
-            searchHits = api.search(query)
+            val found = api.searchMessages(query)
+            searchRows = found.conversations
+            searchPeople = found.people
+            searchHits = found.posts
         } catch (e: Exception) {
             handleFailure(e)
         }

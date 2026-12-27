@@ -833,6 +833,7 @@ fn view(list: listing::Listing, tr: Translator, actor: &Actor, state: &State_) -
 /// The list's rows: one page from `page`, or (`None`, for the print) every result up to the print's
 /// limit. The same rows, so a selected id the list does not hold prints nothing.
 async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_, page: Option<i64>) -> Result<listing::Listing, Problem> {
+    let writer = crate::web::conversations::Writer::load(req).await.map_err(|e| auth.internal(e))?;
     let actor = &req.actor;
     // A role filter looks across audiences unless one was asked for.
     let audience = state.show.unwrap_or(if state.role.is_some() { Audience::All } else { Audience::Staff });
@@ -869,7 +870,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
     let rows = entries
         .iter()
         .map(|p| {
-            let mut row = row(actor, tr, state, p);
+            let mut row = row(actor, tr, state, &writer, p);
             if office {
                 let mine = insured.get(&p.person_id).map(|s| s.insured);
                 row.cells.insert(3, listing::insurance_cell(tr, mine));
@@ -926,7 +927,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
     })
 }
 
-fn row(actor: &Actor, tr: Translator, state: &State_, p: &PersonEntry) -> Row {
+fn row(actor: &Actor, tr: Translator, state: &State_, writer: &crate::web::conversations::Writer, p: &PersonEntry) -> Row {
     let mut person = person_view(actor, tr, p);
     person.edit_href.push_str(&context_query(state));
     let email = if person.email_hidden {
@@ -939,6 +940,7 @@ fn row(actor: &Actor, tr: Translator, state: &State_, p: &PersonEntry) -> Row {
     let second = [&person.latin, &person.access_reason].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
     let edit = may(actor, Action::ManagePeople).then(|| person.edit_href.clone());
     let mut items = Vec::new();
+    items.extend(writer.row(p.person_id, db::conversations::direct::Audience::Staff).or_else(|| writer.row(p.person_id, db::conversations::direct::Audience::Guardian)));
     if let Some(href) = &edit {
         items.push(DvAction::link("pencil", tr.t("action-edit"), href.clone()));
     }

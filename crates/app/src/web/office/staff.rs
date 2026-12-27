@@ -382,6 +382,7 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
     let office = may(actor, Action::ManageInsurance);
     let ids: Vec<Uuid> = all.iter().map(|(row, _)| row.id).collect();
     let insured = if office { db::insurance::statuses(&req.tx, db::insurance::Rows::Staff, &ids).await? } else { Default::default() };
+    let writer = crate::web::conversations::Writer::load(req).await?;
     let rows = all
         .iter()
         .filter(|(row, _)| every || view_of(row, state, today) == state.view)
@@ -409,6 +410,7 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             if teachers {
                 items.push(DvAction::link("calendar", tr.t("staff-action-timetable"), format!("{}/timetable", view.href)));
             }
+            items.extend(writer.row(row.person_id, db::conversations::direct::Audience::Staff));
             if may(actor, Action::ManageStaff) && view.state != "ended" {
                 items.push(DvAction { danger: true, ..DvAction::link("log-out", tr.t("staff-end-title"), view.href.clone()) });
             }
@@ -966,6 +968,10 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     } else {
         None
     };
+    let write = crate::web::conversations::Writer::load(req)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .header(row.person_id, db::conversations::direct::Audience::Staff);
     Ok(DetailPage {
         insurance,
         layout,
@@ -980,6 +986,7 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         actions: (row.teaching && may(actor, Action::ViewSchedule))
             .then(|| HeaderAction { href: format!("{base}/{id}/timetable"), icon: "calendar".into(), label: tr.t("subject-timetable-action") })
             .into_iter()
+            .chain(write)
             .chain(manage.then(|| HeaderAction { href: "#edit-dialog".into(), icon: "pencil".into(), label: tr.t("staff-change") }))
             .collect(),
         back_href: directory_href,

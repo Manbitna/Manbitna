@@ -1244,6 +1244,44 @@ pub const TOOLS: &[ToolDef] = &[
         false,
         "Record a review note on a private inbox thread."
     ),
+    // 054 FR-027: the director's own private messages. The reviewed access to other people's is not a tool.
+    read_tool!(
+        "messages_list",
+        "/messages",
+        [],
+        ["kind", "only", "before"],
+        "List the director's own conversations. `kind=private` keeps the private messages with one person."
+    ),
+    read_tool!(
+        "messages_recipients",
+        "/messages/recipients",
+        [],
+        ["q", "cursor"],
+        "Find the staff and guardians the director can write to privately. A person with `joined` false cannot be written to yet."
+    ),
+    read_tool!(
+        "conversation_get",
+        "/conversations/{conversationId}/changes",
+        ["conversationId"],
+        ["cursor"],
+        "Read a conversation the director is part of: its messages and, with `cursor`, only what changed since."
+    ),
+    write_tool!(
+        "conversation_open_direct",
+        Post,
+        "/conversations/direct",
+        [],
+        false,
+        "Open the private conversation with one person (`personId`, and `as`: staff or guardian), creating it if needed."
+    ),
+    write_tool!(
+        "conversation_send",
+        Post,
+        "/conversations/{conversationId}/posts",
+        ["conversationId"],
+        true,
+        "Send a message in a conversation the director is part of (`text`, and a fresh `clientId` UUID)."
+    ),
     read_tool!(
         "inbox_settings_get",
         "/inbox/settings",

@@ -14,6 +14,7 @@ use tokio_postgres::types::Type;
 use uuid::Uuid;
 
 use crate::context::Request;
+use crate::conversations::direct;
 use crate::conversations::access::{
     eligible_membership_ids, enforce_active_moderator, require_access,
 };
@@ -251,6 +252,12 @@ pub async fn create_post(
                 PostKind::Message
             }
         }
+        ConversationKind::Direct => {
+            if input.parent_post_id.is_some() || input.poll_options.is_some() {
+                return Err(Refusal::Invalid);
+            }
+            PostKind::Message
+        }
     };
 
     if !kind.allowed_in(access.kind) || !valid_post_body(&input.text) {
@@ -309,6 +316,13 @@ pub async fn create_post(
     let enabled = match access.kind {
         ConversationKind::GroupRoom => cfg.group_chat_enabled,
         ConversationKind::NoticeDiscussion => cfg.notice_discussions_enabled,
+        // FR-012: no school switch; FR-005: who may still write is re-checked at every send.
+        ConversationKind::Direct => {
+            if !direct::may_converse(req, &direct::peer(req, conversation_id).await?).await? {
+                return Err(Refusal::Forbidden);
+            }
+            true
+        }
     };
     if !enabled {
         return Err(Refusal::Disabled);

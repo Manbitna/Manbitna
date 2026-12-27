@@ -90,6 +90,11 @@ paths:
           in: query
           schema:
             type: boolean
+        - name: includeDirect
+          in: query
+          description: "054: also list direct conversations. Off by default, so installed apps that decode `kind` as a closed enum never meet `direct`."
+          schema:
+            type: boolean
       responses:
         "200":
           description: OK
@@ -295,6 +300,217 @@ paths:
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
 
+  /m/{membershipId}/conversations/direct:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    post:
+      operationId: openDirectConversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [personId, as]
+              properties:
+                personId: { type: string, format: uuid }
+                as: { type: string, enum: [staff, guardian] }
+      responses:
+        "200":
+          description: Opened or created, or the person has not joined yet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [opened, not_joined] }
+                  conversationId: { type: string, format: uuid }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/messages:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    get:
+      operationId: listAllMessages
+      description: "054: conversations and private threads in one list, newest first."
+      parameters:
+        - name: kind
+          in: query
+          schema: { type: string, enum: [all, private, groups, discussions] }
+        - name: only
+          in: query
+          schema: { type: string, enum: [unread, enquiries, handover] }
+        - name: before
+          in: query
+          schema: { type: string, format: date-time }
+      responses:
+        "200":
+          description: One page of rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, filters]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/MessageItem" }
+                  nextBefore: { type: string, format: date-time, nullable: true }
+                  filters:
+                    type: object
+                    required: [enquiries, handover]
+                    properties:
+                      enquiries: { type: boolean }
+                      handover: { type: boolean }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/messages/search:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    get:
+      operationId: searchAllMessages
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, maxLength: 200 }
+      responses:
+        "200":
+          description: Matching conversations, people to write to and messages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversations, people, posts]
+                properties:
+                  conversations:
+                    type: array
+                    items: { $ref: "#/components/schemas/MessageItem" }
+                  people:
+                    type: array
+                    items: { $ref: "#/components/schemas/MessageRecipient" }
+                  posts:
+                    type: array
+                    items: { $ref: "#/components/schemas/SearchHit" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/messages/recipients:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    get:
+      operationId: listMessageRecipients
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: ids
+          in: query
+          description: "054: comma-separated person, staff or guardian ids; returns only those that may be written to."
+          schema: { type: string }
+      responses:
+        "200":
+          description: People the actor may write to
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hasMore]
+                properties:
+                  hasMore: { type: boolean }
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/MessageRecipient" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/reports:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+    get:
+      operationId: listDirectReports
+      responses:
+        "200":
+          description: Open reports on direct conversations the actor is not part of
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, conversationId, participants, reason, createdAt]
+                      properties:
+                        id: { type: string, format: uuid }
+                        conversationId: { type: string, format: uuid }
+                        participants: { type: string }
+                        reason: { type: string }
+                        createdAt: { type: string, format: date-time }
+        "403": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/reports/{reportId}:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+      - name: reportId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: closeDirectReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [reviewed, dismissed] }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200": { description: Closed }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
+  /m/{membershipId}/conversations/{conversationId}/review:
+    parameters:
+      - $ref: "#/components/parameters/membershipId"
+      - $ref: "#/components/parameters/conversationId"
+    post:
+      operationId: reviewDirectConversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, key]
+              properties:
+                reason: { type: string, maxLength: 500 }
+                key: { type: string, format: uuid }
+      responses:
+        "200":
+          description: What was written before the reading
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [participants, posts]
+                properties:
+                  participants: { type: string }
+                  posts:
+                    type: array
+                    items: { $ref: "#/components/schemas/ConversationPost" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+
 components:
   securitySchemes:
     bearer:
@@ -429,7 +645,7 @@ components:
         id: { type: string, format: uuid }
         kind:
           type: string
-          enum: [notice_discussion, group_room]
+          enum: [notice_discussion, group_room, direct]
         noticeId: { type: string, format: uuid }
         name: { type: string }
         purpose: { type: string }
@@ -450,6 +666,32 @@ components:
         lastPostPos: { type: integer, format: int64 }
         lastChangePos: { type: integer, format: int64 }
         updatedAt: { type: string, format: date-time }
+        peer:
+          type: object
+          nullable: true
+          description: "054: the other person of a direct conversation."
+          required: [personId, name, role]
+          properties:
+            personId: { type: string, format: uuid }
+            name: { type: string }
+            role: { type: string }
+            profile:
+              type: object
+              nullable: true
+              required: [kind, id]
+              properties:
+                kind: { type: string, enum: [staff, guardian] }
+                id: { type: string, format: uuid }
+        reviews:
+          type: array
+          description: "054: the administration's readings of a direct conversation."
+          items:
+            type: object
+            required: [at, actor, reason]
+            properties:
+              at: { type: string, format: date-time }
+              actor: { type: string }
+              reason: { type: string }
 
     ConversationListResponse:
       type: object
@@ -627,13 +869,46 @@ components:
         conversation: { $ref: "#/components/schemas/ConversationSummary" }
         post: { $ref: "#/components/schemas/ConversationPost" }
 
+    MessageRecipient:
+      type: object
+      required: [personId, name, as, joined]
+      properties:
+        personId: { type: string, format: uuid }
+        name: { type: string }
+        as: { type: string, enum: [staff, guardian] }
+        role: { type: string, nullable: true }
+        joined: { type: boolean }
+        phone: { type: string, nullable: true }
+        requestedId: { type: string, format: uuid, nullable: true }
+
+    MessageItem:
+      type: object
+      required: [type, updatedAt]
+      properties:
+        type: { type: string, enum: [conversation, thread] }
+        updatedAt: { type: string, format: date-time }
+        conversation: { $ref: "#/components/schemas/ConversationSummary" }
+        thread:
+          type: object
+          description: "The thread row of 005's listInboxThreads."
+          required: [id, label, updatedAt, canReply, canAssign, canResolve]
+          properties:
+            id: { type: string, format: uuid }
+            title: { type: string, nullable: true }
+            label: { type: string }
+            state: { type: string, enum: [open, resolved, unassigned] }
+            updatedAt: { type: string, format: date-time }
+            canReply: { type: boolean }
+            canAssign: { type: boolean }
+            canResolve: { type: boolean }
+
     SearchHit:
       type: object
       required: [conversationId, conversationName, conversationKind, postId, postPos, authorLabel, excerpt, createdAt]
       properties:
         conversationId: { type: string, format: uuid }
         conversationName: { type: string }
-        conversationKind: { type: string, enum: [notice_discussion, group_room] }
+        conversationKind: { type: string, enum: [notice_discussion, group_room, direct] }
         postId: { type: string, format: uuid }
         postPos: { type: integer, format: int64 }
         authorLabel: { type: string }

@@ -205,7 +205,9 @@ internal class SchoolNavigation private constructor(
     }
 
     companion object {
-        fun restore(scope: String, saved: List<String>): SchoolNavigation {
+        /** [live] wins while it still matches [saved]: it alone holds the prefills (044). */
+        fun restore(scope: String, saved: List<String>, live: SchoolNavigation? = null): SchoolNavigation {
+            if (live != null && live.scope == scope && live.save() == saved) return live
             val args = saved.drop(2)
             if (saved.firstOrNull() != scope || args.isEmpty() || args.size % 6 != 0) return SchoolNavigation(scope)
             val nextKey = saved[1].toIntOrNull() ?: return SchoolNavigation(scope)

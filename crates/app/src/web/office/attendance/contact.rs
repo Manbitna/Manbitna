@@ -67,6 +67,7 @@ struct CallGuardianRow {
     client_id: String,
     /// "Called at 10:12 · outcome not recorded yet" while the caller's attempt is open.
     pending: String,
+    write: Option<(String, String)>,
 }
 
 struct CallAttemptRow {
@@ -241,6 +242,7 @@ async fn call_sheet(
     let region = req.actor.school.phone_region.clone();
     let gender = if sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
 
+    let writer = crate::web::conversations::Writer::load(&req).await.map_err(|e| auth.internal(e))?;
     let guardians = linked
         .iter()
         .map(|g| {
@@ -253,6 +255,7 @@ async fn call_sheet(
                     && fmt.local_date(a.started_at) == today
             });
             CallGuardianRow {
+                write: writer.link(g.person_id, db::conversations::direct::Audience::Guardian),
                 guardian_id: g.guardian_id.to_string(),
                 name: display_name(g.name_ar.as_deref(), g.name_latin.as_deref()),
                 relationship: tr.t_args(

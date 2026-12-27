@@ -165,6 +165,11 @@ pub async fn perform_action(
         return Err(Refusal::Invalid);
     }
 
+    // A direct conversation has no moderator and no moderation actions (054).
+    if access.kind == domain::conversations::ConversationKind::Direct {
+        return Err(Refusal::Forbidden);
+    }
+
     let is_correction = input.action == ModerationAction::Correction;
     if !is_correction && !access.can_moderate {
         // Notice publisher may also close/reopen their own notice discussion.

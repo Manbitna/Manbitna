@@ -14,7 +14,7 @@
 //! enhance with `static/js/conversations.js` (isolated in-memory drafts, optimistic pending/retry,
 //! live reach preview, and `manbitna.live.v1` WebSocket refresh).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use askama::Template;
 use axum::body::Bytes;
@@ -26,6 +26,8 @@ use axum::{Extension, Router};
 use db::context::Request;
 use db::conversations::{
     self, Refusal,
+    direct::{self, Audience, Opened},
+    messages,
     moderation::{ActionInput, CreateReportInput, Report},
     posts::{CreatePostInput, Post, VoteInput},
     rooms::{ConversationSummary, CreateRoomInput, OrganiserOptions},
@@ -58,7 +60,11 @@ pub fn routes() -> Router<Config> {
         .route(BASE, get(list).post(create_room))
         .route(&format!("{BASE}/preview"), post(preview_room_web))
         .route(&format!("{BASE}/settings"), post(update_settings))
+        .route(&format!("{BASE}/direct"), post(open_direct))
+        .route(&format!("{BASE}/write"), get(write))
+        .route(&format!("{BASE}/reports/{{report_id}}"), post(close_direct_report))
         .route(&format!("{BASE}/{{id}}"), get(detail))
+        .route(&format!("{BASE}/{{id}}/review"), post(review_direct))
         .route(&format!("{BASE}/{{id}}/posts"), post(create_post))
         .route(&format!("{BASE}/{{id}}/me"), post(update_me))
         .route(&format!("{BASE}/{{id}}/vote"), post(vote_post))
@@ -108,10 +114,18 @@ struct SummaryRow {
     tile_class: &'static str,
     selected: bool,
     name: String,
+    kind_label: String,
     excerpt: String,
     updated: String,
     updated_full: String,
     unread_count: i64,
+}
+
+struct FilterRow {
+    href: String,
+    label: String,
+    icon: &'static str,
+    selected: bool,
 }
 
 struct SearchRow {
@@ -160,8 +174,56 @@ struct ReportRow {
     when: String,
 }
 
+struct ReviewNotice {
+    text: String,
+}
+
+/// 054: a person in the new-message picker.
+struct PersonRow {
+    person_id: Uuid,
+    name: String,
+    audience: &'static str,
+    detail: String,
+    joined: bool,
+    phone: Option<String>,
+}
+
+struct Picker {
+    query: String,
+    sections: Vec<(String, Vec<PersonRow>)>,
+    more: bool,
+    /// 054 FR-022: the announcement composer, for the roles that write one.
+    notice_href: Option<String>,
+}
+
+/// 054: an open report on a private conversation, for the director and administrators.
+struct DirectReportRow {
+    id: Uuid,
+    conversation_id: Uuid,
+    participants: String,
+    reason: String,
+    when: String,
+    key: Uuid,
+}
+
+/// 054 FR-008: one reading of a reported conversation. Nothing links back to it.
+struct ReviewView {
+    participants: String,
+    posts: Vec<PostRow>,
+}
+
+/// The side panels 054 adds to the workspace.
+#[derive(Default)]
+struct Extra {
+    review: Option<(Uuid, String, Uuid)>,
+}
+
 struct ActiveConversation {
     summary: ConversationSummary,
+    is_direct: bool,
+    peer_role: String,
+    profile_href: Option<String>,
+    reviews: Vec<ReviewNotice>,
     icon: &'static str,
     tile_class: &'static str,
     detail_base: String,
@@ -195,12 +257,23 @@ struct WorkspacePage {
     query: String,
     items: Vec<SummaryRow>,
     search_hits: Vec<SearchRow>,
+    search_rows: Vec<SummaryRow>,
+    search_people: Vec<PersonRow>,
+    filters: Vec<FilterRow>,
+    only: String,
+    next_href: Option<String>,
     active: Option<ActiveConversation>,
     options: OrganiserOptions,
     settings: Settings,
     can_manage_settings: bool,
     live_enabled: bool,
     client_id: Uuid,
+    can_write: bool,
+    picker: Option<Picker>,
+    can_review: bool,
+    open_reports: usize,
+    reports: Option<Vec<DirectReportRow>>,
+    review: Option<ReviewView>,
 }
 
 fn state_label(tr: Translator, state: ConversationState) -> String {
@@ -232,7 +305,9 @@ fn avatar_class(name: &str) -> &'static str {
 }
 
 fn conversation_visual(s: &ConversationSummary) -> (&'static str, &'static str) {
-    if s.kind == ConversationKind::NoticeDiscussion {
+    if s.kind == ConversationKind::Direct {
+        ("message-circle", "conv-c1")
+    } else if s.kind == ConversationKind::NoticeDiscussion {
         ("bell", "conv-c5")
     } else if s.includes_guardians {
         ("school", "conv-c3")
@@ -311,6 +386,7 @@ async fn render_workspace(
     headers: HeaderMap,
     q: HashMap<String, String>,
     requested_id: Option<Uuid>,
+    extra: Extra,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -318,12 +394,11 @@ async fn render_workspace(
         return Err(auth.problem(ProblemCode::NotFound));
     }
 
-    let filter = q.get("kind").map(String::as_str).unwrap_or("all");
-    let kind = match filter {
-        "notice_discussion" => Some(ConversationKind::NoticeDiscussion),
-        "group_room" => Some(ConversationKind::GroupRoom),
-        _ => None,
-    };
+    let filter = q.get("kind").and_then(|v| messages::Kind::parse(v).map(|k| (v.as_str(), k)));
+    let (filter, kind) = filter.unwrap_or(("all", messages::Kind::All));
+    let only = q.get("only").and_then(|v| messages::Only::parse(v));
+    let only_value = only.and(q.get("only")).cloned().unwrap_or_default();
+    let before = q.get("before").and_then(|v| chrono::DateTime::parse_from_rfc3339(v).ok()).map(|at| at.to_utc());
     let search_q = q.get("q").cloned().unwrap_or_default();
 
     let conv_base = base(&req);
@@ -333,7 +408,10 @@ async fn render_workspace(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let guardian_label = tr.t("conversations-guardian-label");
 
-    let summaries = conversations::rooms::list(&req, kind, false)
+    let listing = messages::list(&req, kind, only, before)
+        .await
+        .map_err(|e| auth.internal(format!("{e:?}")))?;
+    let unread_total = conversations::rooms::unread_total(&req)
         .await
         .map_err(|e| auth.internal(format!("{e:?}")))?;
     let opts = conversations::rooms::get_options(&req)
@@ -344,26 +422,68 @@ async fn render_workspace(
         .map_err(|e| auth.internal(format!("{e:?}")))?;
     let can_manage = settings::can_manage(&req);
 
-    let search_hits = if !search_q.trim().is_empty() {
-        conversations::search::search(&req, &search_q, 25, &guardian_label)
-            .await
-            .map_err(|e| auth.internal(format!("{e:?}")))?
-            .into_iter()
-            .map(|h| SearchRow {
-                href: format!("{conv_base}/{}", h.conversation_id),
-                conversation_name: h.conversation_name,
-                author_label: h.author_label,
-                excerpt: h.excerpt,
-                when: relative_time(tr, now_ms, h.created_at),
-            })
-            .collect()
+    let found = if search_q.trim().is_empty() {
+        None
     } else {
-        vec![]
+        Some(messages::search(&req, &search_q, &guardian_label).await.map_err(|e| auth.internal(format!("{e:?}")))?)
     };
 
     // On desktop /conversations (no explicit id), pre-load the first eligible conversation so the
     // split-pane opens immediately to live content just like the prototype.
-    let active_id = requested_id.or_else(|| summaries.first().map(|s| s.id));
+    let picking = q.contains_key("new");
+    let can_write = !matches!(req.actor.role, domain::Role::Guardian | domain::Role::Student);
+    let can_review = req.actor.role.is_office();
+    let direct_reports = if can_review {
+        direct::reports(&req).await.map_err(|e| auth.internal(format!("{e:?}")))?
+    } else {
+        Vec::new()
+    };
+    let showing_reports = can_review && q.contains_key("reports");
+    let review = match extra.review {
+        Some((id, reason, key)) => {
+            let page = direct::review(&req, id, &reason, key, &guardian_label).await.map_err(|e| match e {
+                Refusal::Missing | Refusal::Forbidden => auth.problem(ProblemCode::NotFound),
+                Refusal::Invalid => auth.problem(ProblemCode::ValidationFailed),
+                e => auth.internal(format!("{e:?}")),
+            })?;
+            Some(ReviewView {
+                participants: page.participants,
+                posts: page.posts.iter().map(|p| shape_post(p, &fmt, tr, now_ms)).collect(),
+            })
+        }
+        None => None,
+    };
+    let picker = if picking && can_write {
+        const LIMIT: usize = 50;
+        let query = q.get("rq").cloned().unwrap_or_default();
+        let mut found = direct::recipients(&req, &query, LIMIT + 1)
+            .await
+            .map_err(|e| auth.internal(format!("{e:?}")))?;
+        let more = found.len() > LIMIT;
+        found.truncate(LIMIT);
+        let (guardians, staff): (Vec<_>, Vec<_>) = found.into_iter().partition(|r| r.audience == Audience::Guardian);
+        let sections = [("conversations-direct-staff", staff), ("conversations-direct-guardians", guardians)]
+            .into_iter()
+            .filter(|(_, rows)| !rows.is_empty())
+            .map(|(key, rows)| (tr.t(key), rows.into_iter().map(|r| person_row(tr, r)).collect()))
+            .collect();
+        let notice_href = crate::web::inbox::composer(&req.actor).then(|| format!("{}/compose", crate::web::inbox::base(&req.actor)));
+        Some(Picker { query, sections, more, notice_href })
+    } else {
+        None
+    };
+
+    // Reading a report is its own pane: it must not also open a conversation of the reviewer's.
+    let active_id = if showing_reports || review.is_some() {
+        None
+    } else {
+        requested_id.or_else(|| {
+            listing.items.iter().find_map(|item| match item {
+                messages::Item::Conversation(c) => Some(c.id),
+                messages::Item::Thread(_) => None,
+            })
+        })
+    };
     let membership_id = req.actor.membership_id;
 
     let active = match active_id {
@@ -411,6 +531,19 @@ async fn render_workspace(
             };
             let is_discussion = page_data.conversation.kind == ConversationKind::NoticeDiscussion;
             let is_room = !is_discussion;
+            let is_direct = page_data.conversation.kind == ConversationKind::Direct;
+            let peer_role = page_data.conversation.peer.as_ref().map(|p| role_label(tr, p.role)).unwrap_or_default();
+            let reviews = page_data
+                .conversation
+                .reviews
+                .iter()
+                .map(|r| ReviewNotice {
+                    text: tr.t_args(
+                        "conversations-review-notice",
+                        &Args::new().str("actor", r.actor.clone()).str("when", fmt.datetime(r.at)).str("reason", r.reason.clone()),
+                    ),
+                })
+                .collect();
             let total_posts = page_data.posts.len();
             let mut posts: Vec<PostRow> = Vec::new();
             if is_discussion {
@@ -433,6 +566,9 @@ async fn render_workspace(
                 posts = page_data.posts.iter().map(|p| shape_post(p, &fmt, tr, now_ms)).collect();
             }
             let state_banner = match page_data.conversation.state {
+                ConversationState::Active if !page_data.conversation.can_post && is_direct => {
+                    Some(tr.t("conversations-direct-readonly"))
+                }
                 ConversationState::Active if !page_data.conversation.can_post => {
                     Some(tr.t("conversations-disabled-banner"))
                 }
@@ -449,8 +585,16 @@ async fn render_workspace(
             } else {
                 vec![]
             };
+            let profile_href = page_data.conversation.peer.as_ref().and_then(|p| profile(&req.actor, p)).map(|(kind, id)| {
+                let school = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+                if kind == "guardian" { format!("{school}/guardians/{id}") } else { format!("{school}/office/staff/{id}") }
+            });
             Some(ActiveConversation {
+                profile_href,
                 summary: page_data.conversation,
+                is_direct,
+                peer_role,
+                reviews,
                 icon,
                 tile_class,
                 detail_base: format!("{conv_base}/{cid}"),
@@ -475,12 +619,17 @@ async fn render_workspace(
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let selected_id = active.as_ref().map(|a| a.summary.id);
-    let items: Vec<SummaryRow> = summaries
-        .into_iter()
-        .map(|s| {
+    let req_role = role_str.clone();
+    let row = |item: messages::Item| match item {
+        messages::Item::Conversation(c) => {
+            let s = *c;
             let (icon, tile_class) = conversation_visual(&s);
             let is_sel = selected_id == Some(s.id);
-            let unread = if is_sel && requested_id.is_some() { 0 } else { s.unread_count };
+            let kind_label = match (&s.peer, s.kind) {
+                (Some(p), _) => role_label(tr, p.role),
+                (None, ConversationKind::NoticeDiscussion) => tr.t("conversations-kind-discussion"),
+                (None, _) => tr.t("conversations-kind-room"),
+            };
             SummaryRow {
                 id: s.id,
                 href: format!("{conv_base}/{}", s.id),
@@ -488,47 +637,120 @@ async fn render_workspace(
                 tile_class,
                 selected: is_sel,
                 name: s.name,
+                kind_label,
                 excerpt: s.latest_excerpt.unwrap_or(s.purpose),
                 updated: relative_time(tr, now_ms, s.updated_at),
                 updated_full: fmt.datetime(s.updated_at),
-                unread_count: unread,
+                unread_count: if is_sel && requested_id.is_some() { 0 } else { s.unread_count },
             }
-        })
-        .collect();
+        }
+        // An older private thread: it records no reading, so it never carries a count.
+        messages::Item::Thread(t) => {
+            // A guardian's own name says nothing about who the thread is with: show its subject.
+            let family = req_role == "guardian";
+            let title = t.title.unwrap_or_default();
+            SummaryRow {
+                id: t.id,
+                href: format!("{inb_base}/threads/{}", t.id),
+                icon: "mail",
+                tile_class: "conv-c1",
+                selected: false,
+                name: if only == Some(messages::Only::Handover) {
+                    tr.t("inbox-office-enquiry")
+                } else if !family {
+                    t.label
+                } else if title.is_empty() {
+                    tr.t("conversations-kind-thread")
+                } else {
+                    title.clone()
+                },
+                kind_label: tr.t("conversations-kind-thread"),
+                excerpt: if family { String::new() } else { title },
+                updated: relative_time(tr, now_ms, t.updated_at),
+                updated_full: fmt.datetime(t.updated_at),
+                unread_count: 0,
+            }
+        }
+    };
+    let next_href = listing.next_before.map(|at| {
+        format!("{conv_base}?kind={filter}&only={only_value}&before={}", enc(&at.to_rfc3339()))
+    });
+    let filters = [
+        ("unread", "conversations-filter-unread-only", "bell", unread_total > 0),
+        ("enquiries", "conversations-filter-enquiries", "mail", listing.enquiries),
+        ("handover", "conversations-filter-handover", "users", listing.handover),
+    ]
+    .into_iter()
+    .filter(|(value, _, _, has)| *has || *value == only_value)
+    .map(|(value, key, icon, _)| FilterRow {
+        href: format!("{conv_base}?kind={filter}&only={value}"),
+        label: tr.t(key),
+        icon,
+        selected: value == only_value,
+    })
+    .collect();
+    let items: Vec<SummaryRow> = listing.items.into_iter().map(&row).collect();
+    let (search_rows, search_people, search_hits) = match found {
+        None => (Vec::new(), Vec::new(), Vec::new()),
+        Some(found) => (
+            found.conversations.into_iter().map(&row).collect(),
+            found.people.into_iter().map(|r| person_row(tr, r)).collect(),
+            found
+                .posts
+                .into_iter()
+                .map(|h| SearchRow {
+                    href: format!("{conv_base}/{}", h.conversation_id),
+                    conversation_name: h.conversation_name,
+                    author_label: h.author_label,
+                    excerpt: h.excerpt,
+                    when: relative_time(tr, now_ms, h.created_at),
+                })
+                .collect(),
+        ),
+    };
 
-    let tabs = vec![
-        Tab {
-            label: tr.t("conversations-filter-all"),
-            href: conv_base.clone(),
-            selected: filter == "all",
-            badge: String::new(),
-        },
-        Tab {
-            label: tr.t("conversations-filter-notices"),
-            href: format!("{conv_base}?kind=notice_discussion"),
-            selected: filter == "notice_discussion",
-            badge: String::new(),
-        },
-        Tab {
-            label: tr.t("conversations-filter-groups"),
-            href: format!("{conv_base}?kind=group_room"),
-            selected: filter == "group_room",
-            badge: String::new(),
-        },
-    ];
+    let tabs = [
+        ("all", "conversations-filter-all"),
+        ("private", "conversations-filter-private"),
+        ("groups", "conversations-filter-groups"),
+        ("discussions", "conversations-filter-notices"),
+    ]
+    .into_iter()
+    .map(|(value, key)| Tab {
+        label: tr.t(key),
+        href: format!("{conv_base}?kind={value}&only={only_value}"),
+        selected: filter == value,
+        badge: String::new(),
+    })
+    .collect();
 
     let notice = q.get("saved").map(|code| match code.as_str() {
         "settings" => tr.t("conversations-settings-saved"),
         "reported" => tr.t("conversations-report-sent"),
+        "closed" => tr.t("conversations-direct-report-closed"),
         _ => tr.t("conversations-create-btn"),
     });
     let problem = q.get("err").cloned();
+    let open_reports = direct_reports.len();
+    let reports = showing_reports.then(|| {
+        direct_reports
+            .into_iter()
+            .map(|r| DirectReportRow {
+                id: r.id,
+                conversation_id: r.conversation_id,
+                participants: r.participants,
+                reason: r.reason,
+                when: fmt.datetime(r.created_at),
+                key: uuid_v7((cfg.now_ms)()),
+            })
+            .collect()
+    });
 
     let page = WorkspacePage {
         layout,
         tr,
         shell,
-        detail_mode: requested_id.is_some(),
+        detail_mode: requested_id.is_some() || showing_reports || review.is_some() || picking,
         base: conv_base,
         membership_id,
         school_slug,
@@ -539,12 +761,23 @@ async fn render_workspace(
         query: search_q,
         items,
         search_hits,
+        search_rows,
+        search_people,
+        filters,
+        only: only_value.clone(),
+        next_href,
         active,
         options: opts,
         settings: conv_settings,
         can_manage_settings: can_manage,
         live_enabled: live.as_ref().is_some_and(|l| l.0.is_enabled()),
         client_id: uuid_v7((cfg.now_ms)()),
+        can_write,
+        picker,
+        can_review,
+        open_reports,
+        reports,
+        review,
     };
     render(StatusCode::OK, &page, &headers).map(no_store)
 }
@@ -557,7 +790,175 @@ async fn list(
     headers: HeaderMap,
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    render_workspace(auth, db, live, cfg, headers, q, None).await
+    render_workspace(auth, db, live, cfg, headers, q, None, Extra::default()).await
+}
+
+fn person_row(tr: Translator, r: direct::Recipient) -> PersonRow {
+    PersonRow {
+        person_id: r.person_id,
+        name: r.name,
+        audience: r.audience.as_str(),
+        detail: r.role.map(|role| role_label(tr, role)).unwrap_or_default(),
+        joined: r.joined,
+        phone: r.phone,
+    }
+}
+
+fn role_label(tr: Translator, role: domain::Role) -> String {
+    tr.t(&format!("role-{}", role.as_str().replace('_', "-")))
+}
+
+/// FR-015: the record of the other person, when the viewer may open it.
+pub(crate) fn profile(actor: &db::context::Actor, p: &direct::Peer) -> Option<(&'static str, Uuid)> {
+    match (p.role, p.guardian_id, p.staff_id) {
+        (domain::Role::Guardian, Some(id), _) if may(actor, Action::SearchGuardians) => Some(("guardian", id)),
+        (role, _, Some(id)) if role != domain::Role::Guardian && actor.role.is_office() => Some(("staff", id)),
+        _ => None,
+    }
+}
+
+/// 054 FR-014: the «مراسلة» links of a page, one per person the viewer may write to and who has
+/// joined. A person who has not joined keeps the page's own call action (FR-011).
+pub(crate) struct Writer {
+    base: String,
+    label: String,
+    allowed: HashSet<(Uuid, Audience)>,
+    records: HashMap<Uuid, Uuid>,
+}
+
+impl Writer {
+    pub(crate) async fn load(req: &Request<'_>) -> db::Result<Self> {
+        let allowed = if may(&req.actor, Action::ViewConversations) {
+            let found = match direct::recipients(req, "", usize::MAX).await {
+                Ok(found) => found,
+                Err(Refusal::Db(e)) => return Err(e),
+                Err(_) => Vec::new(),
+            };
+            found.into_iter().filter(|r| r.joined).map(|r| (r.person_id, r.audience)).collect()
+        } else {
+            HashSet::new()
+        };
+        let tr = crate::page::translator_for_actor(&req.actor);
+        let records = if allowed.is_empty() {
+            HashMap::new()
+        } else {
+            match direct::record_persons(req).await {
+                Ok(found) => found.into_iter().collect(),
+                Err(Refusal::Db(e)) => return Err(e),
+                Err(_) => HashMap::new(),
+            }
+        };
+        Ok(Self { base: base(req), label: tr.t("conversations-write"), allowed, records })
+    }
+
+    /// `id` is a person, staff record or guardian record.
+    fn href(&self, id: Uuid, audience: Audience) -> Option<String> {
+        let person = self.records.get(&id).copied().unwrap_or(id);
+        self.allowed.contains(&(person, audience)).then(|| format!("{}/write?person={person}&as={}", self.base, audience.as_str()))
+    }
+
+    pub(crate) fn allows(&self, id: Uuid, guardian: bool) -> bool {
+        self.href(id, if guardian { Audience::Guardian } else { Audience::Staff }).is_some()
+    }
+
+    pub(crate) fn row(&self, person: Uuid, audience: Audience) -> Option<crate::data_view::Action> {
+        self.href(person, audience).map(|href| crate::data_view::Action::link("message-circle", self.label.clone(), href))
+    }
+
+    pub(crate) fn header(&self, person: Uuid, audience: Audience) -> Option<crate::ui::HeaderAction> {
+        self.href(person, audience).map(|href| crate::ui::HeaderAction { icon: "message-circle".into(), label: self.label.clone(), href })
+    }
+
+    /// `(href, label)` for a page's own markup.
+    pub(crate) fn link(&self, person: Uuid, audience: Audience) -> Option<(String, String)> {
+        self.href(person, audience).map(|href| (href, self.label.clone()))
+    }
+}
+
+/// The link form of [`open_direct`]. A GET may do it: opening is idempotent and an empty conversation is
+/// seen by its opener alone (FR-007). Another site still cannot send a visitor here.
+async fn write(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    if headers.get("sec-fetch-site").is_some_and(|v| v == "cross-site") {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let person = q.get("person").and_then(|v| Uuid::parse_str(v).ok());
+    let audience = q.get("as").and_then(|v| Audience::parse(v));
+    open_and_go(auth, db, person, audience).await
+}
+
+async fn open_direct(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let form = Form::parse(&body);
+    let person = form.get("person_id").and_then(|v| Uuid::parse_str(v).ok());
+    let audience = form.get("as").and_then(Audience::parse);
+    open_and_go(auth, db, person, audience).await
+}
+
+async fn open_and_go(auth: Auth, db: Db, person: Option<Uuid>, audience: Option<Audience>) -> Result<Response, Problem> {
+    let (Some(person), Some(audience)) = (person, audience) else {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::ViewConversations) {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let conv_base = base(&req);
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let target = match direct::open(&req, person, audience).await {
+        Ok(Opened::Conversation(id)) => format!("{conv_base}/{id}"),
+        Ok(Opened::NotJoined) => format!("{conv_base}?new=1&err={}", enc(&tr.t("conversations-direct-not-joined-error"))),
+        Err(Refusal::Db(e)) => return Err(auth.internal(e)),
+        Err(_) => return Err(auth.problem(ProblemCode::NotFound)),
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(see_other(&target))
+}
+
+async fn close_direct_report(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path((_, _, report_id)): Path<(String, String, Uuid)>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let form = Form::parse(&body);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::ViewConversations) {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let conv_base = base(&req);
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let target = match direct::close_report(&req, report_id, form.get("status").unwrap_or_default(), None).await {
+        Ok(()) => format!("{conv_base}?reports=1&saved=closed"),
+        Err(Refusal::Db(e)) => return Err(auth.internal(e)),
+        Err(e) => format!("{conv_base}?reports=1&err={}", enc(&refusal_message(tr, &e))),
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(see_other(&target))
+}
+
+async fn review_direct(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    State(cfg): State<Config>,
+    headers: HeaderMap,
+    Path((_, _, id)): Path<(String, String, Uuid)>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let form = Form::parse(&body);
+    let reason = form.get("reason").unwrap_or_default().to_string();
+    let key = form.get("key").and_then(|v| Uuid::parse_str(v).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let extra = Extra { review: Some((id, reason, key)) };
+    render_workspace(auth, db, None, cfg, headers, HashMap::new(), None, extra).await
 }
 
 async fn preview_room_web(
@@ -759,7 +1160,7 @@ async fn detail(
     Path((_, _, conversation_id)): Path<(String, String, Uuid)>,
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
-    render_workspace(auth, db, live, cfg, headers, q, Some(conversation_id)).await
+    render_workspace(auth, db, live, cfg, headers, q, Some(conversation_id), Extra::default()).await
 }
 
 async fn create_post(

@@ -349,6 +349,7 @@ fun StaffDetailScreen(
     val title = detail?.name ?: stringResource(if (selfView) R.string.staff_me_title else R.string.staff_title)
     val weekLabel = stringResource(R.string.subject_timetable_action)
     val editLabel = stringResource(R.string.staff_change)
+    val write = com.manbitna.app.conversations.rememberWrite(listOfNotNull(detail?.id?.takeIf { !selfView }), "staff")
     MbRecordPage(
         title = title,
         onBack = onBack,
@@ -409,6 +410,7 @@ fun StaffDetailScreen(
                         StaffFact(datesLabel, it, Modifier.fillMaxWidth())
                     }
                 }
+                write[detail.id]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth()) }
                 detail.insured?.takeIf { !selfView }?.let { insured ->
                     com.manbitna.app.home.InsuranceRow(insured, { mark(com.manbitna.app.home.oneForInsurance(detail.id), it) })
                 }

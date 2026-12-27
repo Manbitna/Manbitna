@@ -83,6 +83,8 @@ import com.manbitna.app.ui.theme.LocalMbSpacing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import com.manbitna.app.conversations.openFor
 import kotlinx.coroutines.ensureActive
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -305,6 +307,9 @@ internal fun SearchScreen(
         if (resume != null && compose(resume, "")) onResumed()
     }
 
+    val writer = com.manbitna.app.conversations.LocalWriter.current
+    val writeScope = androidx.compose.runtime.rememberCoroutineScope()
+
     fun browse(row: SpotlightRow) {
         record = row.record
         choice = row.title
@@ -325,6 +330,11 @@ internal fun SearchScreen(
         if (spotlightStale(kept?.second?.validUntil)) {
             stale = true
             attempt++
+            return
+        }
+        val person = target.id
+        if (target.screen.startsWith("write_") && writer != null && person != null) {
+            writeScope.launch { runCatching { writer.openFor(person, target.screen.removePrefix("write_")) } }
             return
         }
         row.membershipId?.let { return onOpenAs(SpotlightHandoff(it, target)) }

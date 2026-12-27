@@ -52,6 +52,8 @@ fun GuardianListScreen(
     val verify = stringResource(R.string.guardians_action_verify)
     val unverifiedNumber = stringResource(R.string.guardians_view_unverified)
     val unverifiedIdentity = stringResource(R.string.guardians_identity_unverified)
+    val write = com.manbitna.app.conversations.rememberWrite(data.page.items.map { it.guardianId }, "guardian")
+    val writeLabel = stringResource(R.string.conversations_write)
     val rows = data.page.items.map { g ->
         val phone = g.phoneDisplay?.takeIf { hasContactVisibility && it.isNotEmpty() }
         val numberUnverified = phone != null && g.phoneVerified != true
@@ -69,6 +71,7 @@ fun GuardianListScreen(
                 else -> null
             },
             menu = listOfNotNull(
+                write[g.guardianId]?.let { MbDataAction(writeLabel, R.drawable.ic_message_circle, onClick = it) },
                 phone?.let { number ->
                     MbDataAction(call, R.drawable.ic_phone) {
                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
