@@ -279,6 +279,16 @@ data class PersonMembership(
     val grants: List<Grant> = emptyList(),
 )
 
+/** 055: whether someone can sign in; the server sends it only to those who may invite. */
+@Serializable
+data class InviteAccount(
+    /** `account`, `sent`, `no_email` or `none`. */
+    val state: String,
+    @SerialName("invitation_id") val invitationId: String? = null,
+    /** The person's one kind, when there is one. */
+    val role: String? = null,
+)
+
 @Serializable
 data class Person(
     @SerialName("person_id") val personId: String,
@@ -287,6 +297,7 @@ data class Person(
     val email: String? = null,
     val memberships: List<PersonMembership> = emptyList(),
     val insured: Boolean? = null,
+    val account: InviteAccount? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }

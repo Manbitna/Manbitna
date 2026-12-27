@@ -793,6 +793,8 @@ private fun SignedInSchool(
             )
         }
     }
+    val inviteScope = rememberCoroutineScope()
+    val inviter = remember(api, membership) { com.manbitna.app.ui.Inviter(api, membership, inviteScope) }
     // Side by side, the list keeps its state while rows open: its key is the list page, not the route (022 FR-014).
     val screen: @Composable () -> Unit = { key(if (masterDetail) masterOf(route.page) else current.key, if (masterDetail) null else route) {
         provideState(if (masterDetail) -1 - masterOf(route.page)!!.ordinal else current.key) {
@@ -802,6 +804,7 @@ private fun SignedInSchool(
                 LocalMbShell provides shell,
                 LocalMenuCounts provides counts,
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
+                com.manbitna.app.ui.LocalInviter provides inviter,
                 com.manbitna.app.conversations.LocalWriter provides com.manbitna.app.conversations.Writer(clients.conversations) {
                     open(SchoolRoute(SchoolPage.ConversationDetail, id = it))
                 },
@@ -1160,6 +1163,7 @@ private fun SignedInSchool(
             ) { ShellPull(kept, pullable(route)) { screen() } }
         }
     }
+    Box(Modifier.fillMaxSize()) {
     if (twoPane) {
         val entries = remember(access) { sheetEntries(access) }
         Row(Modifier.fillMaxSize()) {
@@ -1197,6 +1201,9 @@ private fun SignedInSchool(
         }
     } else {
         adaptive()
+    }
+    // 055: one toast and one invite form, over whatever page is open.
+    inviter.Host(context.settings.monthNames, context.settings.weekendDays)
     }
 }
 

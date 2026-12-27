@@ -1,5 +1,6 @@
 package com.manbitna.app.staff
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -40,7 +41,11 @@ internal fun StaffDirectoryList(
     val ended = stringResource(R.string.staff_ended_chip)
     val write = com.manbitna.app.conversations.rememberWrite(data.page.items.map { it.id }, "staff")
     val writeLabel = stringResource(R.string.conversations_write)
+    val inviter = com.manbitna.app.ui.LocalInviter.current
+    LaunchedEffect(inviter?.revision) { if ((inviter?.revision ?: 0) > 0) data.load() }
+    val invites = com.manbitna.app.ui.rememberInviteParts()
     val rows = data.page.items.map { member: StaffSummary ->
+        val parts = invites(member.personId, member.name, member.invite, if (teachers) "teacher" else null, null)
         val detail = if (teachers) member.currentGroups.joinToString("، ") { it.label } else member.title.orEmpty()
         MbDataRow(
             id = member.id,
@@ -49,9 +54,10 @@ internal fun StaffDirectoryList(
             chip = when (view) {
                 "ending" -> MbDataChip(MbStatusKind.Late, leaving)
                 "ended" -> MbDataChip(MbStatusKind.Neutral, ended)
-                else -> null
+                else -> parts.chip
             },
-            menu = listOfNotNull(
+            button = parts.button.takeIf { view != "ended" },
+            menu = (if (view == "ended") emptyList() else parts.menu) + listOfNotNull(
                 write[member.id]?.let { MbDataAction(writeLabel, R.drawable.ic_message_circle, onClick = it) },
                 if (teachers && onOpenWeek != null) MbDataAction(timetable, R.drawable.ic_calendar) { onOpenWeek(member.id) } else null,
                 if (vm.canCreate && view != "ended") MbDataAction(end, R.drawable.ic_log_out, danger = true) { onOpenStaff(member.id) } else null,

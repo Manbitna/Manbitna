@@ -71,6 +71,10 @@ interface ManbitnaApi {
     suspend fun createPerson(membershipId: String, body: PersonCreate): Person
     suspend fun updatePersonEmail(membershipId: String, personId: String, email: String?): Person
     suspend fun createInvitation(membershipId: String, body: InvitationCreate): Invitation
+
+    /** As [createInvitation], also saying whether this call made it: an earlier one is returned untouched (055). */
+    suspend fun inviteOnce(membershipId: String, body: InvitationCreate): Pair<Invitation, Boolean> =
+        createInvitation(membershipId, body) to true
     suspend fun revokeInvitation(membershipId: String, invitationId: String, reason: String): Invitation
     suspend fun resendInvitation(membershipId: String, invitationId: String): Invitation
 
@@ -326,6 +330,15 @@ class KtorManbitnaApi(
             contentType(ContentType.Application.Json)
             setBody(body)
         })
+
+    override suspend fun inviteOnce(membershipId: String, body: InvitationCreate): Pair<Invitation, Boolean> {
+        val response = client.post("$base/m/$membershipId/admin/invitations") {
+            applyHeaders(authenticated = true)
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        return decode<Invitation>(response) to (response.status.value == 201)
+    }
 
     override suspend fun revokeInvitation(membershipId: String, invitationId: String, reason: String): Invitation =
         decode(client.post("$base/m/$membershipId/admin/invitations/$invitationId/revoke") {

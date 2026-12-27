@@ -121,6 +121,11 @@ fun StudentRecordScreen(
         }
     }
 
+    val inviter = com.manbitna.app.ui.LocalInviter.current
+    androidx.compose.runtime.LaunchedEffect(inviter?.revision) {
+        if ((inviter?.revision ?: 0) > 0) (studentRequest { api.getStudent(membershipId, studentId) } as? ApiResult.Ok)?.let { detail = it.value }
+    }
+
     LoadEffect("student", studentId, failed = { error != null }) {
         when (val r = studentRequest { api.getStudent(membershipId, studentId) }) {
             is ApiResult.Ok -> { detail = r.value; error = null }
@@ -132,11 +137,15 @@ fun StudentRecordScreen(
     val targets = if (current?.permissions?.canEdit == true) statusVm.allowedTargets(current.status) else emptyList()
     val editLabel = stringResource(R.string.students_edit_action)
     val moreLabel = stringResource(R.string.nav_more)
+    // 055: the pupil's own account is a header action, never a bar over the record.
+    val pupilInvite = current?.let { com.manbitna.app.ui.rememberInviteParts()(it.personId, it.displayName, it.invite, "student", null).button }
+    val pupilInviteLabel = stringResource(R.string.invite_record_action)
     MbRecordPage(
         title = current?.displayName ?: stringResource(R.string.students_directory_title),
         onBack = onBack,
         modifier = modifier,
         actions = {
+            pupilInvite?.let { MbBandButton(it.icon, pupilInviteLabel, it.onClick) }
             if (current?.permissions?.canEdit == true) {
                 MbBandButton(R.drawable.ic_pencil, editLabel, { onEditStudent(current) })
             }
@@ -461,6 +470,7 @@ private fun GuardiansTab(
                 write[g.guardianId]?.let {
                     com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s3))
                 }
+                com.manbitna.app.ui.InviteRecordAction(g.personId, g.displayName, g.invite, "guardian", Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s3))
                 if (canDial || onRequestPresence != null) {
                     Row(
                         Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s3),

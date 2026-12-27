@@ -988,6 +988,9 @@ private fun parseStaffSummary(o: JSONObject) = StaffSummary(
     roles = o.optJSONArray("roles")?.toStringList().orEmpty(),
     currentGroups = o.optJSONArray("current_groups")?.mapObjects(::parseGroupRef).orEmpty(),
     insured = if (o.has("insured")) o.optBoolean("insured") else null,
+    invite = o.optJSONObject("account")?.takeIf { it.has("state") }?.let {
+        com.manbitna.api.InviteAccount(it.getString("state"), it.optString("invitation_id").ifEmpty { null }, it.optString("role").ifEmpty { null })
+    },
 )
 
 private fun parseAssignment(o: JSONObject) = TeachingAssignment(
@@ -1018,6 +1021,9 @@ private fun parseStaffDetail(o: JSONObject) = StaffDetail(
     invitationStatus = o.optNullableString("invitation_status"),
     photo = o.optNullableString("photo"),
     insured = if (o.has("insured")) o.optBoolean("insured") else null,
+    invite = o.optJSONObject("account")?.takeIf { it.has("state") }?.let {
+        com.manbitna.api.InviteAccount(it.getString("state"), it.optString("invitation_id").ifEmpty { null }, it.optString("role").ifEmpty { null })
+    },
 )
 
 private fun parseGroupSummary(o: JSONObject) = GroupSummary(
