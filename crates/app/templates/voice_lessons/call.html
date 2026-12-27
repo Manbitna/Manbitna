@@ -25,8 +25,6 @@
       {% else %}
       {% if mode == "realtimekit" && preparing %}
       <span class="chip">{{ tr.t("voice-preparing") }}</span>
-      {% else if state == "suspended" %}
-      <span class="chip">{{ tr.t("voice-host-away") }}</span>
       {% else %}
       <span class="chip" data-kind="present">{{ tr.t("voice-open") }}</span>
       {% endif %}
@@ -68,6 +66,13 @@
         data-takeover="{{ tr.t("voice-takeover-hint") }}"></template>
     </div>
     {% endif %}
+    {% if !host && joined %}
+    <ul class="voice-grid">
+      <li class="voice-tile"><span class="voice-avatar" aria-hidden="true">{{ teacher_initial }}</span><b><bdi>{{ teacher }}</bdi></b><small>{{ tr.t("voice-teacher") }}{% if host_muted %} · {{ tr.t("voice-muted") }}{% endif %}</small></li>
+      <li class="voice-tile"{% if speaking %} data-speaking="true"{% endif %}><span class="voice-avatar" aria-hidden="true">{{ child_initial }}</span><b><bdi>{{ child_name }}</bdi> {{ tr.t("voice-you") }}</b><small>{% if speaking %}{{ tr.t("voice-speaking") }}{% else if granted %}{{ tr.t("voice-waiting-mic") }}{% else if hand %}{{ tr.t("voice-hand-pending") }}{% else %}{{ tr.t("voice-muted") }}{% endif %}</small></li>
+      {% if other_speaking %}<li class="voice-tile" data-speaking="true"><span class="voice-avatar" aria-hidden="true">…</span><b>{{ tr.t("voice-other-pupil") }}</b><small>{{ tr.t("voice-speaking") }}</small></li>{% endif %}
+    </ul>
+    {% endif %}
     {% if (mode == "demo" && (!host || !joined)) || (mode == "realtimekit" && !host && joined) %}
     {% if speaking || granted || hand || joined %}<p data-testid="voice-seat-status" data-seat-speaking="{{ speaking }}">{% if speaking %}{{ tr.t("voice-speaking") }}{% else if granted %}{{ tr.t("voice-granted") }}{% else if hand %}{{ tr.t("voice-hand-pending") }}{% else if joined %}{{ tr.t("voice-muted") }}{% endif %}</p>{% endif %}
     <form method="post" action="{{ action }}" class="cluster"{% if mode == "realtimekit" %} data-live-controls hidden{% endif %}>
@@ -75,13 +80,14 @@
       {% if takeover %}
       <p>{{ tr.t("voice-takeover-hint") }}</p>
       <button class="btn" data-variant="primary" type="submit" name="command" value="takeover">{{ tr.t("voice-takeover") }}</button>
-      {% else if !joined && (host || state != "suspended") %}
+      {% else if !joined %}
       <button class="btn" data-variant="primary" type="submit" name="command" value="join">{{ tr.t("voice-join") }}</button>
       {% else if joined %}
       {% if speaking %}
       <button class="btn" data-variant="primary" type="submit" name="command" value="mute">{{ tr.t("voice-stop-speaking") }}</button>
       {% else if granted %}
       <button class="btn" data-variant="primary" type="submit" name="command" value="accept">{{ tr.t("voice-accept") }}</button>
+      <button class="btn" data-variant="secondary" type="submit" name="command" value="decline">{{ tr.t("voice-decline") }}</button>
       {% else if hand %}
       <button class="btn" data-variant="secondary" type="submit" name="command" value="lower">{{ tr.t("voice-lower") }}</button>
       {% else %}
@@ -96,27 +102,29 @@
 
   {% if host && joined && !ended %}
   <section class="card stack" aria-labelledby="voice-roster-heading"{% if mode == "realtimekit" %} data-live-controls hidden{% endif %}>
-    <h2 id="voice-roster-heading" class="t-heading">{{ tr.t("voice-pupils") }}</h2>
+    <h2 id="voice-roster-heading" class="t-heading">{{ participants }}</h2>
+    <p class="t-small">{{ requests }}</p>
     {% if roster.is_empty() %}<p class="t-small">{{ tr.t("voice-no-pupils") }}</p>{% endif %}
-    <ul class="voice-pupil-list">
+    <ul class="voice-grid">
+      <li class="voice-tile"><span class="voice-avatar" aria-hidden="true">{{ teacher_initial }}</span><b><bdi>{{ teacher }}</bdi></b><small>{% if host_muted %}{{ tr.t("voice-muted") }}{% else %}{{ tr.t("voice-mic-on") }}{% endif %}</small></li>
       {% for pupil in roster %}
-      <li class="voice-pupil-row">
-        <bdi>{{ pupil.name }}</bdi>
-        {% if pupil.speaking %}<span class="chip" data-kind="present">{{ tr.t("voice-speaking") }}</span>
-        {% else if pupil.offered %}<span class="chip">{{ tr.t("voice-granted") }}</span>
-        {% else if pupil.hand %}<span class="chip">{{ tr.t("voice-hand-pending") }}</span>{% endif %}
-        {% if pupil.speaking || pupil.offered || pupil.hand %}
+      <li class="voice-tile"{% if pupil.speaking %} data-speaking="true"{% endif %}>
+        <span class="voice-avatar" aria-hidden="true">{{ pupil.initial }}</span>
+        <b><bdi>{{ pupil.name }}</bdi></b>
+        <small>{% if !pupil.joined %}{{ tr.t("voice-absent") }}{% else if pupil.speaking %}{{ tr.t("voice-speaking") }}{% else if pupil.offered %}{{ tr.t("voice-waiting-mic") }}{% else if pupil.hand %}{{ pupil.hand_label }}{% else %}{{ tr.t("voice-muted") }}{% endif %}</small>
+        {% if pupil.joined %}
         <form method="post" action="{{ action }}">
           {{ voice::seat(child_id, generation) }}
           <input type="hidden" name="pupil" value="{{ pupil.id }}">
-          {% if pupil.speaking || pupil.offered %}
-          <button type="submit" class="btn" data-variant="secondary" name="command" value="end_turn">{{ tr.t("voice-end-turn") }}</button>
+          {% if pupil.speaking %}
+          <button type="submit" class="btn" data-variant="secondary" name="command" value="end_turn">{{ tr.t("voice-mute") }}</button>
+          {% else if pupil.offered %}
+          <button type="submit" class="btn" data-variant="secondary" name="command" value="end_turn">{{ tr.t("voice-cancel-offer") }}</button>
           {% else %}
-          <button type="submit" class="btn" data-variant="tinted" name="command" value="offer">{{ tr.t("voice-offer") }}</button>
+          <button type="submit" class="btn" data-variant="{% if pupil.hand %}tinted{% else %}secondary{% endif %}" name="command" value="offer">{{ tr.t("voice-offer") }}</button>
           {% endif %}
         </form>
         {% endif %}
-        {% if mode == "realtimekit" %}
         <details>
           <summary class="link">{{ tr.t("voice-pupil-actions") }}</summary>
           <form method="post" action="{{ action }}">
@@ -125,7 +133,6 @@
             <button type="submit" class="btn" data-variant="danger" name="command" value="remove">{{ tr.t("voice-remove-pupil") }}</button>
           </form>
         </details>
-        {% endif %}
       </li>
       {% endfor %}
     </ul>

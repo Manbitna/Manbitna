@@ -220,6 +220,8 @@ struct RegisterPage {
     digits: String,
     /// 039 T056: an extra session she added: type, note, reason, history and «تعديل».
     extra: Option<crate::web::teacher::extra_sessions::Block>,
+    /// 052 FR-002: the audio link and its label, while this teacher may use it.
+    voice: Option<(String, String)>,
     /// 038 FR-052: «إلغاء الحصة» until the session starts, and why not after.
     actions: crate::web::session_cancel::SessionActions,
 }
@@ -461,6 +463,7 @@ async fn render_register_page(
         let label = if n > 0 { tr.t_args("behaviour-note-button-count", &i18n::Args::new().num("count", n)) } else { tr.t("behaviour-note-button") };
         (crate::web::behaviour::compose_href(&req.actor, &[student], Some(sid), Some(view.session.group_id), &auth.path), label, n > 0)
     };
+    let voice = crate::web::voice_lessons::session_action(req, auth, tr, sid).await?;
     let roster: Vec<PupilRow> = view
         .roster
         .iter()
@@ -545,6 +548,7 @@ async fn render_register_page(
         scan_late: if view.can_scan_cards { crate::web::office::scan::late_note(&tr, &fmt, view.arrival_alert_until, view.server_time) } else { String::new() },
         digits: req.actor.school.digit_system.clone(),
         extra,
+        voice,
         actions,
     };
     let response = render(status, &page, headers)?;

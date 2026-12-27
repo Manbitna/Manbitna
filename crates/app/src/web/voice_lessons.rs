@@ -35,7 +35,7 @@ pub fn routes() -> Router<Config> {
             get(policy).post(save_policy),
         )
         .route(
-            "/s/{slug}/{role}/groups/{groupId}/voice-lesson",
+            "/s/{slug}/{role}/sessions/{sessionId}/voice-lesson",
             get(setup).post(start),
         )
         .route(
@@ -77,8 +77,8 @@ fn root(actor: &Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()))
 }
 
-pub fn setup_href(actor: &Actor, group: Uuid) -> String {
-    format!("{}/groups/{group}/voice-lesson", root(actor))
+pub fn setup_href(actor: &Actor, session: Uuid) -> String {
+    format!("{}/sessions/{session}/voice-lesson", root(actor))
 }
 
 pub fn policy_href(actor: &Actor) -> String {
@@ -215,8 +215,8 @@ async fn show_setup(
         shell,
         title: audience.group,
         subject: audience.subject,
-        back_href: format!("{}/groups/{}", root(&request.actor), audience.group_id),
-        action: setup_href(&request.actor, audience.group_id),
+        back_href: format!("{}/sessions/{}/register", root(&request.actor), audience.session_id),
+        action: setup_href(&request.actor, audience.session_id),
         revision: audience.revision,
         client_id: auth.request_id,
         pupils: audience.pupils,
@@ -246,10 +246,10 @@ async fn setup(
     Extension(db): Extension<Db>,
 ) -> Result<Response, Problem> {
     require_voice(&auth, &config)?;
-    let group = id(&auth, path.get("groupId").map(String::as_str))?;
+    let session = id(&auth, path.get("sessionId").map(String::as_str))?;
     let mut conn = db.lease().await.map_err(|error| auth.internal(error))?;
     let request = auth.begin(&mut conn).await?;
-    let audience = voice_lessons::audience(&request, group)
+    let audience = voice_lessons::audience(&request, session)
         .await
         .map_err(|error| problem(&auth, error))?;
     show_setup(request, &auth, audience, StatusCode::OK, "", None).await
@@ -263,7 +263,7 @@ async fn start(
     body: Bytes,
 ) -> Result<Response, Problem> {
     require_voice(&auth, &config)?;
-    let group = id(&auth, path.get("groupId").map(String::as_str))?;
+    let session = id(&auth, path.get("sessionId").map(String::as_str))?;
     let form = Form::parse(&body);
     let operation = id(&auth, form.get("client_id"))?;
     let selected = match form.get("audience") {
@@ -281,9 +281,9 @@ async fn start(
     let request = auth.begin(&mut conn).await?;
     let revision = form.text("revision");
     let started = if cfg!(feature = "demo") {
-        voice_lessons::start(&request, group, operation, &revision, selected.as_deref()).await
+        voice_lessons::start(&request, session, operation, &revision, selected.as_deref()).await
     } else {
-        voice_lessons::start_real(&request, group, operation, &revision, selected.as_deref()).await
+        voice_lessons::start_real(&request, session, operation, &revision, selected.as_deref()).await
     };
     let (status, message, retry_after) = match started {
         Ok(started) => {
@@ -316,7 +316,7 @@ async fn start(
         ),
         Err(error) => return Err(problem(&auth, error)),
     };
-    let audience = voice_lessons::audience(&request, group)
+    let audience = voice_lessons::audience(&request, session)
         .await
         .map_err(|error| problem(&auth, error))?;
     show_setup(request, &auth, audience, status, message, retry_after).await
@@ -325,7 +325,11 @@ async fn start(
 struct CallPupil {
     id: Uuid,
     name: String,
+    initial: String,
+    joined: bool,
     hand: bool,
+    /// "Hand raised · 2", empty without a raised hand.
+    hand_label: String,
     offered: bool,
     speaking: bool,
 }
@@ -360,6 +364,11 @@ struct CallPage {
     takeover: bool,
     generation: i64,
     roster: Vec<CallPupil>,
+    other_speaking: bool,
+    participants: String,
+    requests: String,
+    teacher_initial: String,
+    child_initial: String,
     notice: String,
 }
 
@@ -382,6 +391,39 @@ async fn show_call(
     let admit_href = format!("{endpoints}/admit");
     let connected_href = format!("{endpoints}/connected");
     let realtime = room.realtime;
+    let format = SchoolFormat::new(&request.actor.school, tr);
+    let initial = |name: &str| name.chars().next().map(String::from).unwrap_or_default();
+    let counted = |key: &str, count: usize| {
+        tr.t_args(key, &i18n::Args::new().str("count", format.digits(&count.to_string())))
+    };
+    let participants = counted("voice-participants", room.pupils.iter().filter(|seat| seat.joined).count() + 1);
+    let requests = counted("voice-requests", room.pupils.iter().filter(|seat| seat.hand).count());
+    let teacher_initial = initial(&room.card.teacher);
+    let child_initial = child.map(|pupil| initial(&pupil.name)).unwrap_or_default();
+    // Seats arrive in hand order.
+    let mut order = 0;
+    let roster: Vec<CallPupil> = room
+        .pupils
+        .into_iter()
+        .map(|seat| {
+            let hand_label = if seat.hand {
+                order += 1;
+                tr.t_args("voice-hand-order", &i18n::Args::new().str("order", format.digits(&order.to_string())))
+            } else {
+                String::new()
+            };
+            CallPupil {
+                id: seat.pupil.id,
+                initial: initial(&seat.pupil.name),
+                name: seat.pupil.name,
+                joined: seat.joined,
+                hand: seat.hand,
+                hand_label,
+                offered: seat.offered,
+                speaking: seat.speaking,
+            }
+        })
+        .collect();
     let page = CallPage {
         layout,
         tr,
@@ -402,8 +444,6 @@ async fn show_call(
             "closed"
         } else if room.preparing {
             "preparing"
-        } else if room.suspended {
-            "suspended"
         } else {
             "live"
         },
@@ -417,17 +457,12 @@ async fn show_call(
         host_muted: room.host_muted,
         takeover: takeover.is_some(),
         generation: takeover.unwrap_or(room.generation),
-        roster: room
-            .pupils
-            .into_iter()
-            .map(|seat| CallPupil {
-                id: seat.pupil.id,
-                name: seat.pupil.name,
-                hand: seat.hand,
-                offered: seat.offered,
-                speaking: seat.speaking,
-            })
-            .collect(),
+        roster,
+        other_speaking: room.other_speaking,
+        participants,
+        requests,
+        teacher_initial,
+        child_initial,
         notice: if message.is_empty() {
             String::new()
         } else {
@@ -495,6 +530,7 @@ async fn act(
         Some("lower") => Action::Lower,
         Some("offer") => Action::Offer(target()?),
         Some("accept") => Action::Accept,
+        Some("decline") => Action::Decline,
         Some("mute") => Action::Mute,
         Some("host_mute") => Action::ToggleHostMute,
         Some("end_turn") => Action::EndTurn(target()?),
@@ -539,6 +575,26 @@ async fn act(
     show_call(request, &auth, room, notice, takeover).await
 }
 
+/// The register's audio action: start, restart or return to the running broadcast.
+pub async fn session_action(
+    request: &Request<'_>,
+    auth: &Auth,
+    tr: Translator,
+    session: Uuid,
+) -> Result<Option<(String, String)>, Problem> {
+    // Only an environment with voice available can turn the school policy on.
+    let audio = voice_lessons::session_audio(request, session)
+        .await
+        .map_err(|error| problem(auth, error))?;
+    Ok(audio.map(|audio| match audio.open {
+        Some(lesson) => (lesson_href(&request.actor, lesson, None), tr.t("voice-open")),
+        None => (
+            setup_href(&request.actor, session),
+            tr.t(if audio.restart { "voice-restart" } else { "voice-start" }),
+        ),
+    }))
+}
+
 pub struct HomeCard {
     pub title: String,
     pub teacher: String,
@@ -563,31 +619,6 @@ pub async fn cards(
             title: format!("{} · {}", card.subject, card.group),
             teacher: card.teacher,
             href: lesson_href(&request.actor, card.id, card.pupil.map(|pupil| pupil.id)),
-        })
-        .collect())
-}
-
-pub async fn teacher_links(
-    request: &Request<'_>,
-    auth: &Auth,
-    live: bool,
-) -> Result<Vec<HomeCard>, Problem> {
-    if !available(live)
-        || !voice_lessons::enabled(request)
-            .await
-            .map_err(|error| auth.internal(error))?
-    {
-        return Ok(Vec::new());
-    }
-    let groups = voice_lessons::teacher_groups(request)
-        .await
-        .map_err(|error| problem(auth, error))?;
-    Ok(groups
-        .into_iter()
-        .map(|group| HomeCard {
-            title: group.name,
-            teacher: String::new(),
-            href: setup_href(&request.actor, group.id),
         })
         .collect())
 }

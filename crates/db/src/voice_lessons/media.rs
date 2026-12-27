@@ -267,13 +267,7 @@ pub async fn activate(req: &Request<'_>, id: Uuid, generation: i64) -> Outcome<b
         .tx
         .query_typed(
             "UPDATE voice_lessons l
-         SET media_live_at = statement_timestamp(), started_at = statement_timestamp(),
-             deadline = least(statement_timestamp() + interval '30 minutes', coalesce(
-              (SELECT (s.session_date + s.end_time) AT TIME ZONE sc.timezone
-               FROM cover_assignments ca
-               JOIN sessions s ON (s.school_id, s.id) = (ca.school_id, ca.session_id)
-               JOIN schools sc ON sc.id = s.school_id
-               WHERE (ca.school_id, ca.id) = (l.school_id, l.cover_assignment_id)), 'infinity'))
+         SET media_live_at = statement_timestamp(), started_at = statement_timestamp()
          WHERE l.school_id = app.current_school_id() AND l.id = $1 AND l.media_live_at IS NULL
          RETURNING id",
             &[(&id, Type::UUID)],
@@ -295,7 +289,7 @@ fn moderation_allowed(room: &Room, action: Action, generation: Option<i64>) -> O
             if room
                 .pupils
                 .iter()
-                .any(|s| s.pupil.id == pupil && s.joined && s.hand) =>
+                .any(|s| s.pupil.id == pupil && s.joined) =>
         {
             Ok(())
         }
@@ -307,6 +301,7 @@ fn moderation_allowed(room: &Room, action: Action, generation: Option<i64>) -> O
         (true, Action::ToggleHostMute | Action::End | Action::Leave) => Ok(()),
         (false, Action::Raise) if !room.offered && !room.speaking => Ok(()),
         (false, Action::Mute) if room.speaking => Ok(()),
+        (false, Action::Decline) if room.offered => Ok(()),
         (false, Action::Lower | Action::Leave) => Ok(()),
         _ => Err(Refusal::Conflict),
     }
@@ -399,6 +394,10 @@ pub async fn apply_moderation(
                 &[(&id, Type::UUID)],
             ).await?;
             update_pupil(req, id, pupil, "floor = 'offered', hand_at = NULL").await?;
+        }
+        Action::Decline => {
+            let pupil = room.card.pupil.ok_or(Refusal::NotFound)?.id;
+            update_pupil(req, id, pupil, "floor = NULL").await?;
         }
         Action::EndTurn(pupil) => update_pupil(req, id, pupil, "floor = NULL").await?,
         Action::Remove(pupil) => {

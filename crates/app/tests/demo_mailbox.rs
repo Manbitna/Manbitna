@@ -1249,7 +1249,31 @@ async fn voice_simulation_uses_the_web_roster_and_copy_mailbox() {
         &[&school, &guardian_membership],
     ).await.unwrap();
 
-    let setup_path = format!("/s/{slug}/teacher/groups/{group}/voice-lesson");
+    // A lesson of that group is running now, taught by the signed-in teacher.
+    site.db.owner.execute(
+        "UPDATE sessions s SET status = 'cancelled', cancel_reason = 'office' FROM schools sc
+          WHERE sc.id = s.school_id AND s.school_id = $1 AND s.status IN ('scheduled', 'changed')
+            AND s.session_date = (now() AT TIME ZONE sc.timezone)::date",
+        &[&school],
+    ).await.unwrap();
+    let session = Uuid::from_u128(0x0193_0000_0000_7000_8000_0000_0052_0001);
+    site.db.owner.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, source)
+         SELECT $1, sc.id, $3, local.at::date,
+                CASE WHEN (local.at - interval '10 minutes')::date = local.at::date
+                     THEN (local.at - interval '10 minutes')::time ELSE time '00:00' END,
+                CASE WHEN (local.at + interval '50 minutes')::date = local.at::date
+                     THEN (local.at + interval '50 minutes')::time ELSE time '23:59:59' END,
+                st.id, 'one_off'
+           FROM schools sc
+           JOIN memberships m ON m.school_id = sc.id AND m.account_id = $4 AND m.role = 'teacher'
+           JOIN staff st ON (st.school_id, st.person_id) = (m.school_id, m.person_id),
+                LATERAL (SELECT now() AT TIME ZONE sc.timezone AS at) local
+          WHERE sc.id = $2",
+        &[&session, &school, &group, &teacher_account],
+    ).await.unwrap();
+
+    let setup_path = format!("/s/{slug}/teacher/sessions/{session}/voice-lesson");
     let setup = site.get(&setup_path, &teacher, false).await;
     assert_eq!(setup.status, StatusCode::OK, "{}", setup.body);
     let hidden = |name| setup.body.split(&format!("name=\"{name}\" value=\"")).nth(1).unwrap().split('"').next().unwrap();

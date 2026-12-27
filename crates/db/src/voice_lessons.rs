@@ -1,6 +1,6 @@
 //! School-scoped voice lessons (052).
 
-use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use domain::Role;
 use serde_json::json;
 use tokio_postgres::{GenericClient, Row, types::Type};
@@ -46,11 +46,13 @@ pub struct Pupil {
 
 #[derive(Debug)]
 pub struct Audience {
+    pub session_id: Uuid,
     pub group_id: Uuid,
     pub group: String,
     pub revision: String,
     pub pupils: Vec<Pupil>,
     pub subject: String,
+    pub ends_at: DateTime<Utc>,
 }
 
 #[derive(Debug)]
@@ -62,6 +64,7 @@ pub struct Started {
 #[derive(Debug)]
 pub struct Card {
     pub id: Uuid,
+    pub session_id: Uuid,
     pub group_id: Uuid,
     pub group: String,
     pub subject: String,
@@ -84,7 +87,8 @@ pub struct Room {
     pub card: Card,
     pub host: bool,
     pub ended: bool,
-    pub suspended: bool,
+    /// Another device holds this seat.
+    pub occupied: bool,
     pub preparing: bool,
     pub realtime: bool,
     pub joined: bool,
@@ -94,6 +98,8 @@ pub struct Room {
     pub speaking: bool,
     pub active_sound: bool,
     pub host_muted: bool,
+    /// Another pupil is speaking. Pupils never learn who.
+    pub other_speaking: bool,
     pub pupils: Vec<Seat>,
 }
 
@@ -105,6 +111,7 @@ pub enum Action {
     Lower,
     Offer(Uuid),
     Accept,
+    Decline,
     Mute,
     ToggleHostMute,
     EndTurn(Uuid),
@@ -125,9 +132,7 @@ pub struct Recipient {
 struct Roster {
     audience: Audience,
     programme: Uuid,
-    assignment: Option<Uuid>,
-    cover: Option<Uuid>,
-    cover_deadline: Option<DateTime<Utc>>,
+    session_revision: String,
     enrolments: Vec<Uuid>,
 }
 
@@ -184,33 +189,48 @@ pub async fn set_enabled(req: &Request<'_>, enable: bool) -> Outcome<()> {
     Ok(())
 }
 
-// The two ways to enter from an assigned group. Cover applies only during its scheduled window.
-const TEACHER_SCOPE: &str = "
-    SELECT st.school_id, a.group_id, a.id AS assignment_id, null::uuid AS cover_id,
-           null::timestamptz AS cover_deadline
-    FROM staff st JOIN teaching_assignments a ON (a.school_id, a.staff_id) = (st.school_id, st.id)
-    WHERE st.school_id = (SELECT app.current_school_id()) AND st.person_id = $1
-      AND st.starts_on <= $2 AND (st.ends_on IS NULL OR $2 < st.ends_on)
-      AND a.starts_on <= $2 AND (a.ends_on IS NULL OR $2 < a.ends_on)
-    UNION ALL
-    SELECT st.school_id, s.group_id, null, ca.id, (s.session_date + s.end_time) AT TIME ZONE $3::text
-    FROM staff st
-    JOIN cover_assignments ca ON (ca.school_id, ca.substitute_staff_id) = (st.school_id, st.id)
-    JOIN sessions s ON (s.school_id, s.id) = (ca.school_id, ca.session_id)
-    WHERE st.school_id = (SELECT app.current_school_id()) AND st.person_id = $1
-      AND st.starts_on <= $2 AND (st.ends_on IS NULL OR $2 < st.ends_on)
-      AND ca.ended_at IS NULL AND s.status = 'scheduled' AND s.session_date = $2
-      AND clock_timestamp() >= (s.session_date + s.start_time) AT TIME ZONE $3::text
-      AND clock_timestamp() < (s.session_date + s.end_time) AT TIME ZONE $3::text";
+/// A timetable session's fingerprint: moving it ends the audio that belongs to it.
+macro_rules! session_revision {
+    () => {
+        "md5(concat_ws('|', s.session_date, s.start_time, s.end_time))"
+    };
+}
 
-pub async fn teacher_groups(req: &Request<'_>) -> Outcome<Vec<Pupil>> {
+/// The session as its teacher of record (or publishing substitute) sees it while it is running.
+const TEACHING_SESSION: &str = concat!(
+    "SELECT s.school_id, s.id, s.group_id, tr.staff_id,
+            (s.session_date + s.end_time) AT TIME ZONE $3::text AS ends_at, ",
+    session_revision!(),
+    " AS session_revision
+     FROM sessions s
+     JOIN app.session_teacher_of_record tr ON (tr.school_id, tr.session_id) = (s.school_id, s.id)
+     JOIN staff st ON (st.school_id, st.id) = (tr.school_id, tr.staff_id)
+     WHERE s.school_id = (SELECT app.current_school_id()) AND st.person_id = $1 AND s.id = $4
+       AND st.starts_on <= $2 AND (st.ends_on IS NULL OR $2 < st.ends_on)
+       AND s.session_date = $2 AND s.status IN ('scheduled', 'changed', 'taught')
+       AND statement_timestamp() >= (s.session_date + s.start_time) AT TIME ZONE $3::text
+       AND statement_timestamp() < (s.session_date + s.end_time) AT TIME ZONE $3::text"
+);
+
+/// What the session offers its teacher right now. `None` when audio cannot be used for it.
+pub struct SessionAudio {
+    /// The open broadcast to return to.
+    pub open: Option<Uuid>,
+    /// An earlier broadcast ended, so starting again is a restart.
+    pub restart: bool,
+}
+
+pub async fn session_audio(req: &Request<'_>, session_id: Uuid) -> Outcome<Option<SessionAudio>> {
     if req.actor.role != Role::Teacher || !enabled(req).await? {
-        return Ok(vec![]);
+        return Ok(None);
     }
     let sql = format!(
-        "SELECT DISTINCT g.id, g.label FROM ({TEACHER_SCOPE}) scope
-         JOIN groups g ON (g.school_id, g.id) = (scope.school_id, scope.group_id)
-         WHERE g.archived_at IS NULL ORDER BY g.label, g.id"
+        "WITH scope AS ({TEACHING_SESSION})
+         SELECT (SELECT v.id FROM voice_lessons v WHERE v.school_id = scope.school_id AND v.session_id = scope.id
+                  AND v.closed_at IS NULL AND v.deadline > statement_timestamp()) AS open,
+                EXISTS (SELECT 1 FROM voice_lessons v WHERE v.school_id = scope.school_id
+                         AND v.session_id = scope.id) AS earlier
+         FROM scope"
     );
     let rows = req
         .tx
@@ -220,28 +240,26 @@ pub async fn teacher_groups(req: &Request<'_>) -> Outcome<Vec<Pupil>> {
                 (&req.actor.person_id, Type::UUID),
                 (&req.actor.school.today, Type::DATE),
                 (&req.actor.school.timezone, Type::TEXT),
+                (&session_id, Type::UUID),
             ],
         )
         .await?;
-    rows.iter()
-        .map(|row| {
-            Ok(Pupil {
-                id: row.try_get(0)?,
-                name: row.try_get(1)?,
-            })
-        })
-        .collect()
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
+    let open: Option<Uuid> = row.try_get("open")?;
+    Ok(Some(SessionAudio {
+        restart: open.is_none() && row.try_get("earlier")?,
+        open,
+    }))
 }
 
-async fn roster(req: &Request<'_>, group_id: Uuid) -> Outcome<Roster> {
+async fn roster(req: &Request<'_>, session_id: Uuid) -> Outcome<Roster> {
     if req.actor.role != Role::Teacher {
         return Err(Refusal::Forbidden);
     }
     let sql = format!(
-        "WITH scope AS (
-           SELECT * FROM ({TEACHER_SCOPE}) t WHERE group_id = $4
-           ORDER BY assignment_id NULLS LAST, cover_deadline, cover_id LIMIT 1
-         ), roster AS (
+        "WITH scope AS ({TEACHING_SESSION}), roster AS (
            SELECT s.id, e.id AS enrolment_id, coalesce(nullif(btrim(p.name_ar), ''), p.name_latin, '') AS name
            FROM scope a
            JOIN group_enrolments e ON (e.school_id, e.group_id) = (a.school_id, a.group_id)
@@ -249,8 +267,11 @@ async fn roster(req: &Request<'_>, group_id: Uuid) -> Outcome<Roster> {
            JOIN persons p ON (p.school_id, p.id) = (s.school_id, s.person_id)
            WHERE s.status = 'enrolled' AND e.starts_on <= $2 AND (e.ends_on IS NULL OR $2 < e.ends_on)
          )
-         SELECT g.label, g.programme_id, pr.name AS subject, scope.assignment_id, scope.cover_id, scope.cover_deadline,
-                md5(concat_ws('|', policy.revision, coalesce(scope.assignment_id,scope.cover_id),
+         SELECT g.id AS group_id, g.label, g.programme_id, pr.name AS subject, scope.ends_at, scope.session_revision,
+                md5(concat_ws('|', policy.revision, scope.staff_id, scope.session_revision,
+                       (SELECT concat(v.id, v.closed_at IS NULL) FROM voice_lessons v
+                         WHERE v.school_id = scope.school_id AND v.session_id = scope.id
+                         ORDER BY v.created_at DESC, v.id DESC LIMIT 1),
                        (SELECT string_agg(enrolment_id::text, ',' ORDER BY enrolment_id) FROM roster))) AS revision,
                 r.id, r.enrolment_id, r.name
          FROM scope JOIN groups g ON (g.school_id, g.id) = (scope.school_id, scope.group_id)
@@ -267,7 +288,7 @@ async fn roster(req: &Request<'_>, group_id: Uuid) -> Outcome<Roster> {
                 (&req.actor.person_id, Type::UUID),
                 (&req.actor.school.today, Type::DATE),
                 (&req.actor.school.timezone, Type::TEXT),
-                (&group_id, Type::UUID),
+                (&session_id, Type::UUID),
             ],
         )
         .await?;
@@ -285,49 +306,45 @@ async fn roster(req: &Request<'_>, group_id: Uuid) -> Outcome<Roster> {
     }
     Ok(Roster {
         audience: Audience {
-            group_id,
+            session_id,
+            group_id: head.try_get("group_id")?,
             group: head.try_get("label")?,
             revision: head.try_get("revision")?,
             subject: head.try_get("subject")?,
+            ends_at: head.try_get("ends_at")?,
             pupils,
         },
         programme: head.try_get("programme_id")?,
-        assignment: head.try_get("assignment_id")?,
-        cover: head.try_get("cover_id")?,
-        cover_deadline: head.try_get("cover_deadline")?,
+        session_revision: head.try_get("session_revision")?,
         enrolments,
     })
 }
 
-pub async fn audience(req: &Request<'_>, group_id: Uuid) -> Outcome<Audience> {
-    Ok(roster(req, group_id).await?.audience)
+pub async fn audience(req: &Request<'_>, session_id: Uuid) -> Outcome<Audience> {
+    Ok(roster(req, session_id).await?.audience)
 }
 
-// Check the original assignment. Acquiring another assignment cannot revive an earlier lesson.
-// Each read uses the current school date and the precise cover window.
-pub(crate) const HOST_CURRENT: &str = "
+// The host keeps authority while they teach that session, unchanged, inside its hours.
+// Each read uses the current school date and clock.
+pub(crate) const HOST_CURRENT: &str = concat!(
+    "
     EXISTS (SELECT 1 FROM memberships hm
              WHERE (hm.school_id, hm.id) = (l.school_id, l.host_membership_id)
                AND hm.person_id = l.host_person_id AND hm.role = 'teacher' AND hm.status = 'active'
                AND hm.starts_on <= d.today AND (hm.ends_on IS NULL OR d.today < hm.ends_on))
     AND g.archived_at IS NULL
-    AND (
-      EXISTS (SELECT 1 FROM teaching_assignments a
-                JOIN staff st ON (st.school_id, st.id) = (a.school_id, a.staff_id)
-               WHERE (a.school_id, a.id) = (l.school_id, l.teaching_assignment_id)
-                 AND a.group_id = l.group_id AND st.person_id = l.host_person_id
-                 AND a.starts_on <= d.today AND (a.ends_on IS NULL OR d.today < a.ends_on)
-                 AND st.starts_on <= d.today AND (st.ends_on IS NULL OR d.today < st.ends_on))
-      OR EXISTS (SELECT 1 FROM cover_assignments ca
-                   JOIN staff st ON (st.school_id, st.id) = (ca.school_id, ca.substitute_staff_id)
-                   JOIN sessions s ON (s.school_id, s.id) = (ca.school_id, ca.session_id)
-                  WHERE (ca.school_id, ca.id) = (l.school_id, l.cover_assignment_id)
-                    AND s.group_id = l.group_id AND s.session_date = d.today AND s.status = 'scheduled'
-                    AND ca.ended_at IS NULL AND st.person_id = l.host_person_id
-                    AND st.starts_on <= d.today AND (st.ends_on IS NULL OR d.today < st.ends_on)
-                    AND d.observed >= (s.session_date + s.start_time) AT TIME ZONE sc.timezone
-                    AND d.observed < (s.session_date + s.end_time) AT TIME ZONE sc.timezone)
-    )";
+    AND EXISTS (SELECT 1 FROM sessions s
+                  JOIN app.session_teacher_of_record tr ON (tr.school_id, tr.session_id) = (s.school_id, s.id)
+                  JOIN staff st ON (st.school_id, st.id) = (tr.school_id, tr.staff_id)
+                 WHERE (s.school_id, s.id) = (l.school_id, l.session_id) AND s.group_id = l.group_id
+                   AND s.status IN ('scheduled', 'changed', 'taught') AND ",
+    session_revision!(),
+    " = l.session_revision
+                   AND s.session_date = d.today AND st.person_id = l.host_person_id
+                   AND st.starts_on <= d.today AND (st.ends_on IS NULL OR d.today < st.ends_on)
+                   AND d.observed >= (s.session_date + s.start_time) AT TIME ZONE sc.timezone
+                   AND d.observed < (s.session_date + s.end_time) AT TIME ZONE sc.timezone)"
+);
 
 pub(crate) const ROOM_BASE: &str = "
     FROM voice_lessons l
@@ -341,14 +358,13 @@ pub(crate) const ROOM_BASE: &str = "
     ) d";
 
 const ROOM_COLUMNS: &str = "
-    l.id, l.group_id, g.label AS group_name, pr.name AS subject,
+    l.id, l.session_id, l.group_id, g.label AS group_name, pr.name AS subject,
     coalesce(nullif(btrim(hp.name_ar), ''), hp.name_latin, '') AS teacher,
-    l.deadline, l.suspended_at, l.host_generation, l.host_session_id, l.host_muted,
+    l.deadline, l.host_generation, l.host_session_id, l.host_muted,
     l.realtime, l.media_live_at, l.host_provider_id";
 
 pub(crate) const CLOSED: &str = "
-    NOT policy.enabled OR l.closed_at IS NOT NULL OR d.observed >= l.deadline
-        OR (NOT l.realtime AND l.suspended_at IS NOT NULL AND d.observed >= l.suspended_at + interval '60 seconds')
+    NOT policy.enabled OR l.closed_at IS NOT NULL OR d.observed >= l.deadline OR l.session_id IS NULL
         OR (l.realtime AND l.media_live_at IS NULL AND d.observed >= l.created_at + interval '60 seconds')";
 
 pub(crate) const INVITEE_CURRENT: &str = "
@@ -377,7 +393,7 @@ pub(crate) const RECIPIENT_CURRENT: &str = "
 
 const PUPIL_COLUMNS: &str = "
     v.pupil_id, coalesce(nullif(btrim(pp.name_ar), ''), pp.name_latin, '') AS pupil_name,
-    v.session_id, v.acting_membership_id, v.generation, v.hand_at, v.floor, v.provider_id";
+    v.session_id AS seat_session_id, v.acting_membership_id, v.generation, v.hand_at, v.floor, v.provider_id";
 
 fn pupil(row: &Row) -> Outcome<Pupil> {
     Ok(Pupil {
@@ -389,6 +405,8 @@ fn pupil(row: &Row) -> Outcome<Pupil> {
 fn card(row: &Row, pupil: Option<Pupil>) -> Outcome<Card> {
     Ok(Card {
         id: row.try_get("id")?,
+        // Lessons from before revision 3 have no session and read as closed.
+        session_id: row.try_get::<_, Option<Uuid>>("session_id")?.unwrap_or_default(),
         group_id: row.try_get("group_id")?,
         group: row.try_get("group_name")?,
         subject: row.try_get("subject")?,
@@ -400,27 +418,27 @@ fn card(row: &Row, pupil: Option<Pupil>) -> Outcome<Card> {
 
 pub async fn start(
     req: &Request<'_>,
-    group_id: Uuid,
+    session_id: Uuid,
     operation_id: Uuid,
     revision: &str,
     selected: Option<&[Uuid]>,
 ) -> Outcome<Started> {
-    start_mode(req, group_id, operation_id, revision, selected, false).await
+    start_mode(req, session_id, operation_id, revision, selected, false).await
 }
 
 pub async fn start_real(
     req: &Request<'_>,
-    group_id: Uuid,
+    session_id: Uuid,
     operation_id: Uuid,
     revision: &str,
     selected: Option<&[Uuid]>,
 ) -> Outcome<Started> {
-    start_mode(req, group_id, operation_id, revision, selected, true).await
+    start_mode(req, session_id, operation_id, revision, selected, true).await
 }
 
 async fn start_mode(
     req: &Request<'_>,
-    group_id: Uuid,
+    session_id: Uuid,
     operation_id: Uuid,
     revision: &str,
     selected: Option<&[Uuid]>,
@@ -436,7 +454,8 @@ async fn start_mode(
     if !policy.is_some_and(|row| row.get::<_, bool>(0)) {
         return Err(Refusal::Unavailable);
     }
-    let roster = roster(req, group_id).await?;
+    let roster = roster(req, session_id).await?;
+    let group_id = roster.audience.group_id;
     let mode = if selected.is_some() {
         "selected"
     } else {
@@ -451,7 +470,7 @@ async fn start_mode(
         return Err(Refusal::InvalidSelection);
     }
     if let Some(already) = req.tx.query_typed(
-        "SELECT l.group_id, l.host_membership_id, l.roster_revision, l.audience_mode, l.realtime,
+        "SELECT l.session_id, l.host_membership_id, l.roster_revision, l.audience_mode, l.realtime,
                 ARRAY(SELECT v.pupil_id FROM voice_invitees v
                       WHERE (v.school_id, v.lesson_id) = (l.school_id, l.id) ORDER BY v.pupil_id) AS pupils
          FROM voice_lessons l WHERE school_id = (SELECT app.current_school_id()) AND id = $1",
@@ -459,7 +478,7 @@ async fn start_mode(
     ).await?.first() {
         let same_audience = selected.is_none() || already.try_get::<_, Vec<Uuid>>("pupils")? == desired;
         if already.try_get::<_,bool>("realtime")? == realtime
-            && already.try_get::<_,Uuid>("group_id")? == group_id
+            && already.try_get::<_,Option<Uuid>>("session_id")? == Some(session_id)
             && already.try_get::<_,Uuid>("host_membership_id")? == req.actor.membership_id
             && already.try_get::<_,String>("roster_revision")? == revision
             && already.try_get::<_,String>("audience_mode")? == mode && same_audience
@@ -474,10 +493,9 @@ async fn start_mode(
         "UPDATE voice_lessons SET closed_at = statement_timestamp(), close_reason = stale.cause
          FROM (SELECT l.school_id, l.id,
                  CASE WHEN d.observed >= l.deadline THEN 'deadline'
-                      WHEN l.suspended_at IS NOT NULL AND d.observed >= l.suspended_at + interval '60 seconds'
-                      THEN 'host_absent' ELSE 'authority_lost' END AS cause
+                      ELSE 'authority_lost' END AS cause
                {ROOM_BASE} WHERE l.school_id = (SELECT app.current_school_id()) AND l.closed_at IS NULL
-                 AND (l.group_id = $1 OR l.host_person_id = $2)
+                 AND (l.group_id = $1 OR l.host_person_id = $2 OR l.session_id = $3)
                  AND (({CLOSED}) OR NOT ({HOST_CURRENT}))) stale
          WHERE (voice_lessons.school_id, voice_lessons.id) = (stale.school_id, stale.id)
            AND voice_lessons.closed_at IS NULL RETURNING voice_lessons.id, stale.cause"
@@ -486,7 +504,7 @@ async fn start_mode(
         .tx
         .query_typed(
             &expired,
-            &[(&group_id, Type::UUID), (&req.actor.person_id, Type::UUID)],
+            &[(&group_id, Type::UUID), (&req.actor.person_id, Type::UUID), (&session_id, Type::UUID)],
         )
         .await?
     {
@@ -502,16 +520,16 @@ async fn start_mode(
     let existing = req
         .tx
         .query_typed(
-            "SELECT id, group_id, host_membership_id, realtime FROM voice_lessons
+            "SELECT id, session_id, host_membership_id, realtime FROM voice_lessons
          WHERE school_id = (SELECT app.current_school_id()) AND closed_at IS NULL
-           AND (group_id = $1 OR host_person_id = $2)",
-            &[(&group_id, Type::UUID), (&req.actor.person_id, Type::UUID)],
+           AND (group_id = $1 OR host_person_id = $2 OR session_id = $3)",
+            &[(&group_id, Type::UUID), (&req.actor.person_id, Type::UUID), (&session_id, Type::UUID)],
         )
         .await?;
     if !existing.is_empty() {
         if let Some(own) = existing.iter().find(|row| {
             row.get::<_, bool>("realtime") == realtime
-                && row.get::<_, Uuid>("group_id") == group_id
+                && row.get::<_, Option<Uuid>>("session_id") == Some(session_id)
                 && row.get::<_, Uuid>("host_membership_id") == req.actor.membership_id
         }) {
             return Ok(Started {
@@ -555,18 +573,14 @@ async fn start_mode(
             return Err(Refusal::RateLimited(wait));
         }
     }
-    let deadline = roster
-        .cover_deadline
-        .map_or(now + TimeDelta::minutes(30), |end| {
-            end.min(now + TimeDelta::minutes(30))
-        });
+    let deadline = roster.audience.ends_at;
     if deadline <= now {
         return Err(Refusal::Stale);
     }
     req.tx
         .query_typed(
             "INSERT INTO voice_lessons (id, school_id, group_id, programme_id, host_person_id,
-             host_membership_id, host_session_id, teaching_assignment_id, cover_assignment_id,
+             host_membership_id, host_session_id, session_id, session_revision,
              roster_revision, audience_mode, created_at, started_at, deadline, realtime)
          VALUES ($1,(SELECT app.current_school_id()),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12,$13)",
             &[
@@ -576,8 +590,8 @@ async fn start_mode(
                 (&req.actor.person_id, Type::UUID),
                 (&req.actor.membership_id, Type::UUID),
                 (&req.actor.session_id, Type::UUID),
-                (&roster.assignment, Type::UUID),
-                (&roster.cover, Type::UUID),
+                (&session_id, Type::UUID),
+                (&roster.session_revision, Type::TEXT),
                 (&revision, Type::TEXT),
                 (&mode, Type::TEXT),
                 (&now, Type::TIMESTAMPTZ),
@@ -619,6 +633,7 @@ async fn start_mode(
             "teacher_started"
         })
         .change("group_id", json!(null), json!(group_id))
+        .change("session_id", json!(null), json!(session_id))
         .change("audience", json!(null), json!(pupils)),
     )
     .await?;
@@ -712,7 +727,7 @@ pub async fn delivery_recipients(job: &Job<'_>, id: Uuid) -> Outcome<Vec<Recipie
          JOIN memberships hm ON (hm.school_id, hm.id) = (l.school_id, l.host_membership_id)
          WHERE l.school_id = (SELECT app.current_school_id()) AND l.id = $1
            AND ({INVITEE_CURRENT}) AND ({RECIPIENT_CURRENT})
-           AND NOT ({CLOSED}) AND ({HOST_CURRENT}) AND l.suspended_at IS NULL
+           AND NOT ({CLOSED}) AND ({HOST_CURRENT}) 
            AND (NOT l.realtime OR l.media_live_at IS NOT NULL)
            AND m.account_id <> hm.account_id ORDER BY m.id, v.pupil_id"
     );
@@ -756,18 +771,14 @@ async fn host_room(req: &Request<'_>, id: Uuid, include_roster: bool) -> Outcome
             .try_get::<_, Option<DateTime<Utc>>>("media_live_at")?
             .is_none()
         && !ended;
-    let suspended = !realtime
-        && !ended
-        && row
-            .try_get::<_, Option<DateTime<Utc>>>("suspended_at")?
-            .is_some();
+    let holder = row.try_get::<_, Option<Uuid>>("host_session_id")?;
     let joined = !ended
-        && !suspended
-        && row.try_get::<_, Option<Uuid>>("host_session_id")? == Some(req.actor.session_id)
+        && holder == Some(req.actor.session_id)
         && (!realtime
             || row
                 .try_get::<_, Option<Uuid>>("host_provider_id")?
                 .is_some());
+    let occupied = !ended && !joined && holder.is_some();
     let pupils = if ended || !include_roster || !joined {
         vec![]
     } else {
@@ -779,7 +790,7 @@ async fn host_room(req: &Request<'_>, id: Uuid, include_roster: bool) -> Outcome
         card: card(row, None)?,
         host: true,
         ended,
-        suspended,
+        occupied,
         preparing,
         realtime,
         joined,
@@ -789,6 +800,7 @@ async fn host_room(req: &Request<'_>, id: Uuid, include_roster: bool) -> Outcome
         speaking: false,
         active_sound,
         host_muted,
+        other_speaking: false,
         pupils,
     })
 }
@@ -843,7 +855,10 @@ async fn pupil_room(req: &Request<'_>, id: Uuid, for_pupil: Option<Uuid>) -> Out
              SELECT 1 FROM voice_invitees speaking
               WHERE speaking.school_id = l.school_id AND speaking.lesson_id = l.id
                 AND speaking.floor = 'speaking'
-         )) AS active_sound
+         )) AS active_sound,
+         EXISTS (SELECT 1 FROM voice_invitees speaking
+                  WHERE speaking.school_id = l.school_id AND speaking.lesson_id = l.id
+                    AND speaking.floor = 'speaking' AND speaking.pupil_id <> v.pupil_id) AS other_speaking
          {ROOM_BASE} {RECIPIENT_JOINS}
          WHERE l.school_id = (SELECT app.current_school_id()) AND l.id = $1 AND r.membership_id = $2
            AND ($3 IS NULL OR v.pupil_id = $3) AND ({HOST_CURRENT})
@@ -869,22 +884,19 @@ async fn pupil_room(req: &Request<'_>, id: Uuid, for_pupil: Option<Uuid>) -> Out
             .try_get::<_, Option<DateTime<Utc>>>("media_live_at")?
             .is_none()
         && !ended;
-    let suspended = !realtime
-        && !ended
-        && row
-            .try_get::<_, Option<DateTime<Utc>>>("suspended_at")?
-            .is_some();
+    // `session_id` on the seat row is the sign-in that holds it, not the timetable session.
+    let holder = row.try_get::<_, Option<Uuid>>("seat_session_id")?;
     let joined = !ended
-        && !suspended
-        && row.try_get::<_, Option<Uuid>>("session_id")? == Some(req.actor.session_id)
+        && holder == Some(req.actor.session_id)
         && row.try_get::<_, Option<Uuid>>("acting_membership_id")? == Some(req.actor.membership_id)
         && (!realtime || row.try_get::<_, Option<Uuid>>("provider_id")?.is_some());
+    let occupied = !ended && !joined && holder.is_some();
     let floor: Option<String> = row.try_get("floor")?;
     Ok(Room {
         card: card(row, Some(pupil(row)?))?,
         host: false,
         ended,
-        suspended,
+        occupied,
         preparing,
         realtime,
         joined,
@@ -897,6 +909,7 @@ async fn pupil_room(req: &Request<'_>, id: Uuid, for_pupil: Option<Uuid>) -> Out
         speaking: joined && floor.as_deref() == Some("speaking"),
         active_sound: joined && row.try_get::<_, bool>("active_sound")?,
         host_muted: row.try_get("host_muted")?,
+        other_speaking: joined && row.try_get::<_, bool>("other_speaking")?,
         pupils: vec![],
     })
 }
@@ -929,9 +942,6 @@ pub async fn act(
     }
     if current.host {
         return act_as_host(req, id, current, action, expected_generation).await;
-    }
-    if current.suspended {
-        return Err(Refusal::Conflict);
     }
     let child = current.card.pupil.ok_or(Refusal::NotFound)?.id;
     match action {
@@ -980,7 +990,7 @@ pub async fn act(
             )
             .await?;
         }
-        Action::Raise | Action::Lower | Action::Accept | Action::Mute | Action::Leave => {
+        Action::Raise | Action::Lower | Action::Accept | Action::Decline | Action::Mute | Action::Leave => {
             if !current.joined || expected_generation != Some(current.generation) {
                 return Err(Refusal::Stale);
             }
@@ -991,6 +1001,7 @@ pub async fn act(
                 Action::Lower => "hand_at = NULL",
                 Action::Accept if current.offered => "floor = 'speaking'",
                 Action::Mute if current.speaking => "floor = NULL",
+                Action::Decline if current.offered => "floor = NULL",
                 Action::Leave => {
                     "session_id = NULL, acting_membership_id = NULL, hand_at = NULL, floor = NULL"
                 }
@@ -1021,12 +1032,12 @@ async fn act_as_host(
 ) -> Outcome<()> {
     match action {
         Action::Join if room.joined => return Ok(()),
-        Action::Join if !room.suspended => return Err(Refusal::TakeoverRequired(room.generation)),
+        Action::Join if room.occupied => return Err(Refusal::TakeoverRequired(room.generation)),
         Action::Takeover(expected) if expected != room.generation => return Err(Refusal::Stale),
         Action::Join | Action::Takeover(_) => {
             clear_seats(req, id).await?;
             req.tx.query_typed(
-                "UPDATE voice_lessons SET host_session_id = $2, host_generation = host_generation + 1, suspended_at = NULL
+                "UPDATE voice_lessons SET host_session_id = $2, host_generation = host_generation + 1
                  WHERE school_id = app.current_school_id() AND id = $1",
                 &[(&id, Type::UUID), (&req.actor.session_id, Type::UUID)],
             ).await?;
@@ -1051,7 +1062,7 @@ async fn act_as_host(
             if !room
                 .pupils
                 .iter()
-                .any(|seat| seat.pupil.id == pupil && seat.joined && seat.hand)
+                .any(|seat| seat.pupil.id == pupil && seat.joined)
             {
                 return Err(Refusal::Conflict);
             }
@@ -1098,7 +1109,7 @@ async fn act_as_host(
                     "teacher_ended",
                 )
             } else {
-                ("suspended_at = clock_timestamp()", "host_left")
+                ("host_muted = true", "host_left")
             };
             let sql = format!(
                 "UPDATE voice_lessons SET {assignment}, host_session_id = NULL
