@@ -8,6 +8,8 @@
    down buttons of the contact order and the change and end dialogs (`_link_change_dialog.html`,
    `_link_end_dialog.html`). Variables: `tr`, `guardians` (GuardiansView). #}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/invite.html" as inviting %}
 {% if guardians.rows.is_empty() %}
 {{ fb::empty(tr.t("guardians-empty")) }}
 {% else %}
@@ -31,19 +33,24 @@
       {% if g.no_number %}<div class="guardian-row-detail">{{ tr.t("call-no-number") }}</div>{% endif %}
     </div>
     <div class="guardian-row-end">
+    {% if !g.invite.chip_label.is_empty() %}{{ content::status(g.invite.chip_kind, g.invite.chip_label) }}{% endif %}
     <div class="guardian-row-contact">
-      {% if let Some(p) = guardians.presence %}<a class="btn" data-variant="secondary" href="{{ p.compose_href }}&amp;guardian={{ g.id }}" data-testid="presence-ask"><svg class="icon icon-md" aria-hidden="true"><use href="#i-bell"/></svg><span class="btn-label">{{ p.row_label }}</span></a>{% endif %}
-      {% if let Some(w) = &g.write %}<a class="btn" data-variant="secondary" href="{{ w.0 }}" data-testid="write"><svg class="icon icon-md" aria-hidden="true"><use href="#i-message-circle"/></svg><span class="btn-label">{{ w.1 }}</span></a>{% endif %}
       {% if let Some(c) = g.call %}<a class="btn" data-variant="secondary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>{% endif %}
-    </div>
-    {% if g.change.is_some() || g.end.is_some() || g.up.is_some() || g.down.is_some() %}
-    <div class="guardian-row-actions">
+      {% if let Some(a) = &g.invite.button %}{{ inviting::action(a, "secondary", false) }}{% endif %}
+    {# 057 layout C: call and invite stay visible, everything else is under ⋯. #}
+    {% if guardians.presence.is_some() || g.write.is_some() || !g.invite.items.is_empty() || g.change.is_some() || g.end.is_some() || g.up.is_some() || g.down.is_some() %}
+    <button type="button" class="dv-more" popovertarget="guardian-more-{{ g.id }}" aria-label="{{ tr.t("dv-more-actions") }} · {{ g.name }}" title="{{ tr.t("dv-more-actions") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+    <div class="dv-menu" id="guardian-more-{{ g.id }}" popover>
+      {% if let Some(p) = guardians.presence %}<a class="dv-mi" href="{{ p.compose_href }}&amp;guardian={{ g.id }}" data-testid="presence-ask"><svg class="icon icon-md" aria-hidden="true"><use href="#i-bell"/></svg><span>{{ p.row_label }}</span></a>{% endif %}
+      {% if let Some(w) = &g.write %}<a class="dv-mi" href="{{ w.0 }}" data-testid="write"><svg class="icon icon-md" aria-hidden="true"><use href="#i-message-circle"/></svg><span>{{ w.1 }}</span></a>{% endif %}
+      {% for a in &g.invite.items %}{{ inviting::action(a, "quiet", false) }}{% endfor %}
       {% if let Some(f) = g.change %}{{ fb::dialog_open(f.dialog_id, tr.t("links-change-action"), "quiet") }}{% endif %}
       {% if let Some(f) = g.end %}{{ fb::dialog_open(f.dialog_id, tr.t("links-end-action"), "quiet") }}{% endif %}
       {% if let Some(m) = g.up %}<form method="post" action="{{ m.action }}">{% for id in m.ids %}<input type="hidden" name="guardian_id" value="{{ id }}">{% endfor %}<button class="icon-btn" type="submit" aria-label="{{ m.label }}" data-testid="move-up"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-up"/></svg></button></form>{% endif %}
       {% if let Some(m) = g.down %}<form method="post" action="{{ m.action }}">{% for id in m.ids %}<input type="hidden" name="guardian_id" value="{{ id }}">{% endfor %}<button class="icon-btn" type="submit" aria-label="{{ m.label }}" data-testid="move-down"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg></button></form>{% endif %}
     </div>
     {% endif %}
+    </div>
     </div>
   </li>
   {% endfor %}

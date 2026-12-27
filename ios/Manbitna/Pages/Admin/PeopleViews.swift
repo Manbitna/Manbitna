@@ -12,13 +12,10 @@ struct PeopleAdminView: View {
     @State private var model: PeopleModel
     @State private var creating = false
     @State private var emailTarget: Admin.Person?
-    @State private var inviteTarget: Admin.Person?
-    @State private var revokeTarget: Admin.Invitation?
-    @State private var revoking = false
-    @State private var reason = ""
 
     @Environment(\.l10n) private var l10n
     @Environment(\.insuranceMarker) private var marker
+    @Environment(\.inviter) private var inviter
     @Environment(\.mbTheme) private var theme
 
     init(kit: AdminKit) {
@@ -32,7 +29,6 @@ struct PeopleAdminView: View {
                 MbButton(l10n.t("people-add")) { creating = true }
                 NoticeBanner(text: AdminWords.peopleNotice(model.notice, l10n), onClose: model.clearNotice)
                 AdminFailure(failure: model.failure, onClose: { model.failure = nil })
-                if !model.recentInvitations.isEmpty { invitations }
             }
             .padding(.horizontal, Tokens.Space.s4)
             MbDataListView(
@@ -60,45 +56,12 @@ struct PeopleAdminView: View {
         .mbBottomSheet(isPresented: sheet($emailTarget), title: l10n.t("field-email")) {
             if let person = emailTarget { EditEmailSheet(model: model, person: person) { emailTarget = nil } }
         }
-        .mbBottomSheet(isPresented: sheet($inviteTarget)) {
-            if let person = inviteTarget { InviteSheet(model: model, person: person, setting: kit.setting) { inviteTarget = nil } }
-        }
-        .mbDialog(
-            isPresented: $revoking, title: l10n.t("invite-revoke"),
-            message: revokeTarget.map { "\($0.email) · \(AdminWords.role($0.role, l10n))" } ?? "",
-            confirmLabel: l10n.t("action-confirm"), destructive: true, reasonRequired: true, reason: $reason
-        ) {
-            if let invitation = revokeTarget { Task { await model.revokeInvitation(id: invitation.id, reason: reason) } }
-        }
+        .onChange(of: inviter?.revision) { Task { await model.data.load() } }
     }
 
     /// A binding that is on while a record is chosen and chooses nothing when it is closed.
     private func sheet<Value>(_ target: Binding<Value?>) -> Binding<Bool> {
         Binding(get: { target.wrappedValue != nil }, set: { if !$0 { target.wrappedValue = nil } })
-    }
-
-    // MARK: Recent invitations
-
-    @ViewBuilder private var invitations: some View {
-        AdminLabel(text: l10n.t("invitations-title"))
-        ForEach(model.recentInvitations) { invitation in
-            AdminCard {
-                AdminText(text: "\(invitation.email) · \(AdminWords.role(invitation.role, l10n))")
-                if let status = AdminWords.invitationStatus(invitation.status, l10n) {
-                    AdminText(text: status, style: .small, muted: true)
-                }
-                if invitation.isOpen {
-                    MbChipFlowLayout {
-                        MbButton(l10n.t("invite-resend"), variant: .quiet) { Task { await model.resendInvitation(id: invitation.id) } }
-                        MbButton(l10n.t("invite-revoke"), variant: .quiet) {
-                            reason = ""
-                            revokeTarget = invitation
-                            revoking = true
-                        }
-                    }
-                }
-            }
-        }
     }
 
     // MARK: The list
@@ -154,9 +117,8 @@ struct PeopleAdminView: View {
             chip = MbDataChip(kind: kind, label: label)
         }
         var menu = [MbDataAction(label: l10n.t("field-email"), icon: "pencil") { emailTarget = person }]
-        if person.hasEmail {
-            menu.append(MbDataAction(label: l10n.t("invite-submit"), icon: "mail") { inviteTarget = person })
-        }
+        let invite = inviter?.parts(person.id, person.displayName, person.account, role: nil, l10n) ?? InviteParts()
+        menu += invite.menu
         let open = person.memberships.filter(\.canManage)
         for membership in open {
             let title = l10n.t("membership-end-title")
@@ -172,7 +134,7 @@ struct PeopleAdminView: View {
         if let found = writable[person.id] {
             menu.append(MbDataAction(label: l10n.t("conversations-write"), icon: "message-circle") { writer?.write(found.person, found.audience) })
         }
-        return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip, menu: menu)
+        return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip ?? invite.chip, button: invite.button, menu: menu)
     }
 }
 
@@ -237,71 +199,6 @@ private struct EditEmailSheet: View {
 }
 
 /// An invitation: a role, the permissions it starts with and an optional first and last day.
-private struct InviteSheet: View {
-    let model: PeopleModel
-    let person: Admin.Person
-    let setting: AbsencePageSetting
-    let onDone: () -> Void
-
-    @State private var role = "teacher"
-    @State private var photo = ProfilePhotoDraft()
-    @State private var grants: Set<String> = []
-    @State private var startsOn: LocalDate?
-    @State private var endsOn: LocalDate?
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        let backwards = adminEndsBeforeStart(start: startsOn, end: endsOn)
-        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
-            AdminText(text: "\(l10n.t("invite-form-title")) · \(person.displayName)", style: .title)
-            MbSelect(
-                label: l10n.t("invite-role-label"),
-                options: AdminChoices.roles.map { MbOption(id: $0, label: AdminWords.role($0, l10n)) }, selectedId: role
-            ) { role = $0 }
-            if role != "guardian" { MbProfilePhotoPicker(draft: photo) }
-            AdminLabel(text: l10n.t("invite-initial-grants-label"))
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(AdminChoices.invitationGrants, id: \.self) { grant in
-                    MbCheckbox(
-                        label: AdminWords.permission(grant, l10n),
-                        isOn: Binding(
-                            get: { grants.contains(grant) },
-                            set: { if $0 { grants.insert(grant) } else { grants.remove(grant) } }
-                        )
-                    )
-                }
-            }
-            // The dates are optional and chosen on a calendar in the school's language and digits, not typed.
-            optionalDate(l10n.t("android-invite-start-date"), $startsOn, error: nil)
-            optionalDate(l10n.t("membership-end-date-label"), $endsOn, error: backwards ? l10n.t("android-absence-error-order") : nil)
-            AdminFailure(failure: model.failure, onClose: { model.failure = nil })
-            MbButton(l10n.t("invite-submit"), loading: model.loading, enabled: !backwards && !photo.loading) {
-                Task {
-                    let chosen = AdminChoices.invitationGrants.filter(grants.contains)
-                    if await model.invite(
-                        personId: person.id, role: role, grants: chosen, startsOn: startsOn?.absenceISO,
-                        endsOn: endsOn?.absenceISO, photo: role == "guardian" ? nil : photo.jpeg
-                    ) { onDone() }
-                }
-            }
-            MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
-        }
-        .padding(Tokens.Space.s4)
-    }
-
-    private func optionalDate(_ label: String, _ value: Binding<LocalDate?>, error: String?) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-            MbDatePicker(
-                label: label, value: value.wrappedValue, weekendDays: setting.weekendDays, monthStyle: MonthStyle(setting: setting.monthNames),
-                showHijri: setting.showHijri, error: error
-            ) { value.wrappedValue = $0 }
-            if value.wrappedValue != nil {
-                MbButton(l10n.t("android-date-clear"), variant: .quiet) { value.wrappedValue = nil }
-            }
-        }
-    }
-}
-
 // MARK: - P16 MembershipManage
 
 /// What a role's page needs: the person and the role the route names.

@@ -420,10 +420,10 @@ pub async fn list_people_with_facets(tx: &impl GenericClient, query: &PeopleQuer
                     {IS_GUARDIAN} AS guardian_contact, \
                     EXISTS (SELECT 1 FROM memberships m WHERE m.school_id=p.school_id AND m.person_id=p.id AND m.account_id IS NOT NULL) AS linked, \
                     (NOT EXISTS (SELECT 1 FROM memberships m WHERE m.school_id=p.school_id AND m.person_id=p.id AND m.account_id IS NOT NULL) AND EXISTS (SELECT 1 FROM memberships m \
-                        JOIN LATERAL (SELECT i.status, i.expires_at, i.sent_at FROM invitations i \
+                        JOIN LATERAL (SELECT i.status, i.expires_at FROM invitations i \
                             WHERE i.school_id=m.school_id AND i.membership_id=m.id ORDER BY i.created_at DESC LIMIT 1) i ON true \
                         WHERE m.school_id=p.school_id AND m.person_id=p.id AND m.status='invited' \
-                          AND i.status='pending' AND i.expires_at>now() AND i.sent_at IS NOT NULL)) AS invited \
+                          AND i.status='pending' AND i.expires_at>now())) AS invited \
                     FROM persons p \
                   WHERE p.archived_at IS NULL \
                     AND ($1::text IS NULL OR p.name_search ILIKE $1 \

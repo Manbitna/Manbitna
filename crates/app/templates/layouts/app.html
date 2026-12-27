@@ -48,6 +48,9 @@
         <button type="button" class="btn" data-variant="secondary" data-size="small" data-menu-note-close>{{ shell.tr.t("action-close") }}</button>
       </div>{% endif %}
     </main>
+    {# 057: the invite sheet and the toasts, outside <main> so a refresh of the content keeps them. #}
+    <div id="invite-slot"></div>
+    <div class="toast-region" id="mb-toasts" aria-live="polite" aria-atomic="true"></div>
     <footer class="app-footer"><p class="t-small">{{ shell.endorsement }}</p></footer>
   </div>
   {#- The phone bar follows the page in the flow and sticks to the bottom edge, so the page always

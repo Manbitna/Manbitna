@@ -258,6 +258,8 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown, state: &ListState)
         .await
         .map_err(|e| auth.internal(e))?;
 
+    // 057 FR-016: once a holder is chosen, only what means something for their role is offered.
+    let holder_role = people.iter().flat_map(|p| &p.memberships).find(|m| m.membership_id.to_string() == shown.form.membership_id).map(|m| m.role);
     let mut holders = vec![Choice::new("", tr.t("action-choose"))];
     for p in &people {
         let name = display_name(p.name_ar.as_deref(), p.name_latin.as_deref());
@@ -266,7 +268,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown, state: &ListState)
         }
     }
     let mut permissions = vec![Choice::new("", tr.t("action-choose"))];
-    permissions.extend(Permission::ALL.iter().map(|p| {
+    permissions.extend(Permission::ALL.iter().filter(|p| holder_role.is_none_or(|role| p.applies_to(role))).map(|p| {
         let choice = Choice::new(p.as_str(), tr.t(p.message_key()));
         match p {
             Permission::SalaryVisibility => choice.hint(tr.t("permission-salary-visibility-hint")),
@@ -323,7 +325,8 @@ async fn list(
     if !may(&req.actor, Action::ManageGrants) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let shown = Shown { notice: query.get("notice").and_then(|n| notice_key(n)), ..Shown::default() };
+    let mut shown = Shown { notice: query.get("notice").and_then(|n| notice_key(n)), ..Shown::default() };
+    shown.form.membership_id = query.get("membership_id").cloned().unwrap_or_default();
     let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let page = build(&req, &auth, &shown, &state).await?;
     Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))

@@ -15,7 +15,8 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/profile_photo.html" as portrait %}
 {% import "components/insurance.html" as insure %}
-{% block page_head %}<script src="/js/date-picker.js" defer></script>{% if manage %}<script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
+{% import "components/invite.html" as invite %}
+{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script><script src="/js/date-picker.js" defer></script>{% if manage %}<script src="/js/profile-photo.js" defer></script><script src="/js/availability.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), job_title) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
@@ -37,6 +38,7 @@
     {% if let Some(i) = insurance %}<div><dt class="t-small">{{ tr.t("insurance-col") }}</dt><dd>{% if manage %}{% if i.insured %}{{ content::status("present", i.status) }}{% else %}{{ content::status("neutral", i.status) }}{% endif %}{% else %}{{ insure::toggle(i) }}{% endif %}</dd></div>{% endif %}
   </dl>
 </section>
+{{ invite::record(invite) }}
 
 {% if manage %}
 <dialog class="dialog" id="edit-dialog" aria-labelledby="edit-dialog-title"{% if !change.e("title").is_empty() || !change.e("kind").is_empty() || !change.e("starts_on").is_empty() || contact_refused %} open{% endif %}>

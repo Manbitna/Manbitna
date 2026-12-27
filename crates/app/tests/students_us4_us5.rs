@@ -355,7 +355,7 @@ async fn the_guardian_record_shows_children_and_the_number_only_with_the_grant()
     assert!(page.body.contains("أمين بن علي") && page.body.contains("ليلى سعدي"), "both children, with their relationship and flags");
     assert!(page.body.contains(r#"data-testid="current-number""#) && page.body.contains(r#"data-testid="number-chip""#));
     assert!(page.body.contains("غير موثّق"));
-    assert!(page.body.contains("/s/sidr/director/admin/people"), "the link to 001's invitation page");
+    assert!(page.body.contains(r#"data-testid="invite-offer""#), "057: the invitation is offered or shown on the record itself");
     // The number sits in a left-to-right isolate.
     assert!(page.body.contains(r#"<bdi dir="ltr" class="student-number" data-testid="current-number">"#));
 

@@ -341,6 +341,8 @@ fun StaffDetailScreen(
         if (!ok) markFailed()
     }
 
+    val inviter = com.manbitna.app.ui.LocalInviter.current
+    LaunchedEffect(inviter?.revision) { if ((inviter?.revision ?: 0) > 0) staffId?.let { vm.loadDetail(it) } }
     val detail = vm.detail
     val unsaved = detail != null && mergeBlocks(weekBlocks(vm.draftAvailability)) != mergeBlocks(weekBlocks(detail.availability))
     // An unsaved week is unsent input: a pull would replace it with the school's (028 FR-037).
@@ -411,6 +413,9 @@ fun StaffDetailScreen(
                     }
                 }
                 write[detail.id]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth()) }
+                if (!selfView && detail.endedReason == null) {
+                    com.manbitna.app.ui.InviteRecordAction(detail.personId, detail.name, detail.invite, null, Modifier.fillMaxWidth())
+                }
                 detail.insured?.takeIf { !selfView }?.let { insured ->
                     com.manbitna.app.home.InsuranceRow(insured, { mark(com.manbitna.app.home.oneForInsurance(detail.id), it) })
                 }

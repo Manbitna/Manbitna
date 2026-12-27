@@ -39,6 +39,7 @@ pub mod inbox;
 pub(crate) mod notification_center;
 mod install;
 pub mod invitations;
+pub mod invite;
 pub mod office;
 pub mod progress;
 pub mod ops;
@@ -65,6 +66,7 @@ pub fn routes() -> Router<Config> {
         .merge(account::routes())
         .merge(areas::routes())
         .merge(finance::routes())
+        .merge(invite::routes())
         .merge(invitations::routes())
         .merge(ops::routes())
         .merge(ops_access::routes())

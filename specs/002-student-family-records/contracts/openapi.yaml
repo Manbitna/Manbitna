@@ -1155,6 +1155,19 @@ components:
           schema:
             $ref: '#/components/schemas/ConfirmationRequired'
   schemas:
+    InviteAccount:
+      type: object
+      description: 057. Whether this person can sign in. Every key is absent for someone who may not invite.
+      properties:
+        state:
+          type: string
+          description: '`account`, `sent`, `no_email` or `none`.'
+        invitation_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          description: The person's one kind, when there is one.
     ListPrint:
       type: object
       description: The state of a list and the selection (046). Every field is optional.
@@ -1698,6 +1711,8 @@ components:
       - priority
       - starts_on
       properties:
+        account:
+          $ref: '#/components/schemas/InviteAccount'
         link_id:
           type: string
           format: uuid
@@ -1737,6 +1752,15 @@ components:
       required:
       - status
       properties:
+        state:
+          type: string
+          description: '`account`, `sent`, `no_email` or `none`.'
+        invitation_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          description: The person's one kind, when there is one.
         membership_id:
           type: [string, 'null']
           format: uuid
@@ -1971,6 +1995,8 @@ components:
       - person_id
       - identity_verified
       properties:
+        account:
+          $ref: '#/components/schemas/InviteAccount'
         guardian_id:
           type: string
           format: uuid

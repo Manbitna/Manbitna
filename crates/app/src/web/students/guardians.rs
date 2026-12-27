@@ -97,6 +97,9 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
     if state.desc {
         shown.reverse();
     }
+    let people: Vec<uuid::Uuid> = shown.iter().map(|hit| hit.person_id).collect();
+    // A failure here only hides the invitation: the list itself is read already.
+    let accounts = crate::web::invite::accounts(req, &people).await.unwrap_or_default();
     let rows = shown
         .into_iter()
         .map(|hit| {
@@ -125,7 +128,12 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
                 }
             }
             items.extend(writer.row(hit.person_id, db::conversations::direct::Audience::Guardian));
-            DvRow { id: hit.guardian_id.to_string(), name, href, cells, second: second.join(" · "), actions: RowActions { button: None, items }, day: None, selected: false, ..Default::default() }
+            let invite = crate::web::invite::offer(actor, tr, accounts.get(&hit.person_id), hit.person_id, Some(domain::Role::Guardian), &base);
+            if !accounts.is_empty() {
+                cells.push(invite.cell());
+            }
+            items.extend(invite.items);
+            DvRow { id: hit.guardian_id.to_string(), name, href, cells, second: second.join(" · "), actions: RowActions { button: invite.button, items }, day: None, selected: false, ..Default::default() }
         })
         .collect();
     let mut columns = vec![
@@ -137,6 +145,10 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
     if contact {
         columns.push(listing::column(tr, "number", "guardians-col-number", 20));
         columns.push(DvColumn { trail: true, ..listing::column(tr, "verified", "ui-col-status", 16) });
+    }
+    if !accounts.is_empty() {
+        columns[2].optional = true;
+        columns.push(listing::column(tr, "account", "invite-account-column", 16));
     }
     listing::Listing {
         id: "guardians",
@@ -282,7 +294,7 @@ struct GuardianRecordPage {
     identity_verified: bool,
     identity_by: String,
     details: Vec<crate::ui::Detail>,
-    invite_href: String,
+    invite: crate::web::invite::Offer,
     children: Vec<ChildRowView>,
     contact: bool,
     write: bool,
@@ -461,9 +473,7 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
         identity_label: tr.t(if loaded.row.identity.is_some() { "guardians-identity-verified" } else { "guardians-identity-unverified" }),
         identity_by,
         details,
-        // The People list needs the same permission as the rail's entry (015 FR-015); without it the page
-        // says who can do the task instead of linking to a refusal.
-        invite_href: if crate::page::may(actor, domain::Action::ViewPeople) { format!("{base}/admin/people") } else { String::new() },
+        invite: crate::web::invite::offer_for(req, tr, loaded.row.person_id, Some(domain::Role::Guardian), &format!("{base}/guardians/{guardian_id}")).await.map_err(|e| auth.internal(e))?,
         children,
         contact: loaded.contact,
         write: loaded.write,

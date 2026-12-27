@@ -524,7 +524,11 @@ class HttpStudentsApi(
         ApiProblem(title = unavailableTitle(), status = status, code = "http_$status")
     }
 
-    private fun parseGuardianBrief(o: JSONObject): GuardianBrief = GuardianBrief(
+    private fun JSONObject.invite(): com.manbitna.api.InviteAccount? = optJSONObject("account")?.takeIf { it.has("state") }?.let {
+    com.manbitna.api.InviteAccount(it.getString("state"), it.optString("invitation_id").ifEmpty { null }, it.optString("role").ifEmpty { null })
+}
+
+private fun parseGuardianBrief(o: JSONObject): GuardianBrief = GuardianBrief(
         guardianId = o.getString("guardian_id"),
         name = o.optString("name"),
         relationship = Relationship.fromWire(o.optNullableString("relationship")),
@@ -598,6 +602,7 @@ class HttpStudentsApi(
         verification = o.optJSONObject("verification")?.let(::parseVerification),
         scheduledChange = o.optJSONObject("scheduled_change")?.let(::parseScheduledChange),
         contact = o.optJSONObject("contact")?.let(::parseContactInfo),
+        invite = o.invite(),
     )
 
     private fun parseGroupEnrolment(o: JSONObject): GroupEnrolmentSummary = GroupEnrolmentSummary(
@@ -638,6 +643,7 @@ class HttpStudentsApi(
         warnings = o.optJSONArray("warnings").toStringList(),
         invitationStatus = o.optNullableString("invitation_status"),
         photo = o.optNullableString("photo"),
+        invite = o.invite(),
     )
 
     private fun parseHistoryEvent(o: JSONObject): HistoryEvent = HistoryEvent(
@@ -659,6 +665,7 @@ class HttpStudentsApi(
         identityVerified = o.optBoolean("identity_verified", false),
         phoneDisplay = o.optNullableString("phone_display"),
         phoneVerified = if (o.has("phone_verified") && !o.isNull("phone_verified")) o.optBoolean("phone_verified") else null,
+        invite = o.invite(),
     )
 
     private fun parseGuardianDetail(o: JSONObject): GuardianDetail = GuardianDetail(
@@ -697,6 +704,7 @@ class HttpStudentsApi(
                 verified = n.optBoolean("verified", false),
             )
         },
+        invite = o.invite(),
     )
 
     private fun parseGuardianCandidate(o: JSONObject): GuardianCandidate = GuardianCandidate(

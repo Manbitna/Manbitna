@@ -2725,6 +2725,19 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    InviteAccount:
+      type: object
+      description: 057. Whether this person can sign in. Every key is absent for someone who may not invite.
+      properties:
+        state:
+          type: string
+          description: '`account`, `sent`, `no_email` or `none`.'
+        invitation_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          description: The person's one kind, when there is one.
     ListPrint:
       type: object
       description: The state of a list and the selection (046). Every field is optional.
@@ -3214,6 +3227,8 @@ components:
       description: A directory row. There is no phone number and no pay field, by design (FR-005, FR-007).
       additionalProperties: false
       properties:
+        account:
+          $ref: '#/components/schemas/InviteAccount'
         insured:
           type: boolean
           description: Insurance status (049), for the Director and Administrator only.
@@ -3312,6 +3327,8 @@ components:
       - availability
       additionalProperties: false
       properties:
+        account:
+          $ref: '#/components/schemas/InviteAccount'
         insured:
           type: boolean
           description: Insurance status (049), for the Director and Administrator only.

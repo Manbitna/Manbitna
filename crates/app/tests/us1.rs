@@ -982,15 +982,12 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
     assert!(page.body.contains("أمينة بوزيد") && page.body.contains("Amina Bouzid"));
     assert!(page.body.contains("amina@example.test"));
     assert!(page.body.contains(r##"href="#add-person" data-sheet-open"##));
-    assert!(page.body.contains(r##"href="#invite-person" data-sheet-open"##));
-    let invitation = page.body.split(r#"id="invite-person""#).nth(1).unwrap();
-    assert!(!invitation.split("</dialog>").next().unwrap().contains(" checked"));
-    let searched = site.get("/s/sidr/director/admin/people?pq=Amina&role=teacher&grants=tuition&grants=salary_visibility&starts_on=2027-01-01", &director).await;
-    assert_eq!(searched.status, StatusCode::OK);
-    let invitation = searched.body.split(r#"id="invite-person""#).nth(1).unwrap().split("</dialog>").next().unwrap();
-    assert!(invitation.contains(r#"aria-labelledby="invite-person-title" open"#));
-    assert!(invitation.contains(r#"value="teacher" selected"#));
-    assert_eq!(invitation.matches(" checked").count(), 2, "picker search retains explicitly chosen grants");
+    // 057: the header action opens the one invite form; no permission starts ticked.
+    assert!(page.body.contains("/s/sidr/director/invite?back="));
+    let form = site.get("/s/sidr/director/invite", &director).await;
+    assert_eq!(form.status, StatusCode::OK);
+    let invitation = form.body.split(r#"id="invite-sheet""#).nth(1).unwrap().split("</dialog>").next().unwrap();
+    assert!(invitation.contains(r#"id="invite-q""#) && !invitation.contains(" checked"));
     // Search with and without diacritics, as a fragment too.
     let found = site.send(
         Request::builder()
@@ -1022,7 +1019,7 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
         .get(0);
 
     let invite = site
-        .form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=finance_officer&grants=tuition&starts_on=&ends_on="))
+        .form("/s/sidr/director/invite", &director, &format!("back=/s/sidr/director/admin/people&person_id={person}&role=finance_officer&grants=tuition&starts_on=&ends_on="))
         .await;
     assert_eq!(invite.status, StatusCode::SEE_OTHER, "{}", invite.body);
     assert!(invite.header("location").ends_with("notice=invite-sent"));
@@ -1037,12 +1034,13 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
         .unwrap()
         .get(0);
     assert_eq!(granted, 1);
-    // Inviting twice is refused with a message, nothing changes.
+    // 057 FR-007: inviting again while one waits changes nothing.
     let twice = site
-        .form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=finance_officer"))
+        .form("/s/sidr/director/invite", &director, &format!("back=/s/sidr/director/admin/people&person_id={person}&role=finance_officer"))
         .await;
-    assert_eq!(twice.status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(twice.body.contains("لدى هذا الشخص هذا الدور"));
+    assert_eq!(twice.status, StatusCode::SEE_OTHER, "{}", twice.body);
+    let invitations: i64 = site.db.owner.query_one("SELECT count(*) FROM invitations i JOIN memberships m ON m.id = i.membership_id WHERE m.person_id = $1", &[&person]).await.unwrap().get(0);
+    assert_eq!(invitations, 1);
 
     // She opens the link and lands on the finance home, which shows what her grant allows.
     let accepted = site.form(&format!("/i/{token}"), "", "").await;
@@ -1077,7 +1075,7 @@ async fn a_missing_email_can_be_added_before_the_invitation_and_resend_replaces_
     site.form("/s/sidr/director/admin/people", &director, &format!("name_ar={}", enc("بلا بريد"))).await;
     let person: Uuid = site.db.owner.query_one("SELECT id FROM persons WHERE name_ar = 'بلا بريد'", &[]).await.unwrap().get(0);
 
-    let no_email = site.form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=teacher")).await;
+    let no_email = site.form("/s/sidr/director/invite", &director, &format!("back=/s/sidr/director/admin/people&person_id={person}&role=teacher")).await;
     assert_eq!(no_email.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(no_email.body.contains("لا يوجد بريد إلكتروني لهذا الشخص"));
 
@@ -1088,7 +1086,7 @@ async fn a_missing_email_can_be_added_before_the_invitation_and_resend_replaces_
     assert_eq!(site.form(&email_path, &director, "email=new.person%40example.test").await.status, StatusCode::SEE_OTHER);
 
     assert_eq!(
-        site.form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=teacher&starts_on=2027-01-10&ends_on=2027-01-24")).await.status,
+        site.form("/s/sidr/director/invite", &director, &format!("back=/s/sidr/director/admin/people&person_id={person}&role=teacher&starts_on=2027-01-10&ends_on=2027-01-24")).await.status,
         StatusCode::SEE_OTHER
     );
     let first = site.last_link_token("new.person@example.test");
@@ -1281,4 +1279,99 @@ async fn without_the_reviewer_setting_sign_in_is_unchanged() {
     let code = site.last_code(email);
     let ok = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(json!({"email": email, "code": code}))).await;
     assert_eq!(ok.status, StatusCode::OK);
+}
+
+/// 057 US1 and US2: the chip and button on the lists, one tap with its toast, the form's
+/// suggestions and permissions, and nothing at all for someone who may not invite.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_person_is_invited_from_where_they_are_seen() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    site.form("/s/sidr/director/admin/people", &director, &format!("name_ar={}&email=tap%40example.test", enc("وسيم التلمساني"))).await;
+    let person: Uuid = site.db.owner.query_one("SELECT id FROM persons WHERE email = 'tap@example.test'", &[]).await.unwrap().get(0);
+
+    let list = site.get(&format!("/s/sidr/director/admin/people?show=all&q={}", enc("وسيم")), &director).await;
+    assert_eq!(list.status, StatusCode::OK);
+    assert!(list.body.contains(&format!("/s/sidr/director/invite?person={person}")), "the row offers the invitation");
+
+    let found = site.get(&format!("/s/sidr/director/invite/people?q={}", enc("وسيم")), &director).await;
+    assert!(found.body.contains(&format!("person={person}")), "{}", found.body);
+    let form = site.get(&format!("/s/sidr/director/invite?person={person}&role=teacher"), &director).await;
+    assert_eq!(form.status, StatusCode::OK);
+    assert!(form.body.contains(r#"value="tuition""#) == domain::Permission::Tuition.applies_to(domain::Role::Teacher));
+
+    let tap = site
+        .send(
+            Request::builder()
+                .method(Method::POST)
+                .uri("/s/sidr/director/invite")
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("sec-fetch-site", "same-origin")
+                .header("hx-request", "true")
+                .header("cookie", &director)
+                .body(Body::from(format!("person_id={person}&role=teacher&back=https%3A%2F%2Fevil.example")))
+                .unwrap(),
+        )
+        .await;
+    assert_eq!(tap.status, StatusCode::NO_CONTENT, "{}", tap.body);
+    assert!(tap.header("hx-trigger").contains("/cancel"), "the toast offers to undo");
+    let invitation: Uuid = site.db.owner.query_one("SELECT i.id FROM invitations i JOIN memberships m ON m.id = i.membership_id WHERE m.person_id = $1", &[&person]).await.unwrap().get(0);
+    let waiting = site.get(&format!("/s/sidr/director/admin/people?show=all&q={}", enc("وسيم")), &director).await;
+    assert!(waiting.body.contains(&format!("/invite/{invitation}/resend")));
+
+    // A second tap changes nothing and offers no undo of the earlier invitation.
+    let twice = site.send(Request::builder().method(Method::POST).uri("/s/sidr/director/invite")
+        .header("content-type", "application/x-www-form-urlencoded").header("sec-fetch-site", "same-origin")
+        .header("hx-request", "true").header("cookie", &director)
+        .body(Body::from(format!("person_id={person}&role=teacher"))).unwrap()).await;
+    assert!(!twice.header("hx-trigger").contains("/cancel"), "{}", twice.header("hx-trigger"));
+
+    // Resend replaces the link, and is recorded with the added address (FR-008, FR-020).
+    let again = site.form(&format!("/s/sidr/director/invite/{invitation}/resend"), &director, "back=/s/sidr/director/").await;
+    assert_eq!(again.status, StatusCode::SEE_OTHER, "{}", again.body);
+    let invitation: Uuid = site.db.owner.query_one("SELECT i.id FROM invitations i JOIN memberships m ON m.id = i.membership_id WHERE m.person_id = $1 AND i.status = 'pending'", &[&person]).await.unwrap().get(0);
+    let resent: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'invitation.resent' AND entity_id = $1", &[&invitation]).await.unwrap().get(0);
+    assert_eq!(resent, 1);
+
+    // Another school's page is never a place to return to.
+    let undone = site.form(&format!("/s/sidr/director/invite/{invitation}/cancel"), &director, "back=/s/nour/director/").await;
+    assert_eq!((undone.status, undone.header("location").as_str()), (StatusCode::SEE_OTHER, "/s/sidr/director?notice=invite-revoked"));
+    let status: String = site.db.owner.query_one("SELECT status::text FROM invitations WHERE id = $1", &[&invitation]).await.unwrap().get(0);
+    assert_eq!(status, "revoked");
+
+    // A typed address is saved, recorded and used in one step (FR-009).
+    site.form("/s/sidr/director/admin/people", &director, &format!("name_ar={}", enc("نوال المسيلي"))).await;
+    let other: Uuid = site.db.owner.query_one("SELECT id FROM persons WHERE name_ar = $1", &[&"نوال المسيلي"]).await.unwrap().get(0);
+    let sent = site.form("/s/sidr/director/invite", &director, &format!("person_id={other}&role=teacher&email=nawal%40example.test")).await;
+    assert_eq!(sent.status, StatusCode::SEE_OTHER, "{}", sent.body);
+    let added: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'person.updated' AND entity_id = $1", &[&other]).await.unwrap().get(0);
+    assert_eq!(added, 1);
+
+    // The desk administrator does not manage roles, so has no invite control (FR-018).
+    let desk = site.cookie_for(access_tests::seed::students::ids::MEMBERSHIP_SIDR_DESK).await;
+    assert_eq!(site.get("/s/sidr/administrator/invite", &desk).await.status, StatusCode::FORBIDDEN);
+
+    // The apps read the same state (contracts/invite.md "JSON API").
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let api = site.send(Request::builder().uri(format!("/api/v1/m/{}/admin/people?show=all&q={}", ids::MEMBERSHIP_SIDR_DIRECTOR, enc("وسيم")))
+        .header("authorization", format!("Bearer {token}")).body(Body::empty()).unwrap()).await;
+    assert!(api.body.contains(r#""state":"none""#), "{}", api.body);
+
+    // A permission the role cannot hold is refused and nothing is sent (FR-010).
+    let wrong = domain::Permission::ALL.into_iter().find(|p| !p.applies_to(domain::Role::Teacher)).expect("an office permission");
+    let body = format!("person_id={person}&role=teacher&grants={}&email=typed%40example.test", wrong.as_str());
+    let refused = site.form("/s/sidr/director/invite", &director, &body).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+    let open: i64 = site.db.owner.query_one("SELECT count(*) FROM memberships WHERE person_id = $1 AND status = 'invited'", &[&person]).await.unwrap().get(0);
+    assert_eq!(open, 0);
+
+    // Who sent, cancelled and added an address is recorded (FR-008).
+    for action in ["invitation.resent", "invitation.revoked"] {
+        let n: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = $1 AND entity_id = $2", &[&action, &invitation]).await.unwrap().get(0);
+        assert_eq!(n, 1, "{action}");
+    }
+
+    let teacher = site.cookie_for(access_tests::seed::students::ids::MEMBERSHIP_SIDR_TEACHER2).await;
+    assert_eq!(site.get("/s/sidr/teacher/invite", &teacher).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.form("/s/sidr/teacher/invite", &teacher, &format!("person_id={person}&role=teacher")).await.status, StatusCode::FORBIDDEN);
 }

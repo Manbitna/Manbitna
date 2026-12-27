@@ -5,6 +5,7 @@
    popovers. static/js/data-view.js adds search while typing, the selection bar and the fades. #}
 {% import "components/content.html" as content %}
 {% macro data_view(v) %}
+{% if v.invites() %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script>{% endif %}
 <section class="dv" id="dv-{{ v.id }}" data-dv data-total="{{ v.total_text }}" data-testid="data-view">
   {% if v.views.len() > 1 %}
   <div class="dv-vw">
@@ -152,8 +153,8 @@
 
 {% macro action(a, class, extra) %}
 {% if !a.post.is_empty() %}
-<form method="post" action="{{ a.post }}">{% for f in a.fields %}<input type="hidden" name="{{ f.0 }}" value="{{ f.1 }}">{% endfor %}<button type="submit" class="{{ class }}"{% if a.danger %} data-danger{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span>{{ a.label }}</span></button></form>
+<form method="post" action="{{ a.post }}"{% if a.hx %} hx-post="{{ a.post }}" hx-swap="none"{% endif %}>{% for f in a.fields %}<input type="hidden" name="{{ f.0 }}" value="{{ f.1 }}">{% endfor %}<button type="submit" class="{{ class }}"{% if a.danger %} data-danger{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span>{{ a.label }}</span></button></form>
 {% else %}
-<a class="{{ class }}" href="{{ a.href }}"{% if a.danger %} data-danger{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span>{{ a.label }}</span></a>
+<a class="{{ class }}" href="{{ a.href }}"{% if a.sheet %} hx-get="{{ a.href }}" hx-target="#invite-slot" hx-select="#invite-sheet" hx-swap="innerHTML ignoreTitle:true"{% endif %}{% if a.danger %} data-danger{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span>{{ a.label }}</span></a>
 {% endif %}
 {% endmacro %}

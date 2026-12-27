@@ -3531,6 +3531,11 @@ cursor: default;
 inline-size: auto;
 object-fit: contain;
 }
+.invite-who, .invite-choice { display: flex; justify-content: space-between; gap: 8px; }
+.invite-choice > span:first-child, .invite-record { display: grid; }
+.invite-choices { list-style: none; padding: 0; }
+.guardian-row .dv-menu form { display: contents; }
+.invite-record-state { display: flex; gap: 8px; }
 .notice-list {
 display: block;
 }
@@ -6230,15 +6235,11 @@ font-weight: var(--mb-body-strong-weight);
 display: grid;
 justify-items: end;
 }
-.guardian-row-contact,
-.guardian-row-actions {
+.guardian-row-contact {
 display: flex;
 flex-wrap: wrap;
 align-items: center;
 gap: var(--mb-space-1) var(--mb-space-2);
-}
-.guardian-row-actions form {
-margin: 0;
 }
 @media (max-width: 599px) {
 .guardian-row-end {

@@ -1,5 +1,6 @@
 package com.manbitna.app.guardians
 
+import androidx.compose.runtime.LaunchedEffect
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -54,7 +55,11 @@ fun GuardianListScreen(
     val unverifiedIdentity = stringResource(R.string.guardians_identity_unverified)
     val write = com.manbitna.app.conversations.rememberWrite(data.page.items.map { it.guardianId }, "guardian")
     val writeLabel = stringResource(R.string.conversations_write)
+    val inviter = com.manbitna.app.ui.LocalInviter.current
+    LaunchedEffect(inviter?.revision) { if ((inviter?.revision ?: 0) > 0) data.load() }
+    val invites = com.manbitna.app.ui.rememberInviteParts()
     val rows = data.page.items.map { g ->
+        val parts = invites(g.personId, g.displayName, g.invite, "guardian", null)
         val phone = g.phoneDisplay?.takeIf { hasContactVisibility && it.isNotEmpty() }
         val numberUnverified = phone != null && g.phoneVerified != true
         MbDataRow(
@@ -68,9 +73,10 @@ fun GuardianListScreen(
             chip = when {
                 numberUnverified -> MbDataChip(MbStatusKind.Late, unverifiedNumber)
                 !g.identityVerified -> MbDataChip(MbStatusKind.Neutral, unverifiedIdentity)
-                else -> null
+                else -> parts.chip
             },
-            menu = listOfNotNull(
+            button = parts.button,
+            menu = parts.menu + listOfNotNull(
                 write[g.guardianId]?.let { MbDataAction(writeLabel, R.drawable.ic_message_circle, onClick = it) },
                 phone?.let { number ->
                     MbDataAction(call, R.drawable.ic_phone) {

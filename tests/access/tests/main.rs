@@ -6,6 +6,7 @@
 //! `cargo test -p access-tests --test access -- check_in::`.
 
 mod common;
+mod invite_anywhere;
 mod menu_counts;
 mod insurance;
 mod account;

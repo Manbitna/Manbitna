@@ -40,6 +40,7 @@ enum Admin {
         var email: String?
         var memberships: [Membership]
         var insured: Bool? = nil
+        var account: InviteAccount? = nil
 
         var displayName: String {
             if let nameAr, !nameAr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nameAr }
@@ -60,6 +61,8 @@ enum Admin {
         var email: String
         var role: String
         var status: String
+        /// False when an earlier invitation was returned untouched (057).
+        var created = true
 
         /// Only an invitation whose link may still be used can be sent again or revoked.
         var isOpen: Bool { status == "pending" || status == "queued" }
@@ -144,7 +147,8 @@ private extension Admin.Person {
         self.init(
             id: p.personId, nameAr: p.nameAr, nameLatin: p.nameLatin, email: p.email,
             memberships: p.memberships.map { Admin.Membership(id: $0.membershipId, role: $0.role.rawValue, status: $0.status.rawValue) },
-            insured: p.insured
+            insured: p.insured,
+            account: p.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) }
         )
     }
 }
@@ -231,7 +235,14 @@ struct LiveAdminService: AdminService {
                 personId: request.personId, role: role, grants: request.grants.compactMap(Wire.Permission.init(rawValue:)),
                 startsOn: request.startsOn, endsOn: request.endsOn, photo: request.photo
             )
-            return Admin.Invitation(try await client.createInvitation(path: .init(membershipId: membershipId), body: .json(body)).created.body.json)
+            switch try await client.createInvitation(path: .init(membershipId: membershipId), body: .json(body)) {
+            case .ok(let earlier):
+                var invitation = Admin.Invitation(try earlier.body.json)
+                invitation.created = false
+                return invitation
+            case let other:
+                return Admin.Invitation(try other.created.body.json)
+            }
         }
     }
 

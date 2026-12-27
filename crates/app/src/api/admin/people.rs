@@ -25,7 +25,7 @@ use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{may, translator_for_actor};
 use crate::people::{
-    EmailOutcome, InviteInput, PersonInput, create_person, dispatch, invite, invite_error_message, resend, set_email,
+    EmailOutcome, InviteInput, PersonInput, create_person, dispatch, Invited, invite_or_resend, invite_error_message, resend, set_email,
     validate_person,
 };
 use crate::services::Services;
@@ -137,14 +137,16 @@ async fn list(
         .into_iter()
         .map(|(key, count)| json!({"key": key, "count": count}))
         .collect::<Vec<_>>();
+    let mut items = entries.iter().map(|p| {
+        let mut item = person_json(&req.actor, p);
+        if let Some(status) = insured.get(&p.person_id) {
+            item["insured"] = json!(status.insured);
+        }
+        item
+    }).collect::<Vec<_>>();
+    crate::web::invite::add_accounts(&req, &mut items).await.map_err(|e| auth.internal(e))?;
     let body = json!({
-        "items": entries.iter().map(|p| {
-            let mut item = person_json(&req.actor, p);
-            if let Some(status) = insured.get(&p.person_id) {
-                item["insured"] = json!(status.insured);
-            }
-            item
-        }).collect::<Vec<_>>(),
+        "items": items,
         "next_cursor": more.then(|| (offset + PAGE_SIZE).to_string()),
         "views": views,
         "total": match q.filter {
@@ -330,9 +332,13 @@ async fn add_invitation(
     if photo.is_some() && !crate::profile_photos::eligible_role(role) {
         return Err(crate::profile_photos::invalid(&auth));
     }
-    let sent = invite(&req, &invite_input, &services.settings.app_origin, now_ms)
+    let sent = match invite_or_resend(&req, &invite_input, &services.settings.app_origin, now_ms)
         .await
-        .map_err(|e| invite_problem(&auth, tr, e))?;
+        .map_err(|e| invite_problem(&auth, tr, e))?
+    {
+        Invited::Sent(sent) => *sent,
+        Invited::Already(record) => return Ok(reply(StatusCode::OK, &invitation_json(&record))),
+    };
     if let Some(photo) = photo {
         crate::profile_photos::set(&req, &auth, &services, input.person_id, photo,
             db::profile_photos::Change::Invitation, now_ms).await?;

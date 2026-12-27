@@ -1,0 +1,5 @@
+.invite-who, .invite-choice { display: flex; justify-content: space-between; gap: 8px; }
+.invite-choice > span:first-child, .invite-record { display: grid; }
+.invite-choices { list-style: none; padding: 0; }
+.guardian-row .dv-menu form { display: contents; }
+.invite-record-state { display: flex; gap: 8px; }
