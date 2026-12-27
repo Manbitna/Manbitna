@@ -95,9 +95,9 @@ fn a_small_tree_is_within_every_budget() {
 }
 
 #[test]
-fn css_over_25_kb_gzip_fails() {
+fn css_over_35_kb_gzip_fails() {
     let root = tree("css");
-    write(&root, "static/css/components.css", &incompressible(40 * KB as usize));
+    write(&root, "static/css/components.css", &incompressible(48 * KB as usize));
     let report = budget::measure(&root).unwrap();
     let failures: Vec<&str> = report.failures().iter().map(|l| l.group).collect();
     assert_eq!(failures, ["CSS (every product page)"], "{}", report.render());
