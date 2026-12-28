@@ -13,6 +13,7 @@ test('adding a student with fields missing sends nothing and says which', async 
   const send = page.locator('.task-foot button[type="submit"]');
 
   await send.click();
+  await expect(page.locator('#name_ar')).toBeFocused();
   for (const field of ['#name_ar', '#date_of_birth']) await expect(page.locator(field)).toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('.fmsg[data-client]').first()).toBeVisible();
 

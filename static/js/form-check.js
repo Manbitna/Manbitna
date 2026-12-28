@@ -59,7 +59,7 @@
     if (!focusing) {
       focusing = true;
       f.focus();
-      queueMicrotask(() => (focusing = false));
+      setTimeout(() => (focusing = false)); // not a microtask: one runs between two events
     }
   }, true);
   const corrected = (e) => {
