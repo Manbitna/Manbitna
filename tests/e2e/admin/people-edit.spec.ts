@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
+import { DIRECTOR, needsDatabase, sessionCookies, INVITE_ACTION } from '../auth/support';
 
 needsDatabase(test.skip);
 test.setTimeout(120_000);
@@ -59,10 +59,11 @@ test('013 actions and person editing work with JavaScript disabled', async ({ br
   await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   const page = await context.newPage();
   await page.goto('/s/sidr/director/admin/people?q=' + encodeURIComponent('أمينة'));
-  await page.locator('.band-actions a[href="#invite-person"]').click();
-  await expect(page.locator('#invite-person')).toBeVisible();
-  await expect(page.locator('#invite-person input[name="grants"]:checked')).toHaveCount(0);
-  await page.locator('#invite-person [data-sheet-close]').first().click();
+  await page.locator(INVITE_ACTION).click();
+  await expect(page.locator('#invite-sheet')).toBeVisible();
+  await expect(page.locator('#invite-sheet input[name="grants"]:checked')).toHaveCount(0);
+  // Without JavaScript the form is a page of its own: go back to the list.
+  await page.goto('/s/sidr/director/admin/people?q=' + encodeURIComponent('أمينة'));
   await page.getByTestId('row').locator('a.dv-id').click();
   await expect(page).toHaveURL(/\/edit/);
   await expect(page.getByText('عنوان الدخول', { exact: false })).toBeVisible();

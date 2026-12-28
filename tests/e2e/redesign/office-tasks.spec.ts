@@ -56,7 +56,8 @@ test.describe('027: group roster, messages and calendar', () => {
     const text = `إعلان تجريبي ${Date.now()}`;
     await page.locator('#inbox-body').fill(text);
     await page.evaluate(() => { (document.querySelector('input[name=group]') as HTMLInputElement).checked = true; });
-    await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/inbox/drafts/')), page.getByRole('button', { name: 'حفظ كمسودة' }).click()]);
+    // The save redirects: wait for the new page, or the next navigation aborts it.
+    await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'حفظ كمسودة' }).click()]);
     await page.goto(`${ROOT}/inbox/drafts`);
     await page.getByRole('link', { name: text }).first().click();
     await expect(page.locator('#inbox-body')).toHaveValue(text);

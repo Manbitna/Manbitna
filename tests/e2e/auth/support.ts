@@ -111,7 +111,8 @@ export async function inviteAndAccept(
   roles: string[],
   use: Record<string, unknown> = {},
 ): Promise<Invited> {
-  const staff = await browser.newContext({ ...use, baseURL, storageState: undefined });
+  // The office invites with JavaScript even when the suite runs without it: the form's person search needs it.
+  const staff = await browser.newContext({ ...use, baseURL, storageState: undefined, javaScriptEnabled: true });
   await staff.addCookies(directorCookies);
   const office = await staff.newPage();
   const name = `موظفة ${stamp}`;
@@ -125,10 +126,7 @@ export async function inviteAndAccept(
 
   const links: string[] = [];
   for (const role of roles) {
-    await pickPerson(office, name);
-    await office.locator('#role').selectOption(role);
-    await office.getByRole('button', { name: 'إرسال الدعوة' }).click();
-    await expect(office.locator('.banner')).toContainText('أُرسلت الدعوة');
+    await sendInvite(office, name, role);
     const mails: Mail[] = await (await staff.request.get('/dev/outbox')).json();
     const sent = mails.filter((m) => m.to === email).map((m) => /https?:\/\/[^/\s]+(\/i\/[A-Za-z0-9_-]{43})/.exec(m.text)?.[1]);
     links.push(sent[sent.length - 1]!);
@@ -150,18 +148,46 @@ export function peopleFor(name: string): string {
   return `/s/sidr/director/admin/people?q=${encodeURIComponent(name)}`;
 }
 
+/** The People header's invite action; with JavaScript it opens the one invite form (057) over the page. */
+export const INVITE_ACTION = '.band-actions a[href*="/invite?"]';
+
 /**
- * Picks a person in the invitation form. The form's person picker is a search (a plain GET form, no
- * JavaScript): search for the name, then choose the match in the list it returns.
+ * Opens the invite form over the page.
  */
-export async function pickPerson(page: Page, name: string, show = 'staff'): Promise<void> {
-  if (!await page.locator('#invite-person').isVisible()) {
-    await page.locator('.band-actions a[href="#invite-person"]').click();
+export async function openInvite(page: Page) {
+  // Clicked before the deferred scripts run, the link would open the form as a page of its own.
+  await page.waitForFunction(() => 'mbInvite' in window && 'htmx' in window);
+  await page.locator(INVITE_ACTION).click();
+  const sheet = page.locator('#invite-sheet:modal');
+  await expect(sheet).toBeVisible();
+  await wired(page, '#invite-q');
+  return sheet;
+}
+
+/**
+ * Waits until htmx has wired a swapped-in element: the sheet shows a moment before that, and a value set
+ * in between raises no request.
+ */
+async function wired(page: Page, selector: string): Promise<void> {
+  await page.waitForFunction((s) => (document.querySelector(s) as any)?.['htmx-internal-data']?.initHash, selector);
+}
+
+/** Invites `name` as `role` from the page open now, through the one invite form (057 FR-013, FR-014). */
+export async function sendInvite(page: Page, name: string, role: string): Promise<void> {
+  const sheet = await openInvite(page);
+  await sheet.locator('#invite-q').fill(name);
+  await sheet.locator('a.invite-choice', { hasText: name }).click();
+  const select = sheet.locator('#role');
+  if ((await select.inputValue()) !== role) {
+    // Changing the role reloads the form with that role's permissions.
+    await wired(page, '#invite-sheet [hx-trigger="change from:#role"]');
+    const reloaded = page.waitForResponse((r) => r.url().includes(`role=${role}`) && r.request().method() === 'GET');
+    await select.selectOption(role);
+    await reloaded;
   }
-  await page.locator('#pshow').selectOption(show);
-  await page.locator('#pq').fill(name);
-  await Promise.all([page.waitForURL(/[?&]pq=/), page.locator('form.picker').getByRole('button', { name: 'بحث' }).click()]);
-  await page.locator('#person_id').selectOption({ label: name });
+  await sheet.getByRole('button', { name: 'إرسال الدعوة' }).click();
+  await expect(page.locator('#invite-sheet')).toHaveCount(0);
+  await expect(page.locator('.toast')).toContainText('أُرسلت الدعوة');
 }
 
 /** The person's row on the people page, as the director sees it. */

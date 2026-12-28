@@ -208,7 +208,7 @@ impl Site {
             .await
             .unwrap()
             .get(0);
-        let invited = self.post(&format!("{base}/invitations"), browser, &format!("person_id={person}&role=teacher"), "198.51.100.9").await;
+        let invited = self.post(&format!("/s/{slug}/director/invite"), browser, &format!("person_id={person}&role=teacher"), "198.51.100.9").await;
         assert_eq!(invited.status, StatusCode::SEE_OTHER, "{}", invited.body);
         assert!(invited.location().ends_with("notice=invite-sent"), "{}", invited.location());
     }

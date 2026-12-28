@@ -6,7 +6,7 @@
 // only. Without DATABASE_URL_OWNER the suite skips, unless MANBITNA_REQUIRE_DB=1 (CI), which makes a
 // missing database a failure.
 import { test, expect, type APIRequestContext, type Cookie } from '@playwright/test';
-import { pickPerson, sessionCookies } from './support';
+import { peopleFor, sendInvite, sessionCookies } from './support';
 
 const haveDb = !!process.env.DATABASE_URL_OWNER;
 if (!haveDb && process.env.MANBITNA_REQUIRE_DB === '1') {
@@ -54,10 +54,7 @@ async function invite(page: import('@playwright/test').Page, request: APIRequest
   await page.fill('#email', email);
   await page.getByRole('button', { name: 'إضافة شخص' }).click();
   await expect(page.locator('.banner')).toContainText('تمت إضافة الشخص');
-  await pickPerson(page, name);
-  await page.locator('#role').selectOption('teacher');
-  await page.getByRole('button', { name: 'إرسال الدعوة' }).click();
-  await expect(page.locator('.banner')).toContainText('أُرسلت الدعوة');
+  await sendInvite(page, name, 'teacher');
   const [, path] = await mailTo(request, email, /https?:\/\/[^/\s]+(\/i\/[A-Za-z0-9_-]{43})/);
   return path;
 }
@@ -129,6 +126,7 @@ test('a revoked invitation link returns 410', async ({ page, browser, baseURL, r
   const name = `زائرة ${stamp}`;
   const link = await invite(page, request, name, `visitor.${stamp}@example.test`);
 
+  await page.goto(peopleFor(name));
   await page.locator('tr[data-testid=row]', { hasText: name }).locator('a.dv-id').click();
   const row = page.locator('.people-edit-form');
   await row.locator('details > summary').click();

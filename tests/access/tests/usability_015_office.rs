@@ -180,7 +180,7 @@ async fn shortcuts_to_people_and_school_settings_follow_the_destination_permissi
     assert!(page.body.contains("اطلب من المدير تغييره"), "it says who can do it");
     let record = site.web(Who::DeskAdmin, Method::GET, &guardian, None).await;
     assert_eq!(record.status, StatusCode::OK);
-    assert!(!record.body.contains("/administrator/admin/people"), "no link to the People list");
+    assert!(!record.body.contains(r#"data-testid="invite-offer""#), "no invite control without the permission");
     assert!(record.body.contains(r#"data-testid="guardian-invite-ask""#));
     // The refusals themselves stay for a direct visit.
     for destination in ["admin/settings", "admin/people"] {
@@ -201,7 +201,8 @@ async fn shortcuts_to_people_and_school_settings_follow_the_destination_permissi
     let page = site.web(Who::DeskAdmin, Method::GET, settings, None).await;
     assert!(page.body.contains(r#"href="/s/sidr/administrator/admin/settings""#));
     let record = site.web(Who::DeskAdmin, Method::GET, &guardian, None).await;
-    assert!(record.body.contains(r#"href="/s/sidr/administrator/admin/people""#));
+    // 057: the record itself offers the invitation, in place of the link to the People list.
+    assert!(record.body.contains(r#"data-testid="invite-offer""#));
     for destination in ["admin/settings", "admin/people"] {
         let direct = site.web(Who::DeskAdmin, Method::GET, &format!("/s/sidr/administrator/{destination}"), None).await;
         assert_eq!(direct.status, StatusCode::OK, "{destination}");
