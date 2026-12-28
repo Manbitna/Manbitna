@@ -868,6 +868,9 @@ components:
         view: {"type":"string"}
         q: {"type":"string"}
         sort: {"type":"string"}
+        title:
+          type: string
+          maxLength: 120
         filters: {"type":"object","additionalProperties":{"type":"string"}}
         ids: {"type":"array","items":{"type":"string","format":"uuid"}}
         all: {"type":"boolean"}

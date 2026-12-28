@@ -85,8 +85,8 @@ fn author(tr: Translator, s: &Suggestion) -> String {
 
 const SORTS: [&str; 1] = ["order"];
 /// The director's queue opens on what waits for a decision; a sender's own entries open on all.
-const QUEUE: ListDef<'static> = ListDef { views: &["open", "answered", "all"], filters: &[], sorts: &SORTS, aliases: &[("state", "answered", "view", "answered")] };
-const OWN: ListDef<'static> = ListDef { views: &["all", "open", "answered"], filters: &[], sorts: &SORTS, aliases: &[] };
+const QUEUE: ListDef<'static> = ListDef { views: &["open", "answered", "all"], filters: &[], aliases: &[("state", "answered", "view", "answered")] };
+const OWN: ListDef<'static> = ListDef { views: &["all", "open", "answered"], filters: &[], aliases: &[] };
 
 pub(crate) fn def(director: bool) -> ListDef<'static> {
     if director { QUEUE } else { OWN }
@@ -247,7 +247,7 @@ async fn page(
     // A queue that failed to load must not look empty (FR-005): the problem page offers the retry.
     let (items, _) = load(req, tr).await.map_err(|e| auth.internal(e))?;
     let state = ListState::parse(def(director), query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
-    let list = queue::data_view(tr, &fmt, &state, &spec(tr, director, base.clone()), &SORTS, &items);
+    let list = queue::data_view(tr, &fmt, &state, &spec(tr, director, base.clone()), &items);
     let gender = if actor.form_of_address.as_deref() == Some("f") { Gender::Female } else { Gender::Male };
     let person = actor.person_name_ar.clone().or_else(|| actor.person_name_latin.clone()).unwrap_or_default();
     let school = actor.school.name_ar.clone();

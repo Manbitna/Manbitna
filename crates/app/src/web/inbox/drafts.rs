@@ -11,7 +11,7 @@ use crate::ui::Cell;
 /// Worker's subrequest budget.
 const MAX_BULK: usize = 10;
 const SORTS: [&str; 2] = ["order", "text"];
-pub(crate) const DEF: ListDef<'static> = ListDef { views: &[], filters: &["group"], sorts: &SORTS, aliases: &[] };
+pub(crate) const DEF: ListDef<'static> = ListDef { views: &[], filters: &["group"], aliases: &[] };
 
 pub(crate) fn spec(tr: Translator, base: String) -> Spec {
     Spec {
@@ -94,7 +94,7 @@ pub(super) fn view(req: &Request<'_>, tr: Translator, pairs: &[(String, String)]
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let state = ListState::parse(DEF, pairs.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let prefix = format!("{}/drafts", base(&req.actor));
-    let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, prefix.clone()), &SORTS, items);
+    let mut list = queue::data_view(tr, &fmt, &state, &spec(tr, prefix.clone()), items);
     list.bulk = vec![Bulk { icon: "send".into(), label: tr.t("inbox-drafts-publish"), action: format!("{prefix}/publish-selected"), same_tab: true }];
     list
 }

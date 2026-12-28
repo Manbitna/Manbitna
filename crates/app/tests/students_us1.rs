@@ -726,6 +726,37 @@ async fn the_api_refuses_other_roles_hides_other_schools_and_never_shows_contact
 // ---------------------------------------------------------------------------------------------
 // 049 insurance status
 
+// 056: the chosen columns.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_column_choice_is_kept_per_list_and_adds_nothing_a_role_may_not_see() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let headings = |body: &str| body.split("<thead").nth(1).unwrap().split("</thead>").next().unwrap().matches("scope=\"col\"").count();
+    let usual = site.get(SIDR_DIRECTOR, &director).await;
+    assert!(usual.body.contains("dv-cbtn") && !usual.body.contains("data-on=\"true\""));
+
+    let fields = [("list", "students"), ("back", SIDR_DIRECTOR), ("known", "group"), ("known", "insurance"), ("rec", "group"), ("col", "insurance")];
+    let saved = site.form(&format!("{SIDR_DIRECTOR}/columns"), &director, &fields).await;
+    assert_eq!((saved.status, saved.header("location")), (StatusCode::SEE_OTHER, SIDR_DIRECTOR.to_string()));
+    let set = saved.header("set-cookie");
+    assert!(set.contains(&format!("Path={SIDR_DIRECTOR};")) && set.contains("HttpOnly"), "{set}");
+    let choice = set.split(';').next().unwrap();
+    let chosen = site.get(SIDR_DIRECTOR, &format!("{director}; {choice}")).await;
+    // Group off and insurance on: as many headings, and the button says the list is not the usual one.
+    assert_eq!(headings(&chosen.body), headings(&usual.body));
+    assert!(chosen.body.contains("sort=insurance") && !chosen.body.contains("sort=group") && chosen.body.contains("data-on=\"true\""));
+
+    // Another address is never the way back.
+    let away = site.form(&format!("{SIDR_DIRECTOR}/columns"), &director, &[("list", "students"), ("back", "https://example.org/"), ("known", "group"), ("rec", "group")]).await;
+    assert_eq!(away.header("location"), SIDR_DIRECTOR);
+
+    // A teacher naming insurance still gets no such column.
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let page = "/s/sidr/teacher/students";
+    let forged = choice.replace(&ids::MEMBERSHIP_SIDR_DIRECTOR.simple().to_string(), &ids::MEMBERSHIP_SIDR_AMINA_TEACHER.simple().to_string()).replace("_director=", "_teacher=");
+    assert!(!site.get(page, &format!("{teacher}; {forged}")).await.body.contains("sort=insurance"));
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_office_marks_filters_and_alone_sees_insurance() {
     let Some(site) = site().await else { return };
@@ -750,6 +781,17 @@ async fn the_office_marks_filters_and_alone_sees_insurance() {
     // People: the column took the place of form of address.
     let people = site.get("/s/sidr/director/admin/people?show=all", &director).await;
     assert!(people.body.contains("التأمين") && !people.body.contains("<th scope=\"col\">صيغة المخاطبة"));
+    // 056 FR-020: the birth date is on by default, the access status is off until chosen.
+    let ticked = |key: &str| {
+        let tag = people.body.split(&format!(r#"name="col" value="{key}""#)).nth(1).expect(key);
+        tag.split('>').next().unwrap().contains(" checked")
+    };
+    assert!(ticked("birth") && !ticked("access"));
+    // Saving the choice is answered on every list that has the picker, not "page not found".
+    for path in ["students", "office/staff", "admin/employees", "admin/people"] {
+        let saved = site.form(&format!("/s/sidr/director/{path}/columns"), &director, &[("list", "people"), ("known", "access"), ("col", "access")]).await;
+        assert_eq!(saved.status, 303, "{path}");
+    }
     let staff = site.get("/s/sidr/director/office/staff", &director).await;
     assert!(staff.body.contains("التأمين"));
     assert!(site.get(&format!("{SIDR_DIRECTOR}/{salma}/edit"), &director).await.body.contains(r#"data-testid="insurance""#));

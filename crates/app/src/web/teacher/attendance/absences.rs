@@ -106,7 +106,7 @@ fn refusal_text(r: Refusal, tr: Translator) -> String {
     }
 }
 
-const LIST: ListDef<'static> = ListDef { views: &["upcoming", "past"], filters: &[], sorts: &[], aliases: &[] };
+const LIST: ListDef<'static> = ListDef { views: &["upcoming", "past"], filters: &[], aliases: &[] };
 
 /// The caller's own absences: what is still to come or running, soonest first, and what is over.
 async fn absence_list(req: &db::context::Request<'_>, tr: Translator, state: &ListState, now: chrono::DateTime<chrono::Utc>) -> db::Result<DataView> {

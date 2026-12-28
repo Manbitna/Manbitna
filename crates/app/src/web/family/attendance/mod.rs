@@ -55,7 +55,7 @@ struct FamilyAttendancePage {
     list: DataView,
 }
 
-const LIST: ListDef<'static> = ListDef { views: &["all", "absent", "late"], filters: &["child", "date"], sorts: &[], aliases: &[] };
+const LIST: ListDef<'static> = ListDef { views: &["all", "absent", "late"], filters: &["child", "date"], aliases: &[] };
 
 /// The released marks of a pupil over the last month, or on the day of the state, and the pupil's name.
 async fn attendance_list(req: &db::context::Request<'_>, auth: &Auth, student_id: Uuid, state: &ListState, today: NaiveDate) -> Result<(String, DataView), Problem> {

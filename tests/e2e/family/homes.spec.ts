@@ -71,6 +71,10 @@ test('a student sees only their own space', async ({ browser, baseURL }, info) =
     await office.goto('/s/sidr/director/admin/people?show=students&q=' + encodeURIComponent('عمر الشريف'));
     const row = office.locator('tr[data-testid=row]', { hasText: 'عمر الشريف' });
     await expect(row).toHaveCount(1);
+    // 056 FR-020: access status is off until chosen.
+    await office.locator('.dv [popovertarget^="dv-c-"]').first().click();
+    await office.locator('.dv-cols form:visible').getByLabel('حالة الوصول').check();
+    await office.locator('.dv-cols form:visible').getByRole('button', { name: 'حفظ' }).click();
     if (await row.getByText(/حساب مرتبط|دعوة/).count()) {
       return null; // an earlier run on this database already invited him
     }

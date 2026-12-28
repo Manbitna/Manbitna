@@ -805,6 +805,7 @@ private fun SignedInSchool(
                 LocalMenuCounts provides counts,
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
                 com.manbitna.app.ui.LocalInviter provides inviter,
+                com.manbitna.app.ui.components.LocalColumnScope provides context.membershipId,
                 com.manbitna.app.conversations.LocalWriter provides com.manbitna.app.conversations.Writer(clients.conversations) {
                     open(SchoolRoute(SchoolPage.ConversationDetail, id = it))
                 },
@@ -951,7 +952,7 @@ private fun SignedInSchool(
                         onProfile = { kind, id -> open(SchoolRoute(if (kind == "staff") SchoolPage.StaffDetail else SchoolPage.GuardianRecord, id)) },
                         modifier = detailInsets,
                     )
-                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || route.page == SchoolPage.Activities || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets, bare = route.page == SchoolPage.PeopleAdmin || route.page == SchoolPage.Search || route.page == SchoolPage.Conversations || route.page == SchoolPage.Suggestions || route.page == SchoolPage.Activities || (route.page == SchoolPage.Account && route.id == AccountPage.NOTIFICATIONS)) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -1038,7 +1039,7 @@ private fun SignedInSchool(
                                 modifier,
                                 counts,
                             )
-                            SchoolPage.Admin -> AdminScreen(remember(access) { adminGroups(access) }, open, backAction, modifier)
+                            SchoolPage.Admin -> AdminScreen(remember(access) { adminGroups(access) }, open, modifier)
                             SchoolPage.Search -> SearchScreen(
                                 clients.office, context.role, access::allows, open, modifier,
                                 behaviour = clients.behaviour.takeIf { context.role == "teacher" || context.role == "director" },
@@ -1084,6 +1085,7 @@ private fun SignedInSchool(
                                 PeopleAdminScreen(
                                     vm, { person, target -> open(SchoolRoute(SchoolPage.MembershipManage, person.personId, target.membershipId)) },
                                     modifier,
+                                    onBack = backAction,
                                     monthNames = context.settings.monthNames,
                                     weekendDays = context.settings.weekendDays,
                                     print = clients.directories::list,

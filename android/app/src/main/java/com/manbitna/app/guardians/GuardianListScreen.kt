@@ -97,6 +97,7 @@ fun GuardianListScreen(
             name = "guardians-list",
             list = data,
             rows = rows,
+            printTitle = stringResource(R.string.guardians_directory_title),
             emptyText = stringResource(R.string.guardians_directory_empty),
             print = { print("guardians/print", it) },
             modifier = Modifier.weight(1f),

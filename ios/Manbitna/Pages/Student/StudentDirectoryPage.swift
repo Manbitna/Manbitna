@@ -51,7 +51,7 @@ struct StudentDirectoryPage: View {
         MbDataListView(
             list: data, rows: data.page.items.map(row), emptyText: emptyText, views: views,
             searchLabel: l10n.t(page.access.contacts ? "students-directory-search-label-contact" : "students-directory-search-label"),
-            filters: filters, onOpen: { page.open(.StudentRecord, id: $0.id) }, bulk: bulk,
+            filters: filters, onOpen: { page.open(.StudentRecord, id: $0.id) }, bulk: bulk, fields: fields, choiceList: "students",
             onFailure: { page.report(StudentFailure($0)) }, title: title,
             document: { [service = page.service] state throws(APIError) in try await service.printSelection(state, cards: false) }
         )
@@ -84,6 +84,20 @@ struct StudentDirectoryPage: View {
                 }
             }
         }
+    }
+
+    // Follow-up always shows what is missing, so there is nothing to choose there (FR-009).
+    private var fields: [MbColumn] {
+        guard data.state.view != "attention" else { return [] }
+        var out = [
+            MbColumn(key: "name", label: l10n.t("ui-col-name"), kind: .fixed),
+            MbColumn(key: "group", label: l10n.t("students-col-group")),
+            MbColumn(key: "guardian", label: l10n.t("students-col-guardian")),
+            MbColumn(key: "number", label: l10n.t("ui-col-id"), kind: .additional),
+        ]
+        if office { out.append(MbColumn(key: "insurance", label: l10n.t("insurance-col"), kind: .additional)) }
+        out.append(MbColumn(key: "status", label: l10n.t("ui-col-status"), kind: .fixed))
+        return out
     }
 
     private var views: [MbViewTab] {
@@ -148,7 +162,7 @@ struct StudentDirectoryPage: View {
 
     private func row(_ item: StudentSchemas.StudentSummary) -> MbDataRow {
         let attention = data.state.view == "attention"
-        var parts = item.insured.map { [l10n.insurance($0)] } ?? []
+        var parts: [String] = []
         parts += attention ? (item.attention ?? []).map { StudentLabels.attention($0, l10n) } : []
         parts += item.groups?.compactMap { $0.value as? String } ?? []
         if item.matchedVia == .guardianName, let via = item.viaGuardian {
@@ -173,11 +187,17 @@ struct StudentDirectoryPage: View {
         }
         return MbDataRow(
             id: item.studentId, title: item.displayName,
-            second: parts.count == (item.insured == nil ? 0 : 1) ? (parts + [mbLtr(item.schoolNumber)]).joined(separator: " · ") : parts.joined(separator: " · "),
+            second: parts.isEmpty ? mbLtr(item.schoolNumber) : parts.joined(separator: " · "),
             chip: attention ? nil : MbDataChip(
                 kind: item.status == .enrolled ? .present : .neutral, label: StudentLabels.status(item.status, l10n)
             ),
-            menu: menu
+            menu: menu,
+            details: [
+                "group": (item.groups?.compactMap { $0.value as? String } ?? []).joined(separator: "، "),
+                "guardian": item.primaryGuardian.map { l10n.t("students-row-guardian", relationshipWord($0.relationship), $0.name) } ?? "",
+                "number": mbLtr(item.schoolNumber),
+                "insurance": item.insured.map(l10n.insurance) ?? "",
+            ]
         )
     }
 

@@ -71,10 +71,9 @@ test('search: the rows follow the query, with or without vowel marks, by Latin s
   expect(await page.evaluate(() => (window as unknown as { __kept?: number }).__kept)).toBe(marker);
   await expect(page).toHaveURL(/[?&]q=/);
 
-  // The Latin spelling and a school ID.
+  // The Latin spelling. The school ID is optional on the row (056 FR-003), so it is not asserted.
   await search(page, 'Mohamed');
   await expect(rows(page).first()).toContainText('مُحَمَّد أَمِين');
-  await expect(rows(page).first()).toContainText('S26-');
 
   // A guardian's name: the row says through whom.
   await search(page, 'فاطمة بن علي');

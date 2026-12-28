@@ -182,6 +182,9 @@ struct State_ {
     /// The number a mark just changed, from the address (049).
     marked: Option<String>,
     offset: i64,
+    sort: String,
+    /// The columns this device keeps (056).
+    choice: crate::columns::Choice,
     notice: Option<&'static str>,
     problem: Option<String>,
     person: PersonForm,
@@ -434,6 +437,7 @@ fn listed<'a>(get: impl Fn(&str) -> Option<&'a str>) -> State_ {
         // Carried as `list_role` by this page's forms: the invitation form has a `role` of its own.
         role: get("list_role").or_else(|| get("role")).and_then(Role::parse),
         insured: get("insurance").and_then(listing::insured_value),
+        sort: get("sort").unwrap_or_default().to_string(),
         marked: get("marked").map(str::to_string),
         offset: get("cursor").and_then(|v| v.trim_start_matches("o:").parse::<i64>().ok()).unwrap_or(0).max(0),
         ..State_::default()
@@ -651,17 +655,20 @@ fn list_state(state: &State_) -> ListState {
         ("role", state.role.map(Role::as_str).unwrap_or_default()),
         ("insurance", insured_text(state.insured)),
         ("q", state.q.as_str()),
+        ("sort", state.sort.as_str()),
         ("cursor", if state.offset > 0 { cursor.as_str() } else { "" }),
     ];
-    ListState::parse(
-        ListDef { views: &VIEWS.map(|(key, _)| key), filters: &["show", "role", "insurance"], sorts: &[], aliases: &[] },
+    let mut list = ListState::parse(
+        ListDef { views: &VIEWS.map(|(key, _)| key), filters: &["show", "role", "insurance"], aliases: &[] },
         pairs,
-    )
+    );
+    list.choice = state.choice.clone();
+    list
 }
 
 fn view(list: listing::Listing, tr: Translator, actor: &Actor, state: &State_) -> DataView {
     let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
-    listing::view_of(list, tr, &fmt, &list_state(state), &[])
+    listing::view_of(list, tr, &fmt, &list_state(state))
 }
 
 /// The list's rows: one page from `page`, or (`None`, for the print) every result up to the print's
@@ -672,6 +679,8 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
     // A role filter looks across audiences unless one was asked for.
     let audience = state.show.unwrap_or(if state.role.is_some() { Audience::All } else { Audience::Staff });
     let office = may(actor, Action::ManageInsurance);
+    // A chosen heading sorts the whole list, not one page of the query.
+    let page = page.filter(|_| list_state(state).sort.is_empty());
     let mut query = PeopleQuery {
         q: Some(state.q.clone()).filter(|q| !q.trim().is_empty()),
         audience,
@@ -712,12 +721,9 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
             row.actions.items.extend(invite.items);
             if office {
                 let mine = insured.get(&p.person_id).map(|s| s.insured);
-                row.cells.insert(3, listing::insurance_cell(tr, mine));
+                row.cells.insert(4, listing::insurance_cell(tr, mine));
                 if let Some(mine) = mine {
                     row.actions.items.push(listing::insurance_action(tr, &base, p.person_id, mine, &list_state(state)));
-                    if mine {
-                        row.second = [row.second.as_str(), &tr.t("insurance-yes")].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
-                    }
                 }
             }
             row
@@ -739,6 +745,7 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
     email.optional = true;
     let mut access = listing::column(tr, "access", "erg-person-access", 18);
     access.trail = true;
+    access.kind = crate::data_view::FieldKind::Additional;
     Ok(listing::Listing {
         id: "people",
         title_key: "people-title",
@@ -748,12 +755,13 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &State_,
         filters: if office { vec![show, role, listing::insurance_filter(tr)] } else { vec![show, role] },
         columns: vec![
             listing::column(tr, "name", "people-col-name", 24),
-            listing::column(tr, "relation", "erg-person-relation", 18),
-            email,
+            listing::recommended(listing::column(tr, "birth", "students-field-dob", 14)),
+            listing::recommended(listing::column(tr, "relation", "erg-person-relation", 18)),
+            listing::recommended(email),
             access,
         ].into_iter().enumerate().fold(Vec::new(), |mut all, (i, column)| {
             // 049: where form of address was.
-            if i == 3 && office {
+            if i == 4 && office {
                 all.push(listing::insurance_column(tr));
             }
             all.push(column);
@@ -776,7 +784,9 @@ fn row(actor: &Actor, tr: Translator, state: &State_, writer: &crate::web::conve
     } else {
         Cell { ltr: true, ..Cell::plain(person.email.clone()) }
     };
-    let second = [&person.latin, &person.access_reason].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
+    let birth = p.date_of_birth.map(|d| crate::web::students::common::day(d, tr)).unwrap_or_default();
+    // The phone row shows the birth date by default (056 FR-020), so it leads the second line.
+    let second = [&person.latin, &birth, &person.access_reason].into_iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" · ");
     let edit = may(actor, Action::ManagePeople).then(|| person.edit_href.clone());
     let mut items = Vec::new();
     items.extend(writer.row(p.person_id, db::conversations::direct::Audience::Staff).or_else(|| writer.row(p.person_id, db::conversations::direct::Audience::Guardian)));
@@ -795,6 +805,7 @@ fn row(actor: &Actor, tr: Translator, state: &State_, writer: &crate::web::conve
         href: edit.unwrap_or_default(),
         cells: vec![
             Cell::plain(person.name),
+            Cell::plain(if birth.is_empty() { "–".to_string() } else { birth }),
             Cell::plain(person.relation),
             email,
             Cell::chip(person.access_kind, person.access_label),
@@ -835,17 +846,18 @@ pub(crate) async fn mark(req: Request<'_>, auth: &Auth, form: &Form, insured: bo
     Ok((href, changed))
 }
 
-async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
+async fn print(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewPeople)?;
-    print_people(req, &auth, &services, &Form::parse(&body)).await
+    print_people(req, &auth, &services, &headers, &Form::parse(&body)).await
 }
 
 /// The web's and the API's print of the list.
-pub(crate) async fn print_people(req: Request<'_>, auth: &Auth, services: &Services, form: &Form) -> Result<Response, Problem> {
+pub(crate) async fn print_people(req: Request<'_>, auth: &Auth, services: &Services, headers: &HeaderMap, form: &Form) -> Result<Response, Problem> {
     let tr = translator_for_actor(&req.actor);
-    let state = listed(|name| form.get(name));
+    let mut state = listed(|name| form.get(name));
+    state.choice = crate::columns::Choice::printing(headers, form, "people", &req.actor);
     let list = listing(&req, auth, tr, &state, None).await?;
     listing::print_listing(list, req, auth, services, tr, &list_state(&state), form).await
 }
@@ -874,6 +886,7 @@ async fn list(
     let state = State_ {
         saved: query.get("saved").and_then(|v| Uuid::parse_str(v).ok()),
         notice: query.get("notice").and_then(|n| notice_key(n)),
+        choice: crate::columns::Choice::of(&headers, "people", &req.actor),
         ..listed(|name| query.get(name).map(String::as_str))
     };
     page_response(&req, &auth, &state, headers.contains_key("hx-request"), StatusCode::OK).await

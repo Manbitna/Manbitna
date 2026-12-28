@@ -257,7 +257,7 @@ struct ChargePage {
     open: bool,
 }
 
-const DETAIL: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "due", "amount", "adjusted", "adjusted_on", "received", "allocated"], aliases: &[] };
+const DETAIL: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
 
 /// The instalments, adjustments and allocations of one charge under one bar (046), with every row or
 /// those of the selection. These records are only read here, so a row's id is its place on the page.
@@ -270,29 +270,13 @@ pub(crate) async fn charge_parts(req: &Request<'_>, auth: &Auth, charge: Uuid, s
     let key = |table: u128, i: usize| Uuid::from_u128((table << 64) | (i as u128 + 1));
     let row = |id: Uuid, testid: &str, cells: Vec<Cell>, second: String| Row { id: id.to_string(), name: cells[0].text.clone(), cells, second, testid: testid.into(), ..Row::default() };
 
-    let mut instalments: Vec<_> = detail.instalments.iter().enumerate().filter(|(i, _)| listing::chosen(ids, key(1, *i))).collect();
-    let mut adjustments: Vec<_> = detail.adjustments.iter().enumerate().filter(|(i, _)| listing::chosen(ids, key(2, *i))).collect();
-    let mut allocations: Vec<_> = detail.allocations.iter().enumerate().filter(|(i, _)| listing::chosen(ids, key(3, *i))).collect();
-    match state.sort.as_str() {
-        "due" => instalments.sort_by_key(|(_, i)| i.due_on),
-        "amount" => instalments.sort_by_key(|(_, i)| i.amount),
-        "adjusted" => adjustments.sort_by_key(|(_, a)| a.amount),
-        "adjusted_on" => adjustments.sort_by_key(|(_, a)| a.created_at),
-        "received" => allocations.sort_by_key(|(_, a)| a.received_on),
-        "allocated" => allocations.sort_by_key(|(_, a)| a.amount),
-        _ => {}
-    }
-    if state.desc {
-        match state.sort.as_str() {
-            "due" | "amount" => instalments.reverse(),
-            "adjusted" | "adjusted_on" => adjustments.reverse(),
-            _ => allocations.reverse(),
-        }
-    }
+    let instalments: Vec<_> = detail.instalments.iter().enumerate().filter(|(i, _)| listing::chosen(ids, key(1, *i))).collect();
+    let adjustments: Vec<_> = detail.adjustments.iter().enumerate().filter(|(i, _)| listing::chosen(ids, key(2, *i))).collect();
+    let allocations: Vec<_> = detail.allocations.iter().enumerate().filter(|(i, _)| listing::chosen(ids, key(3, *i))).collect();
 
     let mut list = listing::empty_list(tr, "charge", tr.t("tuition-instalments"), path.clone(), state, tr.t("tuition-instalments-empty"));
     list.heading = tr.t("tuition-instalments");
-    let sorted = |key: &str, label: &str, width: u8| listing::sortable(listing::column(tr, key, label, width), state, &path);
+    let sorted = |key: &str, label: &str, width: u8| listing::column(tr, key, label, width);
     list.columns = vec![
         listing::column(tr, "seq", "tuition-instalment", 30),
         DvColumn { trail: true, ..listing::numeric(sorted("amount", "tuition-amount", 30)) },
@@ -370,7 +354,7 @@ pub(crate) async fn print_charge(auth: Auth, db: &Db, services: &Services, id: U
     let list = charge_parts(&req, &auth, id, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "charge", "tuition-charge-title", Vec::new(), ids.is_some());
-    listing::print(req, &auth, &services, table).await
+    listing::print(req, &auth, &services, form, table).await
 }
 
 pub(crate) fn status_chip(status: &str) -> &'static str {

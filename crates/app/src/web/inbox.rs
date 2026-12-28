@@ -156,10 +156,13 @@ pub(super) fn settings_links(a: &Actor, tr: Translator) -> Vec<Tab> {
 }
 
 /// What was received (all, unread, archived), and the sender's own folder.
-const LIST: ListDef<'static> = ListDef { views: &["received", "unread", "archived", "sent"], filters: &["childId"], sorts: &[], aliases: &[] };
+const LIST: ListDef<'static> = ListDef { views: &["received", "unread", "archived", "sent"], filters: &["childId"], aliases: &[] };
 
 /// The notices of a state, `limit` from its cursor. A guardian narrows them to one child.
 async fn notice_list(req: &Request<'_>, tr: Translator, state: &ListState, limit: i64) -> Result<DataView, Refusal> {
+    // A chosen heading sorts the whole list, not one page of the query.
+    let sorting = !state.sort.is_empty() && limit != ALL;
+    let limit = if sorting { ALL } else { limit };
     let view = match state.view.as_str() {
         "sent" => NoticeView::Sent,
         "unread" => NoticeView::Unread,
@@ -169,7 +172,7 @@ async fn notice_list(req: &Request<'_>, tr: Translator, state: &ListState, limit
     let prefix = base(&req.actor);
     let children = inbox::children(req).await?;
     let child = Uuid::parse_str(state.filter("childId")).ok();
-    let after = state.cursor.as_deref().and_then(|c| Uuid::parse_str(c).ok());
+    let after = state.cursor.as_deref().filter(|_| !sorting).and_then(|c| Uuid::parse_str(c).ok());
     let page = inbox::list_notices(req, view, child, after, limit).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let empty = view.as_str().replace("unread", "received");
@@ -231,6 +234,11 @@ async fn notice_list(req: &Request<'_>, tr: Translator, state: &ListState, limit
         .collect();
     list.total = page.total;
     list.next_href = page.next_cursor.map(|c| state.with_cursor(&prefix, &c.to_string()));
+    if sorting {
+        list.next_href = None;
+        return Ok(listing::paged(list, state, &fmt));
+    }
+    list.link_headings(state);
     list.counted(&fmt);
     Ok(list)
 }

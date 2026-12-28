@@ -53,7 +53,7 @@ struct StatusPage {
     reminder: Option<(Uuid, i32)>,
 }
 
-const RECIPIENTS: ListDef<'static> = ListDef { views: &["unopened", "opened", "all"], filters: &[], sorts: &["default", "person"], aliases: &[] };
+const RECIPIENTS: ListDef<'static> = ListDef { views: &["unopened", "opened", "all"], filters: &[], aliases: &[] };
 
 /// Who a notice reached, as one data view, with every row of the view or of the selection.
 async fn recipient_list(req: &Request<'_>, auth: &Auth, notice: Uuid, state: &ListState, ids: Option<&[Uuid]>) -> Result<DataView, Problem> {
@@ -67,14 +67,8 @@ async fn recipient_list(req: &Request<'_>, auth: &Auth, notice: Uuid, state: &Li
     let mut list = listing::empty_list(tr, "recipients", tr.t("inbox-recipient-status"), path.clone(), state, tr.t("inbox-no-recipients"));
     list.views = listing::views(state, &path, &fmt, &counts);
     people.retain(|p| (state.view == "all" || opened(&p.state) == (state.view == "opened")) && listing::chosen(ids, p.id));
-    if state.sort == "person" {
-        people.sort_by(|a, b| a.label.cmp(&b.label));
-        if state.desc {
-            people.reverse();
-        }
-    }
     list.columns = vec![
-        listing::sortable(listing::column(tr, "person", "records-person", 40), state, &path),
+        listing::column(tr, "person", "records-person", 40),
         DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 24) },
         DvColumn { optional: true, ..listing::column(tr, "relationship", "records-relationship", 24) },
     ];
@@ -154,7 +148,7 @@ pub(crate) async fn print_recipients(auth: Auth, db: &Db, services: &Services, n
     let list = recipient_list(&req, &auth, notice, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "notice_recipients", "inbox-recipient-status", Vec::new(), ids.is_some());
-    listing::print(req, &auth, services, table).await
+    listing::print(req, &auth, services, form, table).await
 }
 
 async fn remind(

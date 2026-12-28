@@ -3,7 +3,7 @@
 //!
 //! | Budget | Limit | What is measured |
 //! |---|---|---|
-//! | Product CSS | 30 KB gzip | `tokens.css` + `base.css` + `components.css` + `print.css`, each gzipped on its own and added up (the bytes a product page downloads) |
+//! | Product CSS | 35 KB gzip | `tokens.css` + `base.css` + `components.css` + `print.css`, each gzipped on its own and added up (the bytes a product page downloads) |
 //! | Each font | 100 KB | the `.woff2` file in `static/fonts/` (already compressed, so raw size) |
 //! | Icon sprite | 15 KB gzip | `static/icons.svg` |
 //! | Page JS | 30 KB gzip | per `/design` page, the scripts that page references |
@@ -34,7 +34,8 @@ pub const KB: u64 = 1024;
 // Raised 26 → 27 KB on 2026-12-22: 26 KB had 9 bytes of room left, and 033 phone web adds the School page, the Messages segments and the scanner destination, with no unused style to remove.
 // Raised 27 → 30 KB on 2026-12-23: the 046 data view adds ~2.3 KB while the lists it replaces still use the old
 // list styles. Lower it again when the last list is converted and those styles are deleted.
-pub const CSS_GZIP_MAX: u64 = 30 * KB;
+// Raised 30 → 35 KB on 2026-12-27 (owner decision): the 056 column picker did not fit.
+pub const CSS_GZIP_MAX: u64 = 35 * KB;
 pub const FONT_MAX: u64 = 100 * KB;
 pub const SPRITE_GZIP_MAX: u64 = 15 * KB;
 pub const PAGE_JS_GZIP_MAX: u64 = 30 * KB;

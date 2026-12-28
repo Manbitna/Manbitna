@@ -261,7 +261,7 @@ fn blocking_line(tr: Translator, fmt: &SchoolFormat, b: &Blocking) -> String {
 // ---------------------------------------------------------------------------------------------
 // The list
 
-const DEF: ListDef = ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
+const DEF: ListDef = ListDef { views: &[], filters: &[], aliases: &[] };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum VersionState {
@@ -426,7 +426,7 @@ pub(crate) async fn document(req: Request<'_>, auth: &Auth, services: &Services,
         }
     };
     let table = listing::printed(&list, &ListState::parse(DEF, std::iter::empty()), &fmt, "timetables", "timetable-title", Vec::new(), ids.is_some());
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }
 
 async fn week_slots(req: &Request<'_>, actor: &Actor, rows: &[TimetableRow], today: chrono::NaiveDate) -> Result<((chrono::NaiveDate, chrono::NaiveDate), Vec<PreviewSlot>), db::Error> {

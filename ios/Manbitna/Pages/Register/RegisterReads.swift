@@ -157,7 +157,8 @@ func printRegister(
     _ attendance: Attendance004.Client, membershipId: String, sessionId: String, _ state: MbDataViewState
 ) async throws(APIError) -> Data {
     let body = Components.Schemas.ListPrint(
-        view: state.view, q: state.q.isEmpty ? nil : state.q, filters: .init(additionalProperties: state.filters),
+        view: state.view, q: state.q.isEmpty ? nil : state.q, title: state.title.isEmpty ? nil : state.title,
+        filters: .init(additionalProperties: state.filters),
         ids: Array(state.ids), all: state.all
     )
     return try await API.run {

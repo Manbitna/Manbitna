@@ -40,7 +40,7 @@ pub fn routes() -> Router<Config> {
         .route("/s/{slug}/{role}/finance/tuition/schedules/print", post(print))
 }
 
-const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name", "amount"], aliases: &[] };
+const DEF: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "finance/schedules.html")]
@@ -77,22 +77,14 @@ async fn schedule_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: O
     let targets = reads::schedule_targets(&req.tx).await.map_err(|e| auth.internal(e))?;
     let target_name = |id: Option<Uuid>| targets.iter().find(|t| Some(t.id) == id).map(|t| t.name.clone()).unwrap_or_default();
     found.retain(|s| listing::chosen(ids, s.id));
-    match state.sort.as_str() {
-        "name" => found.sort_by_key(|s| arabic::normalise(&s.name)),
-        "amount" => found.sort_by_key(|s| s.amount),
-        _ => {}
-    }
-    if state.desc {
-        found.reverse();
-    }
     let b = base(&req.actor);
     let path = format!("{b}/schedules");
     let can_write = crate::page::may(&req.actor, Action::RecordTuition);
     let mut list = listing::empty_list(tr, "schedules", tr.t("tuition-schedules-title"), path.clone(), state, tr.t("tuition-schedules-empty"));
     list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "tuition-schedule-name", 30), state, &path),
+        listing::column(tr, "name", "tuition-schedule-name", 30),
         listing::column(tr, "target", "tuition-schedule-target", 24),
-        listing::numeric(listing::sortable(listing::column(tr, "amount", "tuition-amount", 18), state, &path)),
+        listing::numeric(listing::column(tr, "amount", "tuition-amount", 18)),
         listing::column(tr, "due", "tuition-due-day-label", 18),
     ];
     list.columns[2].trail = true;
@@ -132,7 +124,7 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, Extension(services): Ex
     let (list, _) = schedule_list(&req, &auth, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "fee_schedules", "tuition-schedules-title", Vec::new(), ids.is_some());
-    listing::print(req, &auth, &services, table).await
+    listing::print(req, &auth, &services, &form, table).await
 }
 
 #[allow(clippy::too_many_arguments)]

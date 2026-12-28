@@ -81,6 +81,7 @@ internal fun RegisterOfficeList(
             name = "register",
             list = list,
             rows = rows,
+            printTitle = title,
             emptyText = stringResource(R.string.records_no_pupils),
             print = print,
             modifier = Modifier.weight(1f),

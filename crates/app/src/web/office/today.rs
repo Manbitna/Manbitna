@@ -38,7 +38,6 @@ const SORTS: [&str; 3] = ["time", "group", "teacher"];
 pub(crate) const DEF: ListDef<'static> = ListDef {
     views: &["all", "late", "noteacher", "cancelled"],
     filters: &["date", "teacher", "room"],
-    sorts: &SORTS,
     aliases: &[],
 };
 

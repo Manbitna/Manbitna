@@ -247,6 +247,8 @@ pub struct PersonEntry {
     pub memberships: Vec<PersonMembership>,
     pub student_record: bool,
     pub staff_record: bool,
+    /// Set only for a pupil: the date of their student record (056 FR-020).
+    pub date_of_birth: Option<chrono::NaiveDate>,
 }
 
 impl PersonEntry {
@@ -386,7 +388,8 @@ pub async fn search_names(tx: &impl GenericClient, query: &str, limit: i64) -> R
 const PERSON_COLUMNS: &str = "p.id, p.name_ar, p.name_latin, p.email::text, \
     EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id), p.form_of_address, \
     EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id), \
-    EXISTS (SELECT 1 FROM staff s WHERE s.school_id = p.school_id AND s.person_id = p.id)";
+    EXISTS (SELECT 1 FROM staff s WHERE s.school_id = p.school_id AND s.person_id = p.id), \
+    (SELECT s.date_of_birth FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id LIMIT 1)";
 
 /// "The person can be insured" (049) over the alias `p`.
 const INSURABLE: &str = "EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id) \
@@ -470,7 +473,7 @@ pub async fn list_people_with_facets(tx: &impl GenericClient, query: &PeopleQuer
             ],
         )
         .await?;
-    let facets = rows.first().map(|r| Ok::<_, Error>(PeopleFacets { all: r.try_get(8)?, without_email: r.try_get(9)?, address_unset: r.try_get(10)?, invited: r.try_get(11)?, linked: r.try_get(12)? })).transpose()?.unwrap_or_default();
+    let facets = rows.first().map(|r| Ok::<_, Error>(PeopleFacets { all: r.try_get(9)?, without_email: r.try_get(10)?, address_unset: r.try_get(11)?, invited: r.try_get(12)?, linked: r.try_get(13)? })).transpose()?.unwrap_or_default();
     let rows = rows.into_iter().filter(|r| r.get::<_, Option<Uuid>>(0).is_some()).collect();
     Ok((with_memberships(tx, rows).await?, facets))
 }
@@ -506,6 +509,7 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
                 memberships: Vec::new(),
                 student_record: r.try_get(6)?,
                 staff_record: r.try_get(7)?,
+                date_of_birth: r.try_get(8)?,
             })
         })
         .collect::<Result<_>>()?;

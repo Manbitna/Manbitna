@@ -85,6 +85,7 @@ pub fn routes() -> Router<Config> {
         .merge(conversations::routes())
         .merge(admin::routes())
         .merge(students::routes())
+        .merge(crate::columns::routes())
         .merge(office::routes())
         .merge(activities::routes())
         .merge(teacher::routes())

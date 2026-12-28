@@ -1,5 +1,7 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.activity.compose.BackHandler
@@ -93,6 +95,10 @@ data class MbDataViewState(
     val ids: Set<String> = emptySet(),
     val all: Boolean = false,
     val selecting: Boolean = false,
+    /** The title typed for one printout (056 FR-019); only the state handed to `onPrint` carries it. */
+    val title: String = "",
+    /** The extra columns a printout adds (056 FR-016); only the state handed to `onPrint` carries them. */
+    val columns: List<String> = emptyList(),
 ) : Serializable {
     /** A new view, search or filter clears the selection (FR-022); the same value changes nothing. */
     fun withView(key: String?) = if (key == view) this else leaveSelection().copy(view = key)
@@ -151,10 +157,14 @@ data class MbDataRow(
     val amount: String? = null,
     val amountDanger: Boolean = false,
     val chip: MbDataChip? = null,
+    /** The column that carries [chip]: the chip goes when a person hides that column. */
+    val chipColumn: String? = null,
     val button: MbDataAction? = null,
     val menu: List<MbDataAction> = emptyList(),
     /** Day heading of day lists; a heading is drawn where it changes. */
     val day: String? = null,
+    /** 056: the parts of the second line a person can choose, by field key. */
+    val details: Map<String, String> = emptyMap(),
 )
 
 /** An empty [key] is the default view wherever it stands; [count] is null when nobody counted it. */
@@ -178,7 +188,8 @@ fun mbLtr(text: String) = "\u2066$text\u2069"
 /**
  * Views, bar, chips, rows, footer, selection bar and the empty, loading and failed states of a list.
  * It scrolls by itself. [total] counts every result of [state]; [rows] are those loaded.
- * [onPrint] reads [state] (ids, or all, or neither). [views] start with the default.
+ * [onPrint] gets the state to print (ids, or all, or neither, and a typed title); [printTitle] is the usual
+ * title it offers to change. [views] start with the default.
  */
 @Composable
 fun MbDataView(
@@ -187,7 +198,8 @@ fun MbDataView(
     rows: List<MbDataRow>,
     total: Int,
     emptyText: String,
-    onPrint: () -> Unit,
+    printTitle: String,
+    onPrint: (MbDataViewState) -> Unit,
     modifier: Modifier = Modifier,
     views: List<MbViewTab> = emptyList(),
     /** Null on lists without search. */
@@ -211,13 +223,29 @@ fun MbDataView(
     header: (@Composable () -> Unit)? = null,
     /** The one line of totals of a money list, above the footer (046 FR-003). */
     totals: String? = null,
+    /** 056: the details a person can choose; empty leaves the list without a picker. */
+    fields: List<MbColumn> = emptyList(),
+    /** Which list the choice is kept for. */
+    choiceList: String = "",
 ) {
     val space = LocalMbSpacing.current
+    val (choice, saveChoice) = rememberColumnChoice(choiceList)
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val shownRows = if (fields.isEmpty()) rows else rows.map { row ->
+        val hidden = fields.any { it.key == row.chipColumn && !it.shown(choice) }
+        row.copy(second = if (choice.isEmpty()) row.second else row.joined(fields, choice), chip = row.chip.takeUnless { hidden })
+    }
+    // What the printout adds, and `-key` for each recommended detail a person took off (056 FR-016).
+    val added = fields.filter { it.kind == MbColumnKind.Additional && it.shown(choice) }.map { it.key } +
+        fields.filter { it.kind == MbColumnKind.Recommended && !it.shown(choice) }.map { "-${it.key}" }
     var menuFor by rememberSaveable { mutableStateOf<String?>(null) }
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    // The title being typed before a print; null when nothing is asked.
+    var naming by rememberSaveable { mutableStateOf<String?>(null) }
+    val askTitle = { naming = printTitle }
     var barHeight by rememberSaveable { mutableStateOf(0) }
     BackHandler(enabled = state.selecting) { onStateChange(state.leaveSelection()) }
-    val loaded = rows.map { it.id }
+    val loaded = shownRows.map { it.id }
 
     // Rows sit on the card's ground with inset separators, as in MbListCard.
     CompositionLocalProvider(LocalMbInCard provides true) { // The card keeps off whatever sits above and below it (046 FR-001).
@@ -231,10 +259,13 @@ fun MbDataView(
                 }
                 // The two bars trade places at one height and the chips stay, so that no row moves under the finger.
                 if (state.selecting) {
-                    SelectionBar(state, total, bulk, onStateChange, onPrint, Modifier.heightIn(min = maxOf(64.dp, with(LocalDensity.current) { barHeight.toDp() })))
+                    SelectionBar(state, total, bulk, onStateChange, askTitle, Modifier.heightIn(min = maxOf(64.dp, with(LocalDensity.current) { barHeight.toDp() })))
                 } else {
                     Box(Modifier.onSizeChanged { barHeight = it.height }) {
-                        DataBar(state, onStateChange, searchLabel, filters.isNotEmpty() || sorts.isNotEmpty(), onPrint) { sheetOpen = true }
+                        DataBar(
+                            state, onStateChange, searchLabel, filters.isNotEmpty() || sorts.isNotEmpty(), askTitle,
+                            onColumns = if (fields.isEmpty()) null else ({ choosing = true }), chose = choice.isNotEmpty(),
+                        ) { sheetOpen = true }
                     }
                 }
                 FilterChips(state, filters, onStateChange)
@@ -263,7 +294,7 @@ fun MbDataView(
             rows.isEmpty() -> item("empty") { StateBlock(emptyText, null, null) {} }
             else -> {
                 var day: String? = null
-                val entries = rows.map { row -> row to row.day.takeIf { it != day }.also { day = row.day } }
+                val entries = shownRows.map { row -> row to row.day.takeIf { it != day }.also { day = row.day } }
                 items(entries, key = { it.first.id }) { (row, heading) ->
                     Column(Modifier.cardSlice(top = false, bottom = false)) {
                         if (heading != null) DayHeading(heading)
@@ -289,7 +320,28 @@ fun MbDataView(
         }
     } }
 
-    rows.firstOrNull { it.id == menuFor }?.let { row ->
+    if (choosing) {
+        MbColumnsSheet(fields, choice, rows.firstOrNull(), onSave = { saveChoice(it); choosing = false }, onDismiss = { choosing = false })
+    }
+    naming?.let { typed ->
+        val print = {
+            naming = null
+            onPrint(state.copy(title = typed.trim().takeIf { it != printTitle }.orEmpty(), columns = added))
+        }
+        MbBottomSheet(onDismiss = { naming = null }, title = stringResource(R.string.progress_print_action)) {
+            Column(Modifier.padding(horizontal = space.s4, vertical = space.s2), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                MbTextField(
+                    value = typed,
+                    onValueChange = { naming = it.take(120) },
+                    label = stringResource(R.string.dv_print_title),
+                    imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { print() }),
+                )
+                MbButton(stringResource(R.string.progress_print_action), print, Modifier.fillMaxWidth())
+            }
+        }
+    }
+    shownRows.firstOrNull { it.id == menuFor }?.let { row ->
         MbBottomSheet(onDismiss = { menuFor = null }, title = row.title) { MbRowMenu(row) { menuFor = null } }
     }
     if (sheetOpen) {
@@ -407,6 +459,8 @@ private fun DataBar(
     searchLabel: String?,
     hasSheet: Boolean,
     onPrint: () -> Unit,
+    onColumns: (() -> Unit)?,
+    chose: Boolean,
     onFilter: () -> Unit,
 ) {
     val colors = LocalMbColors.current
@@ -433,6 +487,14 @@ private fun DataBar(
                 onClick = onFilter,
                 modifier = if (on > 0) Modifier.clip(RoundedCornerShape(space.radiusControl)).background(colors.mainTint) else Modifier,
                 badgeCount = on,
+            )
+        }
+        if (onColumns != null) {
+            MbIconButton(
+                icon = R.drawable.ic_columns,
+                contentDescription = stringResource(R.string.dv_columns),
+                onClick = onColumns,
+                modifier = if (chose) Modifier.clip(RoundedCornerShape(space.radiusControl)).background(colors.mainTint) else Modifier,
             )
         }
         MbIconButton(R.drawable.ic_printer, stringResource(R.string.progress_print_action), onPrint)

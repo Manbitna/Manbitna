@@ -71,6 +71,9 @@ pub fn person_json(actor: &Actor, p: &PersonEntry) -> Value {
             })).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
     });
+    if let Some(day) = p.date_of_birth {
+        out["date_of_birth"] = json!(day.to_string());
+    }
     if !p.is_guardian() || actor.has_permission(Permission::ContactVisibility) {
         out["email"] = json!(p.email);
     }
@@ -174,7 +177,7 @@ async fn print(
     let mut input: ApiPrint = read_json(&headers, &body)?;
     // The API's list is about everyone unless asked otherwise.
     input.filters.entry("show".to_string()).or_insert_with(|| "all".to_string());
-    crate::web::admin::people::print_people(req, &auth, &services, &input.form(&["show", "role", "insurance"])).await
+    crate::web::admin::people::print_people(req, &auth, &services, &axum::http::HeaderMap::new(), &input.form(&["show", "role", "insurance"])).await
 }
 
 /// 049: marks the selected people, or every result of the state.

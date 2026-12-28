@@ -178,6 +178,7 @@ private fun InventoryList(
             name = "inventory-list",
             list = data,
             rows = rows,
+            printTitle = stringResource(R.string.inventory_title),
             emptyText = stringResource(R.string.inventory_empty),
             print = { print("inventory/print", it) },
             modifier = Modifier.weight(1f),

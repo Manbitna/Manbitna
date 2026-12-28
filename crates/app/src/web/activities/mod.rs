@@ -195,6 +195,7 @@ fn table(tr: Translator, fmt: &SchoolFormat, a: &Activity, pupils: &[Pupil], sup
     Table {
         kind: "activity-list",
         title_key: "activities-print-title",
+        title: String::new(),
         chips: vec![a.name.clone(), a.place.clone(), fmt.date(a.day), times(fmt, a)],
         columns,
         numeric: Vec::new(),
@@ -306,7 +307,7 @@ struct ListPage {
 }
 
 fn list_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> ListState {
-    ListState::parse(ListDef { views: &VIEWS, filters: &[], sorts: &[], aliases: &[] }, pairs)
+    ListState::parse(ListDef { views: &VIEWS, filters: &[], aliases: &[] }, pairs)
 }
 
 async fn listing_of(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListState) -> Result<listing::Listing, Problem> {
@@ -387,7 +388,7 @@ async fn list(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Quer
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let state = list_state(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let found = listing_of(&req, &auth, tr, &state).await?;
-    let view = listing::view_of(found, tr, &fmt, &state, &[]);
+    let view = listing::view_of(found, tr, &fmt, &state);
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: view }, &headers)?));
     }
@@ -786,7 +787,7 @@ fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil],
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let base = format!("{}/{}", base(&req.actor), a.id);
     let views: &[&str] = if a.consent_required { &ANSWER_VIEWS } else { &ANSWER_VIEWS[..1] };
-    let state = ListState::parse(ListDef { views, filters: &[], sorts: &[], aliases: &[] }, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let state = ListState::parse(ListDef { views, filters: &[], aliases: &[] }, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let q = arabic::normalise(&state.q);
     let found: Vec<&Pupil> = pupils.iter().filter(|p| q.is_empty() || arabic::normalise(&p.name).contains(&q)).collect();
     let labels = ["activities-view-all", "activities-answer-agreed", "activities-answer-declined", "activities-answer-none"];
@@ -861,7 +862,7 @@ fn pupil_list(req: &Request<'_>, tr: Translator, a: &Activity, pupils: &[Pupil],
         empty: tr.t("activities-no-students"),
         bulk,
     };
-    listing::view_of(list, tr, &fmt, &state, &[])
+    listing::view_of(list, tr, &fmt, &state)
 }
 
 fn in_view(view: &str, p: &Pupil) -> bool {

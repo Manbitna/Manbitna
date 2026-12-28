@@ -69,7 +69,8 @@ internal fun NoticeStatusScreen(membership: InboxApi.Membership, id: String, mod
                 rows = recipients.map { MbDataRow(it.id, it.label, second = labels.getValue(it.id)) },
                 total = page.total ?: recipients.size,
                 emptyText = stringResource(R.string.inbox_no_recipients),
-                onPrint = { printing = state.copy(view = view); printer.print() },
+                printTitle = stringResource(R.string.inbox_recipient_status),
+                onPrint = { printing = it.copy(view = view); printer.print() },
                 views = listOf(
                     MbViewTab("unopened", stringResource(R.string.inbox_not_opened), counts["unopened"] ?: 0),
                     MbViewTab("opened", stringResource(R.string.inbox_opened), counts["opened"] ?: 0),

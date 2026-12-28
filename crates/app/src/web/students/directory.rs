@@ -119,7 +119,6 @@ fn def(role: Role) -> ListDef<'static> {
             Role::Teacher => &["group"],
             _ => &[],
         },
-        sorts: &["name"],
         aliases: &ALIASES,
     }
 }
@@ -312,10 +311,19 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
     let actor = &req.actor;
     let base = base_path(actor);
     let root = base.strip_suffix("/students").unwrap_or(&base).to_string();
+    let asked = state.clone();
     let (query, narrow) = query_of(&state, None);
     let forbidden = || auth.problem(ProblemCode::Forbidden);
     let counts = crate::students::directory_counts(req, &query, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
-    let DirectoryPage { hits, next, view } = crate::students::directory_narrowed(req, &query, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
+    let DirectoryPage { mut hits, next, view } = crate::students::directory_narrowed(req, &query, narrow).await.map_err(|e| auth.internal(e))?.ok_or_else(forbidden)?;
+    // A chosen heading sorts the whole list, not the page the query cut.
+    let sorting = !asked.sort.is_empty();
+    let mut cut = false;
+    if sorting {
+        let mut first = asked.clone();
+        first.cursor = None;
+        (hits, cut) = every_hit(req, auth, &first, &Form::parse(b""), None).await?;
+    }
     let ids: Vec<Uuid> = hits.iter().map(|h| h.student_id).collect();
     let grouped = grouped(actor.role);
     let groups = if grouped { db::search::student_groups(&req.tx, &ids, actor.school.today).await.map_err(|e| auth.internal(e))? } else { HashMap::new() };
@@ -324,17 +332,15 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
 
     let missing = state.view == "attention";
     let column = |key: &str, label: &str, width: u8| DvColumn { key: key.into(), column: Column { label: tr.t(label), ..Column::default() }, width, ..DvColumn::default() };
-    let mut name = column("name", "ui-col-name", 26);
-    name.column.href = state.with_sort(&base, "name");
-    name.column.sort = if state.desc { "descending" } else { "ascending" }.into();
+    let name = column("name", "ui-col-name", 26);
     let mut columns = vec![name];
     if grouped {
-        columns.push(column("group", "students-col-group", 18));
+        columns.push(listing::recommended(column("group", "students-col-group", 18)));
     }
     if view.guardians {
-        columns.push(column("guardian", "students-col-guardian", 26));
+        columns.push(listing::recommended(column("guardian", "students-col-guardian", 26)));
     }
-    columns.push(DvColumn { optional: true, ..column("number", "ui-col-id", 14) });
+    columns.push(DvColumn { kind: crate::data_view::FieldKind::Additional, optional: true, ..column("number", "ui-col-id", 14) });
     let office = may(actor, domain::Action::ManageInsurance);
     if office {
         columns.push(listing::insurance_column(tr));
@@ -370,9 +376,6 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
             cells.push(Cell::ltr_text(row.number.clone()));
             if office {
                 cells.push(listing::insurance_cell(tr, Some(hit.insured)));
-                if hit.insured {
-                    second.push(tr.t("insurance-yes"));
-                }
             }
             if missing {
                 let text = hit.attention.iter().map(|a| tr.t(a.message_key())).collect::<Vec<_>>().join(" · ");
@@ -456,6 +459,7 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
         filters,
         heading: String::new(),
         columns,
+        fields: Vec::new(),
         rows,
         more: Vec::new(),
         totals: Vec::new(),
@@ -471,6 +475,16 @@ async fn view_of(req: &db::context::Request<'_>, auth: &Auth, tr: Translator, mu
         action: base,
     };
     data.counted(&fmt);
+    if sorting {
+        data.next_href = None;
+        let mut data = listing::paged(data, &asked, &fmt);
+        if cut {
+            let held = data.total as usize;
+            data.cut_at(held, &fmt);
+        }
+        return Ok(data);
+    }
+    data.link_headings(&asked);
     Ok(data)
 }
 
@@ -494,7 +508,8 @@ async fn index(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let state = state_of(req.actor.role, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let mut state = state_of(req.actor.role, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    state.choice = crate::columns::Choice::of(&headers, "students", &req.actor);
     if !may(&req.actor, domain::Action::ListStudents) {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
@@ -521,9 +536,10 @@ async fn print(
     auth: Auth,
     Extension(db): Extension<Db>,
     Extension(services): Extension<crate::services::Services>,
+    headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
-    print_batch(auth, &db, &services, &Form::parse(&body), None, false).await
+    print_batch(auth, &db, &services, &headers, &Form::parse(&body), None, false).await
 }
 
 async fn print_cards(
@@ -532,18 +548,18 @@ async fn print_cards(
     Extension(services): Extension<crate::services::Services>,
     body: Bytes,
 ) -> Result<Response, Problem> {
-    print_batch(auth, &db, &services, &Form::parse(&body), Some(&services.settings.check_in_secret), true).await
+    print_batch(auth, &db, &services, &HeaderMap::new(), &Form::parse(&body), Some(&services.settings.check_in_secret), true).await
 }
 
 /// The students print of the API: the web's form fields. The `GET` of 018 keeps its own reading of
 /// `status` (`all` is every status, which no view of the web list is) and stays the office's alone.
 pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::services::Services, fields: &[u8], office_only: bool) -> Result<Response, Problem> {
-    print_batch(auth, db, services, &Form::parse(fields), None, office_only).await
+    print_batch(auth, db, services, &HeaderMap::new(), &Form::parse(fields), None, office_only).await
 }
 
 /// The cards of the API: the web's form fields.
 pub(crate) async fn print_student_cards(auth: Auth, db: &Db, services: &crate::services::Services, fields: &[u8]) -> Result<Response, Problem> {
-    print_batch(auth, db, services, &Form::parse(fields), Some(&services.settings.check_in_secret), true).await
+    print_batch(auth, db, services, &HeaderMap::new(), &Form::parse(fields), Some(&services.settings.check_in_secret), true).await
 }
 
 /// Every student of a state, or of its selection, up to the print's limit; and whether more exist.
@@ -612,7 +628,7 @@ const MAX_IDS: usize = directory_print::MAX_ROWS;
 /// Prints the students of a state, the selected ones only when `id`s are posted without `all`. With
 /// `secret`, their cards instead. Every role with the list prints it (046 FR-021, FR-023), with the
 /// columns its own screen shows; `office_only` (cards, the 018 address) refuses the others.
-async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, form: &Form, secret: Option<&str>, office_only: bool) -> Result<Response, Problem> {
+async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, headers: &HeaderMap, form: &Form, secret: Option<&str>, office_only: bool) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let office = req.actor.role.is_office();
@@ -634,8 +650,32 @@ async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, 
     let base = base_path(&req.actor);
 
     let Some(secret) = secret else {
-        let (keys, rows) = printed_rows(&req, &auth, tr, &hits).await?;
+        let (mut keys, mut rows) = printed_rows(&req, &auth, tr, &hits).await?;
+        // 056 FR-016: insurance is on the document only when this person chose it.
+        let choice = crate::columns::Choice::printing(headers, form, "students", &req.actor);
+        if !choice.picked("insurance")
+            && let Some(at) = keys.iter().position(|key| *key == "insurance-col")
+        {
+            keys.remove(at);
+            for row in &mut rows {
+                row.remove(at);
+            }
+        }
         let fmt = crate::render::SchoolFormat::new(&req.actor.school, tr);
+        // The column whose heading was chosen on screen, by its message.
+        let sorted = match state.sort.as_str() {
+            "name" => "ui-col-name",
+            "group" => "students-col-group",
+            "guardian" => "students-col-guardian",
+            "number" => "ui-col-id",
+            "insurance" => "insurance-col",
+            "missing" => "students-col-missing",
+            "status" => "ui-col-status",
+            _ => "",
+        };
+        if let Some(at) = keys.iter().position(|key| *key == sorted) {
+            crate::data_view::sort_printed(&mut rows, at, state.desc, &fmt);
+        }
         let filters = filters_of(&req, tr, &state, &base).await.map_err(|e| auth.internal(e))?;
         let columns = [DvColumn { key: "name".into(), column: Column { label: tr.t("ui-col-name"), ..Column::default() }, ..DvColumn::default() }];
         let mut chips = state.chips(tr, &view_label(tr, &state.view), &filters, &columns, &fmt.digits(&rows.len().to_string()));
@@ -645,6 +685,7 @@ async fn print_batch(auth: Auth, db: &Db, services: &crate::services::Services, 
         let table = directory_print::Table {
             kind: "students",
             title_key: "students-directory-title",
+            title: directory_print::typed_title(form),
             chips,
             columns: keys.iter().map(|key| tr.t(key)).collect(),
             rows,

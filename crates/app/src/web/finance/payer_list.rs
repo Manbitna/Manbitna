@@ -31,7 +31,7 @@ pub fn routes() -> Router<Config> {
         .route("/s/{slug}/{role}/finance/tuition/payers/print", post(print))
 }
 
-const DEF: ListDef<'static> = ListDef { views: &["balance", "all"], filters: &[], sorts: &["name", "outstanding"], aliases: &[] };
+const DEF: ListDef<'static> = ListDef { views: &["balance", "all"], filters: &[], aliases: &[] };
 
 /// The most payers one read holds: a school of the pilot has a few hundred.
 const LIMIT: i64 = 2000;
@@ -48,21 +48,15 @@ async fn build(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Option<&[
     let with_balance = rows.iter().filter(|r| owes(r.outstanding)).count();
     let all = rows.len();
     rows.retain(|r| (state.view == "all" || owes(r.outstanding)) && listing::chosen(ids, r.id));
-    if state.sort == "outstanding" {
-        rows.sort_by_key(|r| r.outstanding);
-    }
-    if state.desc {
-        rows.reverse();
-    }
     let total: i64 = rows.iter().map(|r| r.outstanding).sum();
 
     let mut list = listing::empty_list(tr, "payers", tr.t("tuition-pick-payer"), path.clone(), state, tr.t("tuition-payers-empty"));
     list.search = Some((tr.t("tuition-filter-search"), state.q.clone()));
     list.views = listing::views(state, &path, &fmt, &[("balance", tr.t("dv-view-with-balance"), with_balance), ("all", tr.t("dv-all"), all)]);
     list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "ui-col-name", 34), state, &path),
+        listing::column(tr, "name", "ui-col-name", 34),
         listing::column(tr, "children", "tuition-children", 40),
-        listing::numeric(listing::sortable(listing::column(tr, "outstanding", "tuition-outstanding", 22), state, &path)),
+        listing::numeric(listing::column(tr, "outstanding", "tuition-outstanding", 22)),
     ];
     list.columns[2].trail = true;
     let record = may(&req.actor, Action::RecordTuition);
@@ -119,5 +113,5 @@ async fn print_list(auth: Auth, db: &Db, services: &Services, form: &Form) -> Re
     let (list, total) = build(&req, &auth, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "payers", "tuition-pick-payer", total, ids.is_some());
-    listing::print(req, &auth, services, table).await
+    listing::print(req, &auth, services, form, table).await
 }

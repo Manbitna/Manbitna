@@ -1371,6 +1371,14 @@ components:
           type: string
         sort:
           type: string
+        title:
+          type: string
+          maxLength: 120
+        columns:
+          type: array
+          description: Extra columns the document adds (056 FR-016).
+          items:
+            type: string
         filters:
           type: object
           additionalProperties:
@@ -1999,6 +2007,10 @@ components:
         insured:
           type: boolean
           description: Insurance status (049), for the Director and Administrator only.
+        date_of_birth:
+          type: string
+          format: date
+          description: From the person's student record; absent when there is none (056 FR-020).
         person_id:
           type: string
           format: uuid

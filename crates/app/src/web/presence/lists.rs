@@ -17,8 +17,8 @@ use crate::render::SchoolFormat;
 use crate::ui::Cell;
 
 pub(crate) const SORTS: [&str; 3] = ["order", "name", "since"];
-pub(crate) const LIST: ListDef<'static> = ListDef { views: &["noanswer", "answered", "closed"], filters: &["date", "group"], sorts: &SORTS, aliases: &[("state", "closed", "view", "closed")] };
-pub(crate) const GROUP: ListDef<'static> = ListDef { views: &["noanswer", "coming", "all"], filters: &[], sorts: &SORTS, aliases: &[] };
+pub(crate) const LIST: ListDef<'static> = ListDef { views: &["noanswer", "answered", "closed"], filters: &["date", "group"], aliases: &[("state", "closed", "view", "closed")] };
+pub(crate) const GROUP: ListDef<'static> = ListDef { views: &["noanswer", "coming", "all"], filters: &[], aliases: &[] };
 
 fn spec(tr: Translator, id: &'static str, base: String, title_key: &'static str, views: Vec<(&'static str, String)>, filters: Vec<(&'static str, String)>) -> Spec {
     Spec {

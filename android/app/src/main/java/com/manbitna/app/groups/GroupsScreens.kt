@@ -121,6 +121,7 @@ internal fun GroupsListScreen(
             name = "groups-list",
             list = vm.data,
             rows = rows,
+            printTitle = stringResource(if (teacherMode) R.string.groups_teacher_title else R.string.groups_title),
             emptyText = stringResource(if (teacherMode) R.string.groups_teacher_empty else R.string.groups_no_match),
             print = { print("groups/print", it) },
             modifier = Modifier.weight(1f),

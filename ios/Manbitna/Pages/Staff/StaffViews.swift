@@ -53,6 +53,7 @@ struct StaffDirectoryView: View {
                 list: model.data, rows: model.data.page.items.map(row), emptyText: l10n.t("staff-empty"), views: views,
                 searchLabel: l10n.t("staff-search-label"), filters: filters, onOpen: { onOpen($0.id) },
                 bulk: model.canCreate ? l10n.insuranceBulk { mark(model.data.state, $0) } : [],
+                fields: fields, choiceList: model.directoryFilter != .employees ? "teachers" : "employees",
                 onFailure: onFailure, title: l10n.t(directoryTitleKey),
                 document: { [model] state throws(APIError) in try await model.document(state) }
             )
@@ -105,6 +106,17 @@ struct StaffDirectoryView: View {
         }
     }
 
+    private var fields: [MbColumn] {
+        var out = [
+            MbColumn(key: "name", label: l10n.t("ui-col-name"), kind: .fixed),
+            MbColumn(key: "kind", label: l10n.t("staff-kind-label")),
+            MbColumn(key: "with", label: l10n.t(model.directoryFilter != .employees ? "ui-col-group" : "staff-title-label")),
+        ]
+        if model.canCreate { out.append(MbColumn(key: "insurance", label: l10n.t("insurance-col"), kind: .additional)) }
+        out.append(MbColumn(key: "status", label: l10n.t("ui-col-status"), kind: .fixed))
+        return out
+    }
+
     private var filters: [MbDataFilter] {
         (model.canCreate ? [l10n.insuranceFilter] : []) + [
             MbDataFilter(name: "kind", label: l10n.t("staff-filter-kind"),
@@ -138,8 +150,9 @@ struct StaffDirectoryView: View {
         menu += invite.menu
         return MbDataRow(
             id: member.id, title: member.name,
-            second: [member.insured.map(l10n.insurance) ?? "", l10n.t(kindKey(member.kind)), detail].filter { !$0.isEmpty }.joined(separator: " · "),
-            chip: chip ?? invite.chip, button: invite.button, menu: menu
+            second: [l10n.t(kindKey(member.kind)), detail].filter { !$0.isEmpty }.joined(separator: " · "),
+            chip: chip ?? invite.chip, button: invite.button, menu: menu,
+            details: ["kind": l10n.t(kindKey(member.kind)), "with": detail, "insurance": member.insured.map(l10n.insurance) ?? ""]
         )
     }
 

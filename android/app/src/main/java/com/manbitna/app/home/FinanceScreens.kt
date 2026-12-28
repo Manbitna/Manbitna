@@ -128,6 +128,7 @@ internal fun AccountView(
     modifier: Modifier = Modifier,
     onPrint: (MbDataViewState) -> Unit = {},
     printFailure: String? = null,
+    printTitle: String = "",
     /** The guardian's statement (046): views on the charges and a child filter. */
     statement: Boolean = false,
 ) {
@@ -188,7 +189,8 @@ internal fun AccountView(
             rows = rows,
             total = rows.size,
             emptyText = stringResource(R.string.tuition_charges_empty),
-            onPrint = { onPrint(state) },
+            printTitle = printTitle,
+            onPrint = { onPrint(it) },
             views = views,
             filters = listOfNotNull(
                 children.takeIf { it.size > 1 }?.let { MbDataFilter("child", stringResource(R.string.tuition_student), it) },
@@ -232,7 +234,7 @@ internal fun TuitionPayerScreen(
             write[payerId]?.let {
                 com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth().padding(horizontal = LocalMbSpacing.current.s4, vertical = LocalMbSpacing.current.s2))
             }
-            AccountView(account, currency, onRecord, onCharge, onReverse, Modifier.weight(1f), { printing = it; printer.print() }, printer.failure)
+            AccountView(account, currency, onRecord, onCharge, onReverse, Modifier.weight(1f), { printing = it; printer.print() }, printer.failure, printTitle = stringResource(R.string.tuition_payer_title))
         }
     }
 }
@@ -256,7 +258,7 @@ internal fun StatementScreen(api: TuitionApi, currency: String, modifier: Modifi
     }) { result, _ ->
         val account = result.account
         if (account == null) MbEmptyState(stringResource(R.string.tuition_charges_empty), modifier.padding(LocalMbSpacing.current.s4))
-        else AccountView(account, currency, null, null, null, modifier, { printing = it; printer.print() }, printer.failure, statement = true)
+        else AccountView(account, currency, null, null, null, modifier, { printing = it; printer.print() }, printer.failure, statement = true, printTitle = stringResource(R.string.tuition_statement_title))
     }
 }
 
@@ -386,7 +388,7 @@ internal fun TuitionChargeScreen(
         api.printList("/tuition/charges/$chargeId/print", printing.printBody())
     }
     Loaded(chargeId to version, { api.charge(chargeId) }) { detail, _ ->
-        ChargeView(detail, currency, modifier, detail.charge.payerId?.let { id -> onOpenPayer?.let { open -> { open(id) } } }, { printing = it; printer.print() }, printer.failure)
+        ChargeView(detail, currency, modifier, detail.charge.payerId?.let { id -> onOpenPayer?.let { open -> { open(id) } } }, { printing = it; printer.print() }, printer.failure, printTitle = stringResource(R.string.tuition_charge_title))
     }
 }
 
@@ -402,6 +404,7 @@ internal fun ChargeView(
     onOpenPayer: (() -> Unit)? = null,
     onPrint: (MbDataViewState) -> Unit = {},
     printFailure: String? = null,
+    printTitle: String = "",
 ) {
     val space = LocalMbSpacing.current
     var state by rememberSaveable { mutableStateOf(MbDataViewState()) }
@@ -427,7 +430,8 @@ internal fun ChargeView(
             rows = rows,
             total = rows.size,
             emptyText = stringResource(R.string.tuition_adjustments_empty),
-            onPrint = { onPrint(state) },
+            printTitle = printTitle,
+            onPrint = { onPrint(it) },
             header = {
                 Column(Modifier.padding(horizontal = space.s1, vertical = space.s2)) {
                     BasicText(c.studentName, Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg))

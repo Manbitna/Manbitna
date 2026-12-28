@@ -35,7 +35,7 @@ pub fn routes() -> Router<Config> {
 }
 
 const SORTS: [&str; 3] = ["order", "name", "date"];
-pub(crate) const DEF: ListDef<'static> = ListDef { views: &[], filters: &["group", "date"], sorts: &SORTS, aliases: &[] };
+pub(crate) const DEF: ListDef<'static> = ListDef { views: &[], filters: &["group", "date"], aliases: &[] };
 
 pub(crate) fn spec(tr: Translator, base: String) -> Spec {
     Spec {
@@ -106,7 +106,7 @@ async fn show(
     let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let (items, _) = load(&req, tr).await.map_err(|e| auth.internal(e))?;
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
-    let list = queue::data_view(tr, &fmt, &state, &spec(tr, format!("{root}/registers/release")), &SORTS, &items);
+    let list = queue::data_view(tr, &fmt, &state, &spec(tr, format!("{root}/registers/release")), &items);
     let frame = Frame {
         notice: query.iter().find(|(k, v)| k == "notice" && v.starts_with("release-")).map(|(_, v)| tr.t(v)),
         ..Frame::default()

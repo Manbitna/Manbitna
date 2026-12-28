@@ -50,6 +50,7 @@
     const dv = e.target.closest("[data-dv]");
     if (!dv) return;
     const t = e.target;
+    if (t.closest(".dv-cols")) return sample(t.form);
     if (t.matches("select, [type=date]")) {
       if (inBar(dv)) return t.form.requestSubmit();
       // In the panel the choice waits for «عرض النتائج», which says how many it would show.
@@ -65,6 +66,70 @@
     else if (t.matches("tbody .dv-ck input")) one(dv, ".dv-bulk").elements.all.value = "";
     else if (t.matches(".dv-pick") && !t.checked) tick(dv, false);
     sync(dv);
+  });
+
+  // 056 FR-019: print asks for the document's title. A bulk action (formaction) does not print.
+  let titled = false;
+  document.addEventListener("submit", (e) => {
+    // 056 FR-016: a phone's document takes only the insurance choice of the phone layout.
+    if (e.target.matches(".dv-bulk")) e.target.elements.layout.value = matchMedia("(max-width: 599px)").matches ? "compact" : "";
+    if (titled || !e.target.matches(".dv-bulk") || e.submitter?.hasAttribute("formaction")) return;
+    e.preventDefault();
+    const dialog = one(e.target.parentElement, ".dv-title-dlg");
+    const input = one(dialog, "input");
+    input.value = dialog.dataset.usual;
+    dialog.showModal();
+    input.select();
+  });
+  const printTitled = (dialog) => {
+    const input = one(dialog, "input");
+    // Unchanged means the list's own document title.
+    if (input.value === dialog.dataset.usual) input.value = "";
+    titled = true;
+    input.form.requestSubmit();
+    titled = false;
+    dialog.close();
+  };
+  document.addEventListener("close", (e) => e.target.matches?.(".dv-title-dlg") && (one(e.target, "input").value = ""), true);
+  // 056: the picker's sample follows the draft; closing it any other way than Save discards it.
+  const sample = (form) =>
+    one(form, ".dv-sample").replaceChildren(
+      ...[...form.querySelectorAll('[name="col"]:checked')].filter((box) => box.dataset.sample).flatMap((box) => {
+        const value = document.createElement("bdi");
+        value.textContent = box.dataset.sample;
+        return [value, " "];
+      }),
+    );
+  document.addEventListener("click", (e) => {
+    const reset = e.target.closest?.('.dv-cols [name="reset"]');
+    if (!reset) return;
+    e.preventDefault();
+    const recommended = [...reset.form.querySelectorAll('[name="rec"]')].map((input) => input.value);
+    for (const box of reset.form.querySelectorAll('[name="col"]:not(:disabled)')) box.checked = recommended.includes(box.value);
+    sample(reset.form);
+  });
+  document.addEventListener("toggle", (e) => {
+    if (!e.target.matches?.(".dv-cols") || e.newState !== "closed") return;
+    for (const form of e.target.querySelectorAll("form")) {
+      form.reset();
+      sample(form);
+    }
+  }, true);
+  // A heading is a link; Space presses it as Enter does (056 FR-013).
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== " " || !e.target.matches("a.dv-sort")) return;
+    e.preventDefault();
+    e.target.click();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.matches?.(".dv-title-dlg input")) return;
+    e.preventDefault();
+    printTitled(e.target.closest("dialog"));
+  });
+  document.addEventListener("click", (e) => {
+    const dialog = e.target.closest?.(".dv-title-dlg");
+    if (e.target.closest?.("[data-title-ok]")) printTitled(dialog);
+    else if (e.target.closest?.("[data-title-cancel]")) dialog.close();
   });
 
   let held;
@@ -129,7 +194,7 @@
     "beforetoggle",
     (e) => {
       const menu = e.target;
-      if (!menu.matches?.(".dv-menu") || e.newState !== "open" || innerWidth < 600) return;
+      if (!menu.matches?.(".dv-menu:not(.dv-cols)") || e.newState !== "open" || innerWidth < 600) return;
       requestAnimationFrame(() => {
         const button = document.querySelector(`[popovertarget="${menu.id}"]`).getBoundingClientRect();
         const left = document.documentElement.dir === "rtl" ? button.left : button.right - menu.offsetWidth;

@@ -48,7 +48,7 @@ pub(super) fn routes() -> Router<Config> {
 /// The narrowing a class progress list keeps from its older filters.
 const FILTERS: [&str; 3] = ["incomplete", "homework", "absent"];
 
-const ROSTER: ListDef<'static> = ListDef { views: &["all", "attention"], filters: &["filter", "period", "on"], sorts: &["default", "name"], aliases: &[] };
+const ROSTER: ListDef<'static> = ListDef { views: &["all", "attention"], filters: &["filter", "period", "on"], aliases: &[] };
 
 /// Where one pupil of a group stands in a period: what the class lists are built from.
 pub(crate) struct Standing {
@@ -186,7 +186,7 @@ async fn roster_list(req: &Request<'_>, auth: &Auth, group: Uuid, state: &ListSt
         }
     }
     list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &path),
+        listing::column(tr, "name", "ui-col-name", 30),
         DvColumn { optional: true, ..listing::column(tr, "absence", "progress-absence", 34) },
         DvColumn { optional: true, ..listing::column(tr, "memorization", "progress-memorization", 18) },
         DvColumn { optional: true, ..listing::column(tr, "repetition", "progress-repetition", 18) },
@@ -280,7 +280,7 @@ async fn print_roster(
     let fmt = SchoolFormat::new(&req.actor.school, list_translator(&req.actor));
     let mut table = listing::printed(&list, &state, &fmt, "class_progress", "progress-roster", Vec::new(), ids.is_some());
     table.chips.splice(0..0, [list.label.clone()].into_iter().chain(periods.current.as_ref().map(|p| p.label.clone())));
-    listing::print(req, &auth, &services, table).await
+    listing::print(req, &auth, &services, &form, table).await
 }
 
 /// One line of a result on paper.

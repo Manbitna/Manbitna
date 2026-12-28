@@ -41,6 +41,7 @@ enum Admin {
         var memberships: [Membership]
         var insured: Bool? = nil
         var account: InviteAccount? = nil
+        var dateOfBirth: String? = nil
 
         var displayName: String {
             if let nameAr, !nameAr.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nameAr }
@@ -148,7 +149,8 @@ private extension Admin.Person {
             id: p.personId, nameAr: p.nameAr, nameLatin: p.nameLatin, email: p.email,
             memberships: p.memberships.map { Admin.Membership(id: $0.membershipId, role: $0.role.rawValue, status: $0.status.rawValue) },
             insured: p.insured,
-            account: p.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) }
+            account: p.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
+            dateOfBirth: p.dateOfBirth
         )
     }
 }
@@ -203,6 +205,8 @@ struct LiveAdminService: AdminService {
         if filters["show"] == nil && filters["role"] == nil { filters["show"] = "staff" }
         let body = Wire.ListPrint(
             view: state.view, q: state.q.isEmpty ? nil : state.q, sort: state.sort,
+            title: state.title.isEmpty ? nil : state.title,
+            columns: state.columns.isEmpty ? nil : state.columns,
             filters: .init(additionalProperties: filters), ids: Array(state.ids), all: state.all
         )
         return try await API.run {

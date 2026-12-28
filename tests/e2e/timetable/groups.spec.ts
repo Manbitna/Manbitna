@@ -410,7 +410,8 @@ test('a teacher reads the roster of her own groups by name only and is refused e
     expect(text).not.toMatch(/\+?213|0555/);
     // Nothing to change here: the list's forms print, or open the behaviour note for the ticked pupils (040 FR-004).
     const roster = page.locator('[data-testid=teacher-roster]');
-    await expect(roster.locator('input[type=text], input[type=date], textarea')).toHaveCount(0);
+    // The print title (056 FR-019) is the one field: it names the document and changes nothing.
+    await expect(roster.locator('input[type=text]:not(.dv-title-dlg input), input[type=date], textarea')).toHaveCount(0);
 
     // Another teacher's group is a 403 page with none of its data, by its exact address.
     const other = await page.goto(`/s/sidr/teacher/groups/${SECOND_B}`);

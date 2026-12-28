@@ -40,7 +40,7 @@ pub fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/me", get(me)).route("/s/{slug}/{role}/me/print", post(print))
 }
 
-const DEF: ListDef = ListDef { views: &[], filters: &[], sorts: &[], aliases: &[] };
+const DEF: ListDef = ListDef { views: &[], filters: &[], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "schedule/teacher_me.html")]
@@ -142,7 +142,7 @@ async fn print(auth: Auth, Path(params): Path<HashMap<String, String>>, Extensio
     let list = my_list(tr, &fmt, "", &detail, &order, ids.as_deref());
     let state = ListState::parse(DEF, std::iter::empty());
     let table = listing::printed(&list, &state, &fmt, "my_details", "staff-me-title", Vec::new(), ids.is_some());
-    listing::print(req, &auth, &services, table).await
+    listing::print(req, &auth, &services, &form, table).await
 }
 
 async fn me(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {

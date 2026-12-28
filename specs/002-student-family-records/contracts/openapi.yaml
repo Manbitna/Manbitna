@@ -1178,6 +1178,9 @@ components:
           type: string
         sort:
           type: string
+        title:
+          type: string
+          maxLength: 120
         filters:
           type: object
           additionalProperties:
@@ -1445,6 +1448,14 @@ components:
           type: string
         sort:
           type: string
+        title:
+          type: string
+          maxLength: 120
+        columns:
+          type: array
+          description: Extra columns the document adds (056 FR-016).
+          items:
+            type: string
         filters:
           type: object
           additionalProperties:

@@ -16,6 +16,7 @@ struct PeopleAdminView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.insuranceMarker) private var marker
     @Environment(\.inviter) private var inviter
+    @Environment(\.schoolDigits) private var digits
     @Environment(\.mbTheme) private var theme
 
     init(kit: AdminKit) {
@@ -26,7 +27,6 @@ struct PeopleAdminView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                MbButton(l10n.t("people-add")) { creating = true }
                 NoticeBanner(text: AdminWords.peopleNotice(model.notice, l10n), onClose: model.clearNotice)
                 AdminFailure(failure: model.failure, onClose: { model.failure = nil })
             }
@@ -36,6 +36,7 @@ struct PeopleAdminView: View {
                 searchLabel: l10n.t("people-search-label"), filters: filters,
                 onOpen: { row in emailTarget = model.data.page.items.first { $0.id == row.id } },
                 bulk: l10n.insuranceBulk { mark(model.data.state, $0) },
+                fields: fields, choiceList: "people",
                 onFailure: { if let failure = $0 as? APIError { model.failure = failure } },
                 title: l10n.t("people-title"),
                 document: { [service = kit.service] state throws(APIError) in try await service.printPeople(state) }
@@ -57,6 +58,11 @@ struct PeopleAdminView: View {
             if let person = emailTarget { EditEmailSheet(model: model, person: person) { emailTarget = nil } }
         }
         .onChange(of: inviter?.revision) { Task { await model.data.load() } }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                MbIconButton(icon: "plus", label: l10n.t("people-add")) { creating = true }
+            }
+        }
     }
 
     /// A binding that is on while a record is chosen and chooses nothing when it is closed.
@@ -65,6 +71,17 @@ struct PeopleAdminView: View {
     }
 
     // MARK: The list
+
+    private var fields: [MbColumn] {
+        [
+            MbColumn(key: "name", label: l10n.t("people-col-name"), kind: .fixed),
+            MbColumn(key: "birth", label: l10n.t("students-field-dob")),
+            MbColumn(key: "relation", label: l10n.t("erg-person-relation")),
+            MbColumn(key: "email", label: l10n.t("ui-col-email")),
+            MbColumn(key: "insurance", label: l10n.t("insurance-col"), kind: .additional),
+            MbColumn(key: "access", label: l10n.t("erg-person-access"), kind: .additional),
+        ]
+    }
 
     private var views: [MbViewTab] {
         model.data.page.views.map { view in
@@ -107,6 +124,7 @@ struct PeopleAdminView: View {
     private func row(_ person: Admin.Person) -> MbDataRow {
         var roles: [String] = []
         for role in person.memberships.map({ AdminWords.role($0.role, l10n) }) where !roles.contains(role) { roles.append(role) }
+        let relation = roles.joined(separator: " · ")
         // The office is told when the person has no email address, so no invitation can go out (US3).
         roles.append(person.hasEmail ? mbLTRIsolate(person.email ?? "") : l10n.t("person-email-needed-hint"))
         let current = person.memberships.first { $0.status == "active" }
@@ -128,13 +146,19 @@ struct PeopleAdminView: View {
             })
         }
         if let insured = person.insured {
-            roles.insert(l10n.insurance(insured), at: 0)
             menu.append(l10n.insuranceAction(insured) { mark(InsuranceMarker.one(person.id, filters: model.data.state.filters), $0) })
         }
         if let found = writable[person.id] {
             menu.append(MbDataAction(label: l10n.t("conversations-write"), icon: "message-circle") { writer?.write(found.person, found.audience) })
         }
-        return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip ?? invite.chip, button: invite.button, menu: menu)
+        let birth = person.dateOfBirth.map { mbLTRIsolate(digits.format($0)) } ?? ""
+        if !birth.isEmpty { roles.insert(birth, at: 0) }
+        return MbDataRow(id: person.id, title: person.displayName, second: roles.joined(separator: " · "), chip: chip ?? invite.chip, chipColumn: "access", button: invite.button, menu: menu, details: [
+            "birth": birth,
+            "relation": relation,
+            "email": person.hasEmail ? mbLTRIsolate(person.email ?? "") : l10n.t("person-email-needed-hint"),
+            "insurance": person.insured.map(l10n.insurance) ?? "",
+        ])
     }
 }
 
@@ -156,13 +180,16 @@ private struct CreatePersonSheet: View {
             MbTextField(label: l10n.t("field-name-latin"), text: $nameLatin)
             MbTextField(label: l10n.t("field-email"), text: $email, kind: .ltr)
             AdminFailure(failure: model.failure, onClose: { model.failure = nil })
-            MbButton(
-                l10n.t("action-save"), loading: model.loading,
-                enabled: nameAr.adminNilIfBlank != nil || nameLatin.adminNilIfBlank != nil
-            ) {
-                Task { if await model.createPerson(nameAr: nameAr, nameLatin: nameLatin, email: email) { onDone() } }
+            HStack(spacing: Tokens.Space.s2) {
+                Spacer(minLength: 0)
+                MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
+                MbButton(
+                    l10n.t("action-save"), loading: model.loading,
+                    enabled: nameAr.adminNilIfBlank != nil || nameLatin.adminNilIfBlank != nil
+                ) {
+                    Task { if await model.createPerson(nameAr: nameAr, nameLatin: nameLatin, email: email) { onDone() } }
+                }
             }
-            MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
         }
         .padding(Tokens.Space.s4)
     }
@@ -189,10 +216,13 @@ private struct EditEmailSheet: View {
             AdminText(text: person.displayName, style: .title)
             MbTextField(label: l10n.t("field-email"), text: $email, kind: .ltr, error: model.fieldErrors["email"])
             AdminFailure(failure: model.failure, showFields: false, onClose: { model.failure = nil })
-            MbButton(l10n.t("action-save"), loading: model.loading) {
-                Task { if await model.updateEmail(personId: person.id, email: email) { onDone() } }
+            HStack(spacing: Tokens.Space.s2) {
+                Spacer(minLength: 0)
+                MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
+                MbButton(l10n.t("action-save"), loading: model.loading) {
+                    Task { if await model.updateEmail(personId: person.id, email: email) { onDone() } }
+                }
             }
-            MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
         }
         .padding(Tokens.Space.s4)
     }

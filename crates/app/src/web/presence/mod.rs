@@ -341,7 +341,7 @@ async fn list(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let state = ListState::parse(lists::LIST, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let (items, _) = lists::list_load(&req, tr, now_utc(&config)).await.map_err(|e| web_problem(&auth, e))?;
-    let list = queue::data_view(tr, &fmt, &state, &lists::list_spec(tr, format!("{}/presence", root(&req.actor))), &lists::SORTS, &items);
+    let list = queue::data_view(tr, &fmt, &state, &lists::list_spec(tr, format!("{}/presence", root(&req.actor))), &items);
     let frame = Frame::default();
     queue::respond(&req, &auth, &headers, list, "presence-web-list-title", frame).await
 }
@@ -699,7 +699,7 @@ async fn group(
     let root = root(&req.actor);
     let state = ListState::parse(lists::GROUP, q.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let items = lists::group_items(&req, tr, &g.rows, now_utc(&config));
-    let list = queue::data_view(tr, &fmt, &state, &lists::group_spec(tr, format!("{root}/presence/groups/{}", g.id)), &lists::SORTS, &items);
+    let list = queue::data_view(tr, &fmt, &state, &lists::group_spec(tr, format!("{root}/presence/groups/{}", g.id)), &items);
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
         return Ok(private_no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: list }, &headers)?));
     }

@@ -11,7 +11,6 @@ const BASE: &str = "/s/{slug}/{role}/notifications";
 const LIST: ListDef<'static> = ListDef {
     views: &["all", "unread", "needs_follow_up"],
     filters: &[],
-    sorts: &[],
     aliases: &[("filter", "unread", "view", "unread"), ("filter", "needs_follow_up", "view", "needs_follow_up")],
 };
 

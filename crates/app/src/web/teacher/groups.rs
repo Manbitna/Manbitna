@@ -57,8 +57,8 @@ fn teacher_only(auth: &Auth, params: &HashMap<String, String>) -> Result<(), Pro
     if params.get("role").and_then(|r| Role::parse(r)) == Some(Role::Teacher) { Ok(()) } else { Err(auth.problem(ProblemCode::NotFound)) }
 }
 
-pub(crate) const GROUPS: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name"], aliases: &[] };
-pub(crate) const ROSTER: ListDef<'static> = ListDef { views: &["all", "repetition", "absent"], filters: &["week", "day"], sorts: &["default", "name"], aliases: &[] };
+pub(crate) const GROUPS: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
+pub(crate) const ROSTER: ListDef<'static> = ListDef { views: &["all", "repetition", "absent"], filters: &["week", "day"], aliases: &[] };
 
 #[derive(Template)]
 #[template(path = "schedule/teacher_groups.html")]
@@ -83,17 +83,11 @@ pub(crate) async fn group_list(req: &Request<'_>, auth: &Auth, state: &ListState
     let fmt = SchoolFormat::new(&actor.school, tr);
     let mut listed = groups::list(req, GroupQuery { term_id: None, academic_year_id: None, programme_id: None, q: None, include_archived: false, taught_by_person: None, limit: groups::PAGE_SIZE, offset: 0 }).await.map_err(|e| auth.internal(e))?;
     listed.retain(|(g, _)| listing::chosen(ids, g.id) && found(&g.label, &state.q));
-    if state.sort == "name" {
-        listed.sort_by(|a, b| a.0.label.cmp(&b.0.label));
-        if state.desc {
-            listed.reverse();
-        }
-    }
     let base = school_path(&actor.school.slug, format_args!("/{}/groups", actor.role.as_str()));
     let mut list = listing::empty_list(tr, "my-groups", tr.t("groups-teacher-title"), base.clone(), state, tr.t("groups-teacher-empty"));
     list.search = Some((tr.t("groups-search-label"), state.q.clone()));
     list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "ui-col-group", 30), state, &base),
+        listing::column(tr, "name", "ui-col-group", 30),
         DvColumn { optional: true, ..listing::column(tr, "programme", "groups-fact-programme", 30) },
         DvColumn { optional: true, ..listing::column(tr, "period", "groups-field-year", 24) },
         DvColumn { trail: true, ..listing::column(tr, "count", "groups-col-students", 14) },
@@ -157,7 +151,7 @@ pub(crate) async fn groups_document(req: Request<'_>, auth: &Auth, services: &Se
     let list = group_list(&req, auth, &state, ids.as_deref()).await?;
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let table = listing::printed(&list, &state, &fmt, "my_groups", "groups-teacher-title", Vec::new(), ids.is_some());
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }
 
 #[derive(Template)]
@@ -214,15 +208,9 @@ pub(crate) async fn roster_list(req: &Request<'_>, auth: &Auth, group: Uuid, sta
         list.bulk = vec![Bulk { icon: "message-circle".into(), label: tr.t("behaviour-note-action"), action: format!("{path}/behaviour-note"), same_tab: true }];
     }
     pupils.retain(|p| in_view(&state.view, p) && listing::chosen(ids, p.student) && found(&p.name, &state.q));
-    if state.sort == "name" {
-        pupils.sort_by(|a, b| a.name.cmp(&b.name));
-        if state.desc {
-            pupils.reverse();
-        }
-    }
     list.search = Some((tr.t("groups-student-search"), state.q.clone()));
     list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, &path),
+        listing::column(tr, "name", "ui-col-name", 30),
         DvColumn { optional: true, ..listing::column(tr, "absence", "progress-absence", 34) },
         DvColumn { optional: true, ..listing::column(tr, "memorization", "progress-memorization", 18) },
         DvColumn { optional: true, ..listing::column(tr, "repetition", "progress-repetition", 18) },
@@ -294,7 +282,7 @@ pub(crate) async fn roster_document(req: Request<'_>, auth: &Auth, services: &Se
     let fmt = SchoolFormat::new(&req.actor.school, crate::page::translator_for_actor(&req.actor));
     let mut table = listing::printed(&list, &state, &fmt, "class_roster", "groups-roster-title", Vec::new(), ids.is_some());
     table.chips.insert(0, detail.group.label.clone());
-    listing::print(req, auth, services, table).await
+    listing::print(req, auth, services, form, table).await
 }
 
 async fn one(auth: Auth, headers: HeaderMap, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {

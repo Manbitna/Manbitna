@@ -40,6 +40,7 @@ struct RootView: View {
             .inboxWiring(model: model)  // 017 US2: links, notification taps, alert registrations
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .environment(\.schoolDigits, SchoolDigits(digitSystem: model.context?.school.digitSystem))
+            .environment(\.columnScope, model.context?.membershipId ?? "")
             .environment(\.insuranceMarker, model.context.map { .live(model.api.directories, membershipId: $0.membershipId) } ?? InsuranceMarker())
             .mbTheme(paletteId: model.themePaletteId, styleId: model.themeStyleId, appearance: model.appearance)
             .appLanguage(model.effectiveLanguage)

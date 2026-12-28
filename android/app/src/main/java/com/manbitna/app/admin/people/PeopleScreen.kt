@@ -42,6 +42,10 @@ import com.manbitna.app.ui.components.MbDataAction
 import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
 import com.manbitna.app.ui.components.MbDataRow
+import com.manbitna.app.ui.components.MbColumn
+import com.manbitna.app.ui.components.MbIconButton
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.MbColumnKind
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbViewTab
@@ -63,6 +67,7 @@ fun PeopleAdminScreen(
     viewModel: PeopleViewModel,
     onManageMembership: (Person, PersonMembership) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     monthNames: String? = null,
     weekendDays: List<Int> = emptyList(),
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
@@ -72,6 +77,7 @@ fun PeopleAdminScreen(
     var emailTarget by remember { mutableStateOf<Person?>(null) }
 
     val data = viewModel.data
+    val digits = com.manbitna.app.ui.LocalMbDigits.current
     val editEmail = stringResource(R.string.field_email)
     val endRole = stringResource(R.string.membership_end_title)
     val needsEmail = stringResource(R.string.person_email_needed_hint)
@@ -98,10 +104,17 @@ fun PeopleAdminScreen(
         val open = person.memberships.filter { it.status == "active" || it.status == "invited" }
         val ends = open.map { m -> roleLabel(m.role).let { role -> (if (open.size > 1) "$endRole · $role" else endRole) to m } }
         val parts = invites(person.personId, person.displayName, person.account, null, person.email)
+        val birth = person.dateOfBirth?.let { mbLtr(digits.format(it)) }.orEmpty()
         MbDataRow(
             id = person.personId,
             title = person.displayName,
-            second = (listOfNotNull(person.insured?.let { if (it) insuredLabel else uninsuredLabel }) + roles + listOf(person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail)).joinToString(" · "),
+            second = (listOfNotNull(birth.ifEmpty { null }) + roles + listOf(person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail)).joinToString(" · "),
+            details = mapOf(
+                "birth" to birth,
+                "relation" to roles.joinToString(" · "),
+                "email" to (person.email?.takeIf { it.isNotBlank() }?.let(::mbLtr) ?: needsEmail),
+                "insurance" to person.insured?.let { if (it) insuredLabel else uninsuredLabel }.orEmpty(),
+            ),
             chip = (current?.status ?: person.memberships.firstOrNull()?.status)?.let { status ->
                 membershipStatusLabel(status)?.let { label ->
                     MbDataChip(
@@ -114,6 +127,7 @@ fun PeopleAdminScreen(
                     )
                 }
             } ?: parts.chip,
+            chipColumn = "access",
             button = parts.button,
             menu = listOf(MbDataAction(editEmail, R.drawable.ic_pencil) { emailTarget = person }) +
                 listOfNotNull(
@@ -129,6 +143,14 @@ fun PeopleAdminScreen(
                 ),
         )
     }
+    val fields = listOf(
+        MbColumn("name", stringResource(R.string.people_col_name), MbColumnKind.Fixed),
+        MbColumn("birth", stringResource(R.string.students_field_dob)),
+        MbColumn("relation", stringResource(R.string.erg_person_relation)),
+        MbColumn("email", stringResource(R.string.ui_col_email)),
+        MbColumn("insurance", stringResource(R.string.insurance_col), MbColumnKind.Additional),
+        MbColumn("access", stringResource(R.string.erg_person_access), MbColumnKind.Additional),
+    )
     val views = data.page.views.map { (key, count) ->
         val label = when (key) {
             "without-email" -> R.string.people_view_without_email
@@ -153,13 +175,16 @@ fun PeopleAdminScreen(
     )
 
     Column(modifier = modifier.fillMaxSize()) {
+        // The frame draws no header here: the list's «new» action sits in this one.
+        MbTopBar(
+            title = stringResource(R.string.admin_nav_people),
+            onBack = onBack,
+            actions = { MbIconButton(R.drawable.ic_plus, stringResource(R.string.people_add), { showCreateDialog = true }) },
+        )
         Column(
             modifier = Modifier.padding(horizontal = MbTokens.Space.s4),
             verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2),
         ) {
-            Button(onClick = { showCreateDialog = true }) {
-                Text(stringResource(R.string.people_add))
-            }
             state.noticeCode?.let { code ->
                 val res = when (code) {
                     "person_created" -> R.string.person_created
@@ -180,6 +205,8 @@ fun PeopleAdminScreen(
             name = "people-list",
             list = data,
             rows = rows,
+            fields = fields,
+            printTitle = stringResource(R.string.people_title),
             emptyText = stringResource(R.string.people_empty),
             print = { print("admin/people/print", audience(it)) },
             modifier = Modifier.weight(1f),

@@ -184,21 +184,13 @@ pub struct DemoUsage {
     pub empty_text: String,
 }
 
-const SCHOOLS: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default", "name"], aliases: &[] };
-const USAGE: ListDef<'static> = ListDef { views: &[], filters: &[], sorts: &["default"], aliases: &[] };
+const SCHOOLS: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
+const USAGE: ListDef<'static> = ListDef { views: &[], filters: &[], aliases: &[] };
 
 fn found(text: &str, q: &str) -> bool {
     arabic::normalise(text).contains(&arabic::normalise(q))
 }
 
-fn sort_rows(rows: &mut [Row], state: &ListState) {
-    if state.sort == "name" {
-        rows.sort_by(|a, b| a.name.cmp(&b.name));
-        if state.desc {
-            rows.reverse();
-        }
-    }
-}
 
 macro_rules! build {
     ($name:ident, $shell:expr, { $($field:ident : $value:expr),* $(,)? }) => {{
@@ -575,7 +567,7 @@ async fn school_list(session: &Session, db: &Db, state: &ListState, ids: Option<
     list.print = "/ops/print".into();
     list.search = Some((tr.t("ops-schools-search"), state.q.clone()));
     list.columns = vec![
-        listing::sortable(listing::column(tr, "name", "ui-col-name", 30), state, "/ops/"),
+        listing::column(tr, "name", "ui-col-name", 30),
         DvColumn { optional: true, ..listing::column(tr, "slug", "ops-school-detail-slug", 16) },
         DvColumn { trail: true, ..listing::column(tr, "status", "ops-school-detail-status", 18) },
     ];
@@ -596,7 +588,6 @@ async fn school_list(session: &Session, db: &Db, state: &ListState, ids: Option<
             }
         })
         .collect();
-    sort_rows(&mut list.rows, state);
     Ok(list)
 }
 
@@ -623,7 +614,8 @@ async fn print_schools(session: Session, Extension(db): Extension<Db>, Extension
     let state = ListState::parse(SCHOOLS, form.pairs().filter(|(k, _)| *k != "cursor"));
     let ids = listing::selection(&form);
     let list = school_list(&session, &db, &state, ids.as_deref()).await?;
-    let table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_schools", "ops-schools-title", Vec::new(), ids.is_some());
+    let mut table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_schools", "ops-schools-title", Vec::new(), ids.is_some());
+    table.title = directory_print::typed_title(&form);
     // shortcut: a document outside any school is not counted in browser time; a count needs a new SQL function.
     let done = services.pdf.render(&document(&session, table)?).await.map_err(|e| pdf_problem(&session, e))?;
     Ok(pdf::file(done.bytes, "ops_schools"))
@@ -857,7 +849,8 @@ async fn print_usage(
     let state = ListState::parse(USAGE, form.pairs().filter(|(k, _)| *k != "cursor"));
     let ids = listing::selection(&form);
     let (list, _, _) = usage_list(&session, &config, &db, &state, ids.as_deref()).await?;
-    let table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_usage", "ops-usage-title", Vec::new(), ids.is_some());
+    let mut table = listing::printed(&list, &state, &SchoolFormat::console(session.translator), "ops_usage", "ops-usage-title", Vec::new(), ids.is_some());
+    table.title = directory_print::typed_title(&form);
     let done = services.pdf.render(&document(&session, table)?).await.map_err(|e| pdf_problem(&session, e))?;
     Ok(pdf::file(done.bytes, "ops_usage"))
 }

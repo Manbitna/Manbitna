@@ -101,6 +101,13 @@ impl SchoolFormat {
     }
 
     /// The name of a Gregorian month (1 to 12); empty for any other number.
+    /// The twelve month names a date of this school can be written with: Gregorian, then Hijri.
+    pub(crate) fn month_names(&self) -> Vec<Vec<String>> {
+        let gregorian = (1..=12).map(|m| self.month_name(m)).collect();
+        let hijri = (1..=12).map(|m| arabic::months::hijri_month_name(m).unwrap_or_default().to_string()).collect();
+        vec![gregorian, hijri]
+    }
+
     pub fn month_name(&self, month: u32) -> String {
         match self.lang {
             Lang::Ar => month_name(self.months, month).unwrap_or_default().to_string(),

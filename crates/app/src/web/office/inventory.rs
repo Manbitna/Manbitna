@@ -198,7 +198,6 @@ pub(crate) fn list_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>
         ListDef {
             views: &VIEWS,
             filters: &FILTERS,
-            sorts: &[],
             aliases: &[("state", "good", "view", "good"), ("state", "repair", "view", "repair"), ("state", "retired", "view", "retired")],
         },
         pairs.into_iter().map(|(k, v)| if k == "number" && !has_q { ("q", v) } else { (k, v) }),
@@ -325,7 +324,7 @@ async fn respond(
         title,
         actions: vec![HeaderAction { icon: "plus".into(), label: tr.t("inventory-add"), href: "#add-item".into() }],
         notice,
-        list: listing::view_of(list, tr, &fmt, &state, &[]),
+        list: listing::view_of(list, tr, &fmt, &state),
         form_rooms: room_choices(tr, &rooms, None),
         conditions: condition_choices(tr),
         types,
@@ -350,7 +349,7 @@ async fn list(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Quer
         let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
         let types = inventory::kinds(&req.tx).await.map_err(|e| auth.internal(e))?;
         let list = listing(&req, &auth, tr, &state, &rooms, &types).await?;
-        let view = listing::view_of(list, tr, &fmt, &state, &[]);
+        let view = listing::view_of(list, tr, &fmt, &state);
         return Ok(no_store(render(StatusCode::OK, &crate::data_view::Fragment { v: view }, &headers)?));
     }
     respond(&req, &auth, &query, Values::default(), Errors::new(), StatusCode::OK).await

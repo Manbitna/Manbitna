@@ -4506,6 +4506,15 @@
     <string name="dv_remove">Remove</string>
     <string name="dv_print">Print</string>
     <string name="dv_print_selected">Print selected</string>
+    <string name="dv_sort_asc">Sort ascending</string>
+    <string name="dv_sort_desc">Sort descending</string>
+    <string name="dv_sort_off">Back to the usual order</string>
+    <string name="dv_columns">Choose columns</string>
+    <string name="dv_columns_recommended">Suggested</string>
+    <string name="dv_columns_sample">Preview</string>
+    <string name="dv_columns_save">Save</string>
+    <string name="dv_columns_reset">Restore suggested</string>
+    <string name="dv_print_title">Document title</string>
     <string name="dv_select">Select</string>
     <string name="dv_select_loaded">Select the rows shown</string>
     <string name="dv_selected">Selected:</string>

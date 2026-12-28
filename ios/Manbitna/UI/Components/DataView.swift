@@ -13,6 +13,10 @@ struct MbDataViewState: Equatable, Hashable, Sendable {
     var ids: Set<String> = []
     var all = false
     var selecting = false
+    /// The title typed for one printout (056 FR-019); only the state handed to `onPrint` carries it.
+    var title = ""
+    /// The extra columns a printout adds (056 FR-016); only the state handed to `onPrint` carries them.
+    var columns: [String] = []
 
     /// A new view, search or filter clears the selection (FR-022); the same value changes nothing.
     func withView(_ key: String?) -> Self {
@@ -112,10 +116,14 @@ struct MbDataRow: Identifiable {
     var amount: String?
     var amountDanger = false
     var chip: MbDataChip?
+    /// The column that carries `chip`: the chip goes when a person hides that column.
+    var chipColumn: String? = nil
     var button: MbDataAction?
     var menu: [MbDataAction] = []
     /// Day heading of day lists; a heading is drawn where it changes.
     var day: String?
+    /// 056: the parts of the second line a person can choose, by field key.
+    var details: [String: String] = [:]
 }
 
 struct MbViewTab: Identifiable {
@@ -171,7 +179,8 @@ private struct MbCardSlice: ViewModifier {
 
 /// Views, bar, chips, rows, footer, selection bar and the empty, loading and failed states of a list.
 /// It scrolls by itself. `total` counts every result of `state`; `rows` are those loaded.
-/// `onPrint` reads the state (ids, or all, or neither). `views` start with the default.
+/// `onPrint` gets the state to print (ids, or all, or neither, and a typed title); `printTitle` is the
+/// usual title it offers to change. `views` start with the default.
 struct MbDataView<Header: View>: View {
     @Binding var state: MbDataViewState
     let rows: [MbDataRow]
@@ -196,7 +205,12 @@ struct MbDataView<Header: View>: View {
     /// The one line of totals of a money list, above the footer (046 FR-003).
     var totals: String?
     var cut = false
-    let onPrint: () -> Void
+    /// 056: the details a person can choose; empty leaves the list without a picker.
+    var fields: [MbColumn] = []
+    /// Which list the choice is kept for.
+    var choiceList = ""
+    let printTitle: String
+    let onPrint: (MbDataViewState) -> Void
     /// Scrolls above the card: a money total line.
     @ViewBuilder var header: () -> Header
 
@@ -206,6 +220,11 @@ struct MbDataView<Header: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var menuFor: String?
     @State private var sheetOpen = false
+    /// The title being typed before a print; nil when nothing is asked.
+    @State private var naming: String?
+    @State private var choosing = false
+    @State private var choice = ""
+    @Environment(\.columnScope) private var columnScope
     @State private var barHeight: CGFloat = 0
 
     var body: some View {
@@ -224,13 +243,66 @@ struct MbDataView<Header: View>: View {
         .mbBottomSheet(isPresented: menuOpen, title: menuRow?.title) {
             if let row = menuRow { MbRowMenu(row: row) { menuFor = nil } }
         }
+        .mbBottomSheet(
+            isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }),
+            title: l10n.t("progress-print-action")
+        ) {
+            VStack(spacing: Tokens.Space.s3) {
+                MbTextField(
+                    label: l10n.t("dv-print-title"),
+                    text: Binding(get: { naming ?? "" }, set: { if naming != nil { naming = String($0.prefix(120)) } })
+                )
+                .submitLabel(.done)
+                .onSubmit(printNamed)
+                MbButton(l10n.t("progress-print-action"), size: .wide, action: printNamed)
+            }
+            .padding(Tokens.Space.s4)
+        }
+        .mbBottomSheet(isPresented: $choosing, title: l10n.t("dv-columns")) {
+            MbColumnsPicker(
+                fields: fields, saved: choice, sample: rows.first,
+                onSave: { save($0); choosing = false }, onCancel: { choosing = false }
+            )
+        }
+        .onChange(of: choiceKey, initial: true) { choice = UserDefaults.standard.string(forKey: choiceKey) ?? "" }
         .modifier(MbFilterSheet(
             isPresented: $sheetOpen, state: $state, filters: filters, sorts: sorts,
             resultCount: draftCount, onDraftChange: onDraftChange
         ))
     }
 
-    private var menuRow: MbDataRow? { rows.first { $0.id == menuFor } }
+    private var choiceKey: String { "mb_columns/\(columnScope)/\(choiceList)" }
+
+    private func save(_ next: String) {
+        choice = next
+        if next.isEmpty { UserDefaults.standard.removeObject(forKey: choiceKey) }
+        else { UserDefaults.standard.set(next, forKey: choiceKey) }
+    }
+
+    private var shownRows: [MbDataRow] {
+        guard !fields.isEmpty else { return rows }
+        return rows.map { row in
+            var next = row
+            if !choice.isEmpty { next.second = row.joined(fields, choice) }
+            if fields.contains(where: { $0.key == row.chipColumn && !$0.shown(choice) }) { next.chip = nil }
+            return next
+        }
+    }
+
+    private func askTitle() { naming = printTitle }
+
+    private func printNamed() {
+        guard let typed = naming?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        naming = nil
+        var printing = state
+        printing.title = typed == printTitle ? "" : typed
+        // What the printout adds, and `-key` for each recommended detail a person took off (056 FR-016).
+        printing.columns = fields.filter { $0.kind == .additional && $0.shown(choice) }.map(\.key)
+            + fields.filter { $0.kind == .recommended && !$0.shown(choice) }.map { "-\($0.key)" }
+        onPrint(printing)
+    }
+
+    private var menuRow: MbDataRow? { shownRows.first { $0.id == menuFor } }
 
     private var menuOpen: Binding<Bool> {
         Binding(get: { menuRow != nil }, set: { if !$0 { menuFor = nil } })
@@ -268,6 +340,7 @@ struct MbDataView<Header: View>: View {
         } else if rows.isEmpty {
             stateBlock(emptyText) { EmptyView() }
         } else {
+            let rows = shownRows
             let loaded = rows.map(\.id)
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 VStack(spacing: 0) {
@@ -309,7 +382,11 @@ struct MbDataView<Header: View>: View {
             }
             HStack(spacing: Tokens.Space.s1) {
                 if !filters.isEmpty || !sorts.isEmpty { filterButton }
-                MbIconButton(icon: "printer", label: l10n.t("progress-print-action"), action: onPrint)
+                if !fields.isEmpty {
+                    MbIconButton(icon: "columns", label: l10n.t("dv-columns")) { choosing = true }
+                        .background(choice.isEmpty ? .clear : theme.colors.mainTint, in: RoundedRectangle(cornerRadius: theme.radius.control))
+                }
+                MbIconButton(icon: "printer", label: l10n.t("progress-print-action"), action: askTitle)
                 MbIconButton(icon: "circle-check", label: l10n.t("mobile-data-view-select")) {
                     state = state.startSelecting()
                 }
@@ -359,7 +436,7 @@ struct MbDataView<Header: View>: View {
                     enabled: item.enabled && count > 0, action: item.action
                 )
             }
-            MbIconButton(icon: "printer", label: l10n.t("mobile-data-view-print-selected"), enabled: count > 0, action: onPrint)
+            MbIconButton(icon: "printer", label: l10n.t("mobile-data-view-print-selected"), enabled: count > 0, action: askTitle)
             MbIconButton(icon: "x", label: l10n.t("mobile-data-view-unselect")) { state = state.leaveSelection() }
         }
         .padding(.trailing, Tokens.Space.s3)
@@ -525,13 +602,14 @@ extension MbDataView where Header == EmptyView {
         phase: MbDataPhase = .ready, onRetry: @escaping () -> Void = {}, loadingMore: Bool = false,
         onLoadMore: @escaping () -> Void = {}, onOpen: ((MbDataRow) -> Void)? = nil, bulk: [MbDataAction] = [],
         draftCount: Int? = nil, onDraftChange: @escaping (MbDataViewState) -> Void = { _ in },
-        onPrint: @escaping () -> Void
+        fields: [MbColumn] = [], choiceList: String = "",
+        printTitle: String, onPrint: @escaping (MbDataViewState) -> Void
     ) {
         self.init(
             state: state, rows: rows, total: total, emptyText: emptyText, views: views, searchLabel: searchLabel,
             filters: filters, sorts: sorts, phase: phase, onRetry: onRetry, loadingMore: loadingMore,
             onLoadMore: onLoadMore, onOpen: onOpen, bulk: bulk, draftCount: draftCount,
-            onDraftChange: onDraftChange, onPrint: onPrint, header: { EmptyView() }
+            onDraftChange: onDraftChange, fields: fields, choiceList: choiceList, printTitle: printTitle, onPrint: onPrint, header: { EmptyView() }
         )
     }
 }

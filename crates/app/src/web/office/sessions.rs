@@ -222,7 +222,6 @@ const SORTS: [&str; 3] = ["time", "group", "teacher"];
 const DEF: ListDef<'static> = ListDef {
     views: &["all", "late", "noteacher", "cancelled"],
     filters: &["from", "from_to", "group", "teacher", "room", "status"],
-    sorts: &SORTS,
     // 027's address asked for cancelled sessions with a status; it is the view now.
     aliases: &[("status", "cancelled", "view", "cancelled")],
 };
@@ -338,7 +337,8 @@ fn data_view(
     choices: &[Item],
 ) -> DataView {
     let spec = session_list::day_spec(tr, base);
-    let all = queue::kept(state, items);
+    let mut all = queue::kept(state, items);
+    queue::sorted(fmt, state, &spec, &mut all);
     let offset = usize::try_from(state.offset()).unwrap_or(0).min(all.len());
     let page = all.iter().skip(offset).take(queue::PAGE).copied().collect();
     let paged = queue::Paged {
@@ -346,7 +346,7 @@ fn data_view(
         total: all.len(),
         counts: queue::counts(state, items, &spec.views),
     };
-    queue::view_of(tr, fmt, state, &spec, &SORTS, page, paged, choices)
+    queue::view_of(tr, fmt, state, &spec, page, paged, choices)
 }
 
 /// «اليوم»: the day's sessions, or up to 31 days of them (051 FR-009). Served at `office/today` and at
@@ -426,9 +426,10 @@ pub(super) async fn print(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let ids = queue::selection(&form);
     let mut rows = queue::chosen(&state, &items, ids.as_deref());
+    queue::sorted(&fmt, &state, &session_list::day_spec(tr, String::new()), &mut rows);
     let truncated = rows.len() > crate::web::directory_print::MAX_ROWS;
     rows.truncate(crate::web::directory_print::MAX_ROWS);
-    let table = queue::table_of(
+    let mut table = queue::table_of(
         tr,
         &fmt,
         &state,
@@ -438,6 +439,7 @@ pub(super) async fn print(
         ids.is_some(),
         &days.choices,
     );
+    table.title = crate::web::directory_print::typed_title(&form);
     crate::web::directory_print::table(req, &auth, &services, table).await
 }
 

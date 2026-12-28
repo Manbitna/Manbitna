@@ -46,7 +46,7 @@ use crate::staff::{self, Detail, EndForm, LoadError, StaffForm, UpdateForm, Wind
 use crate::ui::{Cell, Detail as Fact, HeaderAction};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::students::common::{allow, chrome, date_cfg};
-use crate::data_view::{Action as DvAction, DvColumn, Filter, ListDef, ListState, Row as DvRow, RowActions};
+use crate::data_view::{Action as DvAction, DvColumn, FieldKind, Filter, ListDef, ListState, Row as DvRow, RowActions};
 use crate::web::{directory_print, listing, no_store, render, see_other};
 use domain::directories::{STAFF_VIEWS, staff_view};
 
@@ -309,7 +309,6 @@ fn def() -> ListDef<'static> {
     ListDef {
         views: &STAFF_VIEWS,
         filters: &["kind", "on", "insurance"],
-        sorts: &["name"],
         aliases: &[("contractsEnding", "*", "view", "ending")],
     }
 }
@@ -353,9 +352,6 @@ pub(crate) async fn records(req: &db::context::Request<'_>, directory: Directory
         let ids: Vec<Uuid> = out.iter().map(|(row, _)| row.id).collect();
         let found = db::insurance::statuses(&req.tx, db::insurance::Rows::Staff, &ids).await?;
         out.retain(|(row, _)| found.get(&row.id).is_some_and(|s| s.insured == wanted));
-    }
-    if state.desc {
-        out.reverse();
     }
     Ok(out)
 }
@@ -414,7 +410,6 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             }
             let second = [view.kind.as_str(), if teachers { &view.groups } else { &view.roles }]
                 .iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
-            let second = if mine == Some(true) { format!("{second} · {}", tr.t("insurance-yes")) } else { second };
             let mut items = Vec::new();
             if teachers {
                 items.push(DvAction::link("calendar", tr.t("staff-action-timetable"), format!("{}/timetable", view.href)));
@@ -430,16 +425,15 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, directory: Dire
             DvRow { id: row.id.to_string(), name: view.name, href: view.href, cells, second, actions: RowActions { button: invite.button, items }, day: None, selected: false, ..Default::default() }
         })
         .collect();
-    let mut name = listing::column(tr, "name", "ui-col-name", 20);
-    name.column.sort = "ascending".into();
+    let name = listing::column(tr, "name", "ui-col-name", 20);
     let second = if teachers { "ui-col-group" } else { "ui-col-roles" };
     let mut columns = vec![
         name,
-        listing::column(tr, "kind", "staff-kind-label", 10),
-        listing::column(tr, "with", second, 16),
-        DvColumn { optional: true, ..listing::column(tr, "period", "ui-col-period", 20) },
+        listing::recommended(listing::column(tr, "kind", "staff-kind-label", 10)),
+        listing::recommended(listing::column(tr, "with", second, 16)),
+        listing::recommended(DvColumn { optional: true, ..listing::column(tr, "period", "ui-col-period", 20) }),
         DvColumn { trail: true, ..listing::column(tr, "status", "ui-col-status", 10) },
-        DvColumn { optional: true, ..listing::column(tr, "title", "staff-title-label", 10) },
+        DvColumn { kind: FieldKind::Additional, optional: true, ..listing::column(tr, "title", "staff-title-label", 10) },
     ];
     if !accounts.is_empty() {
         columns.push(listing::column(tr, "account", "invite-account-column", 16));
@@ -480,11 +474,12 @@ async fn directory(
     let directory = directory_of(&auth);
     let tr_title = crate::page::translator_for_actor(&req.actor).t(directory_title(directory));
     let (tr, layout, shell) = chrome(&req, &auth, &tr_title).await?;
-    let state = state_of(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let mut state = state_of(query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    state.choice = crate::columns::Choice::of(&headers, directory.as_str(), &req.actor);
     let list = listing(&req, tr, directory, &state, false).await.map_err(|e| auth.internal(e))?;
     let base = list.base.clone();
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let data = listing::view_of(list, tr, &fmt, &state, def().sorts);
+    let data = listing::view_of(list, tr, &fmt, &state);
     let actions = if may(&req.actor, Action::ManageStaff) {
         vec![HeaderAction { icon: "user-plus".into(), label: tr.t(add_label(directory)), href: format!("{base}/new") }]
     } else {
@@ -534,19 +529,21 @@ async fn print(
     auth: Auth,
     Extension(db): Extension<Db>,
     Extension(services): Extension<crate::services::Services>,
+    headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let directory = directory_of(&auth);
-    print_directory(auth, &db, &services, directory, &Form::parse(&body), false).await
+    print_directory(auth, &db, &services, directory, &headers, &Form::parse(&body), false).await
 }
 
 /// The PDF of one staff directory. `every` ignores the view: the `GET` of 018 has none.
-pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::services::Services, directory: Directory, form: &Form, every: bool) -> Result<Response, Problem> {
+pub(crate) async fn print_directory(auth: Auth, db: &Db, services: &crate::services::Services, directory: Directory, headers: &HeaderMap, form: &Form, every: bool) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewStaffDirectory)?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let state = state_of(listing::posted(form));
+    let mut state = state_of(listing::posted(form));
+    state.choice = crate::columns::Choice::printing(headers, form, directory.as_str(), &req.actor);
     let list = listing(&req, tr, directory, &state, every).await.map_err(|e| auth.internal(e))?;
     listing::print_listing(list, req, &auth, services, tr, &state, form).await
 }

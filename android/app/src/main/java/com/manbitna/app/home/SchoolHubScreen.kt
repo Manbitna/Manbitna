@@ -14,7 +14,6 @@ import com.manbitna.app.api.MenuCounts
 import com.manbitna.app.ui.components.MbBadge
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
-import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 
@@ -35,7 +34,6 @@ internal fun SchoolHubScreen(
         modifier.fillMaxSize().background(LocalMbColors.current.bg),
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
-        item(key = "title") { MbTopBar(title = stringResource(R.string.nav_school)) }
         item(key = "people") {
             MbListCard(Modifier.padding(horizontal = space.s4)) {
                 MbListRow(

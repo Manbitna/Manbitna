@@ -187,7 +187,7 @@ const EVERY: i64 = 1000;
 
 pub(crate) fn list_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> ListState {
     ListState::parse(
-        ListDef { views: &["active", "archived"], filters: &FILTERS, sorts: &["name"], aliases: &[("archived", "1", "view", "archived")] },
+        ListDef { views: &["active", "archived"], filters: &FILTERS, aliases: &[("archived", "1", "view", "archived")] },
         pairs,
     )
 }
@@ -382,7 +382,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
         no_actions: if manage { vec![HeaderAction { href: "#new-group".into(), icon: "plus".into(), label: tr.t("groups-add") }] } else { Vec::new() },
         notice: view.notice.clone(),
         problem: view.problem.clone(),
-        list: listing::view_of(list, tr, &fmt, &state, &["name"]),
+        list: listing::view_of(list, tr, &fmt, &state),
         search_action: groups_path(actor),
         manage,
         create,
@@ -498,7 +498,7 @@ struct GroupPage {
 // The roster on the data view (046): who is in on the chosen day, who joins later and who has left.
 
 pub(crate) fn roster_state<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> ListState {
-    ListState::parse(ListDef { views: &["current", "upcoming", "ended"], filters: &["on", "group"], sorts: &[], aliases: &[] }, pairs)
+    ListState::parse(ListDef { views: &["current", "upcoming", "ended"], filters: &["on", "group"], aliases: &[] }, pairs)
 }
 
 /// The rows of the state's view. `d` is loaded for the state's date. The office reads each pupil as
@@ -691,7 +691,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
         .find(|e| Some(e.id) == end)
         .map(|e| history_view(tr, &fmt, actor, e, d.today, manage_enrolments, typed))
         .filter(|h| h.end.is_some());
-    let roster = listing::view_of(roster_listing(req, tr, &fmt, &d, &state, false).await.map_err(|e| auth.internal(e))?, tr, &fmt, &state, &[]);
+    let roster = listing::view_of(roster_listing(req, tr, &fmt, &d, &state, false).await.map_err(|e| auth.internal(e))?, tr, &fmt, &state);
 
     // The student picker: a plain GET search, results as the options of the select.
     let add = FormView::new(
@@ -830,7 +830,7 @@ async fn detail(
         let on = domain::calendar::parse_date(state.filter("on")).ok();
         let d = groups::load(&req, id, on).await.map_err(|e| load_problem(e, &auth))?;
         let fmt = SchoolFormat::new(&req.actor.school, tr);
-        let v = listing::view_of(roster_listing(&req, tr, &fmt, &d, &state, false).await.map_err(|e| auth.internal(e))?, tr, &fmt, &state, &[]);
+        let v = listing::view_of(roster_listing(&req, tr, &fmt, &d, &state, false).await.map_err(|e| auth.internal(e))?, tr, &fmt, &state);
         return Ok(no_store(render(StatusCode::OK, &Fragment { v }, &headers)?));
     }
     let view = View {

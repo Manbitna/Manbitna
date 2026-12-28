@@ -244,8 +244,9 @@ struct NoticeStatusView: View {
             ],
             onLoadMore: { Task { await pager.more() } },
             bulk: [],
-            onPrint: {
-                var state = listState
+            printTitle: l10n.t("inbox-recipient-status"),
+            onPrint: { printed in
+                var state = printed
                 state.view = shown.view
                 Task { await printing.run(InboxPrint(service: env.service, list: .recipients(id), state: state), title: l10n.t("inbox-recipient-status")) }
             },

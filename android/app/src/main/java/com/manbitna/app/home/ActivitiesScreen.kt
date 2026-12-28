@@ -290,6 +290,7 @@ private fun ActivityList(
             name = "activities-list",
             list = data,
             rows = rows,
+            printTitle = stringResource(R.string.activities_title),
             emptyText = stringResource(R.string.activities_empty),
             print = api::printList,
             modifier = Modifier.weight(1f).padding(top = space.s2),

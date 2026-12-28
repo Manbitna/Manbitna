@@ -168,7 +168,7 @@ struct AccountPage {
     new_receipt_href: String,
 }
 
-const ACCOUNT: ListDef<'static> = ListDef { views: &[], filters: &["month"], sorts: &["default", "student", "amount", "outstanding", "date", "paid"], aliases: &[] };
+const ACCOUNT: ListDef<'static> = ListDef { views: &[], filters: &["month"], aliases: &[] };
 
 /// The state of a payer account: a month that cannot be read is dropped.
 pub(crate) fn account_state<'p>(pairs: impl IntoIterator<Item = (&'p str, &'p str)>) -> ListState {
@@ -229,17 +229,6 @@ pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, r
 
     billed.retain(|c| keep(c) && chosen_month.is_none_or(|m| c.period_month.map(first_of) == Some(m)) && listing::chosen(ids, c.charge_id));
     payments.retain(|p| chosen_month.is_none_or(|m| first_of(p.received_on) == m) && listing::chosen(ids, p.id));
-    match state.sort.as_str() {
-        "student" => billed.sort_by_key(|c| name(&c.student_id)),
-        "amount" => billed.sort_by_key(|c| c.adjusted_amount),
-        "outstanding" => billed.sort_by_key(|c| c.outstanding),
-        "date" => payments.sort_by_key(|p| p.received_on),
-        "paid" => payments.sort_by_key(|p| p.amount),
-        _ => {}
-    }
-    if state.desc {
-        if matches!(state.sort.as_str(), "date" | "paid") { payments.reverse() } else { billed.reverse() }
-    }
     let outstanding: i64 = billed.iter().map(|c| c.outstanding).sum();
     // Money received, net of refunds and reversals (the rule of `app.tuition_payer_accounts`).
     let received: i64 = payments
@@ -263,9 +252,9 @@ pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, r
     }
     list.columns = vec![
         listing::column(tr, "description", "tuition-description", 30),
-        listing::sortable(listing::column(tr, "student", "tuition-student", 26), state, &path),
-        DvColumn { optional: true, ..listing::numeric(listing::sortable(listing::column(tr, "amount", "tuition-adjusted-amount", 16), state, &path)) },
-        DvColumn { trail: true, ..listing::numeric(listing::sortable(listing::column(tr, "outstanding", "tuition-outstanding", 16), state, &path)) },
+        listing::column(tr, "student", "tuition-student", 26),
+        DvColumn { optional: true, ..listing::numeric(listing::column(tr, "amount", "tuition-adjusted-amount", 16)) },
+        DvColumn { trail: true, ..listing::numeric(listing::column(tr, "outstanding", "tuition-outstanding", 16)) },
         listing::column(tr, "status", "tuition-filter-status", 12),
     ];
     list.rows = billed
@@ -294,10 +283,10 @@ pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, r
         .collect();
 
     let columns = vec![
-        listing::sortable(listing::column(tr, "date", "tuition-date", 18), state, &path),
+        listing::column(tr, "date", "tuition-date", 18),
         listing::column(tr, "kind", "tuition-kind", 18),
         DvColumn { optional: true, ..listing::column(tr, "method", "tuition-method", 16) },
-        DvColumn { trail: true, ..listing::numeric(listing::sortable(listing::column(tr, "paid", "tuition-amount", 18), state, &path)) },
+        DvColumn { trail: true, ..listing::numeric(listing::column(tr, "paid", "tuition-amount", 18)) },
         DvColumn { optional: true, ..listing::numeric(listing::column(tr, "allocated", "tuition-allocated", 18)) },
         listing::column(tr, "receipt", "tuition-receipt-number", 12),
     ];
@@ -374,7 +363,7 @@ pub(crate) async fn print_payer(auth: Auth, db: &Db, services: &Services, payer:
     if let Some(part) = table.more.first_mut() {
         part.total = payments;
     }
-    listing::print(req, &auth, &services, table).await
+    listing::print(req, &auth, &services, form, table).await
 }
 
 #[allow(clippy::too_many_arguments)]
