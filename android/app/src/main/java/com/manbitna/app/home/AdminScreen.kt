@@ -14,16 +14,14 @@ import com.manbitna.app.R
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
-import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 
 /** «إدارة المدرسة» (051 FR-008): the yearly and rare pages, in groups. */
 @Composable
-internal fun AdminScreen(groups: List<AdminGroup>, onSelect: (SchoolRoute) -> Unit, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun AdminScreen(groups: List<AdminGroup>, onSelect: (SchoolRoute) -> Unit, modifier: Modifier = Modifier) {
     val space = LocalMbSpacing.current
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
-        MbTopBar(title = stringResource(R.string.nav_administration), onBack = onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
             groups.forEach { group ->
                 MbSectionHeader(stringResource(group.label))
