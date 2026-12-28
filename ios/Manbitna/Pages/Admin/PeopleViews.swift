@@ -27,7 +27,6 @@ struct PeopleAdminView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                MbButton(l10n.t("people-add")) { creating = true }
                 NoticeBanner(text: AdminWords.peopleNotice(model.notice, l10n), onClose: model.clearNotice)
                 AdminFailure(failure: model.failure, onClose: { model.failure = nil })
             }
@@ -59,6 +58,11 @@ struct PeopleAdminView: View {
             if let person = emailTarget { EditEmailSheet(model: model, person: person) { emailTarget = nil } }
         }
         .onChange(of: inviter?.revision) { Task { await model.data.load() } }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                MbIconButton(icon: "plus", label: l10n.t("people-add")) { creating = true }
+            }
+        }
     }
 
     /// A binding that is on while a record is chosen and chooses nothing when it is closed.
@@ -176,13 +180,16 @@ private struct CreatePersonSheet: View {
             MbTextField(label: l10n.t("field-name-latin"), text: $nameLatin)
             MbTextField(label: l10n.t("field-email"), text: $email, kind: .ltr)
             AdminFailure(failure: model.failure, onClose: { model.failure = nil })
-            MbButton(
-                l10n.t("action-save"), loading: model.loading,
-                enabled: nameAr.adminNilIfBlank != nil || nameLatin.adminNilIfBlank != nil
-            ) {
-                Task { if await model.createPerson(nameAr: nameAr, nameLatin: nameLatin, email: email) { onDone() } }
+            HStack(spacing: Tokens.Space.s2) {
+                Spacer(minLength: 0)
+                MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
+                MbButton(
+                    l10n.t("action-save"), loading: model.loading,
+                    enabled: nameAr.adminNilIfBlank != nil || nameLatin.adminNilIfBlank != nil
+                ) {
+                    Task { if await model.createPerson(nameAr: nameAr, nameLatin: nameLatin, email: email) { onDone() } }
+                }
             }
-            MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
         }
         .padding(Tokens.Space.s4)
     }
@@ -209,10 +216,13 @@ private struct EditEmailSheet: View {
             AdminText(text: person.displayName, style: .title)
             MbTextField(label: l10n.t("field-email"), text: $email, kind: .ltr, error: model.fieldErrors["email"])
             AdminFailure(failure: model.failure, showFields: false, onClose: { model.failure = nil })
-            MbButton(l10n.t("action-save"), loading: model.loading) {
-                Task { if await model.updateEmail(personId: person.id, email: email) { onDone() } }
+            HStack(spacing: Tokens.Space.s2) {
+                Spacer(minLength: 0)
+                MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
+                MbButton(l10n.t("action-save"), loading: model.loading) {
+                    Task { if await model.updateEmail(personId: person.id, email: email) { onDone() } }
+                }
             }
-            MbButton(l10n.t("action-cancel"), variant: .secondary, action: onDone)
         }
         .padding(Tokens.Space.s4)
     }

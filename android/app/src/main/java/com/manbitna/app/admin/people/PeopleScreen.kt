@@ -43,6 +43,8 @@ import com.manbitna.app.ui.components.MbDataChip
 import com.manbitna.app.ui.components.MbDataFilter
 import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbColumn
+import com.manbitna.app.ui.components.MbIconButton
+import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.MbColumnKind
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbStatusKind
@@ -65,6 +67,7 @@ fun PeopleAdminScreen(
     viewModel: PeopleViewModel,
     onManageMembership: (Person, PersonMembership) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
     monthNames: String? = null,
     weekendDays: List<Int> = emptyList(),
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) },
@@ -172,13 +175,16 @@ fun PeopleAdminScreen(
     )
 
     Column(modifier = modifier.fillMaxSize()) {
+        // The frame draws no header here: the list's «new» action sits in this one.
+        MbTopBar(
+            title = stringResource(R.string.admin_nav_people),
+            onBack = onBack,
+            actions = { MbIconButton(R.drawable.ic_plus, stringResource(R.string.people_add), { showCreateDialog = true }) },
+        )
         Column(
             modifier = Modifier.padding(horizontal = MbTokens.Space.s4),
             verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2),
         ) {
-            Button(onClick = { showCreateDialog = true }) {
-                Text(stringResource(R.string.people_add))
-            }
             state.noticeCode?.let { code ->
                 val res = when (code) {
                     "person_created" -> R.string.person_created
