@@ -111,7 +111,8 @@
   document.addEventListener("toggle", (e) => {
     if (!e.target.matches?.(".dv-cols") || e.newState !== "closed") return;
     for (const form of e.target.querySelectorAll("form")) {
-      form.reset();
+      // The «reset» button's name shadows `form.reset`.
+      HTMLFormElement.prototype.reset.call(form);
       sample(form);
     }
   }, true);

@@ -62,6 +62,18 @@
     };
   }
 
+  // FR-038: leaving or hiding the page cancels its requests without aborting their signal. Wait, then
+  // report only a failure the person was still there for.
+  let left = false;
+  window.addEventListener("pagehide", () => { left = true; });
+  window.addEventListener("pageshow", () => { left = false; });
+  function lost(code, action, script, context) {
+    if (context.page !== "visible") return;
+    setTimeout(() => {
+      if (!left && document.visibilityState === "visible") report("network", code, action, {}, script, context);
+    }, 1000);
+  }
+
   // FR-043: what came before, kept per tab and dropped when the person or school changes.
   const store = "mb-trail";
   const owner = membership || "";
@@ -202,13 +214,13 @@
       const signal = options?.signal ?? (input instanceof Request ? input.signal : undefined);
       if (error?.name === "TypeError" && !signal?.aborted && isAppRequest(input)) {
         networkErrors.add(error);
-        report("network", "request_failed", "fetch", {}, script({ name: error.name, stack }), failure(input.url ?? input, method));
+        lost("request_failed", "fetch", script({ name: error.name, stack }), failure(input.url ?? input, method));
       }
       throw error;
     });
   };
   const htmxFailure = (code) => ({ detail }) =>
-    report("network", code, "htmx", {}, 0, failure(detail.requestConfig?.path, detail.requestConfig?.verb));
+    lost(code, "htmx", 0, failure(detail.requestConfig?.path, detail.requestConfig?.verb));
   document.addEventListener("htmx:afterRequest", ({ detail }) => {
     const { xhr, requestConfig } = detail;
     if (xhr?.status) request(requestConfig.path, requestConfig.verb, xhr.status, xhr.getResponseHeader("X-Request-ID"));

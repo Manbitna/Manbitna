@@ -170,3 +170,9 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 - [X] T069 `static/js/replay.js` and the hook in `static/js/browser-telemetry.js`
 - [X] T070 `tests/e2e/browser-telemetry.spec.ts`: a signed-in page with an error sends a replay with no marker, host or identifier; no replay without an error
 - [X] T071 Privacy notice version 4 in `crates/app/src/web/privacy.rs` and `locales/*.ftl`
+
+## Phase: Errors found in production (2026-12-28)
+
+- [X] T077 `static/js/browser-telemetry.js`: do not report a request cancelled by leaving or hiding the page (FR-038)
+- [X] T078 Fix the script errors reported from production: the column picker's reset (056), the section tabs' resize
+  loop (046 FR-007) and the conversation moderation forms (031); page tests for the first two and T077
