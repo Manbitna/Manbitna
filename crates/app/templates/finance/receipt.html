@@ -2,7 +2,7 @@
 {# One receipt (006 receipts milestone). Printing is the server's PDF (045): the desk posts, which
    records the print; a payer's link fetches a copy. #}
 {% import "components/receipt.html" as rc %}
-{% block page_head %}<link rel="stylesheet" href="/css/receipt.css">{% endblock %}
+{% block page_head %}<script src="/js/print.js" defer></script><link rel="stylesheet" href="/css/receipt.css">{% endblock %}
 {% block page %}
 <div class="stack receipt-page">
   <div class="filter-bar no-print">

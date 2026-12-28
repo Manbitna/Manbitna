@@ -19,7 +19,8 @@
 #   B=$(brew --prefix postgresql@17 2>/dev/null || brew --prefix postgresql@15)/bin
 #   $B/initdb -D target/pg -A trust -U postgres && $B/pg_ctl -D target/pg -o "-p 54329 -h 127.0.0.1" -w start
 #
-# Env: CARGO_TARGET_DIR (default target), CARGO_BUILD_JOBS, MANBITNA_DEVSERVER_WAIT (seconds, 600).
+# Env: CARGO_TARGET_DIR (default target), CARGO_BUILD_JOBS, MANBITNA_DEVSERVER_WAIT (seconds, 600),
+# MANBITNA_DEVSERVER_PREBUILT=1 (run the binary CI restored from its cache instead of building).
 set -eu
 cd "$(dirname "$0")/../.."
 
@@ -60,13 +61,17 @@ fi
 # One binary per mode: building the other mode later must not replace a server that is running.
 features=
 [ "$mode" = demo ] && features="--features demo"
-echo "devserver.sh: building the devserver ($mode)..." >&2
-# shellcheck disable=SC2086
-cargo build -q -p devserver $features >&2
 target_dir=${CARGO_TARGET_DIR:-target}
 bin=$target_dir/ios-devserver-$mode
-rm -f "$bin" # a running server keeps its inode; overwriting it in place kills it
-cp "$target_dir/debug/devserver" "$bin"
+if [ "${MANBITNA_DEVSERVER_PREBUILT:-}" = 1 ] && [ -x "$bin" ]; then
+  echo "devserver.sh: using the prebuilt devserver ($mode)" >&2
+else
+  echo "devserver.sh: building the devserver ($mode)..." >&2
+  # shellcheck disable=SC2086
+  cargo build -q -p devserver $features >&2
+  rm -f "$bin" # a running server keeps its inode; overwriting it in place kills it
+  cp "$target_dir/debug/devserver" "$bin"
+fi
 
 export MANBITNA_PORT=$port
 export MANBITNA_FRESH_DATABASE=1

@@ -88,6 +88,7 @@
   </div>
   {% endif %}
   {% if !v.print.is_empty() %}
+  <script src="/js/print.js" defer></script>
   <form class="dv-bulk" id="dv-print-{{ v.id }}" method="post" action="{{ v.print }}" target="_blank">
     {% for p in v.state %}<input type="hidden" name="{{ p.0 }}" value="{{ p.1 }}">{% endfor %}
     <input type="hidden" name="all" value="">

@@ -12,7 +12,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, type APIRequestContext, type Browser, type BrowserContext, type Cookie, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Cookie, type Page } from '@playwright/test';
 
 export const haveDb = !!process.env.DATABASE_URL_OWNER;
 
@@ -44,6 +44,7 @@ export async function mailTo(request: APIRequestContext, to: string, match: RegE
 
 export async function withSignInLock<T>(port: string, body: () => Promise<T>): Promise<T> {
   const lock = join(tmpdir(), `manbitna-e2e-signin-${port}.lock`);
+  const queued = Date.now();
   for (;;) {
     try {
       mkdirSync(lock);
@@ -52,6 +53,8 @@ export async function withSignInLock<T>(port: string, body: () => Promise<T>): P
       await new Promise((r) => setTimeout(r, 200));
     }
   }
+  // Waiting for another spec's sign-in is not this test being slow: give the time back.
+  test.info().setTimeout(test.info().timeout + Date.now() - queued);
   try {
     return await body();
   } finally {

@@ -627,14 +627,29 @@ jobs:
       - uses: ./.github/actions/ios-setup
         with:
           cache: debug
+      # Compiling the devserver here takes 20 to 30 minutes. An iOS-only change leaves the server as it
+      # was, so its binary comes from the cache main filled; the key is every file that is not a client's.
+      - name: Key the devserver
+        id: devserver-key
+        run: |
+          hash=$(git ls-files -s | grep -vE $'\t(ios|android|infra|docs|demo|specs|\\.github)/' | shasum | cut -c1-16)
+          echo "key=devserver-${{ matrix.mode }}-macos-$hash" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: devserver
+        with:
+          path: target/ios-devserver-${{ matrix.mode }}
+          key: ${{ steps.devserver-key.outputs.key }}
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.devserver.outputs.cache-hit != 'true'
       - uses: Swatinem/rust-cache@v2
+        if: steps.devserver.outputs.cache-hit != 'true'
         with:
           # Keep the compiled dependencies even when a test fails, or every run starts cold (~5 min).
           shared-key: ios-devserver-${{ matrix.mode }}
           cache-on-failure: true
       - name: Build and start the devserver in the background
         run: |
+          if [ "${{ steps.devserver.outputs.cache-hit }}" = true ]; then export MANBITNA_DEVSERVER_PREBUILT=1; fi
           nohup ios/scripts/devserver.sh ${{ matrix.mode }} ${{ matrix.port }} > "$RUNNER_TEMP/devserver.out" 2>&1 &
       - name: Build the app and its tests (while the devserver compiles)
         run: ios/scripts/xcb.sh build-for-testing
@@ -642,6 +657,11 @@ jobs:
         run: |
           for i in $(seq 1 1500); do curl -sf "http://localhost:${{ matrix.port }}/" >/dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/devserver.out"; exit 1
+      - uses: actions/cache/save@v4
+        if: steps.devserver.outputs.cache-hit != 'true'
+        with:
+          path: target/ios-devserver-${{ matrix.mode }}
+          key: ${{ steps.devserver-key.outputs.key }}
       - name: Contract tests
         run: ios/scripts/xcb.sh test-without-building -only-testing:ManbitnaTests/${{ matrix.suite }}
       - name: Devserver logs
