@@ -151,6 +151,27 @@ test('without JavaScript: views, search, filters, more rows, ⋯ and printing a 
   await context.close();
 });
 
+test('a printed PDF opens from memory, so the viewer can save it (045 FR-010)', async ({ page, context }) => {
+  await context.route('**/students/print*', (route) => route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' }));
+  await open(page);
+  await page.evaluate(() => {
+    const real = window.open.bind(window);
+    window.open = (...args) => {
+      const tab = real(...args)!;
+      const replace = URL.createObjectURL;
+      URL.createObjectURL = (blob) => {
+        const url = replace(blob);
+        document.body.dataset.pdf = `${(blob as Blob).type} ${url}`;
+        return url;
+      };
+      return tab;
+    };
+  });
+  await page.locator('.dv-tool[form="dv-print-students"]').click();
+  await page.locator('[data-title-ok]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-pdf', /^application\/pdf blob:/);
+});
+
 for (const width of [1280, 768, 390]) {
   test(`at ${width} px: no sideways scroll, one row height, no axe violation`, async ({ page, isMobile }) => {
     test.skip(isMobile && width !== 390, 'the phone project keeps its own width');

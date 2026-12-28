@@ -61,6 +61,8 @@ metric is in alert.
 - **FR-008**: Android and iPhone MUST open the same PDF with the system's viewer or print dialog.
 - **FR-009**: Browser time and refusals MUST be counted per day with no school or person data, and
   shown on the operator console against the free limits.
+- **FR-010**: On the web, a document that was asked for by a form MUST open in a new tab from the
+  browser's memory, so that the viewer's download saves it without asking the server again.
 
 ## Success Criteria
 
