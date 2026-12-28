@@ -337,5 +337,5 @@ US2 (component inventory, needed by 001 screens) â†’ US3 (accessibility gates) â
 
 ### Forms refused before sending (FR-035)
 
-- [X] Stop invalid sends in `static/js/forms.js`, keep unreadable dates and accept eight digits in
+- [X] Stop invalid sends in `static/js/form-check.js` (added by `forms.js`), keep unreadable dates and accept eight digits in
   `static/js/date-picker.js`, mark the required fields; page tests in `tests/e2e/forms.spec.ts`.

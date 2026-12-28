@@ -98,7 +98,7 @@
         if (input.value.trim() === '') set(i, null);
         else if (t) set(i, t);
         else {
-          // Kept as typed, so it can be put right; the form is not sent meanwhile (009 FR-030).
+          // Kept as typed, so it can be put right; the form is not sent meanwhile (009 FR-035).
           values[i] = null;
           hidden[i].value = '';
           input.setCustomValidity(document.documentElement.dataset.msgDate || ' ');
