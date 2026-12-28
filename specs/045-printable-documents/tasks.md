@@ -9,3 +9,4 @@
 - [x] T007 Delete the HTML print pages, scripts and print CSS; update tests.
 - [x] T008 Contracts, Android and iPhone (FR-008).
 - [x] T009 Docs: `specs/README.md`, notes in 006/018/020/029/038 (FR-001 of 045 replaces their print pages).
+- [x] T010 Web: form prints fetch the PDF and open it from memory (FR-010).
