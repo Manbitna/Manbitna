@@ -112086,6 +112086,29 @@
         }
       }
     },
+    "validation-format-invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صيغة غير صحيحة. تحقّق من القيمة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not in the right format. Check the value."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le format n’est pas correct. Vérifiez la valeur."
+          }
+        }
+      }
+    },
     "validation-language-not-enabled" : {
       "extractionState" : "manual",
       "localizations" : {

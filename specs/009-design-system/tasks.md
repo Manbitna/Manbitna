@@ -334,3 +334,8 @@ US2 (component inventory, needed by 001 screens) â†’ US3 (accessibility gates) â
 - [X] Hide scrollbars in shared web and walkthrough styles while preserving scrolling.
 - [X] Hide SwiftUI scroll indicators on scrollable surfaces; confirm Android uses indicator-free containers.
 - [ ] Verify vertical and horizontal scrolling and content reachability on supported clients.
+
+### Forms refused before sending (FR-035)
+
+- [X] Stop invalid sends in `static/js/forms.js`, keep unreadable dates and accept eight digits in
+  `static/js/date-picker.js`, mark the required fields; page tests in `tests/e2e/forms.spec.ts`.

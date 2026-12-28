@@ -94,7 +94,7 @@
   <details class="record-form"{% if verify_open %} open{% endif %}>
     <summary class="btn" data-variant="secondary">{{ tr.t("guardians-verify-open") }}</summary>
     <form method="post" action="{{ verify_action }}" class="stack student-form" novalidate>
-      {% call choices::radio_group("document", tr.t("guardians-verify-document"), documents, verify_form.document, verify_form.errors.get("document")) %}{% endcall %}
+      {% call choices::radio_group("document", tr.t("guardians-verify-document"), documents, verify_form.document, verify_form.errors.get("document"), false, true) %}{% endcall %}
       <p class="t-small">{{ tr.t("guardians-verify-covers") }}</p>
       {% call choices::checkbox("identity_always", tr.t("guardians-verify-identity"), true, false, true) %}{% endcall %}
       {% for l in link_choices %}

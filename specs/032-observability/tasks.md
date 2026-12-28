@@ -176,3 +176,4 @@ the app halves of Phase 7. Android and iPhone tasks come in pairs and land in th
 - [X] T077 `static/js/browser-telemetry.js`: do not report a request cancelled by leaving or hiding the page (FR-038)
 - [X] T078 Fix the script errors reported from production: the column picker's reset (056), the section tabs' resize
   loop (046 FR-007) and the conversation moderation forms (031); page tests for the first two and T077
+- [X] T079 Visible feedback is a warning; field messages group by field (FR-037)

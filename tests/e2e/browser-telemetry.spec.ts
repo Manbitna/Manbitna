@@ -60,6 +60,7 @@ test('reports visible 2xx feedback and browser failures with private envelopes',
     expect.objectContaining({ code: 'field_error', field: 'name_ar', filled: 'no' }),
     expect.objectContaining({ code: 'field_error', field: '{id}-reason', filled: 'yes' }),
   ]);
+  expect(events[1]).toMatchObject({ level: 'warning', message: 'field_error name_ar', fingerprint: ['visible_error', 'field_error', 'name_ar'] });
   await page.click('#submit');
   await expect.poll(() => events.length).toBe(5);
   expect(events.map((e) => e.tags)).toEqual(expect.arrayContaining([

@@ -2,7 +2,7 @@
 {# Base layout (feature 009 T025). Variables come from `crate::layout::Layout` (field `layout`).
    data-palette is absent outside a school; data-theme is absent when following the device.
    The @font-face rules live in tokens.css; only the style's UI face is preloaded (012 R2). #}
-<html lang="{{ layout.lang }}" dir="{{ layout.dir }}"{% if let Some(p) = layout.palette %} data-palette="{{ p }}"{% endif %} data-style="{{ layout.style }}"{% if let Some(t) = layout.theme %} data-theme="{{ t }}"{% endif %}>
+<html lang="{{ layout.lang }}" dir="{{ layout.dir }}"{% if let Some(p) = layout.palette %} data-palette="{{ p }}"{% endif %} data-style="{{ layout.style }}"{% if let Some(t) = layout.theme %} data-theme="{{ t }}"{% endif %}{% if let Some(m) = layout.form_messages %} data-msg-required="{{ m[0] }}" data-msg-date="{{ m[1] }}" data-msg-format="{{ m[2] }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

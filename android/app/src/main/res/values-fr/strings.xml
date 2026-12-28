@@ -458,6 +458,7 @@
     <string name="validation_palette_not_offered">Cette palette n\'est pas disponible. Choisissez une palette de la liste.</string>
     <string name="validation_language_not_enabled">La langue par défaut doit faire partie des langues disponibles.</string>
     <string name="validation_date_invalid">Saisissez une date valide.</string>
+    <string name="validation_format_invalid">Le format n’est pas correct. Vérifiez la valeur.</string>
     <string name="problem_code_invalid">Code incorrect. Saisissez-le à nouveau.</string>
     <plurals name="problem_code_attempts_left">
         <item quantity="one">Il reste %1$d tentative.</item>

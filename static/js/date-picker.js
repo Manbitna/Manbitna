@@ -27,7 +27,9 @@
 
   // Typed text in any digit system: yyyy-mm-dd, or dd/mm/yyyy.
   const parseTyped = (s) => {
-    const p = ASCII(s).split(/\D+/).filter(Boolean);
+    let p = ASCII(s).split(/\D+/).filter(Boolean);
+    // Phone number pads have no separator: eight digits are day, month, year.
+    if (p.length === 1 && p[0].length === 8) p = [p[0].slice(0, 2), p[0].slice(2, 4), p[0].slice(4)];
     if (p.length !== 3) return null;
     const [a, b, c] = p;
     return a.length === 4 ? parseIso(a + '-' + pad(+b) + '-' + pad(+c)) : c.length === 4 ? parseIso(c + '-' + pad(+b) + '-' + pad(+a)) : null;
@@ -95,13 +97,19 @@
         const t = parseTyped(input.value);
         if (input.value.trim() === '') set(i, null);
         else if (t) set(i, t);
-        else input.value = show(values[i]);
+        else {
+          // Kept as typed, so it can be put right; the form is not sent meanwhile (009 FR-030).
+          values[i] = null;
+          hidden[i].value = '';
+          input.setCustomValidity(document.documentElement.dataset.msgDate || ' ');
+        }
       });
     });
     root.dataset.enhanced = 'true';
 
     const set = (i, v) => {
       values[i] = v;
+      fields[i].setCustomValidity('');
       hidden[i].value = v ? iso(v.y, v.m, v.d) : '';
       fields[i].value = show(v);
       hidden[i].dispatchEvent(new Event('change', { bubbles: true }));

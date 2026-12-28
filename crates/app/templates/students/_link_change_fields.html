@@ -8,7 +8,7 @@
 {% import "components/choices.html" as choices %}
 {% import "components/date.html" as dates %}
 <div class="stack link-fields">
-  {% call inputs::select("relationship", tr.t("links-field-relationship"), &f.relationships, f.relationship, "", f.errors.get("relationship"), false, false, f.uid) %}{% endcall %}
+  {% call inputs::select("relationship", tr.t("links-field-relationship"), &f.relationships, f.relationship, "", f.errors.get("relationship"), true, false, f.uid) %}{% endcall %}
   {% call choices::checkbox("attendance", tr.t("guardians-flag-attendance"), f.attendance) %}{% endcall %}
   {% call choices::checkbox("charges", tr.t("guardians-flag-charges"), f.charges) %}{% endcall %}
   {% call choices::checkbox("payer", tr.t("guardians-flag-payer"), f.payer) %}{% endcall %}

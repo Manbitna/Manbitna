@@ -21,7 +21,7 @@
   <fieldset class="bn-tags" role="radiogroup">
     <legend>{{ tr.t("behaviour-compose-kind") }}</legend>
     {% for k in kinds %}
-    <label class="bn-tag" data-kind="{{ k.kind.code }}"><input type="radio" name="kind" value="{{ k.kind.code }}"{% if k.checked %} checked{% endif %}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{{ k.kind.icon }}"/></svg><span>{{ k.kind.word }}</span></label>
+    <label class="bn-tag" data-kind="{{ k.kind.code }}"><input type="radio" name="kind" value="{{ k.kind.code }}"{% if k.checked %} checked{% endif %} required><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{{ k.kind.icon }}"/></svg><span>{{ k.kind.word }}</span></label>
     {% endfor %}
   </fieldset>
   {% for k in kinds %}

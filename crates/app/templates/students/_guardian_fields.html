@@ -8,6 +8,7 @@
 {% import "components/choices.html" as choices %}
 <fieldset class="stack guardian-fields" data-guardian="{{ g.index }}">
   <legend class="t-heading">{{ g.title }}</legend>
+  <span hidden data-needs="{{ g.f("relationship") }}" data-given="{{ g.f("name_ar") }} {{ g.f("name_latin") }} {{ g.f("guardian_id") }} {{ g.f("person_id") }}"></span>
   {% if !g.guardian_id.is_empty() %}<input type="hidden" name="{{ g.f("guardian_id") }}" value="{{ g.guardian_id }}">{% endif %}
   {% if !g.person_id.is_empty() %}<input type="hidden" name="{{ g.f("person_id") }}" value="{{ g.person_id }}">{% endif %}
   {% if g.note.is_empty() %}

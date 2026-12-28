@@ -309,6 +309,11 @@ and check identity, digits and legibility.
 - **FR-033**: A browsable reference MUST show every foundation and component with live examples in
   both typefaces, in light and dark mode, and with any catalog palette, and stay in step with what
   the clients use.
+- **FR-035**: A web form with a required field left empty, or a field whose value cannot be read, MUST
+  NOT be sent: the message appears under the field, in the page's language, and what was typed stays.
+  A date typed as eight digits (day, month, year) is accepted, because phone number pads have no
+  separator. Rules that need the school's data (a taken email, an overlap, a full group) stay with the
+  server, which still checks everything.
 
 ### Key Entities
 

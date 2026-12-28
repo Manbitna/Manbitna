@@ -42,7 +42,7 @@
     {% call inputs::select("teacher_id", tr.t("changes-field-teacher"), teachers, form.v("teacher_id"), "", form.e("teacher_id")) %}{% endcall %}
     {% call inputs::select("room_id", tr.t("changes-field-room"), rooms, form.v("room_id"), "", form.e("room_id")) %}{% endcall %}
     {% else %}
-    {% call choices::radio_group("kind", tr.t("changes-field-kind"), kinds, form.v("kind"), form.e("kind")) %}{% endcall %}
+    {% call choices::radio_group("kind", tr.t("changes-field-kind"), kinds, form.v("kind"), form.e("kind"), false, true) %}{% endcall %}
     {% call inputs::select("room_id", tr.t("changes-field-room"), rooms, form.v("room_id"), tr.t("changes-help-room"), form.e("room_id")) %}{% endcall %}
     {% call inputs::field("start_time", tr.t("changes-field-start"), "time", form.v("start_time"), tr.t("changes-help-time"), form.e("start_time")) %}{% endcall %}
     {% call inputs::field("end_time", tr.t("changes-field-end"), "time", form.v("end_time"), "", form.e("end_time")) %}{% endcall %}
