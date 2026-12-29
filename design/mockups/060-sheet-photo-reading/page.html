@@ -12,25 +12,35 @@ iframe{display:block;border:0;background:#fff}iframe.web{width:1280px;height:860
 .pair{display:flex;flex-wrap:wrap;gap:28px}.sheet{border:1px solid #D8D2C6;overflow:hidden;background:#fff}.sheet iframe{transform-origin:0 0}
 .phones{display:flex;flex-wrap:wrap;gap:36px 28px}.phones .two{display:flex;gap:16px}.phones .fr{border:8px solid #1C1B19;border-radius:36px;overflow:hidden;width:390px;height:800px;box-sizing:content-box}.phones .fr.ios{border-radius:52px}.phones .fr iframe{width:390px;height:800px}
 ol.q{padding-left:22px;max-width:92ch}ol.q li{margin:0 0 12px;padding-left:4px}ol.q b{display:block}ol.q span{color:#57534C}
-</style></head><body><main>
+.phones figure{max-width:828px}.phones figcaption{min-height:50px}</style></head><body><main>
 <h1>060 · Read a sheet from a photo</h1>
 <p>The phone finds the four corner marks of a <a href="../059-paper-teachers/index.html">059</a> sheet, straightens the page and looks for ink in each circle. It fills the same entry screen, and a person always confirms before anything is saved or a family is alerted.</p>
-<p>Incomplete: four screens moved from 059 as a starting point. The rest is listed below.</p>
-<section><h2>1 · Drawn so far</h2><div class="phones" id="m"></div></section>
-<section><h2>2 · Still to draw</h2><ol class="q">
-<li><b>Several pages</b><span>Which page is missing, and taking it without losing the others.</span></li>
-<li><b>The other sheets</b><span>Checking start, exercises, end-of-term and availability.</span></li>
-<li><b>A bad photo</b><span>Blurry, dark, folded, a shadow, a finger over circles.</span></li>
-<li><b>Most of the sheet is doubtful</b><span>When to stop asking and offer to type.</span></li>
-<li><b>A sheet it cannot read</b><span>Unknown layout, replaced sheet, slip, student card.</span></li>
-<li><b>No camera</b><span>Permission refused.</span></li>
-<li><b>A pile in one go</b><span>Photographing during «استلام الأوراق», then confirming one after the other.</span></li>
-<li><b>After saving</b><span>How the office sees that a record was read and not typed.</span></li></ol></section>
+<p>The story continues 059: Tuesday 29 December 2026, fictional school. Android and iPhone only; the last screen is the web page where the office sees how a record was made.</p>
+<nav id="toc"></nav><div id="m"></div>
+<section id="questions"><h2>7 · Choices to confirm</h2><p>The screens follow the recommendation in each case.</p><ol class="q">
+<li><b>Read without a button?</b><span>Recommended: yes, as soon as the page is whole and steady. A round button could appear after five seconds for a difficult sheet; not drawn.</span></li>
+<li><b>When to stop asking and offer to type?</b><span>Recommended: when more than a quarter of the answers are doubtful. Confirming box by box is then slower than typing.</span></li>
+<li><b>Confirm the clear answers too?</b><span>Recommended: absences are listed with their piece of the photo, the rest is only counted, then one review before sending, as in 059.</span></li>
+<li><b>Two crosses, one underlined?</b><span>Recommended: propose the underlined one, but still ask.</span></li>
+<li><b>Keep unconfirmed readings if the app closes?</b><span>Recommended: no. Keeping them would store children’s marks and photos on the phone. The sheet is photographed again.</span></li>
+<li><b>Show that a record was read from a photo?</b><span>Recommended: yes, to the office only, beside who confirmed it.</span></li>
+<li><b>What if only the code is shown?</b><span>Recommended: the sheet is recognised and typing is offered. In check-in it is also marked returned. The marks are read only when the whole page is in view.</span></li>
+</ol></section>
 </main><script type="application/json" id="data">/*DATA*/</script><script>
 const D=JSON.parse(document.getElementById('data').textContent),m=document.getElementById('m');
 const el=(h,p)=>{const t=document.createElement('template');t.innerHTML=h.trim();return p.appendChild(t.content.firstChild)};
 const sprite=(D.shell.match(/<svg[^>]*class="sprite">[\s\S]*?<\/symbol>\s*<\/svg>/)||[''])[0];
 function phone(k,p){const w=el(`<div class="fr${k.endsWith('_ios')?' ios':''}"></div>`,p),f=document.createElement('iframe');f.title=k;f.onload=()=>f.contentDocument.querySelectorAll('[data-sheet]').forEach(x=>x.srcdoc=D.doc.replace('@@',()=>D.sheets[x.dataset.sheet]));f.srcdoc=D.shell.split('<body')[0]+'<body class="phone">'+sprite+D.phones[k];w.appendChild(f)}
-for(const [k,c] of [['p_shot','<b>Photograph the sheet.</b> It reads by itself once the four corners are in view.'],['p_bad','<b>Corners are missing.</b> It says what to do; typing stays one tap away.'],['p_read','<b>Check attendance.</b> Doubtful boxes come first, with the piece of the photo. Nothing is sent while one is open.'],['p_readrec','<b>Check recitation.</b> Crossed marks are read; handwriting is shown to be typed, never guessed.']]){
- const g=el(`<figure><figcaption>${c}</figcaption><div class="two"></div></figure>`,m);phone(k,g.lastElementChild);phone(k+'_ios',g.lastElementChild)}
+function web(k,p){const f=document.createElement('iframe');f.className='web';f.title=k;f.srcdoc=D.shell+D.web[k]+D.foot;el('<div class="scroll"></div>',p).appendChild(f)}
+const S=[
+['take','1 · One camera','«المسح» in the bottom bar, the one the office already has. It works out what it sees from the code and reads the rest in the same move: no mode to choose, no second photo.',[['p_idle','<b>Just the camera.</b> It does not know yet what it will see, so it offers nothing else.'],['p_card','<b>A student card.</b> As today: arrival recorded, ready for the next.'],['p_known','<b>A sheet, recognised first.</b> Its name shows as soon as the code is seen, even before the page is whole. Typing is offered at once.'],['p_live','<b>And read at once.</b> The paper can lie at any angle: nothing to line up. The green dots follow its corners and only say they were found.'],['p_done','<b>The result, over the camera.</b> Who is absent in one look. Review it, or go on to another sheet.'],['p_dark','<b>Too dark.</b> The sheet is known, the marks are not yet. Blur says «ثبّت الهاتف».'],['p_pages','<b>Several pages.</b> What is done, what is left, and a page shown twice.']]],
+['check','2 · Check attendance','One row per pupil, the same everywhere: open when it needs you, closed when it was clear.',[['p_read','<b>What needs you, then everyone read.</b> Each choice carries its own circle as it is on the paper, so the picture and the answer are one row. Try it: tap a pupil who was read to open the same choices.'],['p_zoom','<b>Look closer.</b> Tap the reason to see the photo there, with its neighbours.'],['p_fold','<b>Part of the sheet unread.</b> The fold is named; show the sheet again, or enter those pupils here.']]],
+['others','3 · Check the other sheets','Crosses are read. Handwriting is shown beside the field where it is typed.',[['p_read_rec','<b>Recitation.</b>'],['p_read_start','<b>Start sheet.</b> The unit is read; the surah and verse are typed from the photo.'],['p_read_ex','<b>Exercises.</b> Hand-ins are counted per exercise; a new exercise is typed.'],['p_read_term','<b>End of term.</b> The sentences families will read.'],['p_read_av','<b>Availability.</b> The week as read, with the hour in doubt.']]],
+['stop','4 · What it cannot read','One message and one way on. Typing always works.',[['p_doubt','<b>Mostly doubtful.</b> It stops asking and proposes a new photo or typing.'],['p_replaced','<b>Replaced sheet.</b>'],['p_layout','<b>Layout newer than the app.</b>'],['p_slip','<b>Handwritten slip or request.</b>'],['p_nocam','<b>Camera refused.</b> The way to allow it differs per phone, and where to work without it.']]],
+['pile','5 · A pile in one go','Part of «استلام الأوراق», with the same camera.',[['p_pile','<b>One after the other.</b> Each sheet is checked in and read; the missing one stays on top.'],['p_queue','<b>Then confirm.</b> Each sheet says what it needs.'],['p_sent','<b>Saved, and on to the next.</b>']]],
+['record','6 · What the office sees later','The register’s source line. Families see only the teacher’s name.',[['register','<b>Web.</b> Read from a photo, and who confirmed it.','web']]]];
+for(const [id,t,x,fs] of S){el(`<a href="#${id}">${t}</a>`,document.getElementById('toc'));const s=el(`<section id="${id}"><h2>${t}</h2><p>${x}</p></section>`,m),ph=el('<div class="phones"></div>',s);
+ for(const [k,c,w] of fs){if(w){web(k,el(`<figure><figcaption>${c}</figcaption></figure>`,s));continue}
+ const g=el(`<figure><figcaption>${c}</figcaption><div class="two"></div></figure>`,ph);phone(k,g.lastElementChild);phone(k+'_ios',g.lastElementChild)}}
+el('<a href="#questions">7 · Choices to confirm</a>',document.getElementById('toc'));
 </script></body></html>

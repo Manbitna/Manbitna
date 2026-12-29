@@ -284,7 +284,7 @@ def p_list(ios):
 
 
 def p_scan(ios):
-    return phone(ios, "مسح ورقة", '<div class="cam"><div class="cam-p"><div class="cam-l"></div><div class="cam-l s"></div><img src="' + S.qr("0412") + '" alt=""><u></u></div><p>وجّه الكاميرا إلى الرمز في أعلى الورقة</p></div>'
+    return phone(ios, "المسح", '<div class="cam"><div class="cam-p"><div class="cam-l"></div><div class="cam-l s"></div><img src="' + S.qr("0412") + '" alt=""><u></u></div><p>وجّه الكاميرا إلى بطاقة طالب أو رمز ورقة</p></div>'
                  f'<div class="card found"><small>ورقة 0412</small><b>الحضور · الثالثة أ</b><span>{S.SAID} · بقي يوم الثلاثاء 29 ديسمبر</span>{btn("إدخال حضور الثلاثاء", "primary", "pencil", "data-size=wide")}</div>', "المسح", dark=True)
 
 

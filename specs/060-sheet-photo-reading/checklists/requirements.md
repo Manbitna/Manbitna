@@ -1,7 +1,7 @@
 # Specification Quality Checklist: Read a sheet from a photo
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-29
+**Created**: 2026-12-29, updated 2026-12-30
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -25,12 +25,13 @@
 ## Feature Readiness
 
 - [x] All functional requirements have clear acceptance criteria
-- [ ] User scenarios cover primary flows
+- [x] User scenarios cover primary flows
 - [x] Feature meets measurable outcomes defined in Success Criteria
 - [x] No implementation details leak into specification
 
 ## Notes
 
-- Open item: the screens of User Stories 2 and 3 and most edge cases are not drawn. Run `/speckit-mockup` first, then
-  amend this spec.
-- New since 059, to review with the founder: User Story 3, FR-010, SC-003 and SC-004.
+- Written from the mockups the founder approved on 2026-12-30 (round 3).
+- `/speckit-plan` waits for the trial of FR-027. Its results may change SC-001, SC-003, SC-005, SC-007 and FR-016.
+- Set here without a drawing, to review: SC-004, SC-005, SC-007 and the 100 sheets of FR-027; two sheets in view at once;
+  a teacher who shows a sheet to the scanner.

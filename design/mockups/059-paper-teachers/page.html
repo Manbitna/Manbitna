@@ -108,7 +108,7 @@ const S=[
  ['w','staff','<b>Teacher page.</b> «طريقة العمل» in his details: the app or «المتابعة الورقية». A print button gives his sheets alone.'],
  ['w','register','<b>Register.</b> The source line says which sheet it came from and who entered it.']]],
 ['phones','6 · Android and iPhone','The same tab for the direction on the phone. The camera opens the right sheet; the register is the one the apps already have.',[
- ['p','p_list','<b>The list</b>'],['p','p_print','<b>Print the week</b>'],['p','p_scan','<b>Scan the sheet.</b> It opens on today'],['p','p_in','<b>Check the pile in</b>, one scan after the other'],['p','p_att','<b>Attendance, one day</b>'],['p','p_rec','<b>Recitation, one pupil at a time</b>']]]];
+ ['p','p_list','<b>The list</b>'],['p','p_print','<b>Print the week</b>'],['p','p_scan','<b>Scan the sheet</b> with «المسح», the camera that already reads student cards. It opens on today'],['p','p_in','<b>Check the pile in</b>, one scan after the other'],['p','p_att','<b>Attendance, one day</b>'],['p','p_rec','<b>Recitation, one pupil at a time</b>']]]];
 el('<a href="#inventory">1 · Inventory</a>',toc);
 for(const [id,t,x,fs] of S){el(`<a href="#${id}">${t}</a>`,toc);const s=el(`<section id="${id}"><h2>${t}</h2>${x?`<p>${x}</p>`:''}</section>`,m),ph=/^pho/.test(id)?el('<div class="phones"></div>',s):s;
  for(const [k,v,c] of fs){const g=el(`<figure><figcaption>${c}</figcaption></figure>`,ph);
