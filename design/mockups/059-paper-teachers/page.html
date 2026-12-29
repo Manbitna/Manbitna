@@ -1,0 +1,118 @@
+<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manbitna · 059 · Teachers on paper (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..700;1,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF9F7;color:#1C1B19;font:16px/1.6 Figtree,system-ui,sans-serif}main{max-width:1330px;margin:0 auto;padding:48px 24px 120px}
+h1{font-size:36px;line-height:1.2;margin:0;font-weight:650}h2{font-size:25px;margin:72px 0 4px;font-weight:650}h3{font-size:17px;margin:32px 0 6px;font-weight:650}
+p{color:#57534C;max-width:86ch;margin:6px 0}nav{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:18px;padding-top:16px;border-top:1px solid #E4E0D8}a{color:inherit;text-underline-offset:4px}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.45}th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid #E4E0D8}th{font-weight:600;color:#57534C}td:first-child{width:27%;font-weight:600}td small{color:#57534C;font-weight:400;font-size:14px}
+.ar{font-family:'IBM Plex Sans Arabic','Geeza Pro',sans-serif}.no{color:#9B2C22;font-weight:600}.tbl{overflow-x:auto}.tbl table{min-width:820px}
+figure{margin:28px 0 0}figcaption{margin-bottom:10px;max-width:92ch;color:#57534C}figcaption b{color:#1C1B19}.scroll{overflow-x:auto;padding-bottom:4px}
+iframe{display:block;border:0;background:#fff}iframe.web{width:1280px;height:860px;border:1px solid #D8D2C6;border-radius:12px}
+.pair{display:flex;flex-wrap:wrap;gap:28px}.sheet{border:1px solid #D8D2C6;overflow:hidden;background:#fff}.sheet iframe{transform-origin:0 0}
+.phones{display:flex;flex-wrap:wrap;gap:36px 28px}.phones .two{display:flex;gap:16px}.phones .fr{border:8px solid #1C1B19;border-radius:36px;overflow:hidden;width:390px;height:800px;box-sizing:content-box}.phones .fr.ios{border-radius:52px}.phones .fr iframe{width:390px;height:800px}
+ol.q{padding-left:22px;max-width:92ch}ol.q li{margin:0 0 12px;padding-left:4px}ol.q b{display:block}ol.q span{color:#57534C}
+</style></head><body><main>
+<h1>059 · Teachers on paper</h1>
+<p>For a teacher who does not use the app, the direction prints the sheets, the teacher fills them by hand, and the direction enters them in his name. The story follows two fictional teachers of the demo school who have no account: <span class="ar">سعيد قدّور</span> (class) and <span class="ar">رشيد زيتوني</span> (Qur’an circle). Today is Tuesday 29 December 2026.</p>
+<p>The web pages are captured from the running demo with only the new parts added. <a href="sheets.pdf">sheets.pdf</a> holds the blank sheets, ready to print and try with a real teacher.</p>
+<nav id="toc"></nav>
+<section id="inventory"><h2>1 · Everything a teacher does today, and its paper form</h2>
+<p>Read from the shipped teacher pages, the access policy and specs 003 to 054. The rows marked “No” are the gap: today only the teacher can enter recitations, repetitions, exercises, hand-ins and term notes.</p>
+<h3>Filled in by hand, then entered by the direction</h3><div class="tbl"><table><thead><tr><th>Teacher action</th><th>Sheet</th><th>Can the direction enter it today?</th><th>What 059 adds</th></tr></thead><tbody>
+<tr><td>Take the register <small>004</small></td><td class="ar" dir="rtl" rowspan="2">ورقة الحضور</td><td>Yes, one session page at a time</td><td>A grid shaped like the sheet, one day per column</td></tr>
+<tr><td>Correct a mark after sending <small>004</small></td><td>Yes, with a reason</td><td>Nothing: the shipped correction</td></tr>
+<tr><td>Record a recitation: passage, kind, mark, errors, prompts <small>029</small></td><td class="ar" dir="rtl" rowspan="3">ورقة الحفظ والتكرار</td><td class="no">No</td><td>Entry grid, one line per pupil</td></tr>
+<tr><td>Assign repetitions, credit practice done <small>029</small></td><td class="no">No</td><td>Same grid</td></tr>
+<tr><td>Correct a recitation <small>029</small></td><td class="no">No</td><td>Correction with a reason, in the teacher’s name</td></tr>
+<tr><td>Give an exercise, withdraw it <small>029</small></td><td class="ar" dir="rtl" rowspan="2">ورقة التمارين</td><td class="no">No</td><td>Lines under the grid</td></tr>
+<tr><td>Tick who handed in <small>029</small></td><td class="no">No</td><td>Entry grid</td></tr>
+<tr><td>Term note and home activity <small>029</small></td><td class="ar" dir="rtl" rowspan="2">ورقة آخر الفصل</td><td class="no">No</td><td>Entry grid</td></tr>
+<tr><td>Pupil’s goals <small>029</small></td><td>Yes, pupil by pupil</td><td>Goals join the same grid</td></tr>
+<tr><td>Learning unit and where each pupil starts <small>029</small></td><td class="ar" dir="rtl">ورقة البداية</td><td>Unit yes, pupil by pupil; nobody is told it is missing</td><td>Set for a whole group, with exceptions; a missing unit is flagged</td></tr>
+<tr><td>Behaviour note <small>040</small></td><td class="ar" dir="rtl">قسيمة ملاحظة سلوك</td><td>Director only, and only as her own note</td><td>“Written by” the teacher</td></tr>
+<tr><td>Report his own absence <small>004</small></td><td class="ar" dir="rtl" rowspan="5">طلب إلى الإدارة</td><td>Yes</td><td>Opens the shipped form, teacher already chosen</td></tr>
+<tr><td>Add an extra session <small>039</small></td><td>Yes</td><td>Same</td></tr>
+<tr><td>Cancel a session, call guardians in <small>038</small></td><td>Yes</td><td>Same</td></tr>
+<tr><td>Announcement to his class’s guardians <small>005</small></td><td>Yes, signed by the office</td><td>Same; the text names the teacher</td></tr>
+<tr><td>Suggestion to the direction <small>030</small></td><td class="no">No</td><td>Nothing: the paper is already in the director’s hands</td></tr>
+<tr><td>Weekly availability <small>003</small></td><td class="ar" dir="rtl">أوقات التفرّغ</td><td>Yes, on his page</td><td>Printed form only</td></tr>
+<tr><td>Accept to supervise an activity <small>047</small></td><td>Asked in person</td><td>Yes, records his answer</td><td>Nothing</td></tr>
+</tbody></table></div>
+<h3>Only read by the teacher, so only printed</h3><div class="tbl"><table><tbody>
+<tr><td>Week, changes, sessions to cover</td><td>On the cover page of his weekly file. A covering teacher gets that session’s attendance sheet.</td></tr>
+<tr><td>School announcements</td><td>On the cover page. He is not counted as having read them in the app.</td></tr>
+<tr><td>Pupils’ progress and absences</td><td>Already printable: the progress report (029) and the group’s list (045).</td></tr>
+<tr><td>Pupils of an activity he supervises</td><td>Already printable (047).</td></tr></tbody></table></div>
+<h3>No paper form</h3><p>Scanning student cards (the office scans at the entrance), live voice lessons, chat and direct messages, guardians’ private replies (they go to the direction), calling a guardian, the cover coordinator’s desk, search, notifications, account settings.</p>
+</section>
+<div id="m"></div>
+<section id="questions"><h2>8 · Choices to confirm</h2><p>The mockups follow the recommendation in each case.</p><ol class="q">
+<li><b>Attendance: one weekly sheet, entered every day?</b><span>Recommended. The same sheet comes to the office at the end of each day, one column is entered, and it goes back. Entering only at the end of the week means families learn of an absence days late.</span></li>
+<li><b>A late entry: does the family still get the absence alert?</b><span>Recommended: yes on the same day; for older days the absence shows on the child’s page without a push.</span></li>
+<li><b>Empty box = present?</b><span>Recommended, but only when the teacher crossed the last row of the column. Otherwise it counts as a missing register.</span></li>
+<li><b>Who may enter?</b><span>Recommended: director and administrator for attendance, recitation, exercises and term notes. Behaviour notes stay with the director, as in 040. This amends 029 FR-022, which forbids it today.</span></li>
+<li><b>Whose record is it?</b><span>Recommended: the teacher’s. The direction sees who typed it and from which sheet; families see only the teacher’s name.</span></li>
+<li><b>Only for teachers set to “paper”?</b><span>Recommended: no. The setting decides what is printed each week and stops the late reminders to him. The office can enter a sheet for any teacher, for example when a phone breaks.</span></li>
+<li><b>Number and code on the sheet?</b><span>Recommended: yes. It finds the right page in one step and links each record to its paper. It needs a small new record per printed sheet.</span></li>
+<li><b>Is «المتابعة الورقية» the right name?</b><span>Recommended. It names the process, matches «متابعة الحفظ» already in the menu, and each page stays «ورقة». Alternatives: «كشوف المعلّمين», «السجلات الورقية» (close to «السجلات المتأخرة», its neighbour).</span></li>
+<li><b>Three words instead of a mark out of 20?</b><span>Recommended on paper. The mark out of 20 is the shipped rule (029); the product already turns it into these words: 18 and above is <span class="ar">متقن</span>, 14 to 17 <span class="ar">محفوظ</span>, below 14 <span class="ar">يحتاج مراجعة</span>. To keep the averages working, each word is saved as 20, 16 or 10; the school confirms the three numbers.</span></li>
+<li><b>Same three words in the app for every teacher?</b><span>Recommended as a separate change to 029, so families read one scale. Until then app teachers keep the mark out of 20.</span></li>
+<li><b>No learning unit set: suggest nothing?</b><span>Recommended, for paper and app teachers alike. Today a pupil without one silently gets “one page”. The direction sees who is missing one.</span></li>
+<li><b>Ready-made choices for the term note?</b><span>Recommended, but the nine phrases drawn are only examples: the school should choose them.</span></li>
+<li><b>Photo reading: keep the photo?</b><span>Recommended: no. It is read on the phone and discarded. The office keeps the paper.</span></li>
+</ol></section>
+</main><script type="application/json" id="data">/*DATA*/</script><script>
+const D=JSON.parse(document.getElementById('data').textContent),m=document.getElementById('m'),toc=document.getElementById('toc');
+const el=(h,p)=>{const t=document.createElement('template');t.innerHTML=h.trim();return p.appendChild(t.content.firstChild)};
+function web(k,p){const f=document.createElement('iframe');f.className='web';f.title=k;f.onload=()=>after(f);f.srcdoc=D.shell[0]+D.web[k]+D.shell[1];el('<div class="scroll"></div>',p).appendChild(f)}
+function phone(k,p){const w=el(`<div class="fr${k.endsWith('_ios')?' ios':''}"></div>`,p),f=document.createElement('iframe');f.title=k;f.onload=()=>f.contentDocument.querySelectorAll('[data-sheet]').forEach(x=>x.srcdoc=D.doc.replace('@@',()=>D.sheets[x.dataset.sheet]));f.srcdoc=D.shell[0].split('<body')[0]+'<body class="phone">'+sprite+D.phones[k];w.appendChild(f)}
+const sprite=(D.shell[0].match(/<svg[^>]*class="sprite">[\s\S]*?<\/symbol>\s*<\/svg>/)||[''])[0];
+function sheet(k,p,z){const land=/^(rec|term|start)/.test(k),W=land?1123:794,H=land?794:1123,w=el(`<div class="sheet" style="width:${W*z}px;height:${H*z}px"></div>`,p),f=document.createElement('iframe');f.title=k;f.style.cssText=`width:${W}px;height:${H}px;transform:scale(${z})`;f.scrolling='no';f.srcdoc=D.doc.replace('@@',()=>D.sheets[k]);w.appendChild(f)}
+const K={'غ':['absent','x','غائب'],'ت':['late','clock','متأخر'],'ع':['excused','circle-minus','بعذر'],'':['present','check','حاضر']},ORDER=['','غ','ت','ع'];
+function after(f){const d=f.contentDocument;if(!d)return;const dlg=d.getElementById('mk');if(dlg)dlg.showModal();
+ const cur={staff:'المعلّمون',home:'الرئيسية',note:'الطلاب'}[f.title];if(cur)d.querySelectorAll('.side-nav a').forEach(a=>{a.removeAttribute('aria-current');a.removeAttribute('data-selected');if(a.textContent.trim().startsWith(cur))a.setAttribute('aria-current','page')});
+ const bn=d.getElementById('bn-compose');if(bn){bn.close();bn.showModal()}
+ if(f.title==='staff')d.getElementById('edit-dialog')?.showModal();
+ d.addEventListener('click',e=>{const a=e.target.closest('a');if(a)e.preventDefault()});d.addEventListener('submit',e=>e.preventDefault());
+ const cells=[...d.querySelectorAll('.pe-cell')];if(cells.length){const sign=d.querySelector('.sig input');
+  const draw=()=>{const n={};cells.forEach(c=>{const k=c.dataset.m,[s,i,t]=K[k];n[k]=(n[k]||0)+1;const u=`<svg class="icon ${k?'chip-icon':'icon-sm'}" aria-hidden="true"><use href="#i-${i}"/></svg>`;c.innerHTML=k?`<span class="chip" data-kind="${s}">${u}<span>${t}</span></span>`:sign.checked?`<span class="pe-p">${u}${t}</span>`:''});
+   d.getElementById('sum').textContent=sign.checked?`${n['']||0} حاضر · ${n['غ']||0} غائب · ${n['ت']||0} متأخر · ${n['ع']||0} بعذر`:'لا علامة على «تمّ»: لا يُرسل العمود'};
+  draw();sign.addEventListener('change',draw);
+  cells.forEach((c,i)=>{c.onclick=()=>{c.dataset.m=ORDER[(ORDER.indexOf(c.dataset.m)+1)%4];draw()};
+   c.onkeydown=e=>{const go=x=>{cells[x]?.focus();e.preventDefault()};if(e.key==='ArrowDown'||e.key==='Enter')return go(i+1);if(e.key==='ArrowUp')return go(i-1);const k=e.key===' '?'':({y:'غ',j:'ت',u:'ع'})[e.key]||e.key;if(k in K){c.dataset.m=k;draw();go(i+1)}}})}}
+const S=[
+['sheets','2 · The sheets','A4, black and white safe, large type and tall rows. Names, dates and the last passage are printed, so the teacher writes as little as possible. The circles are empty: the column heading says what each one means. The teacher only crosses them; writing is optional. The five numbered sheets also carry a code and four black corner marks, so a phone can read them later without printing new ones.',[
+ ['s',['attendance','attendance_filled'],'<b>Attendance.</b> One sheet per group and week. The teacher crosses a circle only for a pupil who is not there, then the circle in the last row to say the register was taken. The headings are repeated at the bottom. Right: as it comes back on Tuesday.'],
+ ['s',['recitation','recitation_filled'],'<b>Memorisation and repetition.</b> One per Qur’an session, landscape. The next passage, the revision due and last time’s repetitions are printed; the teacher crosses one of three words. They are the words the product already shows for a passage: <span class="ar">متقن، محفوظ، يحتاج مراجعة</span>. Row 11 has no learning unit yet, so no passage is suggested.'],
+ ['s',['start'],'<b>Start sheet</b>, once per Qur’an group: how much each pupil learns at a time, and where to begin. Without it the product silently assumes one page.'],
+ ['s',['term'],'<b>End of term.</b> One page for the class instead of four: the note becomes ready-made choices the family reads as a sentence.'],
+ ['s',['exercises','availability'],'<b>Exercises</b>, weekly. New exercises are the only writing. <b>Availability</b>, once a term.'],
+ ['s',['slip','request'],'<b>Behaviour slip</b>, two per page, one pupil each. <b>Request to the direction</b>: one form for everything occasional. These two stay handwritten, so the direction types them.'],
+ ['s',['cover'],'<b>Cover of the weekly file</b>, which the teacher keeps: his week, what changed, announcements, what to return and when.']]],
+['list','3 · Print and find the sheets','A new tab «المتابعة الورقية» under «اليوم», for the director and the administrator.',[
+ ['w','list','<b>The list.</b> Opens on what was printed and not yet entered. The state says exactly what is missing.'],
+ ['w','print','<b>Print the week.</b> One PDF with a file per teacher, in order. The usual sheets are already ticked.'],
+ ['w','enter','<b>Enter a sheet.</b> Type its number, or choose a slip without one: those open the forms the product already has, with the teacher chosen.'],
+ ['w','home','<b>Home.</b> One card while sheets wait to be entered.']]],
+['entry','4 · Enter what the teacher wrote','Each screen has the same rows and columns, in the same order, as its sheet. Everything works from the keyboard.',[
+ ['w','att','<b>Attendance.</b> Try it: click a cell in Tuesday’s column, then type غ, ت or ع, space for present, arrows to move. Untick «تمّ» to see a column the teacher did not confirm.'],
+ ['w','review','<b>Check before sending.</b> Only the exceptions, and who will be alerted.'],
+ ['w','rec','<b>Memorisation and repetition.</b> The three words, or an exact mark from 0 to 20 when the teacher wrote one. Empty lines are skipped, an absent pupil cannot be marked, and a mistake is named before saving.'],
+ ['w','start','<b>Start sheet.</b> Set the unit for the whole group, then the exceptions. A pupil left without one is flagged and gets no suggested passage.'],
+ ['w','ex','<b>Exercises.</b> Earlier hand-ins are locked; new exercises go underneath.'],
+ ['w','term','<b>End of term.</b> The same circles, the sentence the family will read, and a pencil to type a handwritten note.'],
+ ['w','note','<b>Behaviour slip.</b> The shipped form with one new field: who wrote it.']]],
+['record','5 · What changes on existing pages','',[
+ ['w','staff','<b>Teacher page.</b> «طريقة العمل» in his details: the app or «المتابعة الورقية». A print button gives his sheets alone.'],
+ ['w','register','<b>Register.</b> The source line says which sheet it came from and who entered it.']]],
+['phones','6 · Android and iPhone','The same tab for the direction on the phone. The camera opens the right sheet; the register is the one the apps already have.',[
+ ['p','p_list','<b>The list</b>'],['p','p_print','<b>Print the week</b>'],['p','p_scan','<b>Scan the sheet</b>'],['p','p_att','<b>Attendance, one day</b>'],['p','p_rec','<b>Recitation, one pupil at a time</b>']]],
+['photo','7 · Later: read the sheet from a photo','Designed and specified now, planned and built in a later stage. The phone finds the four corner marks, straightens the page and looks for ink in each circle. It fills the same entry screen; a person always confirms before anything is saved or a family is alerted.',[
+ ['p','p_shot','<b>Photograph the sheet.</b> It reads by itself once the four corners are in view.'],['p','p_bad','<b>Corners are missing.</b> It says what to do; typing stays one tap away.'],['p','p_read','<b>Check attendance.</b> Doubtful boxes come first, with the piece of the photo. Nothing is sent while one is open.'],['p','p_readrec','<b>Check recitation.</b> Crossed marks are read; handwriting is shown to be typed, never guessed.']]]];
+el('<a href="#inventory">1 · Inventory</a>',toc);
+for(const [id,t,x,fs] of S){el(`<a href="#${id}">${t}</a>`,toc);const s=el(`<section id="${id}"><h2>${t}</h2>${x?`<p>${x}</p>`:''}</section>`,m),ph=/^pho/.test(id)?el('<div class="phones"></div>',s):s;
+ for(const [k,v,c] of fs){const g=el(`<figure><figcaption>${c}</figcaption></figure>`,ph);
+  if(k==='w')web(v,g);if(k==='p'){const two=el('<div class="two"></div>',g);phone(v,two);phone(v+'_ios',two)}if(k==='s'){const p=el('<div class="pair"></div>',g);v.forEach(n=>sheet(n,p,/^(rec|term|start)/.test(n)?.95:.78))}}}
+el('<a href="#questions">8 · Choices to confirm</a>',toc);if(location.hash)setTimeout(()=>document.querySelector(location.hash)?.scrollIntoView(),500);
+</script></body></html>
