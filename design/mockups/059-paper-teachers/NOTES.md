@@ -3,6 +3,13 @@
 Status: **approved, founder, round 3 (2026-12-29)**. Specified in
 [059](../../../specs/059-paper-teachers/spec.md); where the two differ, the spec wins.
 
+## Decided, founder, after round 3 (2026-12-29): the code
+
+- The code is a link: any camera opens the sheet, in the app or the browser.
+- It opens where work is left, and says first when a sheet is replaced, entered or misses a page.
+- «استلام الأوراق»: scan the returned pile, see what is missing.
+- Slips and requests carry the teacher's name and a code for their form.
+
 ## Decided, founder, round 3 (2026-12-29)
 
 - Approved. Three words on paper only; the app keeps the mark out of 20.

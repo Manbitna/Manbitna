@@ -34,13 +34,21 @@ pupils who joined; it closes the rows of those who left.
 
 ## R3. Number, code, corner marks
 
-**Decision**: a number per school, taken as `max + 1` under an advisory lock. The code is `mbp1:` followed by
-the sheet id, layout version, page and a 16-byte MAC in URL-safe base64, about 50 characters. The MAC uses the
-secret of the student cards with its own message prefix and includes the school.
+**Decision**: a number per school, taken as `max + 1` under an advisory lock. The code is a link,
+`{school address}/p/{payload}` (`WebOrigin::for_school`). The payload is 35 bytes in URL-safe base64, 47
+characters: type (sheet or teacher), id, layout version, page, and a 16-byte MAC. The MAC uses the secret of the
+student cards with its own message prefix and includes the school.
 
-**Rationale**: `check_in.rs` already signs cards this way, and `qrcodegen` is a dependency. The prefix tells a
-sheet from a card in the same camera. Another school's sheet fails like an unknown code (FR-039). The layout
+**Rationale**: `check_in.rs` already signs cards this way, and `qrcodegen` is a dependency. A link and `mbc1:` cannot be
+confused in the same camera. Another school's sheet fails like an unknown code (FR-039). The layout
 version is in the code as well as the row, so a phone can choose the layout before asking the server.
+
+**Why the school's address and not the main one**: sessions belong to a school's address (014), and the server must
+know the school before it can read a sheet. The main address would need a lookup across schools, which
+row-level security forbids. The address adds about 15 characters; school addresses are never renamed.
+
+**Density**: a link of about 75 characters at medium correction is a 37-module code, 0.6 mm a module at the 22 mm the
+sheets print. All codes of the drawn `sheets.pdf` decode at 150 dpi, on screen only. SC-012 checks it on real printers; the lever is the size.
 
 Corner marks are four 5 mm black squares, 5 mm from the edges, in `print/sheet.css`. A test keeps their
 position with the layout version: changing either needs a new version.
@@ -156,8 +164,41 @@ stays under 2 KB and loads on entry pages only. Nothing typed is kept in the bro
 
 ## R16. Phones
 
-Both apps read the same entry model and post the same body as the web. The scanner checks the prefix: `mbc1:`
-goes to check-in as now, `mbp1:` to the sheet. An older app posts a sheet's code to check-in and gets the usual
-"unknown card".
+Both apps read the same entry model and post the same body as the web. The scanner looks at the text: `mbc1:` goes
+to student check-in as now, a `/p/` link of the current school to the sheet. An older app posts the link to student
+check-in and gets the usual "unknown card".
 
 The contract is `contracts/openapi.yaml`, copied to the iPhone by `ios/ManbitnaAPI/sync-contracts.sh`.
+
+## R17. Opening a link
+
+**Decision**: `GET /p/{payload}` on the school's address. Signed out, it goes through sign-in and returns. Signed in,
+the MAC is checked, then the right to the sheet, then it redirects to the entry screen with the place of FR-047.
+Every failure is the same "not found" page. The path joins the ones whose token is hidden from logs
+(`invalid_log.rs`) and those a school host serves without a role (`school_host.rs`).
+
+- iPhone: `applinks:*.manbitna.com` is already in the entitlements; `/p/*` joins the served association file.
+- Android: App Links today name `manbitna.com` and `staging.manbitna.com` only. A filter for
+  `*.manbitna.com` with `/p/` is added; the verification file is served by every school address already.
+- A person signed in to the app in another school, or in another role, is asked to switch, as notification links do.
+
+## R18. Check-in
+
+**Decision**: two more events, `returned` (with the page) and `return_undone`. A sheet is returned when, for each of its
+pages, a `returned` event is newer than the last `printed`, `entered` and `return_undone`. Nothing else changes: due
+and missing are computed as before.
+
+**Rationale**: an attendance sheet comes back every day, so "returned" cannot be a flag. Entering a column sends the
+paper back to the teacher, which the rule gives for free.
+
+**Alternative**: marking a sheet returned whenever its code is opened. Refused: someone may open it only to look.
+
+The phone posts each scan at once and shows the count; the same page twice changes nothing. On a computer, numbers are
+typed or read by a hand scanner, which types the link and Enter: the field accepts both.
+
+## R19. Codes on slips and requests
+
+**Decision**: the payload's type is "teacher", the id is the `staff` id, and the page byte says which form (1 behaviour
+slip, 2 request). No row is stored. The link opens `paper/enter` for that teacher and form.
+
+**Rationale**: a slip is handwritten and unnumbered; giving it a record would add sheets nobody expects back.

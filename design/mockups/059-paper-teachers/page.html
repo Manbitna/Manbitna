@@ -82,18 +82,19 @@ function after(f){const d=f.contentDocument;if(!d)return;const dlg=d.getElementB
   cells.forEach((c,i)=>{c.onclick=()=>{c.dataset.m=ORDER[(ORDER.indexOf(c.dataset.m)+1)%4];draw()};
    c.onkeydown=e=>{const go=x=>{cells[x]?.focus();e.preventDefault()};if(e.key==='ArrowDown'||e.key==='Enter')return go(i+1);if(e.key==='ArrowUp')return go(i-1);const k=e.key===' '?'':({y:'غ',j:'ت',u:'ع'})[e.key]||e.key;if(k in K){c.dataset.m=k;draw();go(i+1)}}})}}
 const S=[
-['sheets','2 · The sheets','A4, black and white safe, large type and tall rows. Names, dates and the last passage are printed, so the teacher writes as little as possible. The circles are empty: the column heading says what each one means. The teacher only crosses them; writing is optional. The five numbered sheets also carry a code and four black corner marks, so a phone can read them later without printing new ones.',[
+['sheets','2 · The sheets','A4, black and white safe, large type and tall rows. Names, dates and the last passage are printed, so the teacher writes as little as possible. The circles are empty: the column heading says what each one means. The teacher only crosses them; writing is optional. The numbered sheets also carry a code, a link any phone camera opens, and four black corner marks, so a phone can read them later without printing new ones.',[
  ['s',['attendance','attendance_filled'],'<b>Attendance.</b> One sheet per group and week. The teacher crosses a circle only for a pupil who is not there, then the circle in the last row to say the register was taken. The headings are repeated at the bottom. Right: as it comes back on Tuesday.'],
  ['s',['recitation','recitation_filled'],'<b>Memorisation and repetition.</b> One per Qur’an session, landscape. The next passage, the revision due and last time’s repetitions are printed; the teacher crosses one of three words. They are the words the product already shows for a passage: <span class="ar">متقن، محفوظ، يحتاج مراجعة</span>. Row 11 has no learning unit yet, so no passage is suggested.'],
  ['s',['start'],'<b>Start sheet</b>, once per Qur’an group: how much each pupil learns at a time, and where to begin. Without it the product silently assumes one page.'],
  ['s',['term'],'<b>End of term.</b> One page for the class instead of four: the note becomes ready-made choices the family reads as a sentence.'],
  ['s',['exercises','availability'],'<b>Exercises</b>, weekly. New exercises are the only writing. <b>Availability</b>, once a term.'],
- ['s',['slip','request'],'<b>Behaviour slip</b>, two per page, one pupil each. <b>Request to the direction</b>: one form for everything occasional. These two stay handwritten, so the direction types them.'],
+ ['s',['slip','request'],'<b>Behaviour slip</b>, two per page, one pupil each. <b>Request to the direction</b>: one form for everything occasional. These two stay handwritten, so the direction types them. Their code opens the right form with the teacher already chosen.'],
  ['s',['cover'],'<b>Cover of the weekly file</b>, which the teacher keeps: his week, what changed, announcements, what to return and when.']]],
 ['list','3 · Print and find the sheets','A new tab «المتابعة الورقية» under «اليوم», for the director and the administrator.',[
  ['w','list','<b>The list.</b> Opens on what was printed and not yet entered. The state says exactly what is missing.'],
  ['w','print','<b>Print the week.</b> One PDF with a file per teacher, in order. The usual sheets are already ticked.'],
  ['w','enter','<b>Enter a sheet.</b> Type its number, or choose a slip without one: those open the forms the product already has, with the teacher chosen.'],
+ ['w','checkin','<b>Check the pile in.</b> Type or scan each returned sheet; what has not come back is named. Optional: entering a sheet is enough.'],
  ['w','home','<b>Home.</b> One card while sheets wait to be entered.']]],
 ['entry','4 · Enter what the teacher wrote','Each screen has the same rows and columns, in the same order, as its sheet. Everything works from the keyboard.',[
  ['w','att','<b>Attendance.</b> Try it: click a cell in Tuesday’s column, then type غ, ت or ع, space for present, arrows to move. Untick «تمّ» to see a column the teacher did not confirm.'],
@@ -107,7 +108,7 @@ const S=[
  ['w','staff','<b>Teacher page.</b> «طريقة العمل» in his details: the app or «المتابعة الورقية». A print button gives his sheets alone.'],
  ['w','register','<b>Register.</b> The source line says which sheet it came from and who entered it.']]],
 ['phones','6 · Android and iPhone','The same tab for the direction on the phone. The camera opens the right sheet; the register is the one the apps already have.',[
- ['p','p_list','<b>The list</b>'],['p','p_print','<b>Print the week</b>'],['p','p_scan','<b>Scan the sheet</b>'],['p','p_att','<b>Attendance, one day</b>'],['p','p_rec','<b>Recitation, one pupil at a time</b>']]],
+ ['p','p_list','<b>The list</b>'],['p','p_print','<b>Print the week</b>'],['p','p_scan','<b>Scan the sheet.</b> It opens on today'],['p','p_in','<b>Check the pile in</b>, one scan after the other'],['p','p_att','<b>Attendance, one day</b>'],['p','p_rec','<b>Recitation, one pupil at a time</b>']]],
 ['photo','7 · Later: read the sheet from a photo','Designed and specified now, planned and built in a later stage. The phone finds the four corner marks, straightens the page and looks for ink in each circle. It fills the same entry screen; a person always confirms before anything is saved or a family is alerted.',[
  ['p','p_shot','<b>Photograph the sheet.</b> It reads by itself once the four corners are in view.'],['p','p_bad','<b>Corners are missing.</b> It says what to do; typing stays one tap away.'],['p','p_read','<b>Check attendance.</b> Doubtful boxes come first, with the piece of the photo. Nothing is sent while one is open.'],['p','p_readrec','<b>Check recitation.</b> Crossed marks are read; handwriting is shown to be typed, never guessed.']]]];
 el('<a href="#inventory">1 · Inventory</a>',toc);

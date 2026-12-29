@@ -10,7 +10,7 @@ paths:
     get:
       operationId: paperSheetsList
       parameters:
-        - { name: view, in: query, schema: { type: string, enum: [waiting, unprinted, entered], default: waiting } }
+        - { name: view, in: query, schema: { type: string, enum: [waiting, not_returned, unprinted, entered], default: waiting } }
         - { name: q, in: query, schema: { type: string, maxLength: 80 } }
         - { name: teacher, in: query, schema: { type: string, format: uuid } }
         - { name: kind, in: query, schema: { $ref: '#/components/schemas/SheetKind' } }
@@ -63,11 +63,29 @@ paths:
               type: object
               description: Exactly one of the two.
               properties:
-                code: { type: string, maxLength: 80 }
+                code: { type: string, maxLength: 200, description: The link as scanned }
                 number: { type: integer, minimum: 1 }
       responses:
-        '200': { description: The sheet, content: { application/json: { schema: { $ref: '#/components/schemas/SheetSummary' } } } }
+        '200': { description: What the code opens, content: { application/json: { schema: { $ref: '#/components/schemas/Resolved' } } } }
         '404': { description: Unknown here }
+  /paper/check-in:
+    post:
+      operationId: paperCheckIn
+      description: Marks one page returned. The same page twice changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Exactly one of the two. A number checks in every page.
+              properties:
+                code: { type: string, maxLength: 200 }
+                number: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: The sheet and today's count, content: { application/json: { schema: { $ref: '#/components/schemas/CheckedIn' } } } }
+        '404': { description: Unknown here }
+        '422': { description: A slip or a request is not checked in }
   /paper/sheets/{sheetId}:
     parameters: [{ $ref: '#/components/parameters/SheetId' }]
     get:
@@ -102,6 +120,11 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/AttendanceResult' } } }
         '409': { description: Already submitted elsewhere, or the session is cancelled }
         '422': { description: Not confirmed as taken, or a pupil is not on the roster }
+  /paper/sheets/{sheetId}/undo-return:
+    parameters: [{ $ref: '#/components/parameters/SheetId' }]
+    post:
+      operationId: paperReturnUndo
+      responses: { '200': { description: No longer returned, content: { application/json: { schema: { $ref: '#/components/schemas/SheetSummary' } } } } }
   /paper/sheets/{sheetId}/finish:
     parameters: [{ $ref: '#/components/parameters/SheetId' }]
     post:
@@ -172,9 +195,33 @@ components:
         title: { type: string }
         teacher: { type: string }
         period: { type: string }
-        state: { type: string, enum: [unprinted, with_teacher, waiting, entered, replaced] }
+        state: { type: string, enum: [unprinted, with_teacher, not_returned, returned, entered, replaced] }
         missing: { type: string, description: 'Worded by the server, e.g. «بقي يوم الثلاثاء»' }
         replaced_by: { type: string, format: uuid }
+    Resolved:
+      type: object
+      description: A sheet with where to land, or a teacher's form.
+      properties:
+        sheet: { $ref: '#/components/schemas/SheetSummary' }
+        warnings: { type: array, items: { type: string }, description: Worded by the server }
+        session_id: { type: string, format: uuid, description: The column to open }
+        student_id: { type: string, format: uuid, description: The row to open }
+        form:
+          type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [behaviour_slip, request] }
+            staff_id: { type: string, format: uuid, description: Absent when the teacher has left }
+            teacher: { type: string }
+    CheckedIn:
+      type: object
+      required: [sheet, missing_pages, returned, expected]
+      properties:
+        sheet: { $ref: '#/components/schemas/SheetSummary' }
+        missing_pages: { type: array, items: { type: integer } }
+        warnings: { type: array, items: { type: string } }
+        returned: { type: integer }
+        expected: { type: integer }
     SheetPage:
       type: object
       required: [items, counts]
@@ -182,8 +229,8 @@ components:
         items: { type: array, items: { $ref: '#/components/schemas/SheetSummary' } }
         counts:
           type: object
-          required: [waiting, unprinted, entered]
-          properties: { waiting: { type: integer }, unprinted: { type: integer }, entered: { type: integer } }
+          required: [waiting, not_returned, unprinted, entered]
+          properties: { waiting: { type: integer }, not_returned: { type: integer }, unprinted: { type: integer }, entered: { type: integer } }
         next_cursor: { type: string }
     SheetRequest:
       type: object

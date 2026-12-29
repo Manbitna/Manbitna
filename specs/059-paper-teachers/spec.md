@@ -17,13 +17,15 @@ Words used below:
 - **Office**: the director and the administrators of the school.
 - **Paper teacher**: a teacher whose way of working is set to «المتابعة الورقية». They may have no account.
 - **Sheet** («ورقة»): one printed form. A **numbered sheet** carries a number and a code, and is expected back.
+- **Code**: the square code on a sheet or form. It is a link that opens the right place for someone allowed there.
+- **Check in**: record that a sheet came back to the office, before anything is entered.
 - **Enter**: the office types into the product what the teacher marked on a sheet.
 
 ## Scope and stages
 
 | Stage | Content | State |
 |---|---|---|
-| 1 | Print the sheets, enter them by hand, start sheet, corner marks on the sheets | User Stories 1 to 7. To plan and build. |
+| 1 | Print the sheets, enter them by hand, start sheet, corner marks on the sheets | User Stories 1 to 7 and 9. To plan and build. |
 | 2 | Read a numbered sheet from a photo | User Story 8, FR-050 to FR-058. Specified only. Not to be planned or built until the founder reopens it. |
 
 ### What a teacher does, and its sheet
@@ -193,7 +195,7 @@ The office does the same on Android and iPhone. Scanning the code opens the righ
 
 **Why this priority**: The office is often away from the desk; the computer remains the faster place.
 
-**Independent Test**: Scan the code of an attendance sheet on each phone and send one day.
+**Independent Test**: Scan the code of an attendance sheet in the app on each phone and send one day.
 
 **Acceptance Scenarios**:
 
@@ -202,6 +204,36 @@ The office does the same on Android and iPhone. Scanning the code opens the righ
 2. **Given** a student card scanned in the same place, **Then** it works as before.
 3. **Given** a sheet of another school, **When** it is scanned, **Then** the answer is the same as for an
    unknown code.
+
+---
+
+### User Story 9 - Check the pile in, and open anything from its code (Priority: P2)
+
+At the end of the day the office scans the sheets it received, one after the other. It then sees which teacher
+has not returned what, before typing anything. Any code, scanned with any phone camera, opens the right place.
+
+**Why this priority**: The paper has to travel both ways every day. Without this, a missing sheet looks the same as
+one waiting on the desk.
+
+**Independent Test**: Scan three of four expected sheets in check-in. Three show as returned and the fourth,
+with its teacher, as not returned. Then scan one with the phone's own camera: its entry screen opens on today.
+
+**Acceptance Scenarios**:
+
+1. **Given** check-in is open, **When** the office scans several sheets in a row, **Then** each is marked returned
+   without leaving the camera, and the screen counts what is in and lists what is still
+   expected first.
+2. **Given** a sheet scanned by mistake, **When** the office undoes it, **Then** it is no longer returned.
+3. **Given** an attendance sheet checked in on Tuesday, **When** Tuesday is entered, **Then** the sheet is with the
+   teacher again and is expected on Wednesday.
+4. **Given** a sheet of three pages, **When** two are scanned, **Then** it says which page is missing.
+5. **Given** a phone without the app, **When** its camera reads the code, **Then** the sheet opens in the browser
+   after sign-in; with the app, it opens in the app.
+6. **Given** a sheet that was replaced or is already entered, **When** it is scanned, **Then** the screen says so
+   first, and offers the new sheet or what was entered.
+7. **Given** a behaviour slip or a request form, **When** it is scanned, **Then** its form opens with the teacher
+   already chosen.
+8. **Given** a parent or a teacher who scans a sheet, **Then** they learn nothing about it.
 
 ---
 
@@ -233,6 +265,11 @@ person reads.
   rows on the sheet take a new pupil by hand.
 - **Session cancelled or moved after printing**: its column is closed on screen, with the reason. A session
   added later gets its own sheet.
+- **Sheet checked in but not entered by the evening**: it stays in the list and on the home card.
+- **Sheet entered without being checked in**: entering is enough; it counts as returned.
+- **Same page scanned twice**: said once, counted once.
+- **Code torn or badly printed**: the number under it opens the sheet.
+- **Slip printed for a teacher who has left**: the form opens without a teacher chosen and says why.
 - **Sheet lost**: it can be printed again with the same number. When its content has changed, a new number
   replaces it, and the old one says so and leads to the new one.
 - **Two crosses for one answer**: the sheet tells the teacher to underline the right one. The office decides.
@@ -260,11 +297,11 @@ person reads.
 
 - **FR-004**: «المتابعة الورقية» MUST be a tab of «اليوم» for the director and administrators, on the web,
   Android and iPhone. One printed page is called «ورقة».
-- **FR-005**: The list MUST show sheets not entered, not printed and entered, with search by number, teacher or
+- **FR-005**: The list MUST show sheets not entered, not returned, not printed and entered, with search by number, teacher or
   group, filters by teacher and kind, and for each sheet what is still missing (for example «بقي يوم الثلاثاء»).
 - **FR-006**: The office home MUST show one card while at least one sheet is due back and not entered, with
   their number. It disappears when none is left.
-- **FR-007**: «إدخال ورقة» MUST open a numbered sheet from its number, and offer the unnumbered slips with the
+- **FR-007**: «إدخال ورقة» MUST open a numbered sheet from its number or code, and offer the unnumbered slips with the
   teacher to choose.
 
 **Printing**
@@ -278,10 +315,11 @@ person reads.
 - **FR-011**: Circles MUST be empty. The heading of each column says what its position means, and long sheets
   repeat the headings.
 - **FR-012**: The attendance, recitation, start, exercise, end-of-term and availability sheets MUST be numbered.
-  Each of their pages carries the number, a code, and four black corner marks. The behaviour slip, the request
-  and the week's programme carry none.
-- **FR-013**: The code MUST identify the sheet, its page and the version of its layout. It MUST hold no name, and
-  MUST give no access by itself: whoever opens it needs the right to that sheet.
+  Each of their pages carries the number, a code, and four black corner marks. The behaviour slip and the request
+  carry a code for the teacher (FR-049), no number and no corner marks. The week's programme carries none of them.
+- **FR-013**: The code of a numbered sheet MUST identify the sheet, its page and the version of its layout, and MUST
+  be refused when altered. It MUST hold no name of a person, mark, date or group, and MUST give no access by
+  itself: whoever opens it needs the right to that sheet.
 - **FR-014**: Sheets MUST print names, dates and everything already known. They MUST carry no phone number,
   birth date or health detail, and slips and notes MUST ask the teacher not to write health details.
 - **FR-015**: Sheets MUST be readable by an older person: text the teacher reads to fill the sheet at least
@@ -360,6 +398,21 @@ person reads.
 - **FR-043**: The demo school MUST include two paper teachers and sheets in every state, with fictional data.
 - **FR-044**: Printing, entering, correcting and changing a teacher's way of working MUST be in the audit trail.
 
+**The code on the paper**
+
+- **FR-045**: Every code MUST be a link at the school's own web address. Read by any phone camera, it opens the
+  app when installed and the browser otherwise, asking to sign in when needed and then going on to the same place.
+  The app's scanner reads the same code.
+- **FR-046**: The office MUST be able to check sheets in by scanning them one after the other on a phone, or by
+  typing numbers on a computer, and to undo a mistake. A sheet is returned until something is entered from it,
+  or until the mistake is undone. Checking in is optional: entering never requires it.
+- **FR-047**: Opening a sheet from its code MUST land on what is left to do: today's session if it is on the sheet
+  and not sent, else the first one missing, else the first empty row.
+- **FR-048**: Opening or checking in a sheet MUST say first when it was replaced, is already entered, belongs to a
+  week to come, or misses a page.
+- **FR-049**: Behaviour slips and requests MUST be printed for a teacher, with their name and a code. The code opens
+  the matching form with that teacher chosen, for those allowed to enter it (FR-035).
+
 **Stage 2: reading a photo (specified, not to be planned or built yet)**
 
 - **FR-050**: On Android and iPhone, the office MAY photograph a numbered sheet to fill its entry screen. Entry by
@@ -380,7 +433,7 @@ person reads.
 
 - **Way of working**: a teacher's choice of app or paper, dated.
 - **Sheet**: kind, number, layout version, teacher, group, period, pages, who printed it and when, whether it was
-  replaced, and what is still to enter.
+  replaced, when it was returned, and what is still to enter.
 - **Entry**: links a register, recitation, exercise, hand-in, note or behaviour note to the teacher it belongs
   to, the person who entered it, the time and the sheet.
 - **Learning unit**: as in 029, now with "not set" as a real state.
@@ -405,6 +458,10 @@ person reads.
   on that date, and no one can open a sheet of another school.
 - **SC-009**: Every numbered sheet prints complete on A4, in colour and in black and white, for groups of 8, 16
   and 35 pupils.
+- **SC-011**: The office checks in 20 sheets in under 2 minutes, and names every missing one without looking at the
+  paper.
+- **SC-012**: Codes printed on an ordinary office printer, in black and white, open at the first try for at least
+  19 sheets in 20, with the app's scanner and with the phone's camera.
 - **SC-010** (stage 2): on real filled attendance sheets, at least 99% of the answers proposed as clear are
   right, and no wrong absence is sent without a person having confirmed it.
 
@@ -415,6 +472,8 @@ person reads.
 - The office keeps or destroys the paper under its own rules. The product stores no copy.
 - The three marks of FR-024 and the wording of the ready-made choices are proposals until the school reviews
   them. An Arabic speaker from the school reviews every sheet, ideally by having a teacher fill one.
+- The code shows the school's web address, whose name is already on the letterhead. School addresses do not change
+  (014).
 - Weekly printing for all teachers stays within the printing allowance of 045; a large school may get
   several documents.
 - Printed sheets carry pupils' names, as existing printed lists do. Real data waits for the Law 18-07 gate.

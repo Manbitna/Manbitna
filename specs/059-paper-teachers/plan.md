@@ -2,13 +2,13 @@
 
 **Branch**: `059-paper-teachers` | **Date**: 2026-12-29 | **Spec**: [spec.md](spec.md)
 
-**Scope**: User Stories 1 to 7, FR-001 to FR-044, SC-001 to SC-009. Stage 2 (User Story 8, FR-050 to FR-058,
+**Scope**: User Stories 1 to 7 and 9, FR-001 to FR-049, SC-001 to SC-009, SC-011 and SC-012. Stage 2 (User Story 8, FR-050 to FR-058,
 SC-010: reading a sheet from a photo) is **not planned here**. Only the corner marks (FR-012) and the layout
 version in the code (FR-013) prepare it.
 
 ## Summary
 
-The office prints sheets, and enters them in the teacher's name. A new `paper_sheets` table freezes what each
+The office prints sheets, checks them in when they come back, and enters them in the teacher's name. A new `paper_sheets` table freezes what each
 sheet shows, so the screen matches the paper. Entering reuses the register and progress code already there,
 through set-based versions and a `sheet_id` that says which teacher and which paper a record comes from. A pupil
 without a learning unit stops getting one silently.
@@ -52,7 +52,7 @@ Re-checked after design: unchanged.
 Required negative tests: another school's sheet, number and code; a teacher, finance officer and guardian on every
 route; an administrator on a behaviour slip; a teacher not assigned, or whose assignment ended, on the date; a
 substitute on a progress sheet; a pupil who left the group; a register already sent; a column not marked as
-taken; a forged or altered code.
+taken; a forged or altered code; a slip's code opened by an administrator; a code opened signed out.
 
 ## Project Structure
 
@@ -67,13 +67,14 @@ crates/db/src/paper.rs                       new: sheets, events, work marks, ch
 crates/db/src/progress/                      set-based writes, `preference` returns an option
 crates/db/src/registers.rs                   sheet and quiet on submission and release
 crates/app/src/paper/                        new: building sheets, codes, entry; shared by web, API and MCP
-crates/app/src/web/paper.rs, api/paper.rs    new: routes
+crates/app/src/web/paper.rs, api/paper.rs    new: routes, `/p/{payload}` and check-in
+crates/app/src/{school_host,invalid_log}.rs, web/well_known.rs   the `/p/` path
 crates/app/src/{places,homes}.rs, web/office/{scan,staff}.rs, web/behaviour.rs, mcp/catalog.rs
 crates/app/templates/paper/                  new: list, print, enter, one entry page per kind
 crates/app/templates/print/sheet*.html, sheet.css   new: the sheets, from the mockup's sheets.py
 static/js/paper-entry.js, static/css/paper.css      new
 locales/{ar,fr,en}.ftl
-android/app/src/main/java/com/manbitna/app/paper/   new, plus checkin/ and staff/
+android/app/src/main/java/com/manbitna/app/paper/   new, plus checkin/, staff/ and the manifest's App Links
 ios/Manbitna/Pages/Paper/                    new, plus CheckIn/, Staff/ and sync-contracts.sh
 tools/seed/src/demo/paper.rs                 new, and explicit units in progress.rs
 tests/access/tests/paper.rs (+ mod line), crates/app/tests/paper.rs
@@ -89,8 +90,10 @@ Each is usable alone. A slice with screens ships on the web, Android and iPhone 
 1. **Learning unit "not set"** (story 4, without the sheet): optional unit, start, group action, the state on
    progress pages, for every teacher. Independent of paper, and what later sheets rely on.
 2. **Attendance end to end** (stories 1 and 2): migration, way of working, sheets, codes, list, printing with the
-   programme, attendance entry, late rule, home card, no reminders. The scanner opens a sheet.
-3. **Slips and requests** (story 6): `written_by`, the request form, «إدخال ورقة».
+   programme, attendance entry, late rule, home card, no reminders. The code is the link from the first printed sheet,
+   and opens it at the right column from the app or any camera.
+3. **Check-in, slips and requests** (stories 9 and 6): «استلام الأوراق», `written_by`, the request form with its
+   teacher code, «إدخال ورقة».
 4. **Recitation and the start sheet** (stories 3 and 4): set-based saves, three words, the push function.
 5. **Exercises, end of term, availability** (story 5): the choices and their settings page.
 6. **Assistant tools, demo states, Arabic review**, and the checks of [quickstart.md](quickstart.md).
@@ -103,8 +106,8 @@ the daily need.
 | Slice | Requirements |
 |---|---|
 | 1 | FR-031, FR-032, FR-033, FR-034 |
-| 2 | FR-001 to FR-006, FR-008 to FR-021, FR-035 to FR-041, FR-044 |
-| 3 | FR-007, and FR-018, FR-035 and FR-036 for behaviour notes |
+| 2 | FR-001 to FR-006, FR-008 to FR-021, FR-035 to FR-041, FR-044, FR-045, FR-047, FR-048 |
+| 3 | FR-007, FR-046, FR-049, and FR-018, FR-035 and FR-036 for behaviour notes |
 | 4 | FR-022 to FR-027, FR-030, and the recitation and start sheets of FR-008 and FR-012 |
 | 5 | FR-028, FR-029, and the exercise, end-of-term and availability sheets |
 | 6 | FR-042, FR-043 |
@@ -129,6 +132,8 @@ Not in the approved mockups, and needed before their slice (`DESIGN.md`: build t
 - **CPU of a 30-page print** is unproven (R4). The page limit is the lever.
 - **A printed layout is a contract.** Once sheets are on paper, moving a circle needs a new layout version. A test
   fixes the positions per version.
+- **The link is printed too.** `/p/` and the payload's layout can never change meaning; a new form needs a new type or
+  version byte. The first pull request that prints must already carry it.
 - **Three marks only** make averages of paper pupils coarser than those of app pupils. Accepted by the founder; the
   school confirms 20, 16 and 10.
 - **The register guard and the push function are shared** by attendance and progress. Their access tests run with

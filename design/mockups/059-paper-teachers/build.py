@@ -89,7 +89,7 @@ NEVER = chip("unmarked", "circle-dashed", "لم تُطبع")
 ROWS = [("البداية", "حلقة القرآن", S.RACHID, "مرّة واحدة", "0411", chip("late", "triangle-alert", "بقيت تلميذة"), "إدخال"),
         ("الحضور", "الثالثة أ", S.SAID, "هذا الأسبوع", "0412", WAIT("بقي يوم الثلاثاء"), "إدخال"),
         ("الحفظ", "حلقة القرآن", S.RACHID, "الاثنين 28 ديسمبر", "0415", WAIT(), "إدخال"),
-        ("الحضور", "حلقة القرآن", S.RACHID, "هذا الأسبوع", "0414", WAIT("بقي يوم الاثنين"), "إدخال"),
+        ("الحضور", "حلقة القرآن", S.RACHID, "هذا الأسبوع", "0414", chip("absent", "triangle-alert", "لم تعد"), "إدخال"),
         ("التمارين", "الثالثة أ", S.SAID, "هذا الأسبوع", "0418", chip("neutral", "printer", "عند المعلّم"), "إدخال"),
         ("الحفظ", "حلقة القرآن", S.RACHID, "الأربعاء 30 ديسمبر", "0416", chip("neutral", "printer", "عند المعلّم"), "إدخال")]
 
@@ -109,8 +109,8 @@ def flt(label):
     return f'<label class="dv-filter"><span>{label}</span><span class="dv-sel"><select><option>الكل</option></select>{I("chevron-down")}</span></label>'
 
 
-LIST = (band("المتابعة الورقية", "للمعلّمين الذين لا يستعملون التطبيق: اطبع أوراقهم، ثم أدخل ما سجّلوه.", [("printer", "طباعة أوراق الأسبوع"), ("pencil", "إدخال ورقة")], False) + tabs("المتابعة الورقية")
-        + '<section class="dv" data-dv><div class="dv-vw"><nav class="dv-views"><a class="dv-view" href="#" aria-current="page">لم تُدخل <bdi>6</bdi></a><a class="dv-view" href="#">لم تُطبع <bdi>3</bdi></a><a class="dv-view" href="#">أُدخلت <bdi>21</bdi></a></nav></div>'
+LIST = (band("المتابعة الورقية", "للمعلّمين الذين لا يستعملون التطبيق: اطبع أوراقهم، ثم أدخل ما سجّلوه.", [("printer", "طباعة أوراق الأسبوع"), ("circle-check", "استلام الأوراق"), ("pencil", "إدخال ورقة")], False) + tabs("المتابعة الورقية")
+        + '<section class="dv" data-dv><div class="dv-vw"><nav class="dv-views"><a class="dv-view" href="#" aria-current="page">لم تُدخل <bdi>6</bdi></a><a class="dv-view" href="#">لم تعد <bdi>1</bdi></a><a class="dv-view" href="#">لم تُطبع <bdi>3</bdi></a><a class="dv-view" href="#">أُدخلت <bdi>21</bdi></a></nav></div>'
         + f'<form class="dv-bar"><div class="dv-search">{I("search")}<input type="search" placeholder="رقم الورقة أو المعلّم أو المجموعة"></div>{flt("المعلّم")}{flt("الورقة")}<button type="button" class="dv-tool is-icon is-end" aria-label="طباعة">{I("printer")}</button></form>'
         + table(ROWS) + '<div class="dv-foot"><span>6 من 6</span></div></section>')
 
@@ -128,6 +128,12 @@ ENTER = dialog("إدخال ورقة",
                + "".join(f'<li><a href="#">{I(i)}<span>{t}</span>{I("chevron-left", "icon icon-sm")}</a></li>' for i, t in (
                    ("thumbs-up", "ملاحظة سلوك"), ("user", "غياب المعلّم"), ("calendar", "حصة إضافية"), ("circle-x", "إلغاء حصة"), ("inbox", "رسالة إلى أولياء القسم"))) + "</ul>",
                btn("إغلاق") + btn("فتح الورقة", "primary"), True)
+
+IN = [("الحضور · حلقة القرآن", S.RACHID, 0), ("البداية · حلقة القرآن", S.RACHID, 1), ("الحفظ · حلقة القرآن", S.RACHID, 1), ("الحضور · الثالثة أ", S.SAID, 1)]
+BACK = lambda ok: chip("present", "check", "عادت") if ok else chip("absent", "triangle-alert", "لم تعد")
+CHECKIN = dialog("استلام الأوراق", '<div class="field"><label class="field-label" for="no">رقم الورقة أو رمزها</label><span class="field-wrap"><input class="field-input" id="no" placeholder="0414"></span></div>'
+                 + '<ul class="pe-rev">' + "".join(f'<li><span>{t}<small class="t-small" style="display:block;font-weight:400">{w}</small></span>{BACK(ok)}</li>' for t, w, ok in IN) + "</ul>",
+                 '<span class="t-small" style="margin-inline-end:auto">عادت 3 من 4</span>' + btn("تمّ", "primary"))
 
 # ---- 2. attendance ---------------------------------------------------------------------------------------
 KEY = {"غ": ("absent", "x", "غائب"), "ت": ("late", "clock", "متأخر"), "ع": ("excused", "circle-minus", "بعذر"), "": ("present", "check", "حاضر")}
@@ -273,13 +279,19 @@ def phone(ios, title, body, cur, foot="", act="", dark=False):
 
 def p_list(ios):
     rows = "".join(f'<div class="p-row"><div><b>{k} · {g}</b><small>{t} · {p}</small></div>{c}</div>' for k, g, t, p, n, c, a in ROWS)
-    views = '<div class="dv-views"><a class="dv-view" aria-current="page">لم تُدخل <bdi>6</bdi></a><a class="dv-view">لم تُطبع <bdi>3</bdi></a><a class="dv-view">أُدخلت <bdi>21</bdi></a></div>'
+    views = '<div class="dv-views"><a class="dv-view" aria-current="page">لم تُدخل <bdi>6</bdi></a><a class="dv-view">لم تعد <bdi>1</bdi></a><a class="dv-view">لم تُطبع <bdi>3</bdi></a><a class="dv-view">أُدخلت <bdi>21</bdi></a></div>'
     return phone(ios, "المتابعة الورقية", f'<div class="card p0">{views}<div class="dv-bar"><div class="dv-search">{I("search")}<input type="search" placeholder="رقم الورقة أو المعلّم"></div></div>{rows}</div>', "اليوم", act="printer")
 
 
 def p_scan(ios):
     return phone(ios, "مسح ورقة", '<div class="cam"><div class="cam-p"><div class="cam-l"></div><div class="cam-l s"></div><img src="' + S.qr("0412") + '" alt=""><u></u></div><p>وجّه الكاميرا إلى الرمز في أعلى الورقة</p></div>'
                  f'<div class="card found"><small>ورقة 0412</small><b>الحضور · الثالثة أ</b><span>{S.SAID} · بقي يوم الثلاثاء 29 ديسمبر</span>{btn("إدخال حضور الثلاثاء", "primary", "pencil", "data-size=wide")}</div>', "المسح", dark=True)
+
+
+def p_in(ios):
+    rows = "".join(f'<div class="p-row"><div><b>{t}</b><small>{w}</small></div>{BACK(ok)}</div>' for t, w, ok in IN)
+    return phone(ios, "استلام الأوراق", '<div class="cam" style="block-size:250px"><div class="cam-p" style="transform:scale(.72) rotate(-3deg);margin:-34px 0"><div class="cam-l"></div><div class="cam-l s"></div><img src="' + S.qr("0411") + '" alt=""><u></u></div><p class="good">' + I("circle-check") + 'البداية · حلقة القرآن: عادت</p></div>'
+                 f'<div class="card p0"><div class="p-in"><b>عادت 3 من 4</b><a class="link" href="#">تراجع عن الأخيرة</a></div>{rows}</div>', "المسح", f'<div class="p-foot">{btn("تمّ", "primary", "", "data-size=wide")}</div>')
 
 
 def p_shot(ios, ok=True):
@@ -340,8 +352,8 @@ def p_print(ios):
     return p_list(ios).replace('<div class="bb">', sheet + '<div class="bb">', 1)
 
 
-PHONES = {f"{n}{'_ios' if ios else ''}": f(ios) for n, f in (("p_list", p_list), ("p_scan", p_scan), ("p_att", p_att), ("p_rec", p_rec), ("p_print", p_print), ("p_shot", p_shot), ("p_bad", lambda i: p_shot(i, False)), ("p_read", p_read), ("p_readrec", p_read_rec)) for ios in (0, 1)}
-WEB = {"list": LIST, "print": LIST + PRINT, "enter": LIST + ENTER, "att": att_entry(), "review": att_entry() + REVIEW, "rec": rec_entry(), "start": start_entry(), "ex": ex_entry(), "term": term_entry(),
+PHONES = {f"{n}{'_ios' if ios else ''}": f(ios) for n, f in (("p_list", p_list), ("p_scan", p_scan), ("p_in", p_in), ("p_att", p_att), ("p_rec", p_rec), ("p_print", p_print), ("p_shot", p_shot), ("p_bad", lambda i: p_shot(i, False)), ("p_read", p_read), ("p_readrec", p_read_rec)) for ios in (0, 1)}
+WEB = {"list": LIST, "print": LIST + PRINT, "enter": LIST + ENTER, "checkin": LIST + CHECKIN, "att": att_entry(), "review": att_entry() + REVIEW, "rec": rec_entry(), "start": start_entry(), "ex": ex_entry(), "term": term_entry(),
        "register": register, "staff": staff, "note": note, "home": home}
 
 data = json.dumps({"shell": SHELL, "web": WEB, "phones": PHONES, "sheets": S.SHEETS, "doc": S.document("@@")}, ensure_ascii=False).replace("</", "<\\/")

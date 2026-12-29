@@ -34,6 +34,8 @@ The latest row counts; no row means the app. Same shape as `insurance_marks`.
 | `replaces_id` | the sheet this one replaces, unique |
 | `created_by`, `created_at` | membership, time |
 
+`pages` is derived from the number of pupils and the layout version.
+
 `content` by kind, always with `students: [id]` except `availability`:
 
 - `attendance`: `sessions: [id]`, one per expected register, so a school with a daily register has one column a day
@@ -47,7 +49,8 @@ The latest row counts; no row means the app. Same shape as `insurance_marks`.
 | Field | Notes |
 |---|---|
 | `id`, `sheet_id` | |
-| `kind` | `printed`, `entered`, `finished` |
+| `kind` | `printed`, `returned`, `return_undone`, `entered`, `finished` |
+| `page` | `returned` only |
 | `actor_membership_id`, `at` | |
 
 `entered` is one save. `finished` closes a sheet with nothing more to enter; it needs no reason.
@@ -80,7 +83,8 @@ Changed: the read policy of `behaviour_notes` adds `written_by = app.current_per
 |---|---|
 | not printed | no `printed` and no `entered` event |
 | with the teacher | printed, nothing due yet |
-| waiting | something is due and not entered |
+| not returned | something is due, not entered, and the sheet is not returned |
+| returned | every page checked in since the last print or entry (research R18), something left to enter |
 | entered | nothing left |
 | replaced | another sheet has it as `replaces_id` |
 
@@ -93,7 +97,7 @@ Due and left, by kind:
 | `start` | pupils still in the group without a unit | at once |
 | `exercises`, `term`, `availability` | until `finished` | from `ends_on` |
 
-The home card counts sheets in "waiting" (FR-006). A register sent from elsewhere also empties its column.
+"Waiting" in the list and on the home card means "not returned" and "returned" together (FR-005, FR-006). A register sent from elsewhere also empties its column.
 
 Saving recitation, exercises, term or availability writes `entered`, and `finished` unless the office keeps the
 sheet open for rows not yet returned.
@@ -104,6 +108,9 @@ sheet open for rows not yet returned.
   date of the work: teacher of record for a session, assignment for progress (research R10).
 - `Sheet.reprint`: same number while `content` rebuilt today is equal; otherwise a new sheet replaces it. A sheet
   with anything entered is not replaced: what is missing gets its own sheet.
+- `Sheet.landing`: today's unsent session, else the first unsent one that is over, else the first empty row.
+- `Sheet.warnings`: replaced, already entered, period not begun, pages missing.
+- `Code.sheet`, `Code.teacher`: type, id, layout or form, page, MAC over school and all of them.
 - `Attendance.taken`: required to send a column. Without it nothing is written.
 - `Attendance.quiet`: entered after the session's date, school time.
 - `Grade.word`: mastered 20, memorized 16, revision 10.
@@ -115,7 +122,7 @@ sheet open for rows not yet returned.
 
 ## Audit
 
-Actions: `paper_mode_set`, `paper_sheets_printed`, `paper_entered`, `paper_choices_changed`. Corrections and
+Actions: `paper_mode_set`, `paper_sheets_printed`, `paper_returned`, `paper_entered`, `paper_choices_changed`. Corrections and
 registers keep their own actions, with the sheet's number added.
 
 ## Demo data

@@ -59,3 +59,4 @@ body.phone{margin:0;background:transparent}.ph{box-sizing:border-box;inline-size
 .pe.start tr>:nth-child(3){inline-size:200px}.pe.start tr>:nth-child(4),.pe.start tr>:nth-child(6){inline-size:120px}.pe .miss>*{background:color-mix(in srgb,var(--mb-late) 10%,var(--mb-surface))}.pe-all{display:grid;grid-template-columns:auto 1fr 120px auto;gap:16px;align-items:end}.pe-all>b{align-self:center}
 .crop{padding-block-start:20px;gap:14px;padding-inline:12px}.crop em{position:absolute;inset-block-end:23px;inset-inline:-10px;text-align:center;font:normal 11px/16px var(--mb-font-ui);color:var(--mb-fg2)}
 .pe.rec td .link{white-space:nowrap;font-size:14px}
+.p-in{display:flex;justify-content:space-between;align-items:center;min-block-size:48px;padding:0 14px}

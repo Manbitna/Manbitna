@@ -5,7 +5,7 @@ Added to `crates/app/src/mcp/catalog.rs`, over the JSON API and with its checks.
 | Tool | Operation | Kind |
 |---|---|---|
 | `paper_sheets_list`, `paper_sheet_get`, `paper_sheet_resolve` | same names | read |
-| `paper_sheet_create`, `paper_sheet_save`, `paper_sheet_finish` | same names | write |
+| `paper_sheet_create`, `paper_sheet_save`, `paper_sheet_finish`, `paper_check_in`, `paper_return_undo` | same names | write |
 | `paper_attendance_send` | `paperAttendanceSend` | write; may alert families |
 | `group_learning_unit_set`, `staff_work_set` | same names | write |
 | `paper_choices_get`, `paper_choices_set` | same names | read, write |

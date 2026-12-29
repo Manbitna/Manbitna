@@ -26,7 +26,13 @@ Compare each screen with the [mockups](../../design/mockups/059-paper-teachers/i
    and every address are refused. Another school's code is unknown.
 10. **Phones**: on Android and iPhone, scan a sheet, send one day, enter one recitation. A student card still
     works in the same scanner.
-11. **Same words everywhere**: the assistant lists the sheets and previews an attendance.
+11. **Codes**: scan a sheet with the phone's own camera, signed out, without the app, then with it. It lands on
+    today's column. A parent's account learns nothing. Change one character of the link: not found.
+12. **Check-in**: scan three of four sheets, one of them twice. Three are in, the fourth is named with its teacher.
+    Undo one. Enter one: it is expected again the next day.
+13. **Slips**: scan a behaviour slip and a request: each form opens with the teacher. As an administrator the slip
+    is refused.
+14. **Same words everywhere**: the assistant lists the sheets and previews an attendance.
 
 Automated:
 
@@ -40,5 +46,7 @@ cargo run -p tokens -- parity
 ```
 
 On the staging Worker, before rollout: CPU of a 30-page print, of a 35-pupil recitation save and of the list.
+
+Print the sheets on an ordinary printer, photocopy one, and scan 20 of them (SC-012).
 
 With the school: one teacher who never used the product fills `sheets.pdf`; time the entry (SC-001, SC-002).

@@ -20,7 +20,7 @@ body{font-size:12pt;background:#fff}
 @page{size:A4;margin:0}@page land{size:A4 landscape;margin:0}
 .head{padding-bottom:3mm}.head .mark{width:13mm;height:13mm}
 .head .meta{display:flex;align-items:center;gap:3mm;text-align:end;font-size:9.5pt;line-height:1.4}.head .meta b{display:block;font-size:14pt;color:#1d1b17}
-.head .meta img{width:19mm;height:19mm}
+.head .meta img{width:22mm;height:22mm;margin:-2mm 0}.slip .head .meta img{width:20mm;height:20mm}
 .title{margin:3.5mm 0 2.5mm;gap:1mm 2.5mm}.title h1{font-size:19pt;line-height:1.35}.chip{font-size:10.5pt;color:#1d1b17}
 .how{border:.35mm solid var(--main);border-radius:2.5mm;padding:1.8mm 4mm;margin-bottom:3mm;font-size:11.5pt;line-height:1.65}
 .how b.k{display:inline-block;min-width:8mm;text-align:center;border:.35mm solid #1d1b17;border-radius:1mm;font-size:12pt;line-height:1.45;margin-inline:0 1mm}
@@ -55,8 +55,8 @@ def qr(no):
     return "data:image/png;base64," + base64.b64encode((pathlib.Path(__file__).parent / "qr" / f"qr-{no}.png").read_bytes()).decode()
 
 
-def head(no=""):
-    code = f'<div>رقم الورقة<b><bdi>{no}</bdi></b></div><img src="{qr(no)}" alt="">' if no else ""
+def head(no="", form=""):
+    code = f'<div>{SAID}</div><img src="{qr(form)}" alt="">' if form else f'<div>رقم الورقة<b><bdi>{no}</bdi></b></div><img src="{qr(no)}" alt="">' if no else ""
     return ('<div class="head"><svg class="mark"><use href="#school"/></svg><div><div class="school">مدرسة النور النموذجية</div>'
             f'<div class="sub">السنة الدراسية <bdi>2026/2027</bdi></div></div><div class="meta">{code}</div></div><div class="rule"></div>')
 
@@ -186,8 +186,8 @@ def slip():
              ("تنبيه", ["الكلام أثناء الدرس", "لم يُحضر الواجب", "لم يُحضر الأدوات", "تشتّت الانتباه", "أخرى"]),
              ("حادثة", ["شجار بسيط", "إتلاف أدوات", "الخروج دون إذن", "أخرى"])]
     k = "".join(f'<div class="ops" style="flex-wrap:nowrap;gap:4.5mm;font-size:11pt;white-space:nowrap"><b style="width:19mm"><span class="bx r"></span>{t}</b>' + "".join(f'<span><span class="bx"></span>{x}</span>' for x in xs) + "</div>" for t, xs in kinds)
-    one = ('<div class="slip">' + head() + title("ملاحظة سلوك")
-           + '<div class="fl" style="margin-top:0"><span>المعلّم</span><i></i><span>التاريخ</span><i style="flex:.5"></i></div><div class="fl"><span>التلميذ</span><i></i><span>القسم</span><i style="flex:.5"></i></div>'
+    one = ('<div class="slip">' + head(form="slip") + title("ملاحظة سلوك")
+           + f'<div class="fl" style="margin-top:0"><span>المعلّم: <b>{SAID}</b></span><span style="margin-inline-start:auto">التاريخ</span><i style="flex:.5"></i></div><div class="fl"><span>التلميذ</span><i></i><span>القسم</span><i style="flex:.5"></i></div>'
            + f'<div style="margin-top:3mm">{k}</div><div class="fl"><span>ماذا حدث؟</span><i></i></div><span class="ln"></span>'
              '<div class="ops" style="margin-top:3mm"><b>إلى من؟</b><span><span class="bx r"></span>الإدارة فقط</span><span><span class="bx r"></span>الأولياء فقط</span><span><span class="bx r"></span>الإدارة والأولياء</span></div>'
              '<div style="margin-top:auto;font-size:10pt;color:#575044">لا تكتب تفاصيل صحية، ولا أسماء تلاميذ آخرين. تلميذ واحد في كل قسيمة.</div></div>')
@@ -197,7 +197,7 @@ def slip():
 def request():
     b = '<span class="bx"></span>'
     when = '<div class="fl"><span>يوم</span><i></i><span>من الساعة</span><i style="flex:.6"></i><span>إلى الساعة</span><i style="flex:.6"></i></div>'
-    return page(head() + title("طلب إلى الإدارة") + '<div class="fl" style="margin:0 0 3mm"><span>المعلّم</span><i></i><span>التاريخ</span><i style="flex:.5"></i></div>'
+    return page(head(form="request") + title("طلب إلى الإدارة") + f'<div class="fl" style="margin:0 0 3mm"><span>المعلّم: <b>{SAID}</b></span><span style="margin-inline-start:auto">التاريخ</span><i style="flex:.5"></i></div>'
                 + f'<div class="box"><h2>{b}سأغيب</h2>{when}<div class="fl"><span>السبب (اختياري، دون تفاصيل صحية)</span><i></i></div></div>'
                 + f'<div class="box"><h2>{b}حصة إضافية</h2><div class="fl"><span>القسم</span><i></i><span>القاعة</span><i style="flex:.6"></i><span>سببها</span><i></i></div>{when}</div>'
                 + f'<div class="box"><h2>{b}إلغاء حصة</h2><div class="fl"><span>القسم</span><i></i><span>يوم</span><i></i><span>الساعة</span><i style="flex:.5"></i></div><div class="fl"><span>السبب</span><i></i></div></div>'
