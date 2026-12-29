@@ -12,7 +12,7 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::context::Request;
 use db::progress::{self, Entry};
-use domain::progress::MAX_DEDUCTION;
+use domain::progress::{MAX_DEDUCTION, Preference, Unit};
 use domain::{Action, Resource, Role};
 use domain::directory_views::absent_twice;
 use i18n::{Args, Translator};
@@ -40,6 +40,7 @@ pub(super) fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/groups/{id}/progress", get(roster))
         .route("/s/{slug}/{role}/groups/{id}/progress/print", post(print_roster))
+        .route("/s/{slug}/{role}/groups/{id}/progress/unit", post(save_group_unit))
         .route("/s/{slug}/{role}/students/{student_id}/progress/print", get(staff_print))
         .route("/s/{slug}/{role}/family/progress/{student_id}/print", get(family_print))
         .route("/s/{slug}/{role}/office/progress-settings", get(settings).post(save_settings))
@@ -130,6 +131,11 @@ struct RosterPage {
     actions: Vec<HeaderAction>,
     back_href: String,
     exercises_href: String,
+    /// The pupils nobody chose a unit for, as a sentence; empty when all have one (059 FR-031).
+    missing: String,
+    unit_action: String,
+    units: Vec<crate::ui_forms::Choice>,
+    notice: Option<String>,
     period: Nav,
     list: DataView,
 }
@@ -214,6 +220,41 @@ fn group_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Probl
     params.get("id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
+/// Every pupil of the group today, whatever the list is filtered to.
+async fn group_pupils(req: &Request<'_>, auth: &Auth, group: Uuid) -> Result<Vec<Uuid>, Problem> {
+    let (_, pupils) = progress::group_roster(&req.tx, group, req.actor.school.today)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    Ok(pupils.iter().map(|p| p.student_id).collect())
+}
+
+/// One unit for the group's pupils who have none (059 FR-032): the office or an assigned teacher.
+async fn save_group_unit(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let group = group_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    may_roster(&req, &auth, group).await?;
+    let form = Form::parse(&body);
+    let number = |k: &str| arabic::digits::fold_digits(form.text(k).trim()).parse::<u32>().ok();
+    let unit = number("unit").and_then(Unit::from_number);
+    let size = number("size").filter(|s| (1..=domain::progress::MAX_GROUP).contains(s));
+    let (Some(unit), Some(size)) = (unit, size) else { return Err(auth.problem(ProblemCode::ValidationFailed)) };
+    let pupils = group_pupils(&req, &auth, group).await?;
+    progress::set_missing_preference(&req, &pupils, Preference { unit, size }, || uuid_v7((config.now_ms)()))
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let to = school_path(&req.actor.school.slug, format_args!("/{}/groups/{group}/progress?notice=unit", req.actor.role.as_str()));
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(see_other(&to))
+}
+
 async fn roster(
     auth: Auth,
     headers: HeaderMap,
@@ -233,6 +274,12 @@ async fn roster(
         return listing::fragment(list, &headers);
     }
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let missing = progress::without_unit(&req.tx, &group_pupils(&req, &auth, group).await?).await.map_err(|e| auth.internal(e))?.len();
+    let missing = match missing {
+        0 => String::new(),
+        n => tr.t_args("progress-group-missing", &Args::new().num("count", i64::try_from(n).unwrap_or(0)).str("shown", fmt.digits(&n.to_string()))),
+    };
     let mut nav = Nav::new(&periods, tr, &list.action);
     // The period switcher keeps the view and the filter.
     let kept: String = state.pairs().iter().filter(|(k, _)| matches!(k.as_str(), "view" | "filter")).map(|(k, v)| format!("&{k}={v}")).collect();
@@ -247,6 +294,10 @@ async fn roster(
         shell,
         title,
         actions: Vec::new(),
+        missing,
+        unit_action: school_path(&actor.school.slug, format_args!("/{}/groups/{group}/progress/unit", actor.role.as_str())),
+        units: Unit::ALL.map(|u| crate::ui_forms::Choice::new(u.number().to_string(), tr.t(&format!("progress-unit-choice-{}", u.as_str())))).to_vec(),
+        notice: query.get("notice").filter(|n| *n == "unit").map(|_| tr.t("progress-notice-group-unit")),
         exercises_href: school_path(&actor.school.slug, format_args!("/{}/groups/{group}/exercises", actor.role.as_str())),
         back_href: match actor.role {
             Role::Teacher => school_path(&actor.school.slug, format_args!("/{}/groups/{group}", actor.role.as_str())),

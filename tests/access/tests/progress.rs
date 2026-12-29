@@ -239,13 +239,16 @@ async fn the_learning_unit_is_set_by_staff_audited_and_kept_in_its_school() {
 
     let mut app = db.app().await;
     let teacher = db.act_as(&mut app, sids::MEMBERSHIP_SIDR_TEACHER2).await;
-    assert_eq!(progress::preference(&teacher.tx, PUPIL).await.unwrap(), Preference::default());
+    assert_eq!(progress::preference(&teacher.tx, PUPIL).await.unwrap(), None, "nobody chose yet (059 FR-031)");
     let quarter = Preference { unit: Unit::Quarter, size: 3 };
-    progress::set_preference(&teacher, new_id(), PUPIL, Preference { unit: Unit::Verses, size: 4 }).await.unwrap();
-    progress::set_preference(&teacher, new_id(), PUPIL, quarter).await.unwrap();
+    progress::set_preference(&teacher, new_id(), PUPIL, Preference { unit: Unit::Verses, size: 4 }, None).await.unwrap();
+    progress::set_preference(&teacher, new_id(), PUPIL, quarter, None).await.unwrap();
     // Setting the same again adds nothing.
-    progress::set_preference(&teacher, new_id(), PUPIL, quarter).await.unwrap();
-    assert_eq!(progress::preference(&teacher.tx, PUPIL).await.unwrap(), quarter);
+    progress::set_preference(&teacher, new_id(), PUPIL, quarter, None).await.unwrap();
+    assert_eq!(progress::preference(&teacher.tx, PUPIL).await.unwrap(), Some(progress::Chosen { preference: quarter, start: None }));
+    // A group's unit reaches only those who have none (059 FR-032).
+    assert_eq!(progress::without_unit(&teacher.tx, &[PUPIL, sids::STUDENT_SALMA]).await.unwrap().len(), 0);
+    assert_eq!(progress::set_missing_preference(&teacher, &[PUPIL], Preference::default(), new_id).await.unwrap(), 0);
     teacher.commit().await.unwrap();
     let rows: i64 = db.owner.query_one("SELECT count(*) FROM progress_preferences", &[]).await.unwrap().get(0);
     let audited: i64 =
@@ -254,8 +257,8 @@ async fn the_learning_unit_is_set_by_staff_audited_and_kept_in_its_school() {
 
     let mut app = db.app().await;
     let nour = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
-    assert_eq!(progress::preference(&nour.tx, PUPIL).await.unwrap(), Preference::default());
-    assert!(progress::set_preference(&nour, new_id(), PUPIL, quarter).await.is_err(), "Sidr's pupil is not Nour's");
+    assert_eq!(progress::preference(&nour.tx, PUPIL).await.unwrap(), None);
+    assert!(progress::set_preference(&nour, new_id(), PUPIL, quarter, None).await.is_err(), "Sidr's pupil is not Nour's");
     drop(nour);
 
     for statement in ["UPDATE progress_preferences SET unit = 0", "DELETE FROM progress_preferences"] {

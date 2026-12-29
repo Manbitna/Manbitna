@@ -618,7 +618,10 @@ async fn report(
         note,
         can_write_note,
         digits_style: fmt.digits.code(),
-        unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", maps::unit_name(tr, &fmt, preference))),
+        unit_label: match preference {
+            Some(c) => tr.t_args("progress-unit-current", &Args::new().str("unit", maps::unit_name(tr, &fmt, c.preference))),
+            None => tr.t("progress-unit-missing"),
+        },
         picked: picked_passage,
         notice: notice.map(|key| tr.t(key)),
         goals: section,
