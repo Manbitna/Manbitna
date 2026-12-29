@@ -132,6 +132,8 @@ test.describe('012: Waha screens are right to left and mirror to French', () => 
       await page.goto('/s/sidr/director/');
       await drop(page, '.home-band .home-now, .home-band .home-date, .home-band .page-sub, .app-rail .badge');
       const band = page.locator('.home-band');
+      // The greeting follows the hour, and its descenders reach below the mask: paint it transparent too.
+      await band.locator('.page-title').evaluate((el: HTMLElement) => { el.style.color = 'transparent'; });
       await expect(band).toHaveScreenshot('director-band.png', { mask: [band.locator('.page-title')] });
       await expect(page.locator('.app-rail')).toHaveScreenshot('director-rail.png');
       await page.context().close();

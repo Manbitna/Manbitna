@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import path from 'node:path';
-import { needsDatabase } from '../auth/support';
+import { INVITE_ACTION, needsDatabase, openInvite } from '../auth/support';
 
 needsDatabase(test.skip);
 test.setTimeout(120_000);
@@ -45,12 +45,12 @@ test('013 director action sheets and directory match the approved desktop and ph
   await page.locator('.dv [popovertarget^="dv-c-"]').first().click();
   await page.locator('.dv-cols form:visible').getByLabel('حالة الوصول').check();
   await page.locator('.dv-cols form:visible').getByRole('button', { name: 'حفظ' }).click();
-  const invite = page.locator('.band-actions a[href="#invite-person"]');
-  await expect(invite).toBeInViewport();
-  await invite.click();
-  await expect(page.locator('#invite-person input[name="grants"]:checked')).toHaveCount(0);
+  await expect(page.locator(INVITE_ACTION)).toBeInViewport();
+  const inviteSheet = await openInvite(page);
+  await expect(page.locator('#invite-sheet input[name="grants"]:checked')).toHaveCount(0);
   await shot(page, `invite-${phone ? 'phone' : 'desktop'}`);
   await page.keyboard.press('Escape');
+  await expect(inviteSheet).toBeHidden();
   for (const [label, tag] of [['بلا حساب', 'unlinked'], ['حساب مرتبط', 'linked']] as const) {
     const row = page.locator('tr[data-testid=row]').filter({ hasText: label }).first();
     await row.locator('a.dv-id').click();

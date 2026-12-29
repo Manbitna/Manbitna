@@ -22,7 +22,8 @@ async fn at_noon() -> Option<(AttendanceSite, NaiveDate, NaiveTime)> {
     let site = AttendanceSite::start().await?;
     let owner = &site.db.owner;
     let hour: i32 = owner.query_one("SELECT extract(hour FROM now() AT TIME ZONE 'UTC')::int4", &[]).await.unwrap().get(0);
-    let zone = match 12 - hour {
+    // At 23:00 UTC noon is taken from the day ahead: the fixtures are dated by Algiers, already on tomorrow.
+    let zone = match if hour == 23 { 13 } else { 12 - hour } {
         0 => "Etc/GMT".to_string(),
         ahead if ahead > 0 => format!("Etc/GMT-{ahead}"),
         behind => format!("Etc/GMT+{}", -behind),

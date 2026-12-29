@@ -359,13 +359,13 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
     assert!(!body["items"].as_array().unwrap().is_empty());
     assert!(stmts <= 7, "directory search used {stmts} statements (budget <= 7)");
 
-    // 2. Student record (budget <= 5) — director and teacher in reach
+    // 2. Student record (budget <= 6: one of them the account states of 057) — director and teacher in reach
     let (status, body, stmts) = h
         .call(Method::GET, &format!("/api/v1/m/{}/students/{}", ids::MEMBERSHIP_SIDR_DIRECTOR, sids::STUDENT_AMINE), &director_auth, None)
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["guardians"].as_array().unwrap().len(), 2);
-    assert!(stmts <= 5, "student record (director) used {stmts} statements (budget <= 5)");
+    assert!(stmts <= 6, "student record (director) used {stmts} statements (budget <= 6)");
 
     clear_fixture_reach(&h.db.owner, ids::SIDR).await;
     give_reach(&h.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, sids::MEMBERSHIP_SIDR_TEACHER2, &[sids::STUDENT_AMINE]).await;

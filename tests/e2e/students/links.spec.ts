@@ -67,6 +67,7 @@ test('V14: change the payer from a date, see the effect line, and the history ke
   await expect(rows.nth(0)).toContainText('الأم');
 
   // The change dialog of the mother: open, the confirm button waits for a reason, then the effect line.
+  await rows.nth(0).locator('.dv-more').click();
   await rows.nth(0).getByRole('button', { name: 'تعديل' }).click();
   const dialog = page.locator('dialog[data-testid="link-change-dialog"][open]');
   await expect(dialog).toBeVisible();
@@ -107,7 +108,8 @@ test('V13: end the father (no warning), then the last guardian asks to confirm a
   const rows = page.locator('.guardian-row');
 
   // The father: not the last, so no warning.
-  await rows.nth(1).getByRole('button', { name: 'إنهاء' }).click();
+  await rows.nth(1).locator('.dv-more').click();
+  await rows.nth(1).getByRole('button', { name: 'إنهاء', exact: true }).click();
   let dialog = page.locator('dialog[data-testid="link-end-dialog"][open]');
   await expect(dialog).toBeVisible();
   await dialog.locator('textarea[name="reason"]').fill('انتهت الوصاية');
@@ -116,7 +118,8 @@ test('V13: end the father (no warning), then the last guardian asks to confirm a
   await expect(rows).toHaveCount(1);
 
   // The mother is the last guardian of an enrolled minor: the page warns, and nothing is written yet.
-  await rows.nth(0).getByRole('button', { name: 'إنهاء' }).click();
+  await rows.nth(0).locator('.dv-more').click();
+  await rows.nth(0).getByRole('button', { name: 'إنهاء', exact: true }).click();
   dialog = page.locator('dialog[data-testid="link-end-dialog"][open]');
   await dialog.locator('textarea[name="reason"]').fill('انتهت الوصاية');
   await dialog.getByRole('button', { name: 'إنهاء الارتباط' }).click();
@@ -127,7 +130,8 @@ test('V13: end the father (no warning), then the last guardian asks to confirm a
   await page.goto(`${record}?tab=guardians`);
   await expect(page.locator('.guardian-row')).toHaveCount(1);
   // Confirmed, the link ends and the child appears under «بلا ولي».
-  await page.locator('.guardian-row').nth(0).getByRole('button', { name: 'إنهاء' }).click();
+  await page.locator('.guardian-row').nth(0).locator('.dv-more').click();
+  await page.locator('.guardian-row').nth(0).getByRole('button', { name: 'إنهاء', exact: true }).click();
   dialog = page.locator('dialog[data-testid="link-end-dialog"][open]');
   await dialog.locator('textarea[name="reason"]').fill('انتهت الوصاية');
   await dialog.getByRole('button', { name: 'إنهاء الارتباط' }).click();

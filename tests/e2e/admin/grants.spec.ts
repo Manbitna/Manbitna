@@ -14,12 +14,22 @@ test.setTimeout(90_000);
 
 const REASON = 'مسؤولة عن الرسوم هذا الفصل';
 
+/** Picks who receives the grant and waits for the permissions of their role, which replace the select. */
+async function chooseHolder(page: Page, membership: string) {
+  // htmx wires the form once its deferred script has run; a choice made before raises no request.
+  await page.waitForFunction(() => (document.querySelector('#grant-permission') as any)?.['htmx-internal-data']?.initHash);
+  const reloaded = page.waitForResponse((r) => r.url().includes('membership_id=') && r.request().method() === 'GET');
+  await page.locator('#membership_id').selectOption(membership);
+  await reloaded;
+  await expect(page.locator('#grant-permission.htmx-settling')).toHaveCount(0);
+}
+
 /** The director's grants page: grants `permission` to the person named `name`. */
 async function grant(page: Page, name: string, permission: string, reason: string) {
   await page.goto('/s/sidr/director/admin/grants');
   await page.locator('.band-actions a[href="#new-grant"]').click();
   const option = page.locator('#membership_id option', { hasText: name }).first();
-  await page.locator('#membership_id').selectOption((await option.getAttribute('value'))!);
+  await chooseHolder(page, (await option.getAttribute('value'))!);
   await page.locator('#permission').selectOption(permission);
   await page.locator('#reason').fill(reason);
   await page.getByRole('button', { name: 'منح الصلاحية' }).click();
@@ -45,7 +55,7 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
   await page.goto('/s/sidr/director/admin/grants');
   await page.locator('.band-actions a[href="#new-grant"]').click();
   const option = page.locator('#membership_id option', { hasText: person.name }).first();
-  await page.locator('#membership_id').selectOption((await option.getAttribute('value'))!);
+  await chooseHolder(page, (await option.getAttribute('value'))!);
   await page.locator('#permission').selectOption('tuition');
   await page.getByRole('button', { name: 'منح الصلاحية' }).click();
   await expect(page.locator('[data-kind="error"], .fmsg[data-kind="error"]').first()).toBeVisible();
@@ -102,7 +112,7 @@ test('V12: a director never sees pay by default, and salary visibility is a sepa
     await page.goto('/s/nour/director/admin/grants');
     await page.locator('.band-actions a[href="#new-grant"]').click();
     const option = page.locator('#membership_id option', { hasText: 'كريم الحداد' }).first();
-    await page.locator('#membership_id').selectOption((await option.getAttribute('value'))!);
+    await chooseHolder(page, (await option.getAttribute('value'))!);
     await page.locator('#permission').selectOption('salary_visibility');
     await page.locator('#reason').fill('اطّلاع على الرواتب لإعداد الشهر');
     await page.getByRole('button', { name: 'منح الصلاحية' }).click();

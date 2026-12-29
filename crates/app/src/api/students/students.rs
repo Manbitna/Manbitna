@@ -309,13 +309,16 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
     Ok(body)
 }
 
-/// 057: the pupil's own `account`, and each guardian's.
+/// 057: the pupil's own `account`, and each guardian's, read in one statement (057 research R1).
 async fn add_invite_states(req: &db::context::Request<'_>, body: &mut Value) -> db::Result<()> {
-    crate::web::invite::add_accounts(req, std::slice::from_mut(body)).await?;
-    if let Some(guardians) = body["guardians"].as_array_mut() {
-        crate::web::invite::add_accounts(req, guardians).await?;
-    }
-    Ok(())
+    let Some(mut items) = body.get_mut("guardians").and_then(Value::as_array_mut).map(std::mem::take) else {
+        return crate::web::invite::add_accounts(req, std::slice::from_mut(body)).await;
+    };
+    items.push(body.take());
+    let added = crate::web::invite::add_accounts(req, &mut items).await;
+    *body = items.pop().unwrap_or_default();
+    body["guardians"] = Value::Array(items);
+    added
 }
 
 /// 049: a record's status, for the office; anyone else gets no field.

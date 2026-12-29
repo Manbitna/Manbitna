@@ -124,7 +124,7 @@ async fn counts_and_salts_older_than_a_day_are_pruned_and_the_address_is_stored_
     assert_eq!(hash.len(), 32);
     assert!(!String::from_utf8_lossy(&hash).contains("203.0.113.55"));
     assert_eq!(r.get::<_, i32>(2), 1);
-    let salts: i64 = db.owner.query_one("SELECT count(*) FROM demo_salt WHERE day = current_date", &[]).await.unwrap().get(0);
+    let salts: i64 = db.owner.query_one("SELECT count(*) FROM demo_salt WHERE day = (now() AT TIME ZONE 'UTC')::date", &[]).await.unwrap().get(0);
     assert_eq!(salts, 1);
     // The same address hashes the same within the day (so the limit can count), and differently from another.
     let (status, _) = try_new_copy(&db.owner, &visit(2), "203.0.113.55", today, 1000, 10).await;
@@ -138,12 +138,12 @@ async fn counts_and_salts_older_than_a_day_are_pruned_and_the_address_is_stored_
         .execute("INSERT INTO demo_entry_counts (address_hash, hour, copies) VALUES ($1, now() - interval '25 hours', 3)", &[&vec![7u8; 32]])
         .await
         .unwrap();
-    db.owner.execute("INSERT INTO demo_salt (day, salt) VALUES (current_date - 3, $1)", &[&vec![9u8; 32]]).await.unwrap();
+    db.owner.execute("INSERT INTO demo_salt (day, salt) VALUES ((now() AT TIME ZONE 'UTC')::date - 3, $1)", &[&vec![9u8; 32]]).await.unwrap();
     let erased: i32 = db.owner.query_one("SELECT app.demo_erase_expired(5)", &[]).await.unwrap().get(0);
     assert_eq!(erased, 0);
     let rows: i64 = db.owner.query_one("SELECT count(*) FROM demo_entry_counts WHERE hour < now() - interval '24 hours'", &[]).await.unwrap().get(0);
     assert_eq!(rows, 0, "counts older than 24 hours are pruned");
-    let rows: i64 = db.owner.query_one("SELECT count(*) FROM demo_salt WHERE day < current_date - 1", &[]).await.unwrap().get(0);
+    let rows: i64 = db.owner.query_one("SELECT count(*) FROM demo_salt WHERE day < (now() AT TIME ZONE 'UTC')::date - 1", &[]).await.unwrap().get(0);
     assert_eq!(rows, 0, "salts older than a day are pruned");
     let kept: i64 = db.owner.query_one("SELECT count(*) FROM demo_entry_counts", &[]).await.unwrap().get(0);
     assert_eq!(kept, 1, "this hour's count stays");
@@ -170,7 +170,7 @@ async fn the_daily_counts_are_anonymous_and_reach_only_the_operator_console() {
     let request = db.act_as(&mut app, seed::ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let err = request
         .tx
-        .query("SELECT * FROM app.demo_counts(current_date - 1, current_date + 1)", &[])
+        .query("SELECT * FROM app.demo_counts((now() AT TIME ZONE 'UTC')::date - 1, (now() AT TIME ZONE 'UTC')::date + 1)", &[])
         .await
         .expect_err("the counts are for the operator's console");
     assert_eq!(access_tests::sqlstate(&err).as_deref(), Some("42501"), "{err}");

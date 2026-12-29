@@ -227,8 +227,8 @@ test('calendar settings change digits, months and the weekend on the page and th
       expect(p.months).toBe('جانفي · أوت · ديسمبر');
       expect(p.weekend).toBe('الجمعة');
       expect(p.date).toMatch(/هـ$/);
-      // The date picker of the people page reads the same settings.
-      await page.goto('/s/nour/director/admin/people');
+      // The date picker of the grants page reads the same settings.
+      await page.goto('/s/nour/director/admin/grants');
       const picker = page.locator('[data-date-picker]').first();
       await expect(picker).toHaveAttribute('data-weekend', '5');
       await expect(picker).toHaveAttribute('data-digits-style', 'latn');

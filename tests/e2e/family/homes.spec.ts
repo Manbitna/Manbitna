@@ -6,7 +6,7 @@
 // families); sign-ins go through the shared cache (auth/support.ts), never on their own.
 import { test, expect } from '@playwright/test';
 import { portOf, withLock } from '../locks';
-import { AMINA, DIRECTOR, mailTo, needsDatabase, pickPerson, sessionCookies } from '../auth/support';
+import { AMINA, DIRECTOR, mailTo, needsDatabase, sendInvite, sessionCookies } from '../auth/support';
 
 needsDatabase(test.skip);
 test.setTimeout(90_000);
@@ -83,10 +83,7 @@ test('a student sees only their own space', async ({ browser, baseURL }, info) =
     await office.locator('#person-editor input[name="email"]').fill(email);
     await office.locator('#person-editor').getByRole('button', { name: 'حفظ التغييرات' }).click();
     await expect(office.locator('.banner').first()).toBeVisible();
-    await pickPerson(office, 'عمر الشريف', 'students');
-    await office.locator('#role').selectOption('student');
-    await office.getByRole('button', { name: 'إرسال الدعوة' }).click();
-    await expect(office.locator('.banner')).toContainText('أُرسلت الدعوة');
+    await sendInvite(office, 'عمر الشريف', 'student');
     const [, path] = await mailTo(staff.request, email, /https?:\/\/[^/\s]+(\/i\/[A-Za-z0-9_-]{43})/);
     await staff.close();
     return path;

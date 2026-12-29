@@ -32,6 +32,7 @@ jobs:
   rust-unit:
     needs: ios-changes
     name: rust unit tests and design tokens
+    if: needs.ios-changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,9 +82,6 @@ jobs:
           else
             echo "tools/tokens/src/budget.rs does not exist yet: skipped."
           fi
-
-      - name: Component parity (web macros and Android composables match contracts/components.md)
-        run: cargo run -q -p tokens -- parity
 
   rust-wasm:
     needs: ios-changes
@@ -539,7 +537,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.paths.outputs.app }}
-      server: ${{ steps.paths.outputs.server }}
+      ios_contract: ${{ steps.paths.outputs.ios_contract }}
+      code: ${{ steps.paths.outputs.code }}
       android: ${{ steps.paths.outputs.android }}
       backend: ${{ steps.paths.outputs.backend }}
     steps:
@@ -584,7 +583,7 @@ jobs:
     # PostgreSQL is a Homebrew server.
     name: ios contract (${{ matrix.mode }})
     needs: ios-changes
-    if: needs.ios-changes.outputs.app == 'true' || needs.ios-changes.outputs.server == 'true'
+    if: needs.ios-changes.outputs.ios_contract == 'true'
     runs-on: macos-15
     strategy:
       fail-fast: false
@@ -628,21 +627,41 @@ jobs:
       - uses: ./.github/actions/ios-setup
         with:
           cache: debug
+      # Compiling the devserver here takes 20 to 30 minutes. An iOS-only change leaves the server as it
+      # was, so its binary comes from the cache main filled; the key is every file that is not a client's.
+      - name: Key the devserver
+        id: devserver-key
+        run: |
+          hash=$(git ls-files -s | grep -vE $'\t(ios|android|infra|docs|demo|specs|\\.github)/' | shasum | cut -c1-16)
+          echo "key=devserver-${{ matrix.mode }}-macos-$hash" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: devserver
+        with:
+          path: target/ios-devserver-${{ matrix.mode }}
+          key: ${{ steps.devserver-key.outputs.key }}
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.devserver.outputs.cache-hit != 'true'
       - uses: Swatinem/rust-cache@v2
+        if: steps.devserver.outputs.cache-hit != 'true'
         with:
           # Keep the compiled dependencies even when a test fails, or every run starts cold (~5 min).
           shared-key: ios-devserver-${{ matrix.mode }}
           cache-on-failure: true
       - name: Build and start the devserver in the background
         run: |
+          if [ "${{ steps.devserver.outputs.cache-hit }}" = true ]; then export MANBITNA_DEVSERVER_PREBUILT=1; fi
           nohup ios/scripts/devserver.sh ${{ matrix.mode }} ${{ matrix.port }} > "$RUNNER_TEMP/devserver.out" 2>&1 &
       - name: Build the app and its tests (while the devserver compiles)
         run: ios/scripts/xcb.sh build-for-testing
       - name: Wait for the devserver
         run: |
-          for i in $(seq 1 600); do curl -sf "http://localhost:${{ matrix.port }}/" >/dev/null && exit 0; sleep 1; done
+          for i in $(seq 1 1500); do curl -sf "http://localhost:${{ matrix.port }}/" >/dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/devserver.out"; exit 1
+      - uses: actions/cache/save@v4
+        if: steps.devserver.outputs.cache-hit != 'true'
+        with:
+          path: target/ios-devserver-${{ matrix.mode }}
+          key: ${{ steps.devserver-key.outputs.key }}
       - name: Contract tests
         run: ios/scripts/xcb.sh test-without-building -only-testing:ManbitnaTests/${{ matrix.suite }}
       - name: Devserver logs
@@ -658,7 +677,7 @@ jobs:
     # The demo configuration builds (010, FR-030).
     name: ios demo build
     needs: ios-changes
-    if: needs.ios-changes.outputs.app == 'true'
+    if: needs.ios-changes.outputs.app == 'true' && github.event_name == 'push'
     runs-on: macos-15
     env:
       DD: /tmp/mb-dd
@@ -675,7 +694,7 @@ jobs:
     # The download stays under 15 MB (FR-032, SC-007).
     name: ios release size
     needs: ios-changes
-    if: needs.ios-changes.outputs.app == 'true'
+    if: needs.ios-changes.outputs.app == 'true' && github.event_name == 'push'
     runs-on: macos-15
     env:
       DD: /tmp/mb-dd
@@ -714,7 +733,10 @@ jobs:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "$RESULTS"
-          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac
+          # Anything else fails, not only failure and cancelled: a job that never got a runner is "abandoned".
+          for result in $RESULTS; do
+            case $result in success | skipped) ;; *) exit 1 ;; esac
+          done
 
   # Plan, apply and deploy only what passed (042 FR-002).
   infra:

@@ -5,7 +5,7 @@
 // is not available in the demo. Every test works in a fresh copy of its own. Desktop and phone. No
 // `toHaveScreenshot` on app pages (009 research R8). Fictional data only.
 import { test, expect, type Browser } from '@playwright/test';
-import { needsDatabase, pickPerson } from '../auth/support';
+import { needsDatabase, sendInvite } from '../auth/support';
 import { openBar } from './support';
 
 needsDatabase(test.skip);
@@ -44,10 +44,7 @@ test('V10: an invitation is readable in the demo mailbox, in a sheet and as a pa
   await addPerson.locator('#email').fill(email);
   await addPerson.getByRole('button', { name: 'إضافة شخص' }).click();
   await expect(page.locator('.banner')).toContainText('تمت إضافة الشخص');
-  await pickPerson(page, name);
-  await page.locator('#role').selectOption('teacher');
-  await page.getByRole('button', { name: 'إرسال الدعوة' }).click();
-  await expect(page.locator('.banner')).toContainText('أُرسلت الدعوة');
+  await sendInvite(page, name, 'teacher');
 
   // The mailbox lists it; the row opens the message in the sheet.
   await page.goto('/demo/mailbox');
