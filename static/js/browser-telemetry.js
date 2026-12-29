@@ -62,6 +62,14 @@
     };
   }
 
+  // FR-038: leaving or hiding the page cancels its requests without aborting their signal. Wait, then
+  // report only a failure the person was still there for.
+  let left;
+  onpagehide = onpageshow = (e) => { left = e.type === "pagehide"; };
+  const lost = (code, action, script, context) => context.page === "visible" && setTimeout(() => {
+    if (!left && document.visibilityState === "visible") report("network", code, action, {}, script, context);
+  }, 1000);
+
   // FR-043: what came before, kept per tab and dropped when the person or school changes.
   const store = "mb-trail";
   const owner = membership || "";
@@ -97,7 +105,8 @@
     if (seen.size >= limit) return;
     const rid = requestId(meta.requestId);
     const status = validStatus(meta.status) ? meta.status : undefined;
-    const fingerprint = [kind, code, screen, action];
+    // FR-037: a refused field is one issue wherever it shows, and each field its own.
+    const fingerprint = context.field ? [kind, code, context.field] : [kind, code, screen, action];
     const top = script?.frames?.at(-1);
     if (top) fingerprint.push(top.filename, String(top.lineno), String(top.colno));
     const key = JSON.stringify(rid && kind === "visible_error" ? [kind, code, rid, context.field] : [fingerprint, status, context.target]);
@@ -109,8 +118,8 @@
     const event = {
       event_id: id, platform: "javascript", environment: "production",
       release: release ? `manbitna-web@${release}` : undefined,
-      timestamp: Date.now() / 1000, level: "error",
-      message: code, fingerprint,
+      timestamp: Date.now() / 1000, level: kind === "visible_error" ? "warning" : "error",
+      message: context.field ? `${code} ${context.field}` : code, fingerprint,
       tags: { kind, code, screen, action, request_id: rid, http_status: status && String(status), membership, school, role, replayId: replay, ...context },
       user: user ? { id: user, email } : undefined,
       contexts: { ...device(), replay: replay && { replay_id: replay } },
@@ -202,13 +211,13 @@
       const signal = options?.signal ?? (input instanceof Request ? input.signal : undefined);
       if (error?.name === "TypeError" && !signal?.aborted && isAppRequest(input)) {
         networkErrors.add(error);
-        report("network", "request_failed", "fetch", {}, script({ name: error.name, stack }), failure(input.url ?? input, method));
+        lost("request_failed", "fetch", script({ name: error.name, stack }), failure(input.url ?? input, method));
       }
       throw error;
     });
   };
   const htmxFailure = (code) => ({ detail }) =>
-    report("network", code, "htmx", {}, 0, failure(detail.requestConfig?.path, detail.requestConfig?.verb));
+    lost(code, "htmx", 0, failure(detail.requestConfig?.path, detail.requestConfig?.verb));
   document.addEventListener("htmx:afterRequest", ({ detail }) => {
     const { xhr, requestConfig } = detail;
     if (xhr?.status) request(requestConfig.path, requestConfig.verb, xhr.status, xhr.getResponseHeader("X-Request-ID"));

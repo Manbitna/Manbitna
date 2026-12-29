@@ -558,6 +558,7 @@ validation-code-format = Enter the six-digit code.
 validation-palette-not-offered = This palette is not available. Choose a palette from the list.
 validation-language-not-enabled = The default language must be one of the available languages.
 validation-date-invalid = Enter a valid date.
+validation-format-invalid = This is not in the right format. Check the value.
 
 ## Problem titles (one per `code` in contracts/openapi.yaml)
 

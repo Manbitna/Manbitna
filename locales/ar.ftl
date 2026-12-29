@@ -582,6 +582,7 @@ validation-code-format = أدخل الرمز المكوّن من ستة أرقا
 validation-palette-not-offered = هذه اللوحة غير متاحة. اختر لوحة من القائمة.
 validation-language-not-enabled = اللغة الافتراضية يجب أن تكون ضمن اللغات المتاحة.
 validation-date-invalid = أدخل تاريخًا صحيحًا.
+validation-format-invalid = صيغة غير صحيحة. تحقّق من القيمة.
 
 ## Problem titles (one per `code` in contracts/openapi.yaml)
 

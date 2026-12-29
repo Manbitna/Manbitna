@@ -460,6 +460,7 @@
     <string name="validation_palette_not_offered">This palette is not available. Choose a palette from the list.</string>
     <string name="validation_language_not_enabled">The default language must be one of the available languages.</string>
     <string name="validation_date_invalid">Enter a valid date.</string>
+    <string name="validation_format_invalid">This is not in the right format. Check the value.</string>
     <string name="problem_code_invalid">The code is incorrect. Enter it again.</string>
     <plurals name="problem_code_attempts_left">
         <item quantity="one">%1$d attempt left.</item>

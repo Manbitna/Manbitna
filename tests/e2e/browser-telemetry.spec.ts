@@ -60,6 +60,7 @@ test('reports visible 2xx feedback and browser failures with private envelopes',
     expect.objectContaining({ code: 'field_error', field: 'name_ar', filled: 'no' }),
     expect.objectContaining({ code: 'field_error', field: '{id}-reason', filled: 'yes' }),
   ]);
+  expect(events[1]).toMatchObject({ level: 'warning', message: 'field_error name_ar', fingerprint: ['visible_error', 'field_error', 'name_ar'] });
   await page.click('#submit');
   await expect.poll(() => events.length).toBe(5);
   expect(events.map((e) => e.tags)).toEqual(expect.arrayContaining([
@@ -85,6 +86,30 @@ test('reports visible 2xx feedback and browser failures with private envelopes',
     expect.objectContaining({ kind: 'javascript', code: 'unhandled_rejection' }),
   ]));
   for (const { tags } of events.slice(5)) expect(tags.request_id).toBeUndefined();
+});
+
+test('a request lost because the person left the page is not reported', async ({ page }) => {
+  const events: unknown[] = [];
+  await page.route((url) => url.href === ingest, async (route) => {
+    events.push(route.request().postData());
+    await route.fulfill({ status: 200 });
+  });
+  await page.route(`${origin}/js/browser-telemetry.js`, (route) => route.fulfill({
+    path: `${assets}/js/browser-telemetry.js`, contentType: 'text/javascript',
+  }));
+  await page.route(`${origin}/lost`, (route) => route.abort());
+  await page.route(`${origin}/`, (route) => route.fulfill({
+    contentType: 'text/html',
+    headers: { 'Content-Security-Policy': csp },
+    body: html.slice(0, html.indexOf('<script defer src="/js/htmx.min.js"')) + '<body></body>',
+  }));
+  await page.goto(`${origin}/`);
+  await page.evaluate(async () => {
+    await fetch('/lost').catch(() => {});
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  });
+  await page.waitForTimeout(1500);
+  expect(events).toEqual([]);
 });
 
 test('the browser reporter bounds and drains offline events when the tab reconnects', async ({ page }) => {

@@ -200,7 +200,25 @@ test('letters typed as the results arrive are searched too', async ({ page }) =>
   await expect(page).toHaveURL(/[?&]q=zzzz/);
 });
 
+test('closing the column picker discards the draft without a script error', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the picker is a wide layout menu');
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await page.locator('[popovertarget]').filter({ has: page.locator('use[href="#i-columns"]') }).first().click();
+  const box = page.locator('.dv-cols:popover-open [name="col"]:not(:disabled)').first();
+  const was = await box.isChecked();
+  await box.click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.dv-cols:popover-open')).toHaveCount(0);
+  await page.locator('[popovertarget]').filter({ has: page.locator('use[href="#i-columns"]') }).first().click();
+  await expect(box).toBeChecked({ checked: was });
+  expect(errors).toEqual([]);
+});
+
 test('section tabs stay on one line, with the rest under «المزيد»', async ({ page }) => {
+  // A ResizeObserver loop is a window error with no stack, not a page error.
+  await page.addInitScript(() => window.addEventListener('error', (e) => ((window as any).loops ||= []).push(e.message)));
   await page.context().addCookies(director);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/s/sidr/director/registers/outstanding');
@@ -214,5 +232,6 @@ test('section tabs stay on one line, with the rest under «المزيد»', asyn
   await expect(nav.locator(':scope > .tab[aria-current="page"]')).toBeVisible();
   await nav.locator('.tab-more summary').click();
   await expect(nav.locator('.tab-more .tab').first()).toBeVisible();
+  expect(await page.evaluate(() => (window as any).loops)).toBeUndefined();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });

@@ -24,6 +24,7 @@
     if (wide()) nav.dataset.fit = "tight";
   });
   // A nav changes height when its text grows, which no resize event says.
-  const tabs = new ResizeObserver(fit);
+  // A frame later: moving tabs inside the callback makes the browser raise «ResizeObserver loop».
+  const tabs = new ResizeObserver(() => requestAnimationFrame(fit));
   document.querySelectorAll("nav.tabs").forEach((nav) => tabs.observe(nav));
 })();

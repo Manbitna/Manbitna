@@ -25,12 +25,12 @@
 
 {# #11 Radio group: 2 to 5 visible options. `options` is a list of `ui_forms::Choice`; `value` is
    the selected one. The fieldset is a radiogroup named by its legend. #}
-{% macro radio_group(name, legend, options, value="", error="", disabled=false) %}
+{% macro radio_group(name, legend, options, value="", error="", disabled=false, required=false) %}
 <fieldset class="radios" role="radiogroup"{% if !error.is_empty() %} data-invalid="true" aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% if disabled %} disabled{% endif %}>
   <legend class="field-label">{{ legend }}</legend>
   {%- for o in options %}
   <label class="radio">
-    <input class="radio-input" type="radio" name="{{ name }}" value="{{ o.value }}"{% if o.value == value %} checked{% endif %}{% if o.disabled %} disabled{% endif %}>
+    <input class="radio-input" type="radio" name="{{ name }}" value="{{ o.value }}"{% if o.value == value %} checked{% endif %}{% if o.disabled %} disabled{% endif %}{% if required %} required{% endif %}>
     <span class="radio-text"><span class="radio-label">{{ o.label }}</span>{% if !o.hint.is_empty() %}<span class="radio-hint t-small">{{ o.hint }}</span>{% endif %}</span>
   </label>
   {%- endfor %}

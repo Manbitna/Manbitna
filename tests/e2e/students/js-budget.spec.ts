@@ -1,6 +1,7 @@
 // JS budget for feature 002 (T118; plan.md "Technology constraints"; quickstart V21):
 // `static/js/import.js` is at most 6 KB compressed (gzip level 6) beside htmx, and is loaded on
 // the import pages only, never on the directory, enrolment, record, guardian or duplicate pages.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -30,7 +31,11 @@ test('static/js/import.js is at most 6 KB compressed and referenced only by the 
 
   // Confirm total page JS on the import page (htmx + app layout scripts + import.js) stays within 30 KB gzip.
   const pageScripts = ['static/js/htmx.min.js', 'static/js/ui.js', 'static/js/forms.js', 'static/js/import.js'];
-  const totalGz = pageScripts.reduce((sum, rel) => sum + gzipSync(readFileSync(join(ROOT, rel)), { level: 6 }).length, 0);
+  // As deployed: tools/deploy/build-static.sh minifies every script but the vendored *.min.js (032).
+  const shipped = (rel: string) => rel.endsWith('.min.js')
+    ? readFileSync(join(ROOT, rel))
+    : execFileSync('npx', ['--yes', 'esbuild@0.28.2', join(ROOT, rel), '--minify', '--target=es2022', '--log-level=warning']);
+  const totalGz = pageScripts.reduce((sum, rel) => sum + gzipSync(shipped(rel), { level: 6 }).length, 0);
   expect(totalGz, `import page total JS ${totalGz} B exceeds ${MAX_PAGE_JS_GZIP} B`).toBeLessThanOrEqual(MAX_PAGE_JS_GZIP);
 
   // Only the two import templates may reference `/js/import.js`.

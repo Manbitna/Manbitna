@@ -476,6 +476,7 @@
     <string name="validation_palette_not_offered">هذه اللوحة غير متاحة. اختر لوحة من القائمة.</string>
     <string name="validation_language_not_enabled">اللغة الافتراضية يجب أن تكون ضمن اللغات المتاحة.</string>
     <string name="validation_date_invalid">أدخل تاريخًا صحيحًا.</string>
+    <string name="validation_format_invalid">صيغة غير صحيحة. تحقّق من القيمة.</string>
     <string name="problem_code_invalid">الرمز غير صحيح. أعد إدخاله.</string>
     <plurals name="problem_code_attempts_left">
         <item quantity="zero">لم تبقَ محاولات.</item>

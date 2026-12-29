@@ -100,8 +100,13 @@ pub fn with_return(href: &str, here: &str) -> String {
 
 /// The base layout for a school's page: the school's palette, the default style (012 research
 /// R14), the person's language and appearance.
+fn form_messages(tr: Translator) -> [String; 3] {
+    ["validation-required", "validation-date-invalid", "validation-format-invalid"].map(|key| tr.t(key))
+}
+
 pub fn layout_for_actor(actor: &Actor, tr: Translator, title: impl Into<String>) -> Layout {
     let mut layout = Layout::arabic(title, request_nonce(), tr.t("skip-to-content"));
+    layout.form_messages = Some(form_messages(tr));
     layout.lang = tr.lang.code();
     layout.dir = tr.lang.dir();
     layout.palette = PALETTES.iter().find(|p| p.id == actor.school.palette_id).map(|p| p.id);
@@ -130,6 +135,7 @@ pub fn layout_for_school(
     title: impl Into<String>,
 ) -> Layout {
     let mut layout = Layout::arabic(title, request_nonce(), tr.t("skip-to-content"));
+    layout.form_messages = Some(form_messages(tr));
     layout.lang = tr.lang.code();
     layout.dir = tr.lang.dir();
     layout.palette = PALETTES.iter().find(|p| p.id == palette_id).map(|p| p.id);
@@ -139,6 +145,7 @@ pub fn layout_for_school(
 /// The layout outside any school: ink, the device's appearance.
 pub fn layout_public(tr: Translator, title: impl Into<String>) -> Layout {
     let mut layout = Layout::arabic(title, request_nonce(), tr.t("skip-to-content"));
+    layout.form_messages = Some(form_messages(tr));
     layout.lang = tr.lang.code();
     layout.dir = tr.lang.dir();
     layout

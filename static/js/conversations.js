@@ -55,7 +55,8 @@
   root.addEventListener("submit", async (ev) => {
     const form = ev.target;
     if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== "post") return;
-    if (form.matches("[data-conv-create-form]") || form.action.endsWith("/settings")) return;
+    if (form.matches("[data-conv-create-form]")) return;
+    // Not `form.action`: the moderation forms have an input of that name.
     const action = form.getAttribute("action") || "";
     if (!/\/(vote|posts|me|actions|reports)$/.test(action)) return;
 

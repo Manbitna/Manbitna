@@ -49,6 +49,9 @@ pub struct Layout {
     pub nonce: String,
     /// Accessible name of the skip link (from the translation layer).
     pub skip_label: String,
+    /// What forms.js says under a field it refuses to send (009 FR-030): missing, unreadable date,
+    /// wrong format. `None` leaves the browser's own bubble.
+    pub form_messages: Option<[String; 3]>,
     /// Ask search engines not to index the page (`<meta name="robots" content="noindex">`). True
     /// in demo builds, which must never be indexed (feature 010 FR-015); false in the product.
     pub noindex: bool,
@@ -78,6 +81,7 @@ impl Layout {
             theme: None,
             nonce,
             skip_label: skip_label.into(),
+            form_messages: None,
             noindex: cfg!(feature = "demo"),
             banner: String::new(),
         }
