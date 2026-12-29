@@ -372,6 +372,10 @@ pub fn say(message: &str) {
     let _ = writeln!(std::io::stderr(), "{message}");
 }
 
+/// Set on owner sessions only: fixtures and tests write `current_date`, which must be the fixture schools' day and not
+/// the UTC one, or everything dated "today" breaks between their midnight and UTC's. The app's sessions stay on UTC.
+const SCHOOL_TIME: &str = "-c timezone=Africa/Algiers";
+
 /// A fresh, migrated and seeded database, dropped when this value is.
 pub struct TestDb {
     /// A connection as the owner (the harness's own, for set-up and checks).
@@ -463,7 +467,7 @@ impl TestDb {
                 let setup: migrate::Result<()> = async {
                     admin.batch_execute(&format!("CREATE DATABASE {tpl}")).await?;
                     let mut tpl_config = admin_config.clone();
-                    tpl_config.dbname(tpl);
+                    tpl_config.dbname(tpl).options(SCHOOL_TIME);
                     let mut tpl_owner = migrate::connect_config(&tpl_config).await?;
                     let migrations = migrate::load_set(&migrate::default_dir(), demo)?;
                     migrate::up(&mut tpl_owner, &migrations).await?;
@@ -541,7 +545,7 @@ impl TestDb {
         drop(admin);
 
         let mut owner_config = admin_config.clone();
-        owner_config.dbname(&name);
+        owner_config.dbname(&name).options(SCHOOL_TIME);
         let app_config = match std::env::var("DATABASE_URL_APP") {
             Ok(app_url) => {
                 let mut c: Config = app_url.parse()?;
