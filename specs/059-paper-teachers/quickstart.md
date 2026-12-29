@@ -1,4 +1,4 @@
-# Quickstart: check Teachers on paper, stage 1
+# Quickstart: check Teachers on paper
 
 Needs Postgres 17 and Chrome. Fictional demo school only. `DATABASE_URL_OWNER` points at the local database.
 
@@ -47,6 +47,6 @@ cargo run -p tokens -- parity
 
 On the staging Worker, before rollout: CPU of a 30-page print, of a 35-pupil recitation save and of the list.
 
-Print the sheets on an ordinary printer, photocopy one, and scan 20 of them (SC-012).
+Print the sheets on an ordinary printer, photocopy one, and scan 20 of them (SC-011).
 
 With the school: one teacher who never used the product fills `sheets.pdf`; time the entry (SC-001, SC-002).

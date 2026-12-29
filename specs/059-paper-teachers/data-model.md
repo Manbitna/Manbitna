@@ -1,4 +1,4 @@
-# Data model: Teachers on paper, stage 1
+# Data model: Teachers on paper
 
 Next free migration when built (0121 today). Every table has `school_id`, tenant row-level security through
 `app.enable_tenant_rls`, and grants to `manbitna_app` of `SELECT, INSERT` only. No new function for the app to

@@ -21,12 +21,11 @@ Words used below:
 - **Check in**: record that a sheet came back to the office, before anything is entered.
 - **Enter**: the office types into the product what the teacher marked on a sheet.
 
-## Scope and stages
+## Scope
 
-| Stage | Content | State |
-|---|---|---|
-| 1 | Print the sheets, enter them by hand, start sheet, corner marks on the sheets | User Stories 1 to 7 and 9. To plan and build. |
-| 2 | Read a numbered sheet from a photo | User Story 8, FR-050 to FR-058. Specified only. Not to be planned or built until the founder reopens it. |
+Printing, checking in and entering sheets. Reading a sheet from a photo is a separate feature, [060](../060-sheet-photo-reading/spec.md).
+This one prepares it with what must be on the paper or saved from the first day: circles to cross, corner marks
+(FR-012), the page and layout version in the code (FR-013), and a record of what each sheet showed (FR-050).
 
 ### What a teacher does, and its sheet
 
@@ -207,7 +206,7 @@ The office does the same on Android and iPhone. Scanning the code opens the righ
 
 ---
 
-### User Story 9 - Check the pile in, and open anything from its code (Priority: P2)
+### User Story 8 - Check the pile in, and open anything from its code (Priority: P2)
 
 At the end of the day the office scans the sheets it received, one after the other. It then sees which teacher
 has not returned what, before typing anything. Any code, scanned with any phone camera, opens the right place.
@@ -236,26 +235,6 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 8. **Given** a parent or a teacher who scans a sheet, **Then** they learn nothing about it.
 
 ---
-
-### User Story 8 - Read a sheet from a photo (Priority: P3, stage 2, not to be built now)
-
-The office photographs a numbered sheet. The phone reads the crossed circles, fills the entry screen and
-asks about anything doubtful.
-
-**Why this priority**: It saves typing, but it is unproven and the first stage works without it. The sheets
-are ready for it from the start so none has to be redesigned.
-
-**Independent Test**: Photograph 20 real filled attendance sheets. Compare what was proposed with what a
-person reads.
-
-**Acceptance Scenarios**:
-
-1. **Given** the four corner marks in view, **When** the phone is held still, **Then** it reads the sheet
-   without a button.
-2. **Given** a missing corner, **Then** it says what to do and typing stays one tap away.
-3. **Given** a faint mark or two marks for one answer, **Then** that answer is left open, shown with the
-   piece of the photo, and nothing can be sent until a person decides.
-4. **Given** handwriting, **Then** it is shown to be typed and never guessed.
 
 ### Edge Cases
 
@@ -413,21 +392,8 @@ person reads.
 - **FR-049**: Behaviour slips and requests MUST be printed for a teacher, with their name and a code. The code opens
   the matching form with that teacher chosen, for those allowed to enter it (FR-035).
 
-**Stage 2: reading a photo (specified, not to be planned or built yet)**
-
-- **FR-050**: On Android and iPhone, the office MAY photograph a numbered sheet to fill its entry screen. Entry by
-  hand is always available.
-- **FR-051**: Only crossed circles are read. Handwriting is shown as an image to be typed.
-- **FR-052**: Reading MUST happen on the phone. The photo MUST NOT leave it or be kept after the sheet is saved
-  or abandoned.
-- **FR-053**: Reading MUST only propose. A person confirms before anything is saved or sent.
-- **FR-054**: A faint mark, several marks for one answer, or an unmarked last row MUST stay open, come first,
-  and block sending until settled.
-- **FR-055**: The person MUST be able to compare each proposed exception with its piece of the photo.
-- **FR-056**: Every page of a sheet with several pages MUST be read before the sheet can be completed.
-- **FR-057**: A sheet printed with an earlier layout MUST still be read, or be refused with an offer to type.
-- **FR-058**: Before planning this stage, reading MUST be tried on sheets filled by real teachers, with
-  different pens, cheap printers, folds and photocopies. Real sheets never enter the repository.
+- **FR-050**: The product MUST keep, for each numbered sheet, which pupils, sessions, passages and choices it showed
+  and in what order, without keeping the document itself. Entry follows it (FR-017), and 060 needs it.
 
 ### Key Entities
 
@@ -458,12 +424,10 @@ person reads.
   on that date, and no one can open a sheet of another school.
 - **SC-009**: Every numbered sheet prints complete on A4, in colour and in black and white, for groups of 8, 16
   and 35 pupils.
-- **SC-011**: The office checks in 20 sheets in under 2 minutes, and names every missing one without looking at the
+- **SC-010**: The office checks in 20 sheets in under 2 minutes, and names every missing one without looking at the
   paper.
-- **SC-012**: Codes printed on an ordinary office printer, in black and white, open at the first try for at least
+- **SC-011**: Codes printed on an ordinary office printer, in black and white, open at the first try for at least
   19 sheets in 20, with the app's scanner and with the phone's camera.
-- **SC-010** (stage 2): on real filled attendance sheets, at least 99% of the answers proposed as clear are
-  right, and no wrong absence is sent without a person having confirmed it.
 
 ## Assumptions
 

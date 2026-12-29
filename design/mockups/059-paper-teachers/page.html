@@ -47,7 +47,7 @@ ol.q{padding-left:22px;max-width:92ch}ol.q li{margin:0 0 12px;padding-left:4px}o
 <h3>No paper form</h3><p>Scanning student cards (the office scans at the entrance), live voice lessons, chat and direct messages, guardians’ private replies (they go to the direction), calling a guardian, the cover coordinator’s desk, search, notifications, account settings.</p>
 </section>
 <div id="m"></div>
-<section id="questions"><h2>8 · Choices to confirm</h2><p>The mockups follow the recommendation in each case.</p><ol class="q">
+<section id="questions"><h2>7 · Choices to confirm</h2><p>The mockups follow the recommendation in each case.</p><ol class="q">
 <li><b>Attendance: one weekly sheet, entered every day?</b><span>Recommended. The same sheet comes to the office at the end of each day, one column is entered, and it goes back. Entering only at the end of the week means families learn of an absence days late.</span></li>
 <li><b>A late entry: does the family still get the absence alert?</b><span>Recommended: yes on the same day; for older days the absence shows on the child’s page without a push.</span></li>
 <li><b>Empty box = present?</b><span>Recommended, but only when the teacher crossed the last row of the column. Otherwise it counts as a missing register.</span></li>
@@ -60,7 +60,7 @@ ol.q{padding-left:22px;max-width:92ch}ol.q li{margin:0 0 12px;padding-left:4px}o
 <li><b>Same three words in the app for every teacher?</b><span>Recommended as a separate change to 029, so families read one scale. Until then app teachers keep the mark out of 20.</span></li>
 <li><b>No learning unit set: suggest nothing?</b><span>Recommended, for paper and app teachers alike. Today a pupil without one silently gets “one page”. The direction sees who is missing one.</span></li>
 <li><b>Ready-made choices for the term note?</b><span>Recommended, but the nine phrases drawn are only examples: the school should choose them.</span></li>
-<li><b>Photo reading: keep the photo?</b><span>Recommended: no. It is read on the phone and discarded. The office keeps the paper.</span></li>
+<li><b>Reading a sheet from a photo?</b><span>Moved to its own feature, <a href="../060-sheet-photo-reading/index.html">060</a>.</span></li>
 </ol></section>
 </main><script type="application/json" id="data">/*DATA*/</script><script>
 const D=JSON.parse(document.getElementById('data').textContent),m=document.getElementById('m'),toc=document.getElementById('toc');
@@ -108,12 +108,10 @@ const S=[
  ['w','staff','<b>Teacher page.</b> «طريقة العمل» in his details: the app or «المتابعة الورقية». A print button gives his sheets alone.'],
  ['w','register','<b>Register.</b> The source line says which sheet it came from and who entered it.']]],
 ['phones','6 · Android and iPhone','The same tab for the direction on the phone. The camera opens the right sheet; the register is the one the apps already have.',[
- ['p','p_list','<b>The list</b>'],['p','p_print','<b>Print the week</b>'],['p','p_scan','<b>Scan the sheet.</b> It opens on today'],['p','p_in','<b>Check the pile in</b>, one scan after the other'],['p','p_att','<b>Attendance, one day</b>'],['p','p_rec','<b>Recitation, one pupil at a time</b>']]],
-['photo','7 · Later: read the sheet from a photo','Designed and specified now, planned and built in a later stage. The phone finds the four corner marks, straightens the page and looks for ink in each circle. It fills the same entry screen; a person always confirms before anything is saved or a family is alerted.',[
- ['p','p_shot','<b>Photograph the sheet.</b> It reads by itself once the four corners are in view.'],['p','p_bad','<b>Corners are missing.</b> It says what to do; typing stays one tap away.'],['p','p_read','<b>Check attendance.</b> Doubtful boxes come first, with the piece of the photo. Nothing is sent while one is open.'],['p','p_readrec','<b>Check recitation.</b> Crossed marks are read; handwriting is shown to be typed, never guessed.']]]];
+ ['p','p_list','<b>The list</b>'],['p','p_print','<b>Print the week</b>'],['p','p_scan','<b>Scan the sheet.</b> It opens on today'],['p','p_in','<b>Check the pile in</b>, one scan after the other'],['p','p_att','<b>Attendance, one day</b>'],['p','p_rec','<b>Recitation, one pupil at a time</b>']]]];
 el('<a href="#inventory">1 · Inventory</a>',toc);
 for(const [id,t,x,fs] of S){el(`<a href="#${id}">${t}</a>`,toc);const s=el(`<section id="${id}"><h2>${t}</h2>${x?`<p>${x}</p>`:''}</section>`,m),ph=/^pho/.test(id)?el('<div class="phones"></div>',s):s;
  for(const [k,v,c] of fs){const g=el(`<figure><figcaption>${c}</figcaption></figure>`,ph);
   if(k==='w')web(v,g);if(k==='p'){const two=el('<div class="two"></div>',g);phone(v,two);phone(v+'_ios',two)}if(k==='s'){const p=el('<div class="pair"></div>',g);v.forEach(n=>sheet(n,p,/^(rec|term|start)/.test(n)?.95:.78))}}}
-el('<a href="#questions">8 · Choices to confirm</a>',toc);if(location.hash)setTimeout(()=>document.querySelector(location.hash)?.scrollIntoView(),500);
+el('<a href="#questions">7 · Choices to confirm</a>',toc);if(location.hash)setTimeout(()=>document.querySelector(location.hash)?.scrollIntoView(),500);
 </script></body></html>

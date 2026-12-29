@@ -1,0 +1,36 @@
+<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manbitna · 060 · Read a sheet from a photo (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400..700;1,400&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF9F7;color:#1C1B19;font:16px/1.6 Figtree,system-ui,sans-serif}main{max-width:1330px;margin:0 auto;padding:48px 24px 120px}
+h1{font-size:36px;line-height:1.2;margin:0;font-weight:650}h2{font-size:25px;margin:72px 0 4px;font-weight:650}h3{font-size:17px;margin:32px 0 6px;font-weight:650}
+p{color:#57534C;max-width:86ch;margin:6px 0}nav{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:18px;padding-top:16px;border-top:1px solid #E4E0D8}a{color:inherit;text-underline-offset:4px}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.45}th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid #E4E0D8}th{font-weight:600;color:#57534C}td:first-child{width:27%;font-weight:600}td small{color:#57534C;font-weight:400;font-size:14px}
+.ar{font-family:'IBM Plex Sans Arabic','Geeza Pro',sans-serif}.no{color:#9B2C22;font-weight:600}.tbl{overflow-x:auto}.tbl table{min-width:820px}
+figure{margin:28px 0 0}figcaption{margin-bottom:10px;max-width:92ch;color:#57534C}figcaption b{color:#1C1B19}.scroll{overflow-x:auto;padding-bottom:4px}
+iframe{display:block;border:0;background:#fff}iframe.web{width:1280px;height:860px;border:1px solid #D8D2C6;border-radius:12px}
+.pair{display:flex;flex-wrap:wrap;gap:28px}.sheet{border:1px solid #D8D2C6;overflow:hidden;background:#fff}.sheet iframe{transform-origin:0 0}
+.phones{display:flex;flex-wrap:wrap;gap:36px 28px}.phones .two{display:flex;gap:16px}.phones .fr{border:8px solid #1C1B19;border-radius:36px;overflow:hidden;width:390px;height:800px;box-sizing:content-box}.phones .fr.ios{border-radius:52px}.phones .fr iframe{width:390px;height:800px}
+ol.q{padding-left:22px;max-width:92ch}ol.q li{margin:0 0 12px;padding-left:4px}ol.q b{display:block}ol.q span{color:#57534C}
+</style></head><body><main>
+<h1>060 · Read a sheet from a photo</h1>
+<p>The phone finds the four corner marks of a <a href="../059-paper-teachers/index.html">059</a> sheet, straightens the page and looks for ink in each circle. It fills the same entry screen, and a person always confirms before anything is saved or a family is alerted.</p>
+<p>Incomplete: four screens moved from 059 as a starting point. The rest is listed below.</p>
+<section><h2>1 · Drawn so far</h2><div class="phones" id="m"></div></section>
+<section><h2>2 · Still to draw</h2><ol class="q">
+<li><b>Several pages</b><span>Which page is missing, and taking it without losing the others.</span></li>
+<li><b>The other sheets</b><span>Checking start, exercises, end-of-term and availability.</span></li>
+<li><b>A bad photo</b><span>Blurry, dark, folded, a shadow, a finger over circles.</span></li>
+<li><b>Most of the sheet is doubtful</b><span>When to stop asking and offer to type.</span></li>
+<li><b>A sheet it cannot read</b><span>Unknown layout, replaced sheet, slip, student card.</span></li>
+<li><b>No camera</b><span>Permission refused.</span></li>
+<li><b>A pile in one go</b><span>Photographing during «استلام الأوراق», then confirming one after the other.</span></li>
+<li><b>After saving</b><span>How the office sees that a record was read and not typed.</span></li></ol></section>
+</main><script type="application/json" id="data">/*DATA*/</script><script>
+const D=JSON.parse(document.getElementById('data').textContent),m=document.getElementById('m');
+const el=(h,p)=>{const t=document.createElement('template');t.innerHTML=h.trim();return p.appendChild(t.content.firstChild)};
+const sprite=(D.shell.match(/<svg[^>]*class="sprite">[\s\S]*?<\/symbol>\s*<\/svg>/)||[''])[0];
+function phone(k,p){const w=el(`<div class="fr${k.endsWith('_ios')?' ios':''}"></div>`,p),f=document.createElement('iframe');f.title=k;f.onload=()=>f.contentDocument.querySelectorAll('[data-sheet]').forEach(x=>x.srcdoc=D.doc.replace('@@',()=>D.sheets[x.dataset.sheet]));f.srcdoc=D.shell.split('<body')[0]+'<body class="phone">'+sprite+D.phones[k];w.appendChild(f)}
+for(const [k,c] of [['p_shot','<b>Photograph the sheet.</b> It reads by itself once the four corners are in view.'],['p_bad','<b>Corners are missing.</b> It says what to do; typing stays one tap away.'],['p_read','<b>Check attendance.</b> Doubtful boxes come first, with the piece of the photo. Nothing is sent while one is open.'],['p_readrec','<b>Check recitation.</b> Crossed marks are read; handwriting is shown to be typed, never guessed.']]){
+ const g=el(`<figure><figcaption>${c}</figcaption><div class="two"></div></figure>`,m);phone(k,g.lastElementChild);phone(k+'_ios',g.lastElementChild)}
+</script></body></html>

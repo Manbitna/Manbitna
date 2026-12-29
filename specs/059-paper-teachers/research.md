@@ -1,7 +1,7 @@
-# Research: Teachers on paper, stage 1
+# Research: Teachers on paper
 
-Paths are under `crates/` unless they start elsewhere. Stage 2 (photo reading) is not planned; only what it
-needs from the first printed sheet is decided here (R3).
+Paths are under `crates/` unless they start elsewhere. Photo reading is feature 060; only what it needs
+from the first printed sheet is decided here (R2, R3).
 
 ## R1. A paper teacher may have no membership
 
@@ -26,7 +26,7 @@ office creates the sheet and opens it without printing (FR-003).
 **Decision**: `paper_sheets.content` (jsonb) freezes what was printed: pupil ids in row order, session ids or
 exercise ids in column order, passages as positions, choice labels. No names. State is not stored in it.
 
-**Rationale**: the entry screen must match the paper (FR-017), a reprint must be identical, and stage 2 needs to
+**Rationale**: the entry screen must match the paper (FR-017), a reprint must be identical, and 060 needs to
 know which circle is what. The roster can change after printing: the entry screen shows the frozen rows, then
 pupils who joined; it closes the rows of those who left.
 
@@ -48,7 +48,7 @@ know the school before it can read a sheet. The main address would need a lookup
 row-level security forbids. The address adds about 15 characters; school addresses are never renamed.
 
 **Density**: a link of about 75 characters at medium correction is a 37-module code, 0.6 mm a module at the 22 mm the
-sheets print. All codes of the drawn `sheets.pdf` decode at 150 dpi, on screen only. SC-012 checks it on real printers; the lever is the size.
+sheets print. All codes of the drawn `sheets.pdf` decode at 150 dpi, on screen only. SC-011 checks it on real printers; the lever is the size.
 
 Corner marks are four 5 mm black squares, 5 mm from the edges, in `print/sheet.css`. A test keeps their
 position with the layout version: changing either needs a new version.

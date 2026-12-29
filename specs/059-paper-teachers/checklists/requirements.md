@@ -31,11 +31,10 @@
 
 ## Notes
 
-- Stage 2 (User Story 8, FR-050 to FR-058, SC-010) is specified only. `/speckit-plan` and `/speckit-tasks` must
-  leave it out, except what stage 1 prepares: FR-012 corner marks and FR-013 layout version.
+- Reading a sheet from a photo moved to [060](../../060-sheet-photo-reading/spec.md) (founder, 2026-12-29).
 - Not in the mockups: where the office edits the ready-made choices (FR-028), the start sheet, exercises and end
   of term on phones, and the "unit not set" state on existing progress pages (FR-031).
 - Added after the founder's approval of round 3 (2026-12-29, founder request): the code as a link, check-in, and
-  codes on slips (User Story 9, FR-045 to FR-049).
+  codes on slips (User Story 8, FR-045 to FR-049).
 - To confirm with the school, without blocking the plan: the marks behind the three words (FR-024) and the
   wording of the ready-made choices (FR-028).

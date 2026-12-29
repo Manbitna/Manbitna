@@ -18,7 +18,7 @@ Status: **approved, founder, round 3 (2026-12-29)**. Specified in
 
 - Handwritten parts are typed by the direction. Everything else becomes circles to cross.
 - Corner marks go on the sheets from the first version.
-- Reading a sheet from a photo is designed and specified with this feature, but not planned or built now.
+- Reading a sheet from a photo comes later. Moved to [060](../060-sheet-photo-reading/NOTES.md) (2026-12-29).
 - The process needs a better name than «الأوراق». Proposed: «المتابعة الورقية»; one page stays «ورقة».
 
 A teacher who does not use the app fills printed sheets by hand. The direction prints them, collects
@@ -70,7 +70,6 @@ notifications, account settings.
 - Web: المتابعة الورقية list, print the week, enter a sheet, home card, entry of attendance, recitation,
   exercises and end of term, review before sending, behaviour note, teacher page, register source line.
 - Android and iPhone: list, print, scan the sheet, attendance for one day, recitation pupil by pupil.
-- Later stage, both phones: photograph the sheet, missing corners, check attendance, check recitation.
 
 Not drawn: exercises and end of term on phones, empty lists, a sheet already entered, dark mode, a group
 of more than 16 pupils (a second page, with its own code and corners), the administrator's view (same pages, no behaviour note).
@@ -109,21 +108,6 @@ of more than 16 pupils (a second page, with its own code and corners), the admin
    "needs revision" from its mark alone.
 10. Ready-made choices for the term note? Yes. The nine drawn are examples; the school chooses its own.
     New idea for 029 FR-028: the choices are stored as the sentence the family reads.
-11. Keep the photo? No. It is read on the phone and discarded.
-
-## Reading a sheet from a photo (later stage)
-
-- The code gives the sheet, so the phone knows where each circle is. The four corner marks let it
-  straighten the photo. A circle counts as crossed when it holds enough ink. No text recognition.
-- It runs on the phone, the same way on Android and iPhone. The photo is never sent or kept.
-- It only fills the entry screen. A faint mark, two marks for one pupil or an empty last row must be settled by
-  a person, and nothing is saved or sent before they confirm.
-- Handwriting is shown as a piece of the photo for the person to type.
-- The layout of each kind of sheet needs a version number in its code, so an old sheet still reads after
-  the layout changes. This has to exist from the first version.
-- Accuracy is unproven. Try it on sheets filled by real teachers before planning: pens, cheap printers,
-  folded paper, black and white copies.
-- On the web there is no camera flow. A scanned PDF from the office copier could come later.
 
 ## To put in the spec
 
