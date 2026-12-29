@@ -64,15 +64,11 @@
 
   // FR-038: leaving or hiding the page cancels its requests without aborting their signal. Wait, then
   // report only a failure the person was still there for.
-  let left = false;
-  window.addEventListener("pagehide", () => { left = true; });
-  window.addEventListener("pageshow", () => { left = false; });
-  function lost(code, action, script, context) {
-    if (context.page !== "visible") return;
-    setTimeout(() => {
-      if (!left && document.visibilityState === "visible") report("network", code, action, {}, script, context);
-    }, 1000);
-  }
+  let left;
+  onpagehide = onpageshow = (e) => { left = e.type === "pagehide"; };
+  const lost = (code, action, script, context) => context.page === "visible" && setTimeout(() => {
+    if (!left && document.visibilityState === "visible") report("network", code, action, {}, script, context);
+  }, 1000);
 
   // FR-043: what came before, kept per tab and dropped when the person or school changes.
   const store = "mb-trail";
