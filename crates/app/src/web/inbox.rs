@@ -1232,7 +1232,26 @@ async fn link(
         {
             school_path(&req.actor.school.slug, format_args!("/{}/activities/{notice}", req.actor.role.as_str()))
         }
-        Some(notice) => format!("{}/notices/{notice}", base(&req.actor)),
+        Some(notice) => {
+            if let Some(att) = inbox::dispatch::linked_attendance_target(&req, notice)
+                .await
+                .map_err(|e| auth.internal(e))?
+            {
+                let school = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+                match att.destination {
+                    "register" => format!("{school}/sessions/{}/register", att.id),
+                    "office_absence" | "my_absence" => format!("{school}/absences/{}", att.id),
+                    "cover_desk" => match att.date {
+                        Some(d) => format!("{school}/cover?date={d}"),
+                        None => format!("{school}/cover"),
+                    },
+                    "family_attendance" => format!("{school}/child/{}/attendance", att.id),
+                    _ => format!("{}/notices/{notice}", base(&req.actor)),
+                }
+            } else {
+                format!("{}/notices/{notice}", base(&req.actor))
+            }
+        }
         None => {
             if let Some((kind, id)) = inbox::dispatch::linked_feature(&req, recipient)
                 .await
@@ -1247,6 +1266,8 @@ async fn link(
                     ("suggestions", None) => format!("{school}/suggestions"),
                     ("progress", Some(id)) => format!("{school}/family/progress/{id}"),
                     ("activity", Some(id)) => format!("{school}/activities/supervising/{id}"),
+                    ("activity_office", Some(id)) => format!("{school}/activities/{id}"),
+                    ("statement", Some(_)) => format!("{school}/statement"),
                     ("voice_lesson", Some(lesson)) => {
                         let child = inbox::dispatch::linked_feature_pupil(&req, recipient)
                             .await.map_err(|e| auth.internal(e))?
@@ -1279,10 +1300,12 @@ const STAFF_ALERT_ROUTES: &[(&str, fn(&Actor, Uuid) -> String)] = &[
     ("presence_request", |actor, id| school_path(&actor.school.slug, format_args!("/{}/presence/{id}", actor.role.as_str()))),
     // 039 exceptional session
     ("extra_session", crate::web::office::extra_sessions::staff_alert_path),
-    // 038 FR-058: a cancelled or restored session opens its own page.
+    // 038 FR-058: a dated session opens its register; a teacher-cancelled session alert opens its review/cancel page.
     ("session", |actor, id| school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/register", actor.role.as_str()))),
-    // 059: the pupil's announced absences.
+    ("session_cancellation", |actor, id| school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/cancel", actor.role.as_str()))),
+    // 059: the pupil's announced absences, and fallback student record for teachers when no session exists.
     (db::pupil_absences::ROUTE, crate::web::pupil_absences::path),
+    ("student", |actor, id| school_path(&actor.school.slug, format_args!("/{}/students/{id}", actor.role.as_str()))),
     // 040 behaviour notes: the note's detail page.
     (db::behaviour::alerts::ROUTE, |a: &Actor, id: Uuid| crate::behaviour::web_href(&a.school.slug, a.role, id)),
 ];

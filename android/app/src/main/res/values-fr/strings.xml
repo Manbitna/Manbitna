@@ -5084,6 +5084,10 @@
     <string name="voice_error_conflict">Le cours a changé depuis l’ouverture de cette page. Actualisez-la et réessayez.</string>
     <string name="voice_error_unavailable">Ce cours est indisponible.</string>
     <string name="notification_category_voice_lessons">Cours audio</string>
+    <string name="notification_category_tuition">Frais de scolarité</string>
+    <string name="notification_channel_cover">Remplacements et emploi du temps</string>
+    <string name="notification_channel_messages">Messages et notes</string>
+    <string name="notification_channel_updates">Mises à jour de l’école</string>
     <string name="voice_alert_started">Le cours audio de %1$s avec %2$s dans le groupe %3$s a commencé.</string>
     <string name="voice_alert_open">Ouvrir l’invitation</string>
     <string name="voice_mute">Couper le micro</string>

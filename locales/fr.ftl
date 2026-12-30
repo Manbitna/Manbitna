@@ -5773,6 +5773,17 @@ voice-error-limit = Vous avez atteint la limite de démarrages de la démonstrat
 voice-error-conflict = Le cours a changé depuis l’ouverture de cette page. Actualisez-la et réessayez.
 voice-error-unavailable = Ce cours est indisponible.
 notification-category-voice-lessons = Cours audio
+notification-category-tuition = Frais de scolarité
+notification-channel-cover = Remplacements et emploi du temps
+notification-channel-messages = Messages et notes
+notification-channel-updates = Mises à jour de l’école
+notify-presence-answered = Le parent de { $child } a répondu à la demande de présence urgente
+notify-activity-reply =
+    { $count ->
+        [one] Nouvelle réponse à l’activité « { $name } »
+       *[other] { $count } nouvelles réponses à l’activité « { $name } »
+    }
+notify-tuition-payment = Un paiement a été enregistré sur votre compte. Consultez votre relevé.
 voice-alert-started = Le cours audio de { $child } avec { $teacher } dans le groupe { $group } a commencé.
 voice-alert-open = Ouvrir l’invitation
 voice-mute = Couper le micro

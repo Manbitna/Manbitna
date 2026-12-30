@@ -21,9 +21,19 @@ internal const val inboxAlertChannel = "school_inbox"
 /** 037 FR-016: urgent presence requests have their own high-importance channel; the school names it in the push's `channel` key. */
 internal const val inboxUrgentChannel = "presence_urgent"
 
-/** The channel a push posts on: the urgent one only when the school says so, every other alert keeps the current channel. */
-internal fun inboxChannelFor(data: Map<String, String>): String =
-    if (data["channel"] == inboxUrgentChannel) inboxUrgentChannel else inboxAlertChannel
+/** 037 amendment (2026-12-30): optional channel split so users can tune sound and vibration per urgency tier. */
+internal const val inboxCoverChannel = "cover_and_schedule"
+internal const val inboxMessagesChannel = "messages"
+
+private val allInboxChannels = listOf(inboxAlertChannel, inboxUrgentChannel, inboxCoverChannel, inboxMessagesChannel)
+
+/** The channel a push posts on: urgent presence keeps its own; cover/schedule and messages have theirs; the rest keep `school_inbox`. */
+internal fun inboxChannelFor(data: Map<String, String>): String = when {
+    data["channel"] == inboxUrgentChannel || data["category"] == "urgent_presence_requests" -> inboxUrgentChannel
+    data["category"] in setOf("cover_action", "extra_sessions", "register_reminders", "voice_lessons") -> inboxCoverChannel
+    data["category"] in setOf("conversations", "private_messages", "teacher_notes") -> inboxMessagesChannel
+    else -> inboxAlertChannel
+}
 
 internal class PushUnavailable : Exception()
 
@@ -33,11 +43,11 @@ internal fun inboxPushAllowed(context: Context, channel: String = inboxAlertChan
         context.getSystemService(NotificationManager::class.java).getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
 
 /**
- * Whether the device stays registered (037 FR-015): the account may receive a mandatory category, so muting the general
- * channel alone does not revoke it. Only the permission, the app's switch or both inbox channels muted do.
+ * Whether the device stays registered (037 FR-015): the account may receive a mandatory category, so muting one
+ * channel alone does not revoke it. Only the permission, the app's switch or every inbox channel muted do.
  */
 internal fun inboxRegistrationAllowed(context: Context): Boolean =
-    notificationsOn(context) && (inboxPushAllowed(context, inboxAlertChannel) || inboxPushAllowed(context, inboxUrgentChannel))
+    notificationsOn(context) && allInboxChannels.any { inboxPushAllowed(context, it) }
 
 private fun notificationsOn(context: Context): Boolean {
     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
@@ -47,19 +57,30 @@ private fun notificationsOn(context: Context): Boolean {
 }
 
 /**
- * Creates the alert channels (037 FR-016) before any alert is posted: the current one at default importance and the
- * urgent presence requests one at high importance. A channel's importance cannot be raised once it exists, so the
- * urgent one is created high the first time and never changed here.
+ * Creates the alert channels (037 FR-016, amended 2026-12-30) before any alert is posted. A channel's importance
+ * cannot be raised once it exists, so urgent and cover channels are created high the first time and never changed here.
  */
 internal fun ensureInboxChannels(context: Context) {
     val notifications = context.getSystemService(NotificationManager::class.java)
     notifications.createNotificationChannel(
-        NotificationChannel(inboxAlertChannel, context.getString(R.string.inbox_title), NotificationManager.IMPORTANCE_DEFAULT),
+        NotificationChannel(inboxAlertChannel, context.getString(R.string.notification_channel_updates), NotificationManager.IMPORTANCE_DEFAULT),
     )
     notifications.createNotificationChannel(
         NotificationChannel(
             inboxUrgentChannel, context.getString(R.string.notification_category_urgent_presence_requests),
             NotificationManager.IMPORTANCE_HIGH,
+        ),
+    )
+    notifications.createNotificationChannel(
+        NotificationChannel(
+            inboxCoverChannel, context.getString(R.string.notification_channel_cover),
+            NotificationManager.IMPORTANCE_HIGH,
+        ),
+    )
+    notifications.createNotificationChannel(
+        NotificationChannel(
+            inboxMessagesChannel, context.getString(R.string.notification_channel_messages),
+            NotificationManager.IMPORTANCE_DEFAULT,
         ),
     )
 }

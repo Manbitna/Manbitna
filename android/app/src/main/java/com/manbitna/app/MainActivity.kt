@@ -264,12 +264,12 @@ class MainActivity : AppCompatActivity() {
         val locator = inboxLocatorFromUri(uri.toString(), BuildConfig.API_BASE_URL)
         if (locator != null) {
             pendingInboxLocator.value = locator
-        } else if (uri.scheme == "https" && uri.host in setOf("manbitna.com", "staging.manbitna.com") &&
+        } else if (uri.scheme == "https" && com.manbitna.app.inbox.isVerifiedSchoolHost(uri.host) &&
             com.manbitna.app.presence.presenceIdFromPath(uri.path) != null) {
             pendingPresence.value = com.manbitna.app.presence.presenceIdFromPath(uri.path)
         } else if (uri.scheme == "https" && uri.path?.startsWith("/p/") == true) {
             pendingSheet.value = uri.toString()
-        } else if (uri.scheme == "https" && uri.host in setOf("manbitna.com", "staging.manbitna.com") &&
+        } else if (uri.scheme == "https" && com.manbitna.app.inbox.isVerifiedSchoolHost(uri.host) &&
             uri.path?.startsWith("/i/") == true) {
             extractInvitationToken(uri)?.let { pendingInvitationToken.value = it }
         }
@@ -467,7 +467,8 @@ private fun ManbitnaAppRoot(
         if (expectedLink && !state.loading && context != null && context.membershipId == pendingMembership && navigation != null) {
             val access = SchoolAccess(context.role, context.permissions)
             val target = staffAlertRoute(alertRoute, alertId, com.manbitna.app.extrasessions.staffAlertRoutes(access.office), access::allows)
-            keep(if (target != null) navigation.push(target) else navigation.jump(SchoolRoute(SchoolPage.Home)))
+            val home = navigation.jump(SchoolRoute(SchoolPage.Home))
+            keep(if (target != null) home.push(target) else home)
             pendingStaffAlert = null
             pendingMembership = null
             pendingLink = null
@@ -566,6 +567,17 @@ private fun ManbitnaAppRoot(
                                             pendingLink = link
                                             choosing = false
                                             if (context?.membershipId != membership) switchContext(membership)
+                                        },
+                                        activeMembershipId = context?.membershipId,
+                                        onOpenWebPath = { _, webPath ->
+                                            val origin = BuildConfig.API_BASE_URL.removeSuffix("/api/v1").trimEnd('/')
+                                            runCatching {
+                                                androidContext.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, android.net.Uri.parse(origin + webPath))
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                                )
+                                            }
+                                            onConsumeInboxLink()
                                         },
                                     )
                                 }
@@ -999,6 +1011,7 @@ private fun SignedInSchool(
                         initialDestination = route.relatedId, initialSelection = com.manbitna.app.inbox.composeSelection(route.prefill),
                         onVerifyGuardians = { open(com.manbitna.app.inbox.unverifiedGuardians()) }.takeIf { access.office },
                         onOpenCoverDesk = { open(SchoolRoute(SchoolPage.CoverDesk, date = it)) },
+                        onOpenChildItem = { open(SchoolRoute(SchoolPage.ChildItem, it)) },
                         segments = { if (route.id == com.manbitna.app.inbox.COMPOSE_ID || route.id == null && route.relatedId == null) MessagesSegmentRow(access, messages, route.page, { navigator.top(SchoolRoute(it)) }) },
                     )
                     route.page == SchoolPage.ConversationDetail -> ConversationDetailScreen(

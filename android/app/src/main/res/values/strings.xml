@@ -5084,6 +5084,10 @@
     <string name="voice_error_conflict">The lesson changed while this page was open. Refresh and try again.</string>
     <string name="voice_error_unavailable">This lesson is unavailable.</string>
     <string name="notification_category_voice_lessons">Voice lessons</string>
+    <string name="notification_category_tuition">Tuition and payments</string>
+    <string name="notification_channel_cover">Cover and schedule</string>
+    <string name="notification_channel_messages">Messages and notes</string>
+    <string name="notification_channel_updates">School updates</string>
     <string name="voice_alert_started">%1$s’s voice lesson with %2$s in %3$s has started.</string>
     <string name="voice_alert_open">Open invitation</string>
     <string name="voice_mute">Mute microphone</string>

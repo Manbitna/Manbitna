@@ -5212,6 +5212,10 @@
     <string name="voice_error_conflict">تغيّرت الحصّة منذ فتح هذه الصفحة. حدّثها وحاول مجددًا.</string>
     <string name="voice_error_unavailable">الحصّة غير متاحة الآن.</string>
     <string name="notification_category_voice_lessons">الحصص الصوتية</string>
+    <string name="notification_category_tuition">الرسوم والمدفوعات</string>
+    <string name="notification_channel_cover">الغياب والجدول</string>
+    <string name="notification_channel_messages">الرسائل والملاحظات</string>
+    <string name="notification_channel_updates">تحديثات المدرسة</string>
     <string name="voice_alert_started">بدأت حصّة %1$s الصوتية مع %2$s، في مجموعة %3$s.</string>
     <string name="voice_alert_open">فتح الدعوة</string>
     <string name="voice_mute">كتم الميكروفون</string>

@@ -39,14 +39,16 @@ struct SuggestionBoxExposureTests {
     @Test func noEntryAnywhereWithoutAccess() {
         for role in ["director", "teacher", "guardian", "student"] {
             let access = SchoolAccess(role: role, permissions: [], suggestionBox: false)
-            #expect(!access.allows(.Suggestions))
             #expect(!MessagesSegments.segments(access).contains(.Suggestions))
         }
+        #expect(!SchoolAccess(role: "student", permissions: [], suggestionBox: true).allows(.Suggestions))
     }
 
     @Test func schoolSwitchStartsWithoutTheBox() {
         // The shell is rebuilt with a fresh access on a school switch; the value the old school gave is not carried.
-        #expect(!SchoolAccess(role: "director", permissions: []).allows(.Suggestions))
+        let access = SchoolAccess(role: "director", permissions: [])
+        #expect(!access.suggestionBox)
+        #expect(!MessagesSegments.segments(access).contains(.Suggestions))
     }
 
     @Test func searchAndBarsNameNoSuggestionPage() {

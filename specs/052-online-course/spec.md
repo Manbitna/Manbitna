@@ -2,6 +2,10 @@
 
 **Created**: 2026-12-26
 **Status**: Revised design approved. Implementation pending.
+
+**Amended**: 2026-12-30 (with [037](../037-mobile-push-notifications/spec.md)). Live voice lesson start
+alerts (`voice_lessons`) now dispatch to mobile FCM and APNs as well as Web Push; mobile apps show
+the category toggle and open the live call via authenticated browser handoff (`webPath`).
 **Input**: The founder requested restarts until session end and safe recovery from interruptions. The [session walkthrough](../../design/mockups/052-audio-session-redesign/index.html) and [room controls](../../design/mockups/052-audio-session-redesign/room.html) build on the approved redesign. They replace the group launch and separate invitations in the [original design](../../design/mockups/052-online-course/index.html). See [review notes](../../design/mockups/052-audio-session-redesign/NOTES.md).
 
 ## User Scenarios & Testing *(mandatory)*

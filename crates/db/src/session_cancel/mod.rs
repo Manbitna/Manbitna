@@ -24,7 +24,10 @@ use crate::timetable::name_of;
 use crate::{Error, Result};
 
 /// The route key of the staff alerts: the dated session.
+/// The route key for dated session staff alerts (opens Register).
 pub const ROUTE: &str = "session";
+/// The route key for a teacher-cancelled session review alert to the direction.
+pub const CANCEL_REVIEW_ROUTE: &str = "session_cancellation";
 
 #[derive(Debug)]
 pub enum Refusal {
@@ -307,8 +310,8 @@ pub async fn cancel(req: &Request<'_>, session: Uuid, input: &Cancel<'_>) -> Out
     // 039 pushes its own staff rows; the cover desk's decision tells the absent teacher and the substitute.
     let alerts = match (v.facts.office, v.facts.extra && decision.is_none(), decision) {
         (_, true, _) | (true, _, Some(_)) => Vec::new(),
-        (true, false, None) => tell(req, session, Event::SessionChangedByOffice, &teachers).await?,
-        (false, false, _) => tell(req, session, Event::SessionCancelledByTeacher, &direction(req).await?).await?,
+        (true, false, None) => tell(req, session, Event::SessionChangedByOffice, ROUTE, &teachers).await?,
+        (false, false, _) => tell(req, session, Event::SessionCancelledByTeacher, CANCEL_REVIEW_ROUTE, &direction(req).await?).await?,
     };
     Ok(Done { cancellation_id: input.id, replayed: false, outbox, alerts })
 }
@@ -334,7 +337,7 @@ pub async fn restore(req: &Request<'_>, session: Uuid, channel: Channel) -> Outc
     record(req, id, session, "restored", None, None, channel, notify, None, v.last.as_ref().map(|l| l.id)).await?;
     let outbox = if notify { vec![enqueue(req, id).await?] } else { Vec::new() };
     let teachers = teachers_of(req, session).await?;
-    let alerts = tell(req, session, Event::SessionChangedByOffice, &teachers).await?;
+    let alerts = tell(req, session, Event::SessionChangedByOffice, ROUTE, &teachers).await?;
     Ok(Done { cancellation_id: id, replayed: false, outbox, alerts })
 }
 
@@ -425,8 +428,8 @@ pub(crate) async fn direction(req: &Request<'_>) -> Result<Vec<Uuid>> {
     Ok(rows.iter().map(|r| r.get(0)).collect())
 }
 
-async fn tell(req: &Request<'_>, session: Uuid, event: Event, to: &[Uuid]) -> Result<Vec<Uuid>> {
-    enqueue_staff_alert(req, to, event, StaffAlertTarget { route: ROUTE, id: session })
+async fn tell(req: &Request<'_>, session: Uuid, event: Event, route: &str, to: &[Uuid]) -> Result<Vec<Uuid>> {
+    enqueue_staff_alert(req, to, event, StaffAlertTarget { route, id: session })
         .await
         .map_err(|e| Error::Data(format!("038 cancellation alert refused: {e:?}")))
 }

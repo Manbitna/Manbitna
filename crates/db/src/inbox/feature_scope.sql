@@ -18,6 +18,8 @@
                WHEN 'message' THEN 'private_messages'
                WHEN 'assignment' THEN 'private_messages'
                WHEN 'progress' THEN 'student_progress'
+               WHEN 'activity_reply' THEN 'school_notices'
+               WHEN 'tuition_payment' THEN 'tuition'
                ELSE 'suggestions'
            END) AS category
     FROM inbox_alert_intents i JOIN job_school school ON school.id = i.school_id
@@ -148,6 +150,23 @@
     JOIN activity_supervisors v ON v.school_id = f.school_id AND v.id = f.source_id AND v.removed_at IS NULL
     JOIN feature_members m ON m.school_id = v.school_id AND m.person_id = v.person_id AND (m.role = 'guardian') = (v.kind = 'guardian')
     WHERE f.feature_kind = 'activity' AND NOT EXISTS (SELECT FROM feature_intent i JOIN memberships actor
+        ON actor.school_id = i.school_id AND actor.id = i.actor_id WHERE actor.person_id = m.person_id)
+    UNION
+    -- 047 (2026-12-30): guardian or supervisor replied to an activity; batched to direction.
+    SELECT m.id, 'activity_office', a.id, NULL::uuid
+    FROM feature_sources f
+    JOIN activities a ON a.school_id = f.school_id AND a.id = f.source_id AND a.state <> 'discarded'
+    JOIN feature_members m ON m.school_id = a.school_id AND m.role IN ('director', 'administrator')
+    WHERE f.feature_kind = 'activity_reply' AND NOT EXISTS (SELECT FROM feature_intent i JOIN memberships actor
+        ON actor.school_id = i.school_id AND actor.id = i.actor_id WHERE actor.person_id = m.person_id)
+    UNION
+    -- 006 (2026-12-30): tuition payment recorded; verified payer guardian memberships only, never other payers.
+    SELECT m.id, 'statement', pay.id, NULL::uuid
+    FROM feature_sources f
+    JOIN payments pay ON pay.school_id = f.school_id AND pay.id = f.source_id AND pay.kind = 'payment'
+    JOIN guardians g ON g.school_id = pay.school_id AND g.id = pay.payer_guardian_id
+    JOIN feature_members m ON m.school_id = g.school_id AND m.person_id = g.person_id AND m.role = 'guardian'
+    WHERE f.feature_kind = 'tuition_payment' AND NOT EXISTS (SELECT FROM feature_intent i JOIN memberships actor
         ON actor.school_id = i.school_id AND actor.id = i.actor_id WHERE actor.person_id = m.person_id)
     UNION
     SELECT m.id, 'suggestions', NULL::uuid, NULL::uuid

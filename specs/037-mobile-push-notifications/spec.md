@@ -8,6 +8,18 @@
 
 **Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) replaces the generic wording of FR-005, FR-017 to FR-020, FR-022 and FR-024 and the email fallback of FR-013: notifications say what happened and can also be emailed. Not built yet.
 
+**Amended**: 2026-12-30. Timely pushes, direct deeplinks and cross-platform parity:
+- New optional guardian-only category `tuition` («الرسوم والمدفوعات», default on) for payment/receipt confirmations (`tuition_payment_recorded`, opens Statement).
+- Existing optional `attendance` category now reaches `director`, `administrator`, and `teacher` as well as `guardian` so staff can manage 059 announced-absence alerts.
+- Five new timely push deliveries:
+  1. `presence_answered` (038): guardian answers urgent presence request (`coming` / `someone_else`) -> urgent follow-up owner (fallback: `sent_by` / active office), mandatory `urgent_presence_requests`, opens `PresenceRequest(request_id)`.
+  2. `pupil_absence_*` (059): also pushes affected assigned/covering teacher(s) across the reported span, optional `attendance`, opens earliest affected `Register(session_id)` or falls back to `StudentRecord(student_id)`.
+  3. `activity_reply` (047): guardian or supervisor replies to an activity -> director and administrators, coalesced in 15-minute UTC windows per activity, optional `school_notices`, opens `Activities(activity_id)`.
+  4. `voice_lesson_started` (052): delivered on mobile FCM/APNs as well as Web Push; mobile opens the live call via authenticated browser handoff (`webPath`).
+  5. `tuition_payment_recorded` (006): payment recorded (`kind = 'payment'`) -> verified guardian membership(s) of `payer_guardian_id` (never other payers), optional `tuition`, opens `Statement`.
+- Direct resource deeplinking: attendance outbox notices resolve straight to the actionable resource (`register.reminder` -> Register; `cover.decided` -> Register for substitute / MyAbsence for absent teacher; `absence.reported` -> OfficeAbsence; `absence.confirmed` -> MyAbsence; `absence.withdrawn` -> MyAbsence for absent teacher / Inbox notice for substitute; `attendance.visible`/`attendance.arrived` -> FamilyAttendance(student_id)), while keeping the inbox notice as record.
+- Parity & bug fixes: split `session` (dated session/register) from `session_cancellation` (teacher-cancelled session review for office); exclude behaviour-note guardian replies from `private_messages` and emit `author_answer_to_family` under `teacher_notes`; add missing `session_cancelled_by_teacher`, `session_changed_by_office`, `presence_answered`, director-authored `note_answered_to_author`, and teacher `pupil_absence_*` checks to `app.staff_web_alert_allowed`; keep mobile staff-alert link resolution on recipient ownership while destination screens re-check access; fix iOS `suggestions` deeplink race; add wildcard `*.manbitna.com` App Links on Android; add cross-school confirmation on Android LinkGate; push Android staff alerts over Home; enable multi-role auto-enrollment once OS permission is granted; create Android channels during onboarding and split optional channels; return `.sound` on iOS foreground alerts; add `voice_lessons` and `tuition` labels and Android bulk optional-alerts toggle; polish Web Push SW icon, badge, `requireInteraction` for urgent presence, and focus-existing-tab click handling.
+
 ## Clarifications
 
 ### Session 2026-12-20

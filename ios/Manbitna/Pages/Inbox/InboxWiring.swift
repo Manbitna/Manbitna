@@ -78,7 +78,7 @@ struct PendingNotice: Equatable {
             return access.allows(.ChildItem) ? SchoolNavigation(scope: navigation.scope).push(route) : nil
         }
         let route = resolvedRoute ?? SchoolRoute(.Inbox, id: noticeId)
-        return access.allows(route.page) ? navigation.push(route) : nil
+        return (access.allows(route.page) || access.awaitsCoordinator(route.page)) ? navigation.push(route) : nil
     }
 }
 
@@ -277,6 +277,16 @@ final class InboxCoordinator {
             guard let self, let model, link === model else { return }
             link = nil
             pendingStaffAlert = PendingStaffAlert(membershipId: membershipId, route: route, id: id)
+        }
+        model.onWebPath = { [weak self, weak model] path in
+            guard let self, let model, link === model else { return }
+            link = nil
+            var parts = URLComponents(url: API.configuredBaseURL, resolvingAgainstBaseURL: false)
+            parts?.path = ""
+            parts?.query = nil
+            if let origin = parts?.url, let url = URL(string: path, relativeTo: origin)?.absoluteURL {
+                openExternally(url)
+            }
         }
         link = model
         linkTask = Task { await model.resolve() }

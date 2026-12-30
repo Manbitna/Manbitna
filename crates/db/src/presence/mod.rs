@@ -601,6 +601,48 @@ pub async fn answer(req: &Request<'_>, request: Uuid, input: AnswerInput) -> Res
                 )
                 .await?;
         }
+        // 037 (2026-12-30): alert the urgent follow-up owner when a guardian says coming or someone_else.
+        if matches!(input.kind, AnswerKind::Coming | AnswerKind::SomeoneElse) {
+            let owners = req
+                .tx
+                .query_typed(
+                    "SELECT s.urgent_primary_id, op.role::text, s.urgent_backup_id, bp.role::text,
+                            (SELECT m.id FROM memberships m WHERE m.school_id = r.school_id AND m.role = 'administrator'
+                               AND m.status = 'active' AND daterange(m.starts_on, m.ends_on) @> (now() AT TIME ZONE sc.timezone)::date
+                             ORDER BY m.starts_on, m.id LIMIT 1),
+                            (SELECT m.id FROM memberships m WHERE m.school_id = r.school_id AND m.role = 'director'
+                               AND m.status = 'active' AND daterange(m.starts_on, m.ends_on) @> (now() AT TIME ZONE sc.timezone)::date
+                             ORDER BY m.starts_on, m.id LIMIT 1)
+                     FROM presence_requests r JOIN schools sc ON sc.id = r.school_id
+                     LEFT JOIN inbox_settings s ON s.school_id = r.school_id
+                     LEFT JOIN memberships op ON op.school_id = r.school_id AND op.id = s.urgent_primary_id AND op.status = 'active'
+                     LEFT JOIN memberships bp ON bp.school_id = r.school_id AND bp.id = s.urgent_backup_id AND bp.status = 'active'
+                     WHERE r.school_id = app.current_school_id() AND r.id = $1",
+                    &[(&request, Type::UUID)],
+                )
+                .await?;
+            if let Some(o) = owners.first() {
+                let staff = |id: Option<Uuid>, role: Option<String>| {
+                    Some(rules::Staff { id: id?, role: domain::Role::parse(&role?)? })
+                };
+                if let Some(target) = rules::escalation_target(
+                    1,
+                    staff(o.get(0), o.get(1)),
+                    staff(o.get(2), o.get(3)),
+                    o.get(4),
+                    o.get(5),
+                ) {
+                    let alert_target = crate::staff_alerts::StaffAlertTarget { route: rules::ITEM_TYPE, id: request };
+                    let ids = crate::staff_alerts::enqueue_staff_alert(req, &[target], Event::PresenceAnswered, alert_target)
+                        .await
+                        .map_err(|e| match e {
+                            inbox::Refusal::Db(e) => e,
+                            _ => crate::Error::Data("presence answer target is not active staff".into()),
+                        })?;
+                    answered.staff_alerts.extend(ids);
+                }
+            }
+        }
     }
     Ok(answered)
 }

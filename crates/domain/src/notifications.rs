@@ -20,10 +20,11 @@ pub enum Category {
     TeacherNotes,
     ExtraSessions,
     VoiceLessons,
+    Tuition,
 }
 
 impl Category {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::EssentialNotices,
         Self::CoverAction,
         Self::SchoolNotices,
@@ -37,6 +38,7 @@ impl Category {
         Self::TeacherNotes,
         Self::ExtraSessions,
         Self::VoiceLessons,
+        Self::Tuition,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -54,6 +56,7 @@ impl Category {
             Self::TeacherNotes => "teacher_notes",
             Self::ExtraSessions => "extra_sessions",
             Self::VoiceLessons => "voice_lessons",
+            Self::Tuition => "tuition",
         }
     }
 
@@ -86,6 +89,7 @@ impl Category {
             Self::TeacherNotes => "notification-category-teacher-notes",
             Self::ExtraSessions => "notification-category-extra-sessions",
             Self::VoiceLessons => "notification-category-voice-lessons",
+            Self::Tuition => "notification-category-tuition",
         }
     }
 
@@ -93,7 +97,7 @@ impl Category {
     /// audiences in `db::inbox` address them. The rest reach every role.
     pub const fn reaches(self, role: Role) -> bool {
         match self {
-            // Guardians get the request; the director and administrators get its escalation.
+            // Guardians get the request; the director and administrators get its escalation and answers.
             Self::UrgentPresenceRequests => {
                 matches!(role, Role::Guardian | Role::Director | Role::Administrator)
             }
@@ -108,7 +112,11 @@ impl Category {
             Self::RegisterReminders => {
                 matches!(role, Role::Director | Role::Administrator | Role::Teacher)
             }
-            Self::Attendance | Self::StudentProgress => matches!(role, Role::Guardian),
+            // 037 amendment (2026-12-30): 059 announced absences reach direction and teachers.
+            Self::Attendance => {
+                matches!(role, Role::Guardian | Role::Director | Role::Administrator | Role::Teacher)
+            }
+            Self::StudentProgress | Self::Tuition => matches!(role, Role::Guardian),
             _ => true,
         }
     }
@@ -158,6 +166,8 @@ pub enum Recipients {
     SessionTeacher,
     /// 047: a supervisor still on the activity.
     ActivitySupervisors,
+    /// 006: verified guardian memberships of the payment's payer.
+    PayerGuardians,
 }
 
 /// Every 2026-12-20 inventory row, for the 038, 039 and 040 producers to name when they create an
@@ -168,6 +178,8 @@ pub enum Event {
     UrgentRequestReminded,
     UrgentRequestEscalated,
     UrgentRequestCancelled,
+    /// 038 (2026-12-30): guardian answered an urgent request (coming / someone_else).
+    PresenceAnswered,
     RequestSent,
     RequestReminded,
     NoteToGuardians,
@@ -189,18 +201,23 @@ pub enum Event {
     /// 047: a new day or time. Guardians and supervisors are told.
     ActivityChanged,
     ActivityCancelled,
+    /// 047 (2026-12-30): guardian or supervisor replied to an activity (batched to direction).
+    ActivityReply,
     /// 059: a guardian's report of an absence, its change and its cancellation.
     PupilAbsenceReported,
     PupilAbsenceChanged,
     PupilAbsenceCancelled,
+    /// 006 (2026-12-30): a tuition payment was recorded (payer guardians only).
+    TuitionPaymentRecorded,
 }
 
 impl Event {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 30] = [
         Self::UrgentRequestSent,
         Self::UrgentRequestReminded,
         Self::UrgentRequestEscalated,
         Self::UrgentRequestCancelled,
+        Self::PresenceAnswered,
         Self::RequestSent,
         Self::RequestReminded,
         Self::NoteToGuardians,
@@ -221,9 +238,11 @@ impl Event {
         Self::SupervisorRequested,
         Self::ActivityChanged,
         Self::ActivityCancelled,
+        Self::ActivityReply,
         Self::PupilAbsenceReported,
         Self::PupilAbsenceChanged,
         Self::PupilAbsenceCancelled,
+        Self::TuitionPaymentRecorded,
     ];
 
     pub const fn code(self) -> &'static str {
@@ -232,6 +251,7 @@ impl Event {
             Self::UrgentRequestReminded => "urgent_request_reminded",
             Self::UrgentRequestEscalated => "urgent_request_escalated",
             Self::UrgentRequestCancelled => "urgent_request_cancelled",
+            Self::PresenceAnswered => "presence_answered",
             Self::RequestSent => "request_sent",
             Self::RequestReminded => "request_reminded",
             Self::NoteToGuardians => "note_to_guardians",
@@ -252,9 +272,11 @@ impl Event {
             Self::SupervisorRequested => "supervisor_requested",
             Self::ActivityChanged => "activity_changed",
             Self::ActivityCancelled => "activity_cancelled",
+            Self::ActivityReply => "activity_reply",
             Self::PupilAbsenceReported => "pupil_absence_reported",
             Self::PupilAbsenceChanged => "pupil_absence_changed",
             Self::PupilAbsenceCancelled => "pupil_absence_cancelled",
+            Self::TuitionPaymentRecorded => "tuition_payment_recorded",
         }
     }
 
@@ -264,9 +286,11 @@ impl Event {
 
     pub const fn category(self) -> Category {
         match self {
-            Self::UrgentRequestSent | Self::UrgentRequestReminded | Self::UrgentRequestEscalated | Self::UrgentRequestCancelled => {
-                Category::UrgentPresenceRequests
-            }
+            Self::UrgentRequestSent
+            | Self::UrgentRequestReminded
+            | Self::UrgentRequestEscalated
+            | Self::UrgentRequestCancelled
+            | Self::PresenceAnswered => Category::UrgentPresenceRequests,
             Self::RequestSent
             | Self::RequestReminded
             | Self::ExtraSessionLive
@@ -276,7 +300,8 @@ impl Event {
             | Self::SessionRestored
             | Self::ActivityInvitation
             | Self::ActivityReminder
-            | Self::SupervisorRequested => Category::SchoolNotices,
+            | Self::SupervisorRequested
+            | Self::ActivityReply => Category::SchoolNotices,
             // 047 research R6: a family may otherwise turn up on the wrong day.
             Self::ActivityChanged | Self::ActivityCancelled => Category::EssentialNotices,
             Self::NoteToGuardians | Self::NoteToDirection | Self::NoteAnsweredToAuthor | Self::AuthorAnswerToFamily => Category::TeacherNotes,
@@ -284,6 +309,7 @@ impl Event {
             // 038 FR-028: mandatory, pupils may be waiting or a teacher may travel for nothing.
             Self::SessionCancelledByTeacher | Self::SessionChangedByOffice => Category::CoverAction,
             Self::PupilAbsenceReported | Self::PupilAbsenceChanged | Self::PupilAbsenceCancelled => Category::Attendance,
+            Self::TuitionPaymentRecorded => Category::Tuition,
         }
     }
 
@@ -300,7 +326,7 @@ impl Event {
             // Their supervisors are told too, through the feature alert.
             | Self::ActivityChanged
             | Self::ActivityCancelled => Recipients::SavedGuardiansStillLinked,
-            Self::UrgentRequestEscalated => Recipients::UrgentFollowUpOwner,
+            Self::UrgentRequestEscalated | Self::PresenceAnswered => Recipients::UrgentFollowUpOwner,
             Self::NoteToDirection => Recipients::DirectionInRole,
             Self::NoteAnsweredToAuthor => Recipients::AuthorWhileReaching,
             Self::AuthorAnswerToFamily => Recipients::ThreadGuardiansStillLinked,
@@ -309,11 +335,13 @@ impl Event {
             Self::ExtraSessionCancelled | Self::SessionRestored => Recipients::FirstNoticeGuardiansStillLinked,
             Self::ExtraSessionByTeacher
             | Self::SessionCancelledByTeacher
+            | Self::ActivityReply
             | Self::PupilAbsenceReported
             | Self::PupilAbsenceChanged
             | Self::PupilAbsenceCancelled => Recipients::DirectorAndAdministrators,
             Self::ExtraSessionForTeacher | Self::SessionChangedByOffice => Recipients::SessionTeacher,
             Self::SupervisorRequested => Recipients::ActivitySupervisors,
+            Self::TuitionPaymentRecorded => Recipients::PayerGuardians,
         }
     }
 
@@ -401,8 +429,12 @@ mod tests {
         // 050 FR-002: a pupil or a parent sees no staff category, and staff none of the family's.
         assert_eq!(reach(Category::RegisterReminders), vec![Director, Administrator, Teacher]);
         assert_eq!(reach(Category::CoverAction), vec![Director, Administrator, Teacher, FinanceOfficer]);
-        assert_eq!(reach(Category::Attendance), vec![Guardian]);
+        assert_eq!(
+            reach(Category::Attendance),
+            vec![Director, Administrator, Teacher, Guardian]
+        );
         assert_eq!(reach(Category::StudentProgress), vec![Guardian]);
+        assert_eq!(reach(Category::Tuition), vec![Guardian]);
         // Every category has a producer (041), so settings follow the audience.
         for role in Role::ALL {
             for c in [
@@ -430,6 +462,7 @@ mod tests {
             (UrgentRequestReminded, Category::UrgentPresenceRequests, "push-urgent-request"),
             (UrgentRequestEscalated, Category::UrgentPresenceRequests, "push-urgent-escalation"),
             (UrgentRequestCancelled, Category::UrgentPresenceRequests, "push-urgent-cancelled"),
+            (PresenceAnswered, Category::UrgentPresenceRequests, "push-neutral"),
             (RequestSent, Category::SchoolNotices, "push-neutral"),
             (RequestReminded, Category::SchoolNotices, "push-neutral"),
             (NoteToGuardians, Category::TeacherNotes, "push-neutral"),
@@ -450,9 +483,11 @@ mod tests {
             (SupervisorRequested, Category::SchoolNotices, "push-neutral"),
             (ActivityChanged, Category::EssentialNotices, "push-neutral"),
             (ActivityCancelled, Category::EssentialNotices, "push-neutral"),
+            (ActivityReply, Category::SchoolNotices, "push-neutral"),
             (PupilAbsenceReported, Category::Attendance, "push-neutral"),
             (PupilAbsenceChanged, Category::Attendance, "push-neutral"),
             (PupilAbsenceCancelled, Category::Attendance, "push-neutral"),
+            (TuitionPaymentRecorded, Category::Tuition, "push-neutral"),
         ] {
             assert_eq!(event.category(), category, "{event:?}");
             assert_eq!(event.prompt_key(), prompt, "{event:?}");

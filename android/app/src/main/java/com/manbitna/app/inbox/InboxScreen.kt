@@ -144,6 +144,8 @@ fun InboxScreen(
     segments: @Composable () -> Unit = {},
     /** The action of a reported absence's notice (005 FR-028). */
     onOpenCoverDesk: (date: String) -> Unit = {},
+    /** Opens a notice as a child-specific item when a guardian follows a parent-notice link from a thread. */
+    onOpenChildItem: ((String) -> Unit)? = null,
 ) {
     val membership = remember(api, context.membershipId, token) {
         api.inbox.withSession(token).forMembership(context.membershipId)
@@ -256,7 +258,12 @@ fun InboxScreen(
             ) { id, review, canAssign -> route = InboxRoute.Thread(id, review, canAssign) }
             is InboxRoute.Thread -> ThreadScreen(
                 membership, current.id, current.review, current.canAssign,
-                office, context.settings.timezone, modifier, onNotice = { route = InboxRoute.Notice(it) }, back = back,
+                office, context.settings.timezone, modifier,
+                onNotice = { noticeId ->
+                    if (context.role == "guardian" && onOpenChildItem != null) onOpenChildItem(noticeId)
+                    else route = InboxRoute.Notice(noticeId)
+                },
+                back = back,
             )
             InboxRoute.Preferences -> NotificationPreferencesScreen(membership, context.membershipId, token, modifier, back)
             InboxRoute.Settings -> InboxSettingsScreen(membership, modifier, back)

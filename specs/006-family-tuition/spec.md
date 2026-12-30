@@ -11,6 +11,11 @@
 handle", and the Arabic director brief ("مراجعة الرسوم والأجور قبل إقفال الشهر"). Founder request:
 "student tuition".
 
+**Amended**: 2026-12-30 (with [037](../037-mobile-push-notifications/spec.md)). Recording a payment
+(`kind = 'payment'`) sends an optional confirmation push under the guardian-only `tuition` category
+to active verified guardian memberships of `payer_guardian_id` only (never amounts on lock screen,
+never another payer). Opening the alert navigates to the guardian's `Statement`.
+
 ## Clarifications
 
 ### Session 2026-11-30

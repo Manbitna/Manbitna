@@ -70199,6 +70199,29 @@
         }
       }
     },
+    "notification-category-tuition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرسوم والمدفوعات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuition and payments"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frais de scolarité"
+          }
+        }
+      }
+    },
     "notification-category-urgent-presence-requests" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -70613,6 +70636,29 @@
         }
       }
     },
+    "notification-channel-cover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الغياب والجدول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover and schedule"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacements et emploi du temps"
+          }
+        }
+      }
+    },
     "notification-channel-email" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -70636,6 +70682,29 @@
         }
       }
     },
+    "notification-channel-messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرسائل والملاحظات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messages and notes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messages et notes"
+          }
+        }
+      }
+    },
     "notification-channel-push" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -70655,6 +70724,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notification"
+          }
+        }
+      }
+    },
+    "notification-channel-updates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديثات المدرسة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "School updates"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mises à jour de l’école"
           }
         }
       }
