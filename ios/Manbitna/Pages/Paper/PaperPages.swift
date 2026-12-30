@@ -202,6 +202,7 @@ private struct PaperView: View {
     @State private var open: SheetID?
     @State private var checking = false
     @State private var printing = false
+    @State private var askedPrint = false
     @State private var print = PaperPrint()
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -231,7 +232,8 @@ private struct PaperView: View {
         }
         .task {
             if let opened { open = SheetID(id: opened) }
-            if printNow { printing = true }
+            // The task runs again on every return to the list: open the print choices once.
+            if printNow, !askedPrint { askedPrint = true; printing = true }
             if let scanned { work.run(l10n.t("paper-error-unknown")) { open = SheetID(id: try await calls.resolve(scanned).id) } }
         }
         .task(id: view) { await load() }
