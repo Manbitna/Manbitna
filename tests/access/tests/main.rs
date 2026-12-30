@@ -89,6 +89,7 @@ mod paper;
 mod progress;
 mod reconcile;
 mod request_context;
+mod reviewer_school;
 mod revocation;
 mod schedule;
 mod school_hosts;

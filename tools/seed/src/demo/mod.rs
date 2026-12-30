@@ -499,16 +499,31 @@ pub async fn reviewer_school(client: &mut Client, email: &str) -> Result<Reviewe
     if demo {
         return Err("this database has the demo migrations: the reviewer school is for production only".into());
     }
-    let r = build();
-    let director_account = r.memberships.iter().find(|m| m.id == r.director).and_then(|m| m.account)
-        .ok_or("the template's director has no account")?;
     let present: bool = tx.query_one("SELECT EXISTS (SELECT FROM public.schools WHERE id = $1)", &[&SCHOOL]).await?.get(0);
-    let outcome = if present {
-        ReviewerOutcome::AlreadyThere
+    let (outcome, director_account) = if present {
+        let existing: Uuid = tx
+            .query_opt(
+                "SELECT account_id FROM public.memberships \
+                  WHERE school_id = $1 AND role = 'director' AND status = 'active' AND account_id IS NOT NULL \
+                  ORDER BY created_at, id \
+                  LIMIT 1",
+                &[&SCHOOL],
+            )
+            .await?
+            .ok_or("the existing reviewer school has no active director account")?
+            .get(0);
+        (ReviewerOutcome::AlreadyThere, existing)
     } else {
+        let r = build();
+        let director_account = r
+            .memberships
+            .iter()
+            .find(|m| m.id == r.director)
+            .and_then(|m| m.account)
+            .ok_or("the template's director has no account")?;
         write(&tx, &r).await?;
         tx.execute("UPDATE public.schools SET slug = $2, status = 'active' WHERE id = $1", &[&SCHOOL, &REVIEWER_SLUG]).await?;
-        ReviewerOutcome::Written
+        (ReviewerOutcome::Written, director_account)
     };
     tx.execute(
         "UPDATE public.accounts SET email = $2::text::citext WHERE id = $1 AND email IS DISTINCT FROM $2::text::citext",
