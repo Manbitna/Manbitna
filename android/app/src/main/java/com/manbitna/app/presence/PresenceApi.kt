@@ -41,6 +41,7 @@ data class PresenceHistoryEvent(val kind: String, val at: String, val actor: Str
 data class PresenceCounts(
     val coming: Int, val someoneElse: Int, val callMe: Int, val noAnswer: Int,
     val notReached: Int, val handedOver: Int, val answered: Int, val total: Int,
+    val noGuardian: Int = 0,
 )
 
 /** The guardian's answer buttons, gendered by the server (FR-013). */
@@ -80,6 +81,8 @@ data class PresenceDetail(
     val handover: PresenceHandover?,
     val cancelReason: String?,
     val history: List<PresenceHistoryEvent>,
+    /** FR-065: no verified guardian received the request; [stateLabel] says so and nobody can be reminded. */
+    val noGuardian: Boolean = false,
 ) {
     val urgent: Boolean get() = urgency == URGENT
     val open: Boolean get() = state == "open"
@@ -102,6 +105,8 @@ data class PresenceRecipientPage(
     val escalationMinutes: Int,
     val openUrgentRequestId: String?,
     val pushPreview: String,
+    /** Linked but not verified, so never a recipient (002 FR-030): id and name. */
+    val unverified: List<Pair<String, String>> = emptyList(),
 )
 
 data class PresenceExcluded(val studentId: String, val name: String, val cause: String, val causeLabel: String)
@@ -112,6 +117,8 @@ data class PresenceGroupPreview(
     val withoutAppCount: Int,
     val excluded: List<PresenceExcluded>,
     val messagePreview: String,
+    /** FR-065: included pupils with no verified guardian to receive it. */
+    val withoutRecipient: Int = 0,
 )
 
 data class PresenceTrackingRow(
@@ -131,6 +138,9 @@ data class PresenceTrackingRow(
     val sinceLabel: String? = null,
 )
 
+/** FR-065: guardians a reminder reaches, and those to call instead; none reached means nothing was recorded. */
+data class PresenceReminder(val reminded: Int, val unreachable: Int)
+
 data class PresenceGroup(
     val groupId: String,
     val sessionLabel: String,
@@ -139,6 +149,8 @@ data class PresenceGroup(
     val repliesLabel: String,
     val escalatedTo: String?,
     val rows: List<PresenceTrackingRow>,
+    /** FR-065: the rows offer the call (contact permission). */
+    val canCall: Boolean = false,
 )
 
 data class PresenceSlotInput(val startsAt: String, val durationMin: Int)
@@ -185,10 +197,9 @@ interface PresenceApi {
     suspend fun answer(id: String, input: PresenceAnswerInput): PresenceDetail
     suspend fun recipients(studentId: String, urgency: String): PresenceRecipientPage
     suspend fun send(studentId: String, input: PresenceInput): PresenceDetail
-    suspend fun groupPreview(sessionId: String): PresenceGroupPreview
     suspend fun list(state: String = "open"): List<PresenceTrackingRow>
     suspend fun group(groupId: String): PresenceGroup
-    suspend fun remind(id: String): Int
+    suspend fun remind(id: String): PresenceReminder
     suspend fun handover(id: String, input: PresenceHandoverInput): PresenceDetail
     suspend fun cancel(id: String, reason: String): PresenceDetail
     suspend fun close(id: String): PresenceDetail
@@ -208,10 +219,9 @@ class HttpPresenceApi(baseUrl: String, membershipId: String, token: String, lang
         parseRecipients(http.get("/students/$studentId/presence-requests/recipients", "urgency" to urgency))
     override suspend fun send(studentId: String, input: PresenceInput) =
         parseDetail(post("/students/$studentId/presence-requests", inputJson(input)))
-    override suspend fun groupPreview(sessionId: String) = parseGroupPreview(http.get("/sessions/$sessionId/presence-group-preview"))
     override suspend fun group(groupId: String) = parseGroup(http.get("/presence-request-groups/$groupId"))
     override suspend fun list(state: String) = http.get("/presence-requests", "state" to state).list("rows").mapJson(::parseRow)
-    override suspend fun remind(id: String): Int = post("/presence-requests/$id/reminders").optInt("reminded")
+    override suspend fun remind(id: String) = post("/presence-requests/$id/reminders").let { PresenceReminder(it.optInt("reminded"), it.optInt("unreachable")) }
     override suspend fun handover(id: String, input: PresenceHandoverInput) =
         parseDetail(post("/presence-requests/$id/handover", handoverJson(input)))
     override suspend fun cancel(id: String, reason: String) =
@@ -258,7 +268,7 @@ private fun parseAnswer(o: JSONObject?): PresenceAnswer? = o?.let {
 private fun parseCounts(o: JSONObject?): PresenceCounts? = o?.let {
     PresenceCounts(
         it.optInt("coming"), it.optInt("someoneElse"), it.optInt("callMe"), it.optInt("noAnswer"),
-        it.optInt("notReached"), it.optInt("handedOver"), it.optInt("answered"), it.optInt("total"),
+        it.optInt("notReached"), it.optInt("handedOver"), it.optInt("answered"), it.optInt("total"), it.optInt("noGuardian"),
     )
 }
 
@@ -299,6 +309,7 @@ internal fun parseDetail(o: JSONObject) = PresenceDetail(
     handover = o.obj("handover")?.let { PresenceHandover(it.optString("collector"), it.optString("at"), it.optString("recordedBy")) },
     cancelReason = o.str("cancelReason"),
     history = o.list("history").mapJson { PresenceHistoryEvent(it.optString("kind"), it.optString("at"), it.optString("actor"), it.optString("label")) },
+    noGuardian = o.optBoolean("noGuardian"),
 )
 
 internal fun parseRecipients(o: JSONObject) = PresenceRecipientPage(
@@ -312,12 +323,14 @@ internal fun parseRecipients(o: JSONObject) = PresenceRecipientPage(
     o.optInt("escalationMinutes", 10),
     o.str("openUrgentRequestId"),
     o.optString("pushPreview"),
+    o.list("unverifiedGuardians").mapJson { it.optString("guardianId") to it.optString("name") },
 )
 
 internal fun parseGroupPreview(o: JSONObject) = PresenceGroupPreview(
     o.optInt("pupilCount"), o.optInt("recipientCount"), o.optInt("withoutAppCount"),
     o.list("excluded").mapJson { PresenceExcluded(it.optString("studentId"), it.optString("name"), it.optString("cause"), it.optString("causeLabel")) },
     o.optString("messagePreview"),
+    o.optInt("withoutRecipient"),
 )
 
 private fun parseRow(o: JSONObject) = PresenceTrackingRow(
@@ -329,5 +342,5 @@ private fun parseRow(o: JSONObject) = PresenceTrackingRow(
 internal fun parseGroup(o: JSONObject) = PresenceGroup(
     o.getString("groupId"), o.optString("sessionLabel"), o.optString("waitingPlace"),
     parseCounts(o.obj("counts")) ?: PresenceCounts(0, 0, 0, 0, 0, 0, 0, 0),
-    o.optString("repliesLabel"), o.str("escalatedTo"), o.list("rows").mapJson(::parseRow),
+    o.optString("repliesLabel"), o.str("escalatedTo"), o.list("rows").mapJson(::parseRow), o.optBoolean("canCall"),
 )

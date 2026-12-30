@@ -62,7 +62,7 @@ async fn listing_of(req: &db::context::Request<'_>, tr: Translator, state: &List
         .iter()
         .filter(|e| in_view(e, &state.view))
         .map(|e| {
-            let title = tr.t(view::title(e.kind));
+            let title = [tr.t(view::title(e.kind)), view::subject(e, &fmt)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
             let when = fmt.datetime(e.occurred_at);
             let status = [(e.unread, "notification-center-unread"), (e.pending, "notification-center-follow-up"), (matches!(e.kind, center::Kind::PresenceEscalation), "notification-center-urgent")]
                 .into_iter()

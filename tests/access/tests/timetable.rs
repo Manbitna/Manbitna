@@ -480,3 +480,40 @@ async fn a_published_slot_links_to_this_weeks_session_and_a_draft_slot_never_doe
     let body = site.get(&format!("/s/sidr/director/office/timetables/{draft}?day=7"), &cookie).await.body;
     assert!(body.contains(&format!("slot={draft_slot}#slot-sheet")) && !body.contains("/register?ret="));
 }
+
+/// 003 FR-024 and FR-028: a slot keeps the archived room and the departed teacher nobody touched, and each warning names
+/// its lessons and links to them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_untouched_slot_keeps_its_archived_room_and_departed_teacher() {
+    let Some(site) = site().await else { return };
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let (draft, slot) = draft_in_sidr(&site).await;
+    let o = &site.db.owner;
+    let teacher = seed::scheduling::staff::ids::STAFF_SIDR_AMINA;
+    let room = new_id();
+    o.execute("INSERT INTO rooms (id, school_id, name) VALUES ($1, $2, 'قاعة قديمة')", &[&room, &ids::SIDR]).await.unwrap();
+    o.execute("UPDATE timetable_slots SET room_id = $2, teacher_id = $3 WHERE id = $1", &[&slot, &room, &teacher]).await.unwrap();
+    o.execute("UPDATE rooms SET archived_at = now() WHERE id = $1", &[&room]).await.unwrap();
+    o.execute("UPDATE staff SET ends_on = current_date + 1, ended_reason = 'left' WHERE id = $1", &[&teacher]).await.unwrap();
+
+    let page = format!("/s/sidr/director/office/timetables/{draft}?day=7&slot={slot}");
+    let body = site.get(&page, &cookie).await.body;
+    assert!(body.contains(&format!(r#"<option value="{room}" selected>قاعة قديمة (مؤرشفة)</option>"#)), "{body}");
+    assert!(body.contains(&format!(r#"<option value="{teacher}" selected>"#)) && body.contains("(غادر)"), "{body}");
+    let revision: i32 = o.query_one("SELECT revision FROM timetable_slots WHERE id = $1", &[&slot]).await.unwrap().get(0);
+    let (group, room_id, teacher_id, revision) = (gid::SIDR_FIRST_A.to_string(), room.to_string(), teacher.to_string(), revision.to_string());
+    let fields = [
+        ("slot_group_id", group.as_str()), ("slot_weekday", "7"), ("slot_start_time", "08:00"), ("slot_end_time", "09:00"),
+        ("slot_teacher_id", teacher_id.as_str()), ("slot_room_id", room_id.as_str()), ("slot_revision", revision.as_str()),
+    ];
+    let saved = site.form(&format!("/s/sidr/director/office/timetable-slots/{slot}"), &cookie, &fields).await;
+    assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
+    let row = o.query_one("SELECT room_id, teacher_id FROM timetable_slots WHERE id = $1", &[&slot]).await.unwrap();
+    assert_eq!((row.get::<_, Option<Uuid>>(0), row.get::<_, Option<Uuid>>(1)), (Some(room), Some(teacher)));
+
+    // Without a teacher the draft warns, and the warning leads to the lesson.
+    o.execute("UPDATE timetable_slots SET teacher_id = NULL WHERE id = $1", &[&slot]).await.unwrap();
+    let body = site.get(&format!("/s/sidr/director/office/timetables/{draft}?day=7"), &cookie).await.body;
+    let warnings = body.split(r#"data-testid="tt-warnings""#).nth(1).expect("a warning").split("</section>").next().unwrap();
+    assert!(warnings.contains(&format!("slot={slot}#slot-sheet")) && warnings.contains("الأولى أ"), "{warnings}");
+}

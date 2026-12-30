@@ -242,17 +242,18 @@ async fn the_guardians_tab_offers_change_end_and_order_and_a_scheduled_change_sh
         }
     };
     // كريم: attendance off today; the dialog posts the whole state, so keep it off by leaving the box out.
-    let karim = site
-        .form(
-            &format!("{}/guardians/{}/change", record(sids::STUDENT_AMINE), sids::GUARDIAN_KARIM),
-            &director,
-            &[("relationship", "father"), ("effective_on", &from), ("reason", "الأب لم يعد الدافع")],
-        )
-        .await;
+    // He is the only payer: the form comes back asking who pays next (FR-028), with the mother and «لا
+    // دافع حاليًا», and one answer moves the flag in one step.
+    let url = format!("{}/guardians/{}/change", record(sids::STUDENT_AMINE), sids::GUARDIAN_KARIM);
+    let fields = [("relationship", "father"), ("effective_on", from.as_str()), ("reason", "الأب لم يعد الدافع")];
+    let asked = site.form(&url, &director, &fields).await;
+    assert_eq!(asked.status, StatusCode::CONFLICT, "{}", asked.body);
+    assert!(asked.body.contains(r#"name="new_payer""#) && asked.body.contains("لن يبقى دافع لهذا الطالب"));
+    assert!(asked.body.contains(&format!(r#"<option value="{}""#, sids::GUARDIAN_FATIMA)) && asked.body.contains("لا دافع حاليًا"));
+    let mother = sids::GUARDIAN_FATIMA.to_string();
+    let karim = site.form(&url, &director, &[&fields[..], &[("new_payer", mother.as_str())]].concat()).await;
     assert_eq!(karim.status, StatusCode::SEE_OTHER, "{}", karim.body);
     assert!(karim.header("location").contains("notice=links-changed-scheduled"));
-    let mother = change(sids::GUARDIAN_FATIMA, true, "الأم صارت الدافعة", from.clone()).await;
-    assert_eq!(mother.status, StatusCode::SEE_OTHER, "{}", mother.body);
 
     let tab = site.get(&format!("{}?tab=guardians", record(sids::STUDENT_AMINE)), &director).await;
     assert!(tab.body.contains(r#"data-testid="scheduled-change""#));
@@ -476,7 +477,7 @@ async fn the_history_tab_reads_in_words_newest_first_and_hides_flags_numbers_and
     let on = today(&site).await;
     // Make some history: a payer change, a number change and a desk check.
     let amine = record(sids::STUDENT_AMINE);
-    site.form(&format!("{amine}/guardians/{}/change", sids::GUARDIAN_KARIM), &director, &[("relationship", "father"), ("attendance", "1"), ("effective_on", &iso(on, 10)), ("reason", "تعديل الدافع")]).await;
+    site.form(&format!("{amine}/guardians/{}/change", sids::GUARDIAN_KARIM), &director, &[("relationship", "father"), ("attendance", "1"), ("effective_on", &iso(on, 10)), ("reason", "تعديل الدافع"), ("new_payer", "none")]).await;
     site.form(&format!("{DIRECTOR}/guardians/{}/number", sids::GUARDIAN_FATIMA), &director, &[("phone", "0555 11 22 44"), ("reason", "رقم جديد")]).await;
     site.form(&format!("{DIRECTOR}/guardians/{}/verify", sids::GUARDIAN_FATIMA), &director, &[("document", "id_card"), ("verify_number", "1")]).await;
 
@@ -536,13 +537,23 @@ async fn the_api_changes_ends_and_reorders_links_and_shows_the_scheduled_change(
     let amine = sids::STUDENT_AMINE;
     let url = |path: &str| api(m, path);
 
-    // From next term the payer is the mother.
-    let changed = site
+    // From next term the father no longer pays: with nobody else, the answer names what lifts it (FR-028).
+    let alone = site
         .api(
             Method::POST,
             &url(&format!("/students/{amine}/guardians/{}/change", sids::GUARDIAN_KARIM)),
             &token,
             Some(serde_json::json!({ "effective_on": iso(on, 30), "reason": "الأب لم يعد الدافع", "is_payer": false })),
+        )
+        .await;
+    assert_eq!((alone.status, alone.json()["code"].as_str().unwrap()), (StatusCode::CONFLICT, "no_payer_left"));
+    assert_eq!(alone.json()["needs"], serde_json::json!(["new_payer_id", "leave_without_payer"]));
+    let changed = site
+        .api(
+            Method::POST,
+            &url(&format!("/students/{amine}/guardians/{}/change", sids::GUARDIAN_KARIM)),
+            &token,
+            Some(serde_json::json!({ "effective_on": iso(on, 30), "reason": "الأب لم يعد الدافع", "is_payer": false, "confirmations": { "leave_without_payer": true } })),
         )
         .await;
     assert_eq!(changed.status, StatusCode::OK, "{}", changed.body);
@@ -858,4 +869,163 @@ async fn the_api_changes_status_and_the_duplicates_page_and_api_review_pairs() {
     let bad = site.api(Method::POST, &url("/student-duplicates/resolve"), &token, Some(serde_json::json!({ "student_a_id": x, "student_b_id": y, "resolution": "merge", "reason": "دمج" }))).await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY, "there is no merge");
     assert_eq!(site.api(Method::GET, &api(ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "/student-duplicates"), &teacher, None).await.status, StatusCode::FORBIDDEN);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Applicants, groups on the record, the queue and the merge (FR-024, FR-026, FR-029, FR-032)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_applicant_is_approved_from_the_list_with_a_group_and_no_reason_and_declined_with_one() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let mut pupils = Vec::new();
+    for (name, dob) in [("متقدّم أول", "2015-01-01"), ("متقدّم ثان", "2015-01-02")] {
+        let r = site
+            .form(&format!("{DIRECTOR}/students"), &director, &[("name_ar", name), ("sex", "male"), ("date_of_birth", dob), ("status", "applicant"), ("g0_name_ar", "وليّ المتقدّم"), ("g0_relationship", "father"), ("g0_attendance", "1")])
+            .await;
+        assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+        let location = r.header("location");
+        pupils.push(Uuid::parse_str(location.split("/students/").nth(1).unwrap().split('?').next().unwrap()).unwrap());
+    }
+    let list = format!("{DIRECTOR}/students?view=applicant");
+    let page = site.get(&list, &director).await;
+    let status = |id: Uuid, to: &str| format!("{DIRECTOR}/students/{id}/status?to={to}&#38;ret=");
+    assert!(page.body.contains(&status(pupils[0], "enrolled")) && page.body.contains(&status(pupils[0], "withdrawn")), "both answers on the row");
+    assert!(page.body.contains("<span>قبول</span>") && page.body.contains("<span>رفض</span>"));
+    // Enrolled rows have neither.
+    assert!(!site.get(&format!("{DIRECTOR}/students"), &director).await.body.contains("status?to="));
+
+    // The sheet over the list; the approval needs no reason, and comes back to the list.
+    let group = seed::scheduling::groups::ids::SIDR_QURAN_CIRCLE.to_string();
+    let ret = app::forms::url_encode(&list);
+    let sheet = site.get_fragment(&format!("{DIRECTOR}/students/{}/status?to=enrolled&ret={ret}", pupils[0]), &director).await;
+    assert!(sheet.body.contains(r#"id="invite-sheet""#) && !sheet.body.contains("<html") && sheet.body.contains("السبب (اختياري)") && sheet.body.contains(r#"name="group_id""#));
+    let done = site.form(&format!("{DIRECTOR}/students/{}/status?ret={ret}", pupils[0]), &director, &[("to", "enrolled"), ("effective_on", ""), ("reason", ""), ("group_id", &group)]).await;
+    assert_eq!((done.status, done.header("location")), (StatusCode::SEE_OTHER, format!("{list}&notice=status-changed")));
+    let row = site
+        .db
+        .owner
+        .query_one("SELECT c.reason, (SELECT count(*) FROM group_enrolments e WHERE e.student_id = c.student_id AND e.group_id = $2::text::uuid) FROM student_status_changes c WHERE c.student_id = $1 AND c.to_status = 'enrolled'", &[&pupils[0], &group])
+        .await
+        .unwrap();
+    assert_eq!((row.get::<_, String>(0).as_str(), row.get::<_, i64>(1)), ("enrolment", 1));
+    // Declining needs its reason, and takes no group.
+    let bare = site.form(&format!("{DIRECTOR}/students/{}/status", pupils[1]), &director, &[("to", "withdrawn"), ("reason", "")]).await;
+    assert_eq!(bare.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let declined = site.form(&format!("{DIRECTOR}/students/{}/status", pupils[1]), &director, &[("to", "withdrawn"), ("reason", "لا مكان")]).await;
+    assert_eq!(declined.status, StatusCode::SEE_OTHER);
+    // A return needs one too, and a refused group leaves the status as it was.
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let url = api(ids::MEMBERSHIP_SIDR_DIRECTOR, &format!("/students/{}/status", pupils[1]));
+    let r = site.api(Method::POST, &url, &token, Some(serde_json::json!({ "to": "enrolled" }))).await;
+    assert!(r.status == StatusCode::UNPROCESSABLE_ENTITY && r.json()["errors"]["reason"].is_string(), "{}", r.body);
+    let theirs = seed::scheduling::groups::ids::NOUR_FIRST;
+    let r = site.api(Method::POST, &url, &token, Some(serde_json::json!({ "to": "enrolled", "reason": "عاد", "group_id": theirs }))).await;
+    assert!(r.status == StatusCode::UNPROCESSABLE_ENTITY && r.json()["errors"]["group_id"].is_string(), "{}", r.body);
+    let status: String = site.db.owner.query_one("SELECT status::text FROM students WHERE id = $1", &[&pupils[1]]).await.unwrap().get(0);
+    assert_eq!(status, "withdrawn");
+    // The empty groups tab offers the way in, and returns to it.
+    let tab = site.get(&format!("{DIRECTOR}/students/{}?tab=groups", sids::STUDENT_NOUR_DIN_1), &director).await;
+    assert!(tab.body.contains(&format!("{DIRECTOR}/students/groups?id={}", sids::STUDENT_NOUR_DIN_1)) && tab.body.contains("إضافة إلى مجموعة"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_record_opens_with_the_first_guardian_and_leads_back_to_the_filtered_list() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let url = format!("{DIRECTOR}/students/{}", sids::STUDENT_AMINE);
+    let page = site.get(&url, &director).await;
+    let card = page.body.split(r#"data-testid="first-guardian""#).nth(1).expect("the guardian to call first").split("</section>").next().unwrap().to_string();
+    assert!(card.contains("فاطمة بن علي") && card.contains("الأم") && card.contains("صلة غير موثّقة") && card.contains("tel:"), "{card}");
+    // Without the contact permission: the name and the relationship, no number and no call.
+    let plain = plain_admin(&site).await;
+    let cookie = site.cookie_for(plain).await;
+    let page = site.get(&format!("/s/sidr/administrator/students/{}", sids::STUDENT_AMINE), &cookie).await;
+    assert!(page.body.contains(r#"data-testid="first-guardian""#) && !page.body.contains("tel:"));
+
+    // Back: the students list, or the list the record was opened from; never another place.
+    let back = |body: &str| body.split(r#"<a class="hdr-btn" href=""#).nth(1).unwrap().split('"').next().unwrap().replace("&#38;", "&");
+    assert_eq!(back(&site.get(&url, &director).await.body), format!("{DIRECTOR}/students"));
+    let list = format!("{DIRECTOR}/students?view=attention&sort=name");
+    let row = site.get(&list, &director).await;
+    assert!(row.body.contains("?ret=%2Fs%2Fsidr%2Fdirector%2Fstudents%3Fview%3Dattention"), "a row of a narrowed list carries it");
+    let from = site.get(&format!("{url}?ret={}", app::forms::url_encode(&list)), &director).await;
+    assert_eq!(back(&from.body), list);
+    assert!(from.body.contains("tab=guardians&#38;ret="), "kept from tab to tab");
+    for foreign in ["https://example.test/", "//example.test", "/s/nour/director/students"] {
+        let page = site.get(&format!("{url}?ret={}", app::forms::url_encode(foreign)), &director).await;
+        assert_eq!(back(&page.body), format!("{DIRECTOR}/students"), "{foreign}");
+    }
+    // The presence request stays first; the invite is not a header action (057 FR-006).
+    let header = page_actions(&from.body);
+    assert!(header.find("presence/new").unwrap() < header.find("/edit").unwrap_or(usize::MAX) && !header.contains("/invite?"), "{header}");
+    // The order buttons say what they do.
+    let tab = site.get(&format!("{url}?tab=guardians"), &director).await;
+    assert!(tab.body.contains("<span>تقديم في ترتيب الاتصال</span>"));
+}
+
+fn page_actions(body: &str) -> String {
+    body.split(r#"class="page-actions band-actions""#).nth(1).unwrap().split("</header>").next().unwrap().to_string()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_duplicate_guardian_is_merged_from_their_page_and_the_queue_leads_to_the_next_one() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    // A second record of فاطمة, made by a shared number confirmed by mistake.
+    let r = site
+        .form(
+            &format!("{DIRECTOR}/students"),
+            &director,
+            &[("name_ar", "طفل النسخة"), ("sex", "male"), ("date_of_birth", "2016-07-07"), ("status", "enrolled"), ("g0_name_ar", "فاطمة بن علي"), ("g0_relationship", "mother"), ("g0_attendance", "1"), ("g0_payer", "1"), ("g0_phone", "0555112233"), ("confirm_phone", "1")],
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let pupil = Uuid::parse_str(r.header("location").split("/students/").nth(1).unwrap().split('?').next().unwrap()).unwrap();
+    let copy: Uuid = site.db.owner.query_one("SELECT guardian_id FROM guardian_links WHERE student_id = $1", &[&pupil]).await.unwrap().get(0);
+    let merge = format!("{DIRECTOR}/guardians/{copy}/merge");
+    assert!(site.get(&format!("{DIRECTOR}/guardians/{copy}"), &director).await.body.contains(&merge));
+    let found = site.get(&format!("{merge}?q={}", app::forms::url_encode("فاطمة")), &director).await;
+    assert!(found.body.contains(&format!("{merge}?into={}", sids::GUARDIAN_FATIMA)) && found.body.contains("الأبناء: ") && !found.body.contains("0555") && !found.body.contains(&format!("?into={copy}")));
+    let review = site.get(&format!("{merge}?into={}", sids::GUARDIAN_FATIMA), &director).await;
+    assert!(review.body.contains("طفل النسخة") && review.body.contains("لا يُحذف شيء") && !review.body.contains(r#"name="unite_flags""#), "{}", review.body);
+    let into = sids::GUARDIAN_FATIMA.to_string();
+    let bare = site.form(&merge, &director, &[("into_guardian_id", &into), ("reason", "")]).await;
+    assert_eq!(bare.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let done = site.form(&merge, &director, &[("into_guardian_id", &into), ("reason", "سُجّلت مرتين")]).await;
+    assert_eq!((done.status, done.header("location")), (StatusCode::SEE_OTHER, format!("{DIRECTOR}/guardians/{into}?notice=guardians-merged")));
+    let current: Vec<Uuid> = site.db.owner.query("SELECT guardian_id FROM guardian_links WHERE student_id = $1 AND ends_on IS NULL", &[&pupil]).await.unwrap().iter().map(|r| r.get(0)).collect();
+    assert_eq!(current, [sids::GUARDIAN_FATIMA]);
+    // The copy stays readable, says where the person is, and is gone from the list.
+    let old = site.get(&format!("{DIRECTOR}/guardians/{copy}"), &director).await;
+    assert!(old.status == StatusCode::OK && old.body.contains("هذا السجل مدموج مع وليّ أمر آخر.") && !old.body.contains(&merge));
+    assert!(!site.get(&format!("{DIRECTOR}/guardians"), &director).await.body.contains(&copy.to_string()));
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let again = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, &format!("/guardians/{copy}/merge")), &token, Some(serde_json::json!({ "into_guardian_id": into, "reason": "مرة أخرى" }))).await;
+    assert_eq!((again.status, again.json()["code"].as_str()), (StatusCode::CONFLICT, Some("guardian_merged")));
+    // Not for a teacher.
+    let teacher = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let r = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_AMINA_TEACHER, &format!("/guardians/{into}/merge")), &teacher, Some(serde_json::json!({}))).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+
+    // Who cannot invite reads who can, on a teacher's page as on a guardian's, with no invitation state.
+    let plain = plain_admin(&site).await;
+    let cookie = site.cookie_for(plain).await;
+    let hala = seed::scheduling::groups::ids::STAFF_SIDR_HALA;
+    site.db.owner.execute("DELETE FROM memberships m USING staff s WHERE s.id = $1 AND m.person_id = s.person_id AND m.account_id IS NULL", &[&hala]).await.ok();
+    let page = site.get(&format!("/s/sidr/administrator/office/staff/{hala}"), &cookie).await;
+    let account: bool = site.db.owner.query_one("SELECT EXISTS (SELECT 1 FROM memberships m JOIN staff s ON s.person_id = m.person_id WHERE s.id = $1 AND m.account_id IS NOT NULL AND m.status <> 'ended')", &[&hala]).await.unwrap().get(0);
+    assert_eq!(page.body.contains(r#"data-testid="staff-invite-ask""#), !account);
+    assert!(!page.body.contains(r#"data-testid="invite-offer""#));
+
+    // The queue: «توثيق والتالي» stamps this one and opens the next, with the same queue behind it.
+    let queue = format!("{DIRECTOR}/guardians?view=identity");
+    let list = site.get(&queue, &director).await;
+    assert!(list.body.contains("الهوية غير موثّقة"));
+    let ret = app::forms::url_encode(&queue);
+    let page = site.get(&format!("{DIRECTOR}/guardians/{into}?ret={ret}"), &director).await;
+    assert!(page.body.contains("توثيق والتالي"));
+    let next = site.form(&format!("{DIRECTOR}/guardians/{into}/verify?ret={ret}"), &director, &[("document", "id_card"), ("next", "1")]).await;
+    assert_eq!(next.status, StatusCode::SEE_OTHER);
+    assert!(next.header("location").contains("notice=guardians-verified-next&ret=") && !next.header("location").contains(&into), "{}", next.header("location"));
 }

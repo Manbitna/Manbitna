@@ -16,7 +16,7 @@ Added to `crates/app/src/mcp/catalog.rs`; each maps 1-to-1 to an API route in `o
 | `withdraw_behaviour_note` | `POST /behaviour-notes/{id}/withdraw` | destructive |
 | `acknowledge_behaviour_note` | `POST /behaviour-notes/{id}/acknowledge` | state-changing |
 | `forward_behaviour_note` | `POST /behaviour-notes/{id}/forward` | destructive |
-| `set_behaviour_follow_up` | `PUT /behaviour-notes/{id}/follow-up` | state-changing |
+| `set_behaviour_follow_up` | `PUT /behaviour-notes/{id}/follow-up`: a date, `done: true` (FR-045), or neither to cancel | state-changing |
 | `record_behaviour_contact_outcome` | `POST /behaviour-notes/{id}/contact-outcome` | state-changing |
 | `list_behaviour_staff_messages` | `GET /behaviour-notes/{id}/staff-messages` | read-only |
 | `send_behaviour_staff_message` | `POST /behaviour-notes/{id}/staff-messages` | state-changing |

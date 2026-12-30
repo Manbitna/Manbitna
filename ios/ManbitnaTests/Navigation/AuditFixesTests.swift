@@ -3,14 +3,15 @@ import Testing
 
 /// 017 FR-040: the small fixes of the 2026-12-12 UX audit.
 @Suite struct AuditFixesTests {
-    @Test func registersListShowsWhatIsToDoFirstOldestFirstThenSentNewestFirst() {
+    @Test func registersToDoAreListedOldestFirstAndSentOnesNewestFirst() {
         let items = [
             listing("sent-old", date: "2026-12-07", status: "submitted"),
             listing("todo-new", date: "2026-12-11", status: "untouched"),
             listing("sent-new", date: "2026-12-10", status: "submitted"),
             listing("todo-old", date: "2026-12-09", status: "in_progress"),
         ]
-        #expect(items.toDoFirst.map(\.session.id) == ["todo-old", "todo-new", "sent-new", "sent-old"])
+        #expect(items.inView("todo").map(\.session.id) == ["todo-old", "todo-new"])
+        #expect(items.inView("sent").map(\.session.id) == ["sent-new", "sent-old"])
     }
 
     @Test func emptyIsolateIsNothing() {

@@ -15,7 +15,7 @@ shipped `.sheet` (centred modal from 600 px, bottom sheet below; FR-037). Same r
 | GET/POST | `behaviour-notes/{id}/withdraw` | author within window, director | Dialog, reason required (FR-029) |
 | POST | `behaviour-notes/{id}/acknowledge` | director | FR-020 |
 | GET/POST | `behaviour-notes/{id}/forward` | director | Sheet: recipients (005 FR-030), signed word, acknowledgement, preview (FR-021) |
-| POST | `behaviour-notes/{id}/follow-up` | director | Set or clear the date (FR-023) |
+| POST | `behaviour-notes/{id}/follow-up` | director | Set the date (`on`), close it as done (`done`) or cancel it (`clear`) (FR-023, FR-045) |
 | GET/POST | `behaviour-notes/{id}/call` | director with contact permission | 002 call sheet, then 004 outcome linked to the note (FR-022) |
 | POST | `behaviour-notes/{id}/messages` | author, director | Staff thread message (FR-017) |
 | GET | `students/{id}?tab=behaviour` | director (all, term counts), teacher (own notes) | «السلوك» tab and «ملاحظة سلوك» header action (FR-004, FR-025, FR-026) |

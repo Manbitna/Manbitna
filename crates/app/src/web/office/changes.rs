@@ -117,7 +117,7 @@ fn change_view(c: &ChangeRow, tr: Translator, fmt: &SchoolFormat, names: &Names,
     ChangeView {
         id: c.id.to_string(),
         label: match c.date {
-            Some(d) => format!("{} · {}", c.group_label, fmt.date(d)),
+            Some(d) => format!("{} · {}", c.group_label, fmt.session_day(d)),
             None => c.group_label.clone(),
         },
         summary: summary_of(c, tr, fmt, names),
@@ -268,6 +268,7 @@ fn set_of(form: &Form) -> SetForm {
     SetForm {
         session_change_ids: form.all("session_change_ids").iter().map(|s| s.to_string()).collect(),
         calendar_exception_ids: form.all("calendar_exception_ids").iter().map(|s| s.to_string()).collect(),
+        notify_families: form.get("notify").is_some(),
     }
 }
 
@@ -347,15 +348,21 @@ async fn publish(
     State(config): State<Config>,
     Extension(db): Extension<Db>,
     Extension(queue): Extension<TimetableQueue>,
+    events: Option<Extension<crate::jobs::EventsQueue>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::PublishChanges);
+    let school = req.actor.school_id;
     let root = office_root(&req.actor);
     let tr = crate::page::translator_for_actor(&req.actor);
     let form = Form::parse(&body);
     let set = set_of(&form);
     match changes::publish(req, queue.as_ref(), uuid_v7((config.now_ms)()), &set).await {
-        Ok(done) => Ok(see_other(&format!("{root}/publications/{}?notice=changes-published", done.publication.id))),
+        Ok((done, pending)) => {
+            drop(conn);
+            changes::announce(&db, events.as_ref().map(|q| &q.0), school, pending, (config.now_ms)()).await;
+            Ok(see_other(&format!("{root}/publications/{}?notice=changes-published", done.publication.id)))
+        }
         Err(failed) => {
             let s = shown(failed, tr, &auth)?;
             let req = auth.begin(&mut conn).await?;

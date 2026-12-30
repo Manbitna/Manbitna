@@ -25,8 +25,6 @@ enum MbFieldKind: Sendable {
     case number
     /// A number plus the school's currency suffix, tabular digits.
     case amount
-    /// Time of day, `HH:MM`, left to right, tabular digits.
-    case time
 
     var isLTR: Bool { self != .text }
 
@@ -34,7 +32,6 @@ enum MbFieldKind: Sendable {
     func filter(_ raw: String) -> String {
         switch self {
         case .number, .amount: normalizeArabicDigits(raw)
-        case .time: String(normalizeArabicDigits(raw).filter { $0.isASCII && ($0.isNumber || $0 == ":") }.prefix(5))
         case .text, .ltr: raw
         }
     }
@@ -44,7 +41,6 @@ enum MbFieldKind: Sendable {
         case .number: .numberPad
         case .amount: .decimalPad
         case .ltr: .emailAddress
-        case .time: .numbersAndPunctuation
         case .text: .default
         }
     }
@@ -85,11 +81,16 @@ struct MbTextField: View {
     var required = false
     /// Centres the label over the field, for centred pages such as sign-in.
     var labelCentered = false
+    /// Takes the keyboard when it appears.
+    var autofocus = false
+    /// For numbers that can be negative; nil follows `kind`.
+    var keyboard: UIKeyboardType?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.isEnabled) private var environmentEnabled
     @ScaledMetric(relativeTo: .body) private var control = Tokens.Size.control
     @FocusState private var focused: Bool
+    @Environment(\.mbRefused) private var refused
 
     private var hasError: Bool { !(error ?? "").isEmpty }
     private var isEnabled: Bool { enabled && environmentEnabled }
@@ -105,7 +106,10 @@ struct MbTextField: View {
                 .accessibilityHidden(true)
             HStack(spacing: Tokens.Space.s2) {
                 field
-                    .environment(\.layoutDirection, kind.isLTR ? .leftToRight : layoutDirection)
+                    // The left edge, asked for as the trailing one: `.leading` follows the keyboard's language, and with
+                    // an Arabic keyboard the digits being typed were laid out past the visible part of the field.
+                    .multilineTextAlignment(kind.isLTR ? .trailing : .leading)
+                    .environment(\.layoutDirection, kind.isLTR ? .rightToLeft : layoutDirection)
                 if kind == .amount, let currencySuffix, !currencySuffix.isEmpty {
                     Text(verbatim: currencySuffix).mbText(theme.type.small).foregroundStyle(colors.fg2)
                         .accessibilityHidden(true)
@@ -133,18 +137,58 @@ struct MbTextField: View {
         let binding = Binding(get: { text }, set: { text = kind.filter($0) })
         return TextField("", text: binding)
             .focused($focused)
-            .mbText(kind == .time ? theme.type.mono : theme.type.body)
+            .mbText(theme.type.body)
             .monospacedDigit()
             .foregroundStyle(isEnabled ? theme.colors.fg : theme.colors.stone)
             .tint(theme.colors.main)
-            .keyboardType(kind.keyboard)
+            .keyboardType(keyboard ?? kind.keyboard)
+            .onAppear { if autofocus { focused = true } }
+            .onChange(of: refused) { _, attempt in if attempt > 0 { focused = true } }
             .textInputAutocapitalization(kind.isLTR ? .never : nil)
             .autocorrectionDisabled(kind.isLTR)
             .disabled(!isEnabled || readOnly)
-            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(required ? "\(label) *" : label)
             .accessibilityHint(hasError ? (error ?? "") : (help ?? ""))
+    }
+}
+
+/// A refused form shows and focuses its first refused field: `attempt` counts the refusals, so that the same
+/// field shows again after a second one.
+struct MbRefusal: Equatable {
+    var field: String?
+    var attempt = 0
+}
+
+private struct MbRefusedKey: EnvironmentKey { static let defaultValue = 0 }
+
+extension EnvironmentValues {
+    /// Above zero for the field a refusal points at.
+    var mbRefused: Int {
+        get { self[MbRefusedKey.self] }
+        set { self[MbRefusedKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Names a field of the form for `mbReveals`.
+    func mbField(_ key: String, _ refusal: MbRefusal) -> some View {
+        id(key).environment(\.mbRefused, refusal.field == key ? refusal.attempt : 0)
+    }
+}
+
+/// Wraps the scroll view of a form: scrolls to the field the refusal names.
+struct MbReveals<Content: View>: View {
+    let refusal: MbRefusal
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            content.onChange(of: refusal) { _, now in
+                guard let field = now.field else { return }
+                withAnimation { proxy.scrollTo(field, anchor: .center) }
+            }
+        }
     }
 }
 
@@ -234,6 +278,8 @@ struct MbCodeInput: View {
     var label: String?
     var error: String?
     var locked = false
+    /// Takes the keyboard as it appears.
+    var autofocus = false
     var resendLabel: String?
     var onResend: (() -> Void)?
     var onComplete: (() -> Void)?
@@ -244,13 +290,14 @@ struct MbCodeInput: View {
     @FocusState private var focused: Bool
 
     init(
-        code: Binding<String>, label: String? = nil, error: String? = nil, locked: Bool = false,
+        code: Binding<String>, label: String? = nil, error: String? = nil, locked: Bool = false, autofocus: Bool = false,
         resendLabel: String? = nil, onResend: (() -> Void)? = nil, onComplete: (() -> Void)? = nil
     ) {
         _code = code
         self.label = label
         self.error = error
         self.locked = locked
+        self.autofocus = autofocus
         self.resendLabel = resendLabel
         self.onResend = onResend
         self.onComplete = onComplete
@@ -299,6 +346,7 @@ struct MbCodeInput: View {
                 MbLink(resendLabel, enabled: !locked, action: onResend)
             }
         }
+        .onAppear { if autofocus { focused = true } }
         .onChange(of: code) { old, new in
             if Self.sanitize(old).count < Self.length, Self.sanitize(new).count == Self.length { onComplete?() }
         }

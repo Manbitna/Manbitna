@@ -27,6 +27,8 @@ enum Admin {
         var id: String
         var role: String
         var status: String
+        /// The permissions that mean something for this role (057 FR-016).
+        var applicablePermissions: [String] = []
 
         /// A role that can still be ended.
         var canManage: Bool { status == "active" || status == "invited" }
@@ -107,7 +109,7 @@ enum Admin {
     }
 }
 
-protocol AdminService: Sendable {
+protocol AdminService: Sendable, BulkInviteService {
     func people(query: String?, cursor: String?) async throws(APIError) -> Admin.PeoplePage
     /// The people of the data view (046): `view`, `q`, `show`, `role`.
     func peopleList(_ query: [String: String], cursor: String?) async throws(APIError) -> MbDataPage<Admin.Person>
@@ -147,7 +149,7 @@ private extension Admin.Person {
     init(_ p: Wire.Person) {
         self.init(
             id: p.personId, nameAr: p.nameAr, nameLatin: p.nameLatin, email: p.email,
-            memberships: p.memberships.map { Admin.Membership(id: $0.membershipId, role: $0.role.rawValue, status: $0.status.rawValue) },
+            memberships: p.memberships.map { Admin.Membership(id: $0.membershipId, role: $0.role.rawValue, status: $0.status.rawValue, applicablePermissions: $0.applicablePermissions ?? []) },
             insured: p.insured,
             account: p.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
             dateOfBirth: p.dateOfBirth
@@ -228,6 +230,22 @@ struct LiveAdminService: AdminService {
                 try await client.setPersonEmail(
                     path: .init(membershipId: membershipId, personId: personId), body: .json(.init(email: email))
                 ).ok.body.json
+            )
+        }
+    }
+
+    func inviteMany(_ whom: InviteMany, preview: Bool) async throws(APIError) -> InviteManyResult {
+        try await API.run {
+            let body: Wire.InviteMany = switch whom {
+            case .persons(let ids): .init(personIds: ids)
+            case .students(let ids): .init(studentIds: ids)
+            }
+            let answer = try await client.inviteMany(
+                path: .init(membershipId: membershipId), query: .init(preview: preview ? true : nil), body: .json(body)
+            ).ok.body.json
+            return InviteManyResult(
+                invited: answer.invited, queued: answer.queued, noEmail: answer.noEmail, alreadySent: answer.alreadySent,
+                hasAccount: answer.hasAccount, unverified: answer.unverified, remaining: answer.remaining
             )
         }
     }

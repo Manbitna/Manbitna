@@ -2,6 +2,7 @@ package com.manbitna.app.calendar
 
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.FakeSchedulingApi
+import com.manbitna.app.api.NamedRef
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,5 +53,16 @@ class CalendarViewModelTest {
         assertFalse(ok)
         assertEquals("يتداخل هذا الفصل مع فصل آخر.", vm.problem?.title)
         assertEquals("تاريخ البداية متداخل", vm.problem?.errors?.get("starts_on"))
+    }
+
+    /** 003 FR-027: a room belongs to one of the school's active campuses. */
+    @Test
+    fun aRoomIsAddedToTheChosenCampus() = runBlocking {
+        val api = FakeSchedulingApi()
+        val vm = CalendarViewModel(api) { listOf(NamedRef("c-1", "المقر الرئيسي")) }
+        vm.loadAll()
+        assertEquals("c-1", vm.campuses.single().id)
+        assertTrue(vm.createRoom("غرفة 6", vm.campuses.single().id))
+        assertEquals("c-1", api.rooms.single().campusId)
     }
 }

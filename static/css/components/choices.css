@@ -50,7 +50,7 @@
   margin: 0;
   background-color: var(--mb-bg);
   border: var(--mb-hair) solid var(--mb-stone);
-  border-radius: var(--mb-radius-control);
+  border-radius: 4px;
   cursor: pointer;
   transition: background-color var(--mb-dur-fast) var(--mb-ease);
 }
@@ -124,6 +124,11 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.sheet-body > .form-body > .radios,
+.sheet-body > .form-body > .sc-other {
+  margin-block-start: var(--mb-space-3);
 }
 
 .radios > legend {
@@ -210,6 +215,8 @@
   inline-size: 44px;
   block-size: 24px;
   margin: 0;
+  padding: 0;
+  border: 0;
   background-color: var(--mb-stone);
   border-radius: var(--mb-radius-pill);
   cursor: pointer;
@@ -228,11 +235,13 @@
   transition: inset-inline-start var(--mb-dur-fast) var(--mb-ease);
 }
 
-.switch-input:checked {
+.switch-input:checked,
+.switch-input[aria-checked="true"] {
   background-color: var(--mb-main);
 }
 
-.switch-input:checked::before {
+.switch-input:checked::before,
+.switch-input[aria-checked="true"]::before {
   inset-inline-start: 22px;
 }
 
@@ -241,8 +250,11 @@
   cursor: not-allowed;
 }
 
-.switch-input:disabled:checked {
-  background-color: var(--mb-stone);
+/* Locked on keeps the on colour, paler: stone is the colour of an off switch. */
+.switch-input:disabled:checked,
+.switch-input[aria-checked="true"]:disabled {
+  background-color: var(--mb-main);
+  opacity: 0.5;
 }
 
 /* Segmented control: a 1 px outline split into equal segments. */

@@ -35,6 +35,8 @@ pub struct Facts {
     pub session_id: Uuid,
     pub language: String,
     pub digit_system: String,
+    pub month_names: String,
+    pub calendar_display: String,
     pub school_label: String,
     pub group_label: String,
     pub date: NaiveDate,
@@ -54,7 +56,8 @@ const FACTS: &str = "\
 SELECT o.id, x.session_id, sc.default_language, sc.digit_system::text, coalesce(sc.name_ar, sc.name_latin), g.label, \
        s.session_date, s.start_time, s.end_time, r.name, tp.name_ar, tp.name_latin, t.default_key::text, t.label, x.note, \
        s.status = 'cancelled', \
-       EXISTS (SELECT 1 FROM extra_session_notices n WHERE n.school_id = x.school_id AND n.session_id = x.session_id AND n.kind = 'first') \
+       EXISTS (SELECT 1 FROM extra_session_notices n WHERE n.school_id = x.school_id AND n.session_id = x.session_id AND n.kind = 'first'), \
+       sc.month_names::text, sc.calendar_display::text \
   FROM attendance_outbox o \
   JOIN schools sc ON sc.id = o.school_id \
   JOIN extra_sessions x ON x.school_id = o.school_id AND x.session_id = (o.payload->>'session_id')::uuid \
@@ -93,6 +96,8 @@ pub async fn facts(job: &Job<'_>, ids: &[Uuid]) -> Result<Vec<Facts>> {
                 note: r.try_get(14)?,
                 cancelled: r.try_get(15)?,
                 announced: r.try_get(16)?,
+                month_names: r.try_get(17)?,
+                calendar_display: r.try_get(18)?,
             })
         })
         .collect()
@@ -308,6 +313,8 @@ mod tests {
             session_id: Uuid::nil(),
             language: "ar".into(),
             digit_system: "western".into(),
+            month_names: "maghreb".into(),
+            calendar_display: "gregorian".into(),
             school_label: String::new(),
             group_label: String::new(),
             date: NaiveDate::from_ymd_opt(2027, 1, 4).unwrap(),

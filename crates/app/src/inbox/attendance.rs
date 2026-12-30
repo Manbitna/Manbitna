@@ -14,6 +14,7 @@ use i18n::{Args, Lang, Translator};
 use super::delivery::Work;
 use crate::http::{Db, uuid_v7};
 use crate::jobs::{EventsMessage, JobError, job_id};
+use crate::render::SchoolFormat;
 
 /// Projects the events of `message` and returns the fan-out work of the new intents.
 pub async fn project(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<Vec<Work>, JobError> {
@@ -24,6 +25,8 @@ pub async fn project(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<Ve
     let mut work = super::extra_sessions::project(db, message, now_ms).await?;
     // 038: likewise the cancelled and restored sessions.
     work.extend(super::session_cancel::project(db, message, now_ms).await?);
+    // 003 FR-025: and the published changes and holidays.
+    work.extend(super::session_change::project(db, message, now_ms).await?);
     let mut conn = db.lease().await.map_err(|_| JobError("inbox database unavailable".into()))?;
     let job = begin_job(&mut conn, message.school_id, job_id(now_ms)).await?;
     let facts = attendance::facts(&job, &message.outbox_ids).await?;
@@ -45,8 +48,10 @@ pub fn body(f: &EventFacts) -> Option<String> {
         Lang::parse(&f.language).unwrap_or(Lang::DEFAULT),
         arabic::DigitSystem::from_code(&f.digit_system).unwrap_or(arabic::DigitSystem::Arab),
     );
-    let date = f.on_date.map(|d| d.format("%Y-%m-%d").to_string()).unwrap_or_default();
-    let time = f.start_time.map(|t| t.format("%H:%M").to_string()).unwrap_or_default();
+    // The facts are already on the school's clock, so the zone is not read.
+    let fmt = SchoolFormat::of(tr, &f.month_names, &f.calendar_display, "");
+    let date = f.on_date.map(|d| fmt.session_day(d)).unwrap_or_default();
+    let time = f.start_time.map(|t| fmt.digits(&t.format("%H:%M").to_string())).unwrap_or_default();
     let group = f.group_label.clone().unwrap_or_default();
     let child = f.child_name.clone().unwrap_or_default();
     let mark = f.mark.as_deref().map(|m| tr.t(&format!("mark-{m}"))).unwrap_or_default();
@@ -85,6 +90,8 @@ mod tests {
             kind: kind.into(),
             language: "ar".into(),
             digit_system: "latn".into(),
+            month_names: "maghreb".into(),
+            calendar_display: "gregorian".into(),
             school_label: "مدرسة".into(),
             child_name: Some("سارة".into()),
             group_label: Some("الأول أ".into()),
@@ -99,7 +106,7 @@ mod tests {
         for kind in ["absence.reported", "absence.confirmed", "absence.withdrawn", "cover.decided", "register.reminder", "attendance.visible", "attendance.arrived"] {
             let text = body(&facts(kind)).expect(kind);
             assert!(!text.trim().is_empty() && text.chars().count() <= 4000, "{kind}");
-            assert!(text.contains("2026-12-10"), "{kind}: {text}");
+            assert!(text.contains("الخميس 10 ديسمبر 2026") && !text.contains("2026-12"), "009 FR-036, {kind}: {text}");
             assert!(!text.contains("inbox-att"), "{kind} has no message: {text}");
         }
         let visible = body(&facts("attendance.visible")).unwrap();

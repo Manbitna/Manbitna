@@ -47,6 +47,25 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun anAddressThatCannotBeOneIsRefusedUnderTheFieldAndNothingIsSent() = runTest {
+        // 001 FR-028.
+        for (bad in listOf("امينة@مدرسة.جزائر", "amina", "amina@sidr", "@sidr.example", "a b@sidr.example", "a@b@sidr.example", "amina@.example", "amina@sidr.")) {
+            val vm = SignInViewModel(FakeAuthApi(), InMemorySessionStore(), this, deviceLabel = "Pixel 7")
+            vm.setEmail(bad)
+            vm.requestCode()
+            advanceUntilIdle()
+            assertEquals(bad, SignInStep.Email, vm.state.value.step)
+            assertEquals(bad, true, vm.state.value.emailInvalid)
+            vm.setEmail("amina@sidr.example ")
+            assertEquals(false, vm.state.value.emailInvalid)
+            vm.requestCode()
+            advanceUntilIdle()
+            assertEquals(SignInStep.Code, vm.state.value.step)
+            assertEquals(false, vm.state.value.resent)
+        }
+    }
+
+    @Test
     fun wrongCodeSurfacesServerTitleAndAttemptsLeftWithoutStoringToken() = runTest {
         val store = InMemorySessionStore()
         val api = FakeAuthApi(

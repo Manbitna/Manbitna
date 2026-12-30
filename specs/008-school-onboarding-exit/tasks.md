@@ -38,3 +38,10 @@
 - Two simultaneous "send new link" submits racing an acceptance are not covered by a test.
 - Demo copy registration happens on first mailbox store; an interruption before it leaves the
   copy unregistered (startup guard fails closed).
+
+## Amendment 2026-12-29: setup checklist (FR-011 to FR-013)
+
+- [x] T010 Setup flags in `crates/db/src/setup.rs`, `crates/app/src/setup.rs`, the Home block `homes/_setup.html` and `setup` in `HomeSummary` (012 openapi); tests `home_api.rs`, `office_home_attention.rs` (FR-011)
+- [x] T011 One "missing" component used by the group, extra session, fee schedule, fee generation and timetable forms; page tests (FR-012)
+- [x] T012 Migration `0141`: weekend of a new school (FR-013)
+- [ ] T013 [and] [ios] The checklist and the missing prerequisites on the phones (FR-011, FR-012)

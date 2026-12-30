@@ -234,9 +234,14 @@ async fn a_teacher_adds_for_her_group_sees_a_redacted_check_and_only_her_own_ses
         .json();
     let teachers = oc["free_teachers"].as_array().unwrap_or_else(|| panic!("{oc}"));
     assert!(!teachers.is_empty() && teachers.iter().all(|t| t["name"].is_string() && t["free"].is_boolean()), "{oc}");
-    let drafted = site
-        .api(Method::POST, DIRECTOR, "/extra-sessions", &director, Some(json!({ "group_id": gid::SIDR_SECOND_B, "date": sunday.to_string(), "start": "16:00", "end": "17:00", "type_id": type_id, "draft": true })))
-        .await;
+    // FR-014 (2026-12-29): the group's teacher is named for the picker, and nobody is refused on the field.
+    let own = teachers.iter().find(|t| t["group_teacher"] == true).unwrap_or_else(|| panic!("{oc}"));
+    assert_eq!(own["teaching"], true);
+    let draft = |teacher: Value| json!({ "group_id": gid::SIDR_SECOND_B, "date": sunday.to_string(), "start": "16:00", "end": "17:00", "type_id": type_id, "teacher_id": teacher, "draft": true });
+    let nobody = site.api(Method::POST, DIRECTOR, "/extra-sessions", &director, Some(draft(Value::Null))).await;
+    assert_eq!(nobody.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", nobody.body);
+    assert_eq!(nobody.json()["errors"]["teacher_id"], "اختر المعلّم.");
+    let drafted = site.api(Method::POST, DIRECTOR, "/extra-sessions", &director, Some(draft(own["id"].clone()))).await;
     assert_eq!(drafted.status, StatusCode::ACCEPTED, "{}", drafted.body);
     assert!(drafted.json()["change_id"].is_string());
 

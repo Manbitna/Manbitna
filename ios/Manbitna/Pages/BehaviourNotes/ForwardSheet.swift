@@ -15,6 +15,7 @@ struct ForwardSheet: View {
     @State private var ack = true
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.schoolName) private var schoolName
 
     private var chosen: [String] {
         (preview?.recipients ?? []).map(\.guardianId).filter { !unticked.contains($0) }
@@ -37,6 +38,7 @@ struct ForwardSheet: View {
                 }
                 FamilyCopyCard(copy: preview.copy)
                 Text(verbatim: l10n.t("behaviour-forward-unchanged")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                Text(verbatim: l10n.t("behaviour-compose-push-line", schoolName)).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                 MbTextArea(label: l10n.t("behaviour-forward-word"), text: $word, maxChars: 280)
                     .accessibilityIdentifier("behaviour.forward.word")
                 MbSwitch(label: l10n.t("behaviour-forward-ack"), isOn: $ack)
@@ -49,7 +51,7 @@ struct ForwardSheet: View {
                     let text = word.trimmingCharacters(in: .whitespacesAndNewlines)
                     let ask = ack
                     Task {
-                        let done = await model.run { [model] () throws(APIError) in
+                        let done = await model.run("behaviour-event-forwarded") { [model] () throws(APIError) in
                             try await model.service.forward(model.noteId, guardianIds: ids, word: text.isEmpty ? nil : text, ack: ask)
                         }
                         if done { onDone() }

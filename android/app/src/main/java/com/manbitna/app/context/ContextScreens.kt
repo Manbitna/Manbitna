@@ -64,8 +64,6 @@ fun ContextChooserScreen(
     activeMembershipId: String?,
     onSelect: (String) -> Unit,
     onSignOut: () -> Unit,
-    /** The signed-in person's form of address (same person in every membership, FR-019). */
-    formOfAddress: String? = null,
     errorTitle: String? = null,
 ) {
     Scaffold(
@@ -125,7 +123,7 @@ fun ContextChooserScreen(
                                 }
                                 Spacer(Modifier.height(MbTokens.Space.s1))
                                 Text(
-                                    text = "${roleLabel(m.role, formOfAddress)} · ${m.personName}",
+                                    text = "${roleLabel(m.role, m.formOfAddress)} · ${m.personName}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

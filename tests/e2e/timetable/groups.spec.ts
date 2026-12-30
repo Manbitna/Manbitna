@@ -72,19 +72,23 @@ async function createGroup(page: Page, g: { label: string; programme: string; ca
   return id!;
 }
 
+/** The one button of the add form, for one pupil or several (003 FR-010a). */
+const ADD = 'إضافة إلى مجموعة';
+
 /** Finds a student by name with the page's own search and adds them from `from`. */
 async function addStudent(page: Page, group: string, name: string, from: string, reason?: string) {
   await page.goto(`${GROUPS}/${group}`);
   await page.locator('.band-actions a[href="#add-pupil"]').click();
   await page.locator('#add_starts_on').fill(from);
   await page.locator('[data-testid=group-add] #pq').fill(name);
-  await expect(page.locator('#add_student_id option', { hasText: name }).first()).toHaveCount(1);
-  await expect(page.locator('#add_starts_on')).toHaveValue(from);
-  const value = await page.locator('#add_student_id option', { hasText: name }).first().getAttribute('value');
-  expect(value, `${name} is found`).toBeTruthy();
-  await page.locator('#add_student_id').selectOption(value!);
+  const pupil = page.locator('#group-student-choices .check', { hasText: name }).first();
+  await expect(pupil, `${name} is found`).toBeVisible();
+  // The field shows dd/mm/yyyy (009 FR-038); the search keeps the date.
+  await expect(page.locator('input[type=hidden][name=add_starts_on]')).toHaveValue(from);
+  await pupil.click();
+  await expect(pupil.locator('input')).toBeChecked();
   if (reason !== undefined) await page.locator('#add_capacity_override_reason').fill(reason);
-  await page.locator('[data-testid=add-form]').getByRole('button', { name: 'إضافة الطالب' }).click();
+  await page.locator('[data-testid=add-form]').getByRole('button', { name: ADD }).click();
 }
 
 function rosterRow(page: Page, name: string): Locator {
@@ -157,7 +161,7 @@ test('013 forty pupils keep the labelled action visible at the logical end with 
       await p.goto(`${GROUPS}/${group}`);
       await p.locator('.band-actions a[href="#add-pupil"]').click();
       await expect(p.locator('#add-pupil')).toBeVisible();
-      await p.locator('#add-pupil').getByRole('button', { name: 'إضافة الطالب' }).click();
+      await p.locator('#add-pupil').getByRole('button', { name: ADD }).click();
       await expect(p.locator('#add-pupil')).toBeVisible();
       await p.locator('#add-pupil .sheet-close').click();
       await expect(p.locator('#add-pupil')).not.toBeVisible();
@@ -213,7 +217,7 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
 
       // The same student joins the Arabic group and the Qur'an circle today.
       await addStudent(page, a, student, inDays(0));
-      await expect(page.locator('.banner')).toContainText('أُضيف الطالب إلى المجموعة');
+      await expect(page.locator('.banner')).toContainText('أُضيف طالب واحد إلى المجموعة');
       await expect(rosterRow(page, student)).toBeVisible();
       await addStudent(page, q, student, inDays(0));
       await expect(rosterRow(page, student)).toBeVisible();
@@ -229,7 +233,7 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       const toValue = await transfer.locator('[name$="to_group_id"] option', { hasText: arabicB }).first().getAttribute('value');
       await transfer.locator('[name$="to_group_id"]').selectOption(toValue!);
       await transfer.locator('[id$="effective_on"]').fill(nextMonth);
-      await transfer.locator('[name$="reason"]').fill('انتقل إلى الفوج المسائي');
+      await transfer.locator('[name="reason"]').fill('انتقل إلى الفوج المسائي');
       await page.getByRole('button', { name: 'نقل الطالب' }).click();
       // 027 FR-024: the review (pupil, groups, date, effect) comes before anything is written.
       await expect(page.getByTestId('enrolment-review')).toContainText('تنتهي عضويته');
@@ -266,25 +270,24 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await page.goto(`/s/sidr/director/students/${studentId}?tab=groups`);
       await expect(page.locator(`a[href="/s/sidr/director/office/students/${studentId}/groups"]`)).toBeVisible();
 
-      // Over-fill: a group of capacity 1. The second add is refused with a warning and asks for a reason.
+      // Over-fill: a group of capacity 1. The form of the full group shows its places and asks for the reason at once
+      // (FR-010a): without one the second add is refused.
       const s = await createGroup(page, { label: small, programme: ARABIC, capacity: '1' });
       made.push(s);
       await addStudent(page, s, 'طالب ٠٤', inDays(0));
-      await expect(page.locator('.banner')).toContainText('أُضيف الطالب إلى المجموعة');
+      await expect(page.locator('.banner')).toContainText('أُضيف طالب واحد إلى المجموعة');
       await addStudent(page, s, 'طالب ٠٥', inDays(0));
-      await expect(page.locator('.banner[data-kind=warning]')).toContainText('المجموعة ممتلئة');
+      await expect(page.getByTestId('group-add')).toContainText('1 من 1');
       await expect(page.locator('#add_capacity_override_reason')).toBeVisible();
+      await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('هذا الحقل مطلوب');
       await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(1);
-      // Sent again without a reason it stays refused; with one it goes through and the reason is recorded.
-      await page.locator('[data-testid=add-form]').getByRole('button', { name: 'إضافة الطالب' }).click();
-      await expect(page.locator('.banner[data-kind=warning]')).toContainText('المجموعة ممتلئة');
       // A reason that is too short is refused next to its field.
       await page.locator('#add_capacity_override_reason').fill('ab');
-      await page.locator('[data-testid=add-form]').getByRole('button', { name: 'إضافة الطالب' }).click();
+      await page.locator('[data-testid=add-form]').getByRole('button', { name: ADD }).click();
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('اكتب السبب');
       await page.locator('#add_capacity_override_reason').fill('طلب من ولي الأمر');
-      await page.locator('[data-testid=add-form]').getByRole('button', { name: 'إضافة الطالب' }).click();
-      await expect(page.locator('.banner')).toContainText('أُضيف الطالب إلى المجموعة');
+      await page.locator('[data-testid=add-form]').getByRole('button', { name: ADD }).click();
+      await expect(page.locator('.banner')).toContainText('أُضيف طالب واحد إلى المجموعة');
       await page.goto(`${GROUPS}/${s}`);
       await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(2);
       await expect(page.locator('[data-testid=group-facts]')).toContainText('2 من 1');
@@ -342,7 +345,7 @@ test('V7 accepts a late teacher assignment and shows feedback for invalid effect
       await expect(page.locator('[data-testid=group-roster] [data-testid=row]')).toHaveCount(0);
       // Today is fine.
       await addStudent(page, a, 'طالب ٠٦', inDays(0));
-      await expect(page.locator('.banner')).toContainText('أُضيف الطالب إلى المجموعة');
+      await expect(page.locator('.banner')).toContainText('أُضيف طالب واحد إلى المجموعة');
       // The assignment may start in the past, within the teacher's recorded staff stint.
       await page.locator('[data-testid=group-teachers] details', { hasText: 'تكليف معلّم' }).locator('summary').click();
       const assign = page.getByTestId('assign-form');
@@ -365,7 +368,7 @@ test('V7 accepts a late teacher assignment and shows feedback for invalid effect
       const toValue = await transfer.locator('[name$="to_group_id"] option', { hasText: `ماضٍ ${stamp} ب` }).first().getAttribute('value');
       await transfer.locator('[name$="to_group_id"]').selectOption(toValue!);
       await transfer.locator('[id$="effective_on"]').fill(inDays(-1));
-      await transfer.locator('[name$="reason"]').fill('نقل بأثر رجعي');
+      await transfer.locator('[name="reason"]').fill('نقل بأثر رجعي');
       await page.getByRole('button', { name: 'نقل الطالب' }).click();
       // 027 FR-024: the review (pupil, groups, date, effect) comes before anything is written.
       await expect(page.getByTestId('enrolment-review')).toContainText('تنتهي عضويته');

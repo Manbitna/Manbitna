@@ -4,7 +4,8 @@ import Conversations031
 /// 054 FR-014: how a page anywhere in the school writes to a person it shows.
 struct Writer {
     let service: any ConversationsService
-    let open: @MainActor (String) -> Void
+    /// The second value is a draft put in the message field for the person to change; never sent by itself (166).
+    let open: @MainActor (String, String?) -> Void
 
     /// Those of `ids` that may be written to, keyed by the id asked for, with the person behind each.
     /// Nothing is offered when the server refuses.
@@ -17,9 +18,9 @@ struct Writer {
     }
 
     @MainActor
-    func write(_ personId: String, _ audience: ConvRecipient.AsPayload) {
+    func write(_ personId: String, _ audience: ConvRecipient.AsPayload, draft: String? = nil) {
         Task {
-            if let id = try? await service.openDirect(personId: personId, audience: audience) { open(id) }
+            if let id = try? await service.openDirect(personId: personId, audience: audience) { open(id, draft) }
         }
     }
 

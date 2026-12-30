@@ -37,6 +37,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -282,7 +283,7 @@ internal fun MbDialogContent(
             style = type.title.copy(color = colors.fg),
             modifier = Modifier.semantics { heading() },
         )
-        BasicText(
+        if (body.isNotEmpty()) BasicText(
             text = body,
             style = type.body.copy(color = colors.fg),
         )
@@ -382,10 +383,13 @@ internal fun MbBottomSheetSurface(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                // The body gives way to the keyboard, never the footer.
+                .weight(1f, fill = false)
                 .heightIn(max = 520.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            content()
+            // Rows wear the sheet's white ground, as in a card.
+            CompositionLocalProvider(LocalMbInCard provides true, content = content)
         }
         if (footer != null) {
             Box(

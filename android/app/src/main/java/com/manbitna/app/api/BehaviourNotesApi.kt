@@ -51,9 +51,21 @@ data class BehaviourFamilyCopy(
     val withdrawnReason: String?,
     /** `male`, `female` or null (the masculine form) for «من المعلّمة» and «سحبت المعلّمة». */
     val authorGender: String? = null,
+    /** FR-046: `teacher` or `director`, the role held when writing; then who withdrew the note, by role and gender. */
+    val authorRole: String? = null,
+    val withdrawnByRole: String? = null,
+    val withdrawnByGender: String? = null,
 )
 
-data class BehaviourEvent(val kind: String, val actorName: String, val at: String, val detail: String?, val actorGender: String? = null)
+data class BehaviourEvent(
+    val kind: String,
+    val actorName: String,
+    val at: String,
+    val detail: String?,
+    val actorGender: String? = null,
+    /** FR-045: with `follow_up_cleared`, the follow-up happened rather than being cancelled. */
+    val followUpDone: Boolean = false,
+)
 
 data class BehaviourNote(
     val id: String,
@@ -68,6 +80,7 @@ data class BehaviourNote(
     val followUpOn: String?,
     val status: String,
     val authorGender: String? = null,
+    val authorRole: String? = null,
 )
 
 data class BehaviourNoteDetail(
@@ -116,7 +129,8 @@ interface BehaviourNotesApi {
     suspend fun acknowledge(noteId: String): BehaviourNoteDetail
     suspend fun forwardPreview(noteId: String): BehaviourForwardPreview
     suspend fun forward(noteId: String, guardianIds: List<String>, directionWord: String?, ackRequested: Boolean): BehaviourNoteDetail
-    suspend fun setFollowUp(noteId: String, on: String?): BehaviourNoteDetail
+    /** A date sets or moves the follow-up; without one, [done] closes it as done and otherwise it is cancelled (FR-045). */
+    suspend fun setFollowUp(noteId: String, on: String?, done: Boolean = false): BehaviourNoteDetail
     /** [id] is fixed per call attempt, so a retried save is recorded once. */
     suspend fun recordContactOutcome(noteId: String, guardianId: String, outcome: String, note: String?, id: String? = null): BehaviourNoteDetail
     suspend fun staffMessages(noteId: String): List<BehaviourStaffMessage>
@@ -189,8 +203,8 @@ class HttpBehaviourNotesApi(
                 .put("ackRequested", ackRequested),
         )
 
-    override suspend fun setFollowUp(noteId: String, on: String?) =
-        parseNoteDetail(JSONObject(http.request("PUT", "/behaviour-notes/$noteId/follow-up", JSONObject().put("on", on ?: JSONObject.NULL))))
+    override suspend fun setFollowUp(noteId: String, on: String?, done: Boolean) =
+        parseNoteDetail(JSONObject(http.request("PUT", "/behaviour-notes/$noteId/follow-up", if (done) JSONObject().put("done", true) else JSONObject().put("on", on ?: JSONObject.NULL))))
 
     override suspend fun recordContactOutcome(noteId: String, guardianId: String, outcome: String, note: String?, id: String?) =
         post(
@@ -292,6 +306,9 @@ internal fun parseFamilyCopy(o: JSONObject) = BehaviourFamilyCopy(
     versions = o.list("versions").mapJson(::parseVersion),
     withdrawnReason = o.str("withdrawnReason"),
     authorGender = o.str("authorGender"),
+    authorRole = o.str("authorRole"),
+    withdrawnByRole = o.str("withdrawnByRole"),
+    withdrawnByGender = o.str("withdrawnByGender"),
 )
 
 internal fun parseBehaviourNote(o: JSONObject) = BehaviourNote(
@@ -307,12 +324,13 @@ internal fun parseBehaviourNote(o: JSONObject) = BehaviourNote(
     followUpOn = o.str("followUpOn"),
     status = o.optString("status"),
     authorGender = o.str("authorGender"),
+    authorRole = o.str("authorRole"),
 )
 
 internal fun parseNoteDetail(o: JSONObject) = BehaviourNoteDetail(
     note = parseBehaviourNote(o),
     versions = o.list("versions").mapJson(::parseVersion),
-    events = o.list("events").mapJson { BehaviourEvent(it.optString("kind"), it.optString("actorName"), it.optString("at"), it.str("detail"), it.str("actorGender")) },
+    events = o.list("events").mapJson { BehaviourEvent(it.optString("kind"), it.optString("actorName"), it.optString("at"), it.str("detail"), it.str("actorGender"), it.optBoolean("followUpDone")) },
     canCorrect = o.optBoolean("canCorrect"),
     canWithdraw = o.optBoolean("canWithdraw"),
     familyThreadId = o.str("familyThreadId"),

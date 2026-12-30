@@ -71,6 +71,8 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         }
     }
     members[6].extend(rest[half..].iter().copied());
+    // The oldest child is on no roster yet: the list's «بلا مجموعة» finds them (002 FR-024).
+    members[6].pop();
     // The Qur'an circle: every eighth child of the whole list, whatever the group.
     members[QURAN_CIRCLE].extend(kids.iter().step_by(8).map(|s| s.id));
 

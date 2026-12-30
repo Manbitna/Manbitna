@@ -25,12 +25,16 @@
   const banner = root.querySelector('[data-register-banner]');
   const KINDS = ['present', 'absent', 'late', 'excused'];
   const pendingWrites = new Map();
+  // 004 FR-026: the marks this page has shown as the school's. A change names the one it replaces.
+  const shown = new Map(Array.from(rows, ([id, row]) => [id, row.querySelector('input:checked')?.value || null]));
   let submitIntent, reviewHref;
   let revision = Number(d.revision || 0);
   let timer;
   let sending, again, retry, ended;
   let bulk = [];
-  let conflict;
+  let conflict = '';
+  let cacheStale;
+  let matching = '';
   let receipt;
   let storageProblem;
   let dbPromise;
@@ -118,7 +122,7 @@
   }
 
   const names = (pupils) => pupils.map((p) => `\u2068${p.name}\u2069`).join(', ');
-  const digits = d.digits === 'arab' ? (v) => String(v).replace(/\d/g, (n) => '٠١٢٣٤٥٦٧٨٩'[n]) : String;
+  const digits = d.digits === 'arab' ? (v) => String(v).replace(/\d/g, (n) => String.fromCharCode(1632 + +n)) : String;
   const radios = (id) => rows.get(id)?.querySelectorAll('input[type="radio"]') || [];
   function setMark(id, mark) {
     radios(id).forEach((el) => { el.checked = el.value === mark; });
@@ -132,7 +136,9 @@
     }
     const marked = KINDS.reduce((n, k) => n + (counts[k] || 0), 0);
     const rest = rows.size - marked;
-    root.querySelectorAll('[data-prog-marked]').forEach((e) => { e.textContent = digits(marked); });
+    root.querySelectorAll('[data-prog-marked], [data-count-marked]').forEach((e) => { e.textContent = digits(marked); });
+    root.querySelectorAll('[data-count-rest]').forEach((e) => { e.textContent = digits(rest); });
+    root.querySelectorAll('[data-untouched]').forEach((e) => { e.hidden = marked > 0; });
     root.querySelectorAll('[data-prog-rest]').forEach((e) => {
       e.textContent = rest ? d.tRest.replace('{n}', digits(rest)) : d.tDone;
     });
@@ -148,8 +154,9 @@
   }
 
   function localChange(id, mark) {
+    const waiting = pendingWrites.get(id);
     pendingWrites.set(id, {
-      student_id: id,
+      student_id: id, from_mark: waiting ? waiting.from_mark : shown.get(id) ?? null,
       mark, marked_at: new Date().toISOString(), op_id: uuid(),
     });
   }
@@ -159,8 +166,19 @@
     const intent = submitIntent;
     if (!writes.length && !intent) return;
     await queue(({ marks, batches }) => {
-      for (const mark of writes) marks[mark.student_id] = mark;
-      if (['roster_incomplete', 'batch_id_reused', 'validation_failed'].includes(batches.marks?.problem?.code)) delete batches.marks;
+      if (['roster_incomplete', 'batch_id_reused', 'validation_failed'].includes(batches.marks?.problem?.code)) {
+        // The school never received that batch: a newer tap replaces what its older op was replacing.
+        for (const op of batches.marks.body.ops) if (marks[op.student_id]) marks[op.student_id].from_mark = op.from_mark ?? null;
+        delete batches.marks;
+      }
+      for (const mark of writes) {
+        const id = mark.student_id;
+        const sealed = batches.marks?.body.ops.find((op) => op.student_id === id);
+        const waiting = marks[id];
+        if (waiting && !waiting.rejected && waiting.op_id !== sealed?.op_id) mark.from_mark = waiting.from_mark ?? null;
+        else if (sealed) mark.from_mark = sealed.mark;
+        marks[id] = mark;
+      }
       if (intent && !batches.marks?.body.submit) batches.submit = intent;
     });
     for (const m of writes) {
@@ -178,9 +196,9 @@
   }
 
   function storeAndFlush(delay = 0) {
-    conflict = false;
+    conflict = '';
     clearTimeout(timer);
-    void storeChanges().then(() => {
+    storeChanges().then(() => {
       clearTimeout(timer);
       timer = setTimeout(flush, delay);
     }).catch(markStorageFailure);
@@ -256,7 +274,7 @@
       showBanner(d.tNotRoster, { discard: true });
       if (form) setState('failed', d.tFailed);
     } else {
-      showBanner(conflict ? d.tConflict : '');
+      showBanner(conflict || matching);
       if (!form) return;
       if (batches.submit || pending?.body.submit) setState('saved_local', d.tSubLocal);
       else if (pending || deliverable.length) setState('saved_local', d.tSaved);
@@ -277,7 +295,7 @@
     if (!form) return null;
     const intent = batches.submit;
     const pending = Object.values(marks).filter(isPending);
-    const ops = pending.slice(0, 200).map(({ op_id, student_id, mark, marked_at }) => ({ op_id, student_id, mark, marked_at }));
+    const ops = pending.slice(0, 200).map(({ op_id, student_id, mark, from_mark = null, marked_at }) => ({ op_id, student_id, mark, from_mark, marked_at }));
     if (!ops.length && !intent) return null;
     const submit = pending.length <= 200 && intent?.submit;
     const sealed = batch('marks', { batch_id: uuid(), base_revision: revision, ops, ...(submit && { submit }) });
@@ -305,26 +323,43 @@
     const rejected = new Set(data.rejected.map((r) => r.op_id));
     const applied = new Set(data.applied);
     if (b.body.ops.some(o => !applied.has(o.op_id) && !rejected.has(o.op_id) && !conflicts.has(o.student_id))) return;
-    const adopt = await queue(({ marks, batches }) => {
+    const adopt = await queue((q) => {
+      const { marks, batches } = q;
       if (batches.marks?.batch_id === b.batch_id) delete batches.marks;
+      // Nothing becomes final before the person has seen what the school kept (FR-026).
+      if (conflicts.size) delete batches.submit;
+      // Kept for a page reopened offline (FR-027).
+      q.confirmed ||= {};
       const resolved = [];
       for (const op of b.body.ops) {
+        const held = conflicts.get(op.student_id);
+        if (held || applied.has(op.op_id)) q.confirmed[op.student_id] = { mark: held ? held.server_mark ?? null : op.mark, at: data.received_at };
+        const newer = pendingWrites.get(op.student_id);
+        if (newer && applied.has(op.op_id)) newer.from_mark = op.mark;
         const saved = marks[op.student_id];
         if (saved?.op_id !== op.op_id) continue; // A newer tap still needs a receipt.
         if (rejected.has(op.op_id)) saved.rejected = true;
         else {
           delete marks[op.student_id];
-          if (conflicts.has(op.student_id)) resolved.push(conflicts.get(op.student_id));
+          if (held) resolved.push(held);
         }
       }
+      if (data.register.status === 'submitted') delete q.confirmed;
       return resolved;
     });
     revision = Math.max(revision, data.register.revision);
     receipt = data.receipt_text;
+    for (const op of b.body.ops) if (applied.has(op.op_id)) shown.set(op.student_id, op.mark);
     for (const c of adopt) {
-      if (!pendingWrites.has(c.student_id)) setMark(c.student_id, c.server_mark);
+      if (pendingWrites.has(c.student_id)) continue;
+      shown.set(c.student_id, c.server_mark ?? null);
+      setMark(c.student_id, c.server_mark);
     }
-    conflict ||= conflicts.size > 0;
+    if (conflicts.size) {
+      submitIntent = reviewHref = undefined;
+      conflict = d.tConflictNames.replace('{names}', names([...conflicts.keys()].map((id) => ({ name: rows.get(id)?.querySelector('.att-reg-name strong')?.textContent || '' }))));
+    }
+    cacheStale = true;
     refresh();
     if (form && data.register.status === 'submitted') {
       setState('submitted', receipt);
@@ -338,10 +373,11 @@
     const missing = names((p.roster || []).filter((r) => p.missing?.includes(r.student_id)));
     b.problem = { code: p.code, title: p.title, missing, session: d.authSession };
     b.attempts = 0;
-    await queue(({ batches }) => {
+    await queue((q) => {
+      const { batches } = q;
       const key = b.body.corrections?.[0].student_id || 'marks';
       if (batches[key]?.batch_id === b.batch_id) batches[key] = b;
-      if (p.code === 'register_submitted') delete batches.submit;
+      if (p.code === 'register_submitted') { delete batches.submit; delete q.confirmed; }
     });
     if (p.code === 'register_submitted' && form) {
       location.reload();
@@ -400,23 +436,46 @@
       }
       for (;;) {
         const b = await queue(sealOrRead);
-        if (!b) { if (reviewHref) location.assign(reviewHref); break; }
+        if (!b) {
+          if (reviewHref) location.assign(reviewHref);
+          // The kept copy of this page was made before these marks (FR-027).
+          else if (cacheStale) sw?.controller?.postMessage({ type: 'cache-registers', urls: [location.origin + location.pathname] });
+          cacheStale = false;
+          break;
+        }
         if (!await send(b)) break;
       }
     } catch {
       markStorageFailure();
     } finally {
       retry = sending = false;
-      if (again) { again = false; void flush(); }
+      if (again) { again = false; flush(); }
     }
   }
 
   function restore(q) {
-    if (form) for (const m of Object.values(q.marks)) setMark(m.student_id, m.mark);
+    if (form) {
+      for (const [id, { mark, at }] of Object.entries(q.confirmed || {})) {
+        if (!rows.has(id) || Date.parse(at) < Number(d.renderedAt)) continue;
+        shown.set(id, mark);
+        setMark(id, mark);
+      }
+      for (const m of Object.values(q.marks)) setMark(m.student_id, m.mark);
+    }
     for (const b of Object.values(q.batches).filter((b) => b.kind === 'correction')) showCorrectionBatch(b, true);
     refresh();
   }
-  const ready = queue(restore, 'readonly').catch(markStorageFailure);
+  // Submitted elsewhere: only the marks that differ from the school's stay here (FR-030).
+  function dropEqual(q) {
+    if (d.status !== 'submitted') return;
+    const all = Object.values(q.marks);
+    for (const m of all) if ((rows.get(m.student_id)?.dataset.effectiveMark || null) === m.mark) delete q.marks[m.student_id];
+    if (!all.length || Object.keys(q.marks).length) return;
+    delete q.batches.marks;
+    delete q.batches.submit;
+    matching = d.tMatching;
+  }
+  const ready = queue((q) => { dropEqual(q); restore(q); }).catch(markStorageFailure);
 
   if (form) {
     form.addEventListener('change', (e) => {
@@ -430,7 +489,7 @@
       if (e.submitter?.matches('[data-mark-remaining]')) {
         bulk = [];
         for (const [id, row] of rows) {
-          if (row.querySelector('input:checked')) continue;
+          if (row.querySelector('input:checked,[data-away]')) continue;
           setMark(id, 'present');
           localChange(id, 'present');
           bulk.push(id);
@@ -459,7 +518,7 @@
     });
   }
 
-  function tryAgain() { retry = true; void flush(); }
+  function tryAgain() { retry = true; flush(); }
   root.querySelector('[data-register-retry]')?.addEventListener('click', tryAgain);
   root.querySelector('[data-register-reload]')?.addEventListener('click', () => location.reload());
   root.querySelector('[data-register-discard]')?.addEventListener('click', async () => {
@@ -492,7 +551,7 @@
           if (old && (!old.problem || old.problem.code === 'unauthenticated')) return;
           batches[id] = batch('correction', { batch_id: uuid(), corrections: [op] });
         });
-        void flush();
+        flush();
       } catch {
         showCorrection(el, d.tStorage);
       }
@@ -500,15 +559,16 @@
   }
 
   window.addEventListener('online', flush);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) void flush(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) flush(); });
   sw?.addEventListener('message', ({ data }) => {
-    if (data?.type === 'register-flush') void flush();
+    if (data?.type === 'register-flush') flush();
     if (data?.type === 'register-context-ended') {
       ended = true;
+      queue((q) => { delete q.confirmed; }).catch(() => {});
       root.remove();
       data.signedOut ? location.replace('/sign-in') : location.reload();
     }
   });
-  setInterval(() => { if (navigator.onLine) void flush(); }, 30_000);
-  void flush();
+  setInterval(() => { if (navigator.onLine) flush(); }, 30_000);
+  flush();
 })();

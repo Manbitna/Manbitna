@@ -1,6 +1,6 @@
 //! Attendance settings & cover coordinator page (feature 004 US1 T050; web-routes.md "Office").
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use askama::Template;
 use axum::body::Bytes;
@@ -11,6 +11,7 @@ use axum::routing::get;
 use axum::{Extension, Router};
 use chrono::NaiveTime;
 use db::attendance_settings::{self, NewDesignation, Refusal};
+use domain::attendance::settings::{CHECK_IN_LEAD_MAX_MINUTES, GRACE_MAX_MINUTES, WINDOW_MAX_DAYS};
 use domain::attendance::{AttendanceSettings, Mark, MarkLabels, ReleasePolicy};
 use domain::{Action, Resource, Role};
 use i18n::{Args, Translator};
@@ -72,6 +73,105 @@ struct SettingsPage {
     coordinator_summary: String,
     coordinator_options: Vec<SelectOption>,
     coordinator_reason: String,
+    errors: Errors,
+}
+
+/// The message of each refused field.
+type Errors = BTreeMap<&'static str, String>;
+
+const LABELS: [(&str, &str); 4] =
+    [("label_present", "present"), ("label_absent", "absent"), ("label_late", "late"), ("label_excused", "excused")];
+
+impl SettingsPage {
+    fn error(&self, field: &str) -> &str {
+        self.errors.get(field).map_or("", String::as_str)
+    }
+
+    /// What the person typed over the saved values, with the refusals (015 FR-042).
+    fn with_typed(mut self, form: &Form, errors: Errors) -> SettingsPage {
+        for (name, slot) in [
+            ("release_policy", &mut self.release_policy),
+            ("correction_window_teaching_days", &mut self.window_days),
+            ("daily_cutoff_time", &mut self.daily_cutoff),
+            ("session_grace_minutes", &mut self.session_grace),
+            ("check_in_lead_minutes", &mut self.check_in_lead),
+            ("label_present", &mut self.label_present),
+            ("label_absent", &mut self.label_absent),
+            ("label_late", &mut self.label_late),
+            ("label_excused", &mut self.label_excused),
+            ("coordinator_change_reason", &mut self.coordinator_reason),
+        ] {
+            if let Some(typed) = form.get(name) {
+                *slot = typed.to_string();
+            }
+        }
+        self.self_check_in = form.get("self_check_in").is_some();
+        self.arrival_notifications = form.get("arrival_notifications").is_some();
+        let roles = form.all("excuse_roles");
+        self.excuse_admin = roles.contains(&"administrator");
+        self.excuse_teacher = roles.contains(&"teacher");
+        let coordinator = form.get("cover_coordinator_membership_id").unwrap_or_default();
+        for option in &mut self.coordinator_options {
+            option.selected = option.id == coordinator;
+        }
+        self.errors = errors;
+        self
+    }
+}
+
+/// A refusal with its limits as arguments, so the numbers follow the school's digits.
+fn limited(tr: Translator, key: &str) -> String {
+    let max = match key {
+        "attendance-settings-error-window" => i64::from(WINDOW_MAX_DAYS),
+        "attendance-settings-error-grace" => i64::from(GRACE_MAX_MINUTES),
+        "attendance-settings-error-check-in-lead" => i64::from(CHECK_IN_LEAD_MAX_MINUTES),
+        _ => return tr.t(key),
+    };
+    tr.t_args(key, &Args::new().num("min", 0).num("max", max))
+}
+
+/// The settings of a posted form, or the message of every refused field.
+fn parse(form: &Form, tr: Translator) -> Result<AttendanceSettings, Errors> {
+    let mut errors = Errors::new();
+    let number = |name: &str| form.get(name).and_then(|v| arabic::digits::fold_digits(v.trim()).parse::<u16>().ok());
+    let mut bounded = |name: &'static str, key: &str, max: u16| {
+        number(name).filter(|n| *n <= max).unwrap_or_else(|| {
+            errors.insert(name, limited(tr, key));
+            0
+        })
+    };
+    let window = bounded("correction_window_teaching_days", "attendance-settings-error-window", WINDOW_MAX_DAYS.into());
+    let grace = bounded("session_grace_minutes", "attendance-settings-error-grace", GRACE_MAX_MINUTES);
+    let lead = bounded("check_in_lead_minutes", "attendance-settings-error-check-in-lead", CHECK_IN_LEAD_MAX_MINUTES.into());
+    let release_policy = form.get("release_policy").and_then(ReleasePolicy::parse);
+    if release_policy.is_none() {
+        errors.insert("release_policy", tr.t("problem-validation-failed"));
+    }
+    let cutoff = form.get("daily_cutoff_time").and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
+    if cutoff.is_none() {
+        errors.insert("daily_cutoff_time", tr.t("attendance-settings-error-cutoff"));
+    }
+    let typed = |field| form.get(field).filter(|v| !v.trim().is_empty());
+    for (field, key) in LABELS {
+        if let Some(Err(refused)) = typed(field).map(|v| MarkLabels::from_pairs([(key, v)])) {
+            errors.insert(field, tr.t(refused.message_key()));
+        }
+    }
+    let labels = MarkLabels::from_pairs(LABELS.into_iter().filter_map(|(field, key)| Some((key, typed(field)?))));
+    match (release_policy, cutoff, labels) {
+        (Some(release_policy), Some(daily_cutoff_time), Ok(mark_labels)) if errors.is_empty() => Ok(AttendanceSettings {
+            release_policy,
+            correction_window_teaching_days: window as u8,
+            daily_cutoff_time,
+            session_grace_minutes: grace,
+            excuse_conversion_roles: form.all("excuse_roles").into_iter().filter_map(Role::parse).collect(),
+            mark_labels,
+            self_check_in: form.get("self_check_in").is_some(),
+            arrival_notifications: form.get("arrival_notifications").is_some(),
+            check_in_lead_minutes: lead as u8,
+        }),
+        _ => Err(errors),
+    }
 }
 
 fn progress_settings_href(actor: &db::context::Actor) -> String {
@@ -107,7 +207,6 @@ async fn build_page(
     today: chrono::NaiveDate,
     notice: Option<String>,
     problem: Option<String>,
-    coordinator_reason: String,
 ) -> Result<SettingsPage, Problem> {
     let stored = attendance_settings::get(&req.tx).await.map_err(|e| auth.internal(e))?;
     let coord = attendance_settings::current_coordinator(&req.tx, today)
@@ -182,7 +281,8 @@ async fn build_page(
         label_excused: label_of(Mark::Excused),
         coordinator_summary,
         coordinator_options,
-        coordinator_reason,
+        coordinator_reason: String::new(),
+        errors: Errors::new(),
     })
 }
 
@@ -201,7 +301,7 @@ async fn show(
     }
     let tr = crate::page::translator_for_actor(&req.actor);
     let notice = query.get("saved").map(|_| tr.t("attendance-settings-saved"));
-    let page = build_page(&req, &auth, today, notice, None, String::new()).await?;
+    let page = build_page(&req, &auth, today, notice, None).await?;
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
@@ -222,64 +322,10 @@ async fn save(
     let tr = crate::page::translator_for_actor(&req.actor);
     let reason = form.get("coordinator_change_reason").unwrap_or("").to_string();
 
-    let parse_result = (|| -> Result<AttendanceSettings, String> {
-        let release_policy = form
-            .get("release_policy")
-            .and_then(ReleasePolicy::parse)
-            .ok_or_else(|| tr.t("problem-validation-failed"))?;
-        let window = form
-            .get("correction_window_teaching_days")
-            .and_then(|s| s.parse::<u8>().ok())
-            .ok_or_else(|| tr.t("attendance-settings-error-window"))?;
-        let cutoff = form
-            .get("daily_cutoff_time")
-            .and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok())
-            .ok_or_else(|| tr.t("problem-validation-failed"))?;
-        let grace = form
-            .get("session_grace_minutes")
-            .and_then(|s| s.parse::<u16>().ok())
-            .ok_or_else(|| tr.t("attendance-settings-error-grace"))?;
-        let lead = form
-            .get("check_in_lead_minutes")
-            .and_then(|s| s.parse::<u8>().ok())
-            .ok_or_else(|| tr.t("attendance-settings-error-check-in-lead"))?;
-        let excuse_roles: Vec<Role> = form
-            .all("excuse_roles")
-            .into_iter()
-            .filter_map(Role::parse)
-            .collect();
-        let mut pairs = Vec::new();
-        for (field, key) in [
-            ("label_present", "present"),
-            ("label_absent", "absent"),
-            ("label_late", "late"),
-            ("label_excused", "excused"),
-        ] {
-            if let Some(v) = form.get(field)
-                && !v.trim().is_empty()
-            {
-                pairs.push((key, v));
-            }
-        }
-        let mark_labels = MarkLabels::from_pairs(pairs)
-            .map_err(|_| tr.t("attendance-labels-error-length"))?;
-        Ok(AttendanceSettings {
-            release_policy,
-            correction_window_teaching_days: window,
-            daily_cutoff_time: cutoff,
-            session_grace_minutes: grace,
-            excuse_conversion_roles: excuse_roles,
-            mark_labels,
-            self_check_in: form.get("self_check_in").is_some(),
-            arrival_notifications: form.get("arrival_notifications").is_some(),
-            check_in_lead_minutes: lead,
-        })
-    })();
-
-    let settings = match parse_result {
-        Ok(s) => s,
-        Err(msg) => {
-            let page = build_page(&req, &auth, today, None, Some(msg), reason).await?;
+    let settings = match parse(&form, tr) {
+        Ok(settings) => settings,
+        Err(errors) => {
+            let page = build_page(&req, &auth, today, None, Some(tr.t("problem-validation-failed"))).await?.with_typed(&form, errors);
             return Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?));
         }
     };
@@ -289,7 +335,7 @@ async fn save(
             Refusal::Invalid(_) => tr.t("problem-validation-failed"),
             _ => tr.t("problem-forbidden"),
         };
-        let page = build_page(&req, &auth, today, None, Some(msg), reason).await?;
+        let page = build_page(&req, &auth, today, None, Some(msg)).await?.with_typed(&form, Errors::new());
         return Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?));
     }
 
@@ -324,11 +370,12 @@ async fn save(
     };
 
     if let Err(err) = coord_res {
-        let msg = match err {
-            Refusal::ReasonRequired => tr.t("problem-reason-required"),
-            _ => tr.t("problem-validation-failed"),
+        let (field, msg) = match err {
+            Refusal::ReasonRequired => ("coordinator_change_reason", tr.t("problem-reason-required")),
+            _ => ("cover_coordinator_membership_id", tr.t("problem-validation-failed")),
         };
-        let page = build_page(&req, &auth, today, None, Some(msg), reason).await?;
+        let errors = Errors::from([(field, msg.clone())]);
+        let page = build_page(&req, &auth, today, None, Some(msg)).await?.with_typed(&form, errors);
         return Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?));
     }
 

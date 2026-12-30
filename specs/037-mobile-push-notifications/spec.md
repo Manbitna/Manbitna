@@ -96,7 +96,10 @@ This inventory covers the currently specified product through 036, and 038, 039 
 | Cancelled session restored | Guardians who received the cancellation notice and are still linked | School notices | Optional; 038 FR-059; amended 2026-12-22 |
 | A teacher starts a live voice lesson (052 FR-006–008) | Invited students with active accounts and their verified guardians, separately per child, excluding the actor | Voice lessons | Optional, on by default. Open the authorised Home invitation. |
 | A teacher cancels their own ordinary session | Current director and administrators | Cover action | Mandatory; 038 FR-058; amended 2026-12-22 |
+| One-off change or holiday published, for the teachers it affects | The session's old and new teacher and its substitute, while currently authorised, excluding the actor | Cover action | Mandatory; 003 FR-025; amended 2026-12-29 |
+| One-off change or holiday published, families' notice ticked | Guardians with an active link to a pupil in an affected group on the session's date | School notices | Optional; 003 FR-025; amended 2026-12-29 |
 | The office cancels or restores an ordinary session | The session's teacher and its substitute if covered, while currently authorised, excluding the actor | Cover action | Mandatory; 038 FR-028; amended 2026-12-22 |
+| A guardian reports, changes or cancels an absence of their child | Current director and administrators | Attendance | Optional, on by default; the general line only, never the pupil, the days or the reason; 059 FR-011; amended 2026-12-29 |
 
 For each notice event, classify it from the underlying notice version at that event: urgent means both important and acknowledgement requested; all other notices are non-urgent. A correction uses its resulting published version; a reminder uses the current version. A version change can therefore change the category for subsequent events but does not reclassify earlier events. A reminder is eligible only while outstanding.
 
@@ -109,7 +112,7 @@ No automatic push is created for sign-in codes and invitations (existing email f
 ### Functional Requirements
 
 - **FR-001**: Generate only the inventory's events, with the specified eligible recipients, category and trigger; respect existing source feature policies and per-recipient deduplication.
-- **FR-002**: Offer separate optional category switches per active school membership/role; each category defaults on when no explicit preference exists. Persist changes across devices. Mandatory categories are displayed but cannot be disabled in the product.
+- **FR-002**: Offer separate optional category switches per active school membership/role; each category defaults on when no explicit preference exists. Persist changes across devices. Mandatory categories are displayed but cannot be disabled in the product. A role sees only the categories whose events can reach it (050 FR-002): register reminders reach teachers and office members who teach; attendance and student progress reach guardians; cover action reaches staff, since any of them can be the cover coordinator.
 - **FR-003**: Respect device permission, OS settings and delivery failure. Explain permission state and offer a path to device settings. Do not equate push acceptance with receipt, reading or acknowledgement.
 - **FR-003a**: After the first authenticated school context on an Android or iPhone installation, explain push notifications and offer to enable them or decide later. On acceptance request OS permission when needed and register the current school role; declining or denial must leave the app usable. Offer a clearly labelled route to notification preferences from account preferences. Do not repeatedly prompt after a choice; users can change it later.
 - **FR-003b**: Notification settings must let a person retry activation after declining. Request permission again when the OS permits it; always offer a direct route to the device notification settings and recheck when the app returns.

@@ -46,6 +46,8 @@ struct SubjectDay: Equatable, Sendable {
 /// a refused or unknown subject fails, and the page says so instead of showing an empty week.
 protocol SubjectWeekReading: Sendable {
     func subjectSessions(_ subject: WeekSubject, from: String, to: String) async throws -> [SubjectSession]
+    /// The signed-in teacher's own week, cover sessions included: `/sessions` is the office's (019 FR-010).
+    func mySessions(from: String, to: String) async throws -> [SubjectSession]
     func subjectDays(_ subject: WeekSubject, from: String, to: String) async throws -> [SubjectDay]
     func projection(timetableId: String, subject: WeekSubject, from: String, to: String) async throws -> [SubjectSession]
     func openDrafts() async throws -> [Sched.Timetable]
@@ -154,8 +156,9 @@ final class SubjectWeekModel: Failing {
         let subject = subject
         let draftId = draftId
         let service = service
+        let office = office
         let ok = await attempt {
-            async let rows = Self.rows(service, subject, draftId, window.from, window.to)
+            async let rows = Self.rows(service, subject, office, draftId, window.from, window.to)
             async let days = service.subjectDays(subject, from: window.from, to: window.to)
             sessions = (try await rows).sorted { ($0.week.date, $0.week.start) < ($1.week.date, $1.week.start) }
             exceptions = try await days
@@ -168,9 +171,11 @@ final class SubjectWeekModel: Failing {
     }
 
     private nonisolated static func rows(
-        _ service: any SubjectWeekReading, _ subject: WeekSubject, _ draftId: String?, _ from: String, _ to: String
+        _ service: any SubjectWeekReading, _ subject: WeekSubject, _ office: Bool, _ draftId: String?, _ from: String, _ to: String
     ) async throws -> [SubjectSession] {
         if let draftId { return try await service.projection(timetableId: draftId, subject: subject, from: from, to: to) }
+        // Only their own: the calendar read beside this one refuses a colleague's id.
+        if !office, subject.kind == .teacher { return try await service.mySessions(from: from, to: to) }
         return try await service.subjectSessions(subject, from: from, to: to)
     }
 }

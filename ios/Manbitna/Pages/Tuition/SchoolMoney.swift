@@ -68,7 +68,8 @@ struct SchoolMoney: Equatable, Sendable {
 
     /// "1 250.50 د.ج" as one isolated run, so the sign, the digits and the symbol keep their order in a right-to-left line.
     func text(_ minor: Int64, symbol: String) -> String {
-        isolate("\(number(minor))\u{A0}\(symbol)")
+        // Its own isolate keeps a minus at the left of its digits.
+        isolate("\(minor < 0 ? mbLtr(number(minor)) : number(minor))\u{A0}\(symbol)")
     }
 
     // MARK: - Entry

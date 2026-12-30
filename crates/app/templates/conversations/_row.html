@@ -9,5 +9,6 @@
               <span class="conv-entry-excerpt" dir="auto">{{ item.kind_label }}{% if !item.excerpt.is_empty() %} · {{ item.excerpt }}{% endif %}</span>
               {% if item.unread_count > 0 %}<span class="conv-unread" aria-label="{{ tr.t("conversations-unread") }}"><bdi>{{ item.unread_count }}</bdi></span>{% endif %}
             </span>
+            {% if !item.last.is_empty() %}<span class="conv-entry-excerpt" dir="auto">{{ item.last }}</span>{% endif %}
           </span>
         </a>

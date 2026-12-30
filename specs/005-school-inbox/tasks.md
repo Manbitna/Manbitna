@@ -207,4 +207,22 @@ Convergence pass for the 2026-12-20 amendment (User Story 8, FR-029 to FR-036, S
 - [X] T075 On Android and iPhone, show a selected-pupils draft or notice correctly in the existing notice composer and draft screens, read-only: «تلاميذ محدّدون (n)» with the pupils' names (`inbox-audience-pupils-readonly`) and a hint that the audience is changed on the web (`inbox-audience-pupils-web-hint`); the phones never save it back as another audience and offer no pupil picker (028 FR-015 does not require one); tests on both apps per FR-029, 028 FR-016 (missing)
   Done 2026-12-20: Android `ComposeNoticeScreen.kt` (`PupilsAudienceTest`), iPhone `ComposeViews.swift` and `DraftRecovery.swift` (which would otherwise have saved a pupils draft back as groups; `ComposeModelTests`). Unit tests only, no device run. A phone cannot publish a draft with a flagged no-recipient pupil (no `confirmNoRecipient` on phones); the server refuses it with 422 `pupils_unconfirmed`, and both phones show `inbox-publish-pupils-no-recipient` in their existing error banner (Android `InboxControls.kt`, test in `PupilsAudienceTest`; iPhone `InboxCore.swift`, test in `ComposeModelTests`).
 
+## Phase 12: Notices reach people, threads read as conversations (2026-12-29)
+
+Server and web first; the phones follow the same contract.
+
+- [X] T076 Refuse an empty audience and count guardians left out for an unverified link in `crates/db/src/inbox/audience.sql`, `publish.sql` and `audience.rs`; web review, drafts confirmation, JSON (FR-037)
+- [X] T077 No preselected audience on the web, first save from `compose` with recovery, review instead of the form, sent confirmation (FR-038, FR-039, FR-040)
+- [X] T078 Current assignee in the thread summary; the same person changes nothing; confirmation (FR-015)
+- [X] T079 A second reply continues the thread; the notice links it (FR-042)
+- [X] T080 Family view without events, oldest first, header and own-message marks (FR-043)
+- [X] T081 Child, subject, other party, kind and last message on every thread row; search (054 FR-017, FR-019)
+- [X] T082 `inbox_thread_reads` in `migrations/0135_thread_reads_and_role_titles.sql`, unread counts and demo rows (FR-043, 054 FR-020)
+- [X] T083 Adult learners write to the office; `canMessageSchool` for the family home (FR-017)
+- [X] T084 Pupils in recipient status and reminders for the unopened (FR-019)
+- [X] T085 Sent list without automated notices, with the author for the office (FR-041)
+- [X] T086 Correction and archive on the notice, reply in a sheet, history read only (FR-044)
+- [X] T087 One tab row in الرسائل, pupils in the recipient picker, class notice from the group page, settings errors in place, role titles, no partner teaser (054 FR-014, FR-018, FR-022)
+- [ ] T088 Android and iPhone: the same screens from the contract (017 FR-003)
+
 Remaining mobile push integration and validation are tracked in [037 T059–T061](../037-mobile-push-notifications/tasks.md).

@@ -161,7 +161,7 @@ New words go to `locales/ar.ftl`, `fr.ftl` and `en.ftl` in the task that shows t
 - [ ] T061 [P] Measure `menu/counts` (CPU, round trips) and the time to usable of «اليوم» on staging against before, run `cargo run -p tokens -- budget`, and write the figures in `specs/051-simpler-navigation/quickstart.md` (SC-006)
 - [ ] T062 [P] `DESIGN.md` "Navigation" section, and an "Amended by 051" note beside each requirement of the spec's amendment table in specs 012, 018, 027, 033, 040, 041 and 047, and in `specs/033-mobile-school-hub/contracts/layouts.md`
 - [ ] T063 The moderated test with 10 school staff, recorded in `specs/051-simpler-navigation/checklists/usability.md` (SC-004), and the founding school's answer a month after release (SC-007)
-- [ ] T064 Remove the note on Home from the three clients 30 days after release, and set the status in `specs/README.md`
+- [x] T064 Remove the note on Home from the web, Android and iPhone (issue 168), and set the status in `specs/README.md`
 
 ## Dependencies
 

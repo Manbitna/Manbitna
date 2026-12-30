@@ -70,6 +70,11 @@ pub async fn get_settings(req: &Request<'_>) -> Result<Settings, Refusal> {
     }))
 }
 
+/// Whether sorted age bands can be kept: each runs upwards and none overlaps the next.
+pub fn ages_fit(ages: &[(i32, i32)]) -> bool {
+    ages.iter().all(|&(first, last)| 0 <= first && first <= last && last < i32::MAX) && ages.windows(2).all(|pair| pair[0].1 < pair[1].0)
+}
+
 pub async fn set_settings(
     req: &Request<'_>,
     settings: &Settings,
@@ -79,10 +84,7 @@ pub async fn set_settings(
     let mut settings = settings.clone();
     settings.student_question_ages.sort_unstable();
     let ages = &settings.student_question_ages;
-    if ages
-        .iter()
-        .any(|&(first, last)| first < 0 || last < first || last == i32::MAX)
-        || ages.windows(2).any(|pair| pair[0].1 >= pair[1].0)
+    if !ages_fit(ages)
         || settings
             .office_primary
             .is_some_and(|id| settings.office_backup == Some(id))
@@ -164,7 +166,8 @@ pub async fn set_settings(
     Ok(settings)
 }
 
-/// Only the currently entered student persona can use its own age-band permission.
+/// Only the currently entered student persona can use its own permission: an adult learner always, anyone
+/// else inside the school's age bands (FR-017).
 pub async fn student_question_scope(
     req: &Request<'_>,
 ) -> Result<Option<super::OptionRow>, Refusal> {
@@ -174,12 +177,12 @@ pub async fn student_question_scope(
     let sql = format!("{PUBLISH_SCOPE}
         SELECT s.id, coalesce(p.name_ar, p.name_latin)
         FROM context ctx
-        JOIN inbox_settings settings ON settings.school_id = ctx.school_id
+        LEFT JOIN inbox_settings settings ON settings.school_id = ctx.school_id
         JOIN students s ON s.school_id = ctx.school_id AND s.person_id = ctx.person_id AND s.status = 'enrolled'
         JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id
-        WHERE ctx.actor_role = 'student' AND s.date_of_birth <= ctx.school_day
+        WHERE ctx.actor_role = 'student' AND (s.adult_learner OR (s.date_of_birth <= ctx.school_day
           AND EXISTS (SELECT FROM unnest(settings.student_question_ages) AS band
-                      WHERE band @> extract(year FROM age(ctx.school_day, s.date_of_birth))::int)");
+                      WHERE band @> extract(year FROM age(ctx.school_day, s.date_of_birth))::int)))");
     let rows = req.tx.query_typed(&sql, &[]).await?;
     Ok(rows.first().map(|r| super::OptionRow {
         id: r.get(0),

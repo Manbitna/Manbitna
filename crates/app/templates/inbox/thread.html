@@ -1,20 +1,32 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
+{% block page_head %}<link rel="stylesheet" href="/css/conversations.css">{% endblock %}
 {% block page %}
+<div class="of-page">
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
-{% if let Some(name) = label %}<h2 class="t-heading"><bdi>{{ name }}</bdi></h2>{% endif %}
-{% if let Some(subject) = subject %}<p class="t-body" dir="auto">{{ subject }}</p>{% endif %}
+{% if let Some((name, line)) = about %}
+<div class="stack">
+  <h2 class="t-heading" dir="auto" data-testid="thread-with">{{ name }}</h2>
+  {% if !line.is_empty() %}<p class="t-small" dir="auto" data-testid="thread-about">{{ line }}</p>{% endif %}
+  {% if let Some((label, href)) = notice %}<p class="t-small"><a class="link" href="{{ href }}" dir="auto">{{ label }}</a></p>{% endif %}
+</div>
+{% endif %}
+{% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-thread-older") }}</a>{% endif %}
+{% if let Some(text) = sent_to %}{% if next.is_none() %}<p class="t-small" data-testid="thread-sent-to">{{ text }}</p>{% endif %}{% endif %}
 {% if !entries.is_empty() %}
 <ul class="stack" data-testid="inbox-thread-entries">
   {% for entry in entries %}
-  <li class="stack">
-    <p class="t-small"><bdi>{{ entry.actor }}</bdi> · {{ entry.when }} · {{ entry.label }}</p>
-    {% if let Some(text) = entry.text %}<div class="inbox-message-body" dir="auto">{{ text }}</div>{% endif %}
+  {% if entry.message %}
+  <li class="conv-bubble{% if entry.mine %} own{% endif %}">
+    <div class="conv-by"><span class="conv-by-name"><bdi>{{ entry.actor }}</bdi></span><span class="conv-time"><bdi>{{ entry.when }}</bdi></span></div>
+    {% if let Some(text) = entry.text %}<p class="conv-text" dir="auto">{{ text }}</p>{% endif %}
   </li>
+  {% else %}
+  <li class="t-caption">{{ entry.label }} · <bdi>{{ entry.actor }}</bdi> · <bdi>{{ entry.when }}</bdi>{% if let Some(text) = entry.text %} · <bdi>{{ text }}</bdi>{% endif %}</li>
+  {% endif %}
   {% endfor %}
 </ul>
 {% endif %}
-{% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% if review && (requested_review || review_cursor.is_some()) %}
 <form method="post" action="{{ action }}/reviews" class="stack form-body">
   <input type="hidden" name="command" value="{{ command }}">
@@ -37,13 +49,14 @@
 </form>
 {% endif %}
 {% if !staff.is_empty() %}
+{% if let Some(text) = assignee %}<p class="t-small" data-testid="thread-assignee"><bdi>{{ text }}</bdi></p>{% endif %}
 <form method="post" action="{{ action }}/assignment" class="filter-bar form-body">
   <input type="hidden" name="command" value="{{ command }}">
   <div class="field">
   <label class="field-label" for="thread-assignee">{{ tr.t("inbox-assignee") }}</label>
   <div class="field-wrap select-wrap">
   <select class="field-input" name="assignee" id="thread-assignee" required>
-    {% for person in staff %}<option value="{{ person.value }}">{{ person.label }}</option>{% endfor %}
+    {% for person in staff %}<option value="{{ person.value }}"{% if person.checked %} selected{% endif %}>{{ person.label }}</option>{% endfor %}
   </select>
   <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
   </div></div>
@@ -56,4 +69,5 @@
   <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-resolve") }}</button>
 </form>
 {% endif %}
+</div>
 {% endblock %}

@@ -24,7 +24,7 @@ struct MbChipFlowLayout: Layout {
             var x = bounds.minX
             for item in line.items {
                 let size = subviews[item].sizeThatFits(.unspecified)
-                subviews[item].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                subviews[item].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }
             y += line.height + lineSpacing
@@ -184,7 +184,7 @@ struct MbListRow<Leading: View, Trailing: View>: View {
     var danger = false
     var trailingIsAction = false
     var onTap: (() -> Void)?
-    /// 046 list row: one line each, 72 points at the default text size, growing with larger text.
+    /// 046 list row: 72 points or more, two lines at most for the name and for the text under it (009 FR-040).
     var dataRow = false
     var onLongPress: (() -> Void)?
     var actions: [MbRowAction] = []
@@ -285,16 +285,12 @@ struct MbListRow<Leading: View, Trailing: View>: View {
         HStack(spacing: Tokens.Space.s3) {
             leading
             VStack(alignment: .leading, spacing: 2) {
-                if dataRow {
-                    title.lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-                } else {
-                    title.mbLineLimit(2)
-                }
+                if dataRow { title.lineLimit(2) } else { title.mbLineLimit(2) }
                 if let secondary, hasSecondary {
                     Text(verbatim: secondary)
                         .mbText(theme.type.small)
                         .foregroundStyle(enabled ? colors.fg2 : colors.stone)
-                        .lineLimit(dataRow ? (typeSize.isAccessibilitySize ? 2 : 1) : (wraps || typeSize.isAccessibilitySize ? nil : 2))
+                        .lineLimit(dataRow ? 2 : (wraps || typeSize.isAccessibilitySize ? nil : 2))
                 }
                 below
             }

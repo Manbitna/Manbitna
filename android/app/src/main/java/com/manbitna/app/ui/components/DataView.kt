@@ -1,5 +1,8 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -29,6 +32,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +41,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +79,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
 import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -161,6 +168,8 @@ data class MbDataRow(
     val chipColumn: String? = null,
     val button: MbDataAction? = null,
     val menu: List<MbDataAction> = emptyList(),
+    /** The two answers of a row that waits for one, under its text: the usual one first. */
+    val answers: List<MbDataAction> = emptyList(),
     /** Day heading of day lists; a heading is drawn where it changes. */
     val day: String? = null,
     /** 056: the parts of the second line a person can choose, by field key. */
@@ -227,6 +236,8 @@ fun MbDataView(
     fields: List<MbColumn> = emptyList(),
     /** Which list the choice is kept for. */
     choiceList: String = "",
+    /** The way out of an empty list: adding what it lacks (008 FR-012). */
+    emptyAction: MbDataAction? = null,
 ) {
     val space = LocalMbSpacing.current
     val (choice, saveChoice) = rememberColumnChoice(choiceList)
@@ -291,7 +302,11 @@ fun MbDataView(
                     )
                 }
             }
-            rows.isEmpty() -> item("empty") { StateBlock(emptyText, null, null) {} }
+            rows.isEmpty() -> item("empty") {
+                StateBlock(emptyText, null, null) {
+                    emptyAction?.let { MbButton(it.label, it.onClick, variant = MbButtonVariant.Secondary, icon = it.icon) }
+                }
+            }
             else -> {
                 var day: String? = null
                 val entries = shownRows.map { row -> row to row.day.takeIf { it != day }.also { day = row.day } }
@@ -385,6 +400,7 @@ private fun Modifier.cardSlice(top: Boolean, bottom: Boolean): Modifier {
 }
 
 /** The views, with a fade and a chevron on each side that has more (FR-004). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MbViewTabs(views: List<MbViewTab>, selected: String, onSelect: (String) -> Unit) {
     val colors = LocalMbColors.current
@@ -406,9 +422,17 @@ fun MbViewTabs(views: List<MbViewTab>, selected: String, onSelect: (String) -> U
         ) {
             views.forEach { view ->
                 val on = view.key == selected
+                // A view chosen from another page may start off screen.
+                val shown = remember { BringIntoViewRequester() }
+                var size by remember { mutableStateOf(IntSize.Zero) }
+                // Clear of the fade and its chevron, which would cover the count.
+                val edge = with(LocalDensity.current) { 48.dp.toPx() }
+                LaunchedEffect(on, size) { if (on) shown.bringIntoView(Rect(-edge, 0f, size.width + edge, size.height.toFloat())) }
                 val ink = if (on) colors.mainText else colors.fg2
                 Row(
                     Modifier
+                        .bringIntoViewRequester(shown)
+                        .onSizeChanged { size = it }
                         .defaultMinSize(minHeight = space.touchTarget)
                         .clip(RoundedCornerShape(space.radiusControl))
                         .background(if (on) colors.mainTint else Color.Transparent)
@@ -504,8 +528,9 @@ private fun DataBar(
         )
     }
     val padding = Modifier.fillMaxWidth().padding(horizontal = space.s3, vertical = space.s2)
-    // At large text sizes the search field takes its own line.
-    if (LocalDensity.current.fontScale > 1.3f && searchLabel != null) {
+    // Beside three icons, or at large text sizes, the search words are cut: the field takes its own line (009 FR-040).
+    val crowded = 2 + (if (hasSheet) 1 else 0) + (if (onColumns != null) 1 else 0) >= 3
+    if ((crowded || LocalDensity.current.fontScale > 1.3f) && searchLabel != null) {
         Column(padding) {
             search(Modifier.fillMaxWidth())
             Row(Modifier.align(Alignment.End), content = icons)
@@ -532,6 +557,7 @@ private fun SelectionBar(
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
     val count = state.selectedCount(total)
+    var more by remember { mutableStateOf(false) }
     val everything = stringResource(R.string.mobile_data_view_select_all, digits.format(total))
     Row(
         // The gap keeps the tint off the selected view, which has the same one.
@@ -558,13 +584,19 @@ private fun SelectionBar(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        bulk.forEach { action ->
+        // More than three icons push the count out: the first stays, the others go behind «⋮».
+        val shown = if (bulk.size > 3) bulk.take(1) else bulk
+        shown.forEach { action ->
             // Icons only: labels push the count out of the one row, sooner in French.
             val variant = if (action.danger) MbIconButtonVariant.Danger else MbIconButtonVariant.Plain
             MbIconButton(action.icon, action.label, action.onClick, variant = variant, enabled = action.enabled && count > 0)
         }
+        if (shown.size < bulk.size) MbIconButton(R.drawable.ic_ellipsis_vertical, stringResource(R.string.nav_more), { more = true }, enabled = count > 0)
         MbIconButton(R.drawable.ic_printer, stringResource(R.string.mobile_data_view_print_selected), onPrint, enabled = count > 0)
         MbIconButton(R.drawable.ic_x, stringResource(R.string.mobile_data_view_unselect), { onStateChange(state.leaveSelection()) })
+    }
+    if (more) MbBottomSheet(onDismiss = { more = false }, title = stringResource(R.string.nav_more)) {
+        MbRowMenu(MbDataRow(id = "", title = "", menu = bulk.drop(1))) { more = false }
     }
 }
 
@@ -576,14 +608,14 @@ private fun FilterChips(state: MbDataViewState, filters: List<MbDataFilter>, onS
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val digits = LocalMbDigits.current
+    val dates = schoolDates()
     FlowRow(
         Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s2),
         horizontalArrangement = Arrangement.spacedBy(space.s2),
     ) {
         on.forEach { filter ->
             val value = state.filters.getValue(filter.name)
-            val shown = if (filter.date) mbLtr(digits.format(value)) else filter.choices.firstOrNull { it.id == value }?.label ?: value
+            val shown = if (filter.date) dates.date(value) else filter.choices.firstOrNull { it.id == value }?.label ?: value
             val text = "${filter.label}: $shown"
             val remove = stringResource(R.string.mobile_data_view_remove, text)
             Row(
@@ -624,6 +656,7 @@ private fun DayHeading(text: String) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun DataRow(
     row: MbDataRow,
@@ -637,8 +670,6 @@ private fun DataRow(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    // Beside the text there is no room at large sizes: the trailing part moves under it.
-    val stacked = LocalDensity.current.fontScale > 1.3f
     val select = stringResource(R.string.mobile_data_view_select)
     val more = stringResource(R.string.mobile_data_view_more, row.title)
     val actions = if (selecting) emptyList() else buildList {
@@ -646,9 +677,12 @@ private fun DataRow(
         row.menu.forEach { item -> add(CustomAccessibilityAction(item.label) { item.onClick(); true }) }
     }
     val button = row.button.takeUnless { selecting }
+    // Beside a chip and a button, or at large sizes, the name is cut: they move under the text (009 FR-040).
+    val stacked = LocalDensity.current.fontScale > 1.3f || (row.chip != null && button != null)
     val hasExtra = row.amount != null || row.chip != null || button != null
     val extra: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+        // A long chip (who comes, and when) sends the button to the next line instead of squeezing it.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(space.s2), verticalArrangement = Arrangement.spacedBy(space.s1)) {
             if (row.amount != null) {
                 BasicText(
                     row.amount,
@@ -658,7 +692,7 @@ private fun DataRow(
                     ),
                 )
             }
-            row.chip?.let { MbStatusChip(it.kind, it.label) }
+            row.chip?.let { MbStatusChip(it.kind, it.label, Modifier.align(Alignment.CenterVertically)) }
             if (button != null) RowButton(button)
         }
     }
@@ -675,14 +709,27 @@ private fun DataRow(
         } else {
             null
         },
-        below = if (stacked && hasExtra) extra else null,
+        below = when {
+            row.answers.isNotEmpty() && !selecting -> ({ Answers(row.answers) })
+            stacked && hasExtra -> extra
+            else -> null
+        },
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!stacked && hasExtra) extra()
+                if ((!stacked || row.answers.isNotEmpty()) && hasExtra) extra()
                 if (!selecting && row.menu.isNotEmpty()) MbIconButton(R.drawable.ic_ellipsis_vertical, more, onMenu)
             }
         },
     )
+}
+
+@Composable
+private fun Answers(answers: List<MbDataAction>) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
+        answers.forEachIndexed { i, it ->
+            MbButton(it.label, it.onClick, Modifier.weight(1f), if (i == 0) MbButtonVariant.Tinted else MbButtonVariant.Secondary, icon = it.icon)
+        }
+    }
 }
 
 /** The school-tinted row button; once done it is a word with a tick. */
@@ -774,7 +821,7 @@ internal fun MbRowMenu(row: MbDataRow, onDone: () -> Unit) {
             MbListCard {
                 items.forEachIndexed { index, item ->
                     MbListRow(
-                        primary = item.label, icon = item.icon, chevron = true, danger = item.danger,
+                        primary = item.label, icon = item.icon, chevron = true, danger = item.danger, enabled = item.enabled,
                         showDivider = index < items.lastIndex, onClick = { onDone(); item.onClick() },
                     )
                 }

@@ -90,3 +90,86 @@ async fn read_all_replay_leaves_later_events_unread_and_never_tallies_suggestion
         req.commit().await.unwrap();
     }
 }
+
+/// 041 FR-006, FR-010: each entry names its subject, a suggestion none, a source that is gone none, and
+/// another school's director reads none of it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_entry_names_what_it_is_about() {
+    use db::notification_center::{self as center, Kind};
+
+    let Some(db) = access_tests::attendance::start().await else { return };
+    let (sidr, _) = access_tests::attendance::seed_both_schools(&db.owner).await;
+    let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let (presence, note, extra, activity, suggestion, access) = (new_id(), new_id(), sidr.rows.session, new_id(), new_id(), new_id());
+    // The rows alone, without the flows that write them: only what an entry points at matters here.
+    db.owner
+        .batch_execute(&format!(
+            "SET session_replication_role = replica;
+             INSERT INTO presence_requests (id, school_id, student_id, urgent, reason, sent_by)
+                 VALUES ('{presence}', '{school}', '{pupil}', true, 'medical_emergency', '{director}');
+             INSERT INTO behaviour_notes (id, school_id, client_note_id, student_id, author_membership_id, author_role, audience)
+                 VALUES ('{note}', '{school}', '{note}', '{pupil}', '{director}', 'director', 'direction');
+             INSERT INTO extra_sessions (school_id, session_id, type_id, add_change_id, added_by, added_by_role, channel)
+                 VALUES ('{school}', '{extra}', '{note}', '{note}', '{director}', 'office', 'web');
+             INSERT INTO activities (id, school_id, name, place, day, starts, ends, consent_required, created_by)
+                 VALUES ('{activity}', '{school}', 'زيارة المتحف', 'المتحف', current_date, '09:00', '10:00', false, '{director}');
+             INSERT INTO suggestions (id, school_id, author_person_id, author_role, body)
+                 SELECT '{suggestion}', school_id, person_id, role, 'اقتراح سري' FROM memberships WHERE id = '{teacher}';
+             INSERT INTO operator_accesses (id, school_id, operator_account_id, membership_id, level, reason)
+                 SELECT '{access}', school_id, account_id, id, 'read', 'debug' FROM memberships WHERE id = '{director}';
+             SET session_replication_role = DEFAULT;",
+            school = ids::SIDR,
+            pupil = sidr.rows.student,
+            teacher = ids::MEMBERSHIP_SIDR_AMINA_TEACHER,
+        ))
+        .await
+        .unwrap();
+    let mut conn = db.app().await;
+    for (kind, target) in [
+        (Kind::PresenceEscalation, presence),
+        (Kind::BehaviourNote, note),
+        (Kind::CoverWork, sidr.absence),
+        (Kind::CoverWork, sidr.decision),
+        (Kind::ExtraSession, extra),
+        (Kind::ActivityReply, activity),
+        (Kind::Suggestion, suggestion),
+        (Kind::OperatorAccess, access),
+    ] {
+        let req = db.act_as(&mut conn, director).await;
+        center::project(&req.tx, &[director, ids::MEMBERSHIP_SIDR_YUSUF], kind, target, &[target]).await.unwrap();
+        req.commit().await.unwrap();
+    }
+    let one = async |sql: &str, id: Uuid| -> String { db.owner.query_one(sql, &[&id]).await.unwrap().get(0) };
+    let pupil = one("SELECT coalesce(p.name_ar, p.name_latin) FROM students s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", sidr.rows.student).await;
+    let teacher = one("SELECT coalesce(p.name_ar, p.name_latin) FROM staff s JOIN persons p ON p.id = s.person_id WHERE s.id = $1", sidr.rows.staff).await;
+    let group = one("SELECT label FROM groups WHERE id = $1", sidr.rows.group).await;
+    let address = one("SELECT a.email::text FROM accounts a JOIN memberships m ON m.account_id = a.id WHERE m.id = $1", director).await;
+    let away: chrono::NaiveDate = db.owner.query_one("SELECT (starts_at AT TIME ZONE 'Africa/Algiers')::date FROM teacher_absences WHERE id = $1", &[&sidr.absence]).await.unwrap().get(0);
+
+    let req = db.act_as(&mut conn, director).await;
+    let entries = center::entries(&req, center::Filter::All, None, 50).await.unwrap();
+    let of = |target: Uuid| entries.iter().find(|e| e.target_id == target).unwrap_or_else(|| panic!("no entry for {target}")).subject.clone();
+    assert_eq!(of(presence).name.as_deref(), Some(pupil.as_str()));
+    assert_eq!(of(note).name.as_deref(), Some(pupil.as_str()));
+    assert_eq!((of(sidr.absence).name.as_deref(), of(sidr.absence).day), (Some(teacher.as_str()), Some(away)));
+    let decided = of(sidr.decision);
+    assert!(decided.name.as_deref() == Some(group.as_str()) && decided.day.is_some() && decided.starts.is_some(), "{decided:?}");
+    let added = of(extra);
+    assert!(added.name.as_deref() == Some(group.as_str()) && added.day.is_some() && added.other.is_some(), "{added:?}");
+    assert_eq!(of(activity).name.as_deref(), Some("زيارة المتحف"));
+    assert_eq!(of(access).name.as_deref(), Some(address.as_str()));
+    assert_eq!(of(suggestion), center::Subject::default(), "a suggestion stays generic");
+    // Opening one keeps the day the cover desk opens on (041 FR-006).
+    let absence = entries.iter().find(|e| e.target_id == sidr.absence).unwrap();
+    assert_eq!(center::read(&req, absence.id, new_id(), center::ReadOperation::Open).await.unwrap().unwrap().0.subject.day, Some(away));
+    req.commit().await.unwrap();
+
+    // An administrator without the note's access sees no such entry at all; another school sees nothing.
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_YUSUF).await;
+    let entries = center::entries(&req, center::Filter::All, None, 50).await.unwrap();
+    assert!(entries.iter().all(|e| e.target_id != note && e.target_id != suggestion) && entries.iter().any(|e| e.target_id == activity));
+    req.commit().await.unwrap();
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert!(center::entries(&req, center::Filter::All, None, 50).await.unwrap().is_empty());
+    req.commit().await.unwrap();
+}

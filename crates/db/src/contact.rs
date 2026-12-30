@@ -75,12 +75,37 @@ pub struct AbsentPupilItem {
     pub attempts: i64,
     pub last_attempt_at: Option<DateTime<Utc>>,
     pub last_outcome: Option<String>,
+    /// The family was reached about this entry (004 FR-031).
+    pub concluded: bool,
+    /// The family announced this absence (059). The reason is not in this list, which is also printed and read by
+    /// the assistant.
+    pub announced: bool,
+    /// The entry is still in «للاتصال».
+    pub to_call: bool,
 }
 
-/// A call made about the mark `e` (of `student_attendance_effective`): the list's «للاتصال» view and the menu's
-/// count (051) are the marks without one.
-pub(crate) const ATTEMPT_ON_MARK: &str = "f.school_id = e.school_id AND f.student_id = e.student_id \
+/// A call made about the mark `e` (of `student_attendance_effective`), whatever its outcome.
+const ATTEMPT_ON_MARK: &str = "f.school_id = e.school_id AND f.student_id = e.student_id \
     AND (f.attendance_mark_id = e.mark_id OR f.attendance_mark_id IS NULL AND (f.started_at AT TIME ZONE (SELECT timezone FROM schools WHERE id = e.school_id))::date = e.register_date)";
+
+/// Whether the family was reached about the mark `e`: a call was answered or left a message.
+fn reached_sql() -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM family_contact_attempts f \
+          WHERE {ATTEMPT_ON_MARK} AND f.outcome IN ('reached', 'left_message'))"
+    )
+}
+
+/// Whether the family of the mark `e` (of `student_attendance_effective`) is still to be called (004 FR-031): it was
+/// not reached about this entry, and did not announce the absence (059 FR-009; nobody announces a late arrival).
+/// The only rule behind the list's «للاتصال» view and the menu's count (051).
+pub(crate) fn to_call_sql() -> String {
+    format!(
+        "(NOT {reached} AND NOT (e.effective_mark IN ('absent', 'excused') AND {announced}))",
+        reached = reached_sql(),
+        announced = crate::pupil_absences::ANNOUNCED_ENTRY,
+    )
+}
 
 /// Pupils whose effective mark on `date` is absent, late or excused (submitted registers of
 /// non-cancelled sessions only, through `student_attendance_effective`).
@@ -100,7 +125,7 @@ pub async fn absent_pupils(
                     s.room_id, rm.name, s.status::text, e.effective_mark::text, e.mark_id, \
                     (SELECT count(*) FROM family_contact_attempts f \
                       WHERE {attempt}), \
-                    la.started_at, la.outcome::text \
+                    la.started_at, la.outcome::text, {reached}, {announced}, {to_call} \
                FROM student_attendance_effective e \
                JOIN students st ON st.school_id = e.school_id AND st.id = e.student_id \
                JOIN persons sp ON sp.school_id = st.school_id AND sp.id = st.person_id \
@@ -109,8 +134,7 @@ pub async fn absent_pupils(
                LEFT JOIN rooms rm ON rm.school_id = s.school_id AND rm.id = s.room_id \
                LEFT JOIN LATERAL ( \
                     SELECT f.started_at, f.outcome FROM family_contact_attempts f \
-                     WHERE f.school_id = e.school_id AND f.student_id = e.student_id \
-                       AND (f.attendance_mark_id = e.mark_id OR f.attendance_mark_id IS NULL) \
+                     WHERE {attempt} \
                      ORDER BY f.started_at DESC LIMIT 1) la ON true \
               WHERE e.school_id = (SELECT app.current_school_id()) \
                 AND e.register_date = $1 \
@@ -118,7 +142,10 @@ pub async fn absent_pupils(
                 AND ($2::uuid IS NULL OR e.group_id = $2) \
               ORDER BY g.label, sp.name_ar, sp.name_latin, e.student_id \
               LIMIT $3 OFFSET $4",
-        attempt = ATTEMPT_ON_MARK
+        attempt = ATTEMPT_ON_MARK,
+        reached = reached_sql(),
+        announced = crate::pupil_absences::ANNOUNCED_ENTRY,
+        to_call = to_call_sql(),
     );
     let rows = tx
         .query_typed(
@@ -152,6 +179,9 @@ pub async fn absent_pupils(
                 attempts: r.try_get(14)?,
                 last_attempt_at: r.try_get(15)?,
                 last_outcome: r.try_get(16)?,
+                concluded: r.try_get(17)?,
+                announced: r.try_get(18)?,
+                to_call: r.try_get(19)?,
             })
         })
         .collect::<Result<Vec<_>>>()?;
@@ -469,7 +499,7 @@ pub async fn start_attempt(
 }
 
 /// The answer for an id that already names an attempt: the same call again. The id names one call,
-/// never another student's or another guardian's. An outcome sent with it is recorded on the attempt
+/// never another student's, another guardian's or another attendance entry's (004 FR-031). An outcome sent with it is recorded on the attempt
 /// while that is still open; the same outcome again is a replay; a different one cannot overwrite it.
 async fn replay(
     req: &Request<'_>,
@@ -477,7 +507,8 @@ async fn replay(
     attempt: ContactAttemptRow,
     tel: Option<String>,
 ) -> std::result::Result<StartedAttempt, Refusal> {
-    if attempt.student_id != inp.student_id || attempt.guardian_id != inp.guardian_id {
+    let other_entry = inp.attendance_mark_id.is_some() && inp.attendance_mark_id != attempt.attendance_mark_id;
+    if attempt.student_id != inp.student_id || attempt.guardian_id != inp.guardian_id || other_entry {
         return Err(Refusal::ValidationFailed);
     }
     match (attempt.outcome.as_deref(), inp.outcome) {

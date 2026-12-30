@@ -231,16 +231,4 @@ class TimetableEditorViewModel(private val api: SchedulingApi) {
             loading = false
         }
     }
-
-    companion object {
-        /** Steps `HH:MM` forward or backward by 5 minutes (clamped to 06:00..22:00). */
-        fun stepFiveMinutes(time: String, deltaMinutes: Int): String {
-            val parts = time.split(":")
-            val h = parts.getOrNull(0)?.toIntOrNull() ?: 8
-            val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
-            val total = (h * 60 + m + deltaMinutes).coerceIn(6 * 60, 22 * 60)
-            val snapped = (total / 5) * 5
-            return "%02d:%02d".format(snapped / 60, snapped % 60)
-        }
-    }
 }

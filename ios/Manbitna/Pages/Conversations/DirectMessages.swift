@@ -1,11 +1,6 @@
 import SwiftUI
 import Conversations031
 
-/// A server instant as a short local date and time.
-func directDateTime(_ date: Date) -> String {
-    date.formatted(date: .numeric, time: .shortened)
-}
-
 /// A person to write to, or to call while they have not joined.
 struct RecipientRow: View {
     let person: ConvRecipient
@@ -14,12 +9,18 @@ struct RecipientRow: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.openURL) private var openURL
 
+    /// Teachers know pupils, not parents (054 FR-022).
+    private var detail: String? {
+        let pupils = person.pupils ?? []
+        if pupils.isEmpty { return person._as == .staff ? person.role.map { roleTitle($0, formOfAddress: person.formOfAddress, l10n) } : nil }
+        let names = pupils.map { [$0.name, $0.className].compactMap { $0 }.joined(separator: " · ") }
+        return l10n.t("inbox-thread-guardian-of", names.joined(separator: "، "))
+    }
+
     var body: some View {
         MbListRow(
             primary: person.name,
-            secondary: !person.joined
-                ? l10n.t("conversations-direct-not-joined")
-                : person._as == .staff ? person.role.map { roleTitle($0, formOfAddress: nil, l10n) } : nil,
+            secondary: person.joined ? detail : l10n.t("conversations-direct-not-joined"),
             trailingIsAction: person.phone != nil,
             onTap: person.joined ? onPick : nil,
             leading: { EmptyView() },
@@ -104,6 +105,7 @@ struct DirectReportsSheet: View {
     @State private var open: ConvDirectReport?
     @State private var reason = ""
     @State private var closed = false
+    @WrittenDates private var dates
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
 
@@ -135,7 +137,7 @@ struct DirectReportsSheet: View {
         ForEach(model.reports, id: \.id) { report in
             MbListRow(
                 primary: report.participants,
-                secondary: "\(report.reason) · \(directDateTime(report.createdAt))",
+                secondary: "\(report.reason) · \(dates.moment(report.createdAt))",
                 onTap: { open = report; reason = ""; closed = false; model.reviewed = nil },
                 leading: { EmptyView() }, trailing: { MbChevron() }
             )

@@ -22,6 +22,7 @@ struct GuardianListPage: View {
                 views: (result.views ?? []).map { ($0.key, $0.count) }, total: result.total ?? result.items.count
             )
         })
+        _data.wrappedValue.state.view = page.route.prefill["view"]
     }
 
     private var hasContactVisibility: Bool { page.access.contacts }
@@ -31,18 +32,61 @@ struct GuardianListPage: View {
             list: data, rows: data.page.items.map(row), emptyText: l10n.t("guardians-directory-empty"),
             views: data.page.views.map { view in
                 MbViewTab(
-                    key: view.key, label: l10n.t(view.key == "unverified" ? "guardians-view-unverified" : "guardians-view-all"),
+                    key: view.key,
+                    label: l10n.t(["unverified": "number-unverified", "identity": "guardians-view-identity"][view.key] ?? "guardians-view-all"),
                     count: view.count
                 )
             },
             searchLabel: l10n.t(hasContactVisibility ? "guardians-directory-search-label-contact" : "guardians-directory-search-label"),
-            onOpen: { page.open(.GuardianRecord, id: $0.id) },
+            onOpen: { open($0.id) }, bulk: bulk,
             onFailure: { page.report(StudentFailure($0)) }, title: l10n.t("guardians-directory-title"),
             document: { [service = page.service] state throws(APIError) in try await service.printGuardians(state) }
         )
         .background(theme.colors.bg)
+        .toolbar {
+            // 057 FR-003: everyone of the list without an account.
+            if mayInvite {
+                ToolbarItem(placement: .topBarTrailing) {
+                    MbIconButton(icon: "mail", label: l10n.t("invite-missing-action")) {
+                        let state = data.state.leaveSelection()
+                        inviter?.inviteMany { .persons(try await persons(state) { ["none", "no_email"].contains($0.account?.state) }) }
+                    }
+                }
+            }
+        }
         .writable(data.page.items.map(\.guardianId), .guardian, into: $writable)
         .onChange(of: inviter?.revision) { Task { await data.load() } }
+    }
+
+    /// From the list of unverified identities the record knows who comes after it (FR-032).
+    private func open(_ id: String) {
+        guard data.state.view == "identity" else { return page.open(.GuardianRecord, id: id) }
+        let ids = data.page.items.map(\.guardianId)
+        page.open(.GuardianRecord, id: id, prefill: GuardianRecordPage.queue(Array(ids.drop { $0 != id }.dropFirst())))
+    }
+
+    /// The server sends the account only to someone who may invite.
+    private var mayInvite: Bool { inviter != nil && data.page.items.contains { $0.account != nil } }
+
+    private var bulk: [MbDataAction] {
+        guard mayInvite else { return [] }
+        let state = data.state
+        let ticked = data.page.items.filter { state.ids.contains($0.guardianId) }.map(\.personId)
+        return [MbDataAction(label: l10n.t("invite-action"), icon: "mail") {
+            inviter?.inviteMany { .persons(state.all ? try await persons(state) { _ in true } : ticked) }
+        }]
+    }
+
+    /// Everyone the state names, page by page: the invitation takes persons, the list guardians.
+    private func persons(_ state: MbDataViewState, only: (StudentSchemas.GuardianSummary) -> Bool) async throws -> [String] {
+        var found: [StudentSchemas.GuardianSummary] = []
+        var cursor: String?
+        repeat {
+            let next = try await page.service.listGuardianDirectory(state.queryItems, cursor: cursor)
+            found += next.items
+            cursor = next.nextCursor
+        } while cursor != nil
+        return found.filter(only).map(\.personId)
     }
 
     private func row(_ guardian: StudentSchemas.GuardianSummary) -> MbDataRow {
@@ -61,13 +105,13 @@ struct GuardianListPage: View {
             })
             if numberUnverified {
                 menu.append(MbDataAction(label: l10n.t("guardians-action-verify"), icon: "shield-check") {
-                    page.open(.GuardianRecord, id: guardian.guardianId)
+                    open(guardian.guardianId)
                 })
             }
         }
         var chip: MbDataChip?
         if numberUnverified {
-            chip = MbDataChip(kind: .late, label: l10n.t("guardians-view-unverified"))
+            chip = MbDataChip(kind: .late, label: l10n.t("number-unverified"))
         } else if !guardian.identityVerified {
             chip = MbDataChip(kind: .neutral, label: l10n.t("guardians-identity-unverified"))
         }
@@ -92,11 +136,22 @@ struct GuardianRecordPage: View {
     let page: StudentPageContext
     let guardianId: String
 
+    static func queue(_ next: [String]) -> [String: String] { ["queue": next.joined(separator: ",")] }
+    /// The guardians still to verify after this one; nil when the record was not opened from that list.
+    private var next: [String]? { page.route.prefill["queue"].map { $0.split(separator: ",").map(String.init) } }
+
+    /// Another guardian in place of this one: back leads where it led before.
+    private func replace(_ id: String, prefill: [String: String] = [:]) {
+        page.back()
+        page.open(.GuardianRecord, id: id, prefill: prefill)
+    }
+
     @State private var detail: StudentSchemas.GuardianDetail?
     @State private var failure: StudentFailure?
     @State private var numberSheet: GuardianSheetFlag?
     @State private var verifySheet: GuardianSheetFlag?
     @State private var callSheet: GuardianSheetFlag?
+    @State private var mergeSheet: GuardianSheetFlag?
     @Environment(\.inviter) private var inviter
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
@@ -128,12 +183,29 @@ struct GuardianRecordPage: View {
         }
         .studentSheet($verifySheet, title: { _ in l10n.t("guardians-section-verify") }) { _ in
             if let detail {
-                GuardianVerifySheet(page: page, guardian: detail, canVerifyNumber: hasContactVisibility) { updated in
+                GuardianVerifySheet(page: page, guardian: detail, canVerifyNumber: hasContactVisibility, next: next != nil) { updated in
                     self.detail = updated
                     verifySheet = nil
+                    guard let next else { return }
+                    if let id = next.first {
+                        inviter?.toast.show(l10n.t("guardians-verified-next"))
+                        replace(id, prefill: Self.queue(Array(next.dropFirst())))
+                    } else {
+                        page.back()
+                    }
                 }
             }
         }
+        .studentSheet($mergeSheet, title: { _ in l10n.t("guardians-merge-title", detail?.displayName ?? "") }) { _ in
+            if let detail {
+                MergeGuardianSheet(page: page, duplicate: detail) { kept in
+                    mergeSheet = nil
+                    inviter?.toast.show(l10n.t("guardians-merged"))
+                    replace(kept)
+                }
+            }
+        }
+        .onChange(of: detail != nil) { _, loaded in if loaded && next != nil { verifySheet = GuardianSheetFlag() } }
         .studentSheet($callSheet, title: { _ in l10n.t("call-sheet-title") }) { _ in
             if let detail, let contact = detail.value2.contact, let e164 = contact.phoneE164, let child = detail.value2.children.first {
                 StudentCallSheet(
@@ -157,8 +229,11 @@ struct GuardianRecordPage: View {
     }
 
     @ViewBuilder private func content(_ current: StudentSchemas.GuardianDetail) -> some View {
-        MbSectionHeader(text: l10n.t("guardians-section-details"))
-        MbDetails(rows: detailRows(current)).padding(.horizontal, Tokens.Space.s4)
+        if let kept = current.value2.mergedInto {
+            MbBanner(kind: .info, text: l10n.t("problem-guardian-merged"), actionLabel: kept.name, onAction: { replace(kept.guardianId) })
+                .padding(.horizontal, Tokens.Space.s4)
+        }
+        MbFacts(facts: facts(current), long: email.map { [$0] } ?? []).padding([.horizontal, .top], Tokens.Space.s4)
         WriteButton(id: current.guardianId, audience: .guardian).padding(.horizontal, Tokens.Space.s4)
         InviteRecordAction(
             personId: current.value1.personId, name: current.displayName,
@@ -184,29 +259,39 @@ struct GuardianRecordPage: View {
             ForEach(current.value2.children, id: \.linkId) { child in
                 MbListRow(
                     primary: child.student.displayName,
-                    secondary: "\(StudentLabels.relationship(child.relationship, l10n)) · \(studentIsolate(child.student.schoolNumber))",
+                    secondary: [
+                        StudentLabels.relationship(child.relationship, l10n),
+                        child.verification.map { l10n.t($0.verified ? "link-verified" : "link-unverified") },
+                        studentIsolate(child.student.schoolNumber),
+                    ].compactMap { $0 }.joined(separator: " · "),
                     onTap: { page.open(.StudentRecord, id: child.student.studentId) }
                 )
             }
         }
+        if current.value2.mergedInto == nil {
+            MbSectionHeader(text: l10n.t("guardians-merge-section"))
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                MbFieldMessage(text: l10n.t("guardians-merge-hint"))
+                MbButton(l10n.t("guardians-merge-action"), variant: .secondary, size: .wide) { mergeSheet = GuardianSheetFlag() }
+                    .accessibilityIdentifier("guardian.merge")
+            }
+            .padding([.horizontal, .bottom], Tokens.Space.s4)
+        }
     }
 
-    private func detailRows(_ current: StudentSchemas.GuardianDetail) -> [MbDetailRow] {
-        var rows: [MbDetailRow] = []
-        if let name = current.value1.nameAr { rows.append(MbDetailRow(label: l10n.t("students-detail-name"), value: name)) }
-        if let latin = current.value1.nameLatin {
-            rows.append(MbDetailRow(label: l10n.t("students-detail-latin"), value: latin, ltrValue: true))
-        }
+    /// The name is in the bar above: here only what it does not say (048).
+    private func facts(_ current: StudentSchemas.GuardianDetail) -> [(String, String)] {
+        var out: [(String, String)] = []
         if let language = current.value2.contact?.contactLanguage {
-            rows.append(MbDetailRow(label: l10n.t("guardians-detail-language"), value: StudentLabels.language(language, l10n)))
+            out.append((l10n.t("guardians-detail-language"), StudentLabels.language(language, l10n)))
         }
-        if hasContactVisibility {
-            let email = current.value2.contact?.email
-            rows.append(MbDetailRow(
-                label: l10n.t("guardians-detail-email"), value: email ?? l10n.t("guardians-detail-none"), ltrValue: email != nil
-            ))
-        }
-        return rows
+        if let latin = current.value1.nameLatin, current.displayName != latin { out.append((l10n.t("students-detail-latin"), studentIsolate(latin))) }
+        return out
+    }
+
+    private var email: (String, String)? {
+        guard hasContactVisibility else { return nil }
+        return (l10n.t("guardians-detail-email"), detail?.value2.contact?.email.map(studentIsolate) ?? l10n.t("guardians-detail-none"))
     }
 
     @ViewBuilder private func numberSection(_ current: StudentSchemas.GuardianDetail) -> some View {
@@ -216,7 +301,7 @@ struct GuardianRecordPage: View {
                 primary: studentIsolate(contact.phoneDisplay ?? e164),
                 onTap: current.value2.children.isEmpty ? nil : { callSheet = GuardianSheetFlag() },
                 trailing: {
-                    MbStatusChip(kind: .neutral, label: l10n.t(contact.phoneVerified ? "verified-chip-verified" : "verified-chip-unverified"))
+                    MbStatusChip(kind: .neutral, label: l10n.t(contact.phoneVerified ? "number-verified" : "number-unverified"))
                 }
             )
         } else {

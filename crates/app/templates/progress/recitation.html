@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{# The class recitation sheet (029 FR-032 to FR-035): one form per pupil. Without JavaScript a saved pupil leads
+   to the next one; with htmx only the row changes and recitation.js moves to the next mark. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/navigation.html" as nav %}
+{% import "components/date.html" as dates %}
+{% block page_head %}<link rel="stylesheet" href="/css/progress.css"><script src="/js/date-picker.js" defer></script><script src="/js/recitation.js" defer></script>{% endblock %}
+{% block page %}
+<div class="progress-page stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), group, false, true) }}
+<form method="get" action="{{ action }}" class="recitation-date" novalidate>
+  {% call dates::date("date", tr.t("progress-date"), date_cfg, date, false, "", "", "", true) %}{% endcall %}
+  {% call actions::button(tr.t("recitation-show-date"), "secondary", "submit") %}{% endcall %}
+</form>
+{% if rows.is_empty() %}
+{{ fb::empty(tr.t("sched-empty-roster")) }}
+{% else %}
+<ul class="recitation">
+  {% for r in rows %}{% include "progress/_recitation_row.html" %}{% endfor %}
+</ul>
+{% endif %}
+</div>
+{% endblock %}

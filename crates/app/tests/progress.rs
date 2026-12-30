@@ -482,3 +482,105 @@ async fn goals_are_set_and_only_an_earned_certificate_prints() {
     assert_eq!(site.get(&format!("{staff}/certificates/flawless"), &teacher).await.status, StatusCode::OK);
     assert_eq!(site.get(&format!("{staff}/certificates/flawless"), &outsider).await.status, StatusCode::FORBIDDEN);
 }
+
+/// US9 on the web (FR-032 to FR-037, SC-011): one form per pupil, each saved on its own.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_teacher_records_a_class_and_one_refusal_loses_nothing() {
+    let Some(site) = site().await else { return };
+    let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let group = access_tests::seed::scheduling::groups::ids::SIDR_SECOND_B;
+    let sheet = format!("/s/sidr/teacher/groups/{group}/recitation");
+    let pupil = PUPIL.to_string();
+    let today: String = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date::text", &[]).await.unwrap().get(0);
+    let count = async || -> i64 { site.db.owner.query_one("SELECT count(*) FROM progress_lessons", &[]).await.unwrap().get(0) };
+
+    // The ways in, and back to the group (FR-037).
+    for page in [format!("/s/sidr/teacher/groups/{group}"), format!("/s/sidr/teacher/groups/{group}/progress")] {
+        assert!(site.get(&page, &teacher).await.body.contains(&format!("href=\"{sheet}\"")), "{page}");
+    }
+    let page = site.get(&sheet, &teacher).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(page.body.contains(&format!("href=\"/s/sidr/teacher/groups/{group}\"")) && page.body.contains(&format!("id=\"pupil-{pupil}\"")));
+    let other = page.body.split("id=\"pupil-").skip(1).map(|p| p[..36].to_string()).find(|p| *p != pupil).unwrap();
+
+    // Not the teacher's class, not a recorder, not the pupil's class: nothing opens and nothing is stored.
+    let id = new_id().to_string();
+    let entry = [("student", pupil.as_str()), ("id", &id), ("date", &today), ("kind", "new"), ("page", "562"), ("mark", "١٧")];
+    for (role, membership) in [("teacher", ids::MEMBERSHIP_SIDR_AMINA_TEACHER), ("director", ids::MEMBERSHIP_SIDR_DIRECTOR), ("guardian", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN)] {
+        let cookie = site.cookie_for(membership).await;
+        let uri = format!("/s/sidr/{role}/groups/{group}/recitation");
+        assert_eq!(site.get(&uri, &cookie).await.status, StatusCode::FORBIDDEN, "{role}");
+        assert_eq!(site.form(&uri, &cookie, &entry).await.status, StatusCode::FORBIDDEN, "{role}");
+    }
+    let elsewhere = site.get(&sheet.replace("sidr", "nour"), &teacher).await;
+    assert_ne!(elsewhere.status, StatusCode::OK);
+    assert_eq!(count().await, 0);
+
+    // Without JavaScript: saved, and on to the next pupil. Sent again, nothing more (FR-035).
+    for _ in 0..2 {
+        let saved = site.form(&sheet, &teacher, &entry).await;
+        assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
+        assert!(saved.header("location").starts_with(&format!("{sheet}?date={today}#pupil-")), "{}", saved.header("location"));
+    }
+    assert_eq!(count().await, 1);
+
+    // A wrong mark is refused at its field with what was typed; the first pupil's entry is untouched.
+    let id = new_id().to_string();
+    let mut wrong = vec![("student", other.as_str()), ("id", &id), ("date", &today), ("kind", "new"), ("page", "7"), ("mark", "21"), ("errors", "2")];
+    let refused = site.form(&sheet, &teacher, &wrong).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(refused.body.contains(&format!("id=\"{other}-mark-error\"")) && refused.body.contains("value=\"21\"") && refused.body.contains(&format!("value=\"{id}\"")), "{}", refused.body);
+    assert!(refused.body.contains("المُلك"), "the first pupil's recitation is still on the sheet");
+    assert_eq!(count().await, 1);
+    wrong[5].1 = "";
+    assert_eq!(site.form(&sheet, &teacher, &wrong).await.status, StatusCode::SEE_OTHER, "an empty mark is unassessed (FR-012)");
+    assert_eq!(count().await, 2);
+
+    // The same id with another mark is not a second recitation.
+    wrong[5].1 = "12";
+    let reused = site.form(&sheet, &teacher, &wrong).await;
+    assert_eq!(reused.status, StatusCode::CONFLICT);
+    assert!(!reused.body.contains(&format!("value=\"{id}\"")), "a fresh id for what comes next");
+    assert_eq!(count().await, 2);
+
+    // The next page is proposed, and can be moved without saving (FR-034).
+    let positions = |n: u32| {
+        let p = domain::progress::page(n).unwrap();
+        format!("{}-{}", p.from, p.to)
+    };
+    assert!(site.get(&sheet, &teacher).await.body.contains(&format!("name=\"passage\" value=\"{}\"", positions(563))));
+    let id = new_id().to_string();
+    let (at, fields) = (positions(563), |step| [("student", pupil.clone()), ("id", id.clone()), ("date", today.clone()), ("kind", "recent".into()), ("mark", "9".into()), ("passage", positions(563)), ("step", String::from(step))]);
+    for (step, expected) in [("next", 564), ("previous", 562)] {
+        let fields = fields(step);
+        let moved = site.form(&sheet, &teacher, &fields.each_ref().map(|(k, v)| (*k, v.as_str()))).await;
+        assert_eq!(moved.status, StatusCode::OK, "{}", moved.body);
+        assert!(moved.body.contains(&format!("name=\"passage\" value=\"{}\"", positions(expected))) && moved.body.contains("value=\"9\""), "{step} from {at}");
+    }
+    assert_eq!(count().await, 2);
+
+    // From a group, the pupil's pages go back to it and keep it.
+    let staff = format!("/s/sidr/teacher/students/{PUPIL}/progress");
+    assert!(site.get(&format!("/s/sidr/teacher/groups/{group}"), &teacher).await.body.contains(&format!("{staff}?group={group}")));
+    for page in ["", "/memorization", "/absences"] {
+        let page = site.get(&format!("{staff}{page}?group={group}"), &teacher).await;
+        assert!(page.body.contains(&format!("href=\"/s/sidr/teacher/groups/{group}\"")) && page.body.contains(&format!("{staff}/repetition?")), "{}", page.body);
+        assert!(page.body.contains(&format!("group={group}")), "the links keep the group: {}", page.body);
+    }
+}
+
+/// FR-010 and FR-029: the head of a report is short, and a goal that is reached says so.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_head_of_a_report_is_short_and_a_reached_goal_says_so() {
+    let Some(site) = site().await else { return };
+    let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let staff = format!("/s/sidr/teacher/students/{PUPIL}/progress");
+    let today: String = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date::text", &[]).await.unwrap().get(0);
+    assert_eq!(site.form(&format!("{staff}/goals"), &teacher, &[("period", "month"), ("new", "1"), ("revision", "")]).await.status, StatusCode::SEE_OTHER);
+    let before = site.get(&staff, &teacher).await;
+    assert!(before.body.contains("<bdi>لا غياب</bdi>") && !before.body.contains("تحقّق الهدف"), "{}", before.body);
+    for page in ["561", "562"] {
+        assert_eq!(site.form(&format!("{staff}/lessons"), &teacher, &[("date", &today), ("kind", "new"), ("page", page)]).await.status, StatusCode::SEE_OTHER);
+    }
+    assert!(site.get(&staff, &teacher).await.body.contains("تحقّق الهدف"));
+}

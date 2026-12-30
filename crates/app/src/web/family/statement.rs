@@ -166,7 +166,8 @@ async fn statement_list(req: &Request<'_>, auth: &Auth, found: crate::tuition::S
         }
         totals[0].push(String::new());
     }
-    if child.is_some() {
+    // Nor is a payment something still to pay.
+    if child.is_some() || state.view == "outstanding" {
         list.more.clear();
     }
     Ok((list, totals))
@@ -226,42 +227,63 @@ pub(crate) async fn print_statement(auth: Auth, db: &Db, services: &Services, fo
     let statement = found(&req, &auth).await?;
     let state = state(form.pairs().filter(|(k, _)| *k != "cursor"));
     let ids = listing::selection(form);
+    let tr = translator_for_actor(&req.actor);
+    let sum = |f: fn(&reads::Balance) -> i64| statement.charges.iter().map(f).sum::<i64>();
+    let acc = reads::Account {
+        charged: sum(|c| c.adjusted_amount),
+        paid: sum(|c| c.paid_amount),
+        outstanding: sum(|c| c.outstanding),
+        overdue: sum(|c| c.overdue_amount),
+        credit: reads::account(&req.tx, req.actor.school.today, statement.guardian).await.map_err(|e| auth.internal(e))?.unwrap_or_default().credit,
+    };
+    let students: Vec<Uuid> = statement.charges.iter().map(|c| c.student_id).collect();
+    let mut names = reads::names(&req.tx, &students, &[statement.guardian]).await.map_err(|e| auth.internal(e))?;
+    let payer = names.remove(&statement.guardian).unwrap_or_default();
+    let mut children: Vec<String> = names.into_values().filter(|n| !n.is_empty()).collect();
+    children.sort();
+    let about = crate::web::finance::payers::about(tr, &crate::web::finance::Money::of(&req.actor, tr), &payer, &children, &acc);
     let (list, [charges, payments]) = statement_list(&req, &auth, statement, &state, ids.as_deref()).await?;
-    let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let mut table = listing::printed(&list, &state, &fmt, "statement", "tuition-statement-title", charges, ids.is_some());
+    table.chips.splice(0..0, about);
+    table.for_family = true;
     if let Some(part) = table.more.first_mut() {
         part.total = payments;
     }
     listing::print(req, &auth, services, form, table).await
 }
 
-/// One receipt, as a copy, for the payer of its payment (anyone else reads no row and gets a 404).
-/// Opening it leaves an audit row.
-async fn receipt(auth: Auth, Extension(db): Extension<Db>, axum::extract::Path((_, _, id)): axum::extract::Path<(String, String, Uuid)>) -> Result<Response, Problem> {
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = auth.begin(&mut conn).await?;
+/// Every receipt of the payment `id` belongs to, as copies, for its payer: one sheet per child (FR-012).
+/// Anyone else reads no row and gets a 404. Each receipt read leaves an audit row.
+async fn read_receipts(req: &Request<'_>, auth: &Auth, id: Uuid) -> Result<Vec<crate::tuition::receipt::ReceiptView>, Problem> {
     if req.actor.role != Role::Guardian {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let found = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    receipts::audit_downloaded(&req, id, found.number).await.map_err(|e| auth.internal(e))?;
+    let mut views = Vec::new();
+    for id in receipts::sibling_ids(&req.tx, id).await.map_err(|e| auth.internal(e))? {
+        let found = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+        receipts::audit_downloaded(req, id, found.number).await.map_err(|e| auth.internal(e))?;
+        views.push(crate::tuition::receipt::view(&found, &req.actor.school, true));
+    }
+    if views.is_empty() { Err(auth.problem(ProblemCode::NotFound)) } else { Ok(views) }
+}
+
+async fn receipt(auth: Auth, Extension(db): Extension<Db>, axum::extract::Path((_, _, id)): axum::extract::Path<(String, String, Uuid)>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let views = read_receipts(&req, &auth, id).await?;
     let back = format!("{}/statement", home_path(&req.actor.school.slug, req.actor.role).trim_end_matches('/'));
     let pdf_href = format!("{back}/receipts/{id}/pdf");
-    let response = crate::web::finance::receipts::respond(&auth, &req, id, back, pdf_href).await?;
+    let response = crate::web::finance::receipts::respond_many(&auth, &req, views, back, pdf_href, false).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(response)
 }
 
-/// The same receipt as a PDF (045), audited like the page.
+/// The same receipts as a PDF (045), audited like the page.
 async fn receipt_pdf(auth: Auth, Extension(db): Extension<Db>, Extension(services): Extension<crate::services::Services>, axum::extract::Path((_, _, id)): axum::extract::Path<(String, String, Uuid)>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if req.actor.role != Role::Guardian {
-        return Err(auth.problem(ProblemCode::Forbidden));
-    }
-    let found = receipts::receipt(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     crate::pdf::mark(&req).await.map_err(|e| auth.internal(e))?;
-    receipts::audit_downloaded(&req, id, found.number).await.map_err(|e| auth.internal(e))?;
-    let views = vec![crate::tuition::receipt::view(&found, &req.actor.school, true)];
+    let views = read_receipts(&req, &auth, id).await?;
     crate::web::finance::receipts::document(&auth, req, &services, views, false).await
 }

@@ -153,12 +153,21 @@ pub enum NameError {
     Missing,
 }
 
-/// The key two students' names are compared by for duplicates (research R7): the same text the
+/// The whole-name key of a person (research R7): the same text the
 /// database holds in `persons.name_search`, `normalise(name_ar) ‖ ' ' ‖ lower(name_latin)`.
 pub fn duplicate_name_key(name_ar: Option<&str>, name_latin: Option<&str>) -> String {
     let ar = name_ar.map(arabic::normalise).unwrap_or_default();
     let latin = name_latin.map(str::to_lowercase).unwrap_or_default();
     format!("{ar} {latin}").trim().to_string()
+}
+
+/// The two spellings compared apart for duplicates (FR-027): the normalised Arabic name and the
+/// lower-cased Latin one, each empty when missing.
+pub fn duplicate_names(name_ar: Option<&str>, name_latin: Option<&str>) -> (String, String) {
+    (
+        name_ar.map(arabic::normalise).unwrap_or_default().trim().to_string(),
+        name_latin.map(str::to_lowercase).unwrap_or_default().trim().to_string(),
+    )
 }
 
 /// The pair `(a, b)` ordered as `duplicate_candidates` stores it (`student_a_id < student_b_id`).

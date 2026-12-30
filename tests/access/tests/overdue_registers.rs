@@ -48,6 +48,7 @@ async fn late_registers_list_only_overdue_unsubmitted_and_stay_inside_the_school
     let page = site.web(Who::DeskAdmin, Method::GET, &path, None).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
     assert!(page.body.contains(&format!("sessions/{late}/register")), "the overdue register is listed");
+    assert!(page.body.contains(" · \u{2066}00:10\u{200e}–\u{200e}00:50\u{2069}"), "{}", page.body);
     assert!(!page.body.contains(&cancelled.to_string()), "a cancelled session is never late");
     assert!(!page.body.contains(&future.to_string()), "a session not yet due is not late");
 

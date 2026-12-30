@@ -30,6 +30,16 @@ import Testing
         #expect(items[1].itemType == "future_type" && items[1].closedAt != nil)
     }
 
+    /// 040 FR-014: two notes about one child are told apart by kind and date, never by their text (FR-031).
+    @Test func aBehaviourNoteSaysItsKindTheChildAndTheDate() throws {
+        let json = Self.json.replacingOccurrences(of: #""itemType":"test_item","urgent":true"#, with: #""itemType":"behaviour_note","kindLabel":"إشادة","praise":true,"urgent":false"#)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let note = try decoder.decode(InboxSchemas.ChildItems.self, from: Data(json.utf8)).items[0]
+        let line = ChildItemWords.line(note, childName: "سعاد", date: "20 ديسمبر", l10n: L10n(.ar))
+        #expect(line.hasPrefix("إشادة · سعاد · 20 ديسمبر") && note.praise == true)
+    }
+
     @Test func openItemsListBeforePastOnesInTheSchoolsOrder() async throws {
         let model = ChildItemsModel(reader: Reader(result: .success(try decode())), studentId: "s1", openOnly: false)
         #expect(model.items.isEmpty)

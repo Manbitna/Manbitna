@@ -1,6 +1,6 @@
 //! The progress pages as JSON for the Android and iPhone apps (FR-031, contracts/openapi.yaml). Each
 //! answer is built by the same code as the web page, with the same access check and the same wording,
-//! so the web and the apps cannot disagree (SC-006). The apps only read: recording stays on the web.
+//! so the web and the apps cannot disagree (SC-006). What the apps record is in `recitation`.
 
 use std::collections::HashMap;
 
@@ -9,7 +9,7 @@ use axum::response::Response;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{Subject, Typed, absences_page, maps, office, report, subject};
+use super::{Subject, Typed, absences_page, maps, office, positions, report, subject};
 use crate::api::reply;
 use crate::auth::Auth;
 use crate::http::{Db, Problem};
@@ -31,16 +31,18 @@ pub(crate) async fn report_json(auth: Auth, db: Db, student: Uuid, query: HashMa
     let results: Vec<Value> = page
         .stats
         .iter()
+        .zip(&page.hero)
         .zip(keys)
         .enumerate()
-        .map(|(i, (s, key))| json!({ "key": key, "label": s.label, "value": s.value, "previous": page.previous_stats.get(i).map(|p| p.value.clone()) }))
+        .map(|(i, ((s, tile), key))| json!({ "key": key, "label": s.label, "value": s.value, "short": tile.value, "detail": Some(&tile.detail).filter(|d| !d.is_empty()), "previous": page.previous_stats.get(i).map(|p| p.value.clone()) }))
         .collect();
     let lessons: Vec<Value> = page
         .rows
         .iter()
-        .map(|r| {
+        .zip(&page.entries)
+        .map(|(r, e)| {
             let text = |i: usize| r.cells.get(i).map(|c| c.text.clone()).unwrap_or_default();
-            json!({
+            let mut row = json!({
                 "passage": text(0),
                 "corrected": r.cells.first().is_some_and(|c| !c.chip_kind.is_empty()),
                 "date": text(1),
@@ -48,12 +50,27 @@ pub(crate) async fn report_json(auth: Auth, db: Db, student: Uuid, query: HashMa
                 "mark": text(3),
                 "slips": text(4),
                 "repetition": text(5),
-            })
+            });
+            if page.can_record {
+                row["lessonId"] = json!(e.root_id);
+                row["values"] = json!({
+                    "date": e.lesson.taught_on.to_string(),
+                    "kind": e.lesson.kind.as_str(),
+                    "passage": positions(e.lesson.passage),
+                    "mark": e.lesson.mark,
+                    "errors": e.lesson.errors,
+                    "prompts": e.lesson.prompts,
+                    "target": e.lesson.target,
+                    "done": e.done,
+                });
+            }
+            row
         })
         .collect();
     let body = json!({
         "student": student,
         "attendance": page.attendance,
+        "canRecord": page.can_record,
         "unit": page.unit_label,
         "period": page.period_json,
         "previousLabel": Some(page.previous_label.clone()).filter(|l| !l.is_empty()),

@@ -25,7 +25,8 @@ use crate::services::LogoStore;
 /// The weekday numbers (ISO, Monday = 1) in the order a weekend picker lists them.
 pub const WEEKDAYS: [i16; 7] = [1, 2, 3, 4, 5, 6, 7];
 
-/// The settings form (identity, contacts, calendar, languages, attendance). It carries a hidden
+/// The settings form (identity, contacts, calendar, languages, attendance, and the palette when the
+/// branding picker is on the same page, 015 FR-042). It carries a hidden
 /// field `section=main`, so that a checkbox group with nothing ticked (no weekend days) is told apart
 /// from a field that was not sent.
 pub fn form_update(form: &Form) -> SettingsUpdate {
@@ -48,7 +49,7 @@ pub fn form_update(form: &Form) -> SettingsUpdate {
         enabled_languages: Some(form.all("enabled_languages").iter().map(|l| l.trim().to_string()).collect()),
         attendance_mode: text("attendance_mode"),
         phone_region: text("phone_region").map(|r| r.to_uppercase()),
-        palette_id: None,
+        palette_id: text("palette"),
         contact_phone: text("contact_phone").map(Some),
         contact_email: text("contact_email").map(Some),
         contact_address: text("contact_address").map(Some),

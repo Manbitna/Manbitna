@@ -395,20 +395,33 @@ palette still passes contrast in Daftar light and dark.
   primary "new notice" and "enrol a student" action); a decision block with counts for outstanding
   registers, enrolment requests, uncovered sessions and, where the viewer may see them, overdue
   tuition, with families who have not read the latest notice and contracts ending within 120 days
-  as information under it (FR-045);
+  as information under it (FR-045). The decision block also shows today's absent, late and excused
+  pupils whose families have not been contacted;
   today's attendance as present/absent/late/excused out of expected; today's remaining sessions as
   a timeline with a "now" marker; a summary of groups with capacity. Each block links to its full
-  screen.
-- **FR-022**: The teacher home MUST show the next session (time, group, room), registers waiting
-  for her with a direct link to each, and her unread notices.
+  screen. Today's session table shows each session's register state (sent, in progress, not started,
+  late, cancelled); a session closed by a holiday or closure is left out. On every home the greeting
+  turns from morning to evening at 12:00 in the school's time zone. *(amended 2026-12-29)*
+- **FR-022** *(amended 2026-12-29)*: The teacher home MUST show first the registers she has to take
+  (late first, then oldest first, at most five, each one tap from the register), then her next session
+  that is not cancelled (time, group, room), then her unread announcements, latest first. The registers
+  block is hidden when there is none. A register to take is a started session, not submitted, that she
+  may still write; the range is the one of 004 FR-028. Her «جدولي» count uses the same rule.
 - **FR-023**: The guardian home MUST show, for the selected child: today's attendance status with
   arrival session and time; the current week as one mark per school day; the latest notices; the
   next school day's sessions; the current month's fees and last receipt where the guardian may see
   fees; and quick actions to call the school (its phone from settings) and to message it (opens a
-  new private enquiry, feature 005 US5).
+  new private enquiry, feature 005 US5). A guardian with several children has one selected child,
+  shared by Home, «الحضور» and «الأسبوع»; a child no longer linked falls back to the first. On the web
+  the last child opened is remembered in a cookie of the school's host. The order is: greeting and
+  child switcher, open urgent presence requests, the selected child's day and week, quick actions, the
+  person's own supervisions, items waiting for an answer, answered invitations as one line each, the
+  latest announcement, the next school day. *(amended 2026-12-29)*
 - **FR-024**: Student and adult-learner homes MUST follow the guardian layout for their own record.
 - **FR-025**: Finance officer and administrator homes MUST follow the director layout restricted
-  to blocks their access allows.
+  to blocks their access allows. The finance officer's home starts with «تسجيل دفعة», then
+  outstanding, overdue and collected this month, today's receipts by payment method, and the last five
+  payments. *(amended 2026-12-29)*
 - **FR-026**: Homes MUST summarise: a list block (rows of records such as registers, requests or
   notices) shows at most 5 rows inline, the rest behind a "view all" link with the total count; the
   group summary shows at most 8 tiles; the timeline shows only today's remaining sessions.
@@ -420,8 +433,10 @@ palette still passes contrast in Daftar light and dark.
   the oldest of them.
 - **FR-045**: The decision block MUST list only rows that need the director's action, ordered
   overdue first, then waiting. A row whose count is zero is not shown. Only the first overdue row
-  has a filled action; other rows have plain actions. Notice reach and contracts ending are
-  information, not decisions: they never count towards the calm state and show as one quiet line
+  has a filled action; other rows have plain actions. The order is uncovered sessions, late registers,
+  pupils to contact, enrolment requests; the pupils row waits, it is never overdue. Notice reach and contracts ending are
+  information, not decisions, like the pupils announced absent today (059 FR-010): they never count
+  towards the calm state and show as one quiet line
   under the block. When no row is left, the block shows the calm "nothing needs you now" state.
 - **FR-046**: Each fact on the director home MUST appear once. A block below the decision block
   MUST NOT repeat a count, name or sentence the decision block or the header band already shows.
@@ -500,9 +515,8 @@ palette still passes contrast in Daftar light and dark.
 **Scope guard**
 
 - **FR-042**: This feature MUST NOT add new permissions or new domain actions. Its only new
-  stored values are the school's style (FR-003) and a person's form of address (FR-019). A parent
-  "report an absence" action shown in both mockups is out of scope until a feature specifies it;
-  the guardian home shows no placeholder for it.
+  stored values are the school's style (FR-003) and a person's form of address (FR-019). The parent
+  "report an absence" action shown in both mockups is specified by 059-announced-absence.
 
 **Demo school**
 

@@ -218,6 +218,13 @@ endpoints keep their behaviour, and the 003 `cancel` change kind stays accepted 
 
 **Order**: DB and domain, then web, notices, Spotlight and API/MCP, then both phones in the same change.
 
+## Amendment 2026-12-29: calls, hand-overs and unreachable guardians (FR-065)
+
+A pupil without a recipient gets its own row state, `noGuardian`; the group preview counts them
+(`withoutRecipient`). Group rows link to the 004 call sheet and to the hand-over dialog with `back=group`.
+A reminder answers `{reminded, unreachable}`; it still alerts every waiting guardian through 037 and 050, and
+only the two counts are new. No migration.
+
 ## What cannot be verified locally
 
 - **G1 Arabic copy**: new terms and the three reasons need an Arabic-speaking school user (FR-042).

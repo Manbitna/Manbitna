@@ -140,6 +140,8 @@ pub struct NewAbsence<'a> {
     pub on_behalf: bool,
     pub late_reason: Option<&'a str>,
     pub reported_at: DateTime<Utc>,
+    /// The outbox id of the confirmation, when whoever enters it may confirm it: it is confirmed on saving (FR-041).
+    pub confirm: Option<Uuid>,
 }
 
 /// Filters for [`list`].
@@ -389,8 +391,27 @@ async fn find_overlap(
     rows.first().map(|r| Ok(r.try_get(0)?)).transpose()
 }
 
+/// Whether a session the absence would affect has already started: its late entry then needs a reason (FR-011).
+pub async fn session_started(tx: &impl GenericClient, staff_id: Uuid, starts_at: DateTime<Utc>, ends_at: DateTime<Utc>, now: DateTime<Utc>) -> Result<bool> {
+    let rows = tx
+        .query_typed(
+            "SELECT EXISTS (SELECT FROM sessions s JOIN schools sc ON sc.id = s.school_id \
+                              JOIN app.session_teacher_of_record tr ON tr.school_id = s.school_id AND tr.session_id = s.id \
+                             WHERE s.school_id = (SELECT app.current_school_id()) AND tr.staff_id = $1 AND s.status IN ('scheduled', 'changed') \
+                               AND s.session_date BETWEEN ($2::timestamptz AT TIME ZONE sc.timezone)::date - 1 AND ($4::timestamptz AT TIME ZONE sc.timezone)::date \
+                               AND tstzrange((s.session_date + s.start_time) AT TIME ZONE sc.timezone, \
+                                             (s.session_date + s.end_time) AT TIME ZONE sc.timezone) && tstzrange($2, $3) \
+                               AND (s.session_date + s.start_time) AT TIME ZONE sc.timezone < $4)",
+            &[(&staff_id, Type::UUID), (&starts_at, Type::TIMESTAMPTZ), (&ends_at, Type::TIMESTAMPTZ), (&now, Type::TIMESTAMPTZ)],
+        )
+        .await?;
+    Ok(rows[0].try_get(0)?)
+}
+
 /// Reports a teacher absence (teacher for herself or office on her behalf).
 pub async fn report(req: &Request<'_>, new: &NewAbsence<'_>) -> std::result::Result<AbsenceRow, Refusal> {
+    validate_range(new.starts_at, new.ends_at).map_err(Refusal::Invalid)?;
+    let started = new.on_behalf && session_started(&req.tx, new.staff_id, new.starts_at, new.ends_at, new.reported_at).await?;
     let v = validate_report(
         new.starts_at,
         new.ends_at,
@@ -398,6 +419,7 @@ pub async fn report(req: &Request<'_>, new: &NewAbsence<'_>) -> std::result::Res
         new.on_behalf,
         new.reported_at,
         new.late_reason,
+        started,
     )
     .map_err(Refusal::Invalid)?;
 
@@ -451,6 +473,9 @@ pub async fn report(req: &Request<'_>, new: &NewAbsence<'_>) -> std::result::Res
 
     outbox::write(&req.tx, &[OutboxNewRow::new(new.outbox_id, Event::absence_reported(new.id))]).await?;
 
+    if let Some(outbox_id) = new.confirm {
+        return confirm(req, new.id, outbox_id).await;
+    }
     get(&req.tx, new.id).await?.ok_or(Refusal::NotFound)
 }
 

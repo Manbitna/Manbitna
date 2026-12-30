@@ -79,7 +79,7 @@ async fn daily_jobs_run_in_the_0200_tick_and_only_there() {
     let ctx = JobContext { db, now_ms: daily, timetable: Arc::new(queue.clone()), events: Arc::new(app::jobs::MemoryEventsQueue::default()), usage: Arc::new(NoUsage), notices: None };
     let results = run_jobs(&JOBS, &ctx, daily).await;
     let names: Vec<_> = results.iter().map(|(n, _)| *n).collect();
-    assert_eq!(names, vec!["email_quota_release", "sign_in_code_purge", "usage_daily", "import_purge", "timetable.catch_up", "register_syncs_purge", "outbox_sweep", "presence.escalate_backstop", "presence.retention"]);
+    assert_eq!(names, vec!["email_quota_release", "sign_in_code_purge", "usage_daily", "import_purge", "timetable.catch_up", "register_syncs_purge", "outbox_sweep", "presence.escalate_backstop", "presence.retention", "pupil_absence.retention"]);
     for (name, result) in &results {
         assert!(result.is_ok(), "{name}: {result:?}");
     }

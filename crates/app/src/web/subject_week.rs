@@ -96,6 +96,8 @@ pub struct SubjectWeekPage {
     /// The subject is no longer active today: archived group or room, ended stint, not enrolled.
     pub inactive: bool,
     pub empty: bool,
+    /// «إضافة حصة» of the office on an empty week of a group or a teacher: the open draft, or preparing one.
+    pub add_href: String,
     /// A group's week that holds today has no class today (027 FR-006).
     pub today_empty: bool,
     pub grid: WeekGrid,
@@ -189,6 +191,11 @@ impl LinkSet {
         Ok(Self { root, office, taught, own_staff })
     }
 
+    /// Whether `staff` is the actor's own record, as a teacher.
+    pub fn is_own(&self, staff: Uuid) -> bool {
+        self.own_staff.contains(&staff)
+    }
+
     pub fn group(&self, id: Uuid, week: chrono::NaiveDate) -> Name {
         if self.office {
             Name::Link(format!("{}/office/groups/{id}/timetable?week={week}", self.root))
@@ -226,6 +233,7 @@ impl LinkSet {
         CellLinks {
             primary,
             subjects: Some(links),
+            left: self.office && v.needs_teacher == "teacher_ended",
             cancel: if self.office { schedule::cancel_link(v, &self.root, ret) } else { String::new() },
             ..CellLinks::default()
         }
@@ -358,6 +366,9 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut q
                     cancelled: v.status == "cancelled",
                     marks: {
                         let mut marks: Vec<String> = crate::schedule::session_marks(v).iter().map(|m| tr.t(m.key())).collect();
+                        if cell.left {
+                            marks.push(tr.t(crate::ui::SessionMark::TeacherLeft.key()));
+                        }
                         // 039 FR-018: an extra session's type and note under its mark.
                         crate::extra_sessions::push_notes(v, tr, &mut marks);
                         marks
@@ -369,7 +380,23 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, mut q
     } else {
         None
     };
-    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions, back_href, versions, inactive: !heading.active, empty, today_empty, grid, group_week };
+    // Lessons are added to a draft and shown once it is published (003 FR-011).
+    let preset = match subject {
+        Subject::Group(id) => Some(format!("group={id}")),
+        Subject::Teacher(id) => Some(format!("teacher={id}")),
+        _ => None,
+    };
+    let add_href = match preset.filter(|_| empty && is_office && heading.active && crate::page::may(actor, Action::ManageTimetable)) {
+        Some(preset) => {
+            let root = school_path(&actor.school.slug, format_args!("/{}/office/timetables", actor.role.as_str()));
+            match draft.or(drafts.first().copied()) {
+                Some(d) => format!("{root}/{}?new=1&{preset}#slot-sheet", d.id),
+                None => format!("{root}/versions?prepare=1"),
+            }
+        }
+        None => String::new(),
+    };
+    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions, back_href, versions, inactive: !heading.active, empty, add_href, today_empty, grid, group_week };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 

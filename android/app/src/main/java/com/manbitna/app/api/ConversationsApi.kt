@@ -42,6 +42,9 @@ data class ConversationSummary(
     /** 054: the other person of a direct conversation; its name is the conversation's title. */
     val peerName: String? = null,
     val peerRole: String? = null,
+    val peerForm: String? = null,
+    /** An older private thread: its kind, subject and child, in words. */
+    val detail: String? = null,
     /** 054: the other person's page (`staff` or `guardian`, and its id), only when the viewer may see it. */
     val peerProfile: Pair<String, String>? = null,
     /** 054: the administration's readings, shown to both people. */
@@ -80,6 +83,9 @@ data class MessageRecipient(
     val phone: String?,
     /** The id asked for in [ConversationsApi.writable]. */
     val requestedId: String? = null,
+    val form: String? = null,
+    /** 054 FR-022: a guardian's pupils the viewer may see, each with its class. */
+    val pupils: List<Pair<String, String?>> = emptyList(),
 )
 
 data class RecipientList(val items: List<MessageRecipient>, val hasMore: Boolean)
@@ -620,13 +626,14 @@ private fun parseSummary(o: JSONObject) = ConversationSummary(
     updatedAt = o.optString("updatedAt"),
     peerName = o.optJSONObject("peer")?.str("name"),
     peerRole = o.optJSONObject("peer")?.str("role"),
+    peerForm = o.optJSONObject("peer")?.str("formOfAddress"),
     peerProfile = o.optJSONObject("peer")?.optJSONObject("profile")?.let { it.optString("kind") to it.optString("id") },
     reviews = o.list("reviews").mapJson { r ->
         ConversationReview(r.optString("at"), r.optString("actor"), r.optString("reason"))
     },
 )
 
-private fun parseRecipient(r: JSONObject) = MessageRecipient(
+internal fun parseRecipient(r: JSONObject) = MessageRecipient(
     personId = r.getString("personId"),
     name = r.optString("name"),
     audience = r.optString("as"),
@@ -634,6 +641,8 @@ private fun parseRecipient(r: JSONObject) = MessageRecipient(
     joined = r.optBoolean("joined"),
     phone = r.str("phone"),
     requestedId = r.str("requestedId"),
+    form = r.str("formOfAddress"),
+    pupils = r.list("pupils").mapJson { it.optString("name") to it.str("className") },
 )
 
 private fun parseHit(o: JSONObject) = ConversationSearchHit(
@@ -647,15 +656,15 @@ private fun parseHit(o: JSONObject) = ConversationSearchHit(
     createdAt = o.optString("createdAt"),
 )
 
-private fun parseMessageRow(o: JSONObject): ConversationSummary {
+internal fun parseMessageRow(o: JSONObject): ConversationSummary {
     if (o.optString("type") != "thread") return parseSummary(o.getJSONObject("conversation"))
     val t = o.getJSONObject("thread")
     return ConversationSummary(
         id = t.getString("id"), kind = "thread", noticeId = null, name = t.optString("label"), purpose = "",
-        state = t.optString("state"), moderatorLabel = "", memberCount = 2, unreadCount = 0, muted = false,
+        state = t.optString("state"), moderatorLabel = "", memberCount = 2, unreadCount = t.optInt("unreadCount"), muted = false,
         canPost = t.optBoolean("canReply"), canModerate = false, isPublisher = false, includesGuardians = false,
-        pinnedPostId = null, pinnedText = null, latestExcerpt = t.str("title"), lastPostPos = 0, lastChangePos = 0,
-        updatedAt = t.optString("updatedAt"),
+        pinnedPostId = null, pinnedText = null, latestExcerpt = t.str("lastMessage"), lastPostPos = 0, lastChangePos = 0,
+        updatedAt = t.optString("updatedAt"), detail = t.str("detail")?.ifBlank { null },
     )
 }
 

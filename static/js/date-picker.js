@@ -25,7 +25,7 @@
     return t.getUTCFullYear() === y && t.getUTCMonth() === m && t.getUTCDate() === d ? { y, m, d } : null;
   };
 
-  // Typed text in any digit system: yyyy-mm-dd, or dd/mm/yyyy.
+  // Typed text in any digit system: dd/mm/yyyy, or yyyy-mm-dd.
   const parseTyped = (s) => {
     let p = ASCII(s).split(/\D+/).filter(Boolean);
     // Phone number pads have no separator: eight digits are day, month, year.
@@ -77,7 +77,7 @@
     const show = (v) => {
       if (!v) return '';
       const parts = Object.fromEntries(fmt('', { year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(utc(v.y, v.m, v.d)).map((p) => [p.type, p.value]));
-      return parts.year + '-' + parts.month + '-' + parts.day;
+      return parts.day + '/' + parts.month + '/' + parts.year;
     };
 
     fields.forEach((input, i) => {

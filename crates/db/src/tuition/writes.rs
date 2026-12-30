@@ -135,9 +135,12 @@ pub struct NewPayment<'a> {
     pub allocations: Vec<Allocation>,
     /// A reversed payment this one corrects (US3).
     pub replaces_id: Option<Uuid>,
+    /// The payment's id when the form or the request carries one: sending it again records nothing (FR-018).
+    pub request_id: Option<Uuid>,
 }
 
-/// Records a payment with its allocations and returns its id; the rest is unapplied credit.
+/// Records a payment with its allocations and returns its id; the rest is unapplied credit. A repeated
+/// `request_id` returns the payment already recorded; with other content it is refused.
 pub async fn record_payment(req: &Request<'_>, payment: &NewPayment<'_>) -> TuitionResult<Uuid> {
     let body = json!({
         "payerId": payment.payer_id,
@@ -147,8 +150,15 @@ pub async fn record_payment(req: &Request<'_>, payment: &NewPayment<'_>) -> Tuit
         "amount": payment.amount,
         "allocations": allocations_json(&payment.allocations),
         "replacesId": payment.replaces_id,
+        "id": payment.request_id,
     });
     let id: Uuid = req.tx.query_typed("SELECT app.tuition_record_payment($1)", &[(&body, Type::JSONB)]).await?[0].get(0);
+    // `created_at` is the start of the transaction that recorded it: an earlier one means a repeat.
+    if payment.request_id.is_some()
+        && !req.tx.query_typed("SELECT created_at = now() FROM payments WHERE id = $1", &[(&id, Type::UUID)]).await?[0].get::<_, bool>(0)
+    {
+        return Ok(id);
+    }
     let mut event = AuditEvent::new(actions::PAYMENT_RECORDED, "payment", id);
     event.changes = json!({
         "amount": [Value::Null, payment.amount],

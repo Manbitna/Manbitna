@@ -14,6 +14,7 @@ import com.manbitna.app.api.MarkOpDto
 import com.manbitna.app.api.MyRegisterItemDto
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.api.RegisterViewDto
+import com.manbitna.app.api.RosterEntryDto
 import com.manbitna.app.api.SubmitIntentDto
 import com.manbitna.app.api.SyncConflictDto
 import com.manbitna.app.api.SyncRequestDto
@@ -25,15 +26,20 @@ import com.manbitna.app.attendance.local.LocalMarkEntity
 import com.manbitna.app.attendance.local.LocalRegisterEntity
 import com.manbitna.app.attendance.local.OutboxBatchEntity
 import com.manbitna.app.attendance.local.RegisterDatabase
+import com.manbitna.app.attendance.local.decodeConflicts
 import com.manbitna.app.attendance.local.decodeRegisterItem
 import com.manbitna.app.attendance.local.decodeRegisterView
 import com.manbitna.app.attendance.local.decodeSyncRequest
+import com.manbitna.app.attendance.local.encodeConflicts
 import com.manbitna.app.attendance.local.encodeRegisterItem
 import com.manbitna.app.attendance.local.encodeRegisterView
 import com.manbitna.app.attendance.local.encodeSyncRequest
 import com.manbitna.app.auth.OFFLINE_RETENTION_MS
 import com.manbitna.app.auth.OfflineScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -105,7 +111,8 @@ class RoomRegisterStore(private val db: RegisterDatabase) : LocalRegisterStore {
     override suspend fun deleteNote(clientNoteId: String) = noteDao.deleteNote(clientNoteId)
 }
 
-data class ProposedCorrection(val studentId: String, val proposedMark: String)
+/** A mark the school does not have, for a register sent elsewhere (004 FR-030); null: the phone had cleared the pupil. */
+data class ProposedCorrection(val studentId: String, val proposedMark: String?)
 
 enum class SyncIndicatorState { SAVED_LOCAL, SUBMITTED_LOCAL, SENDING, SENT, FAILED, NEEDS_SIGN_IN, NEEDS_DISCARD_CONFIRM }
 
@@ -118,6 +125,7 @@ enum class SyncIndicatorState { SAVED_LOCAL, SUBMITTED_LOCAL, SENDING, SENT, FAI
 data class FlushOutcome(
     val indicator: SyncIndicatorState,
     val receivedAt: String? = null,
+    /** Changes the school refused, kept until the person marks the pupil again or sends the register (FR-026). */
     val conflicts: List<SyncConflictDto> = emptyList(),
     val proposedCorrections: List<ProposedCorrection> = emptyList(),
     val hasStaleUnsent: Boolean = false,
@@ -148,9 +156,10 @@ data class CachedRegister(val view: RegisterViewDto, val fetchedAtMs: Long)
  *   sealed batch never changes and is resent with the same `batch_id` until the school answers,
  *   including across restarts; batches of a register leave in the order they were sealed.
  * - The school's answer decides what happens to the marks: acknowledged marks leave the phone;
- *   conflicts adopt the school's mark; an incomplete submission puts its marks back in the queue
- *   and names the missing pupils; a register submitted elsewhere turns them into proposed
- *   corrections; an expired sign-in keeps them for the same account; a refusal keeps them until
+ *   conflicts adopt the school's mark and hold any submission behind them until the person has
+ *   seen them (FR-026); an incomplete submission puts its marks back in the queue and names the
+ *   missing pupils; a register submitted elsewhere is read again, marks equal to the school's leave
+ *   the phone and the others become proposed corrections (FR-030); an expired sign-in keeps them for the same account; a refusal keeps them until
  *   the owner confirms a discard. No answer, a timeout or a server failure keeps the batch as is.
  */
 class SyncEngine(
@@ -168,6 +177,10 @@ class SyncEngine(
         /** One sender at a time per register in this process (UI, worker, sign-out). */
         private val locks = ConcurrentHashMap<String, Mutex>()
 
+        /** Rises each time the school answered for a register's marks, asked by a screen or by the background job. */
+        val answered: StateFlow<Int> get() = answers
+        private val answers = MutableStateFlow(0)
+
         /** Answers that mean "this register is no longer yours to send to". */
         private val ACCESS_ENDED = setOf(401, 403, 404, 410)
     }
@@ -177,7 +190,7 @@ class SyncEngine(
 
     private fun nowIso(): String = Instant.ofEpochMilli(nowMs()).toString()
 
-    private fun markRow(sessionId: String, studentId: String, mark: String?, markedAt: String) = LocalMarkEntity(
+    private fun markRow(sessionId: String, studentId: String, mark: String?, markedAt: String, fromMark: String?) = LocalMarkEntity(
         accountKey = scope.accountKey,
         schoolId = scope.schoolId,
         membershipId = scope.membershipId,
@@ -187,21 +200,55 @@ class SyncEngine(
         markedAtIso = markedAt,
         opId = newId(),
         batchId = null,
+        fromMark = fromMark,
     )
 
-    /** Stores one tap; it waits on the phone for the next batch (004 R3). */
-    suspend fun recordMark(sessionId: String, studentId: String, mark: String?) =
-        recordMarks(sessionId, mapOf(studentId to mark))
+    /** Stores one tap; it waits on the phone for the next batch (004 R3). [shown] is the mark it replaces. */
+    suspend fun recordMark(sessionId: String, studentId: String, mark: String?, shown: String? = null) =
+        recordMarks(sessionId, mapOf(studentId to mark), mapOf(studentId to shown))
 
     /**
      * Stores several taps in one transaction ("mark remaining present", undo). It never waits for
      * a send in progress: a tap must reach the disk at once. A pupil's row is replaced by the new
      * tap (new op id, waiting); a batch already sealed keeps the earlier op.
+     *
+     * Each tap names the mark it replaces (FR-026): what the school was last told or, when nothing
+     * is on its way, what the screen showed ([shown], unmarked when absent).
      */
-    suspend fun recordMarks(sessionId: String, marks: Map<String, String?>) {
+    suspend fun recordMarks(sessionId: String, marks: Map<String, String?>, shown: Map<String, String?> = emptyMap()) {
         if (marks.isEmpty()) return
         val at = nowIso()
-        store.putMarks(marks.map { (student, mark) -> markRow(sessionId, student, mark, at) })
+        store.transaction {
+            val live = liveBatches(sessionId)
+            val rows = store.marks(scope, sessionId).associateBy { it.studentId }
+            store.putMarks(
+                marks.map { (student, mark) ->
+                    val row = rows[student]
+                    val from = when {
+                        row == null -> shown[student]
+                        row.batchId == null -> row.fromMark
+                        row.batchId in live -> row.mark
+                        else -> shown[student]
+                    }
+                    markRow(sessionId, student, mark, at, from)
+                },
+            )
+            // Marked again: the person has dealt with what the school kept for these pupils.
+            keepConflicts(sessionId) { it.studentId !in marks }
+        }
+    }
+
+    /** Batches still on their way to the school. */
+    private suspend fun liveBatches(sessionId: String): Set<String> = store.batches(scope, sessionId)
+        .filter { it.state == BatchState.QUEUED || it.state == BatchState.NEEDS_SIGN_IN }
+        .mapTo(mutableSetOf()) { it.batchId }
+
+    private suspend fun conflicts(sessionId: String): List<SyncConflictDto> = decodeConflicts(store.register(scope, sessionId)?.conflictsJson)
+
+    private suspend fun keepConflicts(sessionId: String, keep: (SyncConflictDto) -> Boolean) {
+        val row = store.register(scope, sessionId) ?: return
+        val left = encodeConflicts(decodeConflicts(row.conflictsJson).filter(keep))
+        if (left != row.conflictsJson) store.putRegister(row.copy(conflictsJson = left))
     }
 
     /** Marks of the register waiting on the phone for their batch. */
@@ -212,9 +259,7 @@ class SyncEngine(
      * are still on their way: they override the school's marks when the register opens.
      */
     suspend fun pendingMarks(sessionId: String): Map<String, String?> {
-        val live = store.batches(scope, sessionId)
-            .filter { it.state == BatchState.QUEUED || it.state == BatchState.NEEDS_SIGN_IN }
-            .mapTo(mutableSetOf()) { it.batchId }
+        val live = liveBatches(sessionId)
         return store.marks(scope, sessionId)
             .filter { it.batchId == null || it.batchId in live }
             .associate { it.studentId to it.mark }
@@ -227,6 +272,23 @@ class SyncEngine(
         baseRevision: Int? = null,
         lateReason: String? = null,
     ): OutboxBatchEntity? = locked(sessionId) { seal(sessionId, submitRosterIds, baseRevision, lateReason) }
+
+    /**
+     * Seals the submission, unless the school refused a change the person has not been shown
+     * ([seen]): false then, and nothing is submitted (FR-026).
+     */
+    suspend fun sealSubmission(
+        sessionId: String,
+        rosterIds: List<String>,
+        baseRevision: Int?,
+        lateReason: String?,
+        seen: List<SyncConflictDto>,
+    ): Boolean = locked(sessionId) {
+        if (conflicts(sessionId).any { it !in seen }) return@locked false
+        keepConflicts(sessionId) { false }
+        seal(sessionId, rosterIds, baseRevision, lateReason)
+        true
+    }
 
     private suspend fun seal(
         sessionId: String,
@@ -244,7 +306,7 @@ class SyncEngine(
             val request = SyncRequestDto(
                 batchId = batchId,
                 baseRevision = baseRevision,
-                ops = waiting.map { MarkOpDto(it.opId, it.studentId, it.mark, it.markedAtIso) },
+                ops = waiting.map { MarkOpDto(it.opId, it.studentId, it.mark, it.markedAtIso, it.fromMark) },
                 submit = submitRosterIds?.let { SubmitIntentDto(nowIso(), it, lateReason) },
             )
             val batch = OutboxBatchEntity(
@@ -267,7 +329,6 @@ class SyncEngine(
     private class Progress {
         var receivedAt: String? = null
         var schoolStatus: String? = null
-        val conflicts = mutableListOf<SyncConflictDto>()
         var missing = emptyList<String>()
         var refusal: ApiProblem? = null
     }
@@ -285,7 +346,8 @@ class SyncEngine(
             if (!sendQueued(sessionId, progress)) break
         }
         sendNotes(sessionId) // 040 behaviour notes
-        val outcome = outcome(sessionId, progress.receivedAt, progress.conflicts, progress.missing)
+        val outcome = outcome(sessionId, progress.receivedAt, progress.missing)
+        if (progress.receivedAt != null || progress.refusal != null) answers.update { it + 1 }
         outcome.copy(lastProblem = progress.refusal, schoolStatus = progress.schoolStatus ?: outcome.schoolStatus)
     }
 
@@ -371,7 +433,7 @@ class SyncEngine(
         }
     }
 
-    /** Sends queued batches oldest first; true when an incomplete submission went back to the queue. */
+    /** Sends queued batches oldest first; true when a submission went back to the queue as a draft. */
     private suspend fun sendQueued(sessionId: String, progress: Progress): Boolean {
         for (batch in store.batches(scope, sessionId)) {
             // An expired sign-in holds the queue: later batches wait so the order is kept.
@@ -381,6 +443,12 @@ class SyncEngine(
             if (request == null) {
                 store.putBatch(batch.copy(state = BatchState.BLOCKED, problemCode = "unreadable_batch"))
                 continue
+            }
+            // A batch before this submission was refused a change: the person has not seen it, so the
+            // register is not submitted. This batch never left the phone; its marks go as a draft.
+            if (batch.isSubmit && conflicts(sessionId).isNotEmpty()) {
+                requeue(sessionId, batch, request, roster = emptyList())
+                return true
             }
             val answer = try {
                 Result.success(api.syncRegister(sessionId, request))
@@ -398,7 +466,6 @@ class SyncEngine(
                 acknowledge(sessionId, batch, request, result)
                 progress.receivedAt = result.receivedAt
                 progress.schoolStatus = result.register.status
-                progress.conflicts += result.conflicts
                 continue
             }
             val problem = (answer.exceptionOrNull() as? ProblemException)?.problem
@@ -418,8 +485,29 @@ class SyncEngine(
                     return false
                 }
                 problem.code == "register_submitted" -> {
+                    val school = try {
+                        api.getRegister(sessionId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        val p = (e as? ProblemException)?.problem
+                        if (p == null && transportFailureOf(e) == null) throw e
+                        // Not compared yet: the batch stays queued and is asked about again (FR-030).
+                        if (p == null || p.isRetryable) {
+                            progress.refusal = null
+                            store.putBatch(batch.copy(attempts = batch.attempts + 1))
+                            return false
+                        }
+                        if (p.status == 401) {
+                            progress.refusal = p
+                            store.putBatch(batch.copy(state = BatchState.NEEDS_SIGN_IN, problemCode = p.code))
+                            return false
+                        }
+                        null
+                    }
                     blockRemaining(sessionId, BatchState.SUPERSEDED, problem.code)
                     markSubmittedElsewhere(sessionId)
+                    school?.let { cacheView(it) }
                     return false
                 }
                 problem.code == "session_cancelled" -> {
@@ -429,7 +517,7 @@ class SyncEngine(
                 problem.code == "roster_incomplete" && batch.isSubmit -> {
                     // The school applied nothing (an incomplete submission is atomic): the marks
                     // wait again with their own op ids, and the roster shows who is still missing.
-                    requeue(sessionId, batch, request, problem)
+                    requeue(sessionId, batch, request, problem.roster)
                     progress.missing = problem.missing
                     return true
                 }
@@ -485,32 +573,46 @@ class SyncEngine(
                     itemJson = row.itemJson?.let { decodeRegisterItem(it)?.copy(status = status)?.let(::encodeRegisterItem) },
                     schoolStatus = status,
                     receivedAtIso = result.receivedAt,
+                    conflictsJson = if (status == "submitted") null else encodeConflicts(
+                        decodeConflicts(row.conflictsJson).filter { old -> result.conflicts.none { it.studentId == old.studentId } } + result.conflicts,
+                    ),
                 ),
             )
         }
     }
 
-    private suspend fun requeue(sessionId: String, batch: OutboxBatchEntity, request: SyncRequestDto, problem: ApiProblem) {
+    /** A submission that was not applied: its marks wait again, with their own op ids, as a draft. */
+    private suspend fun requeue(sessionId: String, batch: OutboxBatchEntity, request: SyncRequestDto, roster: List<RosterEntryDto>) {
         store.transaction {
             val rows = store.marks(scope, sessionId).associateBy { it.studentId }
+            // The school never got these marks, so a newer tap takes over what they replaced (FR-026).
+            // It may sit in a later batch, which has not been sent yet: batches leave in order.
+            val replaced = request.ops.associate { it.studentId to it.fromMark }.toMutableMap()
+            for (later in store.batches(scope, sessionId)) {
+                if (later.createdAtMs <= batch.createdAtMs || later.state != BatchState.QUEUED) continue
+                val body = decodeSyncRequest(later.sealedBodyJson) ?: continue
+                val ops = body.ops.map { if (it.studentId in replaced) it.copy(fromMark = replaced.remove(it.studentId)) else it }
+                if (ops != body.ops) store.putBatch(later.copy(sealedBodyJson = encodeSyncRequest(body.copy(ops = ops))))
+            }
             val again = request.ops.mapNotNull { op ->
                 val row = rows[op.studentId]
                 when {
-                    row == null -> markRow(sessionId, op.studentId, op.mark, op.markedAt).copy(opId = op.opId)
+                    row == null -> markRow(sessionId, op.studentId, op.mark, op.markedAt, op.fromMark).copy(opId = op.opId)
                     row.batchId == batch.batchId -> row.copy(batchId = null)
-                    else -> null // a newer tap already waits for this pupil
+                    row.batchId == null && op.studentId in replaced -> row.copy(fromMark = op.fromMark)
+                    else -> null // a newer tap already carries this pupil
                 }
             }
             store.putMarks(again)
             store.deleteBatch(batch.batchId)
-            if (problem.roster.isNotEmpty()) {
+            if (roster.isNotEmpty()) {
                 val row = store.register(scope, sessionId)
                 val view = decodeRegisterView(row?.viewJson)
                 if (row != null && view != null) {
                     val known = view.roster.associateBy { it.studentId }
                     // Names and order from the school; marks stay the school's own, not this batch's.
-                    val roster = problem.roster.map { entry -> entry.copy(mark = known[entry.studentId]?.mark) }
-                    store.putRegister(row.copy(viewJson = encodeRegisterView(view.copy(roster = roster))))
+                    val merged = roster.map { entry -> entry.copy(mark = known[entry.studentId]?.mark) }
+                    store.putRegister(row.copy(viewJson = encodeRegisterView(view.copy(roster = merged))))
                 }
             }
         }
@@ -526,7 +628,19 @@ class SyncEngine(
         val row = store.register(scope, sessionId) ?: return
         val view = decodeRegisterView(row.viewJson)
         val updated = view?.copy(status = "submitted", can = view.can.copy(write = false, submit = false))
-        store.putRegister(row.copy(viewJson = updated?.let(::encodeRegisterView) ?: row.viewJson, schoolStatus = "submitted"))
+        store.putRegister(row.copy(viewJson = updated?.let(::encodeRegisterView) ?: row.viewJson, schoolStatus = "submitted", conflictsJson = null))
+    }
+
+    /** Marks of a register sent elsewhere that the school has too are no longer unsent; the rest wait for the person (FR-030). */
+    private suspend fun dropMatching(sessionId: String, view: RegisterViewDto) = store.transaction {
+        val superseded = store.batches(scope, sessionId).filter { it.state == BatchState.SUPERSEDED }
+        val ids = superseded.mapTo(mutableSetOf()) { it.batchId }
+        val school = view.roster.associate { it.studentId to it.mark }
+        val (same, differing) = store.marks(scope, sessionId).filter { it.batchId in ids }
+            .partition { it.studentId in school && it.mark == school[it.studentId] }
+        store.deleteMarks(same)
+        val kept = differing.mapTo(mutableSetOf()) { it.batchId }
+        superseded.filter { it.batchId !in kept }.forEach { store.deleteBatch(it.batchId) }
     }
 
     /**
@@ -557,30 +671,31 @@ class SyncEngine(
     }
 
     /** Where the register's marks stand, read from the store. */
-    suspend fun state(sessionId: String): FlushOutcome = outcome(sessionId, null, emptyList(), emptyList())
+    suspend fun state(sessionId: String): FlushOutcome = outcome(sessionId, null, emptyList())
 
     private suspend fun outcome(
         sessionId: String,
         receivedAt: String?,
-        conflicts: List<SyncConflictDto>,
         missing: List<String>,
     ): FlushOutcome {
         val batches = store.batches(scope, sessionId)
         val marks = store.marks(scope, sessionId)
         val row = store.register(scope, sessionId)
         val now = nowMs()
-        val stale = batches.any { now - it.createdAtMs > PURGE_TTL_MS } ||
-            marks.any { m -> runCatching { now - Instant.parse(m.markedAtIso).toEpochMilli() > PURGE_TTL_MS }.getOrDefault(false) }
         val superseded = batches.filter { it.state == BatchState.SUPERSEDED }.mapTo(mutableSetOf()) { it.batchId }
-        val proposals = marks.filter { it.batchId in superseded }
-            .mapNotNull { m -> m.mark?.let { ProposedCorrection(m.studentId, it) } }
+        // Marks of a register sent elsewhere have their own notice: they can no longer be "sent now".
+        val stale = batches.any { it.batchId !in superseded && now - it.createdAtMs > PURGE_TTL_MS } ||
+            marks.any { m ->
+                m.batchId !in superseded &&
+                    runCatching { now - Instant.parse(m.markedAtIso).toEpochMilli() > PURGE_TTL_MS }.getOrDefault(false)
+            }
+        val proposals = marks.filter { it.batchId in superseded }.map { ProposedCorrection(it.studentId, it.mark) }
         val queued = batches.filter { it.state == BatchState.QUEUED }
         val waiting = marks.any { it.batchId == null }
         val blocked = batches.firstOrNull { it.state == BatchState.BLOCKED }
         val indicator = when {
             batches.any { it.state == BatchState.NEEDS_SIGN_IN } -> SyncIndicatorState.NEEDS_SIGN_IN
             blocked != null -> SyncIndicatorState.NEEDS_DISCARD_CONFIRM
-            superseded.isNotEmpty() -> SyncIndicatorState.FAILED
             queued.any { it.attempts >= 3 } -> SyncIndicatorState.FAILED
             queued.any { it.isSubmit } -> SyncIndicatorState.SUBMITTED_LOCAL
             queued.isNotEmpty() || waiting -> SyncIndicatorState.SAVED_LOCAL
@@ -589,7 +704,7 @@ class SyncEngine(
         return FlushOutcome(
             indicator = indicator,
             receivedAt = receivedAt ?: row?.receivedAtIso,
-            conflicts = conflicts,
+            conflicts = decodeConflicts(row?.conflictsJson),
             proposedCorrections = proposals,
             hasStaleUnsent = stale,
             missing = missing,
@@ -634,6 +749,10 @@ class SyncEngine(
         val existing = store.register(scope, view.session.id)
         val windowEnd = runCatching { Instant.parse(view.correctionWindowEndsAt).toEpochMilli() }.getOrNull()
         val substitute = isSubstituteRoster(view)
+        if (view.status == "submitted") dropMatching(view.session.id, view)
+        // Asked for before an acknowledgment and answered after it: the copy keeps the acknowledged marks (FR-027).
+        val kept = decodeRegisterView(existing?.viewJson)
+        if (!substitute && kept != null && kept.revision > view.revision) return
         store.putRegister(
             LocalRegisterEntity(
                 accountKey = scope.accountKey,
@@ -649,6 +768,7 @@ class SyncEngine(
                 usableUntilMs = if (substitute) 0 else minOf(now + PURGE_TTL_MS, windowEnd ?: Long.MAX_VALUE),
                 schoolStatus = view.status,
                 receivedAtIso = existing?.receivedAtIso,
+                conflictsJson = existing?.conflictsJson.takeIf { view.status != "submitted" },
             ),
         )
     }
@@ -685,17 +805,18 @@ class SyncEngine(
                         usableUntilMs = limit,
                         schoolStatus = existing?.schoolStatus,
                         receivedAtIso = existing?.receivedAtIso,
+                        conflictsJson = existing?.conflictsJson,
                     ),
                 )
             }
         }
     }
 
-    /** Cached "my registers" rows dated in `[from, to)` that may still be shown; cover rows only online. */
-    suspend fun cachedList(from: String, to: String): List<MyRegisterItemDto> {
+    /** Cached "my registers" rows that may still be shown; cover rows only online. */
+    suspend fun cachedList(): List<MyRegisterItemDto> {
         val now = nowMs()
         return store.registers(scope)
-            .filter { it.usableUntilMs > now && it.sessionDate >= from && it.sessionDate < to }
+            .filter { it.usableUntilMs > now }
             .mapNotNull { decodeRegisterItem(it.itemJson) }
             .filterNot { it.cover }
     }

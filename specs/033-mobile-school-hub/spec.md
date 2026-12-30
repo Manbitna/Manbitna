@@ -201,7 +201,7 @@ A director, teacher or guardian who uses the apps opens the school in a phone br
 - **FR-023**: Every page the web offers a role MUST stay reachable on a phone: each is a bar destination, a Messages segment, an entry of one School section or, for the Simple layout, a shortcut on Home. Pages only the web has (FR-024) are placed in the section whose subject they share. A test MUST fail when a page has no place or two.
 - **FR-024**: The School page MAY list pages the apps do not have yet (duplicate review, import, behaviour notes feed, progress settings and any like them). They appear after the shared entries of their section.
 - **FR-025**: On phone web the inbox, conversations and suggestion box MUST show one segment row under the title الرسائل (FR-015), with the rules of FR-016 and FR-017. Their addresses, permissions and page contents do not change.
-- **FR-026**: On phone web the home blocks that the apps also have MUST come in the apps' order: school and greeting, attention, late registers where shown, classes running now, day summary, quick actions. Blocks only the web has stay after them. The web's late-registers strip stays hidden as decided in 027 FR-004.
+- **FR-026**: On phone web the home blocks that the apps also have MUST come in the apps' order: school and greeting, attention, the decision block (012 FR-045), classes running now, day summary, quick actions. Blocks only the web has stay after them.
 - **FR-027**: Desktop and tablet widths (600 points and more) MUST keep the current navigation and pages.
 - **FR-028**: `cargo run -p tokens -- parity` MUST compare the phone web's bar and section entries with the apps' tables and fail on a difference, so the three cannot drift apart unnoticed.
 

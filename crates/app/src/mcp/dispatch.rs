@@ -124,7 +124,24 @@ pub async fn call_tool(
     if tool.name.starts_with("activity_") {
         redact_notes(&mut outcome.payload);
     }
+    if tool.name.starts_with("pupil_absence_notice") {
+        redact_absence_reason(&mut outcome.payload);
+    }
     Ok(outcome)
+}
+
+/// 059 FR-013, FR-016: why a pupil is absent can be health data, and the office's own words may repeat it, so no
+/// MCP result carries either.
+pub fn redact_absence_reason(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.remove("category");
+            map.remove("reason");
+            map.values_mut().for_each(redact_absence_reason);
+        }
+        Value::Array(items) => items.iter_mut().for_each(redact_absence_reason),
+        _ => {}
+    }
 }
 
 /// 038 FR-039: no MCP result carries the reason of an urgent presence request (a code per reason

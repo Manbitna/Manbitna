@@ -1,0 +1,53 @@
+{# One pupil of the class sheet (029 FR-032, FR-033): a form of its own, swapped alone by htmx. `r` is the row. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/content.html" as content %}
+<li class="recitation-row" id="pupil-{{ r.student }}" data-pupil{% if r.open() %} data-open{% endif %}{% if r.saved %} data-saved{% endif %}>
+  <div class="recitation-who">
+    <h2 class="t-body-strong"><bdi>{{ r.name }}</bdi></h2>
+    {% if !r.absent.is_empty() %}{{ content::status("absent", r.absent) }}{% else %}<span class="t-small">{{ r.unit }}</span>{% endif %}
+  </div>
+  {% if !r.recorded.is_empty() %}
+  <ul class="recitation-recorded">
+    {% for l in r.recorded %}<li>{{ content::status("present", tr.t("recitation-recorded")) }} <span>{{ l.1 }}</span>{% if let Some(mark) = l.2 %} <b><bdi>{{ mark }}</bdi></b>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if r.fields() %}
+  {% if !r.recorded.is_empty() %}<details{% if r.open() %} open{% endif %}><summary>{{ tr.t("recitation-again") }}</summary>{% endif %}
+  <form method="post" action="{{ action }}#pupil-{{ r.student }}" class="recitation-form" aria-label="{{ r.name }}" novalidate
+    hx-post="{{ action }}" hx-target="closest [data-pupil]" hx-swap="outerHTML" data-swap-refusal>
+    <input type="hidden" name="student" value="{{ r.student }}">
+    <input type="hidden" name="id" value="{{ r.id }}">
+    <input type="hidden" name="date" value="{{ r.form.date }}">
+    <input type="hidden" name="passage" value="{{ r.form.passage }}">
+    {% if r.choosing %}<input type="hidden" name="choosing" value="1">{% endif %}
+    {% if !r.warning.is_empty() %}<p class="recitation-wide" role="alert">{{ r.warning }}</p>{% endif %}
+    {% if !r.errors.get("date").is_empty() %}<p class="recitation-wide" role="alert">{{ r.errors.get("date") }}</p>{% endif %}
+    {# Enter in a field saves: the first submit button of a form is the one the browser uses. #}
+    <button class="visually-hidden" type="submit" tabindex="-1" aria-hidden="true">{{ tr.t("recitation-save") }}</button>
+    <div class="recitation-passage recitation-wide">
+      <button class="icon-btn" id="previous-{{ r.student }}" name="step" value="previous" aria-label="{{ tr.t("recitation-previous") }}" formnovalidate{% if !r.previous %} disabled{% endif %}>{% call actions::sym("chevron-left", "sm") %}{% endcall %}</button>
+      <b>{% if r.passage.is_empty() %}{{ tr.t("recitation-no-passage") }}{% else %}{{ r.passage }}{% endif %}</b>
+      <button class="icon-btn" id="next-{{ r.student }}" name="step" value="next" aria-label="{{ tr.t("recitation-next") }}" formnovalidate{% if !r.next %} disabled{% endif %}>{% call actions::sym("chevron-right", "sm") %}{% endcall %}</button>
+      {% if !r.choosing %}<button class="btn" data-variant="quiet" id="other-{{ r.student }}" name="step" value="other" formnovalidate>{{ tr.t("progress-passage-other") }}</button>{% endif %}
+    </div>
+    {% let uid = r.uid() %}
+    {% if r.choosing %}
+    <fieldset class="recitation-choose recitation-wide">
+      <legend class="visually-hidden">{{ tr.t("progress-passage-other") }}</legend>
+      {% call inputs::field("page", tr.t("progress-page"), "number", r.form.page, "", r.errors.get("page"), false, false, false, "", "", "off", false, uid) %}{% endcall %}
+      {% call inputs::select("surah", tr.t("progress-surah"), surahs, r.form.surah, "", "", false, false, uid) %}{% endcall %}
+      {% call inputs::field("from", tr.t("progress-from"), "number", r.form.from, "", "", false, false, false, "", "", "off", false, uid) %}{% endcall %}
+      {% call inputs::field("to", tr.t("progress-to"), "number", r.form.to, "", "", false, false, false, "", "", "off", false, uid) %}{% endcall %}
+    </fieldset>
+    {% endif %}
+    {% call inputs::field("mark", tr.t("progress-mark-short"), "number", r.form.mark, "", r.errors.get("mark"), false, false, false, "", "", "off", false, uid) %}{% endcall %}
+    {% call inputs::field("errors", tr.t("recitation-errors"), "number", r.form.errors, "", r.errors.get("errors"), false, false, false, "", "", "off", false, uid) %}{% endcall %}
+    {% call inputs::field("prompts", tr.t("recitation-prompts"), "number", r.form.prompts, "", r.errors.get("prompts"), false, false, false, "", "", "off", false, uid) %}{% endcall %}
+    {% call inputs::field("target", tr.t("progress-repetition"), "number", r.form.target, "", r.errors.get("target"), false, false, false, "", "", "off", false, uid) %}{% endcall %}
+    {% call inputs::select("kind", tr.t("progress-kind"), kinds, r.form.kind, "", r.errors.get("kind"), false, false, uid) %}{% endcall %}
+    <div class="recitation-save">{% call actions::button(tr.t("recitation-save"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+  {% if !r.recorded.is_empty() %}</details>{% endif %}
+  {% endif %}
+</li>

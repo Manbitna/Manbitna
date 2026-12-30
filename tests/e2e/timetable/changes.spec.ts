@@ -61,12 +61,11 @@ test('V13 the director moves a session to another room and cancels another, and 
     await openChange(page, day, FIRST_A);
     await expectRtl(page);
     // A reason of fewer than three characters is refused on the field, the draft is not made.
-    await page.getByText('تغيير الغرفة', { exact: true }).click();
     await page.locator('#room_id').selectOption(ROOM_3);
     await page.locator('#reason').fill('ab');
     await page.getByRole('button', { name: 'حفظ المسودّة' }).click();
     await expect(page.locator('.fmsg[data-kind=error]').first()).toBeVisible();
-    await draftChange(page, 'تغيير الغرفة', { room_id: ROOM_3 }, 'غرفة ١ مشغولة بنشاط آخر');
+    await draftChange(page, { room_id: ROOM_3 }, 'غرفة ١ مشغولة بنشاط آخر');
 
     // --- the draft waits on the drafts page
     expect(await draftsCount(page, day)).toBe(waiting + 1);
@@ -102,7 +101,7 @@ test('V13 the director moves a session to another room and cancels another, and 
 
     // --- put back: the room is changed back, the cancel is restored (a published change is never edited)
     await openChange(page, day, FIRST_A);
-    await draftChange(page, 'تغيير الغرفة', { room_id: ROOM_1 }, 'عادت الغرفة المعتادة');
+    await draftChange(page, { room_id: ROOM_1 }, 'عادت الغرفة المعتادة');
     await publishAll(page);
     // A cancellation is restored from the session's own page, also at once (038 FR-059).
     await page.goto(`${SESSIONS}?from=${day}&from_to=${day}&group=${QURAN}`);

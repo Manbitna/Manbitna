@@ -4,10 +4,10 @@
 //! `GET /s/{slug}/{role}/admin/settings` shows the school's identity (name, logo, palette
 //! from the curated catalog, contacts), its calendar basics (time zone, currency, weekend
 //! days, digits, month names, calendar display, phone region), languages and attendance mode, and a
-//! sample of how dates and times now appear. Three forms post to it:
+//! sample of how dates and times now appear. Two forms post to it:
 //!
-//! - the settings form (`section=main`) to `POST …/admin/settings`;
-//! - the branding picker (`palette`; 009 #15) to the same route;
+//! - the settings form (`section=main`, with the `palette` of the branding picker, 009 #15) to
+//!   `POST …/admin/settings`; a post of the palette alone still works;
 //! - the logo form (`multipart/form-data`) to `POST …/admin/settings/logo`, and a button to
 //!   `POST …/admin/settings/logo/remove`.
 //!
@@ -142,6 +142,9 @@ impl Values {
         text("calendar_display", &mut self.calendar_display);
         text("default_language", &mut self.default_language);
         text("attendance_mode", &mut self.attendance_mode);
+        if form.get("section") != Some("main") {
+            return self; // the groups below were not on the form: no tick is not "none"
+        }
         self.weekend_days = form
             .all("weekend_days")
             .iter()
@@ -163,6 +166,7 @@ struct SettingsPage {
     title: String,
     no_actions: Vec<HeaderAction>,
     notice: Option<String>,
+    logo_notice: Option<String>,
     problem: Option<String>,
     close_label: String,
     settings_action: String,
@@ -238,6 +242,11 @@ struct SettingsPage {
     first_month_label: String,
 }
 
+/// What the logo forms say beside themselves; the page's own banner is for the settings.
+fn is_logo_notice(key: &str) -> bool {
+    key.starts_with("logo-")
+}
+
 /// What a request brings to the page besides the saved settings.
 #[derive(Default)]
 struct View {
@@ -263,7 +272,8 @@ fn base(actor: &Actor) -> String {
 }
 
 fn back(actor: &Actor, notice: &str) -> Response {
-    see_other(&format!("{}/settings?notice={notice}", base(actor)))
+    let place = if is_logo_notice(notice) { "#logo-section" } else { "" };
+    see_other(&format!("{}/settings?notice={notice}{place}", base(actor)))
 }
 
 fn ticks(values: &[&str], selected: &[String], label: impl Fn(&str) -> String) -> Vec<Tick> {
@@ -315,7 +325,8 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
     let language_options: Vec<Choice> = LANGUAGES.iter().map(|l| Choice::new(*l, tr.t(&format!("language-{l}")))).collect();
     let enabled = ticks(&LANGUAGES, &values.enabled_languages, |l| tr.t(&format!("language-{l}")));
 
-    let palette = Some(school.palette_id.as_str());
+    let picked = view.form.as_ref().and_then(|f| f.get("palette")).filter(|id| PALETTES.iter().any(|p| p.offered && p.id == *id));
+    let palette = picked.or(Some(school.palette_id.as_str()));
     // Every school renders the default style until a second one is offered (012 research R14).
     let mut branding = BrandingPicker::new(
         settings_action.clone(),
@@ -332,7 +343,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
             button: tr.t("branding-preview-button"),
         chip: tr.t("mark-present"),
             notice: tr.t("branding-preview-notice"),
-            save: tr.t("settings-save-appearance"),
+            save: String::new(),
         },
     );
     branding.method = "post";
@@ -348,7 +359,8 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
         shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&school_path(&actor.school.slug, format_args!("/{}/admin/settings", actor.role.as_str()))),
         title: tr.t("settings-title"),
         no_actions: Vec::new(),
-        notice: view.notice.map(|k| tr.t(k)),
+        notice: view.notice.filter(|k| !is_logo_notice(k)).map(|k| tr.t(k)),
+        logo_notice: view.notice.filter(|k| is_logo_notice(k)).map(|k| tr.t(k)),
         problem: view.problem.clone(),
         close_label: tr.t("action-close"),
         settings_action,
@@ -405,7 +417,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
         attendance_title: tr.t("settings-section-attendance"),
         attendance_label: tr.t("setting-attendance-mode"),
         attendance_options: choices(&ATTENDANCE_MODES, "attendance"),
-        save_label: tr.t("settings-save-details"),
+        save_label: tr.t("settings-save"),
         fmt,
         today,
         now,
@@ -469,7 +481,7 @@ fn refusal_view(tr: Translator, form: Form, refused: &domain::settings::Refused)
     for (field, key) in refused {
         errors.insert((*field).to_string(), tr.t(key));
     }
-    let problem = if form.get("section") == Some("main") {
+    let problem = if form.get("section") == Some("main") && !refused.contains_key("palette_id") {
         Some(tr.t("problem-validation-failed"))
     } else {
         Some(refused.values().map(|key| tr.t(key)).collect::<Vec<_>>().join(" "))

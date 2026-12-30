@@ -45,7 +45,7 @@ test('the calendar shows the school weekends, Hijri under Gregorian, and picks a
   await pop.locator('.cal-day[data-d="17"]').click();
   await expect(pop).toBeHidden();
   await expect(field.locator('input[type="hidden"][name="d_rest"]')).toHaveValue('2026-12-17');
-  await expect(page.locator('#d_rest')).toHaveValue('2026-12-17');
+  await expect(page.locator('#d_rest')).toHaveValue('17/12/2026');
 });
 
 test('typing a date in Arabic-Indic digits is understood', async ({ page }) => {
@@ -73,7 +73,7 @@ test('a second school gets its own weekend, Hijri-only days and Arabic-Indic dig
   await expect(pop.locator('.cal-h')).toHaveCount(0);
   await expect(pop.locator('.cal-title')).toContainText(/[٠-٩]/);
   await expect(pop.locator('.cal-wd').first()).toHaveText('السبت'); // the week starts on Saturday
-  await expect(page.locator('#e_rest')).toHaveValue(/[٠-٩]{4}-/);
+  await expect(page.locator('#e_rest')).toHaveValue(/^[٠-٩]{2}\/[٠-٩]{2}\/[٠-٩]{4}$/);
 });
 
 test('a range takes two picks', async ({ page }) => {

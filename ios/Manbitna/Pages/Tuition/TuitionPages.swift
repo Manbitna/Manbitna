@@ -45,7 +45,7 @@ enum TuitionPages: PageArea {
         case .ReversePayment:
             guard let id = route.id, let payerId = route.relatedId else { return nil }
             return AnyView(ReversePaymentView(
-                model: ReversePaymentModel(service: service, paymentId: id), payerId: payerId,
+                model: ReversePaymentModel(service: service, payerId: payerId, paymentId: id), context: tuition,
                 replace: { payer, payment in
                     context.back()
                     open(SchoolRoute(.RecordPayment, id: payer, relatedId: payment))

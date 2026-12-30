@@ -99,7 +99,7 @@ async fn show(
         } else if address.is_empty() {
             String::new()
         } else {
-            tr.t_args("notification-email-address", &Args::new().str("email", address))
+            tr.t_args("notification-email-address", &Args::new().str("email", format!("\u{2068}{address}\u{2069}")))
         },
         demo: cfg!(feature = "demo"),
         registrations,

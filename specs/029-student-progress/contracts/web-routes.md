@@ -18,6 +18,8 @@ existing CSRF and redirect-after-post pattern; htmx requests get the fragment.
 | `POST students/{student}/progress/goals` | assigned teacher, office | targets |
 | `POST students/{student}/progress/note` | assigned teacher | feedback and home activity |
 | `GET groups/{group}/progress` | assigned teacher, office | roster (`?filter=&period=`) |
+| `GET groups/{group}/recitation` | assigned teacher | class recitation sheet (`?date=`, default today) |
+| `POST groups/{group}/recitation` | assigned teacher | save one pupil of the sheet (`student`, `id`, the lesson fields); `step=previous`, `next` or `other` changes the passage and saves nothing |
 | `GET groups/{group}/exercises`, `POST …` | assigned teacher (read: office) | exercises and hand-ins |
 | `GET students/{student}/progress/print` (guardian: `family/progress/{student}/print`) | all readers | one-pupil A4 report |
 | `GET students/{student}/progress/certificates/{award}` | all readers | certificate, only if earned |
@@ -26,3 +28,9 @@ existing CSRF and redirect-after-post pattern; htmx requests get the fragment.
 A guardian’s display preview is the `unit` and `size` query parameters; they are never stored. Staff use the
 same preview as the worked example before applying a unit. The maps take `hizb` (1 to 60) and `p`, a position
 inside the selected passage. `progress?passage=from-to` opens the lesson form with a passage picked on a map.
+
+`progress?group={group}` keeps the group a pupil's pages were opened from: the back button returns to it (FR-037).
+
+On the sheet each pupil is a form. With htmx the answer is that pupil's row, refused rows included (422, 409); without
+it a saved pupil redirects to the next one's anchor and a refusal is the whole page. `id` is made with the form, so
+sending a form twice records one lesson (FR-035).

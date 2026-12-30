@@ -109,7 +109,13 @@ paths:
           enum: [insured, not-insured]
       - name: group
         in: query
-        description: Only students enrolled in this group today.
+        description: Only students enrolled in this group today. For the office `none` lists the students of no
+          group today (FR-024); the clients add that choice to `group_choices` themselves.
+        schema:
+          type: string
+      - name: import
+        in: query
+        description: Only the students this import batch created (FR-031). Director and Administrator only.
         schema:
           type: string
           format: uuid
@@ -293,7 +299,9 @@ paths:
       summary: Activate, withdraw, graduate or re-enrol (US5, FR-017, FR-018)
       description: Appends to the status history. Withdrawing or graduating archives the student and ends open group
         enrolments through feature 003's `end_enrolments_for_student` (002 never writes memberships; a past-dated
-        withdrawal ends memberships at the later of its date and today).
+        withdrawal ends memberships at the later of its date and today). A move to `enrolled` may put the student
+        in a group from today (FR-024). A refused group refuses the whole change, and a full one answers 409
+        `capacity_exceeded` with `can_override`.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/StudentId'
@@ -409,6 +417,8 @@ paths:
       - links
       summary: Change relationship, priority or a flag from a date (US4, FR-007)
       description: Ends the current period at `effective_on` and starts the next. Past dates are refused (`effective_date_in_past`).
+        Taking the payer flag from the only current payer answers 409 `no_payer_left` until `new_payer_id` or
+        `confirmations.leave_without_payer` (FR-028).
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/StudentId'
@@ -423,7 +433,7 @@ paths:
         '401':
           $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem'
+          $ref: '#/components/responses/ConfirmationRequired'
         '200':
           description: OK.
           content:
@@ -443,6 +453,8 @@ paths:
       - links
       summary: End a guardian link from a date (US4-1)
       description: The guardian loses access to the child on `ends_on`; access is re-checked on every read.
+        Ending the only current payer while another guardian stays answers 409 `no_payer_left` until `new_payer_id`
+        or `confirmations.leave_without_payer` (FR-028).
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/StudentId'
@@ -521,10 +533,11 @@ paths:
       - name: view
         in: query
         required: false
-        description: The view of the list (046).
+        description: The view of the list (046). `identity` lists the guardians whose identity is unverified, the
+          queue of FR-032; `unverified` is about the number and needs `contact_visibility`.
         schema:
           type: string
-          enum: [all, unverified]
+          enum: [all, identity, unverified]
       - name: sort
         in: query
         required: false
@@ -662,6 +675,72 @@ paths:
           $ref: '#/components/responses/Problem'
         '404':
           $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/guardians/{guardianId}/merge:
+    get:
+      operationId: reviewGuardianMerge
+      tags:
+      - guardians
+      summary: What merging this duplicate into another guardian would move (FR-026)
+      description: Director and Administrator. Reads only. 404 when either is unknown, merged already, or both are the
+        same.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - $ref: '#/components/parameters/GuardianId'
+      - name: into
+        in: query
+        required: true
+        description: The guardian to keep.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuardianMergeReview'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: mergeGuardian
+      tags:
+      - guardians
+      summary: Merge this duplicate into another guardian, today (FR-026)
+      description: Every current or scheduled link of the duplicate ends today and an equal link to the kept guardian
+        starts. Earlier links, charges, payments and history stay on the duplicate; nothing is deleted. Answers the kept
+        guardian. 409 `merge_flags_differ` until `unite_flags` says what happens to the flags of a child both are linked
+        to; 409 `guardian_merged` when it was merged already.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - $ref: '#/components/parameters/GuardianId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuardianMerge'
+      responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuardianDetail'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/ConfirmationRequired'
         '422':
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/guardian-candidates:
@@ -927,6 +1006,32 @@ paths:
         '403':
           $ref: '#/components/responses/Problem'
         '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/student-imports/{batchId}/left-out:
+    get:
+      operationId: downloadImportLeftOut
+      tags:
+      - imports
+      summary: The rows confirming would not create, with their reasons, as CSV (FR-031)
+      description: Only while the batch is `analysed`, because the names are erased when it ends (409
+        `import_invalid_state` afterwards). Audited.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - $ref: '#/components/parameters/BatchId'
+      responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: 'The file (`import-left-out.csv`): row number, name, reasons.'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports/{batchId}/decisions:
     post:
@@ -1213,8 +1318,12 @@ components:
           description: 'Stable machine code. An open set: each feature contract lists its own codes. This contract defines
             `guardian_required`, `possible_duplicate`, `phone_in_use`, `phone_invalid`, `school_number_taken`,
             `invalid_status_transition`, `status_date_invalid`, `effective_date_in_past`, `link_overlap`, `last_guardian`,
+            `no_payer_left`, `merge_flags_differ`, `guardian_merged`, `capacity_exceeded`,
             `self_link_invalid`, `import_open_exists`, `import_too_large`, `import_unresolved`, `import_invalid_state`,
             `validation_failed`, `forbidden` and `not_found`.'
+        can_override:
+          type: boolean
+          description: Only with `capacity_exceeded`; the same request with `capacity_override_reason` goes through.
         errors:
           type: object
           description: Per-field localised messages for `validation_failed`.
@@ -1233,7 +1342,11 @@ components:
               - distinct_from
               - shared_phone
               - leave_without_guardian
-            description: Which `confirmations` field the client must set to proceed.
+              - new_payer_id
+              - leave_without_payer
+              - unite_flags
+            description: Which `confirmations` field the client must set to proceed. `new_payer_id` and `unite_flags`
+              are fields of the request itself; with `new_payer_id` and `leave_without_payer`, one of the two.
           matches:
             type: array
             items:
@@ -1257,6 +1370,11 @@ components:
         basis:
           type: string
           description: '`name_dob`, `similar_name_dob` or `phone`.'
+        guardian_index:
+          type: integer
+          description: For a `guardian` match, the index in `guardians` whose typed number they hold (0 when one
+            guardian is added). To link that person, resend that entry with their `guardian_id` in place of
+            `new_guardian` (FR-025).
     Confirmations:
       type: object
       description: Resend the same request with the field the 409 asked for.
@@ -1274,6 +1392,9 @@ components:
         leave_without_guardian:
           type: boolean
           description: The office accepts leaving an enrolled minor with no current guardian.
+        leave_without_payer:
+          type: boolean
+          description: The office accepts that nobody is billed from that date (FR-028).
     Sex:
       type: string
       enum:
@@ -1367,6 +1488,31 @@ components:
         insured:
           type: boolean
           description: Insurance status (049). Director and Administrator only; absent for everyone else.
+        guardians_account:
+          type: object
+          description: >-
+            In the student list, the accounts of the student's current guardians in one word (057 FR-023): what a row
+            shows and offers. Only for someone who may manage invitations; absent when there is no guardian.
+          required: [state, to_invite]
+          properties:
+            state:
+              type: string
+              description: '`none` or `no_email` when any guardian can be invited, else `sent`, else `account`.'
+            to_invite:
+              type: array
+              description: The guardians without an account or a waiting invitation. One is invited in one tap; several are offered one by one and all together.
+              items:
+                type: object
+                required: [person_id, name, state]
+                properties:
+                  person_id:
+                    type: string
+                    format: uuid
+                  name:
+                    type: string
+                  state:
+                    type: string
+                    description: '`none` or `no_email`.'
         date_of_birth:
           type:
           - string
@@ -1570,6 +1716,16 @@ components:
           type: string
           format: date
           description: Defaults to today.
+        group_id:
+          type: string
+          format: uuid
+          description: The group to start in, from today (FR-024). Optional; an archived or unknown group answers 422 on
+            `group_id`, a full one 409 `capacity_exceeded`, and nothing is saved.
+        capacity_override_reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Needed when the group is full.
         guardians:
           type: array
           items:
@@ -1608,7 +1764,6 @@ components:
       required:
       - to
       - effective_on
-      - reason
       properties:
         to:
           $ref: '#/components/schemas/StudentStatus'
@@ -1620,6 +1775,17 @@ components:
           type: string
           minLength: 3
           maxLength: 500
+          description: Required, except to approve an applicant (FR-029), where the history then records `enrolment`.
+        group_id:
+          type: string
+          format: uuid
+          description: The group to start in, from today (FR-024). Only with `to` = `enrolled`; an archived or unknown group answers 422 on
+            `group_id`, a full one 409 `capacity_exceeded`, and nothing is saved.
+        capacity_override_reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Needed when the group is full.
         confirmations:
           $ref: '#/components/schemas/Confirmations'
     Contact:
@@ -1948,7 +2114,7 @@ components:
                 description: The status the period ended with (`withdrawn`, `graduated`).
     LinkChange:
       type: object
-      description: Only the fields sent change. A change to `relationship` or `is_payer` makes the new period unverified.
+      description: Only the fields sent change. A change to `relationship` makes the new period unverified.
       required:
       - effective_on
       - reason
@@ -1972,6 +2138,12 @@ components:
           type: boolean
         is_payer:
           type: boolean
+        new_payer_id:
+          type: string
+          format: uuid
+          description: Another current guardian of the student who pays, and sees charges, from the same date (FR-028).
+        confirmations:
+          $ref: '#/components/schemas/Confirmations'
     LinkEnd:
       type: object
       required:
@@ -1986,6 +2158,10 @@ components:
           type: string
           minLength: 3
           maxLength: 500
+        new_payer_id:
+          type: string
+          format: uuid
+          description: Another current guardian of the student who pays, and sees charges, from the same date (FR-028).
         confirmations:
           $ref: '#/components/schemas/Confirmations'
     LinkReorder:
@@ -2033,6 +2209,11 @@ components:
         phone_verified:
           type: boolean
           description: Only with `contact_visibility`.
+        children_names:
+          type: array
+          items:
+            type: string
+          description: In a conflict match only, at most three names of their children (FR-025).
     GuardianPage:
       type: object
       required:
@@ -2107,6 +2288,18 @@ components:
             $ref: '#/components/schemas/Verification'
           account:
             $ref: '#/components/schemas/AccountState'
+          merged_into:
+            type: object
+            description: Present on a duplicate that was merged (FR-026), the record to open instead.
+            required:
+            - guardian_id
+            - name
+            properties:
+              guardian_id:
+                type: string
+                format: uuid
+              name:
+                type: string
           other_guardians_on_number:
             type: array
             items:
@@ -2137,6 +2330,80 @@ components:
                 verified:
                   type: boolean
             description: Past numbers, masked to the last four digits. Only with `contact_visibility`.
+    GuardianMerge:
+      type: object
+      required:
+      - into_guardian_id
+      - reason
+      properties:
+        into_guardian_id:
+          type: string
+          format: uuid
+          description: The guardian to keep.
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        unite_flags:
+          type: boolean
+          description: Required when a child's `flags_differ` is true. True adds the duplicate's flags to the kept
+            guardian's link; false leaves that link as it is.
+        verification_document:
+          $ref: '#/components/schemas/VerificationDocument'
+    GuardianMergeReview:
+      type: object
+      required:
+      - duplicate
+      - keep
+      - children
+      - duplicate_has_account
+      - pending_invitation
+      properties:
+        duplicate:
+          $ref: '#/components/schemas/GuardianBrief'
+        keep:
+          $ref: '#/components/schemas/GuardianBrief'
+        children:
+          type: array
+          items:
+            type: object
+            required:
+            - student_id
+            - relationship
+            - flags
+            - shared
+            - flags_differ
+            properties:
+              student_id:
+                type: string
+                format: uuid
+              name_ar:
+                type:
+                - string
+                - 'null'
+              name_latin:
+                type:
+                - string
+                - 'null'
+              relationship:
+                $ref: '#/components/schemas/Relationship'
+              flags:
+                $ref: '#/components/schemas/LinkFlags'
+              shared:
+                type: boolean
+                description: The kept guardian is linked to this child too; only the duplicate's link ends.
+              flags_differ:
+                type: boolean
+                description: The duplicate has a flag the kept guardian lacks; `unite_flags` must be sent.
+        duplicate_has_account:
+          type: boolean
+          description: Their account loses access to the children; the kept guardian has to be invited.
+        pending_invitation:
+          type: boolean
+          description: A pending invitation of the duplicate will be revoked.
+        outstanding:
+          type: integer
+          description: Minor units still owed on the duplicate, where they stay. Only with `tuition`.
     GuardianUpdate:
       type: object
       description: Only the fields sent are changed. `email` needs `contact_visibility`.
@@ -2213,6 +2480,14 @@ components:
           type: string
           format: uuid
           description: Present when `already_guardian` is true.
+        children_count:
+          type: integer
+          description: Current linked children.
+        children_names:
+          type: array
+          items:
+            type: string
+          description: At most three of their names, to recognise the person (FR-025). Never a number.
     DuplicateStatus:
       type: string
       enum:
@@ -2444,6 +2719,9 @@ components:
           type: string
         adult_learner:
           type: string
+        group:
+          type: string
+          description: The label of the student's group (FR-024), matched to an active group after Arabic normalisation.
     ImportGuardianInput:
       type: object
       properties:
@@ -2506,7 +2784,8 @@ components:
           description: 'Errors: `name_missing`, `dob_invalid`, `dob_ambiguous`, `dob_serial`, `sex_invalid`,
             `phone_invalid`, `relationship_invalid`, `enrolled_on_invalid`, `school_number_invalid`, `school_number_taken`,
             `school_number_in_file`, `no_guardian`. Warnings: `possible_duplicate`, `duplicate_in_file`,
-            `phone_shared`, `phone_name_mismatch`, `dob_implausible`, `email_in_use`.'
+            `phone_shared`, `phone_name_mismatch`, `dob_implausible`, `email_in_use`, `group_unknown`,
+            `group_ambiguous`, `group_full`, `group_archived` (the student is created without a group).'
         severity:
           type: string
           enum:
@@ -2571,7 +2850,7 @@ components:
           type:
           - string
           - 'null'
-          description: Name as uploaded; absent after the payload is purged.
+          description: Name as uploaded; for a created row the student's own name, also after the payload is purged.
         issues:
           type: array
           items:

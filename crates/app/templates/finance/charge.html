@@ -14,19 +14,21 @@
   <p>{{ content::status(status_kind, status_label) }}</p>
   {{ content::details(facts) }}
   <p><a href="{{ payer_href }}" data-testid="payer-account-link">{{ tr.t("tuition-open-account") }}</a></p>
+  {% if !contact.is_empty() %}<div class="cluster">{% for a in contact %}<a class="btn" data-variant="secondary" href="{{ a.href }}">{% call actions::sym(a.icon, "md") %}{% endcall %}<span class="btn-label">{{ a.label }}</span></a>{% endfor %}</div>{% endif %}
 </section>
 <section class="stack">
   {% if can_adjust %}
-  {% call fb::sheet("adjust", tr.t("tuition-adjust"), f.close_label, "action", open, "") %}
+  {% call fb::sheet("adjust", tr.t("tuition-adjust"), f.close_label, "default", open) %}
   <form method="post" action="{{ adjust_action }}" class="stack" novalidate data-testid="adjust-form">
     <p class="t-small" data-testid="approval-limit">{{ limit_text }}</p>
     {{ inputs::select("kind", tr.t("tuition-adjustment"), adjustment_kinds, v.get("kind").cloned().unwrap_or_default(), "", errors.get("kind").cloned().unwrap_or_default(), true) }}
     {% call inputs::field("amount", tr.t("tuition-amount"), "text", v.get("amount").cloned().unwrap_or_default(), tr.t("tuition-adjust-amount-help"), errors.get("amount").cloned().unwrap_or_default(), true, false, false, "", "decimal") %}{% endcall %}
     {% call inputs::textarea("reason", tr.t("tuition-reason"), 500, v.get("reason").cloned().unwrap_or_default(), "", errors.get("reason").cloned().unwrap_or_default(), true) %}{% endcall %}
+    {% if let Some(href) = director_href %}<p><a class="btn" data-variant="secondary" href="{{ href }}" data-testid="write-director">{{ tr.t("tuition-write-director") }}</a></p>{% endif %}
     <div class="sheet-actions">{% call actions::button(tr.t("tuition-adjust"), "primary", "submit") %}{% endcall %}</div>
   </form>
   {% endcall %}
-  <a class="btn" data-variant="secondary" href="#adjust">{{ tr.t("tuition-adjust") }}</a>
+  <a class="btn" data-variant="secondary" href="#adjust" data-sheet-open="adjust">{{ tr.t("tuition-adjust") }}</a>
   {% endif %}
 </section>
 {{ dv::data_view(list) }}

@@ -1,5 +1,6 @@
 package com.manbitna.app.inbox
 
+import com.manbitna.app.home.LoadEffect
 import com.manbitna.app.home.rememberKept
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -21,11 +22,15 @@ import androidx.compose.ui.res.stringResource
 import com.manbitna.api.inbox.InboxApi
 import com.manbitna.api.inbox.generated.models.Call
 import com.manbitna.api.inbox.generated.models.RecipientStatus
+import com.manbitna.api.inbox.generated.models.StatusPage
 import com.manbitna.app.R
 import com.manbitna.app.api.printBody
 import com.manbitna.app.home.rememberListPrint
+import com.manbitna.app.ui.LocalInviter
+import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbDataPhase
 import com.manbitna.app.ui.components.MbDataRow
 import com.manbitna.app.ui.components.MbDataView
 import com.manbitna.app.ui.components.MbDataViewState
@@ -40,6 +45,9 @@ internal fun NoticeStatusScreen(membership: InboxApi.Membership, id: String, mod
     var next by rememberKept("status-next/$id") { mutableStateOf<String?>(null) }
     var extra by rememberKept("status-extra/$id") { mutableStateOf<List<RecipientStatus>>(emptyList()) }
     var reminded by remember { mutableStateOf(false) }
+    val inviter = LocalInviter.current
+    val resources = LocalContext.current.resources
+    val digits = LocalMbDigits.current
     var printing by remember { mutableStateOf(MbDataViewState()) }
     val printer = rememberListPrint(stringResource(R.string.inbox_recipient_status)) {
         membership.printList("notices/$id/recipients", printing.printBody().toString())
@@ -48,12 +56,17 @@ internal fun NoticeStatusScreen(membership: InboxApi.Membership, id: String, mod
     val space = LocalMbSpacing.current
     Column(modifier.fillMaxSize()) {
         MbTopBar(title = stringResource(R.string.inbox_recipient_status), onBack = back)
-        InboxLoad("status/$id/$view", actions, {
-            val notice = membership.notice(id)
-            notice to membership.recipients(id, view = view).also { next = it.nextCursor; extra = emptyList() }
-        }) { (notice, page), _ ->
-            val recipients = (page.items + extra).distinctBy { it.id }
-            val counts = page.views.orEmpty().associate { it.key to it.count }
+        InboxLoad("status/$id", rememberInboxActions(), { membership.notice(id) }) { notice, _ ->
+            var page by rememberKept("status-page/$id") { mutableStateOf<StatusPage?>(null) }
+            // The rows stay while another view or a search is read.
+            LoadEffect("status-rows/$id", view, state.q) {
+                val read = actions.load {
+                    page = membership.recipients(id, view = view, q = state.q).also { next = it.nextCursor; extra = emptyList() }
+                }
+                if (!read) markFailed()
+            }
+            val recipients = (page?.items.orEmpty() + extra).distinctBy { it.id }
+            val counts = page?.views.orEmpty().associate { it.key to it.count }
             val labels = recipients.associate { row ->
                 row.id to stringResource(
                     when (row.state) {
@@ -66,9 +79,11 @@ internal fun NoticeStatusScreen(membership: InboxApi.Membership, id: String, mod
             MbDataView(
                 state = state,
                 onStateChange = { state = it },
-                rows = recipients.map { MbDataRow(it.id, it.label, second = labels.getValue(it.id)) },
-                total = page.total ?: recipients.size,
+                rows = recipients.map { MbDataRow(it.id, it.label, second = (listOf(labels.getValue(it.id)) + it.pupils.orEmpty().joinToString("، ")).filter(String::isNotEmpty).joinToString(" · ")) },
+                phase = if (page == null) MbDataPhase.Loading else MbDataPhase.Ready,
+                total = page?.total ?: recipients.size,
                 emptyText = stringResource(R.string.inbox_no_recipients),
+                searchLabel = stringResource(R.string.inbox_search_recipients),
                 printTitle = stringResource(R.string.inbox_recipient_status),
                 onPrint = { printing = it.copy(view = view); printer.print() },
                 views = listOf(
@@ -79,7 +94,7 @@ internal fun NoticeStatusScreen(membership: InboxApi.Membership, id: String, mod
                 onLoadMore = {
                     next?.let { cursor ->
                         actions.run {
-                            val more = membership.recipients(id, cursor, view)
+                            val more = membership.recipients(id, cursor, view, state.q)
                             extra = extra + more.items
                             next = more.nextCursor
                         }
@@ -90,10 +105,16 @@ internal fun NoticeStatusScreen(membership: InboxApi.Membership, id: String, mod
                         InboxFeedback(actions)
                         printer.failure?.let { MbBanner(MbBannerKind.Error, it) }
                         recipients.filter { it.canCall }.forEach { row -> key(row.id) { UrgentContact(membership, id, row) } }
-                        if (!notice.item.archived && notice.item.flags.requestAcknowledgement) {
-                            if (reminded) InboxText(stringResource(R.string.inbox_reminded))
-                            InboxButton(R.string.inbox_remind, !actions.busy && !reminded) {
-                                actions.write { command -> membership.remind(id, notice.item.sequence, command); reminded = true }
+                        // FR-019: who has not acknowledged or, when that was not asked, who has not opened it.
+                        val asks = notice.item.flags.requestAcknowledgement
+                        val waiting = asks || (counts["unopened"] ?: 1) > 0
+                        if (!notice.item.archived && waiting) {
+                            InboxButton(if (asks) R.string.inbox_remind else R.string.inbox_remind_unopened, !actions.busy && !reminded) {
+                                actions.write { command ->
+                                    val sent = membership.remind(id, notice.item.sequence, command).targetCount
+                                    reminded = true
+                                    inviter?.say(digits.format(resources.getQuantityString(R.plurals.inbox_reminder_sent, sent, sent)))
+                                }
                             }
                         }
                     }

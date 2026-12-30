@@ -37,6 +37,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{one}/analyse"), post(analyse))
         .route(&format!("{one}/rows"), get(rows))
         .route(&format!("{one}/decisions"), post(decisions))
+        .route(&format!("{one}/left-out"), get(left_out))
         .route(&format!("{one}/confirm"), post(confirm))
         .route(&format!("{one}/apply"), post(apply))
         .route(&format!("{one}/cancel"), post(cancel))
@@ -129,6 +130,23 @@ async fn analyse(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<Ha
     }
 }
 
+/// `GET …/left-out`: the web's CSV of the rows that will not be created; `409 import_invalid_state`
+/// once the batch is no longer in preview.
+async fn left_out(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    let id = batch_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let tr = translator_for_actor(&req.actor);
+    match imports::left_out_csv(&req, tr, id).await {
+        Ok(Some(csv)) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(imports::csv_response(csv))
+        }
+        Ok(None) => refusal(&auth, tr, Failure::Coded(crate::students::Code::ImportInvalidState)),
+        Err(f) => refusal(&auth, tr, f),
+    }
+}
+
 async fn rows(
     auth: Auth,
     Extension(db): Extension<Db>,
@@ -212,7 +230,7 @@ async fn apply(auth: Auth, Extension(db): Extension<Db>, log: Option<Extension<c
     let tr = translator_for_actor(&req.actor);
     let result = match log {
         Some(Extension(log)) => imports::apply_logged(&req, id, &log).await,
-        None => imports::apply(&req, id).await,
+        None => imports::apply(&req, id, 0).await,
     };
     match result {
         Ok(batch) => {

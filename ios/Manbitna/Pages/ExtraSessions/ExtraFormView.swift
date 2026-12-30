@@ -33,6 +33,8 @@ struct ExtraFormView: View {
                     if !model.editable { MbBanner(kind: .info, text: l10n.t("extra-error-not-editable")) }
                     if !model.loaded && model.failure == nil {
                         MbSkeleton(rows: 4)
+                    } else if model.loaded, model.groups.isEmpty, !editing {
+                        MbMissing(needs: .group, onAdd: model.office ? { onOpen(SchoolRoute(.Groups)) } : nil)
                     } else if model.loaded {
                         switch model.step {
                         case .when: whenStep(format)
@@ -63,16 +65,17 @@ struct ExtraFormView: View {
             selectedId: model.groupId.isEmpty ? nil : model.groupId, enabled: !model.groupLocked && model.editable
         ) { model.groupId = $0 }
         if !model.office { MbFieldMessage(text: l10n.t("extra-field-group-hint")) }
-        SchedDateField(label: l10n.t("extra-field-date"), value: $model.date, format: format)
+        SchedDateField(label: l10n.t("extra-field-date"), value: $model.date, format: format, fromToday: true)
             .disabled(!model.editable)
         MbFieldMessage(text: l10n.t("extra-field-date-hint"))
-        HStack(alignment: .top, spacing: Tokens.Space.s3) {
-            MbTextField(label: l10n.t("extra-field-start"), text: $model.start, kind: .time, enabled: model.editable)
-            MbTextField(label: l10n.t("extra-field-end"), text: $model.end, kind: .time, enabled: model.editable)
+        Group {
+            MbTimePicker(label: l10n.t("extra-field-start"), time: Binding(get: { model.start }, set: { model.pickStart($0) }))
+            MbTimePicker(
+                label: l10n.t("extra-field-end"), time: Binding(get: { model.end }, set: { model.pickEnd($0) }),
+                error: !model.start.isEmpty && !model.end.isEmpty && !model.timesValid ? l10n.t("timetable-error-time-order") : nil
+            )
         }
-        if !model.start.isEmpty && !model.end.isEmpty && !model.timesValid {
-            MbFieldMessage(text: l10n.t("timetable-error-time-order"), isError: true)
-        }
+        .disabled(!model.editable)
         if model.office { teacherField }
         MbSelect(
             label: l10n.t("extra-field-room"),
@@ -100,7 +103,7 @@ struct ExtraFormView: View {
             Text(verbatim: l10n.t("extra-field-teacher")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
             MbListCard {
                 MbListRow(
-                    primary: model.teacherName ?? l10n.t("extra-picker-title"), showDivider: false,
+                    primary: model.teacherName ?? l10n.t("extra-choose-teacher"), showDivider: false,
                     onTap: model.check?.freeTeachers == nil || !model.editable ? nil : { pickingTeacher = true },
                     leading: { MbIconTile(icon: "user") }, trailing: { MbChevron() }
                 )
@@ -110,7 +113,8 @@ struct ExtraFormView: View {
 
     private var teacherPicker: some View {
         let all = model.check?.teachersFreeFirst ?? []
-        let free = all.filter(\.free), busy = all.filter { !$0.free }
+        let teaching = all.filter(\.teaching), others = all.filter { !$0.teaching }
+        let free = teaching.filter(\.free), busy = teaching.filter { !$0.free }
         return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             if !free.isEmpty {
                 MbSectionHeader(text: l10n.t("extra-teachers-free"))
@@ -122,6 +126,12 @@ struct ExtraFormView: View {
                 MbSectionHeader(text: l10n.t("extra-teachers-busy"))
                 MbListCard {
                     ForEach(busy) { teacher in pickerRow(teacher, last: teacher.id == busy.last?.id) }
+                }
+            }
+            if !others.isEmpty {
+                MbSectionHeader(text: l10n.t("staff-other-employees"))
+                MbListCard {
+                    ForEach(others) { teacher in pickerRow(teacher, last: teacher.id == others.last?.id) }
                 }
             }
         }
@@ -167,11 +177,13 @@ struct ExtraFormView: View {
                 Task { await model.submit() }
             }
         } else if model.office {
-            MbButton(l10n.t("extra-apply-now"), size: .wide, loading: model.submitting, enabled: model.canSubmit) {
-                Task { await model.submit() }
-            }
-            MbButton(l10n.t("extra-save-draft"), variant: .secondary, size: .wide, enabled: model.canSubmit) {
-                Task { await model.submit(draft: true) }
+            MbButtonRow {
+                MbButton(l10n.t("extra-save-draft"), variant: .secondary, size: .wide, enabled: model.canSubmit) {
+                    Task { await model.submit(draft: true) }
+                }
+                MbButton(l10n.t("extra-apply-now"), size: .wide, loading: model.submitting, enabled: model.canSubmit) {
+                    Task { await model.submit() }
+                }
             }
         } else {
             MbButton(l10n.t("extra-submit"), size: .wide, loading: model.submitting, enabled: model.canSubmit) {
@@ -207,7 +219,7 @@ struct ExtraFormView: View {
         MbListCard {
             MbListRow(
                 primary: session.group.name,
-                secondary: [format.date(session.date), format.time(session.from, session.to), session.room?.name, session.type.label]
+                secondary: [format.day(session.date), format.time(session.from, session.to), session.room?.name, session.type.label]
                     .compactMap { $0 }.joined(separator: " · "),
                 showDivider: false, onTap: { onOpen(session.route) },
                 leading: { MbIconTile(icon: "plus") }, trailing: { MbChevron() }

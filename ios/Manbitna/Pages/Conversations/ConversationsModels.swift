@@ -117,6 +117,16 @@ enum ConvRow: Identifiable, Equatable {
 
 typealias ConvDirectReport = Operations.ListDirectReports.Output.Ok.Body.JsonPayload.ItemsPayloadPayload
 
+extension ConvRow {
+    /// What the Messages badge counts (054 FR-020).
+    var reading: (muted: Bool, unread: Int) {
+        switch self {
+        case .conversation(let c): (c.muted, Int(c.unreadCount))
+        case .thread(let t): (false, Int(t.unreadCount ?? 0))
+        }
+    }
+}
+
 extension ConvWire.ConversationSummary {
     var isDirect: Bool { kind == .direct }
     /// A direct conversation is titled with the other person's name.

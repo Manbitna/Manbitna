@@ -29,7 +29,16 @@ struct L10n: Sendable {
     /// in Fluent's order; plural variants resolve with the effective language's rules.
     func t(_ key: String, _ args: any CVarArg...) -> String {
         let format = bundle.localizedString(forKey: key, value: nil, table: nil)
-        return args.isEmpty ? format : String(format: format, locale: language.locale, arguments: args)
+        guard !args.isEmpty else { return format }
+        return ordered(String(format: format, locale: language.locale, arguments: args), format)
+    }
+
+    /// A sentence that begins with an argument has no strong character before it: the formatter isolates the
+    /// argument, and the line took the order of the last one («رنا زيتوني :الأم»). Numbers and ids alone keep theirs.
+    private func ordered(_ text: String, _ format: String) -> String {
+        guard language == .ar, format.hasPrefix("%"),
+              text.unicodeScalars.contains(where: { (0x0620...0x064A).contains($0.value) }) else { return text }
+        return "\u{200F}" + text
     }
 }
 

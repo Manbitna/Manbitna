@@ -152,7 +152,7 @@ fun AccountDetailsPage(me: Me, modifier: Modifier = Modifier) {
                 me.memberships.forEachIndexed { i, m ->
                     MbListRow(
                         primary = m.personName,
-                        secondary = "${roleLabel(m.role)} · ${m.school.nameAr}",
+                        secondary = "${roleLabel(m.role, m.formOfAddress)} · ${m.school.nameAr}",
                         showDivider = i < me.memberships.lastIndex,
                     )
                 }

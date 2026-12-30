@@ -20,6 +20,11 @@ discussion") and step 3 of "The day the pilot should handle", plus the Arabic di
 
 **Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) replaces the email fallback of FR-026 and the "never email" rule of FR-034: email follows a per-category switch. It also adds an optional title to notices and private threads. Not built yet.
 
+**Amended**: 2026-12-29 (usability audit). A notice cannot be sent to nobody and starts with no audience
+(FR-037 to FR-040), «المرسل» holds only written notices (FR-041), private threads continue, read as a
+conversation and carry the reader's own unread count (FR-042, FR-043), correction and archive are on the
+notice (FR-044), and FR-015, FR-017, FR-019 and FR-020 change.
+
 ## Clarifications
 
 ### Session 2026-11-30
@@ -319,17 +324,24 @@ page but not from الرسائل.
   administrator MAY open one only when needed, after recording a reason; the reason, who opened it
   and when MUST be shown to the participants in the thread and written to the audit trail.
 - **FR-015**: Office threads MUST be assignable to a named staff member and marked open or resolved.
+  *Amended 2026-12-29:* the assignment control MUST show the current assignee, assigning to the same
+  person changes nothing, and a reassignment MUST be confirmed to the person who did it.
 - **FR-016**: Other families MUST never see private replies, participants' contact details or
   recipient lists. Only a separate, deliberately published discussion post may be shared under
   [031 FR-001–003](../031-school-conversations/spec.md). Existing replies always stay private.
 - **FR-017**: Students MAY ask staff questions only if enabled by the school for their age group;
-  student-to-student messaging MUST NOT be offered.
+  student-to-student messaging MUST NOT be offered. *Amended 2026-12-29:* an enrolled adult learner MAY
+  always send an office enquiry about their own record and reply to notices about themselves. Whoever may
+  not write is not shown the action.
 
 **Tracking and follow-up**
 
 - **FR-018**: Senders MUST see per notice: not opened, opened, acknowledged, and sent history.
 - **FR-019**: Senders MUST be able to remind outstanding recipients only. A reminder appears on
   their existing notice in the inbox while it remains outstanding, including with alerts off.
+  *Amended 2026-12-29:* for a notice that asks for no acknowledgement, outstanding recipients are those
+  who have not opened it. Recipient status MUST show, for a guardian, the pupil or pupils the notice
+  concerns, within the viewer's reach, and no phone number.
 - **FR-020**: For urgent notices, the office MUST be able to call the registered guardian from the
   recipient status view under feature 002's separate contact permission. An urgent notice is
   marked important and requests acknowledgement. The call is recorded as a contact event distinct
@@ -371,6 +383,10 @@ page but not from الرسائل.
   permission rules in [037](../037-mobile-push-notifications/spec.md). The audience MUST be
   re-resolved from current relationships and attendance preferences at delivery. Optional email
   in FR-026 is for school notices and their follow-ups.
+  *(Amended 2026-12-29, 003 FR-025, 004 FR-041.)* It also delivers a published one-off change and a published
+  holiday: to the affected teachers as a mandatory staff alert, and to the guardians of the affected groups,
+  unless unticked, as an automatic non-urgent notice. The direction's notice about a reported absence carries
+  an action that opens the cover desk on that date, for a reader who may open it.
 
 **Per-pupil guardian audience and child-specific items** *(amended 2026-12-20, for 038, 039 and 040)*
 
@@ -404,9 +420,9 @@ page but not from الرسائل.
   FR-018's per-recipient states within the viewer's current reach.
 - **FR-033**: A child-specific item MUST NOT appear in الرسائل, its unread count or its child filter.
   An item that waits for the guardian's answer or acknowledgement MUST appear as an action card on the
-  guardian's Home while it is open; the item type says when it closes. Open items sit above the child's
-  day: open urgent presence requests first, then the other open items, newest first *(order amended 2026-12-20
-  after the spec cross-check)*. Every child-specific item the
+  guardian's Home while it is open; the item type says when it closes. Open urgent presence requests sit above
+  the child's day. Every other open item sits below today's status, newest first. An answered invitation
+  shows as one line. Every card names its child *(order amended 2026-12-29)*. Every child-specific item the
   guardian can still open MUST be listed on that child's page, open items first, then past items,
   newest first. This list keeps every item whatever the push or email outcome, so it plays the role
   FR-011 and constitution VII give the inbox. The private reply thread opens from the item.
@@ -420,6 +436,29 @@ page but not from الرسائل.
 - **FR-036**: The per-pupil audience MAY also address an ordinary notice, which stays in الرسائل.
   FR-031's rule applies to its text and labels: it shows no other pupil's name, and a guardian of two
   selected pupils sees only their own children's class labels.
+
+**Reaching the intended people, and private threads that read as conversations** *(added 2026-12-29)*
+
+- **FR-037**: A notice MUST NOT be published when its audience resolves to no recipient, except the
+  selected-pupils audience confirmed under FR-030. The preview MUST say how many guardians in the
+  selection are left out because their link to the pupil is not verified, and offer the office the way to
+  verify them. A teacher sees that count only.
+- **FR-038**: The composer MUST NOT preselect an audience. Choosing groups preselects guardians as the
+  recipient type. Opening the composer saves nothing until there is text or a deliberate save.
+- **FR-039**: The review and every summary of an unsent notice MUST name the audience: recipient type,
+  classes and, once resolved, the count. The review replaces the form.
+- **FR-040**: After publishing, the product MUST confirm that the notice was sent and to how many people.
+- **FR-041**: A sender's sent list holds only notices a person wrote; automated notices are not listed
+  there. School administration also sees colleagues' written notices, each with its author's name; no other
+  reader learns that name.
+- **FR-042**: A second private reply to the same notice about the same child continues the existing thread,
+  and the notice offers that thread instead of an empty form.
+- **FR-043**: A family participant sees the messages and recorded reviews of a thread, not its opening,
+  assignment and resolution events, nor who is in charge (a member who answers signs their message). A thread reads oldest first,
+  and its header names the other party, the child and the notice. Each participant's unread position is
+  their own: no one else, participant or not, can see it.
+- **FR-044**: Correcting and archiving a sent notice MUST be offered on the notice itself to those who may.
+  Its history is read only.
 
 ### Access Boundaries
 

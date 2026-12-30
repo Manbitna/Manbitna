@@ -283,8 +283,8 @@ components:
         free_rooms: {type: array, items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}}}}
         free_teachers:
           type: array
-          description: Direction only (FR-014), free first
-          items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, free: {type: boolean}, why_not: {type: [string, 'null']}}}
+          description: Direction only (FR-014). Teachers first, free ones before the others, then the other employees (`teaching` false). Preselect the one with `group_teacher` until the person chooses. An office add or edit without a teacher is 422 on `teacher_id`.
+          items: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}, free: {type: boolean}, teaching: {type: boolean}, group_teacher: {type: boolean, description: Teaches the group on the date}, why_not: {type: [string, 'null']}}}
     SessionType:
       type: object
       required: [id, label, active]

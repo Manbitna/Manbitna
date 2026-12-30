@@ -1,5 +1,7 @@
 package com.manbitna.app.imports
 
+import com.manbitna.app.ui.components.MbFieldMessage
+import com.manbitna.app.ui.components.MbButtonRow
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,6 +65,10 @@ fun ImportWizardScreen(
     onOpenHistory: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** FR-031: the list of the pupils an import created, one of them, and the guardians still to verify. */
+    onOpenCreated: (batchId: String) -> Unit = {},
+    onOpenStudent: (String) -> Unit = {},
+    onVerifyGuardians: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val colors = LocalMbColors.current
@@ -82,6 +88,13 @@ fun ImportWizardScreen(
             } ?: "roster.csv"
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes != null) viewModel.onFilePicked(name, bytes)
+        }
+    }
+
+    val saveLeftOut = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runImport {
+            viewModel.leftOut()?.let { csv -> context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) } }
         }
     }
 
@@ -157,6 +170,7 @@ fun ImportWizardScreen(
                             "s.date_of_birth" to R.string.import_field_student_date_of_birth,
                             "s.sex" to R.string.import_field_student_sex,
                             "s.school_number" to R.string.import_field_student_school_number,
+                            "s.group" to R.string.import_field_student_group,
                             "g1.name_ar" to R.string.import_field_guardian_name_ar,
                             "g1.relationship" to R.string.import_field_guardian_relationship,
                             "g1.phone" to R.string.import_field_guardian_phone,
@@ -244,16 +258,16 @@ fun ImportWizardScreen(
                             onLoadMore = { runImport { viewModel.loadRows(cursor = state.nextRowsCursor) } },
                             modifier = Modifier,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                        if (b.rowsError > 0 || b.rowsNeedsReview > 0) {
                             MbButton(
-                                text = stringResource(R.string.import_confirm_open),
-                                onClick = { showConfirmDialog = true },
+                                stringResource(R.string.import_left_out_download), { saveLeftOut.launch("import-left-out.csv") },
+                                Modifier.fillMaxWidth(), MbButtonVariant.Secondary, icon = R.drawable.ic_download,
                             )
-                            MbButton(
-                                text = stringResource(R.string.import_cancel_open),
-                                variant = MbButtonVariant.Danger,
-                                onClick = { showCancelDialog = true },
-                            )
+                            MbFieldMessage(stringResource(R.string.import_left_out_note))
+                        }
+                        MbButtonRow { button ->
+                            MbButton(stringResource(R.string.import_cancel_open), { showCancelDialog = true }, button, MbButtonVariant.Danger)
+                            MbButton(stringResource(R.string.import_confirm_open), { showConfirmDialog = true }, button)
                         }
                     }
                 }
@@ -288,6 +302,30 @@ fun ImportWizardScreen(
                                 MbDetailRow(stringResource(R.string.import_count_skipped), b.rowsSkipped.toString(), ltrValue = true),
                                 MbDetailRow(stringResource(R.string.import_count_failed), b.rowsFailed.toString(), ltrValue = true),
                             ),
+                        )
+                        if (b.studentsCreated > 0) MbButton(
+                            stringResource(R.string.import_view_created), { onOpenCreated(b.batchId) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_users,
+                        )
+                        if (b.guardiansCreated > 0) MbBanner(
+                            MbBannerKind.Info, stringResource(R.string.import_guardians_note),
+                            actionLabel = stringResource(R.string.import_guardians_verify), onAction = onVerifyGuardians,
+                        )
+                        state.rows.forEach { row ->
+                            val notes = row.issues.joinToString(" · ") { it.message }
+                            val pupil = row.studentId
+                            MbListRow(
+                                primary = "#${row.rowNo} ${row.studentName.orEmpty()}",
+                                secondary = notes.ifEmpty { null },
+                                chevron = pupil != null,
+                                onClick = pupil?.let { id -> { onOpenStudent(id) } },
+                            )
+                        }
+                        MbDataFooter(
+                            shown = state.rows.size,
+                            total = b.rowsReceived,
+                            loadingMore = state.busy,
+                            onLoadMore = { runImport { viewModel.loadRows(cursor = state.nextRowsCursor) } },
+                            modifier = Modifier,
                         )
                     }
                 }

@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// A register's own scan screen header: the class, its date, time and room, and the late context (028 M05).
@@ -20,10 +21,13 @@ struct CheckInView: View {
     var zone: String?
     /// The register's own close; nil on a pushed page, which the navigation bar closes.
     var onBack: (() -> Void)?
+    /// At the entrance: the day's registers, the way on without a camera.
+    var onRegisters: (() -> Void)?
 
     @State private var front = false
     @State private var switchable = false
     @State private var attempt = 0
+    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -35,7 +39,7 @@ struct CheckInView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 header
-                camera
+                if model.state != .camera(.denied) { camera }
                 resultArea
                 recentList
             }
@@ -58,7 +62,10 @@ struct CheckInView: View {
         .task { debugScan() }
         .onChange(of: scenePhase) { _, phase in
             // A protected result never stays on a screen the person left; the list is read again on return.
-            if phase == .active { Task { await model.loadRecent() } } else { model.clearProtected() }
+            guard phase == .active else { return model.clearProtected() }
+            // Back from the phone's settings with the camera allowed.
+            if model.state == .camera(.denied), AVCaptureDevice.authorizationStatus(for: .video) == .authorized { model.retryCamera() }
+            Task { await model.loadRecent() }
         }
         .onChange(of: model.state) { _, state in announce(state) }
     }
@@ -84,10 +91,8 @@ struct CheckInView: View {
                 MbBanner(kind: .warning, text: l10n.t("scan-late-no-alert-manual")).accessibilityIdentifier("scan.late")
             }
         } else {
-            VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                Text(verbatim: l10n.t("scan-entrance-title")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
-                Text(verbatim: l10n.t("scan-entrance-auto")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-            }
+            // The bar already names the page (DESIGN.md «Say each thing once»).
+            Text(verbatim: l10n.t("scan-entrance-auto")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
         }
     }
 
@@ -164,11 +169,20 @@ struct CheckInView: View {
             MbBanner(kind: .error, text: error.userMessage(l10n))
         case .camera(let problem):
             MbBanner(
-                kind: .warning, text: l10n.t(problem.key),
-                actionLabel: problem == .missing ? nil : l10n.t("scan-retry"),
-                onAction: { attempt += 1; model.cancelChoice(); model.clearProtected() }
+                kind: .warning, text: l10n.t(problem.key(entrance: info == nil)),
+                actionLabel: problem == .failed ? l10n.t("scan-retry") : nil,
+                onAction: { attempt += 1; model.retryCamera() }
             )
             .accessibilityIdentifier("scan.camera-problem")
+            // Asking again shows nothing once refused: only the phone's settings can allow it (028 FR-010).
+            if problem == .denied {
+                MbButton(l10n.t("scan-open-settings"), size: .wide) {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+            }
+            if let onRegisters {
+                MbButton(l10n.t("scan-open-registers"), variant: .secondary, size: .wide, action: onRegisters)
+            }
             if info != nil, let onBack {
                 MbButton(l10n.t("scan-manual-fallback"), variant: .secondary, size: .wide, action: onBack)
             }
@@ -249,7 +263,7 @@ struct CheckInView: View {
 
     private func interval(_ start: String, _ end: String) -> String? {
         guard let from = registerClock(start, zone: zone, digits: digits), let to = registerClock(end, zone: zone, digits: digits) else { return nil }
-        return isolate("\(from)\u{00A0}\u{2060}–\u{2060}\u{00A0}\(to)")
+        return timeRange(from, to)
     }
 
     // MARK: Recent

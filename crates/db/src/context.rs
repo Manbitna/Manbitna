@@ -285,6 +285,8 @@ pub struct MembershipChoice {
     /// The retired 009 typeface choice: an opaque stored string, returned to installed apps and
     /// otherwise ignored (012 research R13).
     pub typeface: Option<String>,
+    /// 012 FR-019: `f` or `m`, so a role reads right before it is entered.
+    pub person_form_of_address: Option<String>,
 }
 
 impl MembershipChoice {
@@ -304,6 +306,7 @@ impl MembershipChoice {
             person_name_latin: row.try_get("person_name_latin")?,
             palette_id: row.try_get("palette_id")?,
             typeface: row.try_get("typeface")?,
+            person_form_of_address: row.try_get("person_form_of_address")?,
         })
     }
 }

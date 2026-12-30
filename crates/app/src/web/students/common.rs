@@ -22,6 +22,7 @@ use crate::layout::Layout;
 use crate::page::{Shell, display_name, layout_for_actor, may, translator_for_actor};
 use crate::students::{Code, Errors, GUARDIAN_SLOTS, GuardianInput, guardian_path};
 use crate::ui_forms::{Choice, DateCfg};
+use crate::render::SchoolFormat;
 
 /// `/s/{slug}/{role}/students`.
 pub fn base_path(actor: &Actor) -> String {
@@ -84,11 +85,6 @@ pub async fn chrome(req: &Request<'_>, auth: &Auth, title: &str) -> Result<(Tran
     Ok((tr, layout_for_actor(&req.actor, tr, title), shell.at(&auth.path)))
 }
 
-/// A date for people: digits in the school's style.
-pub fn day(date: chrono::NaiveDate, tr: Translator) -> String {
-    localise_digits(&date.to_string(), tr.digits)
-}
-
 // ---------------------------------------------------------------------------------------------
 // Field messages
 
@@ -113,6 +109,78 @@ impl FormErrors {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The group of a form (FR-024, 003 FR-010a)
+
+pub struct GroupOption {
+    pub value: String,
+    pub label: String,
+    /// Choosing it shows the override reason at once.
+    pub full: bool,
+}
+
+/// The group select of the enrolment form, the approval dialog, the bulk add and the transfer, with the
+/// places left in each choice and the reason a full group needs.
+#[derive(Default)]
+pub struct GroupField {
+    /// The posted field: `group_id`, or `to_group_id` for a transfer.
+    pub name: &'static str,
+    pub uid: String,
+    pub label: String,
+    /// The first option: «بلا مجموعة», or "choose" when a group is required.
+    pub none: String,
+    pub required: bool,
+    /// The line under an optional field.
+    pub help: String,
+    pub options: Vec<GroupOption>,
+    pub value: String,
+    pub reason: String,
+    pub error: String,
+    pub reason_error: String,
+}
+
+impl GroupField {
+    pub fn new(tr: Translator, groups: &[db::groups::GroupRow], pick: &crate::groups::GroupPick, errors: &FormErrors) -> GroupField {
+        GroupField {
+            name: "group_id",
+            uid: String::new(),
+            label: tr.t("students-field-group"),
+            none: tr.t("students-filter-no-group"),
+            required: false,
+            help: tr.t("students-group-help"),
+            options: groups
+                .iter()
+                .map(|g| GroupOption { value: g.id.to_string(), label: crate::groups::choice_label(tr, g, groups), full: crate::groups::is_full(g) })
+                .collect(),
+            value: pick.group_id.clone(),
+            reason: pick.capacity_override_reason.clone(),
+            error: errors.get("group_id"),
+            reason_error: errors.get("capacity_override_reason"),
+        }
+    }
+
+    /// The same field where the group is what the form is for.
+    pub fn required(mut self, tr: Translator) -> GroupField {
+        self.required = true;
+        self.label = tr.t("students-col-group");
+        self.none = tr.t("groups-choose");
+        self.help = String::new();
+        self
+    }
+}
+
+/// What a form posted about its group.
+pub fn read_pick(form: &Form) -> crate::groups::GroupPick {
+    crate::groups::GroupPick { group_id: form.text("group_id"), capacity_override_reason: form.text("capacity_override_reason") }
+}
+
+/// The message of a full group, next to the reason it needs.
+pub fn full_error(tr: Translator) -> FormErrors {
+    let mut errors = FormErrors::default();
+    errors.put("capacity_override_reason", tr.t("problem-capacity-exceeded"));
+    errors
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -265,6 +333,42 @@ pub struct MatchLine {
     pub primary: String,
     pub secondary: String,
     pub href: String,
+    /// For a guardian who holds the typed number: the value and the words of the button that links them
+    /// instead of creating a second person (FR-025).
+    pub link: String,
+    pub link_label: String,
+}
+
+/// «الأبناء: …»: at most three names, then how many more; what tells two people of one name apart.
+pub fn children_line(tr: Translator, names: &[String], count: i64) -> String {
+    if names.is_empty() {
+        return tr.t("guardians-no-children");
+    }
+    let mut list = names.join("، ");
+    let more = count - names.len() as i64;
+    if more > 0 {
+        list = format!("{list} {}", tr.t_args("guardians-children-more", &Args::new().num("count", more)));
+    }
+    tr.t_args("guardians-children-names", &Args::new().str("names", list))
+}
+
+/// Reads the button «هي نفس الشخص، اربطها» of a number conflict (`link_guardian`, `section:guardian`):
+/// that section is linked to the existing guardian, and what was typed about a new person is dropped.
+pub fn link_existing(form: &Form, guardians: &mut [GuardianInput]) {
+    let posted = form.text("link_guardian");
+    let Some((slot, id)) = posted.split_once(':') else { return };
+    let (Ok(slot), Ok(id)) = (slot.parse::<usize>(), Uuid::parse_str(id)) else { return };
+    if let Some(g) = guardians.get_mut(slot) {
+        *g = GuardianInput {
+            guardian_id: Some(id),
+            relationship: std::mem::take(&mut g.relationship),
+            receives_attendance: g.receives_attendance,
+            can_see_charges: g.can_see_charges,
+            is_payer: g.is_payer,
+            verification: std::mem::take(&mut g.verification),
+            ..GuardianInput::default()
+        };
+    }
 }
 
 /// The conflict banner of a form: what was found and the boxes that confirm it.
@@ -276,21 +380,38 @@ pub struct ConflictView {
     pub needs_phone: bool,
 }
 
-pub fn conflict_view(findings: &Findings, actor: &Actor, tr: Translator) -> ConflictView {
+/// The grammatical gender of a relationship («الأم», «الأب»).
+pub fn relationship_gender(value: &str) -> i18n::Gender {
+    match Relationship::parse(value) {
+        Some(Relationship::Mother | Relationship::Grandmother | Relationship::Aunt) => i18n::Gender::Female,
+        _ => i18n::Gender::Male,
+    }
+}
+
+/// `guardians` are the sections as submitted: the link button agrees with the relationship typed there.
+pub fn conflict_view(findings: &Findings, guardians: &[GuardianInput], actor: &Actor, tr: Translator) -> ConflictView {
+    let fmt = SchoolFormat::new(&actor.school, tr);
     ConflictView {
         duplicates: findings
             .duplicates
             .iter()
             .map(|m| MatchLine {
                 primary: display_name(m.name_ar.as_deref(), m.name_latin.as_deref()),
-                secondary: format!("{} · {}", localise_digits(&m.school_number, tr.digits), day(m.date_of_birth, tr)),
+                secondary: format!("{} · {}", localise_digits(&m.school_number, tr.digits), fmt.date(m.date_of_birth)),
                 href: record_path(actor, m.student_id),
+                ..MatchLine::default()
             })
             .collect(),
         phones: findings
             .phones
             .iter()
-            .map(|m| MatchLine { primary: display_name(m.name_ar.as_deref(), m.name_latin.as_deref()), ..MatchLine::default() })
+            .map(|m| MatchLine {
+                primary: display_name(m.name_ar.as_deref(), m.name_latin.as_deref()),
+                secondary: children_line(tr, &m.children, m.children.len() as i64),
+                link: format!("{}:{}", m.section, m.guardian_id),
+                link_label: tr.t_args("students-link-same-person", &Args::new().gender(relationship_gender(guardians.get(m.section).map_or("", |g| g.relationship.trim())))),
+                ..MatchLine::default()
+            })
             .collect(),
         needs_distinct: !findings.duplicates.is_empty(),
         needs_phone: !findings.phones.is_empty(),

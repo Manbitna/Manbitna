@@ -12,6 +12,7 @@ published AS (
     FROM copies c CROSS JOIN draft d JOIN resolved r ON r.id = d.id JOIN context ctx ON ctx.school_id = d.school_id
     JOIN persons p ON p.school_id = ctx.school_id AND p.id = ctx.person_id
     WHERE r.ready AND r.selection_available AND r.digest = $2 AND (r.empty_pupils = 0 OR $5)
+      AND (r.recipient_count > 0 OR d.mode = 'pupils')
     RETURNING school_id, id, author_id, discussion_enabled
 ),
 written_discussion AS (
@@ -77,4 +78,5 @@ written_audit AS (
            n.id, jsonb_build_object('recipient_count', jsonb_build_array(NULL, r.recipient_count)), $4
     FROM published n CROSS JOIN resolved r
 )
-SELECT ready, selection_available, EXISTS (SELECT FROM published), empty_pupils = 0 OR $5 FROM resolved
+SELECT ready, selection_available, EXISTS (SELECT FROM published), empty_pupils = 0 OR $5,
+       recipient_count > 0 OR (SELECT mode = 'pupils' FROM draft) FROM resolved

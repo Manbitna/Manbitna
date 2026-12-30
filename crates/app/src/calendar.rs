@@ -188,20 +188,24 @@ pub async fn update_programme(req: &Request<'_>, id: Uuid, input: &ProgrammeForm
 // ---------------------------------------------------------------------------------------------
 // Rooms
 
-fn checked_room(input: &RoomForm) -> Result<calendar::RoomInput> {
+async fn checked_room(req: &Request<'_>, input: &RoomForm) -> Result<calendar::RoomInput> {
     let mut errors = Errors::new();
     let name = rules::label(&input.name).map_err(|key| errors.insert("name", key)).ok();
     let campus_id = programme_id(&input.campus_id).map_err(|key| errors.insert("campus_id", key)).ok().flatten();
+    // Without one, a second «قاعة 1» would pass beside the campus's own (FR-027).
+    if campus_id.is_none() && !errors.contains_key("campus_id") && db::settings::list_campuses(&req.tx).await?.iter().any(|c| c.archived_at.is_none()) {
+        errors.insert("campus_id", "validation-required");
+    }
     invalid(errors)?;
     Ok(calendar::RoomInput { name: name.unwrap_or_default(), campus_id })
 }
 
 pub async fn create_room(req: &Request<'_>, id: Uuid, input: &RoomForm) -> Result<Room> {
-    Ok(calendar::rooms::create(req, id, &checked_room(input)?).await?)
+    Ok(calendar::rooms::create(req, id, &checked_room(req, input).await?).await?)
 }
 
 pub async fn update_room(req: &Request<'_>, id: Uuid, input: &RoomForm) -> Result<Room> {
-    Ok(calendar::rooms::update(req, id, &checked_room(input)?).await?)
+    Ok(calendar::rooms::update(req, id, &checked_room(req, input).await?).await?)
 }
 
 pub async fn archive_room(req: &Request<'_>, id: Uuid) -> Result<Room> {

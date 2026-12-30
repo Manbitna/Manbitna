@@ -14,6 +14,18 @@ pub struct Today {
     pub absent_to_call: i64,
 }
 
+/// How many pupils marked absent, late or excused on `$1` still have a family to call, as a scalar subquery: the
+/// menu's figure and the office home's row (012 FR-021).
+pub(crate) fn absent_to_call() -> String {
+    format!(
+        "(SELECT count(*) FROM student_attendance_effective e
+                 WHERE e.school_id = (SELECT app.current_school_id()) AND e.register_date = $1
+                   AND e.effective_mark IN ('absent', 'late', 'excused')
+                   AND {to_call})",
+        to_call = crate::contact::to_call_sql(),
+    )
+}
+
 /// The office's figures of `today` (the school's date) at `now`.
 pub async fn today(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> Result<Today> {
     let sql = format!(
@@ -21,13 +33,10 @@ pub async fn today(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> R
         {uncovered}
         SELECT (SELECT count(*) FROM outstanding),
                (SELECT count(*) FROM uncovered),
-               (SELECT count(*) FROM student_attendance_effective e
-                 WHERE e.school_id = (SELECT app.current_school_id()) AND e.register_date = $1
-                   AND e.effective_mark IN ('absent', 'late', 'excused')
-                   AND NOT EXISTS (SELECT 1 FROM family_contact_attempts f WHERE {attempt}))",
+               {absent}",
         outstanding = crate::homes::outstanding_cte(),
         uncovered = crate::homes::UNCOVERED_CTE,
-        attempt = crate::contact::ATTEMPT_ON_MARK,
+        absent = absent_to_call(),
     );
     let rows = req.tx.query_typed(&sql, &[(&today, Type::DATE), (&now, Type::TIMESTAMPTZ)]).await?;
     let r = &rows[0];

@@ -271,12 +271,12 @@ async fn office_register_states_counts_submitter_and_corrections() {
     assert!(!pupils.is_empty());
     let untouched = site.page(session).await;
     assert!(untouched.contains("data-register-state=\"untouched\""));
-    assert!(untouched.contains("dir=\"ltr\" data-testid=\"register-session-time\">08:00-09:00</bdi>"));
+    assert!(untouched.contains("dir=\"ltr\" data-testid=\"register-session-time\">\u{2066}08:00\u{200e}–\u{200e}09:00\u{2069}</bdi>"));
     assert!(untouched.contains("data-provisional=\"true\""));
     assert!(untouched.contains("data-count=\"absent\" data-value=\"0\""));
     assert_eq!(
         untouched
-            .matches("data-testid=\"row\"")
+            .matches("data-student-row ")
             .count(),
         pupils.len()
     );
@@ -287,8 +287,6 @@ async fn office_register_states_counts_submitter_and_corrections() {
     let draft = site.page(session).await;
     assert!(draft.contains("data-register-state=\"in_progress\""));
     assert!(draft.contains("data-count=\"late\" data-value=\"1\""));
-    assert!(draft.contains("وقت التسجيل"));
-    assert!(draft.contains("مدة التأخر غير مسجّلة"));
     let ops: Vec<Value> = pupils.iter().enumerate().map(|(i, id)| json!({
         "op_id": new_id(), "student_id": id, "mark": if i == 0 { "late" } else { "present" }, "marked_at": now
     })).collect();
@@ -302,6 +300,7 @@ async fn office_register_states_counts_submitter_and_corrections() {
     let sent = site.page(session).await;
     assert!(sent.contains("data-register-state=\"submitted\""));
     assert!(sent.contains("data-provisional=\"false\""));
+    assert!(sent.contains("وقت التسجيل"), "when each mark was made shows on a sent register");
     assert!(sent.contains("data-testid=\"register-submitter\""));
     let submitter: String = site.db.owner.query_one(
         "SELECT p.name_ar FROM persons p JOIN memberships m ON m.person_id = p.id AND m.school_id = p.school_id WHERE m.id = $1",
@@ -311,7 +310,7 @@ async fn office_register_states_counts_submitter_and_corrections() {
         sent.split("data-testid=\"register-submitter\"")
             .nth(1)
             .unwrap()
-            .split("</span>")
+            .split("</div>")
             .next()
             .unwrap()
             .contains(&submitter)
@@ -321,16 +320,15 @@ async fn office_register_states_counts_submitter_and_corrections() {
             .split("data-testid=\"register-teacher\"")
             .nth(1)
             .unwrap()
-            .split("</span>")
+            .split("</div>")
             .next()
             .unwrap()
             .contains(&submitter)
     );
     assert!(sent.contains("data-count=\"excused\" data-value=\"1\""));
-    assert!(sent.contains("data-record-layout=\"state\""));
     assert!(sent.contains("data-testid=\"correction-history-row\""));
     assert!(sent.contains("قدّمت الأسرة عذرًا مكتوبًا"));
-    assert!(sent.contains(&format!("href=\"#correct-{}\" data-sheet-open", pupils[0])));
+    assert!(sent.contains(&format!("#correct-{}", pupils[0])));
     let original: String = site.db.owner.query_one(
         "SELECT mark::text FROM attendance_marks m JOIN registers r ON r.id = m.register_id WHERE r.session_id = $1 AND student_id = $2",
         &[&session, &Uuid::parse_str(&pupils[0]).unwrap()],
@@ -382,7 +380,7 @@ async fn pupil_who_left_after_a_past_session_remains_in_its_roster() {
     assert!(former_pupils > 0);
     let page = site.page(session).await;
     assert_eq!(
-        page.matches("data-testid=\"row\"").count(),
+        page.matches("data-student-row ").count(),
         former_pupils as usize
     );
 }

@@ -134,6 +134,7 @@ fn field(body: &Map<String, Value>, key: &str) -> Option<String> {
 fn form_of(body: &Map<String, Value>) -> Form {
     let f = |k| field(body, k).unwrap_or_default();
     Form {
+        teacher_auto: String::new(),
         group_id: f("group_id"),
         date: f("date"),
         start: f("start"),
@@ -187,7 +188,7 @@ async fn check(auth: Auth, Extension(db): Extension<Db>, headers: HeaderMap, bod
     };
     let mut cv = extra::check_view(&checked, viewer(office), tr);
     if office {
-        cv.teachers = check::teacher_choices(&req.tx, new.date, new.start, new.end, ignore).await.map_err(|e| auth.internal(e))?;
+        cv.teachers = check::teacher_choices(&req.tx, Some(new.group_id), new.date, new.start, new.end, ignore).await.map_err(|e| auth.internal(e))?;
     }
     // Nothing is written: the transaction is dropped.
     Ok(reply(StatusCode::OK, &extra::check_json(&cv, tr)))

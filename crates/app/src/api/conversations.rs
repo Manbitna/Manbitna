@@ -109,7 +109,7 @@ fn summary_json(actor: &db::context::Actor, s: &ConversationSummary) -> Value {
         "lastChangePos": s.last_change_pos,
         "updatedAt": s.updated_at.to_rfc3339(),
         "peer": s.peer.as_ref().map(|p| json!({
-            "personId": p.person_id, "name": p.name, "role": p.role.as_str(),
+            "personId": p.person_id, "name": p.name, "role": p.role.as_str(), "formOfAddress": p.form_of_address,
             "profile": crate::web::conversations::profile(actor, p).map(|(kind, id)| json!({"kind": kind, "id": id})),
         })),
         "reviews": s.reviews.iter().map(|r| json!({"at": r.at.to_rfc3339(), "actor": r.actor, "reason": r.reason})).collect::<Vec<_>>(),
@@ -124,6 +124,8 @@ fn recipient_json(r: &direct::Recipient) -> Value {
         "role": r.role.map(|role| role.as_str()),
         "joined": r.joined,
         "phone": r.phone,
+        "formOfAddress": r.form_of_address,
+        "pupils": r.pupils.iter().map(|p| json!({"name": p.name, "className": p.class})).collect::<Vec<_>>(),
     })
 }
 
@@ -192,13 +194,7 @@ fn item_json(actor: &db::context::Actor, item: &messages::Item) -> Value {
             json!({"type": "conversation", "updatedAt": c.updated_at.to_rfc3339(), "conversation": summary_json(actor, c)})
         }
         messages::Item::Thread(t) => {
-            let mut thread = crate::api::inbox::thread_json(t);
-            // A guardian's own name says nothing about who the thread is with: show its subject.
-            if actor.role.as_str() == "guardian" {
-                let fallback = translator_for_actor(actor).t("conversations-kind-thread");
-                thread["label"] = json!(t.title.as_deref().filter(|v| !v.is_empty()).unwrap_or(&fallback));
-                thread["title"] = Value::Null;
-            }
+            let thread = crate::api::inbox::thread_json(t, translator_for_actor(actor));
             json!({"type": "thread", "updatedAt": t.updated_at.to_rfc3339(), "thread": thread})
         }
     }
@@ -232,17 +228,9 @@ async fn all_messages(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();
-    let mut page = messages::list(&req, kind, only, before)
+    let page = messages::list(&req, kind, only, before)
         .await
         .map_err(|e| map_refusal(&auth, e))?;
-    if only == Some(messages::Only::Handover) {
-        let label = translator_for_actor(&req.actor).t("inbox-office-enquiry");
-        for item in &mut page.items {
-            if let messages::Item::Thread(t) = item {
-                t.label = label.clone();
-            }
-        }
-    }
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(
         StatusCode::OK,

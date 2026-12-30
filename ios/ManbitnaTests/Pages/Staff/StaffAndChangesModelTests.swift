@@ -76,9 +76,13 @@ struct StaffAndChangesModelTests {
         private var _drafts: [Sched.Change] = [Sched.Change(id: "c1", kind: "cancel", reason: "Storm")]
         private var _sent: [Sched.ChangeDraft] = []
         private var _published: [([String], [String])] = []
+        private var _told: [Bool] = []
+        var refusedKind: String?
 
         var sent: [Sched.ChangeDraft] { lock.withLock { _sent } }
         var published: [([String], [String])] { lock.withLock { _published } }
+        var told: [Bool] { lock.withLock { _told } }
+        var drafts: [Sched.Change] { lock.withLock { _drafts } }
 
         func sessions(from: String, to: String) async throws -> [Sched.Session] { [] }
         func changes(draftOnly: Bool) async throws -> [Sched.Change] { lock.withLock { _drafts } }
@@ -87,6 +91,7 @@ struct StaffAndChangesModelTests {
         }
 
         func draft(_ change: Sched.ChangeDraft) async throws -> Sched.Change {
+            if change.kind == refusedKind { throw APIError.problem(APIProblem(status: 409, code: "teacher_inactive", title: "", errors: nil)) }
             let created = Sched.Change(id: "c\(lock.withLock { _drafts.count + 1 })", kind: change.kind, reason: change.reason)
             lock.withLock {
                 _sent.append(change)
@@ -103,16 +108,16 @@ struct StaffAndChangesModelTests {
             )
         }
 
-        func publish(changeIds: [String], exceptionIds: [String]) async throws {
+        func publish(changeIds: [String], exceptionIds: [String], notifyFamilies: Bool) async throws {
             lock.withLock {
+                _told.append(notifyFamilies)
                 _published.append((changeIds, exceptionIds))
                 _drafts = []
             }
         }
 
         func groupChoices() async throws -> [Sched.Ref] { [] }
-        func teacherChoices() async throws -> [Sched.Ref] { [] }
-        func roomChoices() async throws -> [Sched.Ref] { [] }
+        func slotChoices() async throws -> SlotChoices { SlotChoices() }
     }
 
     @Test func everyDraftIsSelectedForPublishingAndPublishingSendsTheSelection() async {
@@ -143,5 +148,57 @@ struct StaffAndChangesModelTests {
         #expect(await model.draft(valid))
         #expect(script.sent == [valid])
         #expect(model.selectedChangeIds.contains("c2"))
+    }
+
+    private static let lesson = Sched.Session(
+        id: "x", groupId: "g1", groupLabel: "6A", date: "2026-12-09", startTime: "10:00", endTime: "11:00",
+        roomId: "r1", roomName: "Room 1", teacherId: "t1", teacherName: "Amina"
+    )
+
+    /// 003 FR-024: every value that differs is drafted, and nothing else.
+    @Test func everyValueThatDiffersIsDrafted() async {
+        func changes(room: String = "r1", teacher: String = "t1", start: String = "10:00", end: String = "11:00") -> [Sched.ChangeDraft] {
+            ChangesModel.changes(of: Self.lesson, reason: "Swap", roomId: room, teacherId: teacher, startTime: start, endTime: end)
+        }
+        #expect(changes().isEmpty)
+        #expect(changes(teacher: "t2", start: "10:30").map(\.kind) == ["time", "teacher"])
+        #expect(changes(room: "").first?.roomId == "", "no room is a choice")
+
+        let script = ChangesScript()
+        let model = ChangesModel(service: script)
+        #expect(await model.draft(all: changes(room: "", teacher: "t2")))
+        #expect(script.sent.map(\.kind) == ["room", "teacher"])
+        #expect(model.selectedChangeIds == ["c2", "c3"])
+    }
+
+    /// A refusal half way leaves no draft behind, so trying again never drafts twice.
+    @Test func aRefusedValueTakesBackTheOthers() async {
+        let script = ChangesScript()
+        script.refusedKind = "teacher"
+        let model = ChangesModel(service: script)
+        let changes = ChangesModel.changes(of: Self.lesson, reason: "Swap", roomId: "", teacherId: "t2", startTime: "10:00", endTime: "11:00")
+        #expect(!(await model.draft(all: changes)))
+        #expect(model.failure != nil && script.drafts.map(\.id) == ["c1"])
+    }
+
+    /// 003 FR-025: the guardians are told unless it is unticked, for this publication only.
+    @Test func publishingTellsTheFamiliesUnlessUnticked() async {
+        let script = ChangesScript()
+        let model = ChangesModel(service: script)
+        model.notifyFamilies = false
+        #expect(await model.publishSelected())
+        #expect(await model.publishSelected())
+        #expect(script.told == [false, true])
+    }
+
+    /// 003 FR-024, FR-026: what the lesson has stays chosen, and the other employees come under their heading.
+    @Test func aLessonKeepsItsArchivedRoomAndDepartedTeacher() {
+        let l10n = L10n(.ar)
+        let choices = SlotChoices(teachers: [.init(id: "t1", name: "أمينة")], others: [.init(id: "o1", name: "سمية")], rooms: [.init(id: "r1", name: "غرفة 1")])
+        #expect(choices.roomOptions(currentId: "r9", currentName: "غرفة 5", l10n).first == MbOption(id: "r9", label: l10n.t("choice-room-archived", "غرفة 5")))
+        #expect(choices.roomOptions(currentId: "r1", currentName: "غرفة 1", l10n).map(\.id) == ["r1"])
+        let teachers = choices.teacherOptions(currentId: "t9", currentName: "رشيد", l10n)
+        #expect(teachers.map(\.label) == [l10n.t("choice-teacher-left", "رشيد"), "أمينة", "موظفون آخرون", "سمية"])
+        #expect(teachers.map(\.enabled) == [true, true, false, true])
     }
 }

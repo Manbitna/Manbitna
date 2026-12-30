@@ -230,6 +230,8 @@ pub struct Notice {
     pub reason: String,
     /// On the school's clock.
     pub happened_at: chrono::NaiveDateTime,
+    pub month_names: String,
+    pub calendar_display: String,
     /// The recipient's role in the school.
     pub role: String,
     /// Whose address or permissions changed.
@@ -240,7 +242,8 @@ pub struct Notice {
 
 /// The unsent notices of the job's school.
 pub async fn pending_notices(job: &crate::context::Job<'_>) -> Result<Vec<Notice>> {
-    let rows = job.tx.query_typed("SELECT * FROM app.pending_operator_notices()", &[]).await?;
+    let rows = job.tx.query_typed("SELECT n.*, s.month_names::text AS month_names, s.calendar_display::text AS calendar_display \
+                         FROM app.pending_operator_notices() n JOIN schools s ON s.id = (SELECT app.current_school_id())", &[]).await?;
     rows.iter()
         .map(|r| {
             let level: String = r.try_get("level")?;
@@ -255,6 +258,8 @@ pub async fn pending_notices(job: &crate::context::Job<'_>) -> Result<Vec<Notice
                 level: Level::parse(&level).ok_or_else(|| crate::Error::Data(format!("unknown level `{level}`")))?,
                 reason: r.try_get("reason")?,
                 happened_at: r.try_get("happened_at")?,
+                month_names: r.try_get("month_names")?,
+                calendar_display: r.try_get("calendar_display")?,
                 role: r.try_get("role")?,
                 subject_name: r.try_get("subject_name")?,
                 to_old: r.try_get("to_old")?,

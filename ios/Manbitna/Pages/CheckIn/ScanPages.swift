@@ -21,6 +21,11 @@ private struct EntranceScanPage: View {
     }
 
     var body: some View {
-        if let model { CheckInView(model: model, zone: context.app.context?.school.timezone) }
+        if let model {
+            CheckInView(
+                model: model, zone: context.app.context?.school.timezone,
+                onRegisters: { context.open(SchoolRoute(context.app.access?.office == true ? .Today : .Registers)) }
+            )
+        }
     }
 }

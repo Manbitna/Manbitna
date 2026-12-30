@@ -72,6 +72,8 @@ fun StudentBehaviourTab(
         onExport = if (director) ({ exporting = true }) else null,
     )
     if (composing) {
+        val inviter = com.manbitna.app.ui.LocalInviter.current
+        val sentText = stringResource(R.string.behaviour_compose_sent)
         BehaviourComposeSheet(
             api = api,
             pupils = listOf(ComposePupil(studentId, studentName)),
@@ -80,6 +82,7 @@ fun StudentBehaviourTab(
             onDone = {
                 composing = false
                 version++
+                inviter?.say(sentText)
             },
             timezone = timezone,
         )

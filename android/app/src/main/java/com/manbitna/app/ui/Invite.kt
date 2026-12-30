@@ -90,7 +90,32 @@ class Inviter(
     var error by mutableStateOf<Throwable?>(null)
     internal var notice by mutableStateOf<InviteNotice?>(null)
         private set
+    /** What another page says after a change, in the same toast (166). */
+    private var said by mutableStateOf<String?>(null)
     private var busy = false
+    /** 057 FR-010: many at once, over the whole app like the form. */
+    private var bulk by mutableStateOf<BulkInvite?>(null)
+    /** 057 FR-023: the guardians of one pupil when several can be invited: each one, or all. */
+    private var several by mutableStateOf<Pair<String, List<InviteTarget>>?>(null)
+
+    fun inviteMany(whom: suspend () -> com.manbitna.api.InviteMany) {
+        bulk = BulkInvite(api, membershipId, whom)
+    }
+
+    /** One guardian to invite: one tap. Several: a short list. */
+    fun inviteGuardians(pupil: String, guardians: List<InviteTarget>) {
+        if (guardians.size == 1) tap(guardians.single()) else several = pupil to guardians
+    }
+
+    fun say(message: String) {
+        notice = null
+        said = message
+    }
+
+    /** Work that must outlive the page that starts it, like saving the text of a closed composer. A failure says nothing. */
+    fun keep(block: suspend () -> Unit) {
+        scope.launch { runCatching { block() } }
+    }
 
     /** One tap: the role's default permissions, no dates. Without a role or an email, the form asks. */
     fun tap(target: InviteTarget) {
@@ -155,9 +180,30 @@ class Inviter(
                     onAction = shown.undo?.let { id -> { notice = null; cancel(id) } },
                 )
                 LaunchedEffect(shown) { delay(6_000); notice = null }
+            } else said?.let {
+                MbToastBar(message = it)
+                LaunchedEffect(it) { delay(6_000); said = null }
             }
         }
         form?.let { InviteSheet(it, monthNames, weekendDays) }
+        several?.let { (pupil, guardians) ->
+            com.manbitna.app.ui.components.MbBottomSheet(onDismiss = { several = null }, title = stringResource(R.string.invite_guardians_of, pupil)) {
+                Column {
+                    val noEmail = stringResource(R.string.invite_state_no_email)
+                    guardians.forEach { g ->
+                        com.manbitna.app.ui.components.MbListRow(
+                            primary = g.name, secondary = noEmail.takeIf { g.account.state == "no_email" }, icon = R.drawable.ic_mail,
+                            onClick = { several = null; tap(g) },
+                        )
+                    }
+                    com.manbitna.app.ui.components.MbListRow(
+                        primary = stringResource(R.string.invite_guardians_all), icon = R.drawable.ic_users, showDivider = false,
+                        onClick = { several = null; inviteMany { com.manbitna.api.InviteMany(personIds = guardians.map { it.personId }) } },
+                    )
+                }
+            }
+        }
+        bulk?.let { many -> BulkInviteSheet(many) { if (many.started) revision++; bulk = null } }
     }
 
     @OptIn(ExperimentalLayoutApi::class)

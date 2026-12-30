@@ -43,7 +43,7 @@ mark is not a family-facing fact. Corrections and contact outcomes preserve the 
 | FR-008 | Resend requests a code on the code-entry screen; neutral feedback, cooldown and rate limits do not reveal account existence. |
 | FR-009 | Teacher and office home links have descriptive names and phone touch areas of at least 44 by 44 CSS pixels. |
 | FR-010 | Skip to content moves keyboard focus beyond navigation to the current page; standalone pages retain a main landmark. |
-| FR-011 | Identity/contact settings precede appearance, saves name their scope, and preview buttons are examples rather than active controls. |
+| FR-011 | Identity/contact settings precede appearance, saves name their scope (one save since FR-042), and preview buttons are examples rather than active controls. |
 | FR-012 | Finance introductions match actual authorized directory access; unavailable fee/pay functionality must not read like a zero balance. |
 | FR-013 | Teachers reach a visibly labelled Report my absence from Home and their past absences from their schedule. |
 | FR-014 | Error recovery returns a signed-in user to their authorized home/chooser; signed-out visitors get sign-in. |
@@ -74,6 +74,8 @@ mark is not a family-facing fact. Corrections and contact outcomes preserve the 
 | FR-039 | Home sessions show group, time and room, never serialized objects; unrecognized responses and transport errors produce localized feedback, not raw diagnostic text. |
 | FR-040 | Message the school opens a private enquiry for the selected child. Offer dialling only with an authorized school contact and provide notification settings after permission denial. |
 | FR-041 | Admin date/region/time-zone entry uses appropriate controls and save feedback near the action. Absences retain both start and end times. |
+| FR-042 | *(added 2026-12-29)* A page with more than one save never discards what was typed in another part of the page. A refused save keeps every typed value and marks the refused field. A confirmation is visible from the button that caused it. School settings has one save for the details and the colours, at the end of the page; the logo is sent on its own without reloading the rest. |
+| FR-043 | *(added 2026-12-29)* Granting a permission offers only the people and permissions to which it can apply (057 FR-016), and changing the person keeps a chosen permission that still applies. The account page shows session times in the school's time zone and digits, and breaks no word at 320 px. |
 
 ## Success Criteria
 

@@ -11,6 +11,8 @@ struct OfficeHomeView: View {
     let greeting: String
     /// The school row of the app bar; the shell draws no other school header on this page (028 M02).
     var identity: OfficeIdentity?
+    /// 047: the activities this person supervises, above what the school asks of the office.
+    var duties: SupervisionsModel?
     var scanEntrance: (() -> Void)?
     let open: (SchoolRoute) -> Void
     let openWeb: (String) -> Void
@@ -46,13 +48,14 @@ struct OfficeHomeView: View {
     }
 
     @ViewBuilder private func blocks(_ summary: HomeWire.HomeSummary) -> some View {
+        if let duties { SupervisionCards(model: duties, monthNames: monthNames, open: open).padding(.horizontal, -Tokens.Space.s4) }
+        if let steps = summary.setup, !steps.isEmpty { SetupChecklist(steps: steps, go: go) }
         if let cards = summary.attention?.cards, !cards.isEmpty { attentionBlock(cards) }
         if let decisions = summary.decisions { decisionsBlock(decisions) }
         if let timeline = summary.timeline { currentBlock(timeline) }
         summaryBlock(summary)
         actions(summary)
-        // 051: below the urgent items.
-        MenuNote().padding(.horizontal, Tokens.Space.s4)
+        if let announced = summary.announcedAbsences { announcedBlock(announced) }
         if let info = summary.info, !info.isEmpty { infoBlock(info) }
         // The director's home ends with the day (028 M02); only the finance officer, who has no day, sees fees.
         if let fees = summary.fees, summary.timeline == nil { feesBlock(fees) }
@@ -179,40 +182,52 @@ struct OfficeHomeView: View {
 
     // MARK: - Decisions
 
-    /// What waits, as amber rows (028 FR-025). With the register list at hand, the overdue row replaces the
-    /// summary's own registers line.
+    /// What waits, as amber rows (028 FR-025) in the order of 012 FR-045: uncovered sessions, late registers, pupils
+    /// to contact, enrolment. With the register list at hand, the overdue row replaces the summary's registers line and
+    /// keeps its count, which the menu shows too: the list stops at one page.
+    /// 173 adds its announced absences as a row here.
     @ViewBuilder private func decisionsBlock(_ decisions: HomeWire.Decisions) -> some View {
         let late = model.outstanding?.filter(\.overdue)
-        let rest = decisions.items.filter { $0.count > 0 && (late == nil || $0.id != .registers) }
-        if let late, !late.isEmpty { overdueRow(late) }
-        ForEach(rest, id: \.id) { decision in
-            let words = decisionWords(decision)
-            let detail = words.details.joined(separator: "\n")
-            MbNoticeRow(
-                icon: decisionIcon(decision.id), title: words.title, detail: detail.isEmpty ? nil : detail,
-                action: number(decision.count)
-            ) { go(decision.action) }
-            .accessibilityIdentifier("home.decision.\(decision.id.rawValue)")
+        let counted = decisions.items.first { $0.id == .registers }?.count
+        let rest = decisions.items.filter { $0.count > 0 && (late?.isEmpty ?? true || $0.id != .registers) }
+        ForEach(rest.filter { $0.id == .uncovered }, id: \.id) { decisionRow($0) }
+        if let late, !late.isEmpty { overdueRow(late, count: counted ?? late.count) }
+        ForEach(rest.filter { $0.id == .registers }, id: \.id) { decisionRow($0) }
+        if let absent = model.summary?.absentToContact {
+            MbNoticeRow(icon: "phone", title: l10n.t("home-decision-absent"), detail: nil, action: number(absent)) {
+                open(SchoolRoute(.AbsentPupils))
+            }
+            .accessibilityIdentifier("home.decision.absent")
         }
+        ForEach(rest.filter { $0.id == .enrolment }, id: \.id) { decisionRow($0) }
         // The calm sentence would contradict a «يحتاج انتباهك» block above it.
-        if rest.isEmpty, late?.isEmpty ?? true, (model.summary?.attention?.cards ?? []).isEmpty {
+        if rest.isEmpty, late?.isEmpty ?? true, model.summary?.absentToContact == nil, (model.summary?.attention?.cards ?? []).isEmpty, model.summary?.setup == nil {
             Text(verbatim: l10n.t("home-decisions-calm")).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
                 .accessibilityIdentifier("home.calm")
         }
     }
 
-    /// The last end time when all are today's, else the oldest one.
-    private func overdueRow(_ late: [OutstandingRegister]) -> some View {
+    private func decisionRow(_ decision: HomeWire.Decision) -> some View {
+        let words = decisionWords(decision)
+        let detail = words.details.joined(separator: "\n")
+        return MbNoticeRow(
+            icon: decisionIcon(decision.id), title: words.title, detail: detail.isEmpty ? nil : detail, action: number(decision.count)
+        ) { go(decision.action) }
+        .accessibilityIdentifier("home.decision.\(decision.id.rawValue)")
+    }
+
+    /// The last end time once every one of their sessions, all today's, has ended; else the oldest one.
+    private func overdueRow(_ late: [OutstandingRegister], count: Int) -> some View {
         let today = model.summary?.date
-        let detail: String? = if late.allSatisfy({ $0.sessionDate == today }) {
-            late.map { String($0.endTime.prefix(5)) }.max().map { l10n.t("home-overdue-ended", isolate(digits.format($0))) }
+        let detail: String? = if let ended = late.endedAt(today: today, now: model.summary?.now) {
+            l10n.t("home-overdue-ended", isolate(digits.format(ended)))
         } else {
             late.min { ($0.sessionDate, $0.startTime) < ($1.sessionDate, $1.startTime) }.map {
                 l10n.t("home-decision-registers-oldest", $0.groupLabel, dayLabel($0.sessionDate), isolate(digits.format(String($0.startTime.prefix(5)))))
             }
         }
         return MbNoticeRow(
-            icon: "clock", title: digits.format(l10n.t("home-overdue-count", late.count)), detail: detail,
+            icon: "clock", title: digits.format(l10n.t("home-overdue-count", count)), detail: detail,
             action: l10n.t("home-review")
         ) { open(SchoolRoute(.Outstanding)) }
         .accessibilityIdentifier("home.decision.registers")
@@ -254,7 +269,7 @@ struct OfficeHomeView: View {
     }
 
     private func dayLabel(_ iso: String) -> String {
-        LocalDate(iso: iso).map { formatShortDate($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits) } ?? isolate(iso)
+        LocalDate(iso: iso).map { formatSessionDay($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits) } ?? isolate(iso)
     }
 
     // MARK: - Current sessions
@@ -264,10 +279,10 @@ struct OfficeHomeView: View {
         let running = model.running
         let rows = running.isEmpty ? model.next : running
         // The interval the rows share, said once in the heading.
-        let intervals = Set(rows.map { "\($0.startTime.prefix(5))\u{00A0}\u{2060}–\u{2060}\u{00A0}\($0.endTime.prefix(5))" })
+        let intervals = Set(rows.map { timeRange($0.startTime, $0.endTime, digits) })
         let title = l10n.t(!running.isEmpty ? "home-running-tag" : rows.isEmpty ? "today-sessions-title" : "section-next-session")
         MbSectionHeader(
-            text: intervals.count == 1 ? "\(title) · \(isolate(digits.format(intervals.first!)))" : title,
+            text: intervals.count == 1 ? "\(title) · \(intervals.first!)" : title,
             actionLabel: l10n.t("home-open-today"), onAction: { go(timeline.target) }
         )
         .padding(.horizontal, -Tokens.Space.s4)
@@ -319,7 +334,7 @@ struct OfficeHomeView: View {
         }
         if let registers, let attendance = summary.attendance { meter(registers, target: attendance.detailsTarget) }
         if let groups = summary.groups {
-            buttonRow {
+            MbButtonRow {
                 MbButton(l10n.t("groups-title"), variant: .secondary, icon: "users", size: .wide) { go(groups.target) }
                     .accessibilityIdentifier("home.groups")
                 MbButton(l10n.t("students-directory-title"), variant: .secondary, icon: "graduation-cap", size: .wide) {
@@ -356,18 +371,10 @@ struct OfficeHomeView: View {
         }
     }
 
-    /// Side by side; stacked at accessibility text sizes instead of shrinking their words.
-    private func buttonRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: Tokens.Space.s2))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Space.s2))
-        return layout { content() }
-    }
-
     // MARK: - Actions
 
     private func actions(_ summary: HomeWire.HomeSummary) -> some View {
-        buttonRow {
+        MbButtonRow {
             ForEach(summary.quickActions, id: \.id) { action in
                 MbButton(
                     l10n.t(action.id == .enrolStudent ? "home-action-enrol" : "home-action-new-notice"),
@@ -419,6 +426,17 @@ struct OfficeHomeView: View {
 
     // MARK: - Information lines
 
+    /// How many families announced an absence for today, and the way to the list (059 FR-010).
+    private func announcedBlock(_ line: HomeWire.AnnouncedAbsences) -> some View {
+        MbListCard {
+            MbListRow(
+                primary: digits.format(l10n.t("home-info-announced", line.count)), showDivider: false, onTap: { go(line.target) },
+                trailing: { Text(verbatim: l10n.t("home-info-announced-action")).mbText(theme.type.small).foregroundStyle(theme.colors.main) }
+            )
+            .accessibilityIdentifier("home.announced")
+        }
+    }
+
     private func infoBlock(_ lines: [HomeWire.InfoLine]) -> some View {
         MbListCard {
             ForEach(lines, id: \.id) { line in
@@ -448,29 +466,58 @@ struct OfficeHomeView: View {
 
     // MARK: - Fees
 
+    /// 012 FR-025: recording a payment first, the three figures, today's receipts by method, the last payments.
     private func feesBlock(_ fees: HomeWire.Fees) -> some View {
         let words = TuitionFormat(context: TuitionContext(money: money, monthNames: monthNames), l10n: l10n)
         return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            MbSectionHeader(text: l10n.t("tuition-home-title"))
+            if fees.recordTarget != nil {
+                // The apps choose the payer in the fee follow-up, which has the search.
+                MbButton(l10n.t("tuition-record-payment"), icon: "plus", size: .wide) { open(SchoolRoute(.Tuition)) }
+                    .accessibilityIdentifier("home.record-payment")
+            }
+            MbSectionHeader(text: l10n.t("tuition-home-title"), actionLabel: l10n.t("tuition-home-open"), onAction: { go(fees.target) })
+                .padding(.horizontal, -Tokens.Space.s4)
             TuitionFigures(figures: [
                 TuitionFigure(label: l10n.t("tuition-outstanding"), value: words.amount(fees.outstanding)),
                 TuitionFigure(label: l10n.t("tuition-home-overdue"), value: words.amount(fees.overdue), kind: .absent),
-                TuitionFigure(label: l10n.t("tuition-summary-collected"), value: words.amount(fees.collectedThisMonth), kind: .present),
+                TuitionFigure(label: l10n.t("home-fees-collected-month"), value: words.amount(fees.collectedThisMonth), kind: .present),
             ])
-            .padding(.horizontal, -Tokens.Space.s4)
-            if !fees.recentPayments.isEmpty {
-                MbSectionHeader(text: l10n.t("tuition-home-recent"))
-                ForEach(Array(fees.recentPayments.enumerated()), id: \.offset) { _, payment in
-                    MbListRow(
-                        primary: payment.payerName,
-                        secondary: [words.day(payment.receivedOn), words.method(payment.kind)].compactMap { $0 }.joined(separator: " · "),
-                        onTap: { go(payment.target) },
-                        trailing: { Text(verbatim: words.amount(payment.amount)).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg).monospacedDigit() }
-                    )
+            // Absent in the answer of a school not updated yet: then nothing is claimed about today.
+            if let today = fees.todayByMethod {
+                MbSectionHeader(text: l10n.t("home-receipts-today")).padding(.horizontal, -Tokens.Space.s4)
+                if today.isEmpty {
+                    Text(verbatim: l10n.t("home-receipts-none")).mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
+                } else {
+                    MbListCard {
+                        ForEach(today, id: \.method) { line in
+                            MbListRow(
+                                primary: words.method(line.method), showDivider: line.method != today.last?.method,
+                                trailing: { amount(words.amount(line.amount)) }
+                            )
+                            .accessibilityIdentifier("home.receipts.\(line.method)")
+                        }
+                    }
                 }
             }
-            MbButton(l10n.t("tuition-home-open"), variant: .secondary) { go(fees.target) }
+            if !fees.recentPayments.isEmpty {
+                MbSectionHeader(text: l10n.t("tuition-home-recent")).padding(.horizontal, -Tokens.Space.s4)
+                MbListCard {
+                    ForEach(Array(fees.recentPayments.enumerated()), id: \.offset) { index, payment in
+                        MbListRow(
+                            primary: payment.payerName,
+                            secondary: [words.day(payment.receivedOn), words.paymentKind(payment.kind)].compactMap { $0 }.joined(separator: " · "),
+                            showDivider: index < fees.recentPayments.count - 1,
+                            onTap: { go(payment.target) },
+                            trailing: { amount(words.amount(payment.kind == "refund" ? -payment.amount : payment.amount)) }
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    private func amount(_ text: String) -> some View {
+        Text(verbatim: text).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg).monospacedDigit()
     }
 }
 

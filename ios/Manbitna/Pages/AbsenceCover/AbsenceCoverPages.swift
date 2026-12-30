@@ -10,7 +10,10 @@ enum AbsenceCoverPages: PageArea {
         let route = context.route
         switch route.page {
         case .ReportMyAbsence:
-            return AnyView(ReportAbsenceView(kit: kit, staff: nil))
+            guard let id = route.id else { return AnyView(ReportAbsenceView(kit: kit, staff: nil)) }
+            return AnyView(AbsenceRouteLoad(load: { () async throws(APIError) -> AbsenceRecord in try await kit.absences.detail(id: id) }) { absence in
+                ReportAbsenceView(kit: kit, staff: nil, editing: absence)
+            })
         case .ReportTeacherAbsence:
             guard let id = route.id else { return nil }
             let day = route.date.flatMap { LocalDate(iso: $0) }
@@ -31,7 +34,7 @@ enum AbsenceCoverPages: PageArea {
             guard let id = route.id else { return nil }
             return AnyView(AbsenceDetailView(kit: kit, absenceId: id, canConfirm: route.page == .OfficeAbsence))
         case .CoverDesk:
-            return AnyView(CoverDeskList(source: kit.queue, date: route.date, setting: kit.setting, open: context.open))
+            return AnyView(CoverDeskList(source: kit.queue, date: route.date, setting: kit.setting, office: kit.isOffice, open: context.open))
         case .CoverOptions:
             return AnyView(CoverOptionsPage(kit: kit, route: route))
         case .CoverHistory:

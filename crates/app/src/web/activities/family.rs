@@ -72,7 +72,7 @@ fn until(tr: Translator, fmt: &SchoolFormat, i: &Invitation) -> String {
 }
 
 fn when(fmt: &SchoolFormat, i: &Invitation) -> String {
-    format!("{} · {}", fmt.date(i.day), fmt.digits(&format!("{} – {}", i.starts.format("%H:%M"), i.ends.format("%H:%M"))))
+    format!("{} · {}", fmt.session_day(i.day), fmt.time_range(i.starts, i.ends))
 }
 
 /// Home (`home`) keeps what is today or later; the child's page also lists the past. `names` labels
@@ -128,6 +128,7 @@ struct FamilyPage {
     note: String,
     error: String,
     can_answer: bool,
+    has_answer: bool,
     client_id: Uuid,
     answered: bool,
 }
@@ -152,8 +153,8 @@ async fn show(req: Request<'_>, auth: &Auth, i: Invitation, error: Option<&str>,
     let fact = |key: &str, value: String| Detail { label: tr.t(key), value, ltr: false };
     let mut facts = vec![
         fact("activities-family-child", child.clone()),
-        fact("activities-day", fmt.date(i.day)),
-        fact("activities-time", fmt.digits(&format!("{} – {}", i.starts.format("%H:%M"), i.ends.format("%H:%M")))),
+        fact("activities-day", fmt.session_day(i.day)),
+        fact("activities-time", fmt.time_range(i.starts, i.ends)),
         fact("activities-place", i.place.clone()),
     ];
     facts.extend(i.description.clone().map(|v| fact("activities-description", v)));
@@ -176,6 +177,7 @@ async fn show(req: Request<'_>, auth: &Auth, i: Invitation, error: Option<&str>,
         note: i.note.clone().unwrap_or_default(),
         error: error.map(|key| tr.t(key)).unwrap_or_default(),
         can_answer: i.can_answer,
+        has_answer: i.answer.is_some(),
         client_id: uuid_v7(now_ms),
         answered,
     };

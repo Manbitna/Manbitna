@@ -12,6 +12,8 @@ struct MembershipItem: Equatable, Identifiable, Sendable {
     var role: String
     var personName: String
     var paletteId: String
+    /// `f` or `m` (012 FR-019); nil until set, which reads as the masculine form.
+    var formOfAddress: String?
 }
 
 /// The signed-in account (001 `Me`). `email` is nil when the profile is rebuilt offline: the phone
@@ -36,6 +38,7 @@ struct ContextSnapshot: Equatable, Sendable {
     var school: VerifiedSchool
     /// 053: set when an operator is behind the session.
     var support: SupportInfo?
+    var officeWebUrl: String?
 }
 
 /// What the support bar says.
@@ -154,7 +157,8 @@ private extension MembershipItem {
     init(_ summary: Components.Schemas.MembershipSummary) {
         self.init(
             id: summary.membershipId, schoolId: summary.school.schoolId, schoolName: summary.school.nameAr,
-            role: summary.role.rawValue, personName: summary.personName, paletteId: summary.school.palette.id
+            role: summary.role.rawValue, personName: summary.personName, paletteId: summary.school.palette.id,
+            formOfAddress: summary.formOfAddress?.rawValue
         )
     }
 }
@@ -197,7 +201,8 @@ private extension ContextSnapshot {
                 contactPhone: SchoolContact.cleaned(school.contactPhone),
                 weekendDays: settings.weekendDays, currency: settings.currency
             ),
-            support: context.support.map { SupportInfo(accessId: $0.accessId, level: $0.level.rawValue, openedAt: $0.openedAt) }
+            support: context.support.map { SupportInfo(accessId: $0.accessId, level: $0.level.rawValue, openedAt: $0.openedAt) },
+            officeWebUrl: context.officeWebUrl
         )
     }
 }

@@ -75,7 +75,7 @@ final class RegisterTests: ManbitnaUITestCase {
         let received = steps.finalReceipt
         XCTAssertTrue(received.waitForExistence(timeout: timeout), "\(what) the school's receipt of the final register")
         XCTAssertFalse(steps.submit.exists, "\(what) a sent register cannot be sent again")
-        XCTAssertTrue(steps.app.buttons["register-correct"].firstMatch.waitForExistence(timeout: 10), "\(what) read-only with corrections")
+        XCTAssertTrue(steps.app.buttons["register-pupil"].firstMatch.waitForExistence(timeout: 10), "\(what) read-only with corrections")
         let read = try steps.allReadOnlyPupils(total: entered.count)
         XCTAssertEqual(read.count, entered.count, "\(what) one row per pupil at the school: \(read.map(\.name))")
         XCTAssertEqual(

@@ -8,7 +8,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "behaviour/_macros.html" as bn %}
 {% import "attendance/office/_contact_outcome.html" as oc %}
-{% block page_head %}<link rel="stylesheet" href="/css/behaviour.css"><script src="/js/behaviour.js" defer></script>{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/behaviour.css"><script src="/js/behaviour.js" defer></script><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(n) = notice %}{{ fb::banner("success", n, "", "", tr.t("action-close")) }}{% endif %}
@@ -23,27 +23,65 @@
 </article>
 
 {% if !withdrawn %}
-<div class="cluster" data-testid="bn-actions">
+{# FR-047: two actions in one row whose places never change, the others under ⋯. #}
+<div class="bn-acts" data-testid="bn-actions">
   {% if direction && !acknowledged %}
   <form method="post" action="{{ href }}/acknowledge"><button class="btn" data-variant="primary" type="submit" data-testid="bn-acknowledge"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg><span class="btn-label">{{ tr.t("behaviour-action-acknowledge") }}</span></button></form>
+  {% else if may_forward %}
+  <a class="btn" data-variant="primary" href="{{ href }}/forward" data-testid="bn-forward"><span class="btn-label">{{ tr.t("behaviour-action-forward") }}</span></a>
+  {% else if direction %}
+  <button class="btn" data-variant="secondary" type="button" disabled data-testid="bn-acknowledged"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg><span class="btn-label">{{ tr.t("behaviour-action-acknowledge") }}</span></button>
+  {% else if may_correct %}
+  <a class="btn" data-variant="secondary" href="{{ href }}/correct" data-testid="bn-correct"><span class="btn-label">{{ tr.t("behaviour-action-correct") }}</span></a>
   {% endif %}
-  {% if may_forward %}<a class="btn" data-variant="secondary" href="{{ href }}/forward" data-testid="bn-forward">{{ tr.t("behaviour-action-forward") }}</a>{% endif %}
-  {% if may_call %}<a class="btn" data-variant="secondary" href="{{ href }}/call" data-testid="bn-call"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ tr.t("behaviour-action-call") }}</span></a>{% endif %}
-  {% if may_correct %}<a class="btn" data-variant="secondary" href="{{ href }}/correct" data-testid="bn-correct">{{ tr.t("behaviour-action-correct") }}</a>{% endif %}
-  {% if may_withdraw %}<a class="btn" data-variant="danger" href="{{ href }}/withdraw" data-testid="bn-withdraw">{{ tr.t("behaviour-action-withdraw") }}</a>{% endif %}
+  {% if may_call %}<a class="btn" data-variant="secondary" href="{{ href }}/call" data-testid="bn-call"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ tr.t("presence-app-call") }}</span></a>{% endif %}
+  {% if direction || may_withdraw %}
+  <button type="button" class="dv-more" popovertarget="bn-more" aria-label="{{ tr.t("dv-more-actions") }}" title="{{ tr.t("dv-more-actions") }}" data-testid="bn-more"><svg class="icon icon-md" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+  <div class="dv-menu" id="bn-more" popover>
+    {% if direction && !acknowledged && may_forward %}<a class="dv-mi" href="{{ href }}/forward" data-testid="bn-forward"><svg class="icon icon-md" aria-hidden="true"><use href="#i-users"/></svg><span>{{ tr.t("behaviour-action-forward") }}</span></a>{% endif %}
+    {% if direction && !follow_up_set %}<button type="button" class="dv-mi" command="show-modal" commandfor="bn-follow-up-date" aria-haspopup="dialog"><svg class="icon icon-md" aria-hidden="true"><use href="#i-calendar"/></svg><span>{{ tr.t("behaviour-action-follow-up") }}</span></button>{% endif %}
+    {% if direction && may_correct %}<a class="dv-mi" href="{{ href }}/correct" data-testid="bn-correct"><svg class="icon icon-md" aria-hidden="true"><use href="#i-pencil"/></svg><span>{{ tr.t("behaviour-action-correct") }}</span></a>{% endif %}
+    {% if may_withdraw %}<a class="dv-mi" href="{{ href }}/withdraw" data-danger data-testid="bn-withdraw"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg><span>{{ tr.t("behaviour-action-withdraw") }}</span></a>{% endif %}
+  </div>
+  {% endif %}
 </div>
 {% if direction %}
-<form method="post" action="{{ href }}/follow-up" class="filter-bar form-body" data-testid="bn-follow-up">
-  <div class="field">
-    <label class="field-label" for="bn-follow-up-on">{{ tr.t("behaviour-follow-up-title") }}</label>
-    <div class="field-wrap"><input class="field-input" id="bn-follow-up-on" name="on" type="date" value="{{ follow_up }}" aria-describedby="bn-follow-up-hint"></div>
-    <p class="bn-hint" id="bn-follow-up-hint">{{ tr.t("behaviour-follow-up-hint") }}</p>
+{% if follow_up_set %}
+<section class="card stack" data-testid="bn-follow-up">
+  <p class="t-heading">{{ follow_up_line }}</p>
+  <p class="bn-hint">{{ tr.t("behaviour-follow-up-hint") }}</p>
+  <div class="bn-acts">
+    <form method="post" action="{{ href }}/follow-up"><button class="btn" data-variant="primary" type="submit" name="done" value="1" data-testid="bn-follow-up-done"><span class="btn-label">{{ tr.t("behaviour-action-follow-up-done") }}</span></button></form>
+    {{ fb::dialog_open("bn-follow-up-date", tr.t("behaviour-action-follow-up-change"), "secondary") }}
+    <button type="button" class="dv-more" popovertarget="bn-follow-up-more" aria-label="{{ tr.t("dv-more-actions") }} · {{ tr.t("behaviour-action-follow-up") }}" title="{{ tr.t("dv-more-actions") }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+    <div class="dv-menu" id="bn-follow-up-more" popover><button type="button" class="dv-mi" command="show-modal" commandfor="bn-follow-up-cancel" aria-haspopup="dialog"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg><span>{{ tr.t("behaviour-action-follow-up-clear") }}</span></button></div>
   </div>
-  <div class="cluster">
-    <button class="btn" data-variant="secondary" type="submit">{{ tr.t("behaviour-action-follow-up") }}</button>
-    {% if follow_up_set %}<button class="btn" data-variant="quiet" type="submit" name="clear" value="1" formnovalidate>{{ tr.t("behaviour-action-follow-up-clear") }}</button>{% endif %}
-  </div>
-</form>
+</section>
+<dialog class="dialog" id="bn-follow-up-cancel" aria-labelledby="bn-follow-up-cancel-title" aria-describedby="bn-follow-up-cancel-body">
+  <form class="dialog-form" method="post" action="{{ href }}/follow-up">
+    <h2 class="dialog-title t-title" id="bn-follow-up-cancel-title">{{ tr.t("behaviour-action-follow-up-clear") }}</h2>
+    <p class="dialog-body t-body" id="bn-follow-up-cancel-body">{{ tr.t("behaviour-follow-up-clear-warning") }}</p>
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" value="cancel">{{ tr.t("action-back") }}</button>
+      <button type="submit" class="btn" data-variant="primary" name="clear" value="1">{{ tr.t("behaviour-action-follow-up-clear") }}</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+<dialog class="dialog" id="bn-follow-up-date" aria-labelledby="bn-follow-up-date-title">
+  <form class="dialog-form" method="post" action="{{ href }}/follow-up" data-testid="bn-follow-up-form">
+    <h2 class="dialog-title t-title" id="bn-follow-up-date-title">{{ tr.t("behaviour-follow-up-title") }}</h2>
+    <div class="field">
+      <label class="visually-hidden" for="bn-follow-up-on">{{ tr.t("behaviour-follow-up-title") }}</label>
+      <div class="field-wrap"><input class="field-input" id="bn-follow-up-on" name="on" type="date" value="{{ follow_up }}" required aria-describedby="bn-follow-up-hint"></div>
+      <p class="bn-hint" id="bn-follow-up-hint">{{ tr.t("behaviour-follow-up-hint") }}</p>
+    </div>
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+      <button type="submit" class="btn" data-variant="primary">{{ tr.t("action-save") }}</button>
+    </div>
+  </form>
+</dialog>
 {% endif %}
 {% endif %}
 
@@ -85,7 +123,7 @@
   <div class="choice-field"><label class="check"><input class="check-input" type="checkbox" name="ack" value="1" checked><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><span class="check-label">{{ tr.t("behaviour-forward-ack") }}</span></label></div>
   <p class="bn-hint">{{ tr.t("behaviour-forward-unchanged") }}</p>
   {% if let Some(p) = family %}<div class="bn-preview"><p class="t-caption">{{ tr.t("behaviour-compose-preview") }} · {{ p.recipients }}</p>{% call bn::family_card(p) %}{% endcall %}</div>{% endif %}
-  <p class="bn-hint">{{ tr.t("behaviour-compose-push-line") }}</p>
+  <p class="bn-hint">{{ push_line }}</p>
   <div class="sheet-actions"><button class="btn" data-variant="primary" type="submit">{{ tr.t("behaviour-forward-send") }}</button></div>
 </form>
 {% endcall %}

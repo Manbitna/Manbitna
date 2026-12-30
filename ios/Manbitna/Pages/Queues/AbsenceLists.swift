@@ -5,7 +5,7 @@ import SwiftUI
 
 /// One session an absence hits, as the desk and the absence's page receive it.
 struct CoverQueueItem: Decodable, Sendable {
-    struct Group: Decodable, Sendable { let label: String }
+    struct Group: Decodable, Sendable { let id: String; let label: String }
     struct Session: Decodable, Sendable {
         let id: String
         let group: Group
@@ -33,16 +33,25 @@ struct CoverQueueItem: Decodable, Sendable {
 
     private var historyRoute: SchoolRoute { SchoolRoute(.CoverHistory, id: session.id) }
 
-    /// The choices of the session, or its history while the absence is not confirmed.
-    var route: SchoolRoute { confirmed ? optionsRoute : historyRoute }
+    /// The choices of the session; an absence nobody confirmed is confirmed there first (FR-042).
+    var route: SchoolRoute { optionsRoute }
 
-    func row(second: String, l10n: L10n, open: @escaping (SchoolRoute) -> Void) -> (id: String, row: MbDataRow) {
+    /// The notice composer addressed to the guardians of a group (004 FR-010).
+    static func familiesRoute(group: String) -> SchoolRoute {
+        SchoolRoute(.Inbox, relatedId: "compose", prefill: ["groups": group, "recipients": "guardians"])
+    }
+
+    /// `notifies` offers to write to the families of a covered session.
+    func row(second: String, l10n: L10n, notifies: Bool, open: @escaping (SchoolRoute) -> Void) -> (id: String, row: MbDataRow) {
         (session.id, MbDataRow(
             id: session.id, title: session.group.label, second: second,
             chip: MbDataChip(kind: AbsenceWords.coverKind(state), label: AbsenceWords.cover(state, l10n)),
             button: confirmed
                 ? MbDataAction(label: l10n.t("cover-action-decide"), icon: "user-plus") { open(optionsRoute) } : nil,
             menu: [MbDataAction(label: l10n.t("cover-action-history"), icon: "clock") { open(historyRoute) }]
+                + (notifies && state == "assigned"
+                    ? [MbDataAction(label: l10n.t("cover-notify-families"), icon: "message-circle") { open(Self.familiesRoute(group: session.group.id)) }]
+                    : [])
         ))
     }
 }
@@ -52,6 +61,8 @@ struct CoverDeskList: View {
     let source: any QueueSource
     let date: String?
     let setting: AbsencePageSetting
+    /// The direction and administrators: they enter an absence for a teacher and write to families.
+    let office: Bool
     let open: (SchoolRoute) -> Void
 
     @Environment(\.l10n) private var l10n
@@ -67,19 +78,30 @@ struct CoverDeskList: View {
             onOpen: { open($0.route) },
             start: date.map { ["date": $0] } ?? [:],
             header: { page in
-                page?.date.flatMap(LocalDate.init(iso:)).map { day in
-                    AnyView(AbsenceLine(
-                        text: formatFullDate(day, language: l10n.language.rawValue, monthNames: setting.monthNames, digits: digits),
-                        muted: true
-                    ).padding(.vertical, Tokens.Space.s2))
+                AnyView(VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                    // Recording an absence is one action from here (FR-041).
+                    MbButtonRow {
+                        MbButton(l10n.t("absence-office-title"), variant: .secondary, size: .wide) { open(SchoolRoute(.OfficeAbsences)) }
+                        if office {
+                            MbButton(l10n.t("absence-record"), icon: "plus", size: .wide) { open(SchoolRoute(.PickAbsentTeacher)) }
+                                .accessibilityIdentifier("absence.record")
+                        }
+                    }
+                    if let day = page?.date.flatMap(LocalDate.init(iso:)) {
+                        AbsenceLine(
+                            text: formatFullDate(day, language: l10n.language.rawValue, monthNames: setting.monthNames, digits: digits),
+                            muted: true
+                        )
+                    }
                 }
+                .padding(.vertical, Tokens.Space.s2))
             },
             row: { item, _ in
                 let second = [
                     AbsenceFormat.clock(item.session.start_time, item.session.end_time, digits: digits),
                     item.absent_teacher.name, item.decision?.substitute?.name,
                 ].compactMap { $0 }.joined(separator: " · ")
-                return item.row(second: second, l10n: l10n, open: open)
+                return item.row(second: second, l10n: l10n, notifies: office, open: open)
             }
         )
     }
@@ -88,8 +110,9 @@ struct CoverDeskList: View {
 /// The sessions one absence hits, under the absence itself (`header`).
 struct AffectedSessionsList: View {
     let source: any QueueSource
-    let absenceId: String
+    let absence: AbsenceRecord
     let setting: AbsencePageSetting
+    let office: Bool
     let open: (SchoolRoute) -> Void
     let header: AnyView
     let onRefresh: () async -> Void
@@ -97,12 +120,18 @@ struct AffectedSessionsList: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
 
+    private var allDecided: Bool { absence.allDecided }
+
     var body: some View {
         QueueView<CoverQueueItem>(
-            source: source, path: "/absences/\(absenceId)/sessions",
+            source: source, path: "/absences/\(absence.id)/sessions",
             views: [("todecide", l10n.t("cover-view-to-decide")), ("decided", l10n.t("cover-view-decided"))],
-            filters: [], emptyText: l10n.t("absence-affected-empty"), printName: l10n.t("absence-affected-title"),
+            filters: [], emptyText: l10n.t(
+                absence.affectedSessions.isEmpty ? "absence-affected-empty" : allDecided ? "absence-affected-none-open" : "absence-affected-none-decided"
+            ), printName: l10n.t("absence-affected-title"),
             onOpen: { open($0.route) },
+            // Everything is decided: whoever just decided sees the result (004 FR-041).
+            startView: allDecided ? "decided" : nil,
             header: { _ in header },
             onRefresh: onRefresh,
             row: { item, _ in
@@ -111,7 +140,7 @@ struct AffectedSessionsList: View {
                 } ?? mbLtr(digits.format(item.session.session_date))
                 let when = "\(day) \(AbsenceFormat.clock(item.session.start_time, item.session.end_time, digits: digits))"
                 let second = [when, item.decision?.substitute?.name].compactMap { $0 }.joined(separator: " · ")
-                return item.row(second: second, l10n: l10n, open: open)
+                return item.row(second: second, l10n: l10n, notifies: office, open: open)
             }
         )
     }
@@ -153,7 +182,7 @@ struct OfficeAbsenceList: View {
             onOpen: { open(detail($0)) },
             header: { _ in
                 guard canEnter else { return nil }
-                return AnyView(MbButton(l10n.t("absence-on-behalf-title"), variant: .tinted) {
+                return AnyView(MbButton(l10n.t("absence-record"), icon: "plus", size: .wide) {
                     open(SchoolRoute(.PickAbsentTeacher))
                 }.padding(.vertical, Tokens.Space.s2))
             },
@@ -162,7 +191,7 @@ struct OfficeAbsenceList: View {
                 let end = try? LenientISO8601().decode(item.ends_at)
                 var range = ""
                 if let start, let end {
-                    range = AbsenceFormat.range(start, end, setting, language: l10n.language.rawValue, digits: digits)
+                    range = AbsenceFormat.range(start, end, setting, l10n: l10n, digits: digits)
                 }
                 // An absence that ended is in «past», where there is nothing left to confirm.
                 let toConfirm = item.status == "reported" && (end.map { $0 > Date() } ?? false)

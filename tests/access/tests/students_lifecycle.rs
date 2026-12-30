@@ -283,7 +283,8 @@ async fn re_enrolment_reuses_the_record_the_school_id_and_the_guardians_and_need
             &request.tx,
             &request.actor,
             request.request_id,
-            &EndLink { student_id: huda, guardian_id: sids::GUARDIAN_HUDA_MOTHER, ends_on: today, reason: "انتهت الوصاية", leave_without_guardian: false, today },
+            &EndLink { student_id: huda, guardian_id: sids::GUARDIAN_HUDA_MOTHER, ends_on: today, reason: "انتهت الوصاية", leave_without_guardian: false, payer: db::links::PayerChoice::Nobody, today },
+            &mut new_id,
         )
         .await
         .expect("an archived student's last guardian needs no confirmation");
@@ -328,7 +329,8 @@ async fn re_enrolment_reuses_the_record_the_school_id_and_the_guardians_and_need
             &request.tx,
             &request.actor,
             request.request_id,
-            &EndLink { student_id: sids::STUDENT_OMAR, guardian_id: sids::GUARDIAN_OMAR, ends_on: today, reason: "إنهاء", leave_without_guardian: false, today },
+            &EndLink { student_id: sids::STUDENT_OMAR, guardian_id: sids::GUARDIAN_OMAR, ends_on: today, reason: "إنهاء", leave_without_guardian: false, payer: db::links::PayerChoice::Nobody, today },
+            &mut new_id,
         )
         .await
         .unwrap();

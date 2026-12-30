@@ -92,18 +92,17 @@ A teacher sees الرئيسية، جدولي، مجموعاتي، الرسائل
 
 ### User Story 5 - Nobody gets lost on the first day (Priority: P2)
 
-A person who used the old menu opens the school after the change. A short note on Home says the menu is shorter and where to look. Bookmarks, links in emails and notifications still open the right page.
+A person who used the old menu opens the school after the change. Bookmarks, links in emails and notifications still open the right page.
 
 **Why this priority**: The change reaches everyone at once, and a school day cannot stop for it.
 
-**Independent Test**: Open every address of the old menu as each demo role and compare with the placement table. Dismiss the note, reload, and check that it stays away.
+**Independent Test**: Open every address of the old menu as each demo role and compare with the placement table.
 
 **Acceptance Scenarios**:
 
 1. **Given** a bookmark to any page of the old menu, **When** it is opened, **Then** the same content shows, under its new entry and tab.
 2. **Given** a notification or email sent before the change, **When** it is opened, **Then** it reaches the same record as before.
-3. **Given** the note on Home, **When** the person dismisses it, **Then** it does not come back on that device.
-4. **Given** a person who types an old name such as «البحث في الحصص» in the school search, **When** results show, **Then** the page that replaced it is offered.
+3. **Given** a person who types an old name such as «البحث في الحصص» in the school search, **When** results show, **Then** the page that replaced it is offered.
 
 ---
 
@@ -181,7 +180,7 @@ A person who used the old menu opens the school after the change. A short note o
 
 **Counts**
 
-- **FR-015**: Only these MUST carry a number: «الإشعارات» (unread), «اليوم» (late registers, absent pupils still to call and sessions still without a teacher), «الطلاب» (unread behaviour notes, director), «الرسائل» (unread announcements and chat, by 033 FR-016) and a teacher's «جدولي» (own registers to submit). The tabs that make up a number MUST show their share, and an entry without anything waiting MUST show no number.
+- **FR-015**: Only these MUST carry a number: «الإشعارات» (unread), «اليوم» (late registers, absent pupils still to call and sessions still without a teacher), «الطلاب» (unread behaviour notes, director), «الرسائل» (unread announcements and chat, by 033 FR-016) and a teacher's «جدولي» (own registers to take, by the rule of 012 FR-022). The tabs that make up a number MUST show their share, and an entry without anything waiting MUST show no number.
 - **FR-016**: A count MUST use the same rule as the list it leads to, include only what the person may read in the current school, never include suggestions, and never delay the page.
 
 **Phones**
@@ -194,7 +193,7 @@ A person who used the old menu opens the school after the change. A short note o
 **Moving people over**
 
 - **FR-021**: Every address, notification and email link that opens a page today MUST still open the same page or record. No link may lead to a missing page because of this change.
-- **FR-022**: Home MUST show each person a short note about the new menu until they dismiss it on that device, for 30 days after release. It MUST NOT cover urgent items, and MUST NOT appear where the person's menu did not change: guardians and students on a phone.
+- **FR-022**: *Removed 2026-12-29.* Home shows no note about the new menu: new accounts saw it, and it named a page that teachers and families do not have.
 - **FR-023**: The school search MUST offer the new pages by their new names, and by the old names of the entries that moved.
 - **FR-024**: Guidance text, empty states and help that name an old entry MUST name the new one.
 

@@ -121,24 +121,24 @@ struct RecentFragment {
     recent: RecentView,
 }
 
-struct RecentView {
-    title: String,
+pub(super) struct RecentView {
+    pub(super) title: String,
     /// The class scanner's progress line; empty at the entrance.
-    progress: String,
+    pub(super) progress: String,
     /// Whether the progress line travels with the list fragment (htmx out-of-band swap).
-    oob: bool,
-    count_text: String,
-    empty: String,
-    open_label: String,
-    items: Vec<RecentRow>,
+    pub(super) oob: bool,
+    pub(super) count_text: String,
+    pub(super) empty: String,
+    pub(super) open_label: String,
+    pub(super) items: Vec<RecentRow>,
 }
 
-struct RecentRow {
-    name: String,
-    group: String,
-    operator: String,
-    time: String,
-    href: String,
+pub(super) struct RecentRow {
+    pub(super) name: String,
+    pub(super) group: String,
+    pub(super) operator: String,
+    pub(super) time: String,
+    pub(super) href: String,
 }
 
 async fn recent_view(
@@ -180,6 +180,19 @@ async fn recent_view(
     }))
 }
 
+/// The entrance's recent cards, for a page that draws them itself; a page with none still has its title.
+pub(super) async fn entrance_now(req: &db::context::Request<'_>, now: chrono::DateTime<chrono::Utc>, tr: Translator, fmt: &SchoolFormat) -> Result<RecentView, db::Error> {
+    Ok(recent_view(req, scans::RecentScope::Entrance, now, tr, fmt).await?.unwrap_or_else(|| RecentView {
+        title: tr.t("scan-recent-title"),
+        progress: String::new(),
+        oob: false,
+        count_text: String::new(),
+        empty: tr.t("scan-recent-empty"),
+        open_label: String::new(),
+        items: Vec::new(),
+    }))
+}
+
 /// 404 for anyone who may not scan: students, guardians and staff without authority. The same answer as a
 /// page that does not exist (FR-016).
 fn entrance_only(auth: &Auth, actor: &Actor) -> Result<(), Problem> {
@@ -196,9 +209,7 @@ async fn entrance_page(auth: Auth, Extension(db): Extension<Db>, State(config): 
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let now = now_utc(&config);
-    let recent = recent_view(&req, scans::RecentScope::Entrance, now, tr, &fmt).await.map_err(internal)?.unwrap_or_else(|| RecentView {
-        title: tr.t("scan-recent-title"), progress: String::new(), oob: false, count_text: String::new(), empty: tr.t("scan-recent-empty"), open_label: String::new(), items: Vec::new(),
-    });
+    let recent = entrance_now(&req, now, tr, &fmt).await.map_err(internal)?;
     let root = school_path(&actor.school.slug, format_args!("/{}/office/scan", actor.role.as_str()));
     let page = ScanPage {
         layout, tr, shell,
@@ -321,7 +332,7 @@ fn result_fragment(
                 session_id: c.session_id.to_string(),
                 group: c.group.clone(),
                 teacher: c.teacher.clone().unwrap_or_default(),
-                times: format!("{} – {}", fmt.time(c.starts_at), fmt.time(c.ends_at)),
+                times: fmt.range_of(&fmt.time(c.starts_at), &fmt.time(c.ends_at)),
                 room: c.room.clone().unwrap_or_default(),
             })
             .collect(),
@@ -383,7 +394,7 @@ async fn session_page(
     let page = ScanPage {
         layout, tr, shell,
         title: format!("{} {}", tr.t("scan-class-title"), scan.place.group),
-        subtitle: [Some(fmt.date(scan.session_date)), Some(format!("{} – {}", fmt.time(scan.place.starts_at), fmt.time(scan.place.ends_at))), room]
+        subtitle: [Some(fmt.session_day(scan.session_date)), Some(fmt.range_of(&fmt.time(scan.place.starts_at), &fmt.time(scan.place.ends_at))), room]
             .into_iter().flatten().collect::<Vec<_>>().join(" · "),
         no_actions: Vec::new(),
         back_href: register.clone(),

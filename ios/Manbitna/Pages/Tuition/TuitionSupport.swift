@@ -33,13 +33,11 @@ struct TuitionFormat {
 
     func amount(_ minor: Int64) -> String { context.money.text(minor, symbol: symbol) }
 
-    /// "الخميس 3 ديسمبر 2026" for `2026-12-03`; the text itself when it is not a day.
+    /// A record date, "3 ديسمبر 2026" (009 FR-036); the text itself when it is not a day.
     func day(_ iso: String?) -> String? {
         guard let iso else { return nil }
         guard let date = LocalDate(iso: iso) else { return isolate(iso) }
-        return formatFullDate(
-            date, language: l10n.language.rawValue, monthNames: context.monthNames, digits: context.money.digits
-        )
+        return formatRecordDate(date, language: l10n.language.rawValue, monthNames: context.monthNames, digits: context.money.digits)
     }
 
     /// "ديسمبر 2026" for a period month (`2026-12-01`).
@@ -104,11 +102,16 @@ struct TuitionFormat {
         [row.description, month(row.periodMonth)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    /// The same in a list row, which has one line: the month first, so that it is never the part cut off.
+    func rowTitle(_ row: TuitionChargeRow) -> String {
+        [month(row.periodMonth), row.description].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     /// The words of a refusal of the school; its own title when it sent one.
     func problem(_ error: APIError) -> String { AbsenceWords.message(error, l10n) }
 }
 
-/// One figure of a summary: a label above an amount. At accessibility sizes the cards stack.
+/// One figure of a summary: a label and an amount.
 struct TuitionFigure: Identifiable, Equatable {
     var label: String
     var value: String
@@ -116,31 +119,59 @@ struct TuitionFigure: Identifiable, Equatable {
     var id: String { label }
 }
 
+/// The figures of an account in one card: the first, what is left, on its own and larger, the others two by two;
+/// one column at accessibility sizes, where two amounts clip (017 FR-041).
 struct TuitionFigures: View {
     let figures: [TuitionFigure]
 
     @Environment(\.mbTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // One column at every size: three figures side by side clipped at the largest text sizes (017 FR-041).
-        VStack(spacing: Tokens.Space.s2) { cards }
-        .padding(.horizontal, Tokens.Space.s4)
+        let columns = typeSize.isAccessibilitySize ? 1 : 2
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            if let first = figures.first { cell(first, theme.type.title) }
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: Tokens.Space.s3, alignment: .topLeading), count: columns),
+                alignment: .leading, spacing: Tokens.Space.s3
+            ) {
+                ForEach(figures.dropFirst()) { cell($0, theme.type.bodyStrong) }
+            }
+        }
+        .padding(Tokens.Space.s4)
+        .mbCard()
     }
 
-    @ViewBuilder private var cards: some View {
-        ForEach(figures) { figure in
-            VStack(alignment: .leading, spacing: Tokens.Space.s1) {
-                Text(verbatim: figure.label).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                Text(verbatim: figure.value).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Tokens.Space.s3)
-            .background(theme.colors.raised, in: RoundedRectangle(cornerRadius: theme.radius.control))
-            .overlay {
-                RoundedRectangle(cornerRadius: theme.radius.control).strokeBorder(theme.colors.line, lineWidth: Tokens.Size.hair)
-            }
-            .accessibilityElement(children: .combine)
+    private func cell(_ figure: TuitionFigure, _ style: MbTextStyle) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: figure.label).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            Text(verbatim: figure.value).mbText(style).monospacedDigit()
+                .foregroundStyle(figure.kind == .absent ? theme.colors.absent : theme.colors.fg)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// «مراسلة وليّ الأمر» with the school's reminder as an editable draft, and «اتصال», each only when the answer carried
+/// what it needs (006 FR-014). Nothing is sent before the person presses send.
+struct PayerContact {
+    let writer: Writer?
+    let openURL: OpenURLAction
+    let l10n: L10n
+
+    @MainActor
+    func actions(person: String?, phone: String?, reminder: String?) -> [MbDataAction] {
+        var actions: [MbDataAction] = []
+        if let writer, let person {
+            actions.append(MbDataAction(label: l10n.t("tuition-write-payer"), icon: "message-circle") {
+                writer.write(person, .guardian, draft: reminder)
+            })
+        }
+        if let url = SchoolContact.dialURL(phone) {
+            actions.append(MbDataAction(label: l10n.t("call-action"), icon: "phone") { openURL(url) })
+        }
+        return actions
     }
 }
 

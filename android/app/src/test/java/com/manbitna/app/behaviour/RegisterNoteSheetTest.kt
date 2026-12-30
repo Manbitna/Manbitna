@@ -3,7 +3,9 @@ package com.manbitna.app.behaviour
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -43,7 +45,7 @@ private class SchoolNotes : BehaviourNotesApi {
     override suspend fun acknowledge(noteId: String) = error("unused")
     override suspend fun forwardPreview(noteId: String) = error("unused")
     override suspend fun forward(noteId: String, guardianIds: List<String>, directionWord: String?, ackRequested: Boolean) = error("unused")
-    override suspend fun setFollowUp(noteId: String, on: String?) = error("unused")
+    override suspend fun setFollowUp(noteId: String, on: String?, done: Boolean) = error("unused")
     override suspend fun recordContactOutcome(noteId: String, guardianId: String, outcome: String, note: String?, id: String?) = error("unused")
     override suspend fun staffMessages(noteId: String) = error("unused")
     override suspend fun sendStaffMessage(noteId: String, id: String, text: String) = error("unused")
@@ -70,8 +72,8 @@ class RegisterNoteSheetTest {
         rule.setContent { MbTheme(reducedMotion = true) { RegisterScreen(vm, "s-1", behaviour = SchoolNotes()) } }
         rule.waitForIdle()
         val counted = context.getString(R.string.behaviour_note_button_count, 1)
-        rule.waitUntil(5_000) { rule.onAllNodesWithText(counted).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText(counted).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(counted).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription(counted).performClick()
         rule.waitForIdle()
         rule.onNodeWithText(context.getString(R.string.behaviour_compose_title)).assertIsDisplayed()
         assertTrue(rule.onAllNodesWithText("إشادة").fetchSemanticsNodes().isNotEmpty())

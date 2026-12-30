@@ -671,11 +671,12 @@ pub async fn cards(
         }
     }
     let tr = translator_for_actor(&request.actor);
+    let fmt = SchoolFormat::new(&request.actor.school, tr);
     Ok(released
         .into_iter()
         .map(|card| {
             let time = card.starts.zip(card.ends).map(|(from, to)| {
-                arabic::digits::localise_digits(&format!("{}–{}", domain::timetable::format_time(from), domain::timetable::format_time(to)), tr.digits)
+                fmt.time_range(from, to)
             });
             let child = card.pupil.as_ref().map(|pupil| pupil.name.clone());
             HomeCard {

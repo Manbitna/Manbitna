@@ -81,21 +81,21 @@ test('the office opens a group, a teacher, a room and a pupil week from their pa
 
 // US1 scenario 3 (T016): a pupil of the Arabic class and a full-time group sees the clash when one Monday's Arabic
 // class moves onto the full-time classes' hour. The change is published on a Monday five weeks or more ahead, so no
-// other suite reads that day.
+// other suite reads that day (the special timetable of editor.spec.ts ends before it), and is undone at the end.
 test('a pupil whose two groups meet at the same time sees an overlap mark on that session', async ({ browser, baseURL, page }) => {
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   const monday = nextWeekday(1, 35);
   const port = portOf(baseURL);
-  await withLock(port, 'timetable', () => withLock(port, 'calendar', async () => {
+  const move = (start: string, end: string, reason: string) => withLock(port, 'timetable', () => withLock(port, 'calendar', async () => {
     await openChange(page, monday, ARABIC);
-    await page.getByText('تغيير الوقت', { exact: true }).click();
-    await page.locator('#start_time').fill('08:30');
-    await page.locator('#end_time').fill('09:30');
-    await page.locator('#reason').fill('حصة مشتركة مع الصف الأول');
+    await page.locator('#start_time').fill(start);
+    await page.locator('#end_time').fill(end);
+    await page.locator('#reason').fill(reason);
     await page.getByRole('button', { name: 'حفظ المسودّة' }).click();
     await expect(page.locator('.banner').first()).toContainText('حُفظ التعديل مسودّة');
     await publishAll(page);
   }));
+  await move('08:30', '09:30', 'حصة مشتركة مع الصف الأول');
 
   // Every pupil of the Arabic class is also in a full-time group, whose Monday class is 08:00 to 09:00.
   await page.goto(`${GROUPS}/${ARABIC}`);
@@ -110,6 +110,8 @@ test('a pupil whose two groups meet at the same time sees an overlap mark on tha
   // The office's group week of the Arabic class alone has nothing to clash with.
   await page.goto(`${GROUPS}/${ARABIC}/timetable?week=${monday}&day=1`);
   await expect(page.locator('.wg-mark', { hasText: 'تداخل' })).toHaveCount(0);
+  // Put back: the other project makes the same change, and one that changes nothing is refused (003 FR-024).
+  await move('16:00', '17:00', 'عاد الموعد المعتاد');
 });
 
 // US2 (T021; quickstart step 4; FR-013): the office checks an exam-week draft against the timetable in force.

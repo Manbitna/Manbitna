@@ -147,3 +147,14 @@ android/app/src/main/res/{font,drawable}/
 ## Complexity Tracking
 
 No constitution violations to justify.
+
+## Amendment 2026-12-29: homes open on today's work (issue 168)
+
+Same structure, no new table, crate or client. The office rows stay in one builder
+(`homes::decision_rows`) for the page and the JSON; the pupils to contact join it, and reach the
+installed phone apps as `absentToContact` because a new `Decision.id` would stop them decoding the
+summary. `db::homes::office` reads the register state of each session of today and the pupils to
+contact in its one statement, with the predicate of the menu count. The finance home reads
+the figures, the last payments and today's receipts within the round-trip budget of FR-040. The selected child is a cookie of the
+school host, checked against the linked children at each read, so a stale or forged value opens the
+first child.

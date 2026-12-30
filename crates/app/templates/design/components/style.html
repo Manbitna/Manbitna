@@ -33,7 +33,7 @@
       {{ inputs::field("first", "الاسم", "text", "أمين") }}
       {{ inputs::field("last", "اللقب", "text", "بن علي") }}
       {{ inputs::field("birth", "تاريخ الميلاد", "text", "", "يوم / شهر / سنة") }}
-      {{ inputs::select("group", "الفوج", groups) }}
+      {{ inputs::select("group", "المجموعة", groups) }}
     {% endcall %}
     {% call inputs::section("وليّ الأمر") %}
       {{ inputs::field("phone", "رقم الهاتف", "ltr", "+213 555 01 02 03", "", "", true, false, false, "", "tel", "tel") }}

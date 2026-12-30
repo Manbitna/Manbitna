@@ -9,9 +9,10 @@
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
 
 <form method="post" action="{{ action }}" class="stack form-body" data-testid="teacher-absence-form" novalidate>
+  {% include "attendance/_absence_days.html" %}
   <div class="att-form-grid">
-    {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_at, tr, timezone) }}
-    {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_at, tr, timezone) }}
+    {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_at, tr) }}
+    {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_at, tr) }}
   </div>
   <div class="field">
     <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>

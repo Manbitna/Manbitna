@@ -257,7 +257,12 @@ async fn a_note_from_the_register_row_comes_back_to_the_row() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.body);
     assert!(r.body.contains("data-testid=\"bn-compose-step2\""));
     assert!(!r.body.contains("name=\"audience\" value=\"direction\" required checked") && !r.body.contains("required checked"), "no default audience");
-    assert!(r.body.contains("data-testid=\"bn-family-card\"") && r.body.contains(&tr.t("behaviour-compose-push-line")));
+    assert!(r.body.contains("data-testid=\"bn-family-card\"") && r.body.contains("لديك تنبيه جديد من مدرسة"));
+    assert!(r.body.contains("من المعلّم") && !r.body.contains("اسم المدرسة"), "a teacher signs as one, and the alert names the school (FR-046)");
+    // No type: the message is about the type, not the reasons.
+    let r = site.post(khaled, &preview, &step1("", "", "")).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(r.body.contains("اختر النوع."));
 
     let send = format!("{}?ret={}", site.path("teacher", "behaviour-notes"), app::forms::url_encode(&register));
     let base = format!("pupil={pupil}&session={session}&kind=praise&motive=praise.helped_classmate&body=x");
@@ -324,8 +329,22 @@ async fn the_direction_acts_on_a_note() {
     // A prefetch is never a read.
     assert_eq!(site.request(Method::GET, DIRECTOR, &detail, None, &[("sec-purpose", "prefetch")]).await.status, StatusCode::TOO_EARLY);
 
+    // FR-047: «اطّلعت» is in the row, forwarding behind ⋯, withdraw last and marked.
+    let actions = |body: &str| -> (String, String) {
+        let row = &body[body.find("data-testid=\"bn-actions\"").expect("the action row")..];
+        let (row, rest) = row.split_at(row.find("id=\"bn-more\"").expect("the menu"));
+        (row.to_string(), rest[..rest.find("</div>").unwrap()].to_string())
+    };
+    let (row, menu) = actions(&page.body);
+    assert!(row.contains("bn-acknowledge") && row.contains("bn-call") && !row.contains("bn-withdraw") && !row.contains("bn-forward"), "{row}");
+    assert!(menu.contains("bn-forward") && menu.contains("bn-follow-up-date"), "{menu}");
+    let withdraw = menu.find("data-testid=\"bn-withdraw\"").expect("withdraw is in the menu");
+    assert!(menu.contains("data-danger") && !menu[withdraw..].contains("dv-mi"), "withdraw is last: {menu}");
+
     let r = site.post(DIRECTOR, &format!("{detail}/acknowledge"), "").await;
     assert_eq!(r.status, StatusCode::SEE_OTHER);
+    let (row, menu) = actions(&site.get(DIRECTOR, &detail).await.body);
+    assert!(row.contains("bn-forward") && row.find("bn-forward") < row.find("bn-call") && !menu.contains("bn-forward"), "forwarding takes the same place: {row}");
     let home = site.get(DIRECTOR, &site.path("director", "")).await;
     assert!(!home.body.contains(&format!("behaviour_incident:{note}")), "the card leaves once acknowledged");
     let mine = site.get(TEACHER, &site.path("teacher", &format!("behaviour-notes/{note}"))).await;
@@ -334,18 +353,37 @@ async fn the_direction_acts_on_a_note() {
     // A follow-up: a card when due, nobody notified.
     let today: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date", &[]).await.unwrap().get(0);
     let queued = site.queue.len();
-    assert_eq!(site.post(DIRECTOR, &format!("{detail}/follow-up"), &format!("on={today}")).await.status, StatusCode::SEE_OTHER);
+    let banner = async |r: Reply, words: &str| {
+        assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+        let page = site.get(DIRECTOR, &r.location).await;
+        let shown = &page.body[page.body.find("class=\"banner\"").expect("a confirmation")..];
+        assert!(shown[..shown.find("</div>").unwrap()].contains(words), "{words}: {}", &shown[..200]);
+        page.body
+    };
+    let page = banner(site.post(DIRECTOR, &format!("{detail}/follow-up"), &format!("on={today}")).await, "حُفظ تاريخ المتابعة.").await;
+    // FR-045: with a date, done is the main action and cancelling asks first.
+    assert!(page.contains("bn-follow-up-done") && page.contains("تُلغى المتابعة دون تسجيلها منجزة."));
     assert_eq!(site.queue.len(), queued, "a follow-up notifies nobody");
     let follow = site.get(DIRECTOR, &format!("{}?follow_up=1", site.path("director", "behaviour-notes"))).await;
     assert_eq!(follow.body.matches("data-testid=\"bn-row\"").count(), 1);
     let home = site.get(DIRECTOR, &site.path("director", "")).await;
     assert!(home.body.contains(&format!("behaviour_follow_up:{note}")), "the follow-up card once due");
-    assert_eq!(site.post(DIRECTOR, &format!("{detail}/follow-up"), "clear=1").await.status, StatusCode::SEE_OTHER);
+    banner(site.post(DIRECTOR, &format!("{detail}/follow-up"), "clear=1").await, "أُلغيت المتابعة").await;
     let home = site.get(DIRECTOR, &site.path("director", "")).await;
     assert!(!home.body.contains(&format!("behaviour_follow_up:{note}")), "the card leaves when cleared");
+    assert_eq!(site.post(DIRECTOR, &format!("{detail}/follow-up"), &format!("on={today}")).await.status, StatusCode::SEE_OTHER);
+    let page = banner(site.post(DIRECTOR, &format!("{detail}/follow-up"), "done=1").await, "تمّت المتابعة").await;
+    let history = &page[page.find("data-testid=\"bn-history\"").unwrap()..];
+    assert!(history.contains("تمّت المتابعة") && history.contains("أُلغيت المتابعة"), "done and cancelled are two events");
+    let home = site.get(DIRECTOR, &site.path("director", "")).await;
+    assert!(!home.body.contains(&format!("behaviour_follow_up:{note}")), "the card leaves when done");
+    assert_eq!(site.get(DIRECTOR, &format!("{}?follow_up=1", site.path("director", "behaviour-notes"))).await.body.matches("data-testid=\"bn-row\"").count(), 0);
 
     // The staff thread.
-    assert_eq!(site.post(DIRECTOR, &format!("{detail}/messages"), &format!("message_id={}&text=شكرًا+للمتابعة", new_id())).await.status, StatusCode::SEE_OTHER);
+    banner(site.post(DIRECTOR, &format!("{detail}/messages"), &format!("message_id={}&text=شكرًا+للمتابعة", new_id())).await, "أُرسلت الرسالة.").await;
+    let calls = site.get(DIRECTOR, &format!("{detail}/call")).await;
+    let (who, call) = (attr_after(&calls.body, "name=\"guardian_id\"", "value").unwrap(), attr_after(&calls.body, "name=\"client_id\"", "value").unwrap());
+    banner(site.post(DIRECTOR, &format!("{detail}/call"), &format!("guardian_id={who}&client_id={call}&outcome=no_answer")).await, "سُجّلت المكالمة.").await;
     assert!(site.get(TEACHER, &site.path("teacher", &format!("behaviour-notes/{note}"))).await.body.contains("شكرًا للمتابعة"));
 
     // Forward: the guardians ticked, the director's word apart, the author's text unchanged.
@@ -487,4 +525,39 @@ async fn history_tab_group_selection_and_export() {
     assert_eq!(site.post(TEACHER, &site.path("teacher", "behaviour-notes/export.csv"), "purpose=x").await.status, StatusCode::FORBIDDEN);
     let audited: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'behaviour_note.exported'", &[]).await.unwrap().get(0);
     assert_eq!(audited, 1);
+}
+
+/// FR-046: a director's note is signed by the director, in the preview and in the family's copy; a teacher's note the
+/// direction withdrew names the direction.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_family_reads_the_role_of_who_wrote_and_who_withdrew() {
+    let Some(site) = site().await else { return };
+    let student = site.sidr.rows.student;
+    let guardian = site.guardian().await;
+    let form = |membership: Uuid, form: &'static str| {
+        let db = &site.db;
+        async move {
+            db.owner
+                .execute("UPDATE persons SET form_of_address = $2 WHERE id = (SELECT person_id FROM memberships WHERE id = $1)", &[&membership, &form])
+                .await
+                .unwrap()
+        }
+    };
+    form(DIRECTOR, "f").await;
+    form(TEACHER, "m").await;
+    let step = format!("pupil={student}:{}&kind=praise&motive=praise.tidy&body=x", new_id());
+    let preview = site.post(DIRECTOR, &site.path("director", "behaviour-notes/preview"), &step).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert!(preview.body.contains("من المديرة") && !preview.body.contains("من المعلّم"));
+
+    let own = site.send(DIRECTOR, "director", "praise", &["praise.tidy"], "x", "guardians").await;
+    let copy = site.get(guardian, &site.path("guardian", &format!("family/items/{}", site.notice_of(own).await))).await;
+    assert!(copy.body.contains("من المديرة"), "{}", copy.body);
+
+    let theirs = site.send(TEACHER, "teacher", "praise", &["praise.tidy"], "x", "guardians").await;
+    let family = site.path("guardian", &format!("family/items/{}", site.notice_of(theirs).await));
+    assert!(site.get(guardian, &family).await.body.contains("من المعلّم "));
+    let r = site.post(DIRECTOR, &site.path("director", &format!("behaviour-notes/{theirs}/withdraw")), "reason=خطأ+في+التلميذ").await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert!(site.get(guardian, &family).await.body.contains("سحبت المديرة هذه الملاحظة"));
 }

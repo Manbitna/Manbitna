@@ -70,6 +70,10 @@ async fn site_with(code_limiter: Arc<dyn RateLimiter>) -> Option<Site> {
 }
 
 async fn site_at(code_limiter: Arc<dyn RateLimiter>, origin: WebOrigin) -> Option<Site> {
+    site_full(code_limiter, origin, Quota::default()).await
+}
+
+async fn site_full(code_limiter: Arc<dyn RateLimiter>, origin: WebOrigin, quota: Quota) -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
     let mailer = DevMailer::new(|_| {});
     let logos = Arc::new(MemoryLogoStore::default());
@@ -78,7 +82,7 @@ async fn site_at(code_limiter: Arc<dyn RateLimiter>, origin: WebOrigin) -> Optio
         settings: Settings { app_origin: origin, otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
         mailer: Arc::new(mailer.clone()),
         inbox: None,
-        invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
+        invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), quota),
         profile_photos: Some(Arc::new(MemoryLogoStore::default())),
         logos: logos.clone(),
         code_limiter,
@@ -612,6 +616,7 @@ async fn the_answer_to_a_code_request_is_the_same_for_known_and_unknown_addresse
     assert_eq!(site.mailer.outbox().iter().filter(|m| m.to == seed::AMINA_EMAIL).count(), 2);
     let elapsed = site.get("/sign-in/code?email=nobody%40example.test&resent=1", "").await;
     assert!(!elapsed.body.contains("data-resend-wait"), "refreshing an old page must not restart its cooldown");
+    assert!(elapsed.body.contains("autofocus"), "001 FR-028: the code field has the focus");
 
     // The same on the API: 202 and the same body.
     let a = site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": seed::YUSUF_EMAIL}))).await;
@@ -924,7 +929,8 @@ async fn homes_follow_the_role_and_the_grants() {
     // Yusuf prefers French, so the words are French; the sections are the administrator's.
     assert!(r.body.contains(r#"lang="fr""#));
     // 012 FR-025: the administrator's home is the director's layout, restricted to what she may see.
-    for block in ["decisions", "today-marks", "timeline"] {
+    // 027 view 1, 033 FR-026: today's figures are the day summary; the marks have their own page.
+    for block in ["decisions", "day-summary", "timeline"] {
         assert!(r.body.contains(&format!(r#"data-block="{block}""#)), "{block}");
     }
     // Yusuf is a teacher at Nour, in French (his preference).
@@ -1374,4 +1380,217 @@ async fn a_person_is_invited_from_where_they_are_seen() {
     let teacher = site.cookie_for(access_tests::seed::students::ids::MEMBERSHIP_SIDR_TEACHER2).await;
     assert_eq!(site.get("/s/sidr/teacher/invite", &teacher).await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.form("/s/sidr/teacher/invite", &teacher, &format!("person_id={person}&role=teacher")).await.status, StatusCode::FORBIDDEN);
+}
+
+// ---------------------------------------------------------------------------------------------
+// 057 US3: invite many at once
+
+use access_tests::seed::students::ids as family;
+
+impl Site {
+    /// A fictional guardian of `student` in Sidr: the guardian's id and the person's.
+    async fn guardian(&self, name: &str, email: Option<&str>, student: Uuid, verified: bool) -> (Uuid, Uuid) {
+        let (guardian, person) = (access_tests::new_id(), access_tests::new_id());
+        let by = ids::MEMBERSHIP_SIDR_DIRECTOR;
+        self.db.owner.execute("INSERT INTO persons (id, school_id, name_ar, email, name_search) VALUES ($1, $2, $3, $4::text::citext, $3)", &[&person, &ids::SIDR, &name, &email]).await.unwrap();
+        self.db.owner.execute("INSERT INTO guardians (id, school_id, person_id, created_by) VALUES ($1, $2, $3, $4)", &[&guardian, &ids::SIDR, &person, &by]).await.unwrap();
+        self.db.owner.execute(
+            "INSERT INTO guardian_links (id, school_id, guardian_id, student_id, relationship, priority, starts_on, reason, created_by, verified_at, verified_by, verification_document) \
+             SELECT app.uuid_v7(), $1, $2, $3, 'uncle', 9, current_date - 2, 'enrolment', $4, CASE WHEN $5 THEN now() END, CASE WHEN $5 THEN $4::uuid END, \
+                    CASE WHEN $5 THEN 'id_card'::verification_document END",
+            &[&ids::SIDR, &guardian, &student, &by, &verified],
+        ).await.unwrap();
+        (guardian, person)
+    }
+
+    async fn invitations_of(&self, person: Uuid) -> i64 {
+        self.db.owner.query_one("SELECT count(*) FROM invitations i JOIN memberships m ON m.id = i.membership_id WHERE m.person_id = $1 AND i.status = 'pending'", &[&person]).await.unwrap().get(0)
+    }
+
+    fn mails_to(&self, email: &str) -> usize {
+        self.mailer.outbox().iter().filter(|m| m.to == email).count()
+    }
+}
+
+/// The figure of one line of the bulk page; 0 when the line is left out.
+fn figure(body: &str, key: &str) -> usize {
+    let Some(rest) = body.split(&format!(r#"data-count="{key}"><bdi>"#)).nth(1) else { return 0 };
+    arabic::digits::fold_digits(rest.split('<').next().unwrap()).parse().unwrap()
+}
+
+fn figures(body: &str) -> [usize; 5] {
+    ["invited", "queued", "already_sent", "has_account", "no_email"].map(|key| figure(body, key))
+}
+
+fn posted(name: &str, ids: &[Uuid]) -> String {
+    ids.iter().map(|id| format!("{name}={id}")).collect::<Vec<_>>().join("&")
+}
+
+/// FR-008, FR-010, FR-011, FR-018, FR-019: the summary counts and sends nothing; the confirmation invites the
+/// eligible once, holds what today's allowance does not take, and adds no permission.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn many_guardians_are_invited_after_a_summary() {
+    let quota = Quota { daily_limit: 3, reserved_for_codes: 0 };
+    let Some(site) = site_full(Arc::new(Unlimited), "http://localhost:8787".into(), quota).await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let mut chosen = Vec::new();
+    let mut fresh = Vec::new();
+    for n in 1..=5 {
+        let (guardian, person) = site.guardian(&format!("وليّ تجريبي {n}"), Some(&format!("many{n}@example.test")), family::STUDENT_LEILA, n > 1).await;
+        chosen.push(guardian);
+        fresh.push(person);
+    }
+    let (no_email, no_email_person) = site.guardian("وليّ بلا بريد", None, family::STUDENT_LEILA, true).await;
+    let (waiting, waiting_person) = site.guardian("وليّ مدعوّ", Some("waiting@example.test"), family::STUDENT_LEILA, true).await;
+    site.db.owner.execute("UPDATE invitations SET sent_at = now() WHERE sent_at IS NULL", &[]).await.unwrap();
+    // One email of the day is on its way, so two of today's three places are left.
+    site.form("/s/sidr/director/invite", &director, &format!("person_id={waiting_person}&role=guardian")).await;
+    chosen.extend([no_email, waiting, family::GUARDIAN_FATIMA, family::GUARDIAN_NOUR_SHARED_NUMBER]);
+
+    let list = site.get("/s/sidr/director/guardians", &director).await;
+    assert_eq!(list.body.matches("/s/sidr/director/guardians/invite-many").count(), 2, "the selection bar and the header action");
+    let before = site.mailer.outbox().len();
+    let summary = site.form("/s/sidr/director/guardians/invite-many", &director, &posted("id", &chosen)).await;
+    assert_eq!(summary.status, StatusCode::OK, "{}", summary.body);
+    assert_eq!(figures(&summary.body), [2, 3, 1, 1, 1], "{}", summary.body);
+    assert!(summary.body.contains("صلة أحد المدعوّين بالطالب غير موثّقة"), "the unverified one is named as such");
+    for person in &fresh {
+        assert_eq!(site.invitations_of(*person).await, 0, "nothing is created before the confirmation");
+        assert!(summary.body.contains(&person.to_string()));
+    }
+    assert!(!summary.body.contains(&no_email_person.to_string()));
+    assert_eq!(site.mailer.outbox().len(), before, "nothing is sent before the confirmation");
+    // The header action counts everyone in the list, so at least these.
+    let everyone = site.get("/s/sidr/director/guardians/invite-many", &director).await;
+    assert!(figure(&everyone.body, "invited") + figure(&everyone.body, "queued") >= 5, "{}", everyone.body);
+
+    // Another school's guardian and a teacher slipped into the form are neither counted nor invited.
+    let nour: Uuid = site.db.owner.query_one("SELECT person_id FROM guardians WHERE id = $1", &[&family::GUARDIAN_NOUR_SHARED_NUMBER]).await.unwrap().get(0);
+    let mut people = fresh.clone();
+    people.extend([nour, family::PERSON_SIDR_TEACHER2]);
+    let body = format!("{}&back=https%3A%2F%2Fevil.example", posted("person_id", &people));
+    let (one, two) = tokio::join!(
+        site.form("/s/sidr/director/invite/bulk", &director, &body),
+        site.form("/s/sidr/director/invite/bulk", &director, &body),
+    );
+    assert_eq!((one.status, two.status), (StatusCode::OK, StatusCode::OK), "{}{}", one.body, two.body);
+    assert!(!one.body.contains("evil.example"));
+    let made = |b: &str| figure(b, "invited") + figure(b, "queued");
+    assert_eq!(made(&one.body) + made(&two.body), 5, "two confirmations at once invite each person once");
+    let again = site.form("/s/sidr/director/invite/bulk", &director, &body).await;
+    assert_eq!(figures(&again.body), [0, 0, 5, 0, 0], "a repeated confirmation finds them waiting");
+    for (n, person) in fresh.iter().enumerate() {
+        assert_eq!(site.invitations_of(*person).await, 1);
+        assert_eq!(site.mails_to(&format!("many{}@example.test", n + 1)), 1, "one email per person");
+    }
+    assert_eq!(site.invitations_of(nour).await + site.invitations_of(family::PERSON_SIDR_TEACHER2).await, 0);
+    let row = site.db.owner.query_one(
+        "SELECT count(*) FILTER (WHERE i.queued_until > now()), \
+                (SELECT count(*) FROM permission_grants g WHERE g.membership_id = ANY(array_agg(m.id))), \
+                count(*) FILTER (WHERE m.role = 'guardian' AND m.ends_on IS NULL), \
+                (SELECT count(*) FROM audit_events a WHERE a.action = 'invitation.created' AND a.entity_id = ANY(array_agg(i.id)) \
+                    AND a.actor_membership_id = $2) \
+           FROM invitations i JOIN memberships m ON m.id = i.membership_id WHERE m.person_id = ANY($1)",
+        &[&fresh, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+    ).await.unwrap();
+    let counts: [i64; 4] = [row.get(0), row.get(1), row.get(2), row.get(3)];
+    assert_eq!(counts, [3, 0, 5, 5], "held until tomorrow, no permission, guardians without an end, recorded with who");
+
+    // Someone who may not manage invitations sees no control and is refused (FR-018).
+    for (membership, role) in [(family::MEMBERSHIP_SIDR_DESK, "administrator"), (family::MEMBERSHIP_SIDR_TEACHER2, "teacher")] {
+        let cookie = site.cookie_for(membership).await;
+        for list in ["guardians", "students"] {
+            assert!(!site.get(&format!("/s/sidr/{role}/{list}"), &cookie).await.body.contains("invite-many"));
+            assert_eq!(site.form(&format!("/s/sidr/{role}/{list}/invite-many"), &cookie, &posted("id", &chosen)).await.status, StatusCode::FORBIDDEN);
+        }
+        assert_eq!(site.form(&format!("/s/sidr/{role}/invite/bulk"), &cookie, &posted("person_id", &fresh)).await.status, StatusCode::FORBIDDEN);
+    }
+}
+
+/// FR-012, FR-023: a pupil's row and a selection of pupils concern the guardians, never the pupil.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_selection_of_pupils_invites_their_guardians() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let pupil = family::STUDENT_HUDA;
+    site.db.owner.execute("UPDATE students SET status = 'enrolled' WHERE id = $1", &[&pupil]).await.unwrap();
+    site.db.owner.execute("UPDATE guardian_links SET ends_on = starts_on, ended_reason = 'fixture' WHERE student_id = $1 AND ends_on IS NULL", &[&pupil]).await.unwrap();
+    let (_, first) = site.guardian("وليّ أول", Some("first@example.test"), pupil, true).await;
+    let list = format!("/s/sidr/director/students?q={}", enc("هدى"));
+    let row = site.get(&list, &director).await;
+    assert!(row.body.contains(&format!(r#"name="person_id" value="{first}""#)), "one guardian: one tap. {}", row.body);
+
+    let (_, second) = site.guardian("وليّ ثان", None, pupil, true).await;
+    let row = site.get(&list, &director).await;
+    let short = format!("/s/sidr/director/invite/guardians?student_id={pupil}");
+    assert!(row.body.contains(&short), "several: the short list");
+    let picker = site.get(&short, &director).await;
+    assert_eq!(picker.status, StatusCode::OK, "{}", picker.body);
+    assert!(picker.body.contains(&first.to_string()) && picker.body.contains(&format!("/invite?person={second}")));
+    assert!(picker.body.contains(r#"action="/s/sidr/director/invite/review""#));
+    let review = site.form("/s/sidr/director/invite/review", &director, &posted("person_id", &[first, second])).await;
+    assert_eq!(figures(&review.body), [1, 0, 0, 0, 1], "{}", review.body);
+
+    // The apps read the same (openapi `guardians_account`).
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let path = format!("/api/v1/m/{}/students?q={}", ids::MEMBERSHIP_SIDR_DIRECTOR, enc("هدى"));
+    let item = site.api(Method::GET, &path, &token, None).await.json()["items"][0]["guardians_account"].clone();
+    assert_eq!(item["state"], "none");
+    assert_eq!(item["to_invite"].as_array().unwrap().len(), 2);
+    assert_eq!(item["to_invite"][1]["state"], "no_email");
+    let desk = site.token_for(family::MEMBERSHIP_SIDR_DESK).await;
+    let hidden = site.api(Method::GET, &format!("/api/v1/m/{}/students?q={}", family::MEMBERSHIP_SIDR_DESK, enc("هدى")), &desk, None).await;
+    assert!(hidden.body.contains(&pupil.to_string()) && !hidden.body.contains("guardians_account"));
+
+    let summary = site.form("/s/sidr/director/students/invite-many", &director, &posted("id", &[pupil])).await;
+    assert_eq!(figures(&summary.body), [1, 0, 0, 0, 1], "{}", summary.body);
+    assert_eq!(figures(&site.form("/s/sidr/director/students/invite-many", &director, "all=").await.body), [0; 5], "nothing selected is nobody");
+    let sent = site.form("/s/sidr/director/invite/bulk", &director, &posted("person_id", &[first, second, family::PERSON_HUDA])).await;
+    assert_eq!(figures(&sent.body), [1, 0, 0, 0, 1]);
+    assert_eq!((site.invitations_of(first).await, site.invitations_of(family::PERSON_HUDA).await), (1, 0), "never the pupil");
+}
+
+/// FR-021 and contracts/invite.md: the preview writes nothing, 50 at a time, an expired invitation again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_api_previews_and_invites_many() {
+    let Some(site) = site().await else { return };
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let bulk = format!("/api/v1/m/{}/admin/invitations/bulk", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let mut people = Vec::new();
+    for n in 0..53 {
+        people.push(site.guardian(&format!("وليّ {n}"), Some(&format!("api{n}@example.test")), family::STUDENT_LEILA, true).await.1);
+    }
+    let preview = site.api(Method::POST, &format!("{bulk}?preview=true"), &token, Some(json!({ "person_ids": people }))).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    assert_eq!(preview.json(), json!({ "invited": 53, "queued": 0, "no_email": 0, "already_sent": 0, "has_account": 0, "unverified": 0, "remaining": [] }));
+    let open = || async { site.db.owner.query_one("SELECT count(*) FROM memberships WHERE person_id = ANY($1)", &[&people]).await.unwrap().get::<_, i64>(0) };
+    assert_eq!(open().await, 0);
+    let yes = site.api(Method::POST, &format!("{bulk}?preview=yes"), &token, Some(json!({ "person_ids": people }))).await;
+    assert_eq!((yes.status, open().await), (StatusCode::UNPROCESSABLE_ENTITY, 0), "an unreadable preview never sends");
+
+    let sent = site.api(Method::POST, &bulk, &token, Some(json!({ "person_ids": people }))).await.json();
+    assert_eq!((&sent["invited"], sent["remaining"].as_array().unwrap().len()), (&json!(50), 3));
+    let rest = site.api(Method::POST, &bulk, &token, Some(json!({ "person_ids": sent["remaining"], "role": "guardian" }))).await.json();
+    assert_eq!((&rest["invited"], &rest["remaining"]), (&json!(3), &json!([])));
+    assert_eq!(open().await, 53);
+
+    // An expired invitation is sent again on the same membership; its old link is closed.
+    site.db.owner.execute("UPDATE invitations SET created_at = now() - interval '9 days', expires_at = now() - interval '1 day' WHERE membership_id = (SELECT id FROM memberships WHERE person_id = $1)", &[&people[0]]).await.unwrap();
+    let again = site.api(Method::POST, &bulk, &token, Some(json!({ "person_ids": [people[0]] }))).await.json();
+    assert_eq!(again["invited"], 1, "{again}");
+    assert_eq!((site.invitations_of(people[0]).await, open().await), (1, 53));
+
+    // By pupil and by group, the same people; a group of another school names nobody.
+    let by_pupil = site.api(Method::POST, &format!("{bulk}?preview=true"), &token, Some(json!({ "student_ids": [family::STUDENT_LEILA] }))).await.json();
+    assert!(by_pupil["already_sent"].as_u64().unwrap() >= 53, "{by_pupil}");
+    let elsewhere: Uuid = site.db.owner.query_one("SELECT id FROM groups WHERE school_id = $1 LIMIT 1", &[&ids::NOUR]).await.map_or(Uuid::nil(), |r| r.get(0));
+    let nobody = site.api(Method::POST, &format!("{bulk}?preview=true"), &token, Some(json!({ "group_id": elsewhere }))).await.json();
+    assert_eq!((&nobody["invited"], &nobody["already_sent"], &nobody["has_account"]), (&json!(0), &json!(0), &json!(0)));
+
+    for wrong in [json!({}), json!({ "person_ids": [], "group_id": elsewhere }), json!({ "person_ids": people, "role": "teacher" })] {
+        assert_eq!(site.api(Method::POST, &bulk, &token, Some(wrong)).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let desk = site.token_for(family::MEMBERSHIP_SIDR_DESK).await;
+    let refused = site.api(Method::POST, &format!("/api/v1/m/{}/admin/invitations/bulk?preview=true", family::MEMBERSHIP_SIDR_DESK), &desk, Some(json!({ "person_ids": people }))).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
 }

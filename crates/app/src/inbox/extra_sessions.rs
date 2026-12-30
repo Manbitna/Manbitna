@@ -14,6 +14,7 @@ use i18n::{Args, Lang, Translator};
 use super::delivery::Work;
 use crate::http::{Db, uuid_v7};
 use crate::jobs::{EventsMessage, JobError, job_id};
+use crate::render::SchoolFormat;
 
 /// Projects the 039 rows of `message`; the other rows are left for their own consumer.
 pub async fn project(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<Vec<Work>, JobError> {
@@ -42,7 +43,8 @@ pub fn body(f: &Facts, what: Send) -> String {
     let system = arabic::DigitSystem::from_code(&f.digit_system).unwrap_or(arabic::DigitSystem::Arab);
     let tr = Translator::new(Lang::parse(&f.language).unwrap_or(Lang::DEFAULT), system);
     let digits = |s: String| arabic::digits::localise_digits(&s, system);
-    let date = digits(f.date.format("%Y-%m-%d").to_string());
+    // The facts are already on the school's clock, so the zone is not read.
+    let date = SchoolFormat::of(tr, &f.month_names, &f.calendar_display, "").session_day(f.date);
     let start = digits(f.start.format("%H:%M").to_string());
     let end = digits(f.end.format("%H:%M").to_string());
     let group = f.group_label.clone();
@@ -54,11 +56,16 @@ pub fn body(f: &Facts, what: Send) -> String {
             .str("date", date.clone())
             .str("start", start.clone())
             .str("to", end.clone())
-            .str("teacher", f.teacher_name.clone().unwrap_or_default());
-        let mut lines = vec![match &f.room_name {
-            Some(room) => tr.t_args("extra-notice-body", &args.str("room", room.clone())),
-            None => tr.t_args("extra-notice-body-no-room", &args),
-        }];
+            .str("teacher", f.teacher_name.clone().unwrap_or_default())
+            .str("room", f.room_name.clone().unwrap_or_default());
+        // A session that lost its teacher names none (FR-014).
+        let key = match (&f.room_name, &f.teacher_name) {
+            (Some(_), Some(_)) => "extra-notice-body",
+            (None, Some(_)) => "extra-notice-body-no-room",
+            (Some(_), None) => "extra-notice-body-no-teacher",
+            (None, None) => "extra-notice-body-no-room-teacher",
+        };
+        let mut lines = vec![tr.t_args(key, &args)];
         if let Some(note) = &f.note {
             lines.push(tr.t_args("extra-notice-note", &Args::new().str("note", note.clone())));
         }
@@ -100,6 +107,8 @@ mod tests {
             session_id: Uuid::nil(),
             language: "ar".into(),
             digit_system: "latn".into(),
+            month_names: "maghreb".into(),
+            calendar_display: "gregorian".into(),
             school_label: "مدرسة النور النموذجية".into(),
             group_label: "الأولى أ".into(),
             date: NaiveDate::from_ymd_opt(2026, 12, 16).unwrap(),
@@ -118,17 +127,26 @@ mod tests {
     #[test]
     fn the_first_notice_states_the_facts_and_drops_the_room_line_without_a_room() {
         let text = body(&facts(Some("غرفة 3"), Some("أحضروا كرّاسة الإملاء.")), Send::FirstToEligible);
-        for part in ["الأولى أ", "2026-12-16", "13:30", "14:30", "غرفة 3", "أمينة بوزيد", "حصة تعويضية", "أحضروا كرّاسة الإملاء."] {
+        for part in ["الأولى أ", "الأربعاء 16 ديسمبر 2026", "13:30", "14:30", "غرفة 3", "أمينة بوزيد", "حصة تعويضية", "أحضروا كرّاسة الإملاء."] {
             assert!(text.contains(part), "{part}: {text}");
         }
         let no_room = body(&facts(None, None), Send::FirstToEligible);
         assert!(!no_room.contains("غرفة") && !no_room.contains("extra-notice"), "{no_room}");
     }
 
+    /// FR-014: no sentence ends in «مع .».
+    #[test]
+    fn a_session_without_a_teacher_leaves_the_teacher_out() {
+        for room in [Some("غرفة 3"), None] {
+            let text = body(&Facts { teacher_name: None, ..facts(room, None) }, Send::FirstToEligible);
+            assert!(!text.contains("مع") && !text.contains("extra-notice") && text.contains("14:30"), "{text}");
+        }
+    }
+
     #[test]
     fn the_cancel_follow_up_states_the_cancellation_only() {
         let text = body(&facts(Some("غرفة 3"), Some("ملاحظة")), Send::CancelToFirst);
-        assert!(text.contains("أُلغيت") && text.contains("2026-12-16"), "{text}");
+        assert!(text.contains("أُلغيت") && text.contains("الأربعاء 16 ديسمبر 2026"), "{text}");
         assert!(!text.contains("ملاحظة") && !text.contains("أمينة بوزيد"), "{text}");
     }
 }

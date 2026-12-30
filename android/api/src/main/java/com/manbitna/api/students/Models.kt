@@ -102,6 +102,8 @@ data class ApiProblem(
     val errors: Map<String, String> = emptyMap(),
     val needs: List<String> = emptyList(),
     val matches: List<ConflictMatch> = emptyList(),
+    /** `capacity_exceeded` (003 FR-010a): the same request with an override reason goes through. */
+    val canOverride: Boolean = false,
 )
 
 sealed interface ApiResult<out T> {
@@ -114,15 +116,19 @@ data class ConflictMatch(
     val basis: String,
     val student: StudentSummary? = null,
     val guardian: GuardianSummary? = null,
+    /** FR-025: the index in the sent `guardians` whose typed number they hold. */
+    val guardianIndex: Int? = null,
 )
 
 data class Confirmations(
     val distinctFrom: List<String> = emptyList(),
     val sharedPhone: Boolean? = null,
     val leaveWithoutGuardian: Boolean? = null,
+    /** FR-028: nobody is billed from that date. */
+    val leaveWithoutPayer: Boolean? = null,
 ) {
     fun isEmpty(): Boolean =
-        distinctFrom.isEmpty() && sharedPhone == null && leaveWithoutGuardian == null
+        distinctFrom.isEmpty() && sharedPhone == null && leaveWithoutGuardian == null && leaveWithoutPayer == null
 }
 
 data class GuardianBrief(
@@ -130,6 +136,11 @@ data class GuardianBrief(
     val name: String,
     val relationship: Relationship? = null,
 )
+
+/** 057 FR-023: [state] is `none`, `no_email`, `sent` or `account`; [toInvite] those without an account or an invitation. */
+data class GuardiansAccount(val state: String, val toInvite: List<PersonToInvite> = emptyList())
+
+data class PersonToInvite(val personId: String, val name: String, val state: String)
 
 data class StudentSummary(
     val studentId: String,
@@ -147,6 +158,8 @@ data class StudentSummary(
     val groups: List<String> = emptyList(),
     /** 049: office only; null for everyone else. */
     val insured: Boolean? = null,
+    /** 057 FR-023: the accounts of the guardians in one word; null for someone who may not invite. */
+    val guardiansAccount: GuardiansAccount? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
@@ -162,7 +175,8 @@ data class StudentPage(
 )
 
 data class LinkSettings(
-    val relationship: Relationship,
+    /** Null when nobody chose it: the server says it is required. */
+    val relationship: Relationship?,
     val priority: Int? = null,
     val receivesAttendance: Boolean = true,
     val canSeeCharges: Boolean = false,
@@ -191,7 +205,8 @@ data class GuardianAttach(
 data class StudentCreate(
     val nameAr: String? = null,
     val nameLatin: String? = null,
-    val sex: Sex,
+    /** Null when nobody chose it: the server says it is required. */
+    val sex: Sex?,
     val dateOfBirth: String,
     val schoolNumber: String? = null,
     val adultLearner: Boolean = false,
@@ -201,6 +216,9 @@ data class StudentCreate(
     val confirmations: Confirmations? = null,
     val photo: String? = null,
     val submissionId: String? = null,
+    /** FR-024: the group to start in, from today, and why when it is full. */
+    val groupId: String? = null,
+    val capacityOverrideReason: String? = null,
 )
 
 data class StudentUpdate(
@@ -217,8 +235,11 @@ data class StudentUpdate(
 data class StatusChange(
     val to: StudentStatus,
     val effectiveOn: String,
+    /** Blank only to approve an applicant (FR-029). */
     val reason: String,
     val confirmations: Confirmations? = null,
+    val groupId: String? = null,
+    val capacityOverrideReason: String? = null,
 )
 
 data class ContactInfo(
@@ -339,12 +360,16 @@ data class LinkChange(
     val receivesAttendance: Boolean? = null,
     val canSeeCharges: Boolean? = null,
     val isPayer: Boolean? = null,
+    /** FR-028: who pays when this takes the flag from the only payer. */
+    val newPayerId: String? = null,
+    val confirmations: Confirmations? = null,
 )
 
 data class LinkEnd(
     val endsOn: String,
     val reason: String,
     val confirmations: Confirmations? = null,
+    val newPayerId: String? = null,
 )
 
 data class GuardianSummary(
@@ -357,6 +382,8 @@ data class GuardianSummary(
     val phoneDisplay: String? = null,
     val phoneVerified: Boolean? = null,
     val invite: com.manbitna.api.InviteAccount? = null,
+    /** In a conflict match: at most three of their children (FR-025). */
+    val childrenNames: List<String> = emptyList(),
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
@@ -404,6 +431,8 @@ data class GuardianDetail(
     val otherGuardiansOnNumber: List<GuardianBrief> = emptyList(),
     val numberHistory: List<NumberHistoryEntry> = emptyList(),
     val invite: com.manbitna.api.InviteAccount? = null,
+    /** The record this duplicate was merged into (FR-026). */
+    val mergedInto: GuardianBrief? = null,
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
@@ -434,9 +463,41 @@ data class GuardianCandidate(
     val nameLatin: String? = null,
     val roles: List<String> = emptyList(),
     val alreadyGuardian: Boolean = false,
+    val childrenCount: Int = 0,
+    /** At most three of their names (FR-025). */
+    val childrenNames: List<String> = emptyList(),
 ) {
     val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
 }
+
+/** One child whose link a merge moves (FR-026). */
+data class MergeChild(
+    val studentId: String,
+    val name: String,
+    val relationship: Relationship,
+    val flags: LinkFlags,
+    /** The kept guardian is linked to this child too: only the duplicate's link ends. */
+    val shared: Boolean = false,
+    /** The duplicate has a flag the kept guardian lacks: `unite_flags` must be sent. */
+    val flagsDiffer: Boolean = false,
+)
+
+data class GuardianMergeReview(
+    val duplicate: GuardianBrief,
+    val keep: GuardianBrief,
+    val children: List<MergeChild>,
+    val duplicateHasAccount: Boolean = false,
+    val pendingInvitation: Boolean = false,
+    /** Minor units still owed on the duplicate; null without the tuition permission. */
+    val outstanding: Long? = null,
+)
+
+data class GuardianMerge(
+    val intoGuardianId: String,
+    val reason: String,
+    val uniteFlags: Boolean? = null,
+    val verificationDocument: VerificationDocument? = null,
+)
 
 data class DuplicatePair(
     val studentA: StudentSummary,
@@ -499,6 +560,7 @@ data class ImportStudentInput(
     val schoolNumber: String? = null,
     val enrolledOn: String? = null,
     val adultLearner: String? = null,
+    val group: String? = null,
 )
 
 data class ImportGuardianInput(

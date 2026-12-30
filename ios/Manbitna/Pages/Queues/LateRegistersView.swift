@@ -18,10 +18,13 @@ struct LateRegistersView: View {
     }
 
     let source: any QueueSource
+    /// The school's date: a row of another day says which.
+    let today: String
     let open: (SchoolRoute) -> Void
 
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
+    @WrittenDates private var dates
 
     var body: some View {
         QueueView<Item>(
@@ -43,11 +46,12 @@ struct LateRegistersView: View {
                 let id = item.session.id
                 let sent = item.last_reminded_at != nil
                 let teacher = item.teacher?.name ?? l10n.t("schedule-no-teacher")
-                let day = digits.format(String(item.session.session_date.dropFirst(5)))
-                let time = digits.format("\(item.session.start_time.prefix(5))–\(item.session.end_time.prefix(5))")
+                let day = item.session.session_date == today ? nil : dates.day(item.session.session_date)
+                let time = timeRange(item.session.start_time, item.session.end_time, digits)
                 return (id, MbDataRow(
                     id: id, title: item.session.group.label,
-                    second: "\(mbLtr(day)) · \(mbLtr(time)) · \(teacher)",
+                    // The teacher first: the line is cut at its end, and the reminder goes to them.
+                    second: [teacher, time, day].compactMap { $0 }.joined(separator: " · "),
                     chip: sent ? MbDataChip(kind: .neutral, label: l10n.t("outstanding-reminded")) : nil,
                     button: sent ? nil : MbDataAction(label: l10n.t("outstanding-remind"), icon: "bell") {
                         run { try await source.post("/sessions/\(id)/register/remind", json: Data("{}".utf8)) }

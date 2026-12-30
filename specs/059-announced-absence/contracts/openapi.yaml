@@ -1,0 +1,211 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 059 Announced absence
+  version: 0.1.0
+  description: |
+    A family's report that a pupil will be absent. Conventions are those of 001 (bearer token,
+    `/m/{membershipId}`, RFC 9457 problems). Days are inclusive (`firstDay`, `lastDay`).
+
+    Guardians whose link to the pupil is verified and current, the director and administrators. A
+    guardian without such a link gets 404, every other role 403.
+
+    The announced flag of a register row and of an absent pupil, and the list of the announced pupils of
+    a day, are in the 004 contract (`RosterEntry.announced`, `AbsentPupilItem.announced`,
+    `AbsentPupilPage.announced`); the Home count is in the 012 contract (`HomeSummary.announcedAbsences`).
+    None of them carries the reason (FR-013).
+
+    Problem codes: `absence_overlap` (409, with `notice`, the report to change), `stale_version` (409, with
+    `notice`, the newer state), `absence_past`, `absence_too_long`, `absence_too_far`, `reason_required`,
+    `validation_failed` (422). An app without a connection says it was not sent and never queues a report.
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+security:
+- bearerAuth: []
+tags:
+- name: pupil-absences
+paths:
+  /m/{membershipId}/children/{studentId}/absence-notices:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Student'}]
+    get:
+      operationId: listPupilAbsenceNotices
+      tags: [pupil-absences]
+      summary: The pupil's reports, latest first, with what the caller may do
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AbsenceNoticeList'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: reportPupilAbsence
+      tags: [pupil-absences]
+      summary: Report an absence; repeating a clientId adds nothing and answers 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AbsenceReportInput'}
+      responses:
+        '200':
+          description: This clientId was already recorded; the report as it is now
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AbsenceNotice'}
+        '201':
+          description: recorded
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AbsenceNotice'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/absence-notices/{noticeId}:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Notice'}]
+    put:
+      operationId: changePupilAbsence
+      tags: [pupil-absences]
+      summary: Change the days or the reason. A guardian keeps the first day of a report that has started
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AbsenceChangeInput'}
+      responses:
+        '200':
+          description: changed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AbsenceNotice'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/absence-notices/{noticeId}/cancel:
+    parameters: [{$ref: '#/components/parameters/Membership'}, {$ref: '#/components/parameters/Notice'}]
+    post:
+      operationId: cancelPupilAbsence
+      tags: [pupil-absences]
+      summary: Cancel a report. One that already started ends yesterday and keeps its past days
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AbsenceCancelInput'}
+      responses:
+        '200':
+          description: cancelled, or ended yesterday
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AbsenceNotice'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    Membership: {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+    Student: {name: studentId, in: path, required: true, schema: {type: string, format: uuid}}
+    Notice: {name: noticeId, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Problem:
+      description: problem
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      type: object
+      required: [status, code, title]
+      properties:
+        status: {type: integer}
+        code: {type: string}
+        title: {type: string, description: Localised; show it as it is}
+        errors: {type: object, additionalProperties: {type: string}}
+        notice: {$ref: '#/components/schemas/AbsenceNotice'}
+    Category:
+      type: string
+      enum: [illness, appointment, family, travel, other]
+      description: Labels `absence-notice-category-*`. Health data; never put it in a log, a notification or a crash report.
+    AbsenceNoticeList:
+      type: object
+      required: [today, maxDays, maxDaysAhead, canReport, items]
+      properties:
+        today: {type: string, format: date, description: The school's day}
+        maxDays: {type: integer}
+        maxDaysAhead: {type: integer}
+        canReport: {type: boolean, description: Show the button only when true}
+        items: {type: array, items: {$ref: '#/components/schemas/AbsenceNotice'}}
+    AbsenceNotice:
+      type: object
+      required: [id, studentId, version, firstDay, lastDay, state, canChange, canCancel, history]
+      properties:
+        id: {type: string, format: uuid}
+        studentId: {type: string, format: uuid}
+        version: {type: integer, description: Send it with a change or a cancellation}
+        firstDay: {type: string, format: date}
+        lastDay: {type: string, format: date}
+        category:
+          $ref: '#/components/schemas/Category'
+          description: Left out once erased, 90 days after the last day (FR-017)
+        state:
+          type: string
+          enum: [active, over, cancelled]
+          description: Labels `absence-notice-state-*`
+        started: {type: boolean, description: The first day has passed; a guardian can no longer change it}
+        canChange: {type: boolean}
+        canCancel: {type: boolean}
+        history:
+          type: array
+          description: Every version, latest first; the first one is the report as it is now
+          items: {$ref: '#/components/schemas/AbsenceVersion'}
+    AbsenceVersion:
+      type: object
+      required: [version, event, firstDay, lastDay, at, by]
+      properties:
+        version: {type: integer}
+        event: {type: string, enum: [reported, changed, cancelled], description: Labels `absence-notice-event-*`}
+        firstDay: {type: string, format: date}
+        lastDay: {type: string, format: date}
+        category: {$ref: '#/components/schemas/Category'}
+        at: {type: string, format: date-time}
+        by:
+          type: string
+          enum: [you, guardian, office]
+          description: Labels `absence-notice-by-*`. A guardian is never told the name of another one (FR-018)
+        byName: {type: string, description: For the office only}
+        channel: {type: string, enum: [app, web, phone, desk, assistant], description: For the office only; labels `absence-notice-channel-*`}
+        reason: {type: string, description: The office's reason; for the office only}
+    AbsenceReportInput:
+      type: object
+      required: [clientId, firstDay, lastDay, category]
+      properties:
+        clientId: {type: string, format: uuid, description: Made once when the form opens}
+        firstDay: {type: string, format: date}
+        lastDay: {type: string, format: date}
+        category: {$ref: '#/components/schemas/Category'}
+        channel: {type: string, enum: [phone, desk], description: How the family told the office; required from the office, refused from a guardian}
+    AbsenceChangeInput:
+      type: object
+      required: [version, firstDay, lastDay, category]
+      properties:
+        version: {type: integer}
+        firstDay: {type: string, format: date}
+        lastDay: {type: string, format: date}
+        category: {$ref: '#/components/schemas/Category'}
+        reason: {type: string, maxLength: 280, description: Required from the office}
+    AbsenceCancelInput:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer}
+        reason: {type: string, maxLength: 280, description: Required from the office}

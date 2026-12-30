@@ -59,7 +59,14 @@ final class GroupsModel: Failing {
         return failure == nil
     }
 
-    func loadFilters() async { (programmes, years) = await service.groupFilters() }
+    /// What a school without groups lacks first (008 FR-012); nil while it is not known.
+    private(set) var needs: Needs?
+
+    func loadFilters() async {
+        let found = await service.groupFilters()
+        (programmes, years) = (found.programmes ?? [], found.years ?? [])
+        needs = if found.programmes == nil || found.years == nil { nil } else { years.isEmpty ? .year : programmes.isEmpty ? .programme : .group }
+    }
 
     func clearProblem() {
         failure = nil
@@ -118,6 +125,9 @@ final class GroupsModel: Failing {
         }
     }
 
+    /// How the last add ended: how many joined, and how many were in the group already.
+    private(set) var placed: Sched.Placement?
+
     func searchStudents(_ text: String) async {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -141,11 +151,13 @@ final class GroupsModel: Failing {
     }
 
     @discardableResult
-    func addStudent(groupId: String, studentId: String, startsOn: String, overrideReason: String?) async -> Bool {
+    func addStudents(groupId: String, studentIds: [String], startsOn: String, overrideReason: String?) async -> Bool {
+        placed = nil
         let ok = await attemptOverridable {
-            try await service.addStudent(
-                groupId: groupId, studentId: studentId, startsOn: startsOn, capacityOverrideReason: overrideReason
+            placed = try await service.addStudents(
+                groupId: groupId, studentIds: studentIds, startsOn: startsOn, capacityOverrideReason: overrideReason
             )
+            current = try await service.group(id: groupId)
             enrolments = try await service.enrolments(groupId: groupId)
             roster = try await service.roster(groupId: groupId, on: rosterDate)
         }

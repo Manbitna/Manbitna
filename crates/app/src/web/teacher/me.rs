@@ -95,7 +95,7 @@ fn my_list(tr: Translator, fmt: &SchoolFormat, base: &str, detail: &Detail, orde
         .filter(|(id, _)| listing::chosen(ids, *id))
         .map(|(id, w)| {
             let day = tr.t(&format!("weekday-{}", w.weekday));
-            let hours = fmt.digits(&format!("{}–{}", w.start.format("%H:%M"), w.end.format("%H:%M")));
+            let hours = fmt.time_range(w.start, w.end);
             Row {
                 id: id.to_string(),
                 name: day.clone(),

@@ -214,3 +214,26 @@ dialog.sheet:is(#add-lesson, #edit-goals, #edit-note, #add-exercise) .sheet-hand
 /* The footer of a long form stays at the very bottom of the dialog, with nothing showing under it. */
 dialog.sheet:is(#add-lesson, #edit-goals, #edit-note, #add-exercise) .sheet-actions { inset-block-end: calc(-1 * var(--mb-space-4)); }
 .progress-results li:first-child:nth-last-child(3) { flex-grow: 2; }
+
+/* The class recitation sheet: a card per pupil, one line of fields where there is room. */
+.recitation { display: grid; gap: var(--mb-space-3); }
+.recitation-row { padding: var(--mb-space-4); background-color: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-panel); scroll-margin-block-start: var(--mb-space-16); }
+.recitation-row > * + * { margin-block-start: var(--mb-space-3); }
+.recitation-who { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--mb-space-2); }
+.recitation-who h2 { font-weight: 600; }
+.recitation-recorded li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-2); }
+.recitation-row summary { min-block-size: var(--mb-control); padding-block: var(--mb-space-3); cursor: pointer; font-weight: 600; }
+.recitation-form, .recitation-choose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--mb-space-3); }
+.recitation-choose { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.recitation-wide, .recitation-form > [data-kind="select"], .recitation-save { grid-column: 1 / -1; }
+.recitation-passage { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-2); }
+.recitation-save .btn { inline-size: 100%; }
+.recitation-date { display: flex; flex-wrap: wrap; align-items: end; gap: var(--mb-space-3); }
+@media (min-width: 900px) {
+  .recitation-form { grid-template-columns: repeat(4, minmax(5rem, 1fr)) minmax(10rem, 1.5fr) auto; }
+  .recitation-choose { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .recitation-form > [data-kind="select"], .recitation-save { grid-column: auto; }
+  /* The button stands on the line of the inputs, under their labels. */
+  .recitation-save { padding-block-start: calc(var(--mb-space-1) + 1.4375rem); }
+}
+.progress-results small { font-size: var(--mb-small-size); }

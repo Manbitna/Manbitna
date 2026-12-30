@@ -3,8 +3,10 @@
 //! - `GET payers/{guardianId}`: the children, the charges billed to the payer with their status, the
 //!   payments (a reversed one marked, with its replacement), the unapplied credit and totals.
 //! - `GET/POST payers/{guardianId}/payments/new`: a payment with one allocation line per open charge
-//!   the payer may pay (billed to them, or of a child they are a current payer of). The "fill" button
-//!   reloads the form with the amount spread oldest due first; what is left becomes credit.
+//!   the payer may pay (billed to them, or of a child they are a current payer of). The amount fills
+//!   them as it is typed, oldest due first and `?charge=` before the others; the "fill" button does it
+//!   without scripts. What is left becomes credit, confirmed when an open charge could take it.
+//!   `request` is the id of the payment to be: the same form records once (FR-018).
 //!   `?replaces=` corrects a reversed payment (`payments.replaces_id`, data-model.md).
 //! - `POST payers/{guardianId}/allocations`: allocates credit, from the payer's payments that still
 //!   have some, oldest first.
@@ -19,7 +21,7 @@ use std::collections::HashMap;
 
 use askama::Template;
 use axum::body::Bytes;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
@@ -40,7 +42,7 @@ use crate::data_view::{Action as RowAction, DataView, DvColumn, Filter, ListDef,
 use crate::services::Services;
 use crate::web::listing;
 use crate::forms::{Form, url_encode};
-use crate::http::{Db, Problem, ProblemCode};
+use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, may, translator_for_actor};
 use crate::render::SchoolFormat;
@@ -94,22 +96,35 @@ pub(crate) struct Line {
     pub value: String,
 }
 
-/// The open charges the payer may pay, oldest due first. `fill` spreads an amount over them; a value
-/// already typed in `typed` wins.
-async fn lines(req: &Request<'_>, auth: &Auth, payer: Uuid, fill: i64, typed: &Form) -> Result<Vec<Line>, Problem> {
+/// Spreads `amount` over open charges `(id, owed)` in their order, `first` before the others.
+fn spread(open: &[(Uuid, i64)], amount: i64, first: Option<Uuid>) -> HashMap<Uuid, i64> {
+    let mut left = amount;
+    let (head, rest): (Vec<_>, Vec<_>) = open.iter().copied().partition(|(id, _)| Some(*id) == first);
+    head.into_iter()
+        .chain(rest)
+        .map(|(id, owed)| {
+            let part = left.min(owed).max(0);
+            left -= part;
+            (id, part)
+        })
+        .collect()
+}
+
+/// The open charges the payer may pay, oldest due first, and their total. `fill` spreads an amount over
+/// them, `first` before the others; a value already typed in `typed` wins.
+async fn lines(req: &Request<'_>, auth: &Auth, payer: Uuid, fill: i64, first: Option<Uuid>, typed: &Form) -> Result<(Vec<Line>, i64), Problem> {
     let tr = translator_for_actor(&req.actor);
     let money = Money::of(&req.actor, tr);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let open = reads::payable(&req.tx, req.actor.school.today, payer).await.map_err(|e| auth.internal(e))?;
     let students: Vec<Uuid> = open.iter().map(|b| b.student_id).collect();
     let names = reads::names(&req.tx, &students, &[]).await.map_err(|e| auth.internal(e))?;
-    let mut left = fill;
-    Ok(open
+    let filled = spread(&open.iter().map(|b| (b.charge_id, b.outstanding)).collect::<Vec<_>>(), fill, first);
+    let list = open
         .iter()
         .map(|b| {
             let name = format!("alloc_{}", b.charge_id);
-            let auto = left.min(b.outstanding).max(0);
-            left -= auto;
+            let auto = filled.get(&b.charge_id).copied().unwrap_or(0);
             let value = match typed.get(&name) {
                 Some(v) => v.trim().to_string(),
                 None if auto > 0 => money.input(auto),
@@ -122,7 +137,8 @@ async fn lines(req: &Request<'_>, auth: &Auth, payer: Uuid, fill: i64, typed: &F
             let due = b.next_due_on.map(|d| format!(" · {}", fmt.date(d))).unwrap_or_default();
             Line { name, label, owed: format!("{}{due}", money.show(b.outstanding)), value }
         })
-        .collect())
+        .collect();
+    Ok((list, open.iter().map(|b| b.outstanding).sum()))
 }
 
 /// The allocation lines typed on a form, in minor units; an empty or zero line is skipped.
@@ -225,19 +241,13 @@ pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, r
     months.dedup();
     let chosen_month = month(state.filter("month"));
     let replaced: HashMap<Uuid, i64> = payments.iter().filter_map(|p| p.replaces_id.map(|r| (r, p.amount))).collect();
-    let kinds: HashMap<Uuid, String> = payments.iter().map(|p| (p.id, p.kind.clone())).collect();
+    let signs: HashMap<Uuid, i64> = payments.iter().map(|p| (p.id, reads::signed(p, &payments))).collect();
+    let signed = |p: &reads::Payment| signs.get(&p.id).copied().unwrap_or(p.amount);
 
     billed.retain(|c| keep(c) && chosen_month.is_none_or(|m| c.period_month.map(first_of) == Some(m)) && listing::chosen(ids, c.charge_id));
     payments.retain(|p| chosen_month.is_none_or(|m| first_of(p.received_on) == m) && listing::chosen(ids, p.id));
     let outstanding: i64 = billed.iter().map(|c| c.outstanding).sum();
-    // Money received, net of refunds and reversals (the rule of `app.tuition_payer_accounts`).
-    let received: i64 = payments
-        .iter()
-        .map(|p| match (p.kind.as_str(), p.reverses_id.and_then(|o| kinds.get(&o)).map(String::as_str)) {
-            ("payment", _) | ("reversal", Some("refund")) => p.amount,
-            _ => -p.amount,
-        })
-        .sum();
+    let received: i64 = payments.iter().map(signed).sum();
 
     list.heading = tr.t("tuition-charges");
     if !months.is_empty() {
@@ -303,7 +313,7 @@ pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, r
             kind.extend(p.reason.clone().filter(|r| !r.is_empty()));
             let mut method = vec![tr.t(&format!("tuition-method-{}", p.method))];
             method.extend(p.reference.clone().filter(|r| !r.is_empty()));
-            let receipt_href = p.receipt.map(|(id, _)| format!("{}{id}", links.receipts)).unwrap_or_default();
+            let receipt_href = p.receipt.map(|(id, _)| format!("{}{id}?all=1", links.receipts)).unwrap_or_default();
             let number = p.receipt.map(|(_, n)| arabic::digits::format_padded(n as u64, 4, tr.digits)).unwrap_or_default();
             let mut items = Vec::new();
             if !receipt_href.is_empty() {
@@ -324,7 +334,7 @@ pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, r
                     Cell::plain(day),
                     Cell::plain(kind.join(" · ")),
                     Cell::plain(method.join(" · ")),
-                    Cell::ltr_text(money.show(p.amount)),
+                    Cell::ltr_text(money.show(signed(p))),
                     Cell::ltr_text(money.show(p.allocated)),
                     Cell::link(number, receipt_href.clone()),
                 ],
@@ -337,7 +347,7 @@ pub(crate) fn ledger(req: &Request<'_>, mut list: DataView, state: &ListState, r
         })
         .collect();
     list.more = vec![Part { heading: tr.t("tuition-payments"), columns, rows, empty: tr.t("tuition-payments-empty") }];
-    list.totals = vec![(tr.t("tuition-outstanding"), money.show(outstanding)), (tr.t("tuition-paid-amount"), money.show(received))];
+    list.totals = vec![(tr.t("tuition-outstanding"), money.show(outstanding)), (tr.t("tuition-received-net"), money.show(received))];
     let totals = [
         vec![tr.t("dv-total"), String::new(), String::new(), money.show(outstanding), String::new()],
         vec![tr.t("dv-total"), String::new(), String::new(), money.show(received), String::new(), String::new()],
@@ -349,6 +359,34 @@ async fn print_account(auth: Auth, Extension(db): Extension<Db>, Extension(servi
     print_payer(auth, &db, &services, payer, &Form::parse(&body)).await
 }
 
+/// Whose account a printed statement is, its children and its totals, first under the title (FR-012).
+pub(crate) fn about(tr: Translator, money: &Money<'_>, payer: &str, children: &[String], acc: &reads::Account) -> Vec<String> {
+    let mut out = vec![format!("{}: {payer}", tr.t("tuition-payer"))];
+    if !children.is_empty() {
+        out.push(format!("{}: {}", tr.t("tuition-children"), children.join("، ")));
+    }
+    out.extend(
+        [("tuition-summary-charged", acc.charged), ("tuition-paid-amount", acc.paid), ("tuition-outstanding", acc.outstanding), ("tuition-credit", acc.credit)]
+            .map(|(key, amount)| format!("{}: \u{2066}{}\u{2069}", tr.t(key), money.show(amount))),
+    );
+    out
+}
+
+/// The payer's name and their children's: those they pay for now and those behind their charges.
+async fn family(req: &Request<'_>, auth: &Auth, payer: Uuid) -> Result<(String, Vec<String>), Problem> {
+    let today = req.actor.school.today;
+    let mut students = reads::payer_students(&req.tx, payer, today).await.map_err(|e| auth.internal(e))?;
+    let billed = reads::balances(&req.tx, today, reads::BalanceFilter { payer: Some(payer), ..Default::default() }).await.map_err(|e| auth.internal(e))?;
+    students.extend(billed.iter().map(|c| c.student_id));
+    students.sort();
+    students.dedup();
+    let mut names = reads::names(&req.tx, &students, &[payer]).await.map_err(|e| auth.internal(e))?;
+    let name = names.remove(&payer).unwrap_or_default();
+    let mut children: Vec<String> = names.into_values().filter(|n| !n.is_empty()).collect();
+    children.sort();
+    Ok((name, children))
+}
+
 /// The document of a payer account, for the web form and the API.
 pub(crate) async fn print_payer(auth: Auth, db: &Db, services: &Services, payer: Uuid, form: &Form) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -358,8 +396,13 @@ pub(crate) async fn print_payer(auth: Auth, db: &Db, services: &Services, payer:
     let state = account_state(form.pairs().filter(|(k, _)| *k != "cursor"));
     let ids = listing::selection(form);
     let (list, [charges, payments]) = account_list(&req, &auth, payer, &state, ids.as_deref()).await?;
-    let fmt = SchoolFormat::new(&req.actor.school, translator_for_actor(&req.actor));
+    let tr = translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let (name, children) = family(&req, &auth, payer).await?;
+    let acc = reads::account(&req.tx, req.actor.school.today, payer).await.map_err(|e| auth.internal(e))?.unwrap_or_default();
     let mut table = listing::printed(&list, &state, &fmt, "payer_account", "tuition-payer-title", charges, ids.is_some());
+    table.chips.splice(0..0, about(tr, &Money::of(&req.actor, tr), &name, &children, &acc));
+    table.for_family = true;
     if let Some(part) = table.more.first_mut() {
         part.total = payments;
     }
@@ -379,19 +422,11 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, state: &Li
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let today = req.actor.school.today;
     let acc = reads::account(&req.tx, today, payer).await.map_err(|e| auth.internal(e))?.unwrap_or_default();
-    let billed = reads::balances(&req.tx, today, reads::BalanceFilter { payer: Some(payer), ..Default::default() }).await.map_err(|e| auth.internal(e))?;
-    let mut students = reads::payer_students(&req.tx, payer, today).await.map_err(|e| auth.internal(e))?;
-    students.extend(billed.iter().map(|c| c.student_id));
-    students.sort();
-    students.dedup();
-    let names = reads::names(&req.tx, &students, &[payer]).await.map_err(|e| auth.internal(e))?;
-    let name = |id: &Uuid| names.get(id).cloned().unwrap_or_default();
-    f.title = name(&payer);
+    let (name, children) = family(req, auth, payer).await?;
+    f.title = name;
     f.actions.extend(crate::web::conversations::Writer::load(req).await.map_err(|e| auth.internal(e))?.header(payer, db::conversations::direct::Audience::Guardian));
     let can_record = may(&req.actor, Action::RecordTuition);
-    let open_lines = if can_record && acc.credit > 0 { lines(req, auth, payer, 0, typed).await? } else { Vec::new() };
-    let mut children: Vec<String> = students.iter().map(name).filter(|n| !n.is_empty()).collect();
-    children.sort();
+    let open_lines = if can_record && acc.credit > 0 { lines(req, auth, payer, 0, None, typed).await?.0 } else { Vec::new() };
     let (list, _) = account_list(req, auth, payer, state, None).await?;
     let page = AccountPage {
         layout,
@@ -417,7 +452,7 @@ async fn respond_account(req: &Request<'_>, auth: &Auth, payer: Uuid, state: &Li
         open_lines,
         open: !errors.is_empty(),
         errors: errors_text(tr, &errors),
-        new_receipt_href: new_receipt.map(|id| format!("{b}/receipts/{id}")).unwrap_or_default(),
+        new_receipt_href: new_receipt.map(|id| format!("{b}/receipts/{id}?all=1")).unwrap_or_default(),
         f,
     };
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
@@ -433,6 +468,7 @@ async fn account(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, P
         Some("allocated") => Some("tuition-notice-allocated"),
         Some("reversed") => Some("tuition-notice-reversed"),
         Some("refund") => Some("tuition-notice-refund"),
+        Some("repeated") => Some("tuition-payment-repeated"),
         _ => None,
     };
     let new_receipt = q.get("receipt").and_then(|r| r.parse().ok());
@@ -522,10 +558,16 @@ struct PaymentPage {
     v: HashMap<String, String>,
     lines: Vec<Line>,
     remainder: String,
+    /// What every open charge adds up to, shown and as the amount field takes it.
+    open_total: String,
+    pay_all: String,
+    /// The box that keeps a remainder as credit is on the form.
+    ask_credit: bool,
     errors: HashMap<&'static str, String>,
 }
 
-const PAYMENT_FIELDS: [&str; 5] = ["received_on", "method", "reference", "amount", "replaces"];
+const PAYMENT_FIELDS: [&str; 7] = ["received_on", "method", "reference", "amount", "replaces", "request", "charge"];
+const UNALLOCATED: &str = "tuition-unallocated-confirm";
 
 async fn respond_payment(req: &Request<'_>, auth: &Auth, payer: Uuid, typed: &Form, fill: bool, errors: FieldErrors, status: StatusCode) -> Result<Response, Problem> {
     let b = base(&req.actor);
@@ -544,7 +586,7 @@ async fn respond_payment(req: &Request<'_>, auth: &Auth, payer: Uuid, typed: &Fo
     }
     let amount = domain::money::parse(&v["amount"], money.minor_units).unwrap_or(0);
     // "Fill" spreads the amount afresh; otherwise the lines keep what was typed.
-    let lines = if fill { lines(req, auth, payer, amount, &Form::default()).await? } else { lines(req, auth, payer, 0, typed).await? };
+    let (lines, open) = if fill { lines(req, auth, payer, amount, v["charge"].parse().ok(), &Form::default()).await? } else { lines(req, auth, payer, 0, None, typed).await? };
     let allocated: i64 = lines.iter().filter_map(|l| domain::money::parse(&l.value, money.minor_units).ok()).sum();
     let names = reads::names(&req.tx, &[], &[payer]).await.map_err(|e| auth.internal(e))?;
     f.title = format!("{} · {}", tr.t("tuition-record-payment"), names.get(&payer).cloned().unwrap_or_default());
@@ -555,6 +597,9 @@ async fn respond_payment(req: &Request<'_>, auth: &Auth, payer: Uuid, typed: &Fo
         action: format!("{b}/payers/{payer}/payments/new"),
         methods: methods(tr),
         remainder: money.show((amount - allocated).max(0)),
+        open_total: money.show(open),
+        pay_all: money.input(open),
+        ask_credit: errors.0.get("allocations") == Some(&UNALLOCATED) || (!errors.is_empty() && typed.text("keep_credit") == "1"),
         v,
         lines,
         errors: errors_text(tr, &errors),
@@ -563,12 +608,27 @@ async fn respond_payment(req: &Request<'_>, auth: &Auth, payer: Uuid, typed: &Fo
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
-async fn payment_form(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): Ids, Query(q): Q) -> Result<Response, Problem> {
+/// The account of the payer of `request` when it is already a payment: a used form leads there.
+async fn already(req: &Request<'_>, auth: &Auth, request: Option<Uuid>) -> Result<Option<Response>, Problem> {
+    let Some(request) = request else { return Ok(None) };
+    let found = reads::payment(&req.tx, request).await.map_err(|e| auth.internal(e))?;
+    Ok(found.map(|p| see_other(&format!("{}/payers/{}?notice=repeated", base(&req.actor), p.payer_guardian_id))))
+}
+
+async fn payment_form(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, _, payer)): Ids, Query(mut q): Q) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::RecordTuition)?;
     known_payer(&req, &auth, payer).await?;
-    let mut q = q;
+    let query = |q: &HashMap<String, String>| q.iter().map(|(k, v)| format!("{}={}", url_encode(k), url_encode(v))).collect::<Vec<_>>().join("&");
+    // The id is in the address, so Back asks for the same form again (FR-018).
+    let Some(request) = q.get("request").and_then(|r| r.parse::<Uuid>().ok()) else {
+        q.insert("request".into(), uuid_v7((config.now_ms)()).to_string());
+        return Ok(see_other(&format!("{}/payers/{payer}/payments/new?{}", base(&req.actor), query(&q))));
+    };
+    if let Some(used) = already(&req, &auth, Some(request)).await? {
+        return Ok(used);
+    }
     // A replacement starts from the reversed original, read here rather than carried in the URL.
     if let Some(original) = q.get("replaces").and_then(|r| r.parse::<Uuid>().ok()) {
         let p = reads::payment(&req.tx, original).await.map_err(|e| auth.internal(e))?.filter(|p| p.payer_guardian_id == payer);
@@ -579,23 +639,20 @@ async fn payment_form(auth: Auth, Extension(db): Extension<Db>, Path((_, _, paye
         q.entry("reference".into()).or_insert(p.reference.clone().unwrap_or_default());
         q.entry("amount".into()).or_insert(money.input(p.amount));
     }
-    // Pre-fill a single charge when arriving from the follow-up table's Pay action.
-    let mut prefilled_charge = false;
+    // From a fee row: its amount, unless another was typed.
     if let Some(charge_id) = q.get("charge").and_then(|c| c.parse::<Uuid>().ok())
+        && !q.contains_key("amount")
         && let Some(c) = reads::balances(&req.tx, req.actor.school.today, reads::BalanceFilter { charge: Some(charge_id), ..Default::default() })
             .await
             .map_err(|e| auth.internal(e))?
             .into_iter()
             .find(|c| c.outstanding > 0)
     {
-        let amt = Money::of(&req.actor, translator_for_actor(&req.actor)).input(c.outstanding);
-        q.entry("amount".into()).or_insert_with(|| amt.clone());
-        q.entry(format!("alloc_{charge_id}")).or_insert(amt);
-        prefilled_charge = true;
+        q.insert("amount".into(), Money::of(&req.actor, translator_for_actor(&req.actor)).input(c.outstanding));
     }
-    let body = q.iter().map(|(k, v)| format!("{}={}", url_encode(k), url_encode(v))).collect::<Vec<_>>().join("&");
-    let typed = Form::parse(body.as_bytes());
-    respond_payment(&req, &auth, payer, &typed, !prefilled_charge, FieldErrors::default(), StatusCode::OK).await
+    // `manual`: a line was changed by hand, so only what is left is computed again.
+    let fill = !q.contains_key("manual");
+    respond_payment(&req, &auth, payer, &Form::parse(query(&q).as_bytes()), fill, FieldErrors::default(), StatusCode::OK).await
 }
 
 async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): Ids, body: Bytes) -> Result<Response, Problem> {
@@ -604,6 +661,11 @@ async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
     guard(&auth, &req.actor, Action::RecordTuition)?;
     known_payer(&req, &auth, payer).await?;
     let form = Form::parse(&body);
+    let request_id = form.optional("request").and_then(|r| r.parse().ok());
+    // Before the checks below: a repeat finds its charges paid and would be asked about a remainder.
+    if let Some(used) = already(&req, &auth, request_id).await? {
+        return Ok(used);
+    }
     let minor = minor(&req);
     let mut errors = FieldErrors::default();
     let received_on = date(&form.text("received_on"));
@@ -624,7 +686,16 @@ async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
     let (Some(received_on), Some(amount), true) = (received_on, amount, errors.is_empty()) else {
         return respond_payment(&req, &auth, payer, &form, false, errors, StatusCode::UNPROCESSABLE_ENTITY).await;
     };
-    let payment = NewPayment { payer_id: payer, received_on, method: &method, reference: reference.as_deref(), amount, allocations, replaces_id };
+    // Money kept as credit while an open charge could take it is confirmed first (FR-007).
+    let allocated: i64 = allocations.iter().map(|a| a.amount).sum();
+    if form.text("keep_credit") != "1" && amount > allocated {
+        let open: i64 = reads::payable(&req.tx, req.actor.school.today, payer).await.map_err(|e| auth.internal(e))?.iter().map(|b| b.outstanding).sum();
+        if open > allocated {
+            errors.put("allocations", UNALLOCATED);
+            return respond_payment(&req, &auth, payer, &form, allocations.is_empty(), errors, StatusCode::UNPROCESSABLE_ENTITY).await;
+        }
+    }
+    let payment = NewPayment { payer_id: payer, received_on, method: &method, reference: reference.as_deref(), amount, allocations, replaces_id, request_id };
     match writes::record_payment(&req, &payment).await {
         Ok(id) => {
             let receipt_id = receipts::for_payment(&req.tx, id).await.map_err(|e| auth.internal(e))?.map(|(r, _)| r);
@@ -828,5 +899,24 @@ async fn refund(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
             errors.put(if field == "form" { "amount" } else { field }, key);
             respond_refund(&req, &auth, payer, v, errors, StatusCode::UNPROCESSABLE_ENTITY).await
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_amount_fills_the_chosen_charge_then_the_oldest() {
+        let [a, b, c] = [1, 2, 3].map(Uuid::from_u128);
+        let open = [(a, 500), (b, 300), (c, 200)];
+        let of = |amount, first| {
+            let m = spread(&open, amount, first);
+            [m[&a], m[&b], m[&c]]
+        };
+        assert_eq!(of(600, None), [500, 100, 0]);
+        assert_eq!(of(400, Some(c)), [200, 0, 200]);
+        assert_eq!(of(5000, None), [500, 300, 200], "never more than is owed");
+        assert_eq!(of(0, Some(b)), [0, 0, 0]);
     }
 }

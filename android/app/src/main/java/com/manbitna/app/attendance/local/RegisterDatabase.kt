@@ -38,6 +38,8 @@ data class LocalRegisterEntity(
     val schoolStatus: String? = null,
     /** The school's `received_at` for that acknowledgment. */
     val receivedAtIso: String? = null,
+    /** Changes the school refused that the person has not dealt with yet: they stop a submission (004 FR-026). */
+    val conflictsJson: String? = null,
 )
 
 /**
@@ -56,6 +58,8 @@ data class LocalMarkEntity(
     val markedAtIso: String,
     val opId: String,
     val batchId: String?,
+    /** The mark this tap replaces, null when the pupil was unmarked (004 FR-026). */
+    val fromMark: String? = null,
 )
 
 /** A sealed batch (004 R3): its body never changes once sealed; retries resend it as is. */
@@ -181,7 +185,7 @@ interface RegisterDao {
 /**
  * Version 2 (015) adds the owner to every row; version 3 the school's last receipt and the
  * quarantine of version 1 work ([LegacyV1MarkEntity], [LegacyV1BatchEntity]; [MIGRATION_1_3]); version 4
- * the behaviour notes outbox (040).
+ * the behaviour notes outbox (040); version 5 the mark each tap replaces and the refused changes (004 FR-026).
  */
 @Database(
     entities = [
@@ -193,7 +197,7 @@ interface RegisterDao {
         // 040 behaviour notes: the notes outbox (version 4, [MIGRATION_3_4]).
         com.manbitna.app.behaviour.OutboxNoteEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class RegisterDatabase : RoomDatabase() {

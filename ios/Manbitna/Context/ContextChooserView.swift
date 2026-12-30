@@ -71,7 +71,7 @@ struct ContextChooserView: View {
         let current = membership.id == activeMembershipId
         return MbListRow(
             primary: membership.schoolName,
-            secondary: roleAndPerson(role: membership.role, person: membership.personName, formOfAddress: formOfAddress, l10n),
+            secondary: roleAndPerson(role: membership.role, person: membership.personName, formOfAddress: membership.formOfAddress ?? formOfAddress, l10n),
             selected: current, onTap: { onSelect(membership.id) },
             leading: { MbMark(kind: .school, size: 28, palette: Tokens.palette(membership.paletteId)) },
             trailing: {

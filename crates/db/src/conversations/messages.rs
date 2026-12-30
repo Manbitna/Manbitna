@@ -11,7 +11,7 @@ use crate::conversations::{Refusal, direct, rooms, search};
 use crate::inbox::{self, ThreadSummary, ThreadView};
 
 const PAGE: usize = 50;
-/// shortcut: a search matches thread names among this many of the newest threads; a school with more
+/// shortcut: a search matches thread names, subjects and children among this many of the newest threads; a school with more
 /// needs the match in SQL.
 const SEARCHED_THREADS: i64 = 200;
 
@@ -100,7 +100,7 @@ pub struct Found {
     pub posts: Vec<search::SearchHit>,
 }
 
-fn refused(error: inbox::Refusal) -> Refusal {
+pub(crate) fn refused(error: inbox::Refusal) -> Refusal {
     match error {
         inbox::Refusal::Forbidden => Refusal::Forbidden,
         inbox::Refusal::Missing => Refusal::Missing,
@@ -136,14 +136,13 @@ pub async fn list(
                 .map(|c| Item::Conversation(Box::new(c))),
         );
     }
-    // The older threads record no reading, so they are never "unread".
-    if matches!(kind, Kind::All | Kind::Private) && only != Some(Only::Unread) {
+    if matches!(kind, Kind::All | Kind::Private) {
         let view = match only {
             Some(Only::Enquiries) => ThreadView::Office,
             Some(Only::Handover) => ThreadView::Handover,
             _ => ThreadView::Mine,
         };
-        let threads = inbox::recent_threads(req, view, before, PAGE as i64 + 1).await.map_err(refused)?;
+        let threads = inbox::recent_threads(req, view, only == Some(Only::Unread), before, PAGE as i64 + 1).await.map_err(refused)?;
         items.extend(threads.into_iter().map(Item::Thread));
     }
     items.sort_by(|a, b| (b.updated_at(), b.id()).cmp(&(a.updated_at(), a.id())));
@@ -153,7 +152,7 @@ pub async fn list(
     let next_before = items.last().filter(|_| more).map(Item::updated_at);
     let office = req.actor.role.is_office();
     let has = async |view| -> Result<bool, Refusal> {
-        Ok(office && !inbox::recent_threads(req, view, None, 1).await.map_err(refused)?.is_empty())
+        Ok(office && !inbox::recent_threads(req, view, false, None, 1).await.map_err(refused)?.is_empty())
     };
     Ok(Page {
         items,
@@ -176,11 +175,11 @@ pub async fn search(req: &Request<'_>, query: &str, guardian_label: &str) -> Res
         .filter(|c| matches(&c.name))
         .map(|c| Item::Conversation(Box::new(c)))
         .collect();
-    let threads = inbox::recent_threads(req, ThreadView::Mine, None, SEARCHED_THREADS).await.map_err(refused)?;
+    let threads = inbox::recent_threads(req, ThreadView::Mine, false, None, SEARCHED_THREADS).await.map_err(refused)?;
     found.extend(
         threads
             .into_iter()
-            .filter(|t| matches(&t.label) || t.title.as_deref().is_some_and(matches))
+            .filter(|t| [&t.counterpart, &t.title, &t.subject, &t.child].into_iter().flatten().any(|text| matches(text)))
             .map(Item::Thread),
     );
     found.sort_by_key(|i| std::cmp::Reverse(i.updated_at()));

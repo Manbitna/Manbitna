@@ -15,7 +15,20 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** 054 FR-014: how a page anywhere in the school writes to a person it shows. */
-internal class Writer(val api: ConversationsApi, val open: (conversationId: String) -> Unit)
+internal class Writer(
+    val api: ConversationsApi,
+    /** [draft] is put in the message field for the person to change; it is never sent by itself (166). */
+    val open: (conversationId: String, draft: String?) -> Unit,
+) {
+    /** The conversation with a person the server already said may be written to. */
+    suspend fun write(personId: String, audience: String, draft: String? = null) = try {
+        api.openDirect(personId, audience)?.let { open(it, draft) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+}
 
 internal val LocalWriter = compositionLocalOf<Writer?> { null }
 
@@ -41,14 +54,7 @@ internal fun rememberWrite(ids: List<String>, audience: String): Map<String, () 
     }
     return people.mapValues { (_, person) ->
         {
-            scope.launch {
-                try {
-                    writer.api.openDirect(person, audience)?.let(writer.open)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                }
-            }
+            scope.launch { writer.write(person, audience) }
             Unit
         }
     }
@@ -57,7 +63,7 @@ internal fun rememberWrite(ids: List<String>, audience: String): Map<String, () 
 /** A search row's «مراسلة»: [id] may be a person, staff or guardian id. */
 internal suspend fun Writer.openFor(id: String, audience: String) {
     val person = api.writable(listOf(id)).firstOrNull { it.audience == audience && it.joined }?.personId ?: return
-    api.openDirect(person, audience)?.let(open)
+    api.openDirect(person, audience)?.let { open(it, null) }
 }
 
 @Composable

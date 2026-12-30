@@ -149,8 +149,8 @@ paths:
     parameters: [ { $ref: "#/components/parameters/membershipId" }, { $ref: "#/components/parameters/noteId" } ]
     put:
       operationId: setBehaviourFollowUp
-      description: Directors only. A null date clears the follow-up.
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { on: { type: string, format: date, nullable: true } } } } } }
+      description: "Directors only. A date sets or moves the follow-up. Without one, `done: true` closes it as done (FR-045) and otherwise it is cancelled. A date with `done: true` is refused."
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { on: { type: string, format: date, nullable: true }, done: { type: boolean, default: false } } } } } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/NoteDetail" } } } }
   /m/{membershipId}/behaviour-notes/{noteId}/contact-outcome:
@@ -279,6 +279,7 @@ components:
         studentName: { type: string }
         authorName: { type: string }
         authorGender: { type: string, enum: [male, female], nullable: true, description: "For gendered wording (العلّمة/المعلّم, المديرة/المدير); null when unset (masculine)." }
+        authorRole: { type: string, description: "FR-046: `teacher` or `director`, the role held when writing. `director` signs with `behaviour-family-from-director`, `teacher` with `behaviour-family-from`." }
         kind: { $ref: "#/components/schemas/Kind" }
         motiveLabels: { type: array, maxItems: 2, items: { type: string }, description: At most two in lists (FR-019). }
         audience: { $ref: "#/components/schemas/Audience" }
@@ -308,6 +309,7 @@ components:
       required: [kind, actorName, at]
       properties:
         kind: { type: string, enum: [sent, direction_read, direction_acknowledged, forwarded, opened, acknowledged, replied, corrected, called, follow_up_set, follow_up_cleared, withdrawn] }
+        followUpDone: { type: boolean, description: "FR-045: with `follow_up_cleared`, the follow-up was done («تمّت المتابعة»), not cancelled. A separate field because installed iPhone apps refuse an unknown kind (038 R18)." }
         actorName: { type: string }
         actorGender: { type: string, enum: [male, female], nullable: true, description: "For gendered wording (العلّمة/المعلّم, المديرة/المدير); null when unset (masculine)." }
         at: { type: string, format: date-time }
@@ -346,11 +348,14 @@ components:
         text: { type: string }
         authorName: { type: string }
         authorGender: { type: string, enum: [male, female], nullable: true, description: "For gendered wording (العلّمة/المعلّم, المديرة/المدير); null when unset (masculine)." }
+        authorRole: { type: string, description: "FR-046: `teacher` or `director`, the role held when writing. `director` signs with `behaviour-family-from-director`, `teacher` with `behaviour-family-from`." }
         directionWord: { type: string }
         sentAt: { type: string, format: date-time }
         corrected: { type: boolean }
         versions: { type: array, items: { $ref: "#/components/schemas/Version" } }
         withdrawnReason: { type: string, nullable: true }
+        withdrawnByRole: { type: string, description: "FR-046: `teacher` or `director`, who withdrew it; with a withdrawnReason only. `director` reads `behaviour-family-withdrawn-director`." }
+        withdrawnByGender: { type: string, enum: [male, female], nullable: true }
     StaffMessage:
       type: object
       required: [id, senderName, text, at]

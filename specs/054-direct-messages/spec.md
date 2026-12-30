@@ -135,20 +135,28 @@ One button creates everything. The group audience is picked from a short section
 **Reaching a conversation**
 
 - **FR-014**: Wherever a viewer sees a person they may write to, a «مراسلة» action MUST open the conversation in one step: teacher and employee pages and directory rows, pupil page guardians, guardian and family pages, group page teachers and guardians, the people directory, search and actions, the absence call sheet and follow-up, activity supervisors, and the tuition payer page.
+  *Amended 2026-12-29*: the action MAY open the conversation with a draft in the message field. The person edits and sends it; opening sends nothing. A group page also offers, to those who may publish to that
+  group, writing a notice to that class (005 FR-038).
 - **FR-015**: A direct conversation MUST link to the other person's page when the viewer may see that page.
 
 **The Messages destination**
 
 - **FR-016**: «الرسائل» MUST open on one conversation list holding direct messages, existing private threads, group rooms and official discussions, newest activity first. Announcements and suggestions keep their own tabs.
-- **FR-017**: Each row MUST show the other person or the room's name, their role or the kind, the last message, when, and the unread count where the product records it (old private threads do not).
+- **FR-017**: Each row MUST show the other person or the room's name, their role or the kind, the last message, when, and the unread count.
+  *Amended 2026-12-29*: a private thread's row names the other party, the notice subject or title when there is
+  one and the child, shows the last message and the viewer's own unread count. To a family, the other party of an
+  office thread is the school's administration, never the member in charge. A thread offered for hand-over names
+  nobody and shows nothing of its content.
 - **FR-018**: The list MUST offer a kind switch (all, private, groups, discussions) and, behind a filter button, unread, enquiries and hand-over, each only to those who have them.
-- **FR-019**: Search MUST return matching conversations, then people the viewer may write to who have no conversation yet, then messages containing the text (old private threads are found by name only), never anything the viewer may not read.
-- **FR-020**: The Messages count MUST add unread announcements and unread conversations; muted conversations add nothing.
+- **FR-019**: Search MUST return matching conversations, then people the viewer may write to who have no conversation yet, then messages containing the text (old private threads are found by name, notice subject and child), never anything the viewer may not read.
+- **FR-020**: The Messages count MUST add unread announcements and unread conversations, old private threads included; muted conversations add nothing.
 - **FR-021**: Existing private threads MUST keep their participants, assignment, resolution and review rules unchanged; only where they are listed changes.
 
 **Creating**
 
 - **FR-022**: «رسالة جديدة» MUST be one list with one search: the things the viewer may create («مجموعة جديدة», «إعلان», «نقاش رسمي»), then the people they may write to, by section. Typing leaves only matching people.
+  *Amended 2026-12-29*: a guardian's row names their pupils and classes, limited to what the viewer may see, and a
+  pupil's name finds their guardians.
 - **FR-023**: What may be created MUST stay as 005 and 031 define it. A guardian's button remains the office enquiry.
 - **FR-024**: The group audience picker MUST offer, on web and phones: all staff as a parent that can be opened to choose by name, teachers only, class guardians and class teachers. It MUST show chosen audiences as removable chips with the deduplicated count.
 - **FR-025**: «نقاش رسمي» MUST open the announcement composer with discussion on; the composer lets the sender switch between announcement and official discussion. 031 FR-001 and FR-002 limits are unchanged, and the choice is shown unavailable when the school has discussions off.

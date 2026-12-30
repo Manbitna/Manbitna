@@ -191,8 +191,19 @@ async fn calendar_week(auth: Auth, Extension(db): Extension<Db>, Query(query): Q
     let tr = translator_for_actor(&req.actor);
     let (from, to) = window(&query, &auth, tr)?;
     let subject = subject_query(&query, &auth)?;
-    reach_subject(&req, &auth, subject, from, to).await?;
+    // 019 FR-010: a teacher's own week. Their other subjects, a colleague included, go through the policy.
+    let own = match subject {
+        Subject::Teacher(id) if req.actor.role == Role::Teacher => {
+            let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
+            LinkSet::load(&req, today).await.map_err(|e| auth.internal(e))?.is_own(id)
+        }
+        _ => false,
+    };
+    if !own {
+        reach_subject(&req, &auth, subject, from, to).await?;
+    }
     let viewer = match (subject, req.actor.role) {
+        (Subject::Teacher(_), Role::Teacher) => CalendarViewer::Teacher,
         (Subject::Student(student), Role::Guardian) => CalendarViewer::Family { reach: Reach::Guardian, student },
         (Subject::Student(student), Role::Student) => CalendarViewer::Family { reach: Reach::Student, student },
         _ => CalendarViewer::Subject(subject),
@@ -212,11 +223,11 @@ async fn today_list(
         today::DEF,
         query.iter().map(|(k, v)| (k.as_str(), v.as_str())),
     );
-    let (_, _, items, views) = today::items(req, config, tr, &state).await?;
+    let (_, _, items, views, registers) = today::items(req, config, tr, &state).await?;
     let raw = |id: Uuid| {
         let item = items.iter().find(|i| i.id == id)?;
         let view = views.iter().find(|v| v.id == id)?;
-        Some(session_list::json(item, view, tr))
+        Some(session_list::json(item, view, tr, registers.of(view)))
     };
     Ok(crate::queue::answer(
         &state,

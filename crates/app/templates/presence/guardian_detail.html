@@ -32,9 +32,14 @@
     </div>
   </fieldset>
 </form>
-<details class="card stack" id="someone-else"{% if someone_open %} open{% endif %}>
+<div class="cluster">
+<form method="post" action="{{ action }}" data-testid="presence-answer-call-me">
+  <input type="hidden" name="kind" value="callMe">
+  <button class="btn" data-variant="secondary" type="submit">{{ label_call_me }}</button>
+</form>
+<details id="someone-else"{% if someone_open %} open{% endif %}>
   <summary class="btn" data-variant="secondary">{{ label_someone }}</summary>
-  <form method="post" action="{{ action }}" class="stack form-body" data-testid="presence-answer-someone">
+  <form method="post" action="{{ action }}" class="card stack form-body" data-testid="presence-answer-someone">
     <input type="hidden" name="kind" value="someoneElse">
     <div class="field"><label class="field-label" for="other-name">{{ tr.t("presence-app-other-name") }}</label><div class="field-wrap"><input class="field-input" id="other-name" name="other_name" type="text" maxlength="80" required dir="auto"></div></div>
     <div class="field"><label class="field-label" for="other-rel">{{ tr.t("presence-app-other-relationship") }}</label><div class="field-wrap"><input class="field-input" id="other-rel" name="other_relationship" type="text" maxlength="40" required dir="auto"></div></div>
@@ -47,10 +52,7 @@
     <button class="btn" data-variant="primary" type="submit">{{ tr.t("presence-app-send-answer") }}</button>
   </form>
 </details>
-<form method="post" action="{{ action }}" data-testid="presence-answer-call-me">
-  <input type="hidden" name="kind" value="callMe">
-  <button class="btn" data-variant="secondary" type="submit">{{ label_call_me }}</button>
-</form>
+</div>
 {% else %}
 {% if !slots.is_empty() %}
 <section class="card stack" aria-labelledby="presence-slots-h">

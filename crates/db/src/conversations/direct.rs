@@ -1,6 +1,8 @@
 //! 054 direct messages: opening, who may write, recipients, and the office's logged review.
 //! The rule is `domain::conversations::may_message`; this file only loads its facts.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, Utc};
 use domain::Role;
 use domain::conversations::{may_message, valid_reason};
@@ -52,6 +54,16 @@ pub struct Recipient {
     pub joined: bool,
     /// FR-011: to call someone who has not joined; the office's view only.
     pub phone: Option<String>,
+    /// 012 FR-019: `f` or `m`, for the role's title.
+    pub form_of_address: Option<String>,
+    /// A guardian's pupils and their classes, within the viewer's reach (FR-022).
+    pub pupils: Vec<Pupil>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Pupil {
+    pub name: String,
+    pub class: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -60,6 +72,7 @@ pub struct Peer {
     pub person_id: Uuid,
     pub name: String,
     pub role: Role,
+    pub form_of_address: Option<String>,
     /// FR-015: the person's records, for «الملف».
     pub staff_id: Option<Uuid>,
     pub guardian_id: Option<Uuid>,
@@ -157,7 +170,8 @@ pub(crate) async fn peer(req: &Request<'_>, conversation_id: Uuid) -> Result<Pee
             "SELECT m.id, m.person_id, coalesce(p.name_ar, p.name_latin, ''), m.role::text,
                     (SELECT st.id FROM staff st WHERE st.school_id = m.school_id AND st.person_id = m.person_id
                       ORDER BY st.starts_on DESC LIMIT 1),
-                    (SELECT g.id FROM guardians g WHERE g.school_id = m.school_id AND g.person_id = m.person_id LIMIT 1)
+                    (SELECT g.id FROM guardians g WHERE g.school_id = m.school_id AND g.person_id = m.person_id LIMIT 1),
+                    p.form_of_address
              FROM conversations c
              JOIN memberships m ON m.school_id = c.school_id
                AND m.id = CASE WHEN c.direct_low = app.current_membership_id() THEN c.direct_high ELSE c.direct_low END
@@ -174,6 +188,7 @@ pub(crate) async fn peer(req: &Request<'_>, conversation_id: Uuid) -> Result<Pee
         role: Role::parse(row.get::<_, &str>(3)).ok_or(Refusal::Invalid)?,
         staff_id: row.get(4),
         guardian_id: row.get(5),
+        form_of_address: row.get(6),
     })
 }
 
@@ -255,7 +270,38 @@ pub async fn open(req: &Request<'_>, person_id: Uuid, audience: Audience) -> Res
     Ok(Opened::Conversation(rows.first().ok_or(Refusal::Conflict)?.get(0)))
 }
 
-/// FR-001 to FR-004, FR-011: the people the actor may write to, filtered by an Arabic-tolerant name search.
+/// Each guardian's current pupils through a verified link: all of them for the office, for a teacher only those
+/// they teach or cover today.
+async fn guardian_pupils(req: &Request<'_>) -> Result<HashMap<Uuid, Vec<Pupil>>, Refusal> {
+    let rows = req
+        .tx
+        .query_typed(
+            "WITH today AS (SELECT (now() AT TIME ZONE timezone)::date AS d FROM schools WHERE id = app.current_school_id()),
+             reach AS (SELECT app.student_ids_in_reach(app.current_membership_id(), today.d) AS id FROM today WHERE $1)
+             SELECT ga.person_id, coalesce(p.name_ar, p.name_latin, ''),
+                    (SELECT string_agg(g.label, '، ' ORDER BY g.label) FROM group_enrolments e
+                      JOIN groups g ON g.school_id = e.school_id AND g.id = e.group_id AND g.archived_at IS NULL
+                     WHERE e.school_id = s.school_id AND e.student_id = s.id AND daterange(e.starts_on, e.ends_on) @> today.d)
+             FROM today, guardian_links gl
+             JOIN guardians ga ON ga.school_id = gl.school_id AND ga.id = gl.guardian_id
+             JOIN students s ON s.school_id = gl.school_id AND s.id = gl.student_id AND s.status = 'enrolled'
+             JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id
+             WHERE gl.school_id = app.current_school_id() AND gl.verified_at IS NOT NULL
+               AND daterange(gl.starts_on, gl.ends_on) @> today.d
+               AND (NOT $1 OR s.id IN (SELECT id FROM reach))
+             ORDER BY 2, s.id",
+            &[(&(req.actor.role == Role::Teacher), Type::BOOL)],
+        )
+        .await?;
+    let mut out: HashMap<Uuid, Vec<Pupil>> = HashMap::new();
+    for r in &rows {
+        out.entry(r.get(0)).or_default().push(Pupil { name: r.get(1), class: r.get(2) });
+    }
+    Ok(out)
+}
+
+/// FR-001 to FR-004, FR-011, FR-022: the people the actor may write to, filtered by an Arabic-tolerant search on
+/// their name or, for a guardian, a pupil's. `usize::MAX` asks who may be written to and leaves the pupils out.
 pub async fn recipients(req: &Request<'_>, query: &str, limit: usize) -> Result<Vec<Recipient>, Refusal> {
     let actor = req.actor.role;
     if matches!(actor, Role::Student | Role::Guardian) {
@@ -290,7 +336,8 @@ pub async fn recipients(req: &Request<'_>, query: &str, limit: usize) -> Result<
                 CASE WHEN NOT c.joined AND $2 THEN (
                     SELECT n.number_e164 FROM contact_numbers n
                     WHERE n.school_id = app.current_school_id() AND n.person_id = c.person_id AND n.ends_on IS NULL
-                    ORDER BY n.verified_at DESC NULLS LAST LIMIT 1) END
+                    ORDER BY n.verified_at DESC NULLS LAST LIMIT 1) END,
+                p.form_of_address
          FROM candidates c
          JOIN persons p ON p.school_id = app.current_school_id() AND p.id = c.person_id AND p.archived_at IS NULL
          WHERE c.person_id <> app.current_person_id()
@@ -299,14 +346,18 @@ pub async fn recipients(req: &Request<'_>, query: &str, limit: usize) -> Result<
     let office = actor.is_office();
     let rows = req.tx.query_typed(&sql, &[(&teacher_only, Type::BOOL), (&office, Type::BOOL)]).await?;
     let needle = arabic::normalise(query.trim());
-    Ok(rows
+    let mut pupils = if limit == usize::MAX { HashMap::new() } else { guardian_pupils(req).await? };
+    let matches = |text: &str| arabic::normalise(text).contains(&needle);
+    let of_pupil = |r: &tokio_postgres::Row| {
+        r.get::<_, bool>(5) && pupils.get(&r.get::<_, Uuid>(0)).is_some_and(|found| found.iter().any(|p| matches(&p.name)))
+    };
+    let found: Vec<_> = rows
         .iter()
-        .filter(|r| {
-            needle.is_empty()
-                || arabic::normalise(r.get::<_, &str>(1)).contains(&needle)
-                || arabic::normalise(r.get::<_, &str>(2)).contains(&needle)
-        })
+        .filter(|r| needle.is_empty() || matches(r.get(1)) || matches(r.get(2)) || of_pupil(r))
         .take(limit)
+        .collect();
+    Ok(found
+        .into_iter()
         .map(|r| Recipient {
             person_id: r.get(0),
             name: r.get(1),
@@ -314,6 +365,8 @@ pub async fn recipients(req: &Request<'_>, query: &str, limit: usize) -> Result<
             role: r.get::<_, Option<&str>>(3).and_then(Role::parse),
             joined: r.get(4),
             phone: r.get(6),
+            form_of_address: r.get(7),
+            pupils: if r.get(5) { pupils.remove(&r.get::<_, Uuid>(0)).unwrap_or_default() } else { Vec::new() },
         })
         .collect())
 }

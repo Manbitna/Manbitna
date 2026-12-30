@@ -387,8 +387,20 @@ async fn cancel_pushes_and_history_cannot_be_rewritten() {
     let mut conn = db.app().await;
     let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let id = send(&req, family::STUDENT_AMINE, urgent(vec![family::GUARDIAN_FATIMA])).await.unwrap().request_id;
-    let (reminder, n) = presence::remind(&req, id).await.unwrap();
-    assert_eq!(n, 1);
+    // Fatima has no device and no email alerts: nothing is recorded (FR-065).
+    let (none, told) = presence::remind(&req, id).await.unwrap();
+    assert_eq!((none, told), (None, presence::Reminded { reminded: 0, unreachable: 1 }));
+    db.owner
+        .execute(
+            "INSERT INTO notification_email_preferences (school_id, membership_id, category, enabled) VALUES ($1, $2, 'urgent_presence_requests', true)",
+            &[&ids::SIDR, &family::MEMBERSHIP_SIDR_FATIMA],
+        )
+        .await
+        .unwrap();
+    let (reminder, told) = presence::remind(&req, id).await.unwrap();
+    assert_eq!(told, presence::Reminded { reminded: 1, unreachable: 0 }, "email reaches her (050 FR-005)");
+    let detail = presence::office_detail(&req, id).await.unwrap();
+    assert_eq!(presence::pupil_state(detail.request.state, &detail.guardians), RowState::NoAnswer, "her row agrees with the count");
     let intent = presence::cancel(&req, id, "الطلب أُرسل خطأ").await.unwrap().expect("a push");
     req.commit().await.unwrap();
     assert_eq!(alerted(&db, reminder.unwrap()).await.0.as_str(), "urgent_request_reminded");
@@ -441,11 +453,12 @@ async fn group_request_of_a_cancelled_session() {
     assert_eq!(place, None, "empty: «مكتب الإدارة» is rendered (FR-010)");
     assert_eq!(n as usize, included);
 
-    // Group tracking: every pupil not reached (no guardian), print recorded and the reason stays out of it.
+    // Group tracking: no pupil has a verified guardian (FR-065), print recorded and the reason stays out of it.
     let req = attendance::act_as(&db, &mut conn, Who::Director).await;
     let g = presence::group(&req, sent.group_id).await.unwrap();
     assert_eq!(g.rows.len(), included);
-    assert!(g.rows.iter().all(|s| s.state == RowState::NotReached));
+    assert!(g.rows.iter().all(|s| s.state == RowState::NoGuardian));
+    assert_eq!(preview.iter().filter(|p| p.excluded.is_none() && p.recipients == 0).count(), included);
     presence::printed(&req, sent.group_id).await.unwrap();
     let on_day = presence::groups_on(&req, g.session_date).await.unwrap();
     assert_eq!(on_day, vec![(r.session, sent.group_id, 0, included as i64)]);

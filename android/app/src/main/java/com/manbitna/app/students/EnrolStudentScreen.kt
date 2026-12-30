@@ -1,5 +1,6 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.ui.components.MbDateField
 import com.manbitna.app.ui.components.MbProfilePhotoPicker
 import com.manbitna.app.ui.components.ProfilePhotoDraft
 import androidx.compose.foundation.background
@@ -22,6 +23,15 @@ import com.manbitna.api.students.StudentDetail
 import com.manbitna.api.students.StudentStatus
 import com.manbitna.api.students.VerificationDocument
 import com.manbitna.app.R
+import com.manbitna.api.students.GuardianCandidate
+import com.manbitna.app.api.SchedulingApi
+import com.manbitna.app.groups.GroupField
+import com.manbitna.app.guardians.CandidateRow
+import com.manbitna.app.guardians.GuardianMatchRow
+import com.manbitna.app.guardians.childrenLine
+import com.manbitna.app.ui.components.MbFieldMessage
+import com.manbitna.app.ui.components.revealOnError
+import com.manbitna.app.home.AskBeforeLeaving
 import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -51,6 +61,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun EnrolStudentScreen(
     viewModel: EnrolStudentViewModel,
+    groups: SchedulingApi,
     onEnrolled: (StudentDetail) -> Unit,
     onOpenExistingStudent: (String) -> Unit,
     onBack: () -> Unit,
@@ -78,6 +89,14 @@ fun EnrolStudentScreen(
         studentRequest { viewModel.searchName(query) }
     }
 
+    AskBeforeLeaving { (viewModel.uiState.typed || photo.jpeg != null) && viewModel.uiState.created == null }
+
+    // A refusal is shown where it is: the first refused field, or the box of what the school already has.
+    val first = state.firstProblem
+    @Composable
+    fun Modifier.at(key: String): Modifier = revealOnError(first == key, state.attempt)
+    val send: () -> Unit = { scope.launch { studentRequest { viewModel.submit(photo.jpeg) } } }
+
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
             title = stringResource(R.string.students_new_title),
@@ -103,10 +122,6 @@ fun EnrolStudentScreen(
                 MbButton(text = stringResource(R.string.action_continue), onClick = { onEnrolled(record) })
                 return@Column
             }
-            if (state.errorBanner != null) {
-                MbBanner(kind = MbBannerKind.Error, text = state.errorBanner)
-            }
-
             // 2. Student details
             MbSectionHeader(text = stringResource(R.string.students_section_student))
             MbProfilePhotoPicker(photo)
@@ -115,6 +130,7 @@ fun EnrolStudentScreen(
                 onValueChange = { viewModel.updateStudent(nameAr = it) },
                 label = stringResource(R.string.field_name_ar),
                 error = state.fieldErrors["name_ar"],
+                modifier = Modifier.at("name_ar"),
             )
             state.nameMatches.forEach { student ->
                 MbListRow(
@@ -129,20 +145,24 @@ fun EnrolStudentScreen(
                 label = stringResource(R.string.field_name_latin),
                 kind = MbFieldKind.Ltr,
                 error = state.fieldErrors["name_latin"],
+                modifier = Modifier.at("name_latin"),
             )
             MbRadioGroup(
                 options = Sex.entries.map { MbOption(it.wire, stringResource(StudentLabels.sex(it))) },
-                selectedId = state.sex.wire,
+                selectedId = state.sex?.wire,
                 onSelect = { wire -> Sex.fromWire(wire)?.let { viewModel.updateStudent(sex = it) } },
                 legend = stringResource(R.string.students_field_sex),
+                error = state.fieldErrors["sex"],
+                required = true,
+                modifier = Modifier.at("sex"),
             )
-            MbTextField(
+            MbDateField(
                 value = state.dateOfBirth,
                 onValueChange = { viewModel.updateStudent(dateOfBirth = it) },
                 label = stringResource(R.string.students_field_dob),
-                kind = MbFieldKind.Ltr,
                 help = stringResource(R.string.students_validation_dob),
                 error = state.fieldErrors["date_of_birth"],
+                modifier = Modifier.at("date_of_birth"),
                 required = true,
             )
             MbTextField(
@@ -152,6 +172,7 @@ fun EnrolStudentScreen(
                 kind = MbFieldKind.Ltr,
                 help = stringResource(R.string.students_school_number_help),
                 error = state.fieldErrors["school_number"],
+                modifier = Modifier.at("school_number"),
             )
             MbSwitch(
                 checked = state.adultLearner,
@@ -165,6 +186,12 @@ fun EnrolStudentScreen(
                 selectedId = state.status.wire,
                 onSelect = { wire -> StudentStatus.fromWire(wire)?.let { viewModel.updateStudent(status = it) } },
                 legend = stringResource(R.string.students_field_status),
+                error = state.fieldErrors["status"],
+                modifier = Modifier.at("status"),
+            )
+            GroupField(
+                groups, state.group, viewModel::pickGroup, state.fieldErrors,
+                Modifier.at("group_id").at("capacity_override_reason"),
             )
 
             // 3. Guardian sections
@@ -187,7 +214,7 @@ fun EnrolStudentScreen(
             state.searchCandidates.forEach { c ->
                 MbListRow(
                     primary = c.displayName,
-                    secondary = stringResource(R.string.guardians_use_for_student),
+                    secondary = childrenLine(c.childrenNames, c.childrenCount).takeIf { c.guardianId != null } ?: stringResource(R.string.guardians_use_for_student),
                     onClick = { viewModel.linkCandidate(c) },
                 )
             }
@@ -200,6 +227,10 @@ fun EnrolStudentScreen(
                     canInvite = viewModel.canInvite,
                     fieldErrors = state.fieldErrors,
                     onChange = { transform -> viewModel.updateGuardian(idx, transform) },
+                    matches = state.guardianMatches[idx].orEmpty(),
+                    onSearch = { query -> studentRequest { viewModel.searchGuardian(idx, query) } },
+                    onLink = { viewModel.linkCandidate(it, idx) },
+                    reveal = { field -> Modifier.at("guardians.$idx.$field") },
                 )
             }
             if (state.guardians.size < 3) {
@@ -207,13 +238,14 @@ fun EnrolStudentScreen(
                     text = stringResource(R.string.guardians_add_action),
                     variant = MbButtonVariant.Secondary,
                     onClick = viewModel::addGuardianSlot,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
             // 4. 409 Advisory confirmation section
             val conflict = state.pendingConflict
             if (conflict != null) {
-                MbBanner(kind = MbBannerKind.Warning, text = stringResource(R.string.students_conflict_hint))
+                MbBanner(kind = MbBannerKind.Warning, text = state.errorBanner ?: stringResource(R.string.students_conflict_hint), modifier = Modifier.at(CONFLICT))
                 if ("distinct_from" in conflict.needs) {
                     conflict.matches.mapNotNull { it.student }.forEach { m ->
                         MbListRow(primary = m.displayName, secondary = "\u2066${m.schoolNumber}\u2069")
@@ -225,8 +257,10 @@ fun EnrolStudentScreen(
                     )
                 }
                 if ("shared_phone" in conflict.needs) {
-                    conflict.matches.mapNotNull { it.guardian }.forEach { m ->
-                        MbListRow(primary = m.displayName)
+                    conflict.matches.filter { it.guardian != null }.forEach { m ->
+                        GuardianMatchRow(m, viewModel.draftOf(m)?.relationship, loading = state.submitting) {
+                            scope.launch { studentRequest { viewModel.linkMatch(m, photo.jpeg) } }
+                        }
                     }
                     MbCheckbox(
                         checked = state.confirmSharedPhone,
@@ -236,12 +270,16 @@ fun EnrolStudentScreen(
                 }
             }
 
+            // What no field above shows, beside the button that was pressed.
+            if (state.errorBanner != null && conflict == null) {
+                MbBanner(kind = MbBannerKind.Error, text = (listOf(state.errorBanner) + state.elsewhere).joinToString(" "))
+            }
             if (state.created == null) MbButton(
                 text = stringResource(R.string.students_submit_enrol),
                 size = MbButtonSize.Wide,
                 loading = state.submitting,
                 enabled = !photo.loading,
-                onClick = { scope.launch { studentRequest { viewModel.submit(photo.jpeg) } } },
+                onClick = send,
             )
         }
     }
@@ -255,8 +293,16 @@ private fun GuardianDraftSection(
     canInvite: Boolean,
     fieldErrors: Map<String, String>,
     onChange: ((GuardianDraft) -> GuardianDraft) -> Unit,
+    matches: List<GuardianCandidate>,
+    onSearch: suspend (String) -> Unit,
+    onLink: (GuardianCandidate) -> Unit,
+    reveal: @Composable (field: String) -> Modifier,
 ) {
     val space = LocalMbSpacing.current
+    LaunchedEffect(draft.nameAr) {
+        if (draft.nameAr.isNotBlank()) kotlinx.coroutines.delay(300)
+        onSearch(draft.nameAr)
+    }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(space.s2),
@@ -276,7 +322,10 @@ private fun GuardianDraftSection(
                 onValueChange = { v -> onChange { it.copy(nameAr = v) } },
                 label = stringResource(R.string.field_name_ar),
                 error = fieldErrors["guardians.$index.name_ar"],
+                modifier = reveal("name_ar"),
             )
+            if (matches.isNotEmpty()) MbFieldMessage(stringResource(R.string.guardians_in_school))
+            matches.forEach { c -> CandidateRow(c) { onLink(c) } }
             MbTextField(
                 value = draft.nameLatin,
                 onValueChange = { v -> onChange { it.copy(nameLatin = v) } },
@@ -291,6 +340,7 @@ private fun GuardianDraftSection(
                     kind = MbFieldKind.Ltr,
                     help = stringResource(R.string.guardians_phone_help),
                     error = fieldErrors["guardians.$index.phone"],
+                    modifier = reveal("phone"),
                 )
             }
             MbTextField(
@@ -299,6 +349,7 @@ private fun GuardianDraftSection(
                 label = stringResource(R.string.guardians_field_email),
                 kind = MbFieldKind.Ltr,
                 error = fieldErrors["guardians.$index.email"],
+                modifier = reveal("email"),
             )
             if (canInvite && draft.email.isNotBlank()) {
                 MbCheckbox(
@@ -317,10 +368,11 @@ private fun GuardianDraftSection(
 
         MbSelect(
             options = Relationship.assignable.map { MbOption(it.wire, stringResource(StudentLabels.relationship(it))) },
-            selectedId = draft.relationship.wire,
+            selectedId = draft.relationship?.wire,
             onSelect = { wire -> Relationship.fromWire(wire)?.let { r -> onChange { it.copy(relationship = r) } } },
             label = stringResource(R.string.guardians_field_relationship),
             error = fieldErrors["guardians.$index.relationship"],
+            modifier = reveal("relationship"),
         )
         MbCheckbox(
             checked = draft.receivesAttendance,
@@ -343,6 +395,8 @@ private fun GuardianDraftSection(
             selectedId = draft.verificationDocument?.wire.orEmpty(),
             onSelect = { wire -> onChange { it.copy(verificationDocument = VerificationDocument.fromWire(wire.ifEmpty { null })) } },
             label = stringResource(R.string.guardians_verify_document),
+            error = fieldErrors["guardians.$index.verification"],
+            modifier = reveal("verification"),
         )
     }
 }

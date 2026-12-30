@@ -51,7 +51,7 @@ WITH recipient_entries AS MATERIALIZED (
     ) note_state ON n.id IS NOT NULL
     LEFT JOIN LATERAL (
         SELECT v.follow_up_on FROM behaviour_note_events v WHERE v.school_id = e.school_id AND v.note_id = n.id
-          AND v.kind IN ('follow_up_set', 'follow_up_cleared') ORDER BY v.at DESC, v.id DESC LIMIT 1
+          AND v.kind IN ('follow_up_set', 'follow_up_done', 'follow_up_cleared') ORDER BY v.at DESC, v.id DESC LIMIT 1
     ) note_due ON true
     LEFT JOIN suggestions s ON e.event_kind = 'suggestion_submitted' AND s.school_id = e.school_id AND s.id = e.target_id
       AND app.current_actor_role() = 'director'
@@ -60,7 +60,9 @@ WITH recipient_entries AS MATERIALIZED (
     LEFT JOIN cover_decisions d ON e.event_kind = 'cover_work' AND d.school_id = e.school_id AND d.id = e.target_id
     LEFT JOIN extra_sessions x ON e.event_kind = 'extra_session' AND x.school_id = e.school_id AND x.session_id = e.target_id
     LEFT JOIN operator_accesses oa ON e.event_kind = 'operator_access' AND oa.school_id = e.school_id AND oa.id = e.target_id
-    WHERE oa.id IS NOT NULL OR p.id IS NOT NULL OR n.id IS NOT NULL OR s.id IS NOT NULL OR a.id IS NOT NULL
+    LEFT JOIN students pupil ON e.event_kind = 'pupil_absence' AND pupil.school_id = e.school_id AND pupil.id = e.target_id
+      AND pupil.status = 'enrolled'
+    WHERE pupil.id IS NOT NULL OR oa.id IS NOT NULL OR p.id IS NOT NULL OR n.id IS NOT NULL OR s.id IS NOT NULL OR a.id IS NOT NULL
        OR d.id IS NOT NULL OR x.session_id IS NOT NULL OR ac.id IS NOT NULL
 ), visible AS (
     SELECT id, school_id, recipient_membership_id, event_kind, target_id, cover_session_id,

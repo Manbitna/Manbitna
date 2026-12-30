@@ -63,9 +63,12 @@ test('single-month payment prints with the school copy and the payer reads their
     await expect(page.locator('input[name="amount"]')).toHaveValue('8500.00');
     await expect(page.locator(`input[name="alloc_${chargeId}"]`)).toHaveValue('8500.00');
   } else {
-    await page.goto(`${accountPath}/payments/new`);
-    await page.fill('input[name="amount"]', '8500');
-    await page.fill(`input[name="alloc_${chargeId}"]`, '8500');
+    // Typing the amount fills the charge it came for (FR-007).
+    await page.goto(`${accountPath}/payments/new?charge=${chargeId}`);
+    await page.fill('input[name="amount"]', '');
+    await expect(page.locator(`input[name="alloc_${chargeId}"]`)).toHaveValue('');
+    await page.locator('input[name="amount"]').pressSequentially('8500');
+    await expect(page.locator(`input[name="alloc_${chargeId}"]`)).toHaveValue('8500.00');
   }
   await page.fill('input[name="received_on"]', '2026-12-03');
   await page.locator('[data-testid="record-and-receipt"]').click();
@@ -99,14 +102,16 @@ test('single-month payment prints with the school copy and the payer reads their
   const family = await browser.newContext({ baseURL: baseURL! });
   await family.addCookies(await sessionCookies(browser, baseURL!, KARIM));
   const statement = await family.newPage();
-  await statement.goto('/s/sidr/guardian/statement');
+  await statement.goto('/s/sidr/guardian/statement?view=all');
   await statement.locator('a[href*="/statement/receipts/"]:visible').first().click();
   await expect(statement.locator('[data-testid="receipt"]')).toBeVisible();
   await expect(statement.locator('[data-testid="receipt-mark"]')).toHaveCount(0);
   const familyOverflow = await statement.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(familyOverflow).toBeLessThanOrEqual(0);
   const href = await statement.locator('[data-testid="receipt-print"]').getAttribute('href');
-  expect(halves(await printed(statement, href!, false))).toBe(1);
+  // One copy of each receipt of the payment (the newest one may be the split payment below).
+  const sheets = await statement.locator('[data-testid="receipt-sheet"]').count();
+  expect(halves(await printed(statement, href!, false))).toBe(sheets);
 
   await desk.close();
   await family.close();
@@ -125,10 +130,20 @@ test('split payment with credit prints one page per student plus one for credit'
   const c2 = await createCharge(page, BASE, 'أمين', 'كريم', '2026-10', '3500', '2026-10-05');
   await page.goto(`${c1.accountPath}/payments/new`);
   await page.fill('input[name="received_on"]', '2026-12-04');
+  const filled = page.waitForResponse(/payments\/new\?.*amount=9000/);
   await page.fill('input[name="amount"]', '9000');
+  await filled;
+  // The spread may reach a charge another suite left open: this payment names its own two.
+  for (const line of await page.locator('input[name^="alloc_"]').all()) await line.fill('');
   await page.fill(`input[name="alloc_${c1.chargeId}"]`, '5000');
   await page.fill(`input[name="alloc_${c2.chargeId}"]`, '3500');
+  const sent = page.waitForResponse((r) => r.request().method() === 'POST');
   await page.locator('[data-testid="record-and-receipt"]').click();
+  // Another suite may have left a charge of كريم open: the 500 DA kept as credit is then confirmed.
+  if ((await sent).status() === 422) {
+    await page.locator('input[name="keep_credit"]').check();
+    await page.locator('[data-testid="record-and-receipt"]').click();
+  }
   await expect(page).toHaveURL(/\/receipts\/[0-9a-f-]{36}/);
 
   // Two separately numbered receipts (student 8 500 + credit 500), no "(1/2)" suffix, printed 2-up on 1 A4 portrait page.
@@ -154,10 +169,10 @@ test('second fixture school (Nour) prints in Arabic-Indic digits and EUR', async
   const page = await desk.newPage();
 
   const { chargeId, accountPath } = await createCharge(page, NOUR_BASE, 'تلميذ', '', '2026-11', '120', '2026-11-05');
-  await page.goto(`${accountPath}/payments/new`);
+  await page.goto(`${accountPath}/payments/new?charge=${chargeId}`);
   await page.fill('input[name="received_on"]', '2026-12-03');
   await page.fill('input[name="amount"]', '120');
-  await page.fill(`input[name="alloc_${chargeId}"]`, '120');
+  await expect(page.locator(`input[name="alloc_${chargeId}"]`)).toHaveValue(/^120/);
   await page.locator('[data-testid="record-and-receipt"]').click();
   await expect(page).toHaveURL(/\/receipts\/[0-9a-f-]{36}/);
 

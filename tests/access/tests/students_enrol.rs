@@ -339,7 +339,7 @@ async fn a_third_nour_eddine_with_the_seeded_date_of_birth_is_a_possible_duplica
     // The same date of birth and the same name again: none of those pairs is flagged again.
     let mut conn = db.app().await;
     let request = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let key = domain::students::duplicate_name_key(Some("نور الدين"), None);
+    let key = domain::students::duplicate_names(Some("نور الدين"), None);
     let again = db::students::find_duplicates(&request.tx, &key, dob, Some(done.student_id)).await.unwrap();
     assert!(again.is_empty(), "reviewed pairs are not offered again: {again:?}");
 }

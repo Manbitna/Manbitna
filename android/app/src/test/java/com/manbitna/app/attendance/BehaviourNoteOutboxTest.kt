@@ -46,7 +46,7 @@ private class FakeNotes(private val school: FakeSchool) : BehaviourNotesApi {
     override suspend fun acknowledge(noteId: String) = error("unused")
     override suspend fun forwardPreview(noteId: String) = error("unused")
     override suspend fun forward(noteId: String, guardianIds: List<String>, directionWord: String?, ackRequested: Boolean) = error("unused")
-    override suspend fun setFollowUp(noteId: String, on: String?) = error("unused")
+    override suspend fun setFollowUp(noteId: String, on: String?, done: Boolean) = error("unused")
     override suspend fun recordContactOutcome(noteId: String, guardianId: String, outcome: String, note: String?, id: String?) = error("unused")
     override suspend fun lessonCounts(sessionId: String) = error("unused")
     override suspend fun staffMessages(noteId: String) = error("unused")

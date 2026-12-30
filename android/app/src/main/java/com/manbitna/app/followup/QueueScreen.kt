@@ -183,7 +183,7 @@ internal fun QueueScreen(
         header = header,
         totals = loaded?.totals,
         sorts = sorts.map { (value, label) -> MbOption(value, label) },
-        views = views?.map { (key, label) -> MbViewTab(key, label, loaded?.tabs?.firstOrNull { it.key == key }?.count ?: 0) } ?: loaded?.tabs.orEmpty(),
+        views = views?.map { (key, label) -> MbViewTab(key, label, loaded?.tabs?.firstOrNull { it.key == key }?.count) } ?: loaded?.tabs.orEmpty(),
         searchLabel = if (views == null) loaded?.search else searchLabel,
         filters = if (views == null) loaded?.asked.orEmpty() else filters.map { (name, label) ->
             MbDataFilter(

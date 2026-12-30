@@ -75,7 +75,13 @@ data class Fees(
     val recentPayments: List<RecentPayment>,
     val target: Target,
     val overdueTarget: Target,
+    /** Today's receipts per method (012 FR-025); null when the school does not send them. */
+    val todayByMethod: List<MethodTotal>? = null,
+    /** The viewer may record a payment. */
+    val canRecord: Boolean = false,
 )
+
+data class MethodTotal(val method: String, val amount: Long)
 
 /** What a card of the needs-attention block opens: a key the app resolves, an optional id and how it shows (027 FR-031). */
 data class AttentionAction(val label: String, val route: String, val id: String?, val sheet: Boolean)
@@ -113,7 +119,18 @@ data class HomeSummary(
     /** 027 FR-028: the cards that need the viewer, first on the director's and administrator's Home; empty when none. */
     val attention: List<AttentionCard> = emptyList(),
     val notificationUnreadBadge: Int? = null,
+    /** 012 FR-021: today's absent, late and excused pupils whose family is still to contact; null when none. */
+    val absentToContact: Int? = null,
+    /** 059 FR-010: how many pupils are announced absent today, and their list; null when none. */
+    val announcedAbsences: AnnouncedAbsences? = null,
+    /** 008 FR-011: what a new school still needs, in order; empty once every required step is done. */
+    val setup: List<SetupStep> = emptyList(),
 )
+
+data class AnnouncedAbsences(val count: Int, val target: Target)
+
+/** One step of the setup checklist. [target] is null when the viewer may not complete it, or when only the web can ([webOnly]). */
+data class SetupStep(val id: String, val label: String, val done: Boolean, val optional: Boolean, val webOnly: Boolean, val target: Target?)
 
 /** One Spotlight row (044): a record, a task or a page. The server matches, ranks and checks access. */
 data class SpotlightRow(
@@ -297,10 +314,20 @@ internal fun parseHomeSummary(o: JSONObject): HomeSummary {
                 },
                 target = target(f, "target"),
                 overdueTarget = target(f, "overdueTarget"),
+                todayByMethod = f.optJSONArray("todayByMethod")?.mapJson { MethodTotal(it.getString("method"), it.optLong("amount")) },
+                canRecord = f.obj("recordTarget") != null,
             )
         },
         uncoveredNone = o.optBoolean("uncoveredNone"),
+        absentToContact = o.optInt("absentToContact").takeIf { it > 0 },
+        setup = o.list("setup").mapJson {
+            SetupStep(
+                it.getString("id"), it.optString("label"), it.optBoolean("done"), it.optBoolean("optional"), it.optBoolean("webOnly"),
+                it.obj("target")?.let(::parseTarget),
+            )
+        },
         notificationUnreadBadge = o.optInt("notificationUnreadBadge", -1).takeIf { it >= 0 },
+        announcedAbsences = o.obj("announcedAbsences")?.let { AnnouncedAbsences(it.getInt("count"), target(it, "target")) },
         attention = o.obj("attention")?.list("cards")?.mapJson { c ->
             val action = c.getJSONObject("action")
             AttentionCard(

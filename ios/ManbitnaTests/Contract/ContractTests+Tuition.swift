@@ -32,12 +32,18 @@ extension ContractTests {
         let row = try #require(page.items.first { $0.payerId != nil && $0.outstanding > 0 })
         let payerId = try #require(row.payerId)
         let amount = min(row.outstanding, 1_000)
-        let payment = try await read("recordPayment") {
-            try await service.recordPayment(NewTuitionPayment(
-                payerId: payerId, receivedOn: Self.isoDay(), method: "cash", reference: "contract-test", amount: amount,
-                allocations: [TuitionAllocation(chargeId: row.id, amount: amount)], replacesId: nil
-            ))
-        }
+        let new = NewTuitionPayment(
+            payerId: payerId, receivedOn: Self.isoDay(), method: "cash", reference: "contract-test", amount: amount,
+            allocations: [TuitionAllocation(chargeId: row.id, amount: amount)], replacesId: nil, requestId: UUID().uuidString.lowercased()
+        )
+        let payment = try await read("recordPayment") { try await service.recordPayment(new) }
+        // 006 FR-018: the retry of a lost answer is the same payment.
+        let again = try await read("recordPayment again") { try await service.recordPayment(new) }
+        #expect(again.id == payment.id)
+        let account = try await read("getPayerAccount after") { try await service.account(payerId: payerId) }
+        #expect(account.payments.filter { $0.reference == "contract-test" }.count == 1)
+        let balance = try await read("getStudentBalance") { try await service.studentBalance(studentId: row.studentId) }
+        #expect(balance.payers.contains { $0.payerId == payerId })
         #expect(payment.amount == amount && payment.kind == "payment")
         let reversal = try await read("reversePayment") {
             try await service.reverse(paymentId: payment.id, reason: "contract test")

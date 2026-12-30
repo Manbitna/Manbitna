@@ -3,7 +3,7 @@
 
 use chrono::NaiveDate;
 
-use super::{Interval, Lesson, SCALE, VERSES, warsh};
+use super::{Interval, Kind, Lesson, SCALE, VERSES, warsh};
 
 /// وحدة التعلّم. The number is what `progress_preferences.unit` stores.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -113,6 +113,27 @@ impl Preference {
     /// Whether `passage` is exactly one unit.
     pub fn is_unit(self, passage: Interval) -> bool {
         self.containing(passage.from) == passage
+    }
+
+    /// The unit that follows `passage`; `None` at the end of the book.
+    pub fn after(self, passage: Interval) -> Option<Interval> {
+        (passage.to < END).then(|| self.containing(passage.to))
+    }
+
+    /// The unit that ends before `passage`, or at its start; `None` at the beginning of the book.
+    pub fn before(self, passage: Interval) -> Option<Interval> {
+        (passage.from > SCALE).then(|| self.containing(passage.from - 1))
+    }
+}
+
+/// The passage to propose after `history`, newest first (FR-034): the unit after the latest new passage,
+/// in the direction of the last two different ones. Short surahs are often memorised backwards.
+pub fn next_passage<'a>(history: impl Iterator<Item = &'a Lesson>, preference: Preference) -> Option<Interval> {
+    let mut fresh = history.filter(|l| l.kind == Kind::New).map(|l| l.passage);
+    let latest = fresh.next()?;
+    match fresh.find(|p| p.from != latest.from) {
+        Some(earlier) if latest.from < earlier.from => preference.before(latest),
+        _ => preference.after(latest),
     }
 }
 
@@ -416,6 +437,33 @@ mod tests {
         assert_eq!(state(&mixed, page2), State::NeedsRevision);
         assert_eq!(state(&mixed, inner), State::NeedsRevision);
         assert_eq!(Coverage::new(mixed.iter()).units(Preference::default()), [page2]);
+    }
+
+    /// FR-034: the direction of the last two different new passages, and nothing without history or past
+    /// either end of the book.
+    #[test]
+    fn the_next_passage_follows_the_direction_of_the_last_two() {
+        let next = |p: Preference, passages: &[Interval]| {
+            let history: Vec<Lesson> = passages.iter().map(|i| lesson(1, *i, None, 0)).collect();
+            next_passage(history.iter(), p)
+        };
+        let by_page = |pages: &[u32]| next(Preference::default(), &pages.iter().map(|n| page(*n).unwrap()).collect::<Vec<_>>());
+        assert_eq!(by_page(&[]), None);
+        assert_eq!(by_page(&[5]), page(6), "one lesson goes forward");
+        assert_eq!(by_page(&[5, 4]), page(6));
+        assert_eq!(by_page(&[5, 6]), page(4));
+        assert_eq!(by_page(&[5, 5, 6]), page(4), "a repeated passage says nothing of the direction");
+        assert_eq!((by_page(&[604, 603]), by_page(&[1, 2])), (None, None));
+
+        let surah = |n: u32| preference(Unit::Surah).containing(u32::from(warsh::SURAH_STARTS[n as usize - 1]) * SCALE);
+        assert_eq!(next(preference(Unit::Surah), &[surah(112), surah(113)]), Some(surah(111)));
+        // The unit changed since: the one that holds what comes next.
+        let eighth = preference(Unit::Eighth);
+        assert_eq!(next(eighth, &[page(5).unwrap()]), Some(eighth.containing(page(6).unwrap().from)));
+
+        // Only new passages count, wherever the revision was.
+        let revision = Lesson { kind: Kind::Recent, ..lesson(2, page(300).unwrap(), None, 0) };
+        assert_eq!(next_passage([revision, lesson(1, page(5).unwrap(), None, 0)].iter(), Preference::default()), page(6));
     }
 
     #[test]

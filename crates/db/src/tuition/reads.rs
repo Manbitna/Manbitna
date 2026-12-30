@@ -120,6 +120,17 @@ pub struct Payment {
     pub receipt: Option<(Uuid, i64)>,
 }
 
+/// The amount as money in: a refund and the reversal of a payment are negative, the reversal of a refund
+/// is not (the rule of `app.tuition_payer_accounts`). `list` holds the payments it may reverse.
+pub fn signed(p: &Payment, list: &[Payment]) -> i64 {
+    let reverses_refund = || list.iter().any(|o| Some(o.id) == p.reverses_id && o.kind == "refund");
+    match p.kind.as_str() {
+        "payment" => p.amount,
+        "reversal" if reverses_refund() => p.amount,
+        _ => -p.amount,
+    }
+}
+
 /// The payments of a payer, newest first.
 pub async fn payments_of(tx: &impl GenericClient, payer: Uuid) -> TuitionResult<Vec<Payment>> {
     let rows = tx
@@ -485,6 +496,11 @@ pub struct FollowRow {
     pub description: String,
     /// Latest non-reversed receipt allocated to this charge (when not grouped by student).
     pub receipt_id: Option<Uuid>,
+    /// By family: the months behind the amounts.
+    pub months: Vec<NaiveDate>,
+    /// By family: the overdue months, and the descriptions of overdue charges without a month.
+    pub late_months: Vec<NaiveDate>,
+    pub late_other: Vec<String>,
 }
 
 /// A page of the follow-up with the totals of everything the filter matches.
@@ -608,6 +624,9 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
             description: r.get(17),
             receipt_id: r.get(18),
             group_id: r.get(19),
+            months: Vec::new(),
+            late_months: Vec::new(),
+            late_other: Vec::new(),
         })
         .collect();
     if rows.len() > size {
@@ -620,6 +639,8 @@ pub async fn follow_up(tx: &impl GenericClient, on: NaiveDate, f: &FollowUpFilte
 #[derive(Clone, Debug, Default)]
 pub struct FollowView {
     pub by_student: bool,
+    /// One row per payer ([`families`]).
+    pub by_family: bool,
     pub programme: Option<Uuid>,
     /// `overdue`, `month`, `paid` or `all`.
     pub view: String,
@@ -699,6 +720,9 @@ const FOLLOW_VIEW: &str = "\
 
 /// The follow-up as a data view (046 T019): counts, sums and one page, all in SQL.
 pub async fn follow_view(tx: &impl GenericClient, on: NaiveDate, q: &FollowView) -> TuitionResult<FollowViewPage> {
+    if q.by_family {
+        return families(tx, on, q).await;
+    }
     let params: [(&(dyn tokio_postgres::types::ToSql + Sync), Type); 8] = [
         (&on, Type::DATE),
         (&q.by_student, Type::BOOL),
@@ -730,7 +754,7 @@ pub async fn follow_view(tx: &impl GenericClient, on: NaiveDate, q: &FollowView)
         overdue: r.get(5),
         paid: r.get(6),
         months: r.get(7),
-        groups: groups.as_array().into_iter().flatten().filter_map(|g| Some((g[0].as_str()?.parse().ok()?, g[1].as_str()?.to_string()))).collect(),
+        groups: group_choices(&groups),
         rows: Vec::new(),
     };
     let order = match (q.sort.as_str(), q.desc) {
@@ -780,9 +804,118 @@ pub async fn follow_view(tx: &impl GenericClient, on: NaiveDate, q: &FollowView)
             description: r.get(14),
             receipt_id: r.get(15),
             group_id: r.get(16),
+            months: Vec::new(),
+            late_months: Vec::new(),
+            late_other: Vec::new(),
         })
         .collect();
     Ok(page)
+}
+
+/// The follow-up by payer (FR-014): the charges of each view summed per family. The search keeps a whole
+/// family when it finds the payer or one child; the month and class filters keep their charges.
+async fn families(tx: &impl GenericClient, on: NaiveDate, q: &FollowView) -> TuitionResult<FollowViewPage> {
+    let order = match (q.sort.as_str(), q.desc) {
+        ("student", false) => "students, key",
+        ("student", true) => "students DESC, key DESC",
+        ("amount", false) => "outstanding, key",
+        ("amount", true) => "outstanding DESC, key DESC",
+        _ => "overdue DESC, key",
+    };
+    // `$4` and `$8` of FOLLOW_VIEW stay open: here the search and the selection are about payers.
+    let sql = format!(
+        "{FOLLOW_VIEW}, m AS ( \
+            SELECT payer FROM v GROUP BY payer \
+            HAVING $9 = '' OR bool_or(strpos(payer_search, $9) > 0 OR strpos(student_search, $9) > 0) \
+         ), w AS (SELECT v.*, v.shown AND ($10::uuid[] IS NULL OR v.payer = ANY($10)) AS picked FROM v JOIN m USING (payer)), \
+         fam AS ( \
+            SELECT payer AS key, min(payer_name) AS payer_name, (array_agg(student_id ORDER BY student_name, student_id))[1] AS student_id, \
+                   string_agg(DISTINCT student_name, '، ') AS students, min(next_due) AS next_due, sum(adjusted)::bigint AS adjusted, \
+                   sum(paid)::bigint AS paid, sum(outstanding)::bigint AS outstanding, sum(overdue)::bigint AS overdue, \
+                   CASE WHEN bool_or(status = 'overdue') THEN 'overdue' WHEN bool_or(status = 'due') THEN 'due' \
+                        WHEN bool_or(status = 'paid') THEN 'paid' ELSE 'waived' END AS status, count(*) AS charges, \
+                   coalesce(array_agg(DISTINCT period_month) FILTER (WHERE period_month IS NOT NULL AND (outstanding > 0 OR $7 = 'paid')), '{{}}') AS months, \
+                   coalesce(array_agg(DISTINCT period_month) FILTER (WHERE period_month IS NOT NULL AND overdue > 0), '{{}}') AS late_months, \
+                   coalesce(array_agg(DISTINCT description) FILTER (WHERE period_month IS NULL AND overdue > 0), '{{}}') AS late_other \
+              FROM w WHERE picked GROUP BY payer \
+         ), t AS ( \
+            SELECT count(DISTINCT payer) FILTER (WHERE kept) AS n_all, count(DISTINCT payer) FILTER (WHERE kept AND status = 'overdue') AS n_overdue, \
+                   count(DISTINCT payer) FILTER (WHERE kept AND in_month) AS n_month, count(DISTINCT payer) FILTER (WHERE kept AND status = 'paid') AS n_paid, \
+                   coalesce(sum(outstanding) FILTER (WHERE picked), 0)::bigint AS s_outstanding, coalesce(sum(overdue) FILTER (WHERE picked), 0)::bigint AS s_overdue, \
+                   coalesce(sum(paid) FILTER (WHERE picked), 0)::bigint AS s_paid FROM w \
+         ), c AS ( \
+            SELECT coalesce(array_agg(DISTINCT period_month) FILTER (WHERE period_month IS NOT NULL), '{{}}') AS all_months, \
+                   coalesce(jsonb_agg(DISTINCT jsonb_build_array(group_id, group_label)) FILTER (WHERE group_id IS NOT NULL), '[]') AS all_groups FROM v \
+         ), p AS (SELECT * FROM fam ORDER BY {order} LIMIT $11 OFFSET $12) \
+         SELECT t.*, c.*, p.key, p.payer_name, p.student_id, p.students, p.next_due, p.adjusted, p.paid, p.outstanding, p.overdue, p.status, \
+                p.charges, p.months, p.late_months, p.late_other \
+           FROM t CROSS JOIN c LEFT JOIN p ON true ORDER BY {order}"
+    );
+    let rows = tx
+        .query_typed(
+            &sql,
+            &[
+                (&on, Type::DATE),
+                (&false, Type::BOOL),
+                (&q.programme, Type::UUID),
+                (&"", Type::TEXT),
+                (&q.month, Type::DATE),
+                (&q.group, Type::UUID),
+                (&q.view, Type::TEXT),
+                (&None::<Vec<Uuid>>, Type::UUID_ARRAY),
+                (&q.search, Type::TEXT),
+                (&q.ids, Type::UUID_ARRAY),
+                (&q.limit, Type::INT8),
+                (&q.offset, Type::INT8),
+            ],
+        )
+        .await?;
+    let r = &rows[0];
+    let groups: serde_json::Value = r.get(8);
+    Ok(FollowViewPage {
+        all: r.get(0),
+        overdue_count: r.get(1),
+        month_count: r.get(2),
+        paid_count: r.get(3),
+        outstanding: r.get(4),
+        overdue: r.get(5),
+        paid: r.get(6),
+        months: r.get(7),
+        groups: group_choices(&groups),
+        rows: rows
+            .iter()
+            .filter_map(|r| {
+                let key: Uuid = r.get::<_, Option<Uuid>>(9)?;
+                Some(FollowRow {
+                    key,
+                    payer_guardian_id: key,
+                    payer: r.get(10),
+                    student_id: r.get(11),
+                    student: r.get(12),
+                    next_due_on: r.get(13),
+                    adjusted_amount: r.get(14),
+                    paid_amount: r.get(15),
+                    outstanding: r.get(16),
+                    overdue_amount: r.get(17),
+                    status: r.get(18),
+                    charges: r.get(19),
+                    months: r.get(20),
+                    late_months: r.get(21),
+                    late_other: r.get(22),
+                    group: String::new(),
+                    group_id: None,
+                    period_month: None,
+                    description: String::new(),
+                    receipt_id: None,
+                })
+            })
+            .collect(),
+    })
+}
+
+/// The `[id, label]` pairs of the classes behind the rows.
+fn group_choices(groups: &serde_json::Value) -> Vec<(Uuid, String)> {
+    groups.as_array().into_iter().flatten().filter_map(|g| Some((g[0].as_str()?.parse().ok()?, g[1].as_str()?.to_string()))).collect()
 }
 
 /// One payment of the reconciliation, its amount signed (a refund or a payment's reversal is negative).
@@ -860,34 +993,34 @@ pub struct Recent {
     pub amount: i64,
 }
 
-/// The last `limit` payments, refunds and reversals, newest first.
-pub async fn recent_payments(tx: &impl GenericClient, limit: i64) -> TuitionResult<Vec<Recent>> {
-    let rows = tx
-        .query_typed(
-            "SELECT p.payer_guardian_id, coalesce(pp.name_ar, pp.name_latin, ''), p.kind::text, p.received_on, p.amount \
-               FROM payments p JOIN guardians g ON g.id = p.payer_guardian_id JOIN persons pp ON pp.id = g.person_id \
-              ORDER BY p.received_on DESC, p.created_at DESC, p.id LIMIT $1",
-            &[(&limit, Type::INT8)],
-        )
-        .await?;
-    Ok(rows.iter().map(|r| Recent { payer_guardian_id: r.get(0), payer: r.get(1), kind: r.get(2), received_on: r.get(3), amount: r.get(4) }).collect())
+/// The payments of the finance home (012 FR-025), in one statement.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HomePayments {
+    /// The last payments and refunds still standing, newest first: a reversal and what it cancels stay in the
+    /// payer's account.
+    pub recent: Vec<Recent>,
+    /// Per method received on the day, the net total of the daily reconciliation.
+    pub today: Vec<(String, i64)>,
 }
 
-/// Every current payer of any student of the school, by name: what "record a payment" picks from.
-pub async fn payers(tx: &impl GenericClient, on: NaiveDate, name: Option<&str>, limit: i64) -> TuitionResult<Vec<(Uuid, String)>> {
-    let pattern = name.map(|n| format!("%{}%", n.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
-    let rows = tx
-        .query_typed(
-            "SELECT g.id, coalesce(pp.name_ar, pp.name_latin, '') FROM guardians g JOIN persons pp ON pp.id = g.person_id \
-              WHERE ($2::text IS NULL OR pp.name_search LIKE $2) AND ( \
-                    EXISTS (SELECT FROM guardian_links l WHERE l.guardian_id = g.id AND l.is_payer \
-                             AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on)) \
-                    OR EXISTS (SELECT FROM charges c WHERE c.payer_guardian_id = g.id)) \
-              ORDER BY pp.name_search, g.id LIMIT $3",
-            &[(&on, Type::DATE), (&pattern, Type::TEXT), (&limit, Type::INT8)],
-        )
-        .await?;
-    Ok(rows.iter().map(|r| (r.get(0), r.get(1))).collect())
+pub async fn home_payments(tx: &impl GenericClient, on: NaiveDate, limit: i64) -> TuitionResult<HomePayments> {
+    let sql = format!(
+        "(SELECT p.payer_guardian_id, coalesce(pp.name_ar, pp.name_latin, ''), p.kind::text, p.received_on, p.amount, p.created_at, p.id \
+            FROM payments p JOIN guardians g ON g.id = p.payer_guardian_id JOIN persons pp ON pp.id = g.person_id \
+           WHERE p.kind <> 'reversal' AND NOT EXISTS (SELECT FROM payments r WHERE r.reverses_id = p.id) \
+           ORDER BY p.received_on DESC, p.created_at DESC, p.id LIMIT $2) \
+         UNION ALL \
+         (SELECT NULL, p.method::text, NULL, $1, sum({SIGNED})::bigint, NULL, NULL FROM payments p WHERE p.received_on = $1 GROUP BY p.method) \
+         ORDER BY 4 DESC, 6 DESC, 7, 2"
+    );
+    let mut out = HomePayments::default();
+    for r in tx.query_typed(&sql, &[(&on, Type::DATE), (&limit, Type::INT8)]).await? {
+        match r.get::<_, Option<Uuid>>(0) {
+            Some(payer_guardian_id) => out.recent.push(Recent { payer_guardian_id, payer: r.get(1), kind: r.get(2), received_on: r.get(3), amount: r.get(4) }),
+            None => out.today.push((r.get(1), r.get(4))),
+        }
+    }
+    Ok(out)
 }
 
 /// One line of the payer picker: the payer, the children they currently pay for and what they owe.
@@ -897,29 +1030,52 @@ pub struct PayerRow {
     pub name: String,
     pub children: String,
     pub outstanding: i64,
+    /// Only for a holder of `contact_visibility` (`app.reveal_contact_number`).
+    pub phone: Option<String>,
 }
 
-/// The same payers as [`payers`], with their children and balance, in name order.
-pub async fn payer_rows(tx: &impl GenericClient, on: NaiveDate, name: Option<&str>, limit: i64) -> TuitionResult<Vec<PayerRow>> {
-    let pattern = name.map(|n| format!("%{}%", n.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
+/// Every payer of the school, in name order: a current payer of a student, or one billed before. Each word
+/// of `q` matches the payer's name, a child's name or a child's school number; digits also match the end of
+/// the payer's phone number for a holder of `contact_visibility` (FR-014).
+pub async fn payer_rows(tx: &impl GenericClient, on: NaiveDate, q: &str, limit: i64) -> TuitionResult<Vec<PayerRow>> {
+    let t = crate::search::terms(q);
     let rows = tx
         .query_typed(
-            "SELECT g.id, coalesce(pp.name_ar, pp.name_latin, ''), \
-                    coalesce((SELECT string_agg(coalesce(sp.name_ar, sp.name_latin, ''), '، ' ORDER BY sp.name_search) \
-                                FROM guardian_links l JOIN students s ON s.id = l.student_id JOIN persons sp ON sp.id = s.person_id \
-                               WHERE l.guardian_id = g.id AND l.is_payer AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on)), ''), \
-                    coalesce(a.outstanding, 0)::bigint \
+            "WITH kids AS ( \
+                SELECT l.guardian_id, l.student_id, true AS now FROM guardian_links l \
+                 WHERE l.is_payer AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on) \
+                UNION SELECT c.payer_guardian_id, c.student_id, false FROM charges c \
+             ), k AS ( \
+                SELECT kids.*, sp.name_search, lower(s.school_number) AS number, coalesce(sp.name_ar, sp.name_latin, '') AS name \
+                  FROM kids JOIN students s ON s.id = kids.student_id JOIN persons sp ON sp.id = s.person_id \
+             ) \
+             SELECT g.id, coalesce(pp.name_ar, pp.name_latin, ''), \
+                    coalesce((SELECT string_agg(k.name, '، ' ORDER BY k.name_search) FROM k WHERE k.guardian_id = g.id AND k.now), ''), \
+                    coalesce(a.outstanding, 0)::bigint, n.number_e164 \
                FROM guardians g JOIN persons pp ON pp.id = g.person_id \
                LEFT JOIN app.tuition_payer_accounts($1) a ON a.payer_guardian_id = g.id \
-              WHERE ($2::text IS NULL OR pp.name_search LIKE $2) AND ( \
-                    EXISTS (SELECT FROM guardian_links l WHERE l.guardian_id = g.id AND l.is_payer \
-                             AND l.starts_on <= $1 AND (l.ends_on IS NULL OR $1 < l.ends_on)) \
-                    OR EXISTS (SELECT FROM charges c WHERE c.payer_guardian_id = g.id)) \
-              ORDER BY pp.name_search, g.id LIMIT $3",
-            &[(&on, Type::DATE), (&pattern, Type::TEXT), (&limit, Type::INT8)],
+               LEFT JOIN LATERAL app.reveal_contact_number(g.person_id, $1) n ON true \
+              WHERE EXISTS (SELECT FROM kids WHERE kids.guardian_id = g.id) \
+                AND (NOT EXISTS (SELECT FROM unnest($2::text[]) t(pat) \
+                                  WHERE NOT (pp.name_search LIKE t.pat \
+                                             OR EXISTS (SELECT FROM k WHERE k.guardian_id = g.id AND (k.name_search LIKE t.pat OR k.number LIKE t.pat)))) \
+                     OR ($3::text IS NOT NULL AND n.number_e164 LIKE '%' || $3)) \
+              ORDER BY pp.name_search, g.id LIMIT $4",
+            &[(&on, Type::DATE), (&t.any, Type::TEXT_ARRAY), (&t.phone, Type::TEXT), (&limit, Type::INT8)],
         )
         .await?;
-    Ok(rows.iter().map(|r| PayerRow { id: r.get(0), name: r.get(1), children: r.get(2), outstanding: r.get(3) }).collect())
+    Ok(rows.iter().map(|r| PayerRow { id: r.get(0), name: r.get(1), children: r.get(2), outstanding: r.get(3), phone: r.get(4) }).collect())
+}
+
+/// The phone numbers of these guardians on `on`, empty without `contact_visibility`.
+pub async fn phones(tx: &impl GenericClient, on: NaiveDate, guardians: &[Uuid]) -> TuitionResult<std::collections::HashMap<Uuid, String>> {
+    let rows = tx
+        .query_typed(
+            "SELECT g.id, n.number_e164 FROM guardians g CROSS JOIN LATERAL app.reveal_contact_number(g.person_id, $1) n WHERE g.id = ANY($2)",
+            &[(&on, Type::DATE), (&guardians, Type::UUID_ARRAY)],
+        )
+        .await?;
+    Ok(rows.iter().map(|r| (r.get(0), r.get(1))).collect())
 }
 
 /// The guardian record of the person acting, if they have one in this school.

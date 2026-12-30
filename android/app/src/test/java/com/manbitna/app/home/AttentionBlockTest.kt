@@ -1,5 +1,7 @@
 package com.manbitna.app.home
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,7 +17,10 @@ import android.content.Context
 import com.manbitna.app.R
 import com.manbitna.app.api.AttentionAction
 import com.manbitna.app.api.AttentionCard
+import com.manbitna.app.api.Decision
 import com.manbitna.app.api.HomeSummary
+import com.manbitna.app.api.Target
+import com.manbitna.app.api.parseHomeSummary
 import com.manbitna.app.ui.components.MbMark
 import com.manbitna.app.ui.components.MbMarkKind
 import com.manbitna.app.ui.theme.MbTheme
@@ -64,6 +69,51 @@ class AttentionBlockTest {
         assertTrue(top("عنوان1") < top("عنوان2"))
         // Then FR-009's registers row (the fixture's «registers» decision), never the other way round.
         assertTrue(top("عنوان2") < top(context.getString(R.string.home_decision_registers)))
+    }
+
+    /** 012 FR-021, FR-045: uncovered, late registers, pupils to contact, enrolment. */
+    @Test
+    fun theRowsOfTheDayComeInTheirOrder() {
+        val target = Target("groups", null, emptyMap(), "/")
+        fun row(id: String) = Decision(id, 2, overdue = false, primary = false, action = target, null, null, null, emptyList(), 0)
+        var opened: SchoolRoute? = null
+        rule.setContent {
+            MbTheme(layoutDirection = LayoutDirection.Rtl) {
+                MbDecisionList(
+                    listOf(row("uncovered"), row("enrolment")), {}, late = LateRegisters(1, "10:00", null), absent = 4,
+                    onAbsent = { opened = SchoolRoute(SchoolPage.AbsentPupils) },
+                )
+            }
+        }
+        val late = context.resources.getQuantityString(R.plurals.home_overdue_count, 1, 1)
+        val tops = listOf(context.getString(R.string.home_decision_uncovered), late, context.getString(R.string.home_decision_absent), context.getString(R.string.home_decision_enrolment))
+            .map { top(it) }
+        assertTrue("$tops", tops == tops.sorted())
+        rule.onNodeWithText(context.getString(R.string.home_decision_absent)).performClick()
+        assertTrue(opened?.page == SchoolPage.AbsentPupils)
+    }
+
+    /** 012 FR-025: recording a payment, the figures, today's receipts by method, the last payments; no other button. */
+    @Test
+    fun theFinanceHomeStartsWithRecordingAPayment() {
+        val target = """{"screen":"tuition_follow_up","webPath":"/t"}"""
+        fun finance(record: String) = parseHomeSummary(
+            org.json.JSONObject(
+                """{"role":"finance_officer","date":"2026-12-15","now":"13:00","quickActions":[],
+                 "fees":{"outstanding":888500,"overdue":156500,"collectedThisMonth":0,"overdueCharges":3,"overduePayers":2,
+                 "recentPayments":[{"payerId":"p1","payerName":"لينا منصور","kind":"cash","amount":70000,"receivedOn":"2026-12-15","target":$target}],
+                 "todayByMethod":[{"method":"transfer","amount":70000}],"recordTarget":$record,"target":$target,"overdueTarget":$target}}""",
+            ),
+        )
+        var summary by androidx.compose.runtime.mutableStateOf(finance("""{"screen":"payers","webPath":"/p"}"""))
+        rule.setContent { Home(summary) }
+        val tops = listOf(R.string.tuition_record_payment, R.string.tuition_outstanding, R.string.home_receipts_today, R.string.tuition_method_transfer, R.string.tuition_home_recent)
+            .map { top(context.getString(it)) }
+        assertTrue("$tops", tops == tops.sorted())
+        rule.onAllNodesWithText(context.getString(R.string.students_directory_title)).assertCountEquals(0)
+        summary = finance("null")
+        rule.waitForIdle()
+        rule.onAllNodesWithText(context.getString(R.string.tuition_record_payment)).assertCountEquals(0)
     }
 
     @Test

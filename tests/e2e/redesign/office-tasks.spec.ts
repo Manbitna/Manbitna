@@ -44,17 +44,17 @@ test.describe('027: group roster, messages and calendar', () => {
     const page = await office(browser, baseURL);
     await page.goto(`${ROOT}/inbox`);
     const folders = page.getByRole('navigation', { name: 'رسائل المدرسة' });
-    // On a phone the tabs that do not fit are under «المزيد» (046 FR-007).
-    const more = folders.locator('.tab-more summary');
-    if (await more.isVisible()) await more.click();
-    for (const name of ['الوارد', 'المرسل', 'المسودات', 'المحادثات الخاصة']) await expect(folders.getByRole('link', { name })).toBeVisible();
+    // One row of tabs: the folders are a menu on the chosen one's name; private threads are in the conversations.
+    await page.locator('.folder-menu summary').click();
+    for (const name of ['الوارد', 'المرسل', 'المسودات']) await expect(folders.getByRole('link', { name })).toBeVisible();
     await expect(folders.getByRole('link', { name: 'تفضيلات التنبيهات' })).toHaveCount(0);
     await expect(page.getByTestId('inbox-settings-links')).toBeVisible();
 
     await page.goto(`${ROOT}/inbox`);
-    await page.getByRole('button', { name: 'كتابة إعلان' }).click();
+    await page.getByRole('link', { name: 'كتابة إعلان' }).click();
     const text = `إعلان تجريبي ${Date.now()}`;
     await page.locator('#inbox-body').fill(text);
+    await page.locator('#inbox-audience').selectOption('groups');
     await page.evaluate(() => { (document.querySelector('input[name=group]') as HTMLInputElement).checked = true; });
     // The save redirects: wait for the new page, or the next navigation aborts it.
     await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'حفظ كمسودة' }).click()]);
@@ -90,7 +90,7 @@ test.describe('027: group roster, messages and calendar', () => {
     await expect(page.locator('.fmsg[data-kind=error]').first()).toBeVisible();
     const kept = page.locator('dialog[open] form[action$="/terms"]').first();
     await expect(kept.locator('[id$="_label"]')).toHaveValue('فصل خاطئ');
-    await expect(kept.locator('[id$="_starts_on"]')).toHaveValue('2031-05-10');
+    await expect(kept.locator('[id$="_starts_on"]')).toHaveValue('10/05/2031');
   });
 
   test('transfer shows a review with the pupil, both groups and the date; back changes nothing', async ({ browser, baseURL }) => {
@@ -104,7 +104,7 @@ test.describe('027: group roster, messages and calendar', () => {
     const sheet = page.getByTestId('transfer');
     const to = await sheet.locator('[name$="to_group_id"] option').nth(1).getAttribute('value');
     await sheet.locator('[name$="to_group_id"]').selectOption(to!);
-    await sheet.locator('[name$="reason"]').fill('مراجعة قبل النقل');
+    await sheet.locator('[name="reason"]').fill('مراجعة قبل النقل');
     await page.getByRole('button', { name: 'نقل الطالب' }).click();
     const review = page.getByTestId('enrolment-review');
     await expect(review).toBeVisible();

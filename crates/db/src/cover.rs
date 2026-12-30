@@ -33,6 +33,7 @@ use crate::invitations::{NewInvitation, create as create_invitation};
 use crate::outbox::{self, NewRow as OutboxNewRow};
 use crate::persons::set_person_email;
 use crate::registers::RegisterMarks;
+use crate::staff::directory::TEACHING;
 use crate::sessions::{CancelReason, cancel as cancel_session, reinstate as reinstate_session};
 use crate::timetable::Refusal as TimetableRefusal;
 use crate::{Error, Result};
@@ -50,6 +51,8 @@ pub mod actions {
 #[derive(Debug)]
 pub enum Refusal {
     NotFound,
+    /// Cancelling from the desk is the direction's (038 FR-048).
+    Forbidden,
     AbsenceStatusInvalid,
     CoverConflict(Option<DecisionSummary>),
     SessionHasMarks,
@@ -99,6 +102,7 @@ pub struct SessionInfo {
     pub status: String,
     pub absence_id: Option<Uuid>,
     pub absent_staff_id: Option<Uuid>,
+    pub absence_status: Option<AbsenceStatus>,
 }
 
 /// One staff candidate classified for a session.
@@ -109,6 +113,8 @@ pub struct CandidateRow {
     pub name: String,
     pub kind: String,
     pub has_account: bool,
+    /// A teacher (018 FR-002); the other employees come after them (FR-006).
+    pub teaching: bool,
     pub override_flags: Vec<OverrideFlag>,
     pub blocked_reasons: Vec<BlockedReason>,
 }
@@ -118,9 +124,18 @@ pub struct CandidateRow {
 pub struct CoverOptions {
     pub session: SessionInfo,
     pub current_decision: Option<DecisionSummary>,
+    /// The session has started: a decision needs a dated reason (FR-011).
+    pub late: bool,
     pub free: Vec<CandidateRow>,
     pub override_list: Vec<CandidateRow>,
     pub blocked: Vec<CandidateRow>,
+}
+
+impl CoverOptions {
+    /// [`decide`] will ask for `change_reason` (FR-011).
+    pub fn change_reason_required(&self) -> bool {
+        self.late || self.current_decision.is_some()
+    }
 }
 
 /// Input to [`decide`].
@@ -314,19 +329,20 @@ pub async fn desk(tx: &impl GenericClient, date: NaiveDate) -> Result<Vec<Affect
 }
 
 /// Cover options for `session_id` in two queries (session info + all candidates with flags, research R9, R16).
-pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option<CoverOptions>> {
+pub async fn options(tx: &impl GenericClient, session_id: Uuid, now: DateTime<Utc>) -> Result<Option<CoverOptions>> {
     let sess_rows = tx
         .query_typed(
             "SELECT s.id, s.group_id, g.label, s.session_date, s.start_time, s.end_time, \
                     s.room_id, rm.name, s.status::text, \
-                    ab.id, ab.staff_id \
+                    ab.id, ab.staff_id, ab.status::text, \
+                    ((s.session_date + s.start_time) AT TIME ZONE sc.timezone) < $2 \
                FROM sessions s \
                JOIN schools sc ON sc.id = s.school_id \
                JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id \
                LEFT JOIN rooms rm ON rm.school_id = s.school_id AND rm.id = s.room_id \
                LEFT JOIN app.session_teacher_of_record tr ON tr.school_id = s.school_id AND tr.session_id = s.id \
                LEFT JOIN LATERAL ( \
-                    SELECT a.id, a.staff_id FROM teacher_absences a \
+                    SELECT a.id, a.staff_id, a.status FROM teacher_absences a \
                      WHERE a.school_id = s.school_id AND a.status <> 'withdrawn' \
                        AND tstzrange((s.session_date + s.start_time) AT TIME ZONE sc.timezone, \
                                      (s.session_date + s.end_time) AT TIME ZONE sc.timezone) \
@@ -338,7 +354,7 @@ pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option
                      ORDER BY (a.status = 'confirmed') DESC, a.created_at DESC LIMIT 1 \
                ) ab ON true \
               WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1 AND s.status <> 'withdrawn'",
-            &[(&session_id, Type::UUID)],
+            &[(&session_id, Type::UUID), (&now, Type::TIMESTAMPTZ)],
         )
         .await?;
     let Some(sr) = sess_rows.first() else {
@@ -356,14 +372,16 @@ pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option
         status: sr.try_get(8)?,
         absence_id: sr.try_get(9)?,
         absent_staff_id: sr.try_get(10)?,
+        absence_status: sr.try_get::<_, Option<String>>(11)?.as_deref().and_then(AbsenceStatus::parse),
     };
+    let late: bool = sr.try_get(12)?;
 
     // ISO weekday: 1 = Monday .. 7 = Sunday (matches 003 staff_availability.weekday).
     let weekday = i16::try_from(info.session_date.weekday().number_from_monday()).unwrap_or(1);
 
     let cand_rows = tx
         .query_typed(
-            "WITH target AS ( \
+            &format!("WITH target AS ( \
                  SELECT s.school_id, s.id, s.session_date, s.start_time, s.end_time, \
                         tstzrange((s.session_date + s.start_time) AT TIME ZONE sc.timezone, \
                                   (s.session_date + s.end_time) AT TIME ZONE sc.timezone) AS span \
@@ -389,12 +407,14 @@ pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option
                                   WHERE av.school_id = st.school_id AND av.staff_id = st.id AND av.removed_at IS NULL) \
                      OR EXISTS (SELECT 1 FROM staff_availability av \
                                  WHERE av.school_id = st.school_id AND av.staff_id = st.id AND av.removed_at IS NULL \
-                                   AND av.weekday = $2 AND av.start_time <= t.start_time AND av.end_time >= t.end_time)) \
+                                   AND av.weekday = $2 AND av.start_time <= t.start_time AND av.end_time >= t.end_time)), \
+                    tt.teaching \
                FROM staff st \
                JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id \
               CROSS JOIN target t \
+              CROSS JOIN LATERAL (SELECT ({TEACHING}) AS teaching FROM staff s WHERE s.school_id = st.school_id AND s.id = st.id) tt \
               WHERE st.school_id = (SELECT app.current_school_id()) \
-              ORDER BY p.name_ar, p.name_latin, st.id",
+              ORDER BY tt.teaching DESC, p.name_ar, p.name_latin, st.id"),
             &[(&session_id, Type::UUID), (&weekday, Type::INT2)],
         )
         .await?;
@@ -413,6 +433,7 @@ pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option
         let has_confirmed_absence: bool = r.try_get(7)?;
         let has_overlapping_session: bool = r.try_get(8)?;
         let within_availability: bool = r.try_get(9)?;
+        let teaching: bool = r.try_get(10)?;
         let is_absent_person = info.absent_staff_id == Some(staff_id);
 
         match classify(&CandidateInput {
@@ -428,6 +449,7 @@ pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option
                 name,
                 kind,
                 has_account,
+                teaching,
                 override_flags: Vec::new(),
                 blocked_reasons: Vec::new(),
             }),
@@ -437,6 +459,7 @@ pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option
                 name,
                 kind,
                 has_account,
+                teaching,
                 override_flags: flags,
                 blocked_reasons: Vec::new(),
             }),
@@ -446,6 +469,7 @@ pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option
                 name,
                 kind,
                 has_account,
+                teaching,
                 override_flags: Vec::new(),
                 blocked_reasons: reasons,
             }),
@@ -456,10 +480,20 @@ pub async fn options(tx: &impl GenericClient, session_id: Uuid) -> Result<Option
     Ok(Some(CoverOptions {
         session: info,
         current_decision,
+        late,
         free,
         override_list,
         blocked,
     }))
+}
+
+/// A decision taken at the cover desk (FR-005). A coordinator outside the direction cannot cancel there; 038's
+/// confirmation, which decides who may cancel by itself, calls [`decide`].
+pub async fn decide_at_desk(req: &Request<'_>, inp: &DecideInput<'_>) -> std::result::Result<DecisionSummary, Refusal> {
+    if inp.kind == DecisionKind::Cancelled && !req.actor.role.is_office() {
+        return Err(Refusal::Forbidden);
+    }
+    decide(req, inp).await
 }
 
 /// Takes or replaces a cover decision on a session (research R7–R11; FR-005–FR-011).

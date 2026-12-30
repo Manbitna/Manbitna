@@ -1,5 +1,7 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.ui.components.MbFacts
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.components.mbCard
 import com.manbitna.app.ui.components.MbAvatar
@@ -45,6 +47,7 @@ import com.manbitna.api.students.StudentStatus
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
 import com.manbitna.app.home.studentRequest
+import com.manbitna.app.groups.AddToGroupSheet
 import com.manbitna.app.guardians.AddGuardianSheet
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -79,6 +82,7 @@ import com.manbitna.app.ui.components.MbBottomSheet
 @Composable
 fun StudentRecordScreen(
     api: StudentsApi,
+    groups: com.manbitna.app.api.SchedulingApi,
     membershipId: String,
     studentId: String,
     onEditStudent: (StudentDetail) -> Unit,
@@ -98,12 +102,16 @@ fun StudentRecordScreen(
     presenceBanner: (@Composable () -> Unit)? = null,
     // 040 behaviour notes: the «السلوك» tab's content (FR-004); null hides the tab.
     behaviourTab: (@Composable (StudentDetail) -> Unit)? = null,
+    /** 006 FR-019: what is owed for the pupil; null shows no trace of money. */
+    balance: (@Composable () -> Unit)? = null,
+    /** The tab the page opens on. */
+    initialTab: String = "overview",
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     var detail by rememberKept("student", studentId) { mutableStateOf<StudentDetail?>(null) }
     var error by rememberKept("student-error", studentId) { mutableStateOf<String?>(null) }
-    var selectedTab by rememberSaveable(studentId) { mutableStateOf("overview") }
+    var selectedTab by rememberSaveable(studentId) { mutableStateOf(initialTab) }
     val scope = rememberCoroutineScope()
     var callTarget by remember { mutableStateOf<GuardianLinkView?>(null) }
     var changeTarget by remember { mutableStateOf<GuardianLinkView?>(null) }
@@ -111,6 +119,7 @@ fun StudentRecordScreen(
     var showAddGuardian by remember { mutableStateOf(false) }
     var statusTarget by remember { mutableStateOf<StudentStatus?>(null) }
     var showMore by remember { mutableStateOf(false) }
+    var addingToGroup by remember { mutableStateOf(false) }
     val linkVm = remember(api, membershipId) { LinkSheetsViewModel(api, membershipId) }
     val statusVm = remember(api, membershipId) { StatusSheetViewModel(api, membershipId) }
 
@@ -137,15 +146,11 @@ fun StudentRecordScreen(
     val targets = if (current?.permissions?.canEdit == true) statusVm.allowedTargets(current.status) else emptyList()
     val editLabel = stringResource(R.string.students_edit_action)
     val moreLabel = stringResource(R.string.nav_more)
-    // 057: the pupil's own account is a header action, never a bar over the record.
-    val pupilInvite = current?.let { com.manbitna.app.ui.rememberInviteParts()(it.personId, it.displayName, it.invite, "student", null).button }
-    val pupilInviteLabel = stringResource(R.string.invite_record_action)
     MbRecordPage(
         title = current?.displayName ?: stringResource(R.string.students_directory_title),
         onBack = onBack,
         modifier = modifier,
         actions = {
-            pupilInvite?.let { MbBandButton(it.icon, pupilInviteLabel, it.onClick) }
             if (current?.permissions?.canEdit == true) {
                 MbBandButton(R.drawable.ic_pencil, editLabel, { onEditStudent(current) })
             }
@@ -219,6 +224,8 @@ fun StudentRecordScreen(
             presenceBanner?.invoke()
             when (selectedTab) {
                 "overview" -> {
+                    // Who to ring is why the office opens a pupil (002 FR-030).
+                    FirstGuardian(current, onCall = { callTarget = it }, onOpenGuardian = onOpenGuardian, onAddGuardian = { showAddGuardian = true })
                     current.insured?.let { insured ->
                         com.manbitna.app.home.InsuranceRow(
                             insured,
@@ -226,7 +233,8 @@ fun StudentRecordScreen(
                             Modifier.padding(start = space.s4, top = space.s4, end = space.s4),
                         )
                     }
-                    OverviewTab(current, onCall = { callTarget = it }, onOpenGuardian = onOpenGuardian)
+                    OverviewTab(current)
+                    balance?.invoke()
                 }
                 "guardians" -> GuardiansTab(
                     detail = current,
@@ -234,8 +242,8 @@ fun StudentRecordScreen(
                     onOpenGuardian = onOpenGuardian,
                     onRequestPresence = onRequestPresence,
                     onAddGuardian = { showAddGuardian = true },
-                    onChangeLink = { changeTarget = it },
-                    onEndLink = { endTarget = it },
+                    onChangeLink = { linkVm.open(); changeTarget = it },
+                    onEndLink = { linkVm.open(); endTarget = it },
                     onMove = { idx, delta ->
                         scope.launch {
                             studentRequest { linkVm.moveGuardian(current.studentId, current.guardians, idx, delta) }
@@ -243,7 +251,7 @@ fun StudentRecordScreen(
                         }
                     },
                 )
-                "groups" -> GroupsTab(detail = current, onTransfer = onTransferGroup)
+                "groups" -> GroupsTab(detail = current, onTransfer = onTransferGroup, onAdd = { addingToGroup = true })
                 "behaviour" -> behaviourTab?.invoke(current) // 040 behaviour notes
                 "history" -> HistoryTab(api = api, membershipId = membershipId, studentId = current.studentId)
             }
@@ -264,7 +272,7 @@ fun StudentRecordScreen(
                     MbListRow(
                         primary = stringResource(label),
                         danger = target == StudentStatus.Withdrawn,
-                        onClick = { showMore = false; statusTarget = target },
+                        onClick = { showMore = false; statusVm.open(); statusTarget = target },
                     )
                 }
             }
@@ -296,6 +304,7 @@ fun StudentRecordScreen(
             viewModel = linkVm,
             studentId = current.studentId,
             link = changeTarget!!,
+            all = current.guardians,
             onUpdated = { updated ->
                 detail = updated
                 changeTarget = null
@@ -308,6 +317,7 @@ fun StudentRecordScreen(
             viewModel = linkVm,
             studentId = current.studentId,
             link = endTarget!!,
+            all = current.guardians,
             onUpdated = { updated ->
                 detail = updated
                 endTarget = null
@@ -318,6 +328,7 @@ fun StudentRecordScreen(
     if (current != null && statusTarget != null) {
         StatusSheet(
             viewModel = statusVm,
+            groups = groups,
             student = current,
             targetStatus = statusTarget!!,
             onUpdated = { updated ->
@@ -327,52 +338,36 @@ fun StudentRecordScreen(
             onDismiss = { statusTarget = null },
         )
     }
+    if (current != null && addingToGroup) {
+        val added = stringResource(R.string.students_grouped)
+        AddToGroupSheet(
+            api = groups, who = current.displayName, count = 1, studentIds = { listOf(current.studentId) },
+            onAdded = { _, _ ->
+                addingToGroup = false
+                inviter?.say(added)
+                scope.launch { (studentRequest { api.getStudent(membershipId, studentId) } as? ApiResult.Ok)?.let { detail = it.value } }
+            },
+            onDismiss = { addingToGroup = false },
+        )
+    }
 }
 
-/** What the header does not already say, side by side, then who to ring first (048 FR-017, FR-018). */
+/** The first guardian in call order, with their relationship and the call; or the way to add one. */
 @Composable
-private fun OverviewTab(detail: StudentDetail, onCall: (GuardianLinkView) -> Unit, onOpenGuardian: ((String) -> Unit)?) {
+private fun FirstGuardian(detail: StudentDetail, onCall: (GuardianLinkView) -> Unit, onOpenGuardian: ((String) -> Unit)?, onAddGuardian: () -> Unit) {
     val space = LocalMbSpacing.current
     val colors = LocalMbColors.current
     val type = LocalMbType.current
-    val digits = LocalMbDigits.current
-    val facts = buildList {
-        detail.dateOfBirth?.let { dob ->
-            add(stringResource(R.string.students_detail_dob) to "\u2066$dob\u2069")
-            val age = runCatching { Period.between(LocalDate.parse(dob), LocalDate.now()).years }.getOrNull()
-            if (age != null && age >= 0) {
-                add(stringResource(R.string.students_detail_age) to pluralStringResource(R.plurals.students_detail_age_years, age, age, digits.format(age.toString())))
+    if (detail.guardians.isEmpty() && !detail.permissions.canEdit) return
+    Column(Modifier.fillMaxWidth().padding(start = space.s4, top = space.s4, end = space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        val first = detail.guardians.firstOrNull()
+        if (first == null) {
+            if (detail.permissions.canEdit) {
+                MbSectionHeader(stringResource(R.string.students_first_guardian))
+                MbEmptyState(text = stringResource(R.string.guardians_none), actionLabel = stringResource(R.string.guardians_add_action), onAction = onAddGuardian)
             }
+            return@Column
         }
-        detail.sex?.let { add(stringResource(R.string.students_detail_sex) to stringResource(StudentLabels.sex(it))) }
-        detail.statusSince?.let {
-            val status = stringResource(StudentLabels.status(detail.status, detail.sex))
-            add(stringResource(R.string.students_detail_since, status) to "\u2066$it\u2069")
-        }
-    }
-    val latin = detail.nameLatin?.let { stringResource(R.string.students_detail_latin) to "\u2066$it\u2069" }
-
-    @Composable
-    fun Fact(fact: Pair<String, String>, modifier: Modifier) {
-        Column(modifier) {
-            BasicText(fact.first, style = type.small.copy(color = colors.fg2))
-            BasicText(fact.second, style = type.bodyStrong.copy(color = colors.fg))
-        }
-    }
-
-    Column(Modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        if (facts.isNotEmpty() || latin != null) {
-            Column(Modifier.fillMaxWidth().mbCard().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
-                facts.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(space.s3)) {
-                        pair.forEach { Fact(it, Modifier.weight(1f)) }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-                latin?.let { Fact(it, Modifier.fillMaxWidth()) }
-            }
-        }
-        val first = detail.guardians.firstOrNull() ?: return@Column
         val canDial = detail.permissions.canCall && first.contact?.phoneE164 != null
         val open: (() -> Unit)? = when {
             onOpenGuardian != null -> ({ onOpenGuardian(first.guardianId) })
@@ -381,7 +376,7 @@ private fun OverviewTab(detail: StudentDetail, onCall: (GuardianLinkView) -> Uni
         }
         val secondary = buildList {
             add(stringResource(StudentLabels.relationship(first.relationship, detail.sex)))
-            if (first.verification?.verified == true) add(stringResource(R.string.verified_chip_verified))
+            first.verification?.let { add(stringResource(if (it.verified) R.string.link_verified else R.string.link_unverified)) }
         }.joinToString(" · ")
         MbSectionHeader(stringResource(R.string.guardians_first))
         Row(
@@ -402,6 +397,35 @@ private fun OverviewTab(detail: StudentDetail, onCall: (GuardianLinkView) -> Uni
                 Icon(painterResource(R.drawable.ic_chevron_right), null, tint = colors.fg2, modifier = Modifier.size(18.dp))
             }
         }
+    }
+}
+
+/** What the header does not already say, side by side, then the pupil's own account (048 FR-017). */
+@Composable
+private fun OverviewTab(detail: StudentDetail) {
+    val dates = schoolDates()
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    val facts = buildList {
+        detail.dateOfBirth?.let { dob ->
+            add(stringResource(R.string.students_detail_dob) to dates.date(dob))
+            val age = runCatching { Period.between(LocalDate.parse(dob), LocalDate.now()).years }.getOrNull()
+            if (age != null && age >= 0) {
+                add(stringResource(R.string.students_detail_age) to pluralStringResource(R.plurals.students_detail_age_years, age, age, digits.format(age.toString())))
+            }
+        }
+        detail.sex?.let { add(stringResource(R.string.students_detail_sex) to stringResource(StudentLabels.sex(it))) }
+        detail.statusSince?.let {
+            val status = stringResource(StudentLabels.status(detail.status, detail.sex))
+            add(stringResource(R.string.students_detail_since, status) to dates.date(it))
+        }
+    }
+    val latin = detail.nameLatin?.let { stringResource(R.string.students_detail_latin) to "\u2066$it\u2069" }
+
+    Column(Modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        MbFacts(facts, listOfNotNull(latin))
+        // 057 FR-005: the pupil's own account, under the details and never in the header.
+        com.manbitna.app.ui.InviteRecordAction(detail.personId, detail.displayName, detail.invite, "student", Modifier.fillMaxWidth())
     }
 }
 
@@ -443,7 +467,7 @@ private fun GuardiansTab(
                 add(relLabel)
                 add(stringResource(R.string.guardians_priority_label, g.priority.toString()))
                 if (g.flags?.isPayer == true) add(stringResource(R.string.guardians_flag_payer))
-                if (g.verification?.verified == true) add(stringResource(R.string.verified_chip_verified))
+                g.verification?.let { add(stringResource(if (it.verified) R.string.link_verified else R.string.link_unverified)) }
             }.joinToString(" · ")
 
             val canDial = detail.permissions.canCall && g.contact?.phoneE164 != null
@@ -520,7 +544,16 @@ private fun GuardiansTab(
 private fun GroupsTab(
     detail: StudentDetail,
     onTransfer: ((String) -> Unit)?,
+    onAdd: () -> Unit,
 ) {
+    val dates = schoolDates()
+    // A pupil who left the school joins no group (003).
+    if (detail.permissions.canEdit && detail.status == StudentStatus.Enrolled) {
+        MbButton(
+            stringResource(R.string.students_add_to_group), onAdd,
+            Modifier.fillMaxWidth().padding(LocalMbSpacing.current.s4), MbButtonVariant.Tinted, icon = R.drawable.ic_plus,
+        )
+    }
     if (detail.groups.isEmpty()) {
         MbEmptyState(text = stringResource(R.string.staff_no_groups))
         return
@@ -528,9 +561,9 @@ private fun GroupsTab(
     Column(modifier = Modifier.fillMaxWidth()) {
         detail.groups.forEach { g ->
             val range = if (g.endsOn == null) {
-                stringResource(R.string.groups_membership_open, g.programmeName, g.startsOn)
+                stringResource(R.string.groups_membership_open, g.programmeName, dates.date(g.startsOn))
             } else {
-                stringResource(R.string.groups_membership_range, g.programmeName, g.startsOn, g.endsOn!!)
+                stringResource(R.string.groups_membership_range, g.programmeName, dates.date(g.startsOn), dates.date(g.endsOn!!))
             }
             MbListRow(
                 primary = g.groupLabel,

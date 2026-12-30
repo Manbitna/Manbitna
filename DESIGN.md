@@ -306,7 +306,7 @@ The one recurring motif is the lattice: an eight-point geometric star-and-square
 ### Lists (data view)
 Every list on the web, Android and iPhone is the one data view (`components/data-view.html`, `ui/components/DataView.kt`, `UI/Components/DataView.swift`).
 - **Bar:** views with their counts, then search, filters in line when there is room, and icon buttons for filter, print and clear. Views that overflow fade under a chevron. The selected view uses the main tint.
-- **Rows:** one height, 56px in a wide table and 72px on a phone or in a narrow column. The first cell opens the record; only the first column selects. Details stay on the page the row opens. Links have no underline.
+- **Rows:** 56px in a wide table, one height for the whole table, where a long name, date or term wraps to two lines. 72px on a phone or in a narrow column, growing when the details need a second line or when a status and a labelled button move under the text. The data view scales declared column widths down until every column fits, so headers never overlap. The first cell opens the record; only the first column selects. Details stay on the page the row opens. Links have no underline.
 - **Actions:** at most one button on a row, the rest under ⋯.
 - **Selection bar on phones:** one row of the search row's height, so no row moves when selecting starts. The first box takes every result; the actions are icons.
 - **Sheets on phones:** as tall as their content, up to 90% of the screen, and they never refresh the page. A field's choices open under it, not in a second sheet. The row menu uses the settings row: icon tile, label, chevron, with dangerous actions in a card of their own.
@@ -353,7 +353,8 @@ Rules from the founder's review of the pupil, teacher and progress screens (048)
 ### Do:
 - **Do** take every colour, radius, shadow and size from the generated `--mb-*` variables (`static/css/tokens.css`, generated from `design/tokens.json` and `design/catalog.json` by `tools/tokens`); Android and iPhone use the same generated values.
 - **Do** use logical properties (`inline`, `block`, `start`, `end`) only, and mirror the icons marked `mirror: true` in `design/tokens.json`.
-- **Do** wrap times, IDs, phone numbers and amounts in left-to-right isolates (`<bdi>` or `dir="ltr"`).
+- **Do** wrap times, IDs, phone numbers and amounts in left-to-right isolates (`<bdi>` or `dir="ltr"`), and build every time range with `SchoolFormat::time_range` or the apps' helper: the isolate alone still reverses Arabic-Indic digits.
+- **Do** write dates in one of three forms: record date «3 ديسمبر 2026», session day «الخميس 3 ديسمبر», moment «الخميس 3 ديسمبر 14:30». Never show an ISO date or a time zone name.
 - **Do** show attendance as colour, icon and word together, every time.
 - **Do** keep targets at least 44px on the web and 48px on Android.
 - **Do** check a new screen in light and dark, in at least two palettes, and at 200% text.

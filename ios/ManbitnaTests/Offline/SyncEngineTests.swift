@@ -9,7 +9,9 @@ import os
 
 /// Answers the 004 R3 sync protocol like the server (Android `FakeSchool`): a receipt per
 /// `batch_id` (the same body is answered again, another body under the same id is
-/// `batch_id_reused`), per-pupil last write by `min(marked_at, received_at)`, an atomic submission
+/// `batch_id_reused`), per-pupil last write by `min(marked_at, received_at)` for an op that names the mark
+/// it replaces (FR-026: a change to a mark it does not name is a conflict, and a conflict stops the
+/// submission), an atomic submission
 /// that needs every pupil on the roster (`roster_incomplete` applies nothing), and
 /// `register_submitted` afterwards. One register per session id. Fictional data only.
 actor FakeSchool: RegisterSyncAPI {
@@ -35,6 +37,7 @@ actor FakeSchool: RegisterSyncAPI {
     private var failures: [APIError] = []
     /// No connection: requests fail before reaching the school.
     private var offline = false
+    private var droppedReads = 0
     /// The next applied batch's answer is lost on the way back (the school keeps it).
     private var loseNextResponse = false
     /// Runs once while the next request is in flight.
@@ -51,12 +54,31 @@ actor FakeSchool: RegisterSyncAPI {
 
     func fail(_ failure: APIError...) { failures += failure }
     func setOffline(_ value: Bool) { offline = value }
+    var isOffline: Bool { offline }
     func loseNextAnswer() { loseNextResponse = true }
     func whileSending(_ hook: @escaping @Sendable () async -> Void) { duringRequest = hook }
     func enrol(_ pupil: String, in sessionId: String) { registers[sessionId, default: Register(roster: defaultRoster)].roster.append(pupil) }
     func submittedElsewhere(_ sessionId: String) { registers[sessionId, default: Register(roster: defaultRoster)].status = "submitted" }
     func officeMarked(_ sessionId: String, _ pupil: String, _ mark: RegisterMark, at: Date) {
         registers[sessionId, default: Register(roster: defaultRoster)].marks[pupil] = (mark, at)
+    }
+    /// Another device marks pupils; the register's revision moves with it.
+    func markedElsewhere(_ sessionId: String, _ marks: [String: RegisterMark], at: Date = WireTime.date("2026-11-01T06:00:00Z")!) {
+        for (pupil, mark) in marks { registers[sessionId, default: Register(roster: defaultRoster)].marks[pupil] = (mark, at) }
+        registers[sessionId]?.revision += 1
+        if registers[sessionId]?.status == "untouched" { registers[sessionId]?.status = "in_progress" }
+    }
+    /// The next reads of a register get no answer.
+    func dropReads(_ count: Int) { droppedReads = count }
+    /// The register as `GET …/register` answers it now.
+    func current(_ sessionId: String) -> RegisterSnapshot {
+        let r = registers[sessionId] ?? Register(roster: defaultRoster)
+        var view = registerView(
+            sessionId, r.roster.map { RosterPupil(studentId: $0, name: "تلميذ \($0)", mark: r.marks[$0]?.mark ?? nil) },
+            status: r.status, canWrite: r.status != "submitted"
+        )
+        view.revision = r.revision
+        return view
     }
     func publish(_ view: RegisterSnapshot) { views[view.session.id] = view }
     func refuseView(_ sessionId: String, _ failure: APIError) { viewFailures[sessionId] = failure }
@@ -93,14 +115,16 @@ actor FakeSchool: RegisterSyncAPI {
         var conflicts: [SyncConflict] = []
         for op in body.ops {
             let effective = min(WireTime.date(op.markedAt)!, receivedAt)
-            if let current = after[op.studentId], effective < current.at {
+            if let current = after[op.studentId],
+               effective < current.at || (current.mark != nil && current.mark != op.mark && current.mark != op.fromMark) {
                 conflicts.append(SyncConflict(studentId: op.studentId, serverMark: current.mark, setByName: "الإدارة", setAt: WireTime.string(current.at)))
             } else {
                 after[op.studentId] = (op.mark, effective)
                 applied.append(op.opId)
             }
         }
-        if body.submit != nil {
+        let final = body.submit != nil && conflicts.isEmpty
+        if final {
             let missing = register.roster.filter { (after[$0]?.mark ?? nil) == nil }
             if !missing.isEmpty {
                 throw APIError.problem(APIProblem(
@@ -111,12 +135,12 @@ actor FakeSchool: RegisterSyncAPI {
         }
         register.marks = after
         register.revision += 1
-        register.status = body.submit != nil ? "submitted" : "in_progress"
+        register.status = final ? "submitted" : "in_progress"
         registers[sessionId] = register
         appliedOps += applied
         let answer = SyncReceipt(
             register: RegisterSummary(sessionId: sessionId, status: register.status, revision: register.revision,
-                                      submittedAt: body.submit != nil ? WireTime.string(receivedAt) : nil),
+                                      submittedAt: final ? WireTime.string(receivedAt) : nil),
             applied: applied, conflicts: conflicts, receivedAt: WireTime.string(receivedAt)
         )
         receipts[body.batchId] = (body, answer)
@@ -131,8 +155,13 @@ actor FakeSchool: RegisterSyncAPI {
         viewCalls.append(sessionId)
         if offline { throw APIError.transport(.offline) }
         if let failure = viewFailures[sessionId] { throw failure }
-        guard let view = views[sessionId] else { throw schoolRefusal(404, "not_found") }
-        return view
+        if droppedReads > 0 {
+            droppedReads -= 1
+            throw APIError.transport(.timeout)
+        }
+        if let view = views[sessionId] { return view }
+        guard registers[sessionId] != nil else { throw schoolRefusal(404, "not_found") }
+        return current(sessionId)
     }
 
     func myRegisters(membershipId: String, from: String, to: String, token: String) async throws(APIError) -> [RegisterListing] {
@@ -484,7 +513,9 @@ final class SyncEngineTests {
         try await store.cacheView(registerView("s-4", pupils("p-1")), owner: teacherA)
         try await store.recordMark(teacherA, "s-4", student: "p-1", mark: .excused)
         let outcome = try await engine.submit(teacherA, "s-4", rosterIds: ["p-1"], baseRevision: 1)
-        #expect(outcome.indicator == .failed)
+        // FR-030: nothing failed that trying again could fix.
+        #expect(outcome.indicator == .sent)
+        #expect(!outcome.retryable)
         #expect(outcome.proposedCorrections == [ProposedCorrection(studentId: "p-1", proposedMark: .excused)])
 
         let restarted = restartedStore()
@@ -566,7 +597,7 @@ final class SyncEngineTests {
         #expect(await school.listCalls == ["2026-11-01..2026-11-05"], "today to the day after the next two teaching days")
         #expect(await school.viewCalls == ["s-open", "s-ended"], "no cover roster, no submitted register")
         #expect(await store.cachedView(teacherA, "s-open") != nil)
-        #expect(await store.cachedList(teacherA, from: "2026-11-01", to: "2026-11-05").map(\.session.id) == ["s-done", "s-open"])
+        #expect(await store.cachedList(teacherA).map(\.session.id) == ["s-done", "s-open"])
         #expect(await store.cachedView(teacherA, "s-ended") == nil)
         #expect(await engine.state(teacherA, "s-ended").indicator == .needsDiscardConfirm, "refused work waits for the owner")
 
@@ -674,7 +705,7 @@ struct LiveRegisterAPITests {
     private let body = SyncBody(
         batchId: "b-1", ops: [
             MarkOp(opId: "o-1", studentId: "p-1", mark: nil, markedAt: "2026-11-01T07:00:00.123Z"),
-            MarkOp(opId: "o-2", studentId: "p-2", mark: .absent, markedAt: "2026-11-01T07:00:01.007Z"),
+            MarkOp(opId: "o-2", studentId: "p-2", mark: .absent, markedAt: "2026-11-01T07:00:01.007Z", fromMark: .late),
         ],
         submit: SubmitIntent(submittedAt: "2026-11-01T07:05:00.250Z", studentIds: ["p-1", "p-2"], lateReason: nil)
     )
@@ -701,6 +732,7 @@ struct LiveRegisterAPITests {
         let ops = try #require(json["ops"] as? [[String: Any]])
         #expect(ops[0]["mark"] == nil, "left out means unmarked (004 MarkOp.mark)")
         #expect(ops[1]["mark"] as? String == "absent")
+        #expect(ops.map { $0["from_mark"] as? String } == [nil, "late"], "what each tap replaced (FR-026)")
         #expect(ops.map { $0["marked_at"] as? String } == ["2026-11-01T07:00:00.123Z", "2026-11-01T07:00:01.007Z"], "instants keep their milliseconds")
         #expect((json["submit"] as? [String: Any])?["submitted_at"] as? String == "2026-11-01T07:05:00.250Z")
     }

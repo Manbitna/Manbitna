@@ -15,13 +15,24 @@
 {{ portrait::avatar(title, photo) }}
 {% include "students/_child_profile.html" %}
 {% if show_attendance %}
-<section class="home-section" data-section="child-attendance" aria-label="{{ attendance_title }}">
-  {{ content::section_header(attendance_title, "", "", "") }}
-  {{ fb::empty(attendance_empty, "", "", "", "clipboard-check") }}
+<section class="home-section" data-section="child-attendance" aria-label="{{ tr.t("section-child-attendance") }}">
+  {% if attendance.is_empty() %}{{ content::section_header(tr.t("section-child-attendance"), "", "", "") }}
+  {{ fb::empty(tr.t("empty-child-attendance"), "", "", "", "clipboard-check") }}{% else %}{{ content::section_header(tr.t("section-child-attendance"), "", tr.t("search-all"), attendance_href) }}
+  <ul class="rows">{% for m in attendance %}{{ content::row(m.primary, m.secondary, "", "", "", "", m.chip_kind, m.chip_label) }}{% endfor %}</ul>{% endif %}
 </section>
 {% endif %}
 {% include "voice_lessons/_live.html" %}
 {% if !history_only %}
+{% if let Some(items) = absences %}
+{# 059: the reports not over yet; the others are on their page. #}
+<section class="home-section" data-section="child-absences" aria-label="{{ tr.t("absence-notice-title") }}">
+  {{ content::section_header(tr.t("absence-notice-title"), "", tr.t("absence-notice-history"), absences_href) }}
+  <div class="stack">
+    {% include "family/_absence_items.html" %}
+    <div><a class="btn" data-variant="secondary" href="{{ absence_new_href }}">{{ tr.t("absence-notice-action") }}</a></div>
+  </div>
+</section>
+{% endif %}
 <section class="home-section" data-section="child-schedule" aria-label="{{ schedule_title }}">
   {{ content::section_header(schedule_title, "", schedule_open, schedule_href) }}
 </section>
@@ -49,9 +60,9 @@
   </ul>
 </section>
 {% endif %}
-<section class="home-section" data-section="child-notices" aria-label="{{ notices_title }}">
-  {{ content::section_header(notices_title, "", "", "") }}
-  {{ fb::empty(notices_empty, "", "", "", "bell") }}
+<section class="home-section" data-section="child-notices" aria-label="{{ tr.t("section-child-notices") }}">
+  {{ content::section_header(tr.t("section-child-notices"), "", tr.t("nav-inbox-short"), notices_href) }}
+  {% if notices.is_empty() %}{{ fb::empty(tr.t("empty-child-notices"), "", "", "", "bell") }}{% else %}<ul class="rows">{% for n in notices %}{{ content::row(n.primary, n.secondary, n.href, "bell", "", "", "", "", true) }}{% endfor %}</ul>{% endif %}
 </section>
 {% endif %}
 {% if show_statement %}

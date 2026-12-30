@@ -24,3 +24,6 @@ fun parseMoney(input: String, units: Int): Long? {
     val digits = (whole + frac.padEnd(units, '0')).trimStart('0').ifEmpty { "0" }
     return digits.toLongOrNull()
 }
+
+/** A minor amount as a field's text ("1250.50"), which [parseMoney] reads back. */
+fun moneyFieldText(minor: Long, units: Int): String = java.math.BigDecimal.valueOf(minor, units).toPlainString()

@@ -1,11 +1,9 @@
 {% extends "layouts/app.html" %}
-{# Teacher home (feature 001 T045; 012 FR-022): the band with the greeting, then the next session
-   (time, group, room), the registers waiting for her with a direct link to each, and her notices.
-   The cover desk belongs to the designated cover coordinator (feature 004) and comes first when she
-   is one. #}
+{# Teacher home (feature 001 T045; 012 FR-022): the band with the greeting, then the registers she has
+   to take, one link to each, her next session (time, group, room) and her unread announcements. The
+   cover desk of the designated coordinator (feature 004) comes after the registers. #}
 {% import "components/home.html" as home %}
 {% import "components/install.html" as install %}
-{% block page_head %}<script src="/js/menu-note.js" defer></script>{% endblock %}
 {% block page %}
 {{ home::band(date, greeting, "", "", band_actions) }}
 {% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}

@@ -303,7 +303,7 @@ async fn a_payer_sees_their_own_charges_and_payments_and_no_one_elses() {
     let (_, amine, leila, first) = family(&site).await;
     let karim = site.cookie_for(sids::MEMBERSHIP_SIDR_KARIM).await;
 
-    let page = site.get(STATEMENT, &karim).await;
+    let page = site.get(&format!("{STATEMENT}?view=all"), &karim).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
     assert!(page.body.contains(&format!("charge-{amine}")));
     assert!(!page.body.contains(&leila.to_string()), "ليلى is billed to فاطمة");
@@ -402,4 +402,19 @@ async fn the_statement_takes_views_and_filters_and_prints_only_what_the_guardian
     assert!(!printed.body.contains("8\u{202F}000.00"), "ليلى's charge is not in Karim's document");
     let mine = site.form(&format!("{STATEMENT}/print"), &karim, &[("view", "all")]).await;
     assert!(mine.body.contains("6\u{202F}500.00") && !mine.body.contains("8\u{202F}000.00"), "{}", mine.body);
+}
+
+/// FR-012: what is still owed lists no payment, and the printed statement names the payer and the child.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_unpaid_view_holds_no_payment_and_the_print_says_whose_it_is() {
+    let Some(site) = site().await else { return };
+    let (_, amine, _, _) = family(&site).await;
+    let karim = site.cookie_for(sids::MEMBERSHIP_SIDR_KARIM).await;
+    let unpaid = site.get(&format!("{STATEMENT}?view=outstanding"), &karim).await.body;
+    assert!(unpaid.contains(&format!("charge-{amine}")) && !unpaid.contains("data-testid=\"payment-"), "{unpaid}");
+    for view in ["paid", "all"] {
+        assert!(site.get(&format!("{STATEMENT}?view={view}"), &karim).await.body.contains("data-testid=\"payment-"), "{view}");
+    }
+    let print = site.form(&format!("{STATEMENT}/print"), &karim, &[("view", "all")]).await.body;
+    assert!(print.contains("كريم بن علي") && print.contains("الأبناء: أمين بن علي") && !print.contains("وثيقة داخلية"), "{print}");
 }

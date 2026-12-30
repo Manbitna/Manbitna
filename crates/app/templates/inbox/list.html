@@ -9,14 +9,11 @@
 {% if can_compose || !no_actions.is_empty() %}
 <div class="band-actions">
 {% for a in no_actions %}{{ nav::header_action(a) }}{% endfor %}
-{% if can_compose %}<form method="post" action="{{ base }}/drafts">
-  <input type="hidden" name="command" value="{{ new_draft_command }}">
-  <button class="hdr-btn header-action" type="submit"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ tr.t("inbox-new-notice") }}</span></button>
-</form>{% endif %}</div>
+{% if can_compose %}<a class="hdr-btn header-action" href="{{ base }}/compose"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ tr.t("inbox-new-notice") }}</span></a>{% endif %}</div>
 {% endif %}
 </header>
 {% include "layouts/_place_tabs.html" %}
-{{ nav::views_row(title, tabs) }}
+{% if shell.tabs.is_empty() %}{{ nav::views_row(title, tabs) }}{% else %}{{ nav::folder_menu(title, tabs) }}{% endif %}
 <div data-testid="inbox-notices">{{ dv::data_view(list) }}</div>
 {% include "inbox/_settings.html" %}
 </div>

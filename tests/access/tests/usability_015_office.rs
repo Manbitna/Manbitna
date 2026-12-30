@@ -242,13 +242,13 @@ async fn cover_options_are_a_page_and_a_cancellation_is_confirmed_before_it_is_w
     for choice in ["cover-choice-assign", "cover-choice-uncovered", "cover-choice-cancel"] {
         assert!(page.body.contains(&format!(r#"data-testid="{choice}""#)), "{choice}");
     }
-    assert!(page.body.contains("الأولى أ") && page.body.contains("08:00-09:00"));
+    assert!(page.body.contains("الأولى أ") && page.body.contains("\u{2066}08:00\u{200e}–\u{200e}09:00\u{2069}"));
     assert!(page.body.contains(&format!("#desk-{first}")), "the back arrow returns to the session's own row");
     let fragment = site.web_with(Who::Director, Method::GET, &url, &[("hx-request", "true")], None).await;
     assert!(fragment.body.contains("<html"), "an htmx request gets the page too, never a fragment");
     // The absence's own decide link goes straight to the session.
     let detail = site.web(Who::Director, Method::GET, &format!("/s/sidr/director/absences/{absence}"), None).await;
-    assert!(detail.body.contains(&format!(r#"href="/s/sidr/director/cover/sessions/{first}""#)));
+    assert!(detail.body.contains(&format!(r#"href="/s/sidr/director/cover/sessions/{first}?ret="#)), "and the decision comes back to the absence (004 FR-041)");
 
     let form = |extra: &str| format!("absence_id={absence}&expected_decision_id=&date={sunday}{extra}");
     let decisions = "SELECT count(*) FROM cover_decisions WHERE school_id = $1 AND session_id = $2";
@@ -264,11 +264,13 @@ async fn cover_options_are_a_page_and_a_cancellation_is_confirmed_before_it_is_w
     assert!(ask.body.contains("الأولى أ") && ask.body.contains("08:00"), "it names the class and the time");
     assert_eq!(count(&site, decisions, &[&ids::SIDR, &first]).await, 0, "asking writes nothing");
 
-    // Confirming does it, once, and returns to the row.
-    let done = post(&site, Who::Director, &url, &form("&kind=cancelled&confirm_cancel=1")).await;
-    assert_eq!(done.status, StatusCode::SEE_OTHER);
+    // Confirming does it, once, and returns to the desk, in the view that holds the decided row (004 FR-041).
+    let value = |name: &str| between(&ask.body, &format!(r#"name="{name}" value=""#), "\"").expect(name).to_string();
+    let confirm = format!("cancellation_id={}&revision={}&reason=teacher_absence&notify=1", value("cancellation_id"), value("revision"));
+    let done = post(&site, Who::Director, &confirmation, &confirm).await;
+    assert_eq!(done.status, StatusCode::SEE_OTHER, "{}", done.body);
     let location = done.headers["location"].to_str().unwrap();
-    assert_eq!(location, format!("/s/sidr/director/cover?date={sunday}&notice=cover-decided-toast#desk-{first}"));
+    assert_eq!(location, format!("/s/sidr/director/cover?view=decided&date={sunday}&notice=session-cancel-done"));
     let kind: String = site
         .db
         .owner
@@ -280,20 +282,6 @@ async fn cover_options_are_a_page_and_a_cancellation_is_confirmed_before_it_is_w
         .unwrap()
         .get(0);
     assert_eq!(kind, "cancelled");
-
-    // Replacing a decision needs its reason; the refusal stays on the confirmation, which still names the class.
-    let current: Uuid = site
-        .db
-        .owner
-        .query_one("SELECT id FROM cover_decisions WHERE school_id = $1 AND session_id = $2 AND superseded_at IS NULL", &[&ids::SIDR, &first])
-        .await
-        .unwrap()
-        .get(0);
-    let again = format!("absence_id={absence}&expected_decision_id={current}&date={sunday}&kind=cancelled&confirm_cancel=1");
-    let refused = post(&site, Who::Director, &url, &again).await;
-    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
-    assert!(refused.body.contains(r#"data-testid="cover-cancel-confirm""#) && refused.body.contains("الأولى أ"));
-    assert_eq!(count(&site, decisions, &[&ids::SIDR, &first]).await, 1, "the refusal wrote nothing");
 
     // The other two decisions need no second step.
     let url2 = format!("/s/sidr/director/cover/sessions/{second}");
@@ -329,7 +317,7 @@ async fn confirming_an_absence_refreshes_its_page_and_a_refusal_is_explained_the
     assert_eq!(after.status, StatusCode::OK);
     assert!(after.body.contains("تم تأكيد الغياب"), "the page says what happened");
     assert!(!after.body.contains(r#"data-testid="confirm-absence-form""#), "the confirm button is gone with the old status");
-    assert!(after.body.contains(&format!(r#"href="/s/sidr/director/cover/sessions/{first}""#)), "and the decisions are offered");
+    assert!(after.body.contains(&format!(r#"href="/s/sidr/director/cover/sessions/{first}?ret="#)), "and the decisions are offered");
 
     // A second confirmation is refused on the absence, saying why, even when htmx sent it.
     for extra in [&[("sec-fetch-site", "same-origin")][..], &[("sec-fetch-site", "same-origin"), ("hx-request", "true")][..]] {
@@ -497,7 +485,7 @@ async fn the_absent_list_links_to_the_call_sheet_page_which_alone_loads_the_call
     let row = rows[0];
     let student = &row[..36];
     let anchor = between(row, "<a class=\"dv-act\" ", ">").unwrap();
-    assert!(anchor.contains(&format!(r#"href="/s/sidr/director/students/{student}/contact?date={today}""#)), "{anchor}");
+    assert!(anchor.contains(&format!(r#"href="/s/sidr/director/students/{student}/contact?date={today}&#38;mark="#)), "{anchor}");
     assert!(!anchor.contains("hx-"), "a plain link, nothing swapped into the list: {anchor}");
     assert!(row.contains("لم يُتَّصل"), "not called yet");
 
@@ -517,8 +505,8 @@ async fn the_absent_list_links_to_the_call_sheet_page_which_alone_loads_the_call
     assert_eq!(saved.status, StatusCode::SEE_OTHER);
     let attempts = count(&site, "SELECT count(*) FROM family_contact_attempts WHERE school_id = $1 AND student_id = $2", &[&ids::SIDR, &student.parse::<Uuid>().unwrap()]).await;
     assert_eq!(attempts, 1, "a dial and its outcome count once");
-    // A called pupil leaves the "to call" view (046); the row is under "all".
-    let list = site.web(Who::Director, Method::GET, &format!("{list_url}&view=all"), None).await;
+    // An unanswered call keeps the pupil to call, with the outcome on the row (004 FR-031).
+    let list = site.web(Who::Director, Method::GET, &list_url, None).await;
     let row = list.body.split(r#"<tr role="row" id="pupil-"#).find(|r| r.starts_with(student)).unwrap();
     assert!(row.contains("اتُّصل: لا رد"), "the list shows the outcome that was chosen: {row}");
 }

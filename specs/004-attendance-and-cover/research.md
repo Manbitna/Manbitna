@@ -122,15 +122,25 @@ reconciled); they are listed in plan.md "Interfaces with other features" and in 
 - **Idempotency.** The server stores a receipt `(school_id, batch_id)` with a hash of the request and
   the response. A replay with the same hash returns the stored response byte for byte; the same id
   with a different body is `422 batch_id_reused`. Applying marks twice is therefore impossible.
-- **Per-pupil last-write rule** (drafts only): an op is applied if its effective time is later than the
+- **Per-pupil compare-and-set, then last write** (drafts only; FR-026, amended 2026-12-29). Each op may
+  carry `from_mark`, the mark the device showed for that pupil when the person acted (`null`: unmarked). It
+  passes when the pupil has no stored mark or a cleared one, when the stored mark already equals the new one,
+  or when `from_mark` equals the stored mark. Any other op is a conflict, whatever its time. Decided on
+  2026-12-29, strict at once: a missing `from_mark` is read as `null`, so an installed app that does not send
+  it cannot change a stored mark; it gets the school's mark and its existing conflict banner. There is no
+  transitional rule. `from_mark` enters the request hash only when it names a mark, so batches sealed before
+  the change replay with the same hash. A scanned mark is still replaced by a teacher's (020 R5).
+  An op that passes is applied if its effective time is later than the
   stored one, where effective time is `min(marked_at, received_at)` (a fast device clock cannot win
   against the server) with ties broken by `batch_id`. An op that loses is reported in `conflicts`
   with the server's mark, who set it and when; the client adopts the server value and tells the
   teacher.
 - **Revision.** The register carries an integer `revision` increased by every applied batch. The
-  client sends `base_revision`; it is advisory, used to tell the client "someone else changed this
-  register since you last looked".
+  client sends `base_revision`; it stays advisory and the server does not read it. The guard against an old
+  page or a saved copy is `from_mark`, per pupil.
 - **Submit.**
+  - A batch whose ops leave any conflict does not submit (FR-026): the other ops are applied, the register
+    stays in progress and the answer is `200` with the `conflicts`. The person sees the pupils and sends again.
   - Accepted if every pupil currently on the roster has a mark after applying the batch; the accepted submit
     calls `app.lock_session(session_id, true)`. Marks for
     pupils not on the roster are ignored and listed in `rejected` (`not_on_roster`).
@@ -409,7 +419,8 @@ undecided session look decided. Overrides stay possible because real schools com
   the director or an administrator, with a reason when it ends. At most one is current (partial unique
   index).
 - The coordinator gains the **cover desk** (view absences, confirm, decide cover, see options) for that
-  period **even if their role is teacher**; it grants nothing else. `RelationshipProvider` gets
+  period **even if their role is teacher**; it grants nothing else. *(Amended 2026-12-29)* Cancelling a session
+  is not part of it (038 FR-048). `RelationshipProvider` gets
   `is_cover_coordinator(membership_id, on)`; `domain::policy` treats cover-desk access as
   `director ∨ administrator ∨ coordinator`.
 - **Routing of `absence.reported`** (FR-004): to the current coordinator if there is one, otherwise to

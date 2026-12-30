@@ -186,3 +186,19 @@ async fn attendance_register_lifecycle_locking_future_and_cancelled() {
         .get(0);
     assert_eq!(eff_after, 1);
 }
+
+/// A register nobody has opened says so once, and says why it cannot be cancelled only in the header's menu
+/// (038 FR-052). Every count of the page carries the hook register.js writes (012 FR-028).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_untouched_register_has_one_status() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today: NaiveDate = site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let (session, _) = site.seed_amina_sessions(today - Duration::days(1)).await;
+    // The seeded roster starts today.
+    site.db.owner.execute("UPDATE group_enrolments SET starts_on = $1", &[&(today - Duration::days(5))]).await.unwrap();
+    let page = site.web(Who::Amina, Method::GET, &format!("/s/sidr/teacher/sessions/{session}/register"), None).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert_eq!(page.body.matches("لم يبدأ").count(), 1, "{}", page.body);
+    assert!(!page.body.contains("session-cancel-why-not"));
+    assert!(page.body.contains("data-count-rest") && page.body.contains("data-rendered-at=\""));
+}

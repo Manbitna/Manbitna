@@ -15,7 +15,8 @@ const SCOPE: &str = include_str!("dispatch_scope.sql");
 /// Creates one dispatch per live device of the recipient, or one finished row when there is none,
 /// so an alert is fanned out once. Returns the dispatches to send.
 pub async fn expand(job: &Job<'_>, alert: Uuid) -> Result<Vec<Uuid>> {
-    let sql = format!("{SCOPE},
+    let scope = SCOPE.replace("DISPATCH_INTENT_ID", "NULL::uuid"); // a staff alert has no intent
+    let sql = format!("{scope},
         alert AS MATERIALIZED (
             SELECT a.* FROM staff_alerts a JOIN job_school s ON s.id = a.school_id
             WHERE a.id = $1 AND a.created_at > now() - interval '23 hours'
@@ -47,7 +48,8 @@ pub async fn expand(job: &Job<'_>, alert: Uuid) -> Result<Vec<Uuid>> {
 /// Leases a due dispatch. `None` when it is not due, already taken, or no longer allowed (ended
 /// membership, optional category switched off, lost device, expired): then it is finished as skipped.
 pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<Target>> {
-    let sql = format!("{SCOPE},
+    let scope = SCOPE.replace("DISPATCH_INTENT_ID", "NULL::uuid"); // a staff alert has no intent
+    let sql = format!("{scope},
         pending AS MATERIALIZED (
             SELECT d.*, m.role::text AS role, a.membership_id, a.category, a.event, a.created_at + interval '23 hours' AS deadline,
                    CASE WHEN lower(route.language) = ANY (s.enabled_languages) THEN lower(route.language)

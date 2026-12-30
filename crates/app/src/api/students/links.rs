@@ -113,6 +113,8 @@ async fn candidates(auth: Auth, Extension(db): Extension<Db>, Query(query): Quer
                 "name_latin": p.name_latin,
                 "roles": p.roles,
                 "already_guardian": p.guardian_id.is_some(),
+                "children_count": p.children,
+                "children_names": p.children_names,
             });
             if let Some(g) = p.guardian_id {
                 v["guardian_id"] = json!(g);
@@ -135,18 +137,27 @@ struct ApiLinkChange {
     receives_attendance: Option<bool>,
     can_see_charges: Option<bool>,
     is_payer: Option<bool>,
+    new_payer_id: Option<uuid::Uuid>,
+    confirmations: Option<ApiEndConfirmations>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 struct ApiLinkEnd {
     ends_on: Option<String>,
     reason: Option<String>,
+    new_payer_id: Option<uuid::Uuid>,
     confirmations: Option<ApiEndConfirmations>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 struct ApiEndConfirmations {
     leave_without_guardian: Option<bool>,
+    leave_without_payer: Option<bool>,
+}
+
+/// What lifts `no_payer_left` (002 FR-028): the new payer, or the confirmation that there is none.
+fn no_payer_left(tr: i18n::Translator) -> Response {
+    super::students::needs_response(tr, Code::NoPayerLeft, &["new_payer_id", "leave_without_payer"])
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -193,11 +204,13 @@ async fn change(
         is_payer: b.is_payer,
         effective_on: b.effective_on.unwrap_or_default(),
         reason: b.reason.unwrap_or_default(),
+        payer: crate::links::payer_choice(b.new_payer_id, b.confirmations.and_then(|c| c.leave_without_payer).unwrap_or(false)),
     };
     match crate::links::change_link(&req, student_id, guardian_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
         ChangeOutcome::Changed { .. } => detail_and_commit(&auth, req, student_id).await,
         ChangeOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         ChangeOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
+        ChangeOutcome::Problem(Code::NoPayerLeft) => Ok(no_payer_left(tr)),
         ChangeOutcome::Problem(code) => Ok(coded(tr, code)),
     }
 }
@@ -207,6 +220,7 @@ async fn change(
 /// `confirmations.leave_without_guardian`.
 async fn end(
     auth: Auth,
+    State(config): State<Config>,
     Extension(db): Extension<Db>,
     Path(params): Path<HashMap<String, String>>,
     headers: axum::http::HeaderMap,
@@ -221,14 +235,17 @@ async fn end(
     }
     let tr = translator_for_actor(&req.actor);
     let b: ApiLinkEnd = read_json(&headers, &body)?;
-    let confirmed = b.confirmations.and_then(|c| c.leave_without_guardian).unwrap_or(false);
-    let outcome = crate::links::end_link(&req, student_id, guardian_id, &b.ends_on.unwrap_or_default(), &b.reason.unwrap_or_default(), confirmed)
+    let confirmations = b.confirmations.unwrap_or_default();
+    let confirmed = confirmations.leave_without_guardian.unwrap_or(false);
+    let payer = crate::links::payer_choice(b.new_payer_id, confirmations.leave_without_payer.unwrap_or(false));
+    let outcome = crate::links::end_link(&req, student_id, guardian_id, &b.ends_on.unwrap_or_default(), &b.reason.unwrap_or_default(), confirmed, payer, (config.now_ms)())
         .await
         .map_err(|e| auth.internal(e))?;
     match outcome {
         EndOutcome::Ended(_) => detail_and_commit(&auth, req, student_id).await,
         EndOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         EndOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
+        EndOutcome::Problem(Code::NoPayerLeft) => Ok(no_payer_left(tr)),
         EndOutcome::Problem(code) => Ok(coded(tr, code)),
         EndOutcome::LastGuardian => Ok(super::students::needs_response(tr, Code::LastGuardian, &["leave_without_guardian"])),
     }

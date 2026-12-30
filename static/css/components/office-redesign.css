@@ -1,6 +1,6 @@
 /* Office redesign (feature 027, screens.md "Shared layout", design/mockups/027-office-redesign): white
    panels of 17 px radius 20 px apart on the paper canvas, section titles in the heading face, hairline
-   rows, 46 px controls, an amber strip for what needs attention. Colours are 009 tokens, mixed where the
+   rows, 46 px controls. Colours are 009 tokens, mixed where the
    mockup uses a tint, so every school keeps its own palette (constitution VI). Logical properties, so
    right to left is the default. The 46 px control height is local (`--office-control`): the shared
    `--mb-control` is the native apps' too. */
@@ -81,45 +81,6 @@
   }
 }
 
-/* The amber strip: what needs a person now, with the one action; or the quiet line when nothing does. */
-.of-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--mb-space-4);
-  padding: 18px 23px;
-  color: color-mix(in srgb, var(--mb-late) 85%, var(--mb-fg));
-  background-color: color-mix(in srgb, var(--mb-second) 26%, var(--mb-surface));
-  border: var(--mb-hair) solid color-mix(in srgb, var(--mb-second) 70%, var(--mb-surface));
-  border-radius: 15px;
-}
-
-.of-strip[data-tone="ok"] {
-  color: var(--mb-main-text);
-  background-color: color-mix(in srgb, var(--mb-main) 7%, var(--mb-surface));
-  border-color: color-mix(in srgb, var(--mb-main) 22%, var(--mb-surface));
-}
-
-.of-strip-main {
-  display: flex;
-  align-items: center;
-  gap: var(--mb-space-4);
-  flex: 1 1 18rem;
-  min-inline-size: 0;
-}
-
-.of-strip-main h2,
-.of-strip-main p {
-  margin: 0;
-}
-
-.of-strip-main h2 {
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.5;
-}
-
 .of-tile {
   display: inline-grid;
   place-items: center;
@@ -129,11 +90,6 @@
   border-radius: 13px;
   color: var(--mb-main-text);
   background-color: color-mix(in srgb, var(--mb-main-text) 16%, var(--mb-surface));
-}
-
-.of-strip:not([data-tone="ok"]) .of-tile {
-  color: var(--mb-late);
-  background-color: color-mix(in srgb, var(--mb-late) 18%, var(--mb-surface));
 }
 
 /* A row of the quick tasks: a tile, a bold title with a muted line under it, and a chevron. */
@@ -406,3 +362,23 @@ block-size:10px}
 #roster>p{padding-inline:var(--mb-space-4)}
 .of-lesson a{color:inherit;text-decoration:none}
 a.of-lesson:hover,.of-lesson:has(a:hover){border-color:var(--mb-main)}
+
+/* 008 FR-011: the setup checklist, a step a row. */
+.setup-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-steps > .of-short {
+  min-block-size: 56px;
+  padding-block: var(--mb-space-2);
+}
+.setup-steps > .of-short > .btn {
+  margin-inline-start: auto;
+}
+.setup-steps > [data-done="true"] {
+  color: var(--mb-fg2);
+}
+.setup-steps > [data-done="true"] > svg {
+  color: var(--mb-main-text);
+}

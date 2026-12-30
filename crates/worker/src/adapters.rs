@@ -11,7 +11,7 @@ use app::services::{LogoStore, StoreError, StoredObject};
 use worker::send::{SendFuture, SendWrapper};
 use worker::wasm_bindgen::JsValue;
 use worker::{
-    Bucket, Fetch, Headers, HttpMetadata, MessageBuilder, Method, Queue, Request, RequestInit,
+    Bucket, Fetch, Headers, HttpMetadata, BatchMessageBuilder, MessageBuilder, Method, Queue, Request, RequestInit,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -130,6 +130,21 @@ impl EmailQueue for QueueProducer {
                 .send(builder.build())
                 .await
                 .map_err(|e| QueueError(e.to_string()))
+        }))
+    }
+
+    /// One subrequest for the whole batch: a bulk invitation is at most 50 messages of about 1 KB, under the
+    /// queue's 100 messages and 256 KB.
+    fn enqueue_many<'a>(
+        &'a self,
+        messages: &'a [QueuedInvitation],
+        delay_secs: u32,
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(SendFuture::new(async move {
+            app::obs::subrequest();
+            let builder = BatchMessageBuilder::new().messages(messages.to_vec());
+            let builder = if delay_secs > 0 { builder.delay_seconds(delay_secs) } else { builder };
+            self.0.send_batch(builder.build()).await.map_err(|e| QueueError(e.to_string()))
         }))
     }
 }

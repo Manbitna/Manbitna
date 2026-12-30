@@ -109,12 +109,25 @@ struct MbWeekStrip: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(days: [MbWeekDay]) {
         self.days = days
     }
 
     var body: some View {
+        // The largest text needs more than a fifth of the width for a whole day name (009 FR-031).
+        if typeSize.isAccessibilitySize {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) { cells }
+                    .onAppear { proxy.scrollTo(days.first(where: \.isToday)?.id, anchor: .center) }
+            }
+        } else {
+            cells
+        }
+    }
+
+    private var cells: some View {
         HStack(spacing: 6) {
             ForEach(days) { day in
                 cell(day)
@@ -143,8 +156,8 @@ struct MbWeekStrip: View {
             Text(verbatim: day.word)
                 .mbText(theme.type.small).fontWeight(.semibold)
                 .foregroundStyle(day.mark == nil ? colors.fg2 : tint)
-                .mbLineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+                .mbLineLimit(1)
+                .minimumScaleFactor(0.7)
                 .padding(.horizontal, Tokens.Space.s1)
         }
         .padding(.vertical, 7)

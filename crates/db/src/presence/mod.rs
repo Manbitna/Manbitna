@@ -294,6 +294,9 @@ impl GuardianOption {
 pub struct Recipients {
     pub student_name: String,
     pub guardians: Vec<GuardianOption>,
+    /// Linked today, but the relationship is not verified: a request never goes to them (constitution
+    /// III); the page names them so the office can verify or call (002 FR-030). `(id, name)`.
+    pub unverified: Vec<(Uuid, String)>,
     pub open_urgent: Option<Uuid>,
     pub escalation_minutes: i16,
 }
@@ -310,9 +313,10 @@ pub async fn recipients(req: &Request<'_>, student: Uuid) -> Result<Recipients> 
                               AND n.verified_at IS NOT NULL AND n.starts_on <= $2 AND (n.ends_on IS NULL OR $2 < n.ends_on)),
                     EXISTS (SELECT FROM memberships m JOIN inbox_devices d ON d.school_id = m.school_id AND d.membership_id = m.id
                               WHERE m.school_id = g.school_id AND m.person_id = g.person_id AND m.role = 'guardian'
-                                AND m.status = 'active' AND d.revoked_at IS NULL AND d.expires_at > now())
+                                AND m.status = 'active' AND d.revoked_at IS NULL AND d.expires_at > now()),
+                    l.verified_at IS NOT NULL
              FROM students s JOIN persons sp ON sp.school_id = s.school_id AND sp.id = s.person_id
-             LEFT JOIN guardian_links l ON l.school_id = s.school_id AND l.student_id = s.id AND l.verified_at IS NOT NULL
+             LEFT JOIN guardian_links l ON l.school_id = s.school_id AND l.student_id = s.id
                   AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on)
              LEFT JOIN guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id
              LEFT JOIN persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id
@@ -322,8 +326,14 @@ pub async fn recipients(req: &Request<'_>, student: Uuid) -> Result<Recipients> 
         )
         .await?;
     let first = rows.first().ok_or(Refusal::Missing)?;
+    let unverified = rows
+        .iter()
+        .filter(|r| !r.get::<_, bool>(8))
+        .filter_map(|r| Some((r.get::<_, Option<Uuid>>(1)?, r.get::<_, Option<String>>(2).unwrap_or_default())))
+        .collect();
     let guardians = rows
         .iter()
+        .filter(|r| r.get::<_, bool>(8))
         .filter_map(|r| {
             Some(GuardianOption {
                 guardian_id: r.get::<_, Option<Uuid>>(1)?,
@@ -339,6 +349,7 @@ pub async fn recipients(req: &Request<'_>, student: Uuid) -> Result<Recipients> 
     Ok(Recipients {
         student_name: first.get(0),
         guardians,
+        unverified,
         open_urgent: open_urgent(req, student).await?,
         escalation_minutes: escalation_minutes(&req.tx).await?,
     })
@@ -684,30 +695,44 @@ fn guardian_targets(unanswered_only: bool) -> String {
     )
 }
 
-/// 005 FR-019: remind the recipients who have not answered. Returns the intent and how many.
-pub async fn remind(req: &Request<'_>, request: Uuid) -> Result<(Option<Uuid>, i64)> {
+/// The notification category of the alerts of the request `r` (037 FR-017), in SQL.
+const ALERT_CATEGORY: &str = "CASE WHEN r.urgent THEN 'urgent_presence_requests' ELSE 'school_notices' END";
+
+/// What a reminder did: the guardians it can reach, and those the office must call (FR-065).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Reminded {
+    pub reminded: i64,
+    pub unreachable: i64,
+}
+
+/// 005 FR-019: remind the recipients who have not answered. Everyone waiting is a target, since email or a device
+/// may still come (050); nothing is written when none can be reached now (FR-065).
+pub async fn remind(req: &Request<'_>, request: Uuid) -> Result<(Option<Uuid>, Reminded)> {
     handler(req)?;
     let (urgent, state) = lock(req, request).await?;
     if state != "open" {
         return Err(Refusal::Closed);
     }
     let event = if urgent { Event::UrgentRequestReminded } else { Event::RequestReminded };
-    let intent = alert(&req.tx, request, event, &guardian_targets(true), Some(req.actor.membership_id)).await?;
-    let count: i64 = match intent {
-        Some(i) => req
-            .tx
-            .query_typed(
-                "SELECT count(*) FROM inbox_reminder_targets t JOIN inbox_alert_intents i
-                   ON i.school_id = t.school_id AND i.reminder_id = t.reminder_id
-                 WHERE i.school_id = app.current_school_id() AND i.id = $1",
-                &[(&i, Type::UUID)],
-            )
-            .await?[0]
-            .get(0),
-        None => 0,
-    };
-    event_row(&req.tx, request, "reminded", Some(req.actor.membership_id), json!({"count": count})).await?;
-    Ok((intent, count))
+    let targets = guardian_targets(true);
+    let sql = format!(
+        "WITH req AS (SELECT $1::uuid AS id), targets AS ({targets}), counted AS (
+            SELECT EXISTS (SELECT FROM memberships m JOIN inbox_devices d ON d.school_id = m.school_id AND d.membership_id = m.id
+                             WHERE m.school_id = rc.school_id AND m.person_id = rc.person_id AND m.role = 'guardian'
+                               AND m.status = 'active' AND d.revoked_at IS NULL AND d.expires_at > now())
+                   OR app.guardian_gets_email(rc.person_id, (SELECT {ALERT_CATEGORY} FROM presence_requests r
+                        WHERE r.school_id = rc.school_id AND r.id = $1)) AS reachable
+            FROM targets t JOIN inbox_recipients rc ON rc.school_id = app.current_school_id() AND rc.id = t.id
+         ) SELECT count(*) FILTER (WHERE reachable), count(*) FILTER (WHERE NOT reachable) FROM counted"
+    );
+    let counts = req.tx.query_typed(&sql, &[(&request, Type::UUID)]).await?;
+    let told = Reminded { reminded: counts[0].get(0), unreachable: counts[0].get(1) };
+    if told.reminded == 0 {
+        return Ok((None, told));
+    }
+    let intent = alert(&req.tx, request, event, &targets, Some(req.actor.membership_id)).await?;
+    event_row(&req.tx, request, "reminded", Some(req.actor.membership_id), json!({"count": told.reminded})).await?;
+    Ok((intent, told))
 }
 
 async fn event_row(

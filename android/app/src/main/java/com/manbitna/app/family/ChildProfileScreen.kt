@@ -31,8 +31,8 @@ import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonSize
 import com.manbitna.app.ui.components.MbButtonVariant
-import com.manbitna.app.ui.components.MbDetailRow
-import com.manbitna.app.ui.components.MbDetails
+import com.manbitna.app.ui.components.MbFacts
+import com.manbitna.app.ui.components.mbLtr
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbProfilePortrait
 import com.manbitna.app.ui.components.MbSectionHeader
@@ -40,6 +40,7 @@ import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 
@@ -61,6 +62,9 @@ fun ChildProfileScreen(
     /** 005 FR-033: the school's child-specific items for this child (guardian only), and the way to open one. */
     childItems: ChildItemsSource? = null,
     onOpenChildItem: (String) -> Unit = {},
+    /** 059: the child's announced absences (guardian only), and the page with all of them. */
+    absences: com.manbitna.app.api.AbsenceNoticesApi? = null,
+    onOpenAbsences: () -> Unit = {},
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -111,17 +115,18 @@ fun ChildProfileScreen(
                     ),
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
-                val rows = buildList {
-                    add(MbDetailRow(stringResource(R.string.students_detail_school_number), current.schoolNumber, ltrValue = true))
-                    current.nameAr?.let { add(MbDetailRow(stringResource(R.string.students_detail_name), it)) }
-                    current.nameLatin?.let { add(MbDetailRow(stringResource(R.string.students_detail_latin), it, ltrValue = true)) }
-                    current.sex?.let { add(MbDetailRow(stringResource(R.string.students_detail_sex), stringResource(StudentLabels.sex(it)))) }
-                    current.dateOfBirth?.let { add(MbDetailRow(stringResource(R.string.students_detail_dob), it, ltrValue = true)) }
+                val dates = schoolDates()
+                // The name is in the header: here only what it does not say (048).
+                val facts = listOfNotNull(
+                    stringResource(R.string.students_detail_school_number) to mbLtr(current.schoolNumber),
+                    current.sex?.let { stringResource(R.string.students_detail_sex) to stringResource(StudentLabels.sex(it)) },
+                    current.dateOfBirth?.let { stringResource(R.string.students_detail_dob) to dates.date(it) },
                     current.relationship?.let {
-                        add(MbDetailRow(stringResource(R.string.guardians_field_relationship), stringResource(StudentLabels.relationship(it, current.sex))))
-                    }
-                }
-                MbDetails(rows = rows, modifier = Modifier.padding(horizontal = space.s4))
+                        stringResource(R.string.guardians_field_relationship) to stringResource(StudentLabels.relationship(it, current.sex))
+                    },
+                )
+                val latin = current.nameLatin?.takeIf { !current.nameAr.isNullOrBlank() }?.let { stringResource(R.string.students_detail_latin) to mbLtr(it) }
+                MbFacts(facts, listOfNotNull(latin), Modifier.padding(horizontal = space.s4))
                 onOpenProgress?.let {
                     MbButton(
                         stringResource(R.string.progress_open), { it(current.studentId) }, Modifier.padding(horizontal = space.s4),
@@ -129,15 +134,17 @@ fun ChildProfileScreen(
                     )
                 }
 
+                if (absences != null && studentId != null) com.manbitna.app.absencenotices.ChildAbsencesSection(absences, studentId, onOpenAbsences)
+
                 if (childItems != null && studentId != null) ChildItemsSection(childItems, studentId, onOpenChildItem)
 
                 if (current.groups.isNotEmpty()) {
                     MbSectionHeader(text = stringResource(R.string.students_tab_groups))
                     current.groups.forEach { g ->
                         val range = if (g.endsOn == null) {
-                            stringResource(R.string.groups_membership_open, g.programmeName, g.startsOn)
+                            stringResource(R.string.groups_membership_open, g.programmeName, dates.date(g.startsOn))
                         } else {
-                            stringResource(R.string.groups_membership_range, g.programmeName, g.startsOn, g.endsOn!!)
+                            stringResource(R.string.groups_membership_range, g.programmeName, dates.date(g.startsOn), dates.date(g.endsOn!!))
                         }
                         MbListRow(primary = g.groupLabel, secondary = range)
                     }

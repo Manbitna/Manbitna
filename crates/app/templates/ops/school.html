@@ -37,7 +37,7 @@
   <div class="of-panel-head"><h2 class="of-title" id="school-access">{{ tr.t("ops-access-title") }}</h2></div>
   <div class="of-pad ops-access-body">
   {% if let Some(open) = access.open %}
-    <p class="t-body" data-testid="access-open">{{ tr.t("ops-access-is-open") }} · {{ open.level }} · <bdi dir="ltr">{{ open.since }}</bdi></p>
+    <p class="t-body" data-testid="access-open">{{ tr.t("ops-access-is-open") }} · {{ open.level }} · <bdi>{{ open.since }}</bdi></p>
     <p class="t-small"><bdi>{{ open.reason }}</bdi></p>
     <div class="ops-access-actions">
       <a class="btn" data-variant="primary" href="/ops/access/{{ open.access_id }}">{{ tr.t("ops-access-enter-go") }}</a>

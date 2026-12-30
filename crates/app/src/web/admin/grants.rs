@@ -14,7 +14,6 @@
 
 use std::collections::HashMap;
 
-use arabic::digits::localise_digits;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
@@ -22,10 +21,9 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use chrono::NaiveDateTime;
 use db::context::{Actor, Request};
 use db::grants::{GrantRow, GrantState};
-use db::persons::{PeopleQuery, list_people};
+use db::persons::{Audience, PeopleQuery, list_people};
 use domain::{Action, Permission};
 use i18n::{Args, Translator};
 use uuid::Uuid;
@@ -184,7 +182,7 @@ async fn grant_list(req: &Request<'_>, auth: &Auth, state: &ListState, ids: Opti
             tr.t_args("grant-detail-by", &Args::new().str("name", by).str("date", granted.clone()))
         });
         if let Some(ends) = g.ends_local {
-            details.push(tr.t_args("grant-detail-ends", &Args::new().str("date", local_text(ends, tr))));
+            details.push(tr.t_args("grant-detail-ends", &Args::new().str("date", fmt.moment(ends))));
         }
         if let (Some(at), Some(why)) = (g.revoked_local, g.revoked_reason.as_ref()) {
             details.push(tr.t_args("grant-detail-revoked", &Args::new().str("date", fmt.date(at.date())).str("reason", why.clone())));
@@ -233,17 +231,12 @@ pub(crate) async fn document(req: Request<'_>, auth: &Auth, services: &Services,
     listing::print(req, auth, services, form, table).await
 }
 
-/// A moment on the school's clock, as `2026-12-01 14:30` in the school's digits.
-fn local_text(at: NaiveDateTime, tr: Translator) -> String {
-    localise_digits(&at.format("%Y-%m-%d %H:%M").to_string(), tr.digits)
-}
-
 async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown, state: &ListState) -> Result<GrantsPage, Problem> {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let (list, grants) = grant_list(req, auth, state, None).await?;
     let list = listing::paged(list, state, &SchoolFormat::new(&actor.school, tr));
-    let people = list_people(&req.tx, &PeopleQuery { limit: 500, ..PeopleQuery::default() })
+    let people = list_people(&req.tx, &PeopleQuery { audience: Audience::Staff, limit: 500, ..PeopleQuery::default() })
         .await
         .map_err(|e| auth.internal(e))?;
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
@@ -255,7 +248,8 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown, state: &ListState)
     let mut holders = vec![Choice::new("", tr.t("action-choose"))];
     for p in &people {
         let name = display_name(p.name_ar.as_deref(), p.name_latin.as_deref());
-        for m in p.memberships.iter().filter(|m| m.status != "ended") {
+        // A guardian or a pupil has no permission to receive (015 FR-043).
+        for m in p.memberships.iter().filter(|m| m.status != "ended" && Permission::ALL.iter().any(|p| p.applies_to(m.role))) {
             holders.push(Choice::new(m.membership_id.to_string(), format!("{name} · {}", tr.t(m.role.message_key()))));
         }
     }
@@ -319,6 +313,8 @@ async fn list(
     }
     let mut shown = Shown { notice: query.get("notice").and_then(|n| notice_key(n)), ..Shown::default() };
     shown.form.membership_id = query.get("membership_id").cloned().unwrap_or_default();
+    // Another person keeps the chosen permission; one that does not apply to them is not in the list.
+    shown.form.permission = query.get("permission").cloned().unwrap_or_default();
     let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
     let page = build(&req, &auth, &shown, &state).await?;
     Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))

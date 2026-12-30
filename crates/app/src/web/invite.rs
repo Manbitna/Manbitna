@@ -35,6 +35,9 @@ pub(crate) fn routes() -> Router<Config> {
     Router::new()
         .route(base, get(form).post(send))
         .route(&format!("{base}/people"), get(suggestions))
+        .route(&format!("{base}/guardians"), get(guardians))
+        .route(&format!("{base}/review"), post(review))
+        .route(&format!("{base}/bulk"), post(send_many))
         .route(&format!("{base}/{{invitation_id}}/resend"), post(resend))
         .route(&format!("{base}/{{invitation_id}}/cancel"), post(cancel))
 }
@@ -84,6 +87,70 @@ pub(crate) async fn accounts(req: &Request<'_>, people: &[Uuid]) -> db::Result<H
     let contacts = req.actor.has_permission(Permission::ContactVisibility);
     let rows = db::invitations::account_states(&req.tx, people).await?;
     Ok(rows.iter().map(|(id, row)| (*id, Known { account: account_of(row, contacts), role: role_of(row) })).collect())
+}
+
+/// The guardians of each pupil and their states, for a list of pupils (FR-023); empty for someone who may
+/// not invite.
+#[derive(Default)]
+pub(crate) struct Families(HashMap<Uuid, Vec<(Uuid, String, Account)>>);
+
+impl Families {
+    pub(crate) async fn load(req: &Request<'_>, students: &[Uuid]) -> db::Result<Families> {
+        if !may(&req.actor, Action::ManageInvitations) || students.is_empty() {
+            return Ok(Families::default());
+        }
+        let contacts = req.actor.has_permission(Permission::ContactVisibility);
+        let families = db::invitations::family_states(&req.tx, students, req.actor.school.today).await?;
+        let of = |g: db::invitations::FamilyMember| (g.person_id, g.name, account_of(&g.account, contacts));
+        Ok(Families(families.into_iter().map(|(student, guardians)| (student, guardians.into_iter().map(of).collect())).collect()))
+    }
+
+    /// The pupil's one state, and the guardians who can be invited (data-model `StudentRow.state`,
+    /// `StudentRow.to_invite`). `None` without a guardian.
+    fn of(&self, student: Uuid) -> Option<(Account, Vec<(Uuid, &str, Account)>)> {
+        let mine = self.0.get(&student)?;
+        let to_invite: Vec<(Uuid, &str, Account)> = mine
+            .iter()
+            .filter(|(_, _, a)| matches!(a, Account::None | Account::NoEmail))
+            .map(|(id, name, a)| (*id, name.as_str(), *a))
+            .collect();
+        let state = if to_invite.iter().any(|(_, _, a)| *a == Account::None) {
+            Account::None
+        } else if !to_invite.is_empty() {
+            Account::NoEmail
+        } else {
+            mine.iter().map(|(_, _, a)| *a).find(|a| matches!(a, Account::Sent(_))).unwrap_or(Account::Has)
+        };
+        Some((state, to_invite))
+    }
+
+    /// The openapi `guardians_account` of a pupil in the list.
+    pub(crate) fn json(&self, student: Uuid) -> Option<serde_json::Value> {
+        let word = |a: Account| match a {
+            Account::Has => "account",
+            Account::Sent(_) => "sent",
+            Account::NoEmail => "no_email",
+            Account::None => "none",
+        };
+        let (state, to_invite) = self.of(student)?;
+        let to_invite: Vec<_> = to_invite.iter().map(|(id, name, a)| serde_json::json!({ "person_id": id, "name": name, "state": word(*a) })).collect();
+        Some(serde_json::json!({ "state": word(state), "to_invite": to_invite }))
+    }
+
+    /// The chip and the invite button of a pupil's row: one tap for one guardian, the short list for several.
+    pub(crate) fn offer(&self, actor: &Actor, tr: Translator, student: Uuid, back: &str) -> Offer {
+        let Some((state, to_invite)) = self.of(student) else { return Offer::default() };
+        let shown = offer(actor, tr, Some(&Known { account: state, role: None }), student, Some(Role::Guardian), back);
+        let button = match to_invite.as_slice() {
+            [] => None,
+            [(person, _, account)] => offer(actor, tr, Some(&Known { account: *account, role: None }), *person, Some(Role::Guardian), back).button,
+            _ => {
+                let href = format!("{}/guardians?student_id={student}&back={}", base(actor), url_encode(back));
+                Some(DvAction { sheet: true, ..DvAction::link("mail", tr.t("invite-action"), href) })
+            }
+        };
+        Offer { chip_kind: shown.chip_kind, chip_label: shown.chip_label, button, ..Offer::default() }
+    }
 }
 
 /// The JSON API's `account` (contracts/invite.md), merged into every item that names a `person_id`.
@@ -553,6 +620,225 @@ async fn send(
     let (notice, key) = if record.state == InvitationState::Queued { ("invite-queued", "invite-queued-to") } else { ("invite-sent", "invite-sent-to") };
     let undo = (tr.t("invite-undo"), format!("{base}/{}/cancel", record.invitation_id));
     Ok(done(&headers, &back, notice, tr.t_args(key, &Args::new().str("name", name)), Some(undo)))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Many at once (user story 3)
+
+pub struct CountLine {
+    pub key: &'static str,
+    pub label: String,
+    pub count: String,
+}
+
+#[derive(Template)]
+#[template(path = "invite/bulk.html")]
+struct BulkPage {
+    layout: Layout,
+    shell: Shell,
+    tr: Translator,
+    title: String,
+    no_actions: Vec<crate::ui::HeaderAction>,
+    /// `review`, `sending` (some remain) or `done`.
+    state: &'static str,
+    progress: String,
+    lines: Vec<CountLine>,
+    unverified: String,
+    submit: String,
+    action: String,
+    back: String,
+    /// What earlier parts counted, for the next one to add to.
+    carried: Vec<(&'static str, usize)>,
+    people: Vec<Uuid>,
+}
+
+/// The summary of a bulk invitation of `people` as guardians, before the day's allowance is read. The caller
+/// ends its request, then answers with [`Review::page`].
+pub(crate) struct Review {
+    page: BulkPage,
+    fmt: crate::render::SchoolFormat,
+    plan: people::InvitePlan,
+    school: Uuid,
+}
+
+async fn bulk_page(req: &Request<'_>, auth: &Auth, back: &str) -> Result<BulkPage, Problem> {
+    let actor = &req.actor;
+    let tr = translator_for_actor(actor);
+    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let title = tr.t("invite-bulk-title");
+    Ok(BulkPage {
+        layout: layout_for_actor(actor, tr, title.clone()),
+        shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
+        tr,
+        title,
+        no_actions: Vec::new(),
+        state: "review",
+        progress: String::new(),
+        lines: Vec::new(),
+        unverified: String::new(),
+        submit: String::new(),
+        action: format!("{}/bulk", base(actor)),
+        back: safe_back(actor, back),
+        carried: Vec::new(),
+        people: Vec::new(),
+    })
+}
+
+impl BulkPage {
+    fn count(&mut self, fmt: &crate::render::SchoolFormat, counts: &people::InviteCounts) {
+        let tr = self.tr;
+        let sent = if self.state == "review" { "invite-bulk-now" } else { "invite-bulk-sent" };
+        self.lines = [
+            ("invited", sent, counts.invited),
+            ("queued", "invite-bulk-later", counts.queued),
+            ("already_sent", "invite-bulk-already", counts.already_sent),
+            ("has_account", "invite-bulk-account", counts.has_account),
+            ("no_email", "invite-bulk-no-email", counts.no_email),
+            ("remaining", "invite-bulk-left", counts.remaining.len()),
+        ]
+        .into_iter()
+        .filter(|(_, _, n)| *n > 0)
+        .map(|(key, label, n)| CountLine { key, label: tr.t(label), count: fmt.digits(&n.to_string()) })
+        .collect();
+        if counts.unverified > 0 {
+            self.unverified = tr.t_args("invite-bulk-unverified", &Args::new().num("count", counts.unverified as i64));
+        }
+    }
+}
+
+pub(crate) async fn plan_review(req: &Request<'_>, auth: &Auth, people: &[Uuid], back: &str) -> Result<Review, Problem> {
+    allow(auth, &req.actor)?;
+    let page = bulk_page(req, auth, back).await?;
+    let plan = people::plan_invitations(req, people).await.map_err(|e| auth.internal(e))?;
+    Ok(Review { fmt: crate::render::SchoolFormat::new(&req.actor.school, page.tr), page, plan, school: req.actor.school_id })
+}
+
+impl Review {
+    /// Reads the day's allowance in a transaction of its own, so the caller's is over by now.
+    pub(crate) async fn page(self, auth: &Auth, db: &Db, services: &Services, now_ms: u64) -> Result<Response, Problem> {
+        let Review { mut page, fmt, plan, school } = self;
+        let room = crate::jobs::invitation_room(db, &services.invitations, school, now_ms).await.map_err(|e| auth.internal(e))?;
+        let counts = plan.summary(room);
+        page.count(&fmt, &counts);
+        page.submit = page.tr.t_args("invite-bulk-confirm", &Args::new().num("count", plan.eligible.len() as i64));
+        page.carried = skipped(&counts);
+        page.people = plan.eligible.iter().map(|(id, _)| *id).collect();
+        Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+    }
+}
+
+/// The skipped people of the summary: only the others are posted back, so the result repeats these.
+fn skipped(counts: &people::InviteCounts) -> Vec<(&'static str, usize)> {
+    vec![("already_sent", counts.already_sent), ("has_account", counts.has_account), ("no_email", counts.no_email)]
+}
+
+fn posted_people(form: &Form) -> Vec<Uuid> {
+    form.all("person_id").iter().filter_map(|id| Uuid::parse_str(id).ok()).collect()
+}
+
+/// `POST …/invite/review`: the summary of the people posted (the short list's «invite them all»).
+async fn review(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let form = Form::parse(&body);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let review = plan_review(&req, &auth, &posted_people(&form), &form.text("back")).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    drop(conn);
+    review.page(&auth, &db, &services, (config.now_ms)()).await
+}
+
+/// `POST …/invite/bulk`: after the summary, invites at most 50 and shows what is done and what is left.
+async fn send_many(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let form = Form::parse(&body);
+    let now_ms = (config.now_ms)();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor)?;
+    let mut page = bulk_page(&req, &auth, &form.text("back")).await?;
+    let fmt = crate::render::SchoolFormat::new(&req.actor.school, page.tr);
+    let school = req.actor.school_id;
+    let plan = people::plan_invitations(&req, &posted_people(&form)).await.map_err(|e| auth.internal(e))?;
+    let (counts, messages) = people::invite_many(&req, plan, &services.settings.app_origin, now_ms).await.map_err(|e| auth.internal(e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let mut counts = people::dispatch_many(&db, conn, &services.invitations, school, counts, messages, now_ms).await.map_err(|e| auth.internal(e))?;
+    // The totals so far travel in the page: they are words for the reader, nothing is decided by them.
+    let earlier = |name: &str| form.text(name).parse::<usize>().unwrap_or(0).min(100_000);
+    counts.invited += earlier("invited");
+    counts.queued += earlier("queued");
+    counts.unverified += earlier("unverified");
+    counts.already_sent += earlier("already_sent");
+    counts.has_account += earlier("has_account");
+    counts.no_email += earlier("no_email");
+    page.state = if counts.remaining.is_empty() { "done" } else { "sending" };
+    page.progress = page.tr.t(if counts.remaining.is_empty() { "invite-bulk-done" } else { "invite-bulk-sending" });
+    page.count(&fmt, &counts);
+    page.submit = page.tr.t("action-continue");
+    page.carried = skipped(&counts);
+    page.carried.extend([("invited", counts.invited), ("queued", counts.queued), ("unverified", counts.unverified)]);
+    page.people = counts.remaining;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+pub struct GuardianOffer {
+    pub name: String,
+    pub offer: Offer,
+}
+
+#[derive(Template)]
+#[template(path = "invite/guardians.html")]
+struct GuardiansPage {
+    layout: Layout,
+    shell: Shell,
+    tr: Translator,
+    title: String,
+    action: String,
+    back: String,
+    guardians: Vec<GuardianOffer>,
+    people: Vec<Uuid>,
+}
+
+/// `GET …/invite/guardians?student_id=`: the guardians of one pupil who can be invited (FR-023).
+async fn guardians(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor)?;
+    let actor = &req.actor;
+    let not_found = || auth.problem(ProblemCode::NotFound);
+    let student = query.get("student_id").and_then(|id| Uuid::parse_str(id).ok()).ok_or_else(not_found)?;
+    let record = db::students::get(&req.tx, student).await.map_err(|e| auth.internal(e))?.ok_or_else(not_found)?;
+    let families = Families::load(&req, &[student]).await.map_err(|e| auth.internal(e))?;
+    let to_invite = families.of(student).map(|(_, to_invite)| to_invite).unwrap_or_default();
+    let page = bulk_page(&req, &auth, query.get("back").map_or("", String::as_str)).await?;
+    let name = display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
+    let page = GuardiansPage {
+        title: page.tr.t_args("invite-guardians-of", &Args::new().str("name", name)),
+        guardians: to_invite
+            .iter()
+            .map(|(id, name, account)| GuardianOffer {
+                name: (*name).to_string(),
+                offer: offer(actor, page.tr, Some(&Known { account: *account, role: None }), *id, Some(Role::Guardian), &page.back),
+            })
+            .collect(),
+        people: to_invite.iter().map(|(id, _, _)| *id).collect(),
+        action: format!("{}/review", base(actor)),
+        layout: page.layout,
+        shell: page.shell,
+        tr: page.tr,
+        back: page.back,
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
 fn invitation_id(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {

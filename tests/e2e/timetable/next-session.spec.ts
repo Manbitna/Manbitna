@@ -29,7 +29,7 @@ test('V19 SC-005 the teacher home shows the next session (group, time, room) wit
   // Group, time and room are all there.
   await expect(next.getByTestId('session-row')).toHaveCount(1);
   await expect(next).toContainText(/الأولى أ|الثالثة أ/);
-  await expect(next.locator('.tt-time')).toHaveText(/\d+:\d\d–\d+:\d\d/);
+  await expect(next.locator('.tt-time')).toHaveText(/\u2066\d+:\d\d\u200e–\u200e\d+:\d\d\u2069/);
   await expect(next.getByTestId('session-room')).toContainText('غرفة');
   await expect(page.locator('[data-section=next_session]')).toContainText('الحصة التالية');
   await context.close();

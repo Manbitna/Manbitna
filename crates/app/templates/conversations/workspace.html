@@ -27,6 +27,12 @@
             {{ tr.t("conversations-direct-new") }}
           </a>
           {% endif %}
+          {% if let Some(href) = enquiry_href %}
+          <a class="btn" data-variant="primary" href="{{ href }}" data-testid="conv-office-enquiry">
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-message-circle"/></svg>
+            {{ tr.t("family-message") }}
+          </a>
+          {% endif %}
           {% if !can_write && options.can_create_room && settings.group_chat_enabled %}
           <button type="button" class="btn" data-variant="secondary" data-open-dialog="new-group-dialog">
             <svg class="icon icon-sm" aria-hidden="true"><use href="#i-plus"/></svg>
@@ -498,7 +504,7 @@
           </button>
           {% endif %}
           <label class="visually-hidden" for="conv-text">{% if a.is_direct %}{{ tr.t("conversations-placeholder-private") }}{% elif a.is_room %}{{ tr.t("conversations-placeholder-chat") }}{% else %}{{ tr.t("conversations-placeholder-question") }}{% endif %}</label>
-          <textarea id="conv-text" name="text" dir="auto" rows="1" maxlength="2000" required placeholder="{% if a.is_direct %}{{ tr.t("conversations-placeholder-private") }}{% elif a.is_room %}{{ tr.t("conversations-placeholder-chat") }}{% else %}{{ tr.t("conversations-placeholder-question") }}{% endif %}" data-conv-draft></textarea>
+          <textarea id="conv-text" name="text" dir="auto" rows="1" maxlength="2000" required placeholder="{% if a.is_direct %}{{ tr.t("conversations-placeholder-private") }}{% elif a.is_room %}{{ tr.t("conversations-placeholder-chat") }}{% else %}{{ tr.t("conversations-placeholder-question") }}{% endif %}" data-conv-draft>{{ draft }}</textarea>
           <button class="conv-composer-btn" type="submit" title="{% if a.is_room %}{{ tr.t("conversations-send-chat") }}{% else %}{{ tr.t("conversations-send-public") }}{% endif %}" aria-label="{% if a.is_room %}{{ tr.t("conversations-send-chat") }}{% else %}{{ tr.t("conversations-send-public") }}{% endif %}">
             <svg aria-hidden="true"><use href="#i-send"/></svg>
           </button>
@@ -635,27 +641,10 @@
       </fieldset>
       <p class="conv-pin" data-preview-reach-box>{{ tr.t("conversations-preview-reach") }} · <strong data-preview-reach>0</strong></p>
       <div class="dialog-actions">
-        <button type="button" class="conv-ghost-btn" data-open-dialog="partner-concept-dialog"><svg aria-hidden="true"><use href="#i-globe"/></svg>{{ tr.t("conversations-partner-preview") }}</button>
         <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate>{{ tr.t("action-cancel") }}</button>
         <button type="submit" class="btn" data-variant="primary">{{ tr.t("conversations-create-btn") }}</button>
       </div>
     </form>
-  </dialog>
-
-  <dialog class="dialog" id="partner-concept-dialog" aria-labelledby="partner-concept-title">
-    <div class="dialog-form">
-      <h2 class="dialog-title t-title" id="partner-concept-title">{{ tr.t("conversations-partner-preview") }}</h2>
-      <h3>{{ tr.t("conversations-partner-step1-title") }}</h3>
-      <p class="t-small">{{ tr.t("conversations-partner-step1-body") }}</p>
-      <h3>{{ tr.t("conversations-partner-step2-title") }}</h3>
-      <p class="t-small">{{ tr.t("conversations-partner-step2-body") }}</p>
-      <h3>{{ tr.t("conversations-partner-step3-title") }}</h3>
-      <p class="t-small">{{ tr.t("conversations-partner-step3-body") }}</p>
-      <p class="conv-pin">{{ tr.t("conversations-partner-unavailable") }}</p>
-      <form method="dialog" class="dialog-actions">
-        <button type="submit" class="btn" data-variant="secondary">{{ tr.t("action-close") }}</button>
-      </form>
-    </div>
   </dialog>
   {% endif %}
 

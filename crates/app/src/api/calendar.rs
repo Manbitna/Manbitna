@@ -296,7 +296,13 @@ async fn rooms(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Has
         None => None,
     };
     let list = db::calendar::rooms::list(&req.tx, campus, flag(&query, "include_archived")).await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &Value::Array(list.iter().map(room_json).collect())))
+    let future = db::calendar::rooms::future_sessions(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let items = list.iter().map(|r| {
+        let mut room = room_json(r);
+        room["future_sessions"] = json!(future.get(&r.id).copied().unwrap_or_default());
+        room
+    });
+    Ok(reply(StatusCode::OK, &Value::Array(items.collect())))
 }
 
 fn room_form(body: &RoomBody) -> RoomForm {

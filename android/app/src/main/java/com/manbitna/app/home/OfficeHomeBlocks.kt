@@ -24,14 +24,13 @@ import com.manbitna.app.api.Target
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.mbCard
-import com.manbitna.app.ui.formatShortDate
-import com.manbitna.app.ui.isolate
 import com.manbitna.app.ui.moneyText
+import com.manbitna.app.ui.schoolDates
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.uiLanguage
-import java.time.LocalDate
 
 /** The card every home block sits in (012 FR-044 to FR-051): a heading, then its content. */
 @Composable
@@ -57,6 +56,11 @@ private fun Body(text: String, muted: Boolean = false, modifier: Modifier = Modi
 private fun Small(text: String, modifier: Modifier = Modifier) {
     BasicText(text, modifier, style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg2))
 }
+
+/** 012 FR-021: every home turns from morning to evening at noon, the school's time. */
+@Composable
+internal fun homeGreeting(hour: Int, name: String): String =
+    stringResource(if (hour < 12) R.string.home_greeting_morning else R.string.home_greeting_evening, name)
 
 /** A "see all" style link: 48 dp tall, the school text colour. */
 @Composable
@@ -90,52 +94,53 @@ internal fun decisionDetail(d: Decision): String {
     val language = uiLanguage()
     return when (d.id) {
         "uncovered" -> d.first?.let {
-            stringResource(R.string.home_decision_uncovered_first, it.groupName, isolate(digits.format("${it.start}–${it.end}")))
+            stringResource(R.string.home_decision_uncovered_first, it.groupName, timeRange(it.start, it.end, digits))
         } ?: stringResource(R.string.home_decision_uncovered_some)
         "registers" -> d.oldest?.let {
-            val date = runCatching { LocalDate.parse(it.date) }.getOrNull()
             stringResource(
                 R.string.home_decision_registers_oldest,
                 it.session.groupName,
-                date?.let { day -> formatShortDate(day, language, null, digits) } ?: it.date,
-                isolate(digits.format("${it.session.start}–${it.session.end}")),
+                schoolDates().day(it.date),
+                timeRange(it.session.start, it.session.end, digits),
             )
         }.orEmpty()
         else -> namesAndMore(d.names, d.count, " · ")
     }
 }
 
-/** The tuition figures and the last payments (006 US5). Amounts come in minor units. */
+/** The figures, today's receipts by method and the last payments (012 FR-025, 006 US5). Amounts come in minor units. */
 @Composable
 internal fun MbFeesBlock(fees: Fees, currency: String, onAction: (Target) -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalMbColors.current
     val digits = LocalMbDigits.current
     val space = LocalMbSpacing.current
     val language = uiLanguage()
-    MbHomeBlock(stringResource(R.string.area_tuition_title), modifier) {
+    MbHomeBlock(stringResource(R.string.tuition_home_title), modifier) {
         Figure(R.string.tuition_outstanding, moneyText(fees.outstanding, currency), null)
         Figure(
             R.string.tuition_home_overdue, moneyText(fees.overdue, currency),
-            if (fees.overdueCharges > 0) "${digits.format(fees.overdueCharges)} · ${digits.format(fees.overduePayers)}" else null,
+            if (fees.overdueCharges > 0) "${stringResource(R.string.tuition_charges)}: ${digits.format(fees.overdueCharges)}" else null,
             tone = if (fees.overdue > 0) MbStatusKind.Late else null,
         )
-        Figure(R.string.tuition_summary_collected, moneyText(fees.collectedThisMonth, currency), null)
+        Figure(R.string.home_fees_collected_month, moneyText(fees.collectedThisMonth, currency), null)
         MbHomeLink(stringResource(R.string.tuition_home_open), { onAction(fees.overdueTarget) })
-        BasicText(
-            stringResource(R.string.tuition_home_recent),
-            Modifier.semantics { heading() },
-            style = LocalMbType.current.bodyStrong.copy(color = colors.fg),
-        )
+        // Absent in the answer of a school not updated yet: then nothing is claimed about today.
+        fees.todayByMethod?.let { today ->
+            Subheading(R.string.home_receipts_today)
+            if (today.isEmpty()) Body(stringResource(R.string.home_receipts_none), muted = true)
+            today.forEach { Figure(paymentKind(it.method), moneyText(it.amount, currency), null) }
+        }
+        Subheading(R.string.tuition_home_recent)
         if (fees.recentPayments.isEmpty()) Body(stringResource(R.string.empty_recent_payments), muted = true)
         fees.recentPayments.forEach { p ->
-            val date = runCatching { LocalDate.parse(p.receivedOn) }.getOrNull()?.let { formatShortDate(it, language, null, digits) }.orEmpty()
+            val date = schoolDates().date(p.receivedOn)
             Column(
                 Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).clickable(role = Role.Button) { onAction(p.target) },
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
                     BasicText(p.payerName, Modifier.weight(1f), style = LocalMbType.current.bodyStrong.copy(color = colors.fg))
-                    BasicText(moneyText(p.amount, currency), style = LocalMbType.current.bodyStrong.copy(color = colors.fg))
+                    BasicText(moneyText(if (p.kind == "refund") -p.amount else p.amount, currency), style = LocalMbType.current.bodyStrong.copy(color = colors.fg))
                 }
                 Small("${paymentKindLabel(p.kind)} · $date")
             }
@@ -144,15 +149,19 @@ internal fun MbFeesBlock(fees: Fees, currency: String, onAction: (Target) -> Uni
 }
 
 @Composable
-internal fun paymentKindLabel(kind: String): String = stringResource(
-    when (kind) {
-        "cash" -> R.string.tuition_method_cash
-        "transfer" -> R.string.tuition_method_transfer
-        "reversal" -> R.string.tuition_payment_kind_reversal
-        "refund" -> R.string.tuition_payment_kind_refund
-        else -> R.string.tuition_payment_kind_payment
-    },
-)
+private fun Subheading(text: Int) =
+    BasicText(stringResource(text), Modifier.semantics { heading() }, style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg))
+
+@Composable
+internal fun paymentKindLabel(kind: String): String = stringResource(paymentKind(kind))
+
+private fun paymentKind(kind: String): Int = when (kind) {
+    "cash" -> R.string.tuition_method_cash
+    "transfer" -> R.string.tuition_method_transfer
+    "reversal" -> R.string.tuition_payment_kind_reversal
+    "refund" -> R.string.tuition_payment_kind_refund
+    else -> R.string.tuition_payment_kind_payment
+}
 
 @Composable
 private fun Figure(label: Int, value: String, note: String?, tone: MbStatusKind? = null) {

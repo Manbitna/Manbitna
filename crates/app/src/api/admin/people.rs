@@ -41,12 +41,18 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/people/insurance"), post(mark_insurance))
         .route(&format!("{base}/people/{{personId}}/email"), put(save_email))
         .route(&format!("{base}/invitations"), post(add_invitation))
+        .route(&format!("{base}/invitations/bulk"), post(invite_many))
         .route(&format!("{base}/invitations/{{invitationId}}/revoke"), post(revoke_invitation))
         .route(&format!("{base}/invitations/{{invitationId}}/resend"), post(resend_invitation))
 }
 
 fn allow(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {
     if may(actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+}
+
+/// The permissions that mean something for a role (057 FR-016): the apps offer only these.
+pub(super) fn applicable_permissions(role: Role) -> Vec<&'static str> {
+    Permission::ALL.into_iter().filter(|p| p.applies_to(role)).map(Permission::as_str).collect()
 }
 
 /// openapi `Person`. A guardian's email is left out unless the viewer holds `contact_visibility`.
@@ -61,6 +67,7 @@ pub fn person_json(actor: &Actor, p: &PersonEntry) -> Value {
             "status": m.status,
             "starts_on": m.starts_on.to_string(),
             "ends_on": m.ends_on.map(|d| d.to_string()),
+            "applicable_permissions": applicable_permissions(m.role),
             "grants": m.grants.iter().map(|g| json!({
                 "grant_id": g.grant_id,
                 "membership_id": m.membership_id,
@@ -351,6 +358,71 @@ async fn add_invitation(
         .await
         .map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::CREATED, &invitation_json(&record)))
+}
+
+/// openapi `InviteMany`: exactly one of the three says whom.
+#[derive(Deserialize)]
+struct InviteMany {
+    role: Option<String>,
+    person_ids: Option<Vec<Uuid>>,
+    student_ids: Option<Vec<Uuid>>,
+    group_id: Option<Uuid>,
+}
+
+/// `POST /admin/invitations/bulk` (057 FR-010, FR-011, FR-021).
+async fn invite_many(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    Query(query): Query<HashMap<String, String>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManageInvitations)?;
+    let tr = translator_for_actor(&req.actor);
+    let invalid = |field: &str| {
+        let mut p = auth.problem(ProblemCode::ValidationFailed);
+        p.errors.insert(field.into(), tr.t("validation-choice-invalid"));
+        p
+    };
+    let input: InviteMany = read_json(&headers, &body)?;
+    if input.role.as_deref().is_some_and(|r| r != Role::Guardian.as_str()) {
+        return Err(invalid("role"));
+    }
+    // An unreadable flag must not turn a preview into a send.
+    let preview = match query.get("preview").map(String::as_str) {
+        None | Some("false") => false,
+        Some("true") => true,
+        Some(_) => return Err(invalid("preview")),
+    };
+    if input.person_ids.iter().chain(&input.student_ids).any(|ids| ids.len() > crate::people::INVITE_MAX) {
+        return Err(invalid(if input.person_ids.is_some() { "person_ids" } else { "student_ids" }));
+    }
+    let people = match (input.person_ids, input.student_ids, input.group_id) {
+        (Some(people), None, None) => people,
+        (None, Some(students), None) => crate::people::guardians_of(&req, &students).await.map_err(|e| auth.internal(e))?,
+        (None, None, Some(group)) => {
+            let roster = db::groups::roster(&req.tx, group, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
+            let students: Vec<Uuid> = roster.iter().map(|r| r.student_id).collect();
+            crate::people::guardians_of(&req, &students).await.map_err(|e| auth.internal(e))?
+        }
+        _ => return Err(invalid("person_ids")),
+    };
+    let (school, now_ms) = (req.actor.school_id, (config.now_ms)());
+    let plan = crate::people::plan_invitations(&req, &people).await.map_err(|e| auth.internal(e))?;
+    let counts = if preview {
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        drop(conn);
+        plan.summary(crate::jobs::invitation_room(&db, &services.invitations, school, now_ms).await.map_err(|e| auth.internal(e))?)
+    } else {
+        let (counts, messages) = crate::people::invite_many(&req, plan, &services.settings.app_origin, now_ms).await.map_err(|e| auth.internal(e))?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        crate::people::dispatch_many(&db, conn, &services.invitations, school, counts, messages, now_ms).await.map_err(|e| auth.internal(e))?
+    };
+    Ok(reply(StatusCode::OK, &serde_json::json!(counts)))
 }
 
 #[derive(Deserialize)]

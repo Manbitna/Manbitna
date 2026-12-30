@@ -30,6 +30,10 @@ final class ExtraFormModel {
     /// Empty: no room («بلا غرفة»).
     var roomId = ""
     var teacherId: String?
+    /// The person chose the teacher: another group or date no longer replaces her (FR-014).
+    private var teacherPicked = false
+    /// The person chose the end: another start no longer moves it.
+    private var endPicked = false
     var typeId = ""
     var note = ""
     var reason = ""
@@ -138,6 +142,8 @@ final class ExtraFormModel {
         roomId = s.room?.id ?? ""
         if let room = s.room, !rooms.contains(where: { $0.id == room.id }) { rooms.append(room) }
         teacherId = s.teacher.id
+        teacherPicked = true
+        endPicked = true
         teacherName = s.teacher.name
         typeId = s.type.id
         if !types.contains(where: { $0.id == s.type.id }) { types.append(s.type) }
@@ -156,14 +162,33 @@ final class ExtraFormModel {
             let result = try await service.check(input)
             guard !Task.isCancelled, checkInput == input else { return }
             check = result
+            // The group's teacher of that date is proposed until the person picks one.
+            if office, !teacherPicked {
+                let teacher = result.freeTeachers?.first(where: \.groupTeacher)
+                teacherId = teacher?.id
+                teacherName = teacher?.name
+            }
         } catch {
             // A failed check leaves the last one; the save re-checks anyway.
         }
     }
 
     func pickTeacher(_ choice: Extra.TeacherChoice) {
+        teacherPicked = true
         teacherId = choice.id
         teacherName = choice.name
+    }
+
+    /// A start proposes an end one hour later, until the person picks the end.
+    func pickStart(_ clock: String) {
+        start = clock
+        guard !endPicked, let from = minutesOf(clock) else { return }
+        end = from + 60 < 24 * 60 ? MbTimeLogic.text((from + 60) / 60, from % 60) : ""
+    }
+
+    func pickEnd(_ clock: String) {
+        end = clock
+        endPicked = true
     }
 
     func pickRoom(_ id: String) {

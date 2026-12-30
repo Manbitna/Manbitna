@@ -15,6 +15,7 @@ struct ProgressMapView: View {
     @State private var sourcesOpen = false
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.schoolCalendar) private var calendar
 
     private var repetition: Bool { map.map == .repetition }
     private static let planId = "progress.plan"
@@ -41,12 +42,30 @@ struct ProgressMapView: View {
             isPresented: Binding(get: { openUnit != nil }, set: { if !$0 { openUnit = nil } }),
             title: openUnit?.title
         ) {
-            if let unit = openUnit { unitSheet(unit) }
+            if let unit = openUnit {
+                VStack(alignment: .leading, spacing: 0) {
+                    unitSheet(unit)
+                    if map.canRecord == true, let passage = unit.passage {
+                        MbButton(l10n.t("progress-add"), size: .wide) { leaveUnit { await model.record(at: passage) } }
+                            .padding([.horizontal, .bottom], Tokens.Space.s4)
+                            .accessibilityIdentifier("progress.unit.record")
+                    }
+                }
+            }
         }
         .mbBottomSheet(isPresented: $sourcesOpen, title: l10n.t("progress-sources")) {
             Text(verbatim: map.licence).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Tokens.Space.s4)
+        }
+    }
+
+    /// One sheet at a time: the unit's closes before the next opens.
+    private func leaveUnit(_ then: @escaping () async -> Void) {
+        openUnit = nil
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            await then()
         }
     }
 
@@ -231,6 +250,26 @@ struct ProgressMapView: View {
             }
             Text(verbatim: "\(unit.mark.glyph) \(unit.mark.label)").mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
             if !unit.detail.isEmpty { ProgressLine(text: unit.detail) }
+            if map.canRecord == true {
+                ForEach(unit.assignments ?? [], id: \.lessonId) { assignment in
+                    MbHairline()
+                    HStack(spacing: Tokens.Space.s3) {
+                        VStack(alignment: .leading, spacing: Tokens.Space.s1) {
+                            Text(verbatim: assignment.line).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                            Text(verbatim: assignment.label).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                            ProgressMeter(done: assignment.done, target: assignment.target, complete: assignment.done >= assignment.target)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if assignment.done < assignment.target {
+                            MbButton(l10n.t("progress-add-practice"), variant: .secondary) {
+                                leaveUnit {
+                                    model.practise(assignment.lessonId, about: "\(assignment.line) · \(assignment.label)", today: calendar.today.iso)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         .padding(Tokens.Space.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -241,7 +280,10 @@ struct ProgressMapView: View {
     @ViewBuilder private var plan: some View {
         if !map.plan.isEmpty {
             ProgressCard(title: l10n.t("progress-plan"), id: Self.planId) {
-                passageList(map.plan, primary: \.label, secondary: \.title)
+                passageList(map.plan, primary: \.label, secondary: \.title) { passage in
+                    // A teacher recites the plan with the pupil; the others look the passage up on the map.
+                    if map.canRecord == true, let at = passage.passage { await model.record(at: at) } else { await model.jump(toHizb: passage.hizb) }
+                }
             }
         }
     }
@@ -249,17 +291,18 @@ struct ProgressMapView: View {
     @ViewBuilder private var revise: some View {
         if !map.revise.isEmpty {
             ProgressCard(title: l10n.t("progress-revise")) {
-                passageList(map.revise, primary: \.title, secondary: \.label)
+                passageList(map.revise, primary: \.title, secondary: \.label) { await model.jump(toHizb: $0.hizb) }
             }
         }
     }
 
     private func passageList(
-        _ passages: [ProgressWire.Passage], primary: KeyPath<ProgressWire.Passage, String>, secondary: KeyPath<ProgressWire.Passage, String>
+        _ passages: [ProgressWire.Passage], primary: KeyPath<ProgressWire.Passage, String>, secondary: KeyPath<ProgressWire.Passage, String>,
+        open: @escaping (ProgressWire.Passage) async -> Void
     ) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(passages.enumerated()), id: \.offset) { _, passage in
-                Button { Task { await model.jump(toHizb: passage.hizb) } } label: {
+                Button { Task { await open(passage) } } label: {
                     row(title: passage[keyPath: primary], line: passage[keyPath: secondary], facts: [])
                 }
                 .buttonStyle(.plain)

@@ -147,7 +147,12 @@ fn set_of(input: &Map<String, Value>) -> SetForm {
     let ids = |key: &str| -> Vec<String> {
         input.get(key).and_then(Value::as_array).map(|a| a.iter().map(|v| v.as_str().unwrap_or("x").to_string()).collect()).unwrap_or_default()
     };
-    SetForm { session_change_ids: ids("session_change_ids"), calendar_exception_ids: ids("calendar_exception_ids") }
+    SetForm {
+        session_change_ids: ids("session_change_ids"),
+        calendar_exception_ids: ids("calendar_exception_ids"),
+        // Left out by an app older than the choice: families are told, as by default (FR-025).
+        notify_families: input.get("notify_families").and_then(Value::as_bool).unwrap_or(true),
+    }
 }
 
 async fn publish_preview(auth: Auth, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
@@ -166,14 +171,20 @@ async fn publish(
     State(config): State<Config>,
     Extension(db): Extension<Db>,
     Extension(queue): Extension<TimetableQueue>,
+    events: Option<Extension<crate::jobs::EventsQueue>>,
     headers: axum::http::HeaderMap,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::PublishChanges);
+    let school = req.actor.school_id;
     let tr = translator_for_actor(&req.actor);
     match changes::publish(req, queue.as_ref(), uuid_v7((config.now_ms)()), &set_of(&input)).await {
-        Ok(applied) => Ok(reply(StatusCode::OK, &publication_json(&applied.publication))),
+        Ok((applied, pending)) => {
+            drop(conn);
+            changes::announce(&db, events.as_ref().map(|q| &q.0), school, pending, (config.now_ms)()).await;
+            Ok(reply(StatusCode::OK, &publication_json(&applied.publication)))
+        }
         Err(failed) => Err(problem_of_failed(failed, tr, &auth)),
     }
 }

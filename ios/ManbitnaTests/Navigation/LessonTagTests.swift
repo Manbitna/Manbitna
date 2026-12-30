@@ -17,4 +17,11 @@ struct LessonTagTests {
         #expect(tag("10:00", []) == .done)
         #expect(tag("10:00", [own]) == .late)
     }
+
+    /// 167 item 8: the week says «أُرسل» and the red «متأخر», as «اليوم» does.
+    @Test func theWeekUsesTheWordsAndColoursOfToday() {
+        #expect(LessonChip.look(.late).kind == .absent)
+        #expect(LessonChip.look(.late).key == "outstanding-overdue")
+        #expect(LessonChip.look(.done).kind == .present && LessonChip.look(.done).key == "register-status-submitted")
+    }
 }

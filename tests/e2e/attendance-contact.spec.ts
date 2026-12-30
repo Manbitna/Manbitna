@@ -23,7 +23,7 @@ test.describe('004 US6: absent pupils and call sheet', () => {
     await expect(page.locator('script[src="/js/contact.js"]')).toHaveCount(0);
     await expect(page.getByTestId('call-sheet-host')).toHaveCount(0);
     for (const link of await page.locator('tbody .dv-r a[href*="/contact?date="]').all()) {
-      await expect(link).toHaveAttribute('href', /\/students\/[0-9a-f-]{36}\/contact\?date=\d{4}-\d{2}-\d{2}$/);
+      await expect(link).toHaveAttribute('href', /\/students\/[0-9a-f-]{36}\/contact\?date=\d{4}-\d{2}-\d{2}&mark=[0-9a-f-]{36}$/);
       await expect(link).not.toHaveAttribute('hx-get', /.*/);
     }
     // When the day has absent pupils, the first link is a navigation: the sheet is a page with the script.

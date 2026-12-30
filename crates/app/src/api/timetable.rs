@@ -576,7 +576,7 @@ async fn free(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         StatusCode::OK,
         &Value::Array(
             rows.iter()
-                .map(|t| json!({ "id": t.staff_id, "person_id": t.person_id, "name": t.name, "kind": t.kind, "title": t.title }))
+                .map(|t| json!({ "id": t.staff_id, "person_id": t.person_id, "name": t.name, "kind": t.kind, "title": t.title, "teaching": t.teaching }))
                 .collect(),
         ),
     ))

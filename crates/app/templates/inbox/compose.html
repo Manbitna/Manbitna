@@ -2,8 +2,11 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/choices.html" as choices %}
 {% import "components/item-title.html" as ti %}
+{% import "components/feedback.html" as fb %}
+{% import "components/inputs.html" as inputs %}
 {% block page_head %}<link rel="stylesheet" href="/css/inbox-picker.css"><script src="/js/inbox-draft.js" defer></script>{% endblock %}
 {% block page %}
+<div class="of-page">
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 {% if let Some(message) = error %}<p role="alert" data-report-problem="feedback_error">{{ message }}</p>{% endif %}
 {% if let Some(p) = summary %}
@@ -15,7 +18,8 @@
     <div><dt>{{ tr.t("inbox-school") }}</dt><dd><bdi>{{ p.school }}</bdi></dd></div>
   </dl>
   <p class="t-body-strong" data-testid="inbox-preview-count">{{ p.count }}</p>
-  {% if !p.classes.is_empty() %}<ul>{% for label in p.classes %}<li><bdi>{{ label }}</bdi></li>{% endfor %}</ul>{% endif %}
+  {% if p.blocked %}<div data-testid="inbox-preview-nobody">{{ fb::banner("error", tr.t("inbox-audience-nobody")) }}</div>{% endif %}
+  {% if let Some(text) = p.excluded %}<div data-testid="inbox-preview-excluded">{% if let Some(href) = verify_href %}{{ fb::banner("warning", text, tr.t("inbox-verify-guardians"), href) }}{% else %}{{ fb::banner("warning", text) }}{% endif %}</div>{% endif %}
   {% if !p.pupils.is_empty() %}
   <ul class="inbox-pupils" data-testid="inbox-preview-pupils">
     {% for pupil in p.pupils %}
@@ -46,12 +50,13 @@
     <input type="hidden" name="command" value="{{ publish_key }}">
     <input type="hidden" name="revision" value="{{ p.revision }}">
     <input type="hidden" name="digest" value="{{ p.digest }}">
+    <input type="hidden" name="recipients" value="{{ p.recipients }}">
     {% if p.needs_confirmation %}{% call choices::checkbox("confirm_no_recipient", tr.t("inbox-confirm-no-recipient"), false, false, false, "", "1") %}{% endcall %}{% endif %}
-    <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-publish") }}</button>
+    {% if !p.blocked %}<button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-publish") }}</button>{% endif %}
     <a class="btn" data-variant="secondary" href="{{ action }}" data-testid="inbox-edit-notice">{{ tr.t("inbox-edit-notice") }}</a>
   </form>
 </section>
-{% endif %}
+{% else %}
 <form class="stack form-body" method="post" action="{{ action }}" data-inbox-draft="{{ draft.id }}"
       data-key="{{ recovery_key }}" data-saved="{{ tr.t("inbox-saved") }}"
       data-pending="{{ tr.t("inbox-pending") }}" data-conflict="{{ tr.t("problem-inbox-revision") }}">
@@ -68,19 +73,20 @@
     <div class="field-wrap"><textarea class="field-input" id="inbox-body" name="body" dir="auto" rows="6" aria-describedby="inbox-title-hint">{{ draft.content.body }}</textarea></div>
     <p class="t-small" id="inbox-title-hint">{{ tr.t("inbox-title-hint") }}</p>
   </div>
-  <div class="field" data-inbox-mode-fallback>
+  <div class="field" data-inbox-mode-fallback{% if audience_error %} data-invalid="true"{% endif %}>
     <label class="field-label" for="inbox-mode">{{ tr.t("inbox-audience") }}</label>
     <div class="field-wrap select-wrap">
-    <select class="field-input" id="inbox-mode" name="mode">
+    <select class="field-input" id="inbox-mode" name="mode"{% if audience_error %} aria-invalid="true" aria-describedby="inbox-audience-error"{% endif %}>
       {% for option in modes %}<option value="{{ option.value }}"{% if option.checked %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
     </select>
     <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
     </div>
   </div>
-  <div class="field" data-inbox-audience-picker hidden>
+  <div class="field" data-inbox-audience-picker hidden{% if audience_error %} data-invalid="true"{% endif %}>
     <label class="field-label" for="inbox-audience">{{ tr.t("inbox-audience") }}</label>
-    <div class="field-wrap select-wrap"><select class="field-input" id="inbox-audience"></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></div>
+    <div class="field-wrap select-wrap"><select class="field-input" id="inbox-audience"{% if audience_error %} aria-invalid="true" aria-describedby="inbox-audience-error"{% endif %}></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></div>
   </div>
+  {% if audience_error %}{% call inputs::field_message("inbox-audience-error", "error", tr.t("inbox-choose-audience")) %}{% endcall %}{% endif %}
   <div class="field" data-inbox-staff-scope hidden>
     <label class="field-label" for="inbox-staff-scope">{{ tr.t("inbox-staff-scope") }}</label>
     <div class="field-wrap select-wrap"><select class="field-input" id="inbox-staff-scope"></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></div>
@@ -148,4 +154,6 @@
   </div>
   <p role="status" class="t-small" data-inbox-draft-status></p>
 </form>
+{% endif %}
+</div>
 {% endblock %}

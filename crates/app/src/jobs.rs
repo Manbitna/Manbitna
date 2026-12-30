@@ -164,6 +164,38 @@ pub async fn submit_invitation(
     Ok(submitted)
 }
 
+/// How many emails of today's allowance are used or spoken for, in a job transaction of the school.
+async fn mail_used(job: &db::context::Job<'_>, now_ms: u64, except: &[Uuid]) -> Result<u32, JobError> {
+    let sent = usage::non_otp_mail_used(&job.tx, quota_date(now_ms)).await?;
+    let day_start = crate::mail::next_quota_day_ms(now_ms) - 24 * 60 * 60 * 1000;
+    Ok(sent.saturating_add(db::invitations::count_on_the_way(&job.tx, day_start, except).await?))
+}
+
+/// How many invitations of this school may still go out today: what the summary of a bulk invitation
+/// tells before anything is sent (057 FR-011).
+pub async fn invitation_room(db: &Db, sender: &InvitationSender, school_id: Uuid, now_ms: u64) -> Result<usize, JobError> {
+    let mut conn = db.lease().await?;
+    let job = begin_job(&mut conn, school_id, uuid_v7(now_ms)).await?;
+    let used = mail_used(&job, now_ms, &[]).await?;
+    job.commit().await?;
+    Ok(sender.room(used))
+}
+
+/// [`submit_invitation`] for the committed invitations of one bulk request, all of `school_id`: the
+/// allowance is read once and what does not fit is held until tomorrow. Returns how many are held.
+pub async fn submit_invitations(db: &Db, sender: &InvitationSender, school_id: Uuid, messages: Vec<QueuedInvitation>, now_ms: u64) -> Result<usize, JobError> {
+    let ids: Vec<Uuid> = messages.iter().map(|m| m.invitation_id).collect();
+    let mut conn = db.lease().await?;
+    let job = begin_job(&mut conn, school_id, uuid_v7(now_ms)).await?;
+    let used = mail_used(&job, now_ms, &ids).await?;
+    let (held, until_ms) = sender.submit_many(messages, used, now_ms).await.map_err(|e| JobError(e.to_string()))?;
+    if !held.is_empty() {
+        db::invitations::set_many_queued_until(&job.tx, &held, until_ms).await?;
+    }
+    job.commit().await?;
+    Ok(held.len())
+}
+
 /// Daily: clears stale "queued" labels (`invitations.queued_until` on invitations that are sent,
 /// revoked, accepted or expired) in every school. Returns how many were cleared.
 pub async fn release_quota_holds(db: &Db, now_ms: u64) -> Result<u64, JobError> {

@@ -68,7 +68,7 @@ async fn two_schools_never_see_each_others_notes() {
     let sent = send_as(&req, &notes(&[sidr.rows.student], Kind::Praise, &["praise.tidy"], Audience::Both)).await.unwrap();
     let note = sent.notes[0].id;
     direction::send_staff_message(&req, note, new_id(), "رسالة").await.unwrap();
-    direction::set_follow_up(&req, note, Some(req.actor.school.today)).await.unwrap();
+    direction::set_follow_up(&req, note, direction::FollowUp::On(req.actor.school.today)).await.unwrap();
     direction::detail(&req, note, true).await.unwrap();
     req.commit().await.unwrap();
     let req = db.act_as(&mut conn, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
@@ -76,7 +76,7 @@ async fn two_schools_never_see_each_others_notes() {
     let theirs = send_as(&req, &notes(&[nour.rows.student], Kind::Concern, &["concern.talking"], Audience::Direction)).await.unwrap();
     let feed = read::list(&req, &read::Filter::default()).await.unwrap();
     assert_eq!(feed.rows.iter().map(|r| r.id).collect::<Vec<_>>(), vec![theirs.notes[0].id]);
-    direction::set_follow_up(&req, theirs.notes[0].id, Some(req.actor.school.today)).await.unwrap();
+    direction::set_follow_up(&req, theirs.notes[0].id, direction::FollowUp::On(req.actor.school.today)).await.unwrap();
     assert_eq!(read::list(&req, &read::Filter::default()).await.unwrap().summary.follow_ups_due, 1);
     let timeline = read::timeline(&req, nour.rows.student).await.unwrap();
     assert_eq!(timeline.rows.len(), 1);
@@ -270,11 +270,11 @@ async fn the_direction_handles_notes_and_others_see_nothing() {
     assert!(!read::list(&req, &read::Filter { unread: true, ..Default::default() }).await.unwrap().rows.iter().any(|r| r.id == id));
     assert!(direction::acknowledge(&req, id).await.unwrap());
     assert!(!direction::acknowledge(&req, id).await.unwrap(), "one acknowledgement");
-    direction::set_follow_up(&req, id, Some(req.actor.school.today)).await.unwrap();
+    direction::set_follow_up(&req, id, direction::FollowUp::On(req.actor.school.today)).await.unwrap();
     let row = bn::note(&req, id).await.unwrap();
     assert!(!domain::behaviour::incident_card(row.card()));
     assert!(domain::behaviour::follow_up_card(row.card(), req.actor.school.today));
-    direction::set_follow_up(&req, id, None).await.unwrap();
+    direction::set_follow_up(&req, id, direction::FollowUp::Done).await.unwrap();
     assert_eq!(bn::note(&req, id).await.unwrap().follow_up_on, None);
     direction::send_staff_message(&req, id, new_id(), "شكرًا، سأتابع").await.unwrap();
     req.commit().await.unwrap();

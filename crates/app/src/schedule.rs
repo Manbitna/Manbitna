@@ -45,6 +45,8 @@ pub struct CellLinks {
     pub subjects: Option<SubjectLinks>,
     /// The session overlaps another one of the week (a student's week, feature 019 US1 scenario 3).
     pub overlap: bool,
+    /// The teacher has left (003 FR-027), for the office only.
+    pub left: bool,
     /// «إلغاء الحصة» on the block (038 FR-052); empty when the viewer may not cancel it.
     pub cancel: String,
     /// 052 FR-002, FR-008: this session's audio link and its words: the running broadcast for an invited
@@ -169,7 +171,10 @@ pub fn week_grid_with_holidays(
                 .map(|v| {
                     let r = row(v, tr, fmt, "");
                     let mut marks = session_marks(v);
-                    let CellLinks { primary, subjects, overlap, cancel, audio } = links(v);
+                    let CellLinks { primary, subjects, overlap, left, cancel, audio } = links(v);
+                    if left {
+                        marks.push(SessionMark::TeacherLeft);
+                    }
                     if overlap {
                         marks.push(SessionMark::Overlap);
                     }
@@ -268,9 +273,9 @@ pub struct Day {
     pub rows: Vec<Row>,
 }
 
-/// `8:00–9:00` in the school's digits.
+/// `08:00–09:00` in the school's digits, isolated so the start reads first (009 FR-037).
 pub fn span(fmt: &SchoolFormat, start: chrono::NaiveTime, end: chrono::NaiveTime) -> String {
-    format!("{}–{}", fmt.digits(&domain::timetable::format_time(start)), fmt.digits(&domain::timetable::format_time(end)))
+    fmt.time_range(start, end)
 }
 
 /// The banner of a holiday or a closure day.
@@ -373,6 +378,8 @@ pub(crate) fn session_marks(v: &SessionView) -> Vec<SessionMark> {
 /// The register of a session as the office rows show it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RegisterInfo {
+    /// The session that carries the register: in daily mode, the group's first of the day.
+    pub session_id: Uuid,
     pub state: domain::attendance::RegisterState,
     pub overdue: bool,
 }
@@ -389,7 +396,7 @@ impl RegisterIndex {
     pub fn new(states: &[db::registers::DayRegisterState]) -> Self {
         let mut index = Self::default();
         for s in states {
-            let info = RegisterInfo { state: s.state, overdue: s.overdue };
+            let info = RegisterInfo { session_id: s.session_id, state: s.state, overdue: s.overdue };
             index.by_session.insert(s.session_id, info);
             if s.scope == domain::attendance::Scope::Day {
                 index.by_day.insert((s.group_id, s.date), info);
@@ -399,7 +406,34 @@ impl RegisterIndex {
     }
 
     pub fn of(&self, view: &SessionView) -> Option<RegisterInfo> {
-        self.by_session.get(&view.id).or_else(|| self.by_day.get(&(view.group_id, view.date))).copied()
+        self.find(view.id, view.group_id, view.date)
+    }
+
+    pub fn find(&self, session: Uuid, group: Uuid, date: NaiveDate) -> Option<RegisterInfo> {
+        self.by_session.get(&session).or_else(|| self.by_day.get(&(group, date))).copied()
+    }
+}
+
+/// The chip kind and word of a register's state. `started` tells a lesson still to come from a register nobody has opened.
+fn register_chip(info: RegisterInfo, started: bool, tr: Translator) -> (&'static str, String) {
+    use domain::attendance::RegisterState;
+    if info.state == RegisterState::Untouched && !started && !info.overdue {
+        return ("neutral", tr.t("office-register-upcoming"));
+    }
+    let kind = match info.state {
+        RegisterState::Submitted => "present",
+        RegisterState::InProgress => "late",
+        RegisterState::Untouched => "unmarked",
+    };
+    (kind, tr.t(info.state.message_key()))
+}
+
+/// The one chip of a session in a table (Today, the office home): late before its state, nothing without a register.
+pub fn register_cell(info: Option<RegisterInfo>, started: bool, tr: Translator) -> (&'static str, String) {
+    match info {
+        Some(i) if i.overdue => ("absent", tr.t("outstanding-overdue")),
+        Some(i) => register_chip(i, started, tr),
+        None => ("", String::new()),
     }
 }
 
@@ -413,7 +447,6 @@ pub fn cancel_link(view: &SessionView, root: &str, here: &str) -> String {
 /// included) as the return. `root` is `/s/{slug}/{role}`; `now_local` is the school's clock, which
 /// tells a lesson still to come from a register nobody has opened.
 pub fn office_row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, root: &str, here: &str, register: Option<RegisterInfo>, now_local: chrono::NaiveDateTime) -> Row {
-    use domain::attendance::RegisterState;
     let mut row = row(view, tr, fmt, &format!("{root}/office/sessions/{}/change", view.id));
     row.open_href = crate::page::with_return(&format!("{root}/sessions/{}/register", view.id), here);
     row.group_href = crate::page::with_return(&format!("{root}/office/groups/{}/timetable?week={}", view.group_id, view.date), here);
@@ -426,22 +459,11 @@ pub fn office_row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, root: 
     }
     row.cancel_href = cancel_link(view, root, here);
     let started = view.date.and_time(view.start) <= now_local;
-    match register {
-        Some(RegisterInfo { state: RegisterState::Untouched, overdue }) if !started && !overdue => {
-            (row.register_kind, row.register_label) = ("neutral", tr.t("office-register-upcoming"));
+    if let Some(info) = register {
+        (row.register_kind, row.register_label) = register_chip(info, started, tr);
+        if info.overdue {
+            row.register_overdue = tr.t("outstanding-overdue");
         }
-        Some(RegisterInfo { state, overdue }) => {
-            row.register_kind = match state {
-                RegisterState::Submitted => "present",
-                RegisterState::InProgress => "late",
-                RegisterState::Untouched => "unmarked",
-            };
-            row.register_label = tr.t(state.message_key());
-            if overdue {
-                row.register_overdue = tr.t("outstanding-overdue");
-            }
-        }
-        None => {}
     }
     row
 }
@@ -453,7 +475,7 @@ pub fn days(views: &[SessionView], from: NaiveDate, to: NaiveDate, today: NaiveD
     for v in views.iter().filter(|v| v.date >= from && v.date < to) {
         let day = by_date.entry(v.date).or_insert_with(|| Day {
             date: v.date.to_string(),
-            label: format!("{} {}", tr.t(&format!("weekday-{}", v.date.weekday().number_from_monday())), fmt.date(v.date)),
+            label: fmt.session_day(v.date),
             banner: None,
             today: v.date == today,
             rows: Vec::new(),
@@ -797,10 +819,10 @@ mod tests {
         let v = view();
         let here = "/s/sidr/director/office/today";
         let now = v.date.and_time(v.start) - chrono::Duration::hours(1);
-        let upcoming = office_row(&v, tr, &fmt, "/s/sidr/director", here, Some(RegisterInfo { state: domain::attendance::RegisterState::Untouched, overdue: false }), now);
+        let upcoming = office_row(&v, tr, &fmt, "/s/sidr/director", here, Some(RegisterInfo { session_id: v.id, state: domain::attendance::RegisterState::Untouched, overdue: false }), now);
         assert!(upcoming.open_href.starts_with(&format!("/s/sidr/director/sessions/{}/register?ret=%2Fs%2Fsidr%2Fdirector%2Foffice%2Ftoday", v.id)), "{}", upcoming.open_href);
         assert_eq!(upcoming.register_label, tr.t("office-register-upcoming"), "a lesson to come is not an untouched register");
-        let late = office_row(&v, tr, &fmt, "/s/sidr/director", here, Some(RegisterInfo { state: domain::attendance::RegisterState::Untouched, overdue: true }), now);
+        let late = office_row(&v, tr, &fmt, "/s/sidr/director", here, Some(RegisterInfo { session_id: v.id, state: domain::attendance::RegisterState::Untouched, overdue: true }), now);
         assert_eq!((late.register_kind, late.register_overdue.as_str()), ("unmarked", tr.t("outstanding-overdue").as_str()));
         let mut cancelled = v.clone();
         cancelled.status = "cancelled".into();

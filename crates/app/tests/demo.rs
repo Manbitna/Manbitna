@@ -796,8 +796,9 @@ async fn the_operator_console_of_a_demo_shows_the_anonymous_counts() {
     assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
     // The counters follow the database's clock and the console reads the app's fixed clock: put
     // today's row on the app's day, or the test fails on every date but anchor + 3.
+    // The only row, whatever its day: this session's `current_date` differs from the app's for an hour each night.
     let app_day = chrono::DateTime::from_timestamp_millis(i64::try_from(clock()).unwrap()).unwrap().date_naive();
-    site.db.owner.execute("UPDATE demo_daily SET day = $1 WHERE day = current_date", &[&app_day]).await.unwrap();
+    site.db.owner.execute("UPDATE demo_daily SET day = $1", &[&app_day]).await.unwrap();
 
     let token = Token::generate();
     site.db
@@ -814,8 +815,10 @@ async fn the_operator_console_of_a_demo_shows_the_anonymous_counts() {
     assert!(usage.body.contains("data-testid=\"demo-usage\""), "the demo's counts are on the usage page");
     assert!(usage.body.contains("النسخ الحية: 2"), "two live copies");
     // The day's row: 2 created, 0 erased, 0 busy, 1 refused by the address limit.
-    let today = site.db.owner.query_one("SELECT day::text FROM demo_daily", &[]).await.unwrap().get::<_, String>(0);
-    let after_day = usage.body.split(&format!("<bdi class=\"ltr\">{today}</bdi>")).nth(1).expect("today's row");
+    let today = site.db.owner.query_one("SELECT day FROM demo_daily", &[]).await.unwrap().get::<_, chrono::NaiveDate>(0);
+    let tr = i18n::Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
+    let today = app::render::SchoolFormat::console(tr).date(today);
+    let after_day = usage.body.split(today.as_str()).nth(1).expect("today's row");
     let numbers: Vec<&str> = after_day.split("<bdi class=\"ltr\">").skip(1).take(4).filter_map(|c| c.split("</bdi>").next()).collect();
     assert_eq!(numbers, ["2", "0", "0", "1"], "{numbers:?}");
     // Nothing about a visitor: no address, hashed or not.

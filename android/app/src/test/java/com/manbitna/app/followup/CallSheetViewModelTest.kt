@@ -37,6 +37,7 @@ class CallSheetViewModelTest {
 
         assertTrue(vm.recordOutcome("cid-1", "no_answer", "لا رد"))
         assertEquals("no_answer", vm.lastAttempt?.outcome)
+        assertEquals("the saved call is listed at once (015 FR-027)", listOf("cid-1" to "no_answer"), vm.options?.attempts?.map { it.id to it.outcome })
 
         // Missing contact_visibility -> 403 forbidden, dialer not opened.
         api.nextProblem = ApiProblem(403, "forbidden", "غير مخوّل")
@@ -59,10 +60,11 @@ class CallSheetViewModelTest {
                 attendanceMarkId: String?,
                 outcome: String?,
                 note: String?,
+                presenceRequestId: String?,
             ): ContactAttemptStartedDto {
                 submittedIds += clientId
                 if (submittedIds.size == 1) throw ProblemException(ApiProblem(0, "network_timeout", ""))
-                return super.startContactAttempt(studentId, clientId, guardianId, purpose, attendanceMarkId, outcome, note)
+                return super.startContactAttempt(studentId, clientId, guardianId, purpose, attendanceMarkId, outcome, note, presenceRequestId)
             }
         }
         var minted = 0

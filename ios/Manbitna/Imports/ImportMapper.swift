@@ -23,6 +23,7 @@ struct CanonicalStudent: Codable, Equatable, Sendable {
     var schoolNumber: String?
     var enrolledOn: String?
     var adultLearner: String?
+    var group: String?
 
     enum CodingKeys: String, CodingKey {
         case nameAr = "name_ar"
@@ -32,6 +33,7 @@ struct CanonicalStudent: Codable, Equatable, Sendable {
         case schoolNumber = "school_number"
         case enrolledOn = "enrolled_on"
         case adultLearner = "adult_learner"
+        case group
     }
 }
 
@@ -72,6 +74,7 @@ enum ImportMapper {
         ("s.date_of_birth", "الميلاد ميلاد birth birthdate dob naissance ne nee birthday"),
         ("s.sex", "الجنس جنس sex sexe gender genre"),
         ("s.enrolled_on", "التسجيل تسجيل الالتحاق enrolment enrollment inscription enrolled"),
+        ("s.group", "المجموعه مجموعه الفوج فوج القسم قسم الصف صف الحلقه حلقه group groupe class classe"),
         ("*.name", "اسم الاسم name nom prenom الطالب التلميذ student eleve"),
     ].map { ($0.0, Set($0.1.split(separator: " ", omittingEmptySubsequences: false).map(String.init))) }
 
@@ -180,6 +183,7 @@ enum ImportMapper {
                     case "school_number": student.schoolNumber = value
                     case "enrolled_on": student.enrolledOn = value
                     case "adult_learner": student.adultLearner = value
+                    case "group": student.group = value
                     default: break
                     }
                 } else {

@@ -43,6 +43,34 @@ pub async fn set_queued_until(
     Ok(changed == 1)
 }
 
+/// [`set_queued_until`] for many invitations at once (057 FR-011).
+pub async fn set_many_queued_until(client: &impl GenericClient, invitations: &[Uuid], until_unix_ms: u64) -> Result<()> {
+    let seconds = until_unix_ms as f64 / 1000.0;
+    client
+        .execute_typed(
+            "UPDATE invitations SET queued_until = to_timestamp($2) \
+              WHERE id = ANY($1) AND status = 'pending' AND sent_at IS NULL",
+            &[(&invitations, Type::UUID_ARRAY), (&seconds, Type::FLOAT8)],
+        )
+        .await?;
+    Ok(())
+}
+
+/// How many of the school's invitations made since `since_unix_ms` are on their way but not yet counted as
+/// sent, leaving out `except`: a second batch must not count on the allowance the first one will use.
+pub async fn count_on_the_way(client: &impl GenericClient, since_unix_ms: u64, except: &[Uuid]) -> Result<u32> {
+    let seconds = since_unix_ms as f64 / 1000.0;
+    let rows = client
+        .query_typed(
+            "SELECT count(*) FROM invitations \
+              WHERE status = 'pending' AND sent_at IS NULL AND queued_until IS NULL \
+                AND created_at >= to_timestamp($1) AND id <> ALL($2)",
+            &[(&seconds, Type::FLOAT8), (&except, Type::UUID_ARRAY)],
+        )
+        .await?;
+    Ok(u32::try_from(rows[0].try_get::<_, i64>(0)?).unwrap_or(u32::MAX))
+}
+
 /// Records that the email went out: `sent_at = now()` and the hold cleared. Returns whether a
 /// pending, unsent invitation was marked.
 pub async fn mark_sent(client: &impl GenericClient, invitation_id: Uuid) -> Result<bool> {
@@ -208,39 +236,88 @@ pub struct AccountRow {
     pub pending: Option<Uuid>,
 }
 
+/// The columns of an [`AccountRow`] of a person `p`: the one definition of the states (057 research R1).
+const ACCOUNT_COLUMNS: &str = "p.email IS NOT NULL, \
+    EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id \
+             AND m.account_id IS NOT NULL AND m.status <> 'ended'), \
+    EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id), \
+    (SELECT i.id FROM memberships m JOIN invitations i ON i.school_id = m.school_id AND i.membership_id = m.id \
+      WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.status = 'invited' \
+        AND i.status = 'pending' AND i.expires_at > now() ORDER BY i.created_at DESC LIMIT 1), \
+    EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id), \
+    EXISTS (SELECT 1 FROM staff s WHERE s.school_id = p.school_id AND s.person_id = p.id)";
+
+/// The [`ACCOUNT_COLUMNS`] of a row, from column `at`.
+fn account_row(r: &tokio_postgres::Row, at: usize) -> Result<AccountRow> {
+    Ok(AccountRow {
+        has_email: r.try_get(at)?,
+        has_account: r.try_get(at + 1)?,
+        guardian: r.try_get(at + 2)?,
+        pending: r.try_get(at + 3)?,
+        student: r.try_get(at + 4)?,
+        staff: r.try_get(at + 5)?,
+    })
+}
+
 /// The account state of each of `people`, in one round trip. Request context only.
 pub async fn account_states(
     tx: &impl GenericClient,
     people: &[Uuid],
 ) -> Result<std::collections::HashMap<Uuid, AccountRow>> {
+    let sql = format!("SELECT p.id, {ACCOUNT_COLUMNS} FROM persons p WHERE p.id = ANY($1) AND p.archived_at IS NULL");
+    let rows = tx.query_typed(&sql, &[(&people, Type::UUID_ARRAY)]).await?;
+    rows.iter().map(|r| Ok((r.try_get(0)?, account_row(r, 1)?))).collect()
+}
+
+/// A guardian of a pupil, for the pupil's row in a list (057 FR-023): a name and a state, never a contact.
+#[derive(Clone, Debug)]
+pub struct FamilyMember {
+    pub person_id: Uuid,
+    pub name: String,
+    pub account: AccountRow,
+}
+
+/// The guardians of each of `students` on `on`, in priority order, with their account states, in one round
+/// trip.
+pub async fn family_states(
+    tx: &impl GenericClient,
+    students: &[Uuid],
+    on: NaiveDate,
+) -> Result<std::collections::HashMap<Uuid, Vec<FamilyMember>>> {
+    let sql = format!(
+        "SELECT l.student_id, p.id, coalesce(nullif(btrim(p.name_ar), ''), p.name_latin, ''), {ACCOUNT_COLUMNS} \
+           FROM guardian_links l \
+           JOIN guardians gu ON gu.school_id = l.school_id AND gu.id = l.guardian_id \
+           JOIN persons p ON p.school_id = gu.school_id AND p.id = gu.person_id AND p.archived_at IS NULL \
+          WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = ANY($1) \
+            AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on) \
+          ORDER BY l.priority, l.starts_on, l.id"
+    );
+    let mut out: std::collections::HashMap<Uuid, Vec<FamilyMember>> = std::collections::HashMap::new();
+    for r in tx.query_typed(&sql, &[(&students, Type::UUID_ARRAY), (&on, Type::DATE)]).await? {
+        let member = FamilyMember { person_id: r.try_get(1)?, name: r.try_get(2)?, account: account_row(&r, 3)? };
+        out.entry(r.try_get(0)?).or_default().push(member);
+    }
+    Ok(out)
+}
+
+/// Which of `people` are guardians of the school (a merged duplicate is not), and whether a current link of
+/// theirs is still unverified.
+pub async fn guardians_among(
+    tx: &impl GenericClient,
+    people: &[Uuid],
+    on: NaiveDate,
+) -> Result<std::collections::HashMap<Uuid, bool>> {
     let rows = tx
         .query_typed(
-            "SELECT p.id, p.email IS NOT NULL, \
-                EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id \
-                         AND m.account_id IS NOT NULL AND m.status <> 'ended'), \
-                EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id), \
-                (SELECT i.id FROM memberships m JOIN invitations i ON i.school_id = m.school_id AND i.membership_id = m.id \
-                  WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.status = 'invited' \
-                    AND i.status = 'pending' AND i.expires_at > now() ORDER BY i.created_at DESC LIMIT 1), \
-                EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id), \
-                EXISTS (SELECT 1 FROM staff s WHERE s.school_id = p.school_id AND s.person_id = p.id) \
-               FROM persons p WHERE p.id = ANY($1) AND p.archived_at IS NULL",
-            &[(&people, Type::UUID_ARRAY)],
+            "SELECT g.person_id, EXISTS (SELECT 1 FROM guardian_links l \
+                      WHERE l.school_id = g.school_id AND l.guardian_id = g.id AND l.verified_at IS NULL \
+                        AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on)) \
+               FROM guardians g WHERE g.person_id = ANY($1) AND g.merged_into IS NULL",
+            &[(&people, Type::UUID_ARRAY), (&on, Type::DATE)],
         )
         .await?;
-    rows.iter()
-        .map(|r| {
-            let row = AccountRow {
-                has_email: r.try_get(1)?,
-                has_account: r.try_get(2)?,
-                guardian: r.try_get(3)?,
-                pending: r.try_get(4)?,
-                student: r.try_get(5)?,
-                staff: r.try_get(6)?,
-            };
-            Ok((r.try_get(0)?, row))
-        })
-        .collect()
+    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).collect()
 }
 
 /// The invitation of a still-invited membership of this role: its id and whether it has expired.
@@ -410,6 +487,152 @@ pub async fn create(
     audit_many(&req.tx, req, req.request_id, &events).await?;
 
     get(&req.tx, new.invitation_id).await?.ok_or(InviteError::NotFound)
+}
+
+/// One person of [`create_many`]. The caller generates the ids and the token, as for [`create`].
+#[derive(Clone, Debug)]
+pub struct ManyInvitation {
+    pub person_id: Uuid,
+    pub invitation_id: Uuid,
+    pub membership_id: Uuid,
+    pub token_hash: [u8; 32],
+}
+
+/// An invitation [`create_many`] made: what its email needs.
+#[derive(Clone, Debug)]
+pub struct Created {
+    pub invitation_id: Uuid,
+    pub email: String,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+}
+
+/// Invites many people to one role with its default permissions and no dates (057 FR-008, FR-010), in a
+/// fixed number of statements. An expired invitation gets a new link, as [`resend`] does. Someone without
+/// an address, already waiting or already holding the role is left out of the answer, also when a second
+/// request invites the same people at the same moment: the open-membership index and the row locks decide.
+pub async fn create_many(
+    req: &Request<'_>,
+    role: Role,
+    people: &[ManyInvitation],
+    expires_at: DateTime<Utc>,
+) -> Result<Vec<Created>> {
+    let actor = &req.actor;
+    let persons: Vec<Uuid> = people.iter().map(|p| p.person_id).collect();
+    let invitation_ids: Vec<Uuid> = people.iter().map(|p| p.invitation_id).collect();
+    let membership_ids: Vec<Uuid> = people.iter().map(|p| p.membership_id).collect();
+    let hashes: Vec<&[u8]> = people.iter().map(|p| p.token_hash.as_slice()).collect();
+    let starts_on = actor.school.today;
+    let new: Vec<Uuid> = req
+        .tx
+        .query_typed(
+            "INSERT INTO memberships (id, school_id, person_id, role, status, starts_on, created_by) \
+             SELECT n.membership, $1, p.id, $4::text::role, 'invited', $5, $6 \
+               FROM unnest($2::uuid[], $3::uuid[]) AS n(person, membership) \
+               JOIN persons p ON p.school_id = $1 AND p.id = n.person \
+              WHERE p.email IS NOT NULL AND p.archived_at IS NULL \
+              ORDER BY p.id \
+             ON CONFLICT DO NOTHING RETURNING id",
+            &[
+                (&actor.school_id, Type::UUID),
+                (&persons, Type::UUID_ARRAY),
+                (&membership_ids, Type::UUID_ARRAY),
+                (&role.as_str(), Type::TEXT),
+                (&starts_on, Type::DATE),
+                (&actor.membership_id, Type::UUID),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|r| r.try_get(0))
+        .collect::<std::result::Result<_, _>>()?;
+    // Locked first, read after: a request that waited here sees the invitation the other one made.
+    let open: Vec<Uuid> = req
+        .tx
+        .query_typed(
+            "SELECT id FROM memberships WHERE school_id = $1 AND person_id = ANY($2) AND role = $3::text::role \
+                AND status = 'invited' ORDER BY id FOR UPDATE",
+            &[(&actor.school_id, Type::UUID), (&persons, Type::UUID_ARRAY), (&role.as_str(), Type::TEXT)],
+        )
+        .await?
+        .iter()
+        .map(|r| r.try_get(0))
+        .collect::<std::result::Result<_, _>>()?;
+    req.tx
+        .query_typed(
+            "UPDATE invitations SET status = 'revoked', revoked_at = now(), revoked_by = $3, queued_until = NULL \
+              WHERE school_id = $1 AND membership_id = ANY($2) AND status = 'pending' AND expires_at <= now()",
+            &[(&actor.school_id, Type::UUID), (&open, Type::UUID_ARRAY), (&actor.membership_id, Type::UUID)],
+        )
+        .await?;
+    let rows = req
+        .tx
+        .query_typed(
+            "WITH made AS (INSERT INTO invitations (id, school_id, membership_id, email, token_hash, expires_at, created_by) \
+                SELECT n.invitation, $1, m.id, p.email, n.hash, $6, $7 \
+                  FROM unnest($2::uuid[], $3::uuid[], $4::bytea[]) AS n(person, invitation, hash) \
+                  JOIN memberships m ON m.school_id = $1 AND m.person_id = n.person AND m.id = ANY($5) \
+                  JOIN persons p ON p.school_id = $1 AND p.id = n.person \
+                 WHERE p.email IS NOT NULL AND p.archived_at IS NULL \
+                   AND NOT EXISTS (SELECT 1 FROM invitations i WHERE i.school_id = $1 AND i.membership_id = m.id AND i.status = 'pending') \
+                RETURNING id, membership_id, email::text) \
+             SELECT made.id, made.membership_id, made.email, p.name_ar, p.name_latin FROM made \
+               JOIN memberships m ON m.school_id = $1 AND m.id = made.membership_id \
+               JOIN persons p ON p.school_id = $1 AND p.id = m.person_id",
+            &[
+                (&actor.school_id, Type::UUID),
+                (&persons, Type::UUID_ARRAY),
+                (&invitation_ids, Type::UUID_ARRAY),
+                (&hashes, Type::BYTEA_ARRAY),
+                (&open, Type::UUID_ARRAY),
+                (&expires_at, Type::TIMESTAMPTZ),
+                (&actor.membership_id, Type::UUID),
+            ],
+        )
+        .await?;
+    let mut events = Vec::with_capacity(rows.len());
+    let mut created = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let (invitation_id, membership_id): (Uuid, Uuid) = (r.try_get(0)?, r.try_get(1)?);
+        events.push(if new.contains(&membership_id) {
+            AuditEvent::new("invitation.created", "invitation", invitation_id)
+                .change("invitation.status", Value::Null, json!("pending"))
+                .change("membership.role", Value::Null, json!(role.as_str()))
+                .change("membership.starts_on", Value::Null, json!(starts_on.to_string()))
+        } else {
+            AuditEvent::new("invitation.resent", "invitation", invitation_id)
+                .change("invitation.previous_status", json!("expired"), json!("revoked"))
+        });
+        created.push(Created { invitation_id, email: r.try_get(2)?, name_ar: r.try_get(3)?, name_latin: r.try_get(4)? });
+    }
+    let defaults: Vec<&str> = default_permissions(role).iter().map(|p| p.as_str()).collect();
+    if !defaults.is_empty() && !new.is_empty() {
+        let grants = req
+            .tx
+            .query_typed(
+                "INSERT INTO permission_grants (id, school_id, membership_id, permission, granted_by, reason) \
+                 SELECT app.uuid_v7(), $1, m, d::permission, $4, 'role default' \
+                   FROM unnest($2::uuid[]) m CROSS JOIN unnest($3::text[]) d \
+                 RETURNING id, membership_id, permission::text",
+                &[
+                    (&actor.school_id, Type::UUID),
+                    (&new, Type::UUID_ARRAY),
+                    (&defaults, Type::TEXT_ARRAY),
+                    (&actor.membership_id, Type::UUID),
+                ],
+            )
+            .await?;
+        for r in &grants {
+            events.push(
+                AuditEvent::new("grant.created", "permission_grant", r.try_get(0)?)
+                    .reason("role default")
+                    .change("permission", Value::Null, json!(r.try_get::<_, String>(2)?))
+                    .change("membership_id", Value::Null, json!(r.try_get::<_, Uuid>(1)?.to_string())),
+            );
+        }
+    }
+    audit_many(&req.tx, req, req.request_id, &events).await?;
+    Ok(created)
 }
 
 async fn insert_invitation(

@@ -13,7 +13,7 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::context::{Actor, Request};
-use db::inventory::{self, Filter, Item, ItemInput, Refusal, RoomOption};
+use db::inventory::{self, Filter, Item, ItemInput, Many, Refusal, RoomOption};
 use domain::Action;
 use domain::inventory as rules;
 use i18n::{Args, Translator};
@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use crate::Config;
 use crate::auth::Auth;
-use crate::data_view::{Action as DvAction, DataView, ListDef, ListState, Row, RowActions};
+use crate::data_view::{Action as DvAction, Bulk, DataView, ListDef, ListState, Row, RowActions};
 use crate::services::Services;
 use crate::web::listing;
 use crate::forms::Form;
@@ -43,6 +43,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(base, get(list).post(add))
         .route(&format!("{base}/print"), post(print))
+        .route(&format!("{base}/bulk/{{change}}"), post(bulk))
         .route(&format!("{base}/{{id}}"), get(detail).post(update))
         .route(&format!("{base}/{{id}}/history/print"), post(print_history))
         .route(&format!("{base}/{{id}}/retire"), post(retire))
@@ -233,6 +234,7 @@ pub(crate) async fn records(req: &Request<'_>, state: &ListState) -> Result<(Vec
 async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListState, rooms: &[RoomOption], types: &[String]) -> Result<listing::Listing, Problem> {
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let base = base(&req.actor);
+    let bulk = format!("{base}/bulk");
     let (items, counts) = records(req, state).await.map_err(|e| auth.internal(e))?;
     let rows = items
         .iter()
@@ -292,8 +294,140 @@ async fn listing(req: &Request<'_>, auth: &Auth, tr: Translator, state: &ListSta
         rows,
         paged: None,
         empty: tr.t("inventory-empty"),
-        bulk: Vec::new(),
+        // Retired items take no change, so their view has nothing to do at once.
+        bulk: if state.view == "retired" {
+            Vec::new()
+        } else {
+            CHANGES.map(|(change, icon)| Bulk { icon: icon.into(), label: tr.t(&format!("inventory-bulk-{change}")), action: format!("{bulk}/{change}"), same_tab: true }).to_vec()
+        },
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Many items at once (FR-013)
+
+const CHANGES: [(&str, &str); 3] = [("move", "layout-grid"), ("condition", "pencil"), ("retire", "circle-minus")];
+
+/// What a change to many items asks for. The selection posts here from the list, and the page posts it
+/// again with the answer.
+#[derive(Template)]
+#[template(path = "office/inventory_bulk.html")]
+struct BulkPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    no_actions: Vec<HeaderAction>,
+    title: String,
+    /// `move`, `condition` or `retire`.
+    change: String,
+    count: String,
+    action: String,
+    back_href: String,
+    ids: Vec<Uuid>,
+    /// The list's state, so the list comes back as it was.
+    state: Vec<(String, String)>,
+    rooms: Vec<Choice>,
+    conditions: Vec<Choice>,
+    room: String,
+    condition: String,
+    reason: String,
+    error: String,
+}
+
+/// The items a posted selection means: the ticked ones, or every one of the list's state.
+pub(crate) async fn selected(req: &Request<'_>, form: &Form) -> Result<Vec<Uuid>, db::Error> {
+    if listing::nothing_chosen(form) {
+        return Ok(Vec::new());
+    }
+    match listing::selection(form) {
+        Some(ids) => Ok(ids),
+        None => Ok(records(req, &list_state(listing::posted(form))).await?.0.iter().map(|i| i.id).collect()),
+    }
+}
+
+/// All or none: a selection over the limit is refused, never cut.
+pub(crate) fn within_limit(auth: &Auth, ids: &[Uuid]) -> Result<(), Problem> {
+    if ids.len() > crate::web::directory_print::MAX_ROWS { Err(auth.problem(ProblemCode::ValidationFailed)) } else { Ok(()) }
+}
+
+/// The change a form or a call asks for, or the field that is missing or wrong with its message.
+pub(crate) fn many<'a>(change: &str, room: &str, condition: &str, reason: &'a str) -> Result<Many<'a>, (&'static str, &'static str)> {
+    match change {
+        "move" if room == "none" => Ok(Many::Move(None)),
+        "move" => room.parse().map(|id| Many::Move(Some(id))).map_err(|_| ("room", "inventory-error-room")),
+        "condition" => match condition {
+            "good" => Ok(Many::Condition(false)),
+            "repair" => Ok(Many::Condition(true)),
+            _ => Err(("condition", "inventory-error-condition")),
+        },
+        _ if !(3..=200).contains(&reason.chars().count()) || rules::note(reason).is_err() => Err(("reason", "inventory-error-reason")),
+        _ => Ok(Many::Retire(reason)),
+    }
+}
+
+async fn bulk(auth: Auth, Extension(db): Extension<Db>, Path((_, _, change)): Path<(String, String, String)>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManageInventory)?;
+    if !CHANGES.iter().any(|(name, _)| *name == change) {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let form = Form::parse(&body);
+    let state = list_state(listing::posted(&form));
+    let list_href = state.href(&base(&req.actor));
+    let ids = selected(&req, &form).await.map_err(|e| auth.internal(e))?;
+    if ids.is_empty() {
+        return Ok(see_other(&list_href));
+    }
+    within_limit(&auth, &ids)?;
+    let (room, condition, reason) = (form.text("to_room"), form.text("condition"), form.text("reason"));
+    let mut error = None;
+    if form.get("apply").is_some() {
+        let done = match many(&change, &room, &condition, &reason) {
+            Err((_, key)) => Err(key),
+            Ok(asked) => match inventory::change_many(&req, &ids, asked).await {
+                Ok(changed) => Ok(changed),
+                Err(refusal) => Err(refused(&auth, refusal)?.into_values().next().unwrap_or("inventory-error-room")),
+            },
+        };
+        match done {
+            Ok(changed) => {
+                req.commit().await.map_err(|e| auth.internal(e))?;
+                let join = if list_href.contains('?') { '&' } else { '?' };
+                return Ok(see_other(&format!("{list_href}{join}notice=changed&count={changed}")));
+            }
+            Err(key) => error = Some(key),
+        }
+    }
+    let title = crate::page::translator_for_actor(&req.actor).t(&format!("inventory-bulk-{change}"));
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let rooms = inventory::rooms(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let mut choices = room_choices(tr, &rooms, None);
+    choices[0].value = "none".into();
+    choices.insert(0, Choice::new("", tr.t("action-choose")));
+    let mut conditions = condition_choices(tr);
+    conditions.insert(0, Choice::new("", tr.t("action-choose")));
+    let page = BulkPage {
+        layout,
+        tr,
+        shell,
+        no_actions: Vec::new(),
+        title,
+        action: format!("{}/bulk/{change}", base(&req.actor)),
+        change,
+        count: tr.t_args("inventory-count", &Args::new().num("count", ids.len() as i64)),
+        back_href: list_href,
+        state: state.pairs(),
+        ids,
+        rooms: choices,
+        conditions,
+        room,
+        condition,
+        reason,
+        error: error.map_or_else(String::new, |key| limited(tr, key)),
+    };
+    let status = if error.is_some() { StatusCode::UNPROCESSABLE_ENTITY } else { StatusCode::OK };
+    Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
 async fn respond(
@@ -315,6 +449,10 @@ async fn respond(
     let list = listing(req, auth, tr, &state, &rooms, &types).await?;
     let notice = match query.get("notice").map(String::as_str) {
         Some("added") => Some(tr.t("inventory-notice-added")),
+        Some("changed") => {
+            let count = query.get("count").and_then(|c| c.parse().ok()).unwrap_or(0);
+            Some(tr.t_args("inventory-notice-changed", &Args::new().num("count", count)))
+        }
         _ => None,
     };
     let page = ListPage {
@@ -456,7 +594,7 @@ async fn history_list(req: &Request<'_>, tr: Translator, id: Uuid, state: &ListS
                     Cell::plain(action),
                     Cell::plain(when),
                     Cell::plain(who),
-                    Cell::plain(listing::dash(change_lines(tr, &row.changes).join(" · "))),
+                    Cell::plain(listing::dash(change_lines(&req.actor, tr, &fmt, &row.action, &row.changes).join(" · "))),
                     Cell::plain(listing::dash(row.reason.unwrap_or_default())),
                 ],
                 ..Row::default()

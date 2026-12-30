@@ -21,8 +21,7 @@ import com.manbitna.app.students.StudentLabels
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
-import com.manbitna.app.ui.components.MbButton
-import com.manbitna.app.ui.components.MbButtonSize
+import com.manbitna.app.ui.components.MbSheetButtons
 import com.manbitna.app.ui.components.MbCheckbox
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbRadioGroup
@@ -41,6 +40,8 @@ fun VerifySheet(
     viewModel: NumberSheetViewModel,
     guardian: GuardianDetail,
     canVerifyNumber: Boolean,
+    /** Opened from the list of unverified identities: the button also goes to the next one (FR-032). */
+    next: Boolean = false,
     onUpdated: (GuardianDetail) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -57,6 +58,25 @@ fun VerifySheet(
         onDismiss = onDismiss,
         title = stringResource(R.string.guardians_section_verify),
         modifier = modifier,
+        footer = {
+            MbSheetButtons(
+                confirm = stringResource(if (next) R.string.guardians_verify_next else R.string.guardians_verify_confirm),
+                onConfirm = {
+                    scope.launch {
+                        studentRequest {
+                            viewModel.submitDeskVerification(
+                                guardianId = guardian.guardianId,
+                                document = document,
+                                verifyNumber = verifyNumber && canVerifyNumber,
+                            )
+                        }
+                        if (viewModel.uiState.errorCode == null) viewModel.uiState.updatedGuardian?.let(onUpdated)
+                    }
+                },
+                onCancel = onDismiss,
+                loading = state.busy,
+            )
+        },
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(space.s4),
@@ -80,23 +100,6 @@ fun VerifySheet(
                     label = stringResource(R.string.guardians_verify_number),
                 )
             }
-            MbButton(
-                text = stringResource(R.string.guardians_verify_confirm),
-                size = MbButtonSize.Wide,
-                loading = state.busy,
-                onClick = {
-                    scope.launch {
-                        studentRequest {
-                            viewModel.submitDeskVerification(
-                                guardianId = guardian.guardianId,
-                                document = document,
-                                verifyNumber = verifyNumber && canVerifyNumber,
-                            )
-                        }
-                        viewModel.uiState.updatedGuardian?.let(onUpdated)
-                    }
-                },
-            )
         }
     }
 }

@@ -30,3 +30,27 @@
   background-color: var(--mb-main-tint);
   color: var(--mb-main-text);
 }
+
+/* Four languages do not fit one row of a small phone: two by two, and no word breaks (015 FR-043). */
+@media (max-width: 599px) {
+  .account-card .seg-track:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .account-card .seg-track:has(> :nth-child(4)) > .seg-item + .seg-item {
+    border-inline-start: 0;
+  }
+
+  .account-card .seg-track:has(> :nth-child(4)) > .seg-item:nth-child(even) {
+    border-inline-start: var(--mb-hair) solid var(--mb-stone);
+  }
+
+  .account-card .seg-track:has(> :nth-child(4)) > .seg-item:nth-child(n + 3) {
+    border-block-start: var(--mb-hair) solid var(--mb-stone);
+  }
+}
+
+.account-card .seg-text {
+  overflow-wrap: normal;
+}

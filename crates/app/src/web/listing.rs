@@ -262,17 +262,18 @@ pub(crate) fn filter(name: &str, label: String, choices: Vec<(String, String)>) 
 }
 
 /// The state's filters on the list's own, with the address that removes each.
-fn settle(filters: &mut [Filter], state: &ListState, base: &str) {
+fn settle(filters: &mut [Filter], state: &ListState, base: &str, fmt: &SchoolFormat) {
     for f in filters {
         f.value = state.filter(&f.name).to_string();
         f.remove_href = state.without(base, &f.name);
+        f.write_day(fmt);
     }
 }
 
 /// The data view of a [`Listing`]; `sorts` are the columns with a sort link.
 pub(crate) fn view_of(list: Listing, tr: Translator, fmt: &SchoolFormat, state: &ListState) -> DataView {
     let Listing { id, title_key, base, search, views: tabs, mut filters, columns, rows, paged: known, empty, bulk } = list;
-    settle(&mut filters, state, &base);
+    settle(&mut filters, state, &base, fmt);
     let mut data = empty_list(tr, id, tr.t(title_key), base.clone(), state, empty);
     if !state.q.is_empty() {
         data.empty.title = tr.t_args("students-empty-query", &i18n::Args::new().str("q", state.q.clone()));
@@ -299,8 +300,8 @@ pub(crate) fn view_of(list: Listing, tr: Translator, fmt: &SchoolFormat, state: 
 pub(crate) async fn print_listing(list: Listing, req: Request<'_>, auth: &Auth, services: &Services, tr: Translator, state: &ListState, form: &Form) -> Result<Response, Problem> {
     let (id, title_key) = (list.id, list.title_key);
     let Listing { base, views: tabs, mut filters, columns, rows, .. } = list;
-    settle(&mut filters, state, &base);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
+    settle(&mut filters, state, &base, &fmt);
     let tabs: Vec<_> = tabs.into_iter().map(|(key, label, count)| (key, label, count as usize)).collect();
     let mut data = empty_list(tr, id, tr.t(title_key), base.clone(), state, String::new());
     data.views = views(state, &base, &fmt, &tabs);
@@ -346,6 +347,7 @@ pub(crate) fn printed(list: &DataView, state: &ListState, fmt: &SchoolFormat, ki
         filters: state.filters_in_use().iter().map(|f| f.to_string()).collect(),
         selected,
         truncated: count > directory_print::MAX_ROWS,
+        for_family: false,
     }
 }
 

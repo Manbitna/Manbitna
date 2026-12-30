@@ -225,8 +225,12 @@ counts for the same timetable shape.
   session, or mark it "uncovered — decided" with a note; undecided sessions MUST remain listed.
   *(Amended 2026-12-22, 038 FR-060.)* Cancelling an affected session from any other place records the same
   decision here.
+  *(Amended 2026-12-29, 038 FR-048.)* Cancelling belongs to the director and the administrators. A cover
+  coordinator who is neither confirms absences, assigns a substitute or leaves a session uncovered, and is
+  refused a cancellation on every channel.
 - **FR-006**: Cover suggestions MUST list teachers who are active, free and within availability at
-  that time; other staff may be chosen only through an explicit override.
+  that time; other staff may be chosen only through an explicit override. *(Amended 2026-12-29.)*
+  Teachers (018 FR-002) come first; other employees follow in a group of their own.
 - **FR-007**: The office MUST be able to use an occasional or external substitute (feature 003) and
   invite them for the cover window only.
 - **FR-008**: Publishing a cover assignment MUST update the substitute's timetable and the session
@@ -235,9 +239,22 @@ counts for the same timetable shape.
   only, ending when the assignment ends and the correction window closes.
 - **FR-010**: Family announcements remain the office's responsibility unless the office grants the
   cover teacher announcement rights for that group. *(Amended 2026-12-22, 038 FR-055.)* Cancelling a session
-  offers an automatic cancellation notice to its families, on by default.
+  offers an automatic cancellation notice to its families, on by default. Assigning a substitute sends families
+  nothing; the office gets a link to write a notice to the group's guardians.
 - **FR-011**: Late changes to absences or cover MUST be recorded with a dated reason by an
-  administrator.
+  administrator. *(Amended 2026-12-29.)* A dated reason is required for an absence only when an affected
+  session has already started, and for a cover decision when the session has already started or a decision is
+  being replaced. The form shows the reason field whenever it is required, and a refused form keeps what was
+  chosen and typed.
+- **FR-041** *(2026-12-29)*: Recording a teacher absence MUST be one action from the cover desk, the absences
+  list and the teacher's page, on web, Android and iPhone, preset to the whole of today. An absence entered by
+  someone who may confirm it is confirmed on saving, and the screen then lists the affected sessions with their
+  decision action. After a decision the person returns to where they started from.
+- **FR-042** *(2026-12-29)*: No decision form is shown while the absence is unconfirmed: the page says so and
+  offers to confirm it, then shows the form.
+- **FR-043** *(2026-12-29)*: An absence is written in the school's date format everywhere, notices included: a
+  whole day as the day and "the whole day", several whole days as first to last day, anything else with its
+  times. A teacher may edit or withdraw a report while it is unconfirmed, on every channel.
 
 **Attendance**
 
@@ -246,7 +263,7 @@ counts for the same timetable shape.
 - **FR-013**: Marks MUST be present, absent, late, or excused absence; schools MAY rename labels
   but not add meaning-changing states in the pilot.
 - **FR-014**: System MUST provide a deliberate "mark remaining present" action that affects only
-  unmarked pupils.
+  unmarked pupils. Pupils whose family announced an absence for that day (059) are left unmarked by this action.
 - **FR-015**: System MUST distinguish untouched, in-progress and submitted registers.
 - **FR-016**: Marks entered on a phone MUST survive a lost connection and be submitted when
   connectivity returns, with a clear indication of whether the register has reached the school.
@@ -259,6 +276,24 @@ counts for the same timetable shape.
   expected-register counts MUST follow it.
 - **FR-020**: A student in two sessions on the same day MUST be able to have different marks.
 - **FR-021**: A cancelled session or an unsubmitted register MUST never count as a pupil absence.
+
+- **FR-026** *(2026-12-29)*: A mark sent from a device MUST change a mark the school already holds only
+  when the device names the mark it was replacing. A device that names none, including an app version older
+  than this rule, is taken to have seen the pupil unmarked, so it can never change a stored mark. "Mark the
+  rest present" MUST never replace a mark. A refused change MUST be shown to the person with the pupil's
+  name, and MUST stop a submission until they have seen it.
+- **FR-027** *(2026-12-29)*: A register page reopened without a connection MUST show every mark the school
+  has already acknowledged to that device.
+- **FR-028** *(2026-12-29)*: A teacher's "to do" registers and their count MUST contain exactly the registers
+  they can write now and whose session has started, including past ones inside the correction window. Future
+  registers, those of a session later today among them, are listed apart and not counted. Unsent registers
+  past the window are listed apart and say that the administration records them.
+- **FR-029** *(2026-12-29)*: A role that may not change an absence into an excused absence (FR-025) MUST NOT
+  be offered that choice.
+- **FR-030** *(2026-12-29)*: When a register was already submitted from elsewhere, a device MUST drop its
+  unsent marks that equal the school's and keep only those that differ, naming the pupil and both marks. Who
+  may correct opens the correction (in the apps with the device's mark chosen; on the web it is chosen by
+  hand, 015 FR-036); everyone may delete the unsent marks.
 
 **Family visibility and follow-up**
 
@@ -275,6 +310,13 @@ counts for the same timetable shape.
   hint as other free text not to write health details.
 - **FR-025**: Which roles may convert an absence into an excused absence after a family contact
   MUST be configurable; the pilot default is administrators.
+- **FR-031**: An absence, late or excused entry MUST stay in «للاتصال» and in the menu count until a contact
+  attempt about that entry has the outcome «تم الرد» or «تُركت رسالة». «لا رد», «رقم خاطئ» and a dial with no
+  recorded outcome keep it there, with the latest outcome shown. A call made from a past day's list is about
+  that day's entry. (FR-026 to FR-030 are the register amendments of the same audit.) An entry marked absent or
+  excused whose family announced the absence (059) is not to be called either.
+- **FR-032** *(2026-12-29)*: Registers and the absent list MUST show a family's announced absence (059), never its
+  reason. The announcement never fills a mark.
 
 ### Key Entities
 

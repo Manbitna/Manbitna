@@ -67,16 +67,18 @@ import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.MbTokens
+import com.manbitna.app.ui.timeRange
 import com.manbitna.app.ui.uiLanguage
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
 /**
- * US6 Teacher home screen (SC-005, FR-018; 015 FR-033):
- * - Next session card FIRST (group, date, time, room)
+ * US6 Teacher home screen (SC-005, FR-018; 015 FR-033), in the order of 012 FR-022:
+ * - [registersDue]: the registers she has to take, first, when there is one
+ * - The next session that is not cancelled (group, date, time, room), then [announcements]
  * - The week as a seven-day time-axis table (never a list grouped by weekday), with changes and
  *   cancellations marked by a word and each lesson selectable for its details
- * - [scheduleActions]: the shell's links (report an absence, my absences, …) right under it
+ * - [scheduleActions]: the shell's links (report an absence, my absences, …) above the week
  */
 @Composable
 fun TeacherHomeScreen(
@@ -92,6 +94,7 @@ fun TeacherHomeScreen(
     roleTitle: String? = null,
     onOpenAccount: (() -> Unit)? = null,
     registersDue: (@Composable () -> Unit)? = null,
+    announcements: (@Composable () -> Unit)? = null,
     onSwitchContext: (() -> Unit)? = null,
     scheduleActions: (@Composable () -> Unit)? = null,
     weekendDays: List<Int>? = null,
@@ -135,7 +138,7 @@ fun TeacherHomeScreen(
 
     Box(modifier = modifier.fillMaxSize().background(colors.bg)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // 012 FR-022: header band with greeting, then next session, registers due and the week.
+            // 012 FR-022: header band with greeting, then registers due, next session and the week.
             MbHeaderBand {
                 Row(
                     Modifier.fillMaxWidth().padding(top = space.s1),
@@ -184,7 +187,8 @@ fun TeacherHomeScreen(
                     .padding(top = space.s3, bottom = space.s6),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
-                // Next session FIRST (FR-018, SC-005).
+                registersDue?.invoke()
+
                 MbSectionHeader(text = stringResource(R.string.section_next_session))
                 val next = vm.nextSession
                 if (next != null) {
@@ -204,7 +208,7 @@ fun TeacherHomeScreen(
                                 style = type.body.copy(color = colors.fg),
                             )
                         }
-                        BidiTimeText("${next.startTime}–${next.endTime}", arabicIndic = digits.arabicIndic)
+                        BidiTimeText(timeRange(next.startTime, next.endTime), arabicIndic = digits.arabicIndic)
                         next.room?.name?.let { room ->
                             BasicText(text = room, style = type.body.copy(color = colors.fg2))
                         }
@@ -220,12 +224,12 @@ fun TeacherHomeScreen(
                     MbSkeleton(rows = 1, modifier = Modifier.padding(horizontal = space.s4))
                 }
 
-                // The shell's own links (report my absence, my absences, …), where the teacher looks first.
+                announcements?.invoke()
+
+                // The shell's own links (report my absence, my absences, …).
                 scheduleActions?.let { actions ->
                     Column(Modifier.fillMaxWidth().padding(horizontal = space.s4)) { actions() }
                 }
-
-                registersDue?.invoke()
 
                 MbSectionHeader(text = stringResource(R.string.schedule_week_link))
                 val weekSessions = if (weekendDays != null) vm.teacherWeek else vm.teacherSessions
@@ -365,8 +369,8 @@ internal fun formatMark(session: SessionView, mark: SessionChangeMark): String =
     }
     "time" -> stringResource(
         R.string.schedule_mark_time,
-        "${session.startTime}–${session.endTime}",
-        "${mark.usualStartTime.orEmpty()}–${mark.usualEndTime.orEmpty()}",
+        timeRange(session.startTime, session.endTime, LocalMbDigits.current),
+        timeRange(mark.usualStartTime.orEmpty(), mark.usualEndTime.orEmpty(), LocalMbDigits.current),
     )
     else -> {
         val now = session.teacher?.name

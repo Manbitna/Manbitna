@@ -1,33 +1,46 @@
 {% extends "layouts/app.html" %}
 {# A payment at the desk (006 T021, FR-006, FR-007): allocation lines, the rest held as credit.
-   "Fill" reloads the form (GET) with the amount spread oldest due first. #}
+   Typing the amount asks for the same form (GET) with it spread oldest due first and swaps the lines;
+   "fill" does it without scripts. A line changed by hand only computes what is left again. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
+{% import "components/choices.html" as choices %}
 {% block page %}
 {% include "finance/_frame.html" %}
 <form method="post" action="{{ action }}" class="stack" novalidate data-once data-testid="payment-form">
   <input type="hidden" name="replaces" value="{{ v.get("replaces").cloned().unwrap_or_default() }}">
+  <input type="hidden" name="request" value="{{ v.get("request").cloned().unwrap_or_default() }}">
+  <input type="hidden" name="charge" value="{{ v.get("charge").cloned().unwrap_or_default() }}">
   {% call inputs::field("received_on", tr.t("tuition-received-on"), "text", v.get("received_on").cloned().unwrap_or_default(), tr.t("tuition-date-help"), errors.get("received_on").cloned().unwrap_or_default(), true) %}{% endcall %}
   {{ inputs::select("method", tr.t("tuition-method"), methods, v.get("method").cloned().unwrap_or_default(), "", errors.get("method").cloned().unwrap_or_default(), true) }}
   {% call inputs::field("reference", tr.t("tuition-reference"), "text", v.get("reference").cloned().unwrap_or_default(), "", errors.get("reference").cloned().unwrap_or_default()) %}{% endcall %}
+  <div hx-get="{{ action }}" hx-trigger="input changed delay:250ms" hx-include="closest form" hx-target="#allocation-lines" hx-select="#allocation-lines" hx-swap="outerHTML" hx-sync="this:replace">
   {% call inputs::field("amount", tr.t("tuition-amount"), "text", v.get("amount").cloned().unwrap_or_default(), "", errors.get("amount").cloned().unwrap_or_default(), true, false, false, "", "decimal") %}{% endcall %}
-  <div><button class="btn" data-variant="secondary" type="submit" formmethod="get" formaction="{{ action }}" data-testid="fill">{{ tr.t("tuition-fill") }}</button></div>
-  <fieldset class="stack" data-testid="allocation-lines">
+  </div>
+  <div class="cluster">
+    <button class="btn" data-variant="secondary" type="submit" formmethod="get" formaction="{{ action }}" data-testid="fill">{{ tr.t("tuition-fill") }}</button>
+    {% if !lines.is_empty() %}<button class="btn" data-variant="secondary" type="submit" formmethod="get" formaction="{{ action }}" name="amount" value="{{ pay_all }}" data-testid="pay-all">{{ tr.t("tuition-pay-all") }}</button>{% endif %}
+  </div>
+  <fieldset class="stack" id="allocation-lines" data-testid="allocation-lines">
     <legend class="t-heading">{{ tr.t("tuition-allocations") }}</legend>
+    {% if !lines.is_empty() %}<p class="t-body" data-testid="open-total">{{ tr.t("tuition-open-total") }}: <bdi>{{ open_total }}</bdi></p>{% endif %}
     {% if let Some(e) = errors.get("allocations") %}{{ inputs::field_message("allocations-error", "error", e) }}{% endif %}
+    <div class="stack" hx-get="{{ action }}?manual=1" hx-trigger="input changed delay:250ms" hx-include="closest form" hx-target="#remainder" hx-select="#remainder" hx-swap="outerHTML" hx-sync="this:replace">
     {% for l in lines %}
     {% call inputs::field(l.name, l.label, "text", l.value, l.owed, "", false, false, false, "", "decimal") %}{% endcall %}
     {% else %}
     <p class="t-small">{{ tr.t("tuition-open-charges-empty") }}</p>
     {% endfor %}
-    <p class="t-small" data-testid="remainder">{{ tr.t("tuition-remainder-credit") }}: <bdi>{{ remainder }}</bdi></p>
+    </div>
+    <p class="t-small" id="remainder" data-testid="remainder" aria-live="polite">{{ tr.t("tuition-remainder-credit") }}: <bdi>{{ remainder }}</bdi></p>
+    {% if ask_credit %}{% call choices::checkbox("keep_credit", tr.t("tuition-keep-credit")) %}{% endcall %}{% endif %}
   </fieldset>
   <div class="cluster">
     <button class="btn" data-variant="primary" type="submit" name="after" value="receipt" data-testid="record-and-receipt">{{ tr.t("tuition-record-and-receipt") }}</button>
-    <button class="btn" data-variant="secondary" type="submit" name="after" value="account" data-testid="record-only">{{ tr.t("tuition-record-payment") }}</button>
+    <button class="btn" data-variant="secondary" type="submit" name="after" value="account" data-testid="record-only">{{ tr.t("tuition-record-only") }}</button>
   </div>
 </form>
 {% endblock %}

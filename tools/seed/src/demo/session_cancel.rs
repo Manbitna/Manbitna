@@ -20,7 +20,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     let at = ts(ANCHOR, "08:20:00");
     let lesson = tx
         .query_one(
-            "SELECT s.id, g.label, to_char(s.session_date, 'YYYY-MM-DD'), to_char(s.start_time, 'HH24:MI'), to_char(s.end_time, 'HH24:MI') \
+            "SELECT s.id, g.label, s.session_date, to_char(s.start_time, 'HH24:MI'), to_char(s.end_time, 'HH24:MI') \
                FROM sessions s JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id \
               WHERE s.school_id = $1 AND s.teacher_id = $2 AND s.status = 'scheduled' AND s.source <> 'one_off' \
                 AND s.session_date > $3::date + 3 AND s.locked_at IS NULL \
@@ -29,7 +29,8 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         )
         .await?;
     let session: Uuid = lesson.get(0);
-    let (group, date, start, end): (String, String, String, String) = (lesson.get(1), lesson.get(2), lesson.get(3), lesson.get(4));
+    let (group, start, end): (String, String, String) = (lesson.get(1), lesson.get(3), lesson.get(4));
+    let date = written(lesson.get(2));
     let extra: Uuid = tx
         .query_one(
             "SELECT s.id FROM sessions s JOIN extra_sessions x ON x.school_id = s.school_id AND x.session_id = s.id \
@@ -95,4 +96,12 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     .await?;
     tx.execute("INSERT INTO session_cancellation_notices (school_id, cancellation_id, notice_id) VALUES ($1, $2, $3)", &[&SCHOOL, &id(1), &id(3)]).await?;
     Ok(())
+}
+
+/// A session day as the school's notices write it (009 FR-036): «الأربعاء 16 ديسمبر 2026».
+fn written(day: chrono::NaiveDate) -> String {
+    use chrono::Datelike;
+    const DAYS: [&str; 7] = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"];
+    const MONTHS: [&str; 12] = ["جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان", "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    format!("{} {} {} {}", DAYS[day.weekday().num_days_from_monday() as usize], day.day(), MONTHS[day.month0() as usize], day.year())
 }

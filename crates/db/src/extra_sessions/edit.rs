@@ -140,6 +140,9 @@ pub async fn edit(req: &Request<'_>, channel: Channel, session_id: Uuid, ch: &Ch
     let end = ch.end.unwrap_or(cur.end);
     let room = ch.room_id.unwrap_or(cur.room_id);
     let teacher = if teacher_changes { ch.teacher_id } else { cur.teacher_id };
+    if teacher.is_none() {
+        return Err(Refusal::Invalid("teacher_id", "extra-error-teacher-required"));
+    }
     let when_changes = date != cur.date || start != cur.start || end != cur.end;
     let room_changes = room != cur.room_id;
     let type_changes = ch.type_id.is_some_and(|t| t != cur.type_id);

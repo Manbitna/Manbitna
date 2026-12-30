@@ -1,0 +1,17 @@
+{# The finance officer's home (012 FR-025): the figures, today's receipts by method, the last payments.
+   Variables: `t` (finance::follow_up::HomeBlock), `f` (FinanceHome), `tr`. #}
+{% import "components/content.html" as content %}
+<section class="stack money-figures" data-block="tuition" aria-label="{{ tr.t("home-fees-title") }}">
+  {{ content::stat_row(&f.figures) }}
+  <p><a class="of-more" href="{{ t.href }}">{{ tr.t("tuition-home-open") }}</a></p>
+</section>
+<section class="of-panel" data-testid="home-today-receipts" aria-labelledby="home-receipts">
+  <div class="of-panel-head"><h2 class="of-title" id="home-receipts">{{ tr.t("home-receipts-today") }}</h2></div>
+  {% if f.today.is_empty() %}<p class="of-pad">{{ tr.t("home-receipts-none") }}</p>{% else %}
+  <ul class="rows">{% for (method, total) in f.today %}{{ content::row(method, "", "", "", "", total) }}{% endfor %}</ul>{% endif %}
+</section>
+<section class="of-panel" data-testid="home-recent" aria-labelledby="home-recent">
+  <div class="of-panel-head"><h2 class="of-title" id="home-recent">{{ tr.t("tuition-home-recent") }}</h2></div>
+  {% if f.recent.is_empty() %}<p class="of-pad">{{ tr.t("tuition-payments-empty") }}</p>{% else %}
+  <ul class="rows">{% for p in f.recent %}{{ content::row(p.payer, p.detail, p.href, "", "", p.amount, "", "", true) }}{% endfor %}</ul>{% endif %}
+</section>

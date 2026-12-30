@@ -397,6 +397,152 @@ async fn cover_cancel_confirmation_offers_the_group_request_to_handlers_only() {
     let (_, own) = get(&router, &format!("{session_path}/register"), &director).await;
     assert!(own.contains("session-call-answers") && own.contains(&to), "{own}");
     let coordinator = session(&db, Who::Coordinator.membership()).await;
-    let (_, page) = post_page(&router, &path.replace("{role}", "teacher"), &coordinator, &body).await;
+    // 038 FR-048 (2026-12-29): a coordinator outside the direction cannot cancel from the desk at all.
+    let (st, page) = post_page(&router, &path.replace("{role}", "teacher"), &coordinator, &body).await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
     assert!(!page.contains("presence-cover-option"), "coordinator gets no option");
+}
+
+/// FR-065: the group rows offer the call and the hand-over and return to the group; a pupil whose only guardian
+/// is unverified says so and leads to the family tab; a reminder counts whom it reaches and who must be called.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_group_rows_call_and_hand_over_and_say_who_was_not_told() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    access_tests::inbox::verify_sidr_guardians(&db).await;
+    let (sidr, _) = access_tests::timetable::seed_both_schools(&db.owner).await;
+    // Amine's guardians are verified; the only guardian of the other pupil is not.
+    let other = access_tests::attendance::enrol_pupils(&db.owner, ids::SIDR, sidr.group, ids::MEMBERSHIP_SIDR_DIRECTOR, 1).await[0];
+    db.owner
+        .execute(
+            "INSERT INTO group_enrolments (id, school_id, group_id, student_id, starts_on, created_by)
+             SELECT app.uuid_v7(), $1, $2, $3, current_date - 30, $4
+              WHERE NOT EXISTS (SELECT FROM group_enrolments WHERE group_id = $2 AND student_id = $3)",
+            &[&ids::SIDR, &sidr.group, &family::STUDENT_AMINE, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    db.owner
+        .execute(
+            "INSERT INTO guardian_links (id, school_id, guardian_id, student_id, relationship, priority, starts_on, reason, created_by)
+             VALUES (app.uuid_v7(), $1, $2, $3, 'mother', 1, current_date - 30, 'fictional link', $4)",
+            &[&ids::SIDR, &family::GUARDIAN_FATIMA, &other, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    db.owner.execute("UPDATE guardian_links SET receives_attendance = true WHERE student_id = $1", &[&family::STUDENT_AMINE]).await.unwrap();
+    // The confirmation says how many pupils nobody will be told about.
+    let mut conn = db.app().await;
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let preview = db::presence::group_preview(&req, sidr.session).await.unwrap();
+    let tr = i18n::Translator::new(i18n::Lang::parse("ar").unwrap(), arabic::DigitSystem::Latn);
+    let silent = preview.iter().filter(|p| p.excluded.is_none() && p.recipients == 0).count();
+    assert!(silent >= 1);
+    let option = app::web::presence::cover_option(tr, &preview, domain::presence::Reason::TeacherAbsent);
+    assert!(option.without_recipient.contains("بلا وليّ أمر موثّق"), "{}", option.without_recipient);
+    assert_eq!(app::api::presence::group_preview_json(tr, &preview, domain::presence::Reason::TeacherAbsent)["withoutRecipient"], silent);
+    let sent = db::presence::group_send(&req, sidr.session, domain::presence::Reason::TeacherAbsent, None, "طلب حضور عاجل", access_tests::new_id()).await.unwrap().unwrap();
+    req.commit().await.unwrap();
+    let request_of = async |student: uuid::Uuid| -> uuid::Uuid {
+        db.owner.query_one("SELECT id FROM presence_requests WHERE group_id = $1 AND student_id = $2", &[&sent.group_id, &student]).await.unwrap().get(0)
+    };
+    let (amine, unknown) = (request_of(family::STUDENT_AMINE).await, request_of(other).await);
+
+    let db = Arc::new(db);
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let group = format!("/s/sidr/director/presence/groups/{}", sent.group_id);
+    let row = |page: &str, student: uuid::Uuid| -> String {
+        let from = page.find(&format!("id=\"pupil-{student}\"")).expect("the pupil's row");
+        page[from..][..page[from..].find("</tr>").unwrap()].replace("&#38;", "&")
+    };
+
+    let (st, page) = get(&router, &format!("{group}?view=all"), &director).await;
+    assert_eq!(st, StatusCode::OK);
+    let silent_row = row(&page, other);
+    assert!(silent_row.contains("بلا وليّ أمر موثّق") && silent_row.contains(&format!("/students/{other}?tab=guardians")), "{silent_row}");
+    assert!(silent_row.contains("purpose=presence_request") && !silent_row.contains(&format!("{unknown}/remind")), "called, never reminded: {silent_row}");
+    let amine_row = row(&page, family::STUDENT_AMINE);
+    let back = format!("back={}%3Fview%3Dall", sent.group_id);
+    let handover = format!("/s/sidr/director/presence/{amine}/handover?{back}");
+    let call = format!("/s/sidr/director/students/{}/contact?purpose=presence_request&request={amine}&{back}", family::STUDENT_AMINE);
+    assert!(amine_row.contains(&handover) && amine_row.contains(&call), "{amine_row}");
+    assert!(!page.contains("tel:"), "no number on the list");
+
+    // An administrator without the contact permission hands over but does not call (FR-024).
+    let yusuf = session(&db, ids::MEMBERSHIP_SIDR_YUSUF).await;
+    let (st, page) = get(&router, &format!("/s/sidr/administrator/presence/groups/{}?view=all", sent.group_id), &yusuf).await;
+    assert_eq!(st, StatusCode::OK);
+    let limited = row(&page, family::STUDENT_AMINE);
+    assert!(limited.contains("/handover?") && !limited.contains("purpose=presence_request"), "{limited}");
+
+    // The request of the pupil nobody was told about: the label, the family tab, no reminder.
+    let (_, tracking) = get(&router, &format!("/s/sidr/director/presence/{unknown}"), &director).await;
+    assert!(tracking.contains("presence-no-guardian") && tracking.contains("?tab=guardians") && !tracking.contains("/remind"));
+    assert!(tracking.contains("data-testid=\"presence-call\""), "the office can still call");
+
+    // The call sheet returns to the group, also after an outcome.
+    let (st, sheet) = get(&router, &call, &director).await;
+    assert_eq!(st, StatusCode::OK);
+    let home = format!("href=\"{group}?view=all#pupil-{}\"", family::STUDENT_AMINE);
+    assert!(sheet.contains(&home) && sheet.contains(&format!("name=\"back\" value=\"{}?view=all\"", sent.group_id)));
+    let logged = format!(
+        "guardian_id={}&client_id={}&purpose=presence_request&presence_request_id={amine}&outcome=no_answer&back={}%3Fview%3Dall",
+        family::GUARDIAN_FATIMA,
+        access_tests::new_id(),
+        sent.group_id
+    );
+    let (st, to) = post(&router, &format!("/s/sidr/director/students/{}/contact-attempts", family::STUDENT_AMINE), &director, &logged).await;
+    assert_eq!(st, StatusCode::SEE_OTHER);
+    assert!(get(&router, &to, &director).await.1.contains(&home), "{to}");
+
+    // Nobody has a device: nothing is recorded, and the office is told to call.
+    let remind = format!("/s/sidr/director/presence/{amine}/remind");
+    let (st, to) = post(&router, &remind, &director, "").await;
+    assert_eq!((st, to.as_str()), (StatusCode::SEE_OTHER, format!("/s/sidr/director/presence/{amine}?reminded=0&unreachable=2").as_str()));
+    assert!(get(&router, &to, &director).await.1.contains("لا يمكن تذكير أحد عبر التطبيق"));
+    // Fatima turns email alerts on: she is reached, Karim is still to be called.
+    db.owner
+        .execute(
+            "INSERT INTO notification_email_preferences (school_id, membership_id, category, enabled) VALUES ($1, $2, 'urgent_presence_requests', true)",
+            &[&ids::SIDR, &family::MEMBERSHIP_SIDR_FATIMA],
+        )
+        .await
+        .unwrap();
+    let (_, to) = post(&router, &format!("{remind}?{back}"), &director, "").await;
+    assert_eq!(to, format!("{group}?view=all&reminded=1&unreachable=1"));
+    let (_, page) = get(&router, &to, &director).await;
+    assert!(page.contains("أُرسل التذكير إلى 1. 1 لا يصلهم إشعار"), "the counts are said");
+    let reminders: i64 = db.owner.query_one("SELECT count(*) FROM presence_request_events WHERE request_id = $1 AND kind = 'reminded'", &[&amine]).await.unwrap().get(0);
+    assert_eq!(reminders, 1, "the one that reached nobody is not in the history");
+
+    // The hand-over opens as a dialog and returns to the group.
+    let (_, dialog) = get(&router, &handover, &director).await;
+    assert!(dialog.contains(&format!("action=\"{handover}\"")) && dialog.contains("aria-labelledby=\"presence-handover-title\" open"));
+    let (st, to) = post(&router, &handover, &director, &format!("collector=guardian:{}", family::GUARDIAN_FATIMA)).await;
+    assert_eq!((st, to), (StatusCode::SEE_OTHER, format!("{group}?view=all")));
+    let (_, page) = get(&router, &format!("{group}?view=all"), &director).await;
+    assert!(!row(&page, family::STUDENT_AMINE).contains("/handover"), "nothing to do on a closed row");
+    // Only a group of this shape is an address to return to.
+    let (_, to) = post(&router, &format!("/s/sidr/director/presence/{unknown}/handover?back=https://example.test"), &director, "collector=other&collector_name=x").await;
+    assert_eq!(to, format!("/s/sidr/director/presence/{unknown}"));
+}
+
+/// 002 FR-030, constitution III: a guardian whose relationship is not verified never receives a request;
+/// the page names them and leads to the check, and to the call only with the contact permission.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unverified_guardian_is_named_with_the_way_to_verify_and_is_no_recipient() {
+    let Some(db) = TestDb::start().await else { return };
+    db.owner.execute("UPDATE guardian_links SET verified_at = NULL, verified_by = NULL, verification_document = NULL", &[]).await.unwrap();
+    let db = Arc::new(db);
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let pupil = family::STUDENT_AMINE;
+    let (st, page) = get(&router, &format!("/s/sidr/director/students/{pupil}/presence/new?urgency=urgent"), &director).await;
+    assert_eq!(st, StatusCode::OK);
+    let block = page.split("data-testid=\"presence-unverified\"").nth(1).expect("the unverified guardians").split("</div>").next().unwrap().to_string();
+    assert!(block.contains("فاطمة بن علي") && block.contains("صلة غير موثّقة") && block.contains("توثيق الآن"));
+    assert!(block.contains(&format!("/s/sidr/director/guardians/{}", family::GUARDIAN_FATIMA)) && block.contains(&format!("/students/{pupil}/contact")));
+    assert!(!page.contains("name=\"guardian\"") && !page.contains("لا يوجد وليّ أمر مرتبط"), "nobody to send to, and no claim that there is no guardian");
 }

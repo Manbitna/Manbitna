@@ -62,6 +62,12 @@ pub enum Code {
     ImportInvalidState,
     /// Ending the last current guardian of an enrolled minor (409; confirm `leave_without_guardian`).
     LastGuardian,
+    /// Nobody would pay (409; name `new_payer_id` or confirm `leave_without_payer`; 002 FR-028).
+    NoPayerLeft,
+    /// Merging needs to know whether the duplicate's flags pass on (409; `unite_flags`; FR-026).
+    MergeFlagsDiffer,
+    /// The guardian was merged into another (409).
+    GuardianMerged,
     /// Every period of the link has ended (409).
     LinkEnded,
     /// A change that changes nothing (422).
@@ -90,6 +96,9 @@ impl Code {
             Code::ImportUnresolved => "import_unresolved",
             Code::ImportInvalidState => "import_invalid_state",
             Code::LastGuardian => "last_guardian",
+            Code::NoPayerLeft => "no_payer_left",
+            Code::MergeFlagsDiffer => "merge_flags_differ",
+            Code::GuardianMerged => "guardian_merged",
             Code::LinkEnded => "link_ended",
             Code::NothingToChange => "nothing_to_change",
             Code::EmailInUse => "email_in_use",
@@ -108,6 +117,9 @@ impl Code {
             | Code::ImportUnresolved
             | Code::ImportInvalidState
             | Code::LastGuardian
+            | Code::NoPayerLeft
+            | Code::MergeFlagsDiffer
+            | Code::GuardianMerged
             | Code::LinkEnded
             | Code::EmailInUse
             | Code::DuplicateReviewed => StatusCode::CONFLICT,
@@ -133,6 +145,9 @@ impl Code {
             Code::ImportUnresolved => "problem-import-unresolved",
             Code::ImportInvalidState => "problem-import-invalid-state",
             Code::LastGuardian => "problem-last-guardian",
+            Code::NoPayerLeft => "problem-no-payer-left",
+            Code::MergeFlagsDiffer => "problem-merge-flags-differ",
+            Code::GuardianMerged => "problem-guardian-merged",
             Code::LinkEnded => "problem-link-ended",
             Code::NothingToChange => "problem-nothing-to-change",
             Code::EmailInUse => "problem-email-in-use",
@@ -199,6 +214,8 @@ pub struct EnrolInput {
     /// `applicant` or `enrolled`; empty means enrolled.
     pub status: String,
     pub enrolled_on: String,
+    /// The group to start in, from today (FR-024).
+    pub group: crate::groups::GroupPick,
     pub guardians: Vec<GuardianInput>,
     pub distinct_from: Vec<Uuid>,
     /// The web form's single box: the matches found now are different people.
@@ -363,6 +380,9 @@ pub enum EnrolOutcome {
     Problem(Code),
     /// Advisory findings that need a confirmation (409).
     Conflict(Findings),
+    /// The chosen group is full and no override reason came with it (409). The student was written in
+    /// this transaction: the caller drops it.
+    GroupFull(domain::groups::CapacityExceeded),
 }
 
 /// Enrols a student with their guardians (US1): checks the input, runs the rules and the one
@@ -461,13 +481,25 @@ pub async fn enrol(req: &Request<'_>, input: &EnrolInput, now_ms: u64, student_i
     let mut new_id = || uuid_v7(now_ms);
     match db::students::enrol_with_id(&req.tx, actor, req.request_id, &new_student, &guardians, &input.confirmations(), &mut new_id, student_id).await {
         Ok(enrolled) => {
+            match crate::groups::place_pick(req, now_ms, enrolled.student_id, &input.group).await? {
+                Ok(()) => {}
+                Err(crate::groups::PickRefused::Invalid(errors)) => return Ok(EnrolOutcome::Invalid(errors)),
+                Err(crate::groups::PickRefused::Full(c)) => return Ok(EnrolOutcome::GroupFull(c)),
+            }
             let mut warnings: Vec<&'static str> = enrolled.warnings.clone();
             if students::check_date_of_birth(date_of_birth, today, adult) == Ok(Some(students::DateOfBirthWarning::Implausible)) {
                 warnings.push("dob_implausible");
             }
             Ok(EnrolOutcome::Created { enrolled, warnings })
         }
-        Err(db::students::EnrolError::Conflict(findings)) => Ok(EnrolOutcome::Conflict(findings)),
+        Err(db::students::EnrolError::Conflict(mut findings)) => {
+            // The database counts the sections that were filled in; the form names its own.
+            let filled: Vec<usize> = input.guardians.iter().enumerate().filter(|(_, g)| !g.is_blank()).map(|(i, _)| i).collect();
+            for m in &mut findings.phones {
+                m.section = filled.get(m.section).copied().unwrap_or(m.section);
+            }
+            Ok(EnrolOutcome::Conflict(findings))
+        }
         Err(db::students::EnrolError::SchoolNumberTaken) => Ok(EnrolOutcome::Problem(Code::SchoolNumberTaken)),
         Err(db::students::EnrolError::GuardianRequired) => Ok(EnrolOutcome::Problem(Code::GuardianRequired)),
         Err(db::students::EnrolError::NoSuchGuardian | db::students::EnrolError::NoSuchPerson | db::students::EnrolError::GuardianTwice) => {
@@ -1025,6 +1057,9 @@ mod tests {
             Code::LinkOverlap,
             Code::SelfLinkInvalid,
             Code::LastGuardian,
+            Code::NoPayerLeft,
+            Code::MergeFlagsDiffer,
+            Code::GuardianMerged,
             Code::LinkEnded,
             Code::NothingToChange,
             Code::EmailInUse,

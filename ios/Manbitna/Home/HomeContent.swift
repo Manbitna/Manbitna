@@ -43,8 +43,15 @@ struct HomeContent: Equatable, Sendable {
 
     var role: String
     var sections: [Section]
+    /// 005 FR-017, guardians and students: false hides «مراسلة المدرسة». Nil from older servers.
+    var canMessageSchool: Bool?
 
     func section(_ id: String) -> Section? { sections.first { $0.id == id } }
+
+    /// The teacher's next session: a cancelled one is never it (012 FR-022).
+    var nextSession: HomeSession? {
+        section("next_session")?.items.lazy.compactMap { if case .session(let s) = $0, !s.cancelled { s } else { nil } }.first
+    }
 
     /// The guardian's children, from the `children` section.
     var children: [HomePerson] {
@@ -57,6 +64,7 @@ struct HomeContent: Equatable, Sendable {
               let role = root["role"] as? String, let sections = root["sections"] as? [[String: Any]]
         else { return nil }
         self.role = role
+        canMessageSchool = root["can_message_school"] as? Bool
         self.sections = sections.compactMap { section in
             guard let id = section["id"] as? String else { return nil }
             let raw = (section["items"] as? [[String: Any]]) ?? []

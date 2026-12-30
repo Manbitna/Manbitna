@@ -319,6 +319,11 @@ access appears in the school's audit trail and stops after expiry.
 - **FR-019**: System MUST prevent a school from being left without anyone able to manage roles.
 - **FR-020**: System MUST record every invitation, role change, permission grant and revocation
   with actor, timestamp and reason, viewable by authorised school administrators.
+- **FR-020a** *(added 2026-12-29)*: The audit log MUST read in words: every action and field the
+  product writes has a name in Arabic, French and English, and the time is shown in full. An id reads
+  as the name of the group, room, programme or year it names, or of a person the viewer may open; an
+  id that cannot be named this way is left out. Health data, message contents and the names of
+  people the viewer may not open are never shown. The stored entries never change.
 
 **Platform operator**
 
@@ -355,6 +360,10 @@ access appears in the school's audit trail and stops after expiry.
   effect. The Worker MUST abandon the timed-out database connection without replaying the request.
   Logs for stalled or failed database operations MUST identify the pending operation and elapsed
   time under the same request ID, without collecting SQL text, parameters, or school data.
+- **FR-028**: The sign-in screens of the apps MUST check the shape of the address before asking
+  for a code (Latin letters, one `@`, a dot in the domain), ask for a Latin keyboard, show the
+  address on the code screen, say the neutral sentence once and focus the code field. The check
+  says nothing about whether an account exists (FR-008).
 
 ### Key Entities
 

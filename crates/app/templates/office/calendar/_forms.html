@@ -56,7 +56,7 @@
 {% macro room_form(f, tr, campuses, has_campuses, submit, sheet=false, close_href="") %}
 <form method="post" action="{{ f.action }}" class="stack" novalidate>
   {% call inputs::field(f.name("name"), tr.t("calendar-room-name"), "text", f.v("name"), "", f.e("name"), true) %}{% endcall %}
-  {% if has_campuses %}{% call inputs::select(f.name("campus_id"), tr.t("calendar-room-campus"), campuses, f.v("campus_id"), "", f.e("campus_id")) %}{% endcall %}{% endif %}
+  {% if has_campuses %}{% call inputs::select(f.name("campus_id"), tr.t("calendar-room-campus"), campuses, f.v("campus_id"), "", f.e("campus_id"), true) %}{% endcall %}{% endif %}
   {{ submit_button(tr, submit, sheet, close_href) }}
 </form>
 {% endmacro %}

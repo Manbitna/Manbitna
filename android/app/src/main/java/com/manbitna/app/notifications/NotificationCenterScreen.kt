@@ -29,11 +29,13 @@ import kotlinx.coroutines.launch
 
 internal fun centerRoute(target: Target): SchoolRoute? = when (target.screen.value) {
     "presence_request" -> target.recordId?.let { SchoolRoute(SchoolPage.PresenceRequest, it) }
-    "cover_desk" -> SchoolRoute(SchoolPage.CoverDesk)
+    // 041 FR-006: the desk opens on the day of the absence.
+    "cover_desk" -> SchoolRoute(SchoolPage.CoverDesk, date = target.date)
     "cover_assignment" -> target.recordId?.let { SchoolRoute(SchoolPage.CoverHistory, it) }
     "behaviour_note" -> target.recordId?.let { SchoolRoute(SchoolPage.BehaviourNotes, it) }
     "suggestion_review" -> SchoolRoute(SchoolPage.Suggestions)
     "extra_session" -> target.recordId?.let { SchoolRoute(SchoolPage.ExtraSessions, it) }
+    "pupil_absences" -> target.recordId?.let { SchoolRoute(SchoolPage.PupilAbsences, it) }
     "activity" -> target.recordId?.let { SchoolRoute(SchoolPage.Activities, it) }
     else -> null
 }

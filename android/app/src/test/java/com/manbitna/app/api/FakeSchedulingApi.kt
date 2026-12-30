@@ -173,10 +173,12 @@ open class FakeSchedulingApi : SchedulingApi {
         failIfSet("getGroupRoster")
         return rosterByDate[groupId to on] ?: rosterByDate[groupId to null] ?: GroupRoster(groupId, on ?: "2026-12-01", emptyList())
     }
-    override suspend fun addStudentToGroup(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String?): GroupEnrolment {
-        failIfSet("addStudentToGroup")
+    override suspend fun addStudentsToGroup(groupId: String, studentIds: List<String>, startsOn: String, capacityOverrideReason: String?): GroupPlacement {
+        failIfSet("addStudentsToGroup")
         val group = groups.first { it.id == groupId }
-        if (group.capacity != null && group.studentCount >= group.capacity && capacityOverrideReason.isNullOrBlank()) {
+        val inside = enrolmentsByGroup[groupId].orEmpty().map { it.studentId }
+        val fresh = studentIds.filterNot { it in inside }
+        if (group.capacity != null && group.studentCount + fresh.size > group.capacity && capacityOverrideReason.isNullOrBlank()) {
             throw ProblemException(
                 ApiProblem(
                     status = 409,
@@ -186,9 +188,11 @@ open class FakeSchedulingApi : SchedulingApi {
                 ),
             )
         }
-        val e = GroupEnrolment(nextId("en"), groupId, group.label, group.programmeName, studentId, "سلمى", startsOn, null, null, null, capacityOverrideReason)
-        enrolmentsByGroup.getOrPut(groupId) { mutableListOf() }.add(e)
-        return e
+        fresh.forEach { id ->
+            val e = GroupEnrolment(nextId("en"), groupId, group.label, group.programmeName, id, "سلمى", startsOn, null, null, null, capacityOverrideReason)
+            enrolmentsByGroup.getOrPut(groupId) { mutableListOf() }.add(e)
+        }
+        return GroupPlacement(fresh.size, studentIds.size - fresh.size)
     }
     override suspend fun endEnrolment(enrolmentId: String, effectiveOn: String, reason: String): GroupEnrolment {
         failIfSet("endEnrolment")
@@ -343,7 +347,7 @@ open class FakeSchedulingApi : SchedulingApi {
         failIfSet("previewChangesPublish")
         return changesPreview ?: error("changesPreview not set")
     }
-    override suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview {
+    override suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>, notifyFamilies: Boolean): ChangesPreview {
         failIfSet("publishChanges")
         sessionChanges.replaceAll { if (it.id in sessionChangeIds) it.copy(status = "published") else it }
         exceptions.replaceAll { if (it.id in calendarExceptionIds) it.copy(status = "published") else it }

@@ -2,14 +2,13 @@ use std::collections::HashMap;
 
 use askama::Template;
 use axum::body::Bytes;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::inbox::{self, Change};
 use i18n::Translator;
-use uuid::Uuid;
 
 use crate::inbox::{delivery, problem};
 use crate::jobs::EventsQueue;
@@ -18,7 +17,7 @@ use crate::{
     Config,
     auth::Auth,
     forms::Form,
-    http::{Db, Problem, ProblemCode, uuid_v7},
+    http::{Db, Problem, ProblemCode},
     layout::Layout,
     page::Shell,
     render::SchoolFormat,
@@ -43,12 +42,6 @@ struct HistoryPage {
     no_actions: Vec<HeaderAction>,
     title: String,
     action: String,
-    command: Uuid,
-    revision: i32,
-    subject: String,
-    body: String,
-    can_correct: bool,
-    can_archive: bool,
     items: Vec<Version>,
     next: Option<String>,
 }
@@ -62,7 +55,6 @@ struct Version {
 async fn history(
     auth: Auth,
     Extension(db): Extension<Db>,
-    State(cfg): State<Config>,
     Path(p): Path<HashMap<String, String>>,
     Query(q): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
@@ -78,10 +70,6 @@ async fn history(
         .transpose()?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let current = inbox::get_notice(&req, notice)
-        .await
-        .map_err(|e| problem(&auth, e))?
-        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let all = inbox::history(&req, notice, cursor, PAGE_SIZE + 1)
         .await
         .map_err(|e| problem(&auth, e))?;
@@ -116,12 +104,6 @@ async fn history(
         no_actions: vec![],
         title,
         action,
-        command: uuid_v7((cfg.now_ms)()),
-        revision: current.reference.sequence,
-        body: current.body,
-        subject: current.title.unwrap_or_default(),
-        can_correct: !current.archived && current.can_correct,
-        can_archive: !current.archived && req.actor.role.is_office(),
         items,
         next,
     };
@@ -185,7 +167,7 @@ async fn submit(
     )
     .await
     .map_err(|e| problem(&auth, e))?;
-    let path = format!("{}/notices/{notice}/history", base(&req.actor));
+    let path = format!("{}/notices/{notice}", base(&req.actor));
     let school = req.actor.school_id;
     let intent = inbox::dispatch::intent_for_revision(&req, notice, updated.sequence)
         .await

@@ -69,6 +69,10 @@ interface StudentsApi {
     fun updateGuardian(membershipId: String, guardianId: String, request: GuardianUpdate): ApiResult<GuardianDetail>
     fun changeGuardianNumber(membershipId: String, guardianId: String, request: NumberChange): ApiResult<GuardianDetail>
     fun verifyGuardian(membershipId: String, guardianId: String, request: GuardianVerify): ApiResult<GuardianDetail>
+
+    /** What merging this duplicate into [into] would move (FR-026); reads only. */
+    fun reviewGuardianMerge(membershipId: String, guardianId: String, into: String): ApiResult<GuardianMergeReview> = unavailable()
+    fun mergeGuardian(membershipId: String, guardianId: String, request: GuardianMerge): ApiResult<GuardianDetail> = unavailable()
     fun listGuardianCandidates(membershipId: String, q: String? = null): ApiResult<List<GuardianCandidate>>
 
     // Duplicates
@@ -110,8 +114,13 @@ interface StudentsApi {
     fun applyImportChunk(membershipId: String, batchId: String): ApiResult<ImportBatch>
     fun cancelImport(membershipId: String, batchId: String): ApiResult<ImportBatch>
 
+    /** The rows confirming would not create, as CSV; only before it is confirmed (FR-031). */
+    fun importLeftOut(membershipId: String, batchId: String): ApiResult<String> = unavailable()
+
     // Family
     fun listChildren(membershipId: String): ApiResult<List<ChildSummary>>
     fun getChildProfile(membershipId: String, studentId: String): ApiResult<ChildProfile>
     fun getOwnStudentProfile(membershipId: String): ApiResult<ChildProfile>
 }
+
+private fun unavailable(): ApiResult<Nothing> = ApiResult.Err(ApiProblem(title = "unavailable", status = 0, code = "unavailable"))

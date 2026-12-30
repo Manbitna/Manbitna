@@ -17,10 +17,9 @@ struct AbsenceKit {
     }
 
     var absences: LiveAbsenceService { .init(client: context.app.api.attendance, membershipId: membershipId) }
-    var cover: LiveCoverService { .init(client: context.app.api.attendance, membershipId: membershipId, api: context.app.api) }
+    var cover: LiveCoverService { .init(client: context.app.api.attendance, membershipId: membershipId) }
     var staff: LiveAbsenceStaffService { .init(client: context.app.api.scheduling, membershipId: membershipId) }
     var queue: LiveQueueSource { .init(api: context.app.api, membershipId: membershipId) }
-    var canOpenCover: Bool { context.app.access?.coverDesk == true }
     var isOffice: Bool { context.app.access?.office == true }
 }
 
@@ -53,10 +52,12 @@ struct AbsenceDetailView: View {
     let absenceId: String
     let canConfirm: Bool
     @State private var model: AbsencesModel
+    @State private var withdrawing = false
     @State private var withdrawReason = ""
 
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
+    @Environment(\.inviter) private var inviter
 
     init(kit: AbsenceKit, absenceId: String, canConfirm: Bool) {
         self.kit = kit
@@ -70,16 +71,24 @@ struct AbsenceDetailView: View {
             // The office's sessions are a data view (046), with the absence above it in the same scroll.
             if canConfirm, let absence = model.detail {
                 AffectedSessionsList(
-                    source: kit.queue, absenceId: absenceId, setting: kit.setting, open: kit.context.open,
+                    source: kit.queue, absence: absence, setting: kit.setting, office: kit.isOffice, open: kit.context.open,
                     header: AnyView(officeHeader(absence)), onRefresh: { await model.loadDetail(absenceId) }
                 )
-                // Confirming or withdrawing changes what the rows offer: read them again.
-                .id(absence.status)
+                // Confirming, withdrawing or the last decision changes what the rows offer: read them again.
+                .id("\(absence.status)|\(absence.allDecided)")
             } else {
                 AbsenceScroll {
                     if let absence = model.detail {
                         summary(absence)
                         if let problem = model.problem { AbsenceProblemBanner(error: problem) }
+                        // A report nobody confirmed is still the teacher's to change (FR-043).
+                        if absence.status == "reported" {
+                            MbButton(l10n.t("action-edit"), variant: .secondary, icon: "pencil", size: .wide) {
+                                kit.context.open(SchoolRoute(.ReportMyAbsence, id: absence.id))
+                            }
+                            .accessibilityIdentifier("absence.edit")
+                            .padding(.horizontal, Tokens.Space.s4)
+                        }
                         affected(absence)
                         if absence.status == "reported" { withdraw(absence) }
                     } else if let problem = model.problem {
@@ -110,7 +119,7 @@ struct AbsenceDetailView: View {
     private func summary(_ absence: AbsenceRecord) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             AbsenceLine(text: absence.staff.name, strong: true)
-            AbsenceLine(text: AbsenceFormat.range(absence, kit.setting, language: l10n.language.rawValue, digits: digits))
+            AbsenceLine(text: AbsenceFormat.range(absence.startsAt, absence.endsAt, kit.setting, l10n: l10n, digits: digits))
             MbStatusChip(kind: AbsenceWords.statusKind(absence.status), label: AbsenceWords.status(absence.status, l10n))
                 .padding(.horizontal, Tokens.Space.s4)
             ForEach(notes(absence), id: \.self) { AbsenceLine(text: $0, muted: true) }
@@ -139,7 +148,7 @@ struct AbsenceDetailView: View {
     }
 
     private func confirmAction(_ absence: AbsenceRecord) -> some View {
-        MbButton(l10n.t("absence-action-confirm"), loading: model.loading) { Task { await model.confirm(absence.id) } }
+        MbButton(l10n.t("absence-action-confirm"), size: .wide, loading: model.loading) { Task { await model.confirm(absence.id) } }
             .padding(.horizontal, Tokens.Space.s4)
     }
 
@@ -152,8 +161,7 @@ struct AbsenceDetailView: View {
             ForEach(absence.affectedSessions) { item in
                 MbListRow(
                     primary: item.groupLabel,
-                    secondary: AbsenceFormat.session(item, kit.setting, language: l10n.language.rawValue, digits: digits),
-                    onTap: kit.canOpenCover ? { openCover(item) } : nil
+                    secondary: AbsenceFormat.session(item, kit.setting, language: l10n.language.rawValue, digits: digits)
                 ) {
                     MbStatusChip(kind: AbsenceWords.coverKind(item.state), label: AbsenceWords.cover(item.state, l10n))
                 }
@@ -161,24 +169,23 @@ struct AbsenceDetailView: View {
         }
     }
 
-    private func openCover(_ item: CoverDeskItem) {
-        kit.context.open(
-            item.isConfirmed
-                ? SchoolRoute(.CoverOptions, id: item.sessionId, relatedId: item.absenceId, date: item.sessionDate)
-                : SchoolRoute(.CoverHistory, id: item.sessionId)
-        )
-    }
-
     private func withdraw(_ absence: AbsenceRecord) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-            MbTextArea(label: l10n.t("absence-field-withdraw-reason"), text: $withdrawReason, maxChars: 280)
-            MbButton(
-                l10n.t("absence-action-withdraw"), variant: .danger, loading: model.loading,
-                enabled: absenceReasonIsValid(withdrawReason)
-            ) {
-                Task { if await model.withdraw(absence.id, reason: withdrawReason) { withdrawReason = "" } }
-            }
+            MbButton(l10n.t("absence-action-withdraw"), variant: .danger, size: .wide, loading: model.loading) { withdrawing = true }
+                .accessibilityIdentifier("absence.withdraw")
         }
+        .mbDialog(
+            isPresented: $withdrawing, title: l10n.t("absence-action-withdraw"),
+            message: "\(absence.staff.name) · \(AbsenceFormat.range(absence.startsAt, absence.endsAt, kit.setting, l10n: l10n, digits: digits))",
+            confirmLabel: l10n.t("absence-action-withdraw"), cancelLabel: l10n.t("action-cancel"), destructive: true,
+            reasonRequired: true, reason: $withdrawReason, reasonLabel: l10n.t("absence-field-withdraw-reason"),
+            onConfirm: {
+                Task { if await model.withdraw(absence.id, reason: withdrawReason) {
+                    withdrawReason = ""
+                    inviter?.toast.show(l10n.t("absence-withdrawn-toast"))
+                } }
+            }
+        )
         .padding(.horizontal, Tokens.Space.s4)
     }
 }
@@ -208,11 +215,15 @@ struct PickAbsentTeacherView: View {
             }
             if !model.loaded {
                 MbSkeleton().padding(.horizontal, Tokens.Space.s4)
-            } else if model.choices.isEmpty && model.problem == nil {
+            } else if model.choices.isEmpty && model.others.isEmpty && model.problem == nil {
                 MbEmptyState(text: l10n.t("staff-title"), icon: "users")
             } else {
                 VStack(spacing: 0) {
                     ForEach(model.choices) { choice in row(choice) }
+                    if !model.others.isEmpty {
+                        MbSectionHeader(text: l10n.t("staff-other-employees"))
+                        ForEach(model.others) { choice in row(choice) }
+                    }
                 }
             }
         }
@@ -240,11 +251,13 @@ struct PickAbsentTeacherView: View {
 // MARK: - Report (P32 ReportMyAbsence, P33 ReportTeacherAbsence)
 
 /// A teacher's own absence, or one the office enters on a teacher's behalf (`staff`). Dates come from the date
-/// control and times from a list, in the school's zone, which the page names. A refusal sits above the button
+/// control and times from the time control, in the school's zone, which the page names. A refusal sits above the button
 /// that caused it.
 struct ReportAbsenceView: View {
     let kit: AbsenceKit
     let staff: AbsenceStaffRef?
+    /// The teacher's own report to change instead of a new one (004 FR-043).
+    let editing: AbsenceRecord?
     @State private var model: ReportAbsenceModel
     @State private var span = AbsenceSpan.allDay
     @State private var startDay: LocalDate?
@@ -260,13 +273,32 @@ struct ReportAbsenceView: View {
     @Environment(\.mbTheme) private var theme
 
     /// `day` is a date typed in Spotlight (044 FR-013); without it the form starts today.
-    init(kit: AbsenceKit, staff: AbsenceStaffRef?, day: LocalDate? = nil) {
+    init(kit: AbsenceKit, staff: AbsenceStaffRef?, day: LocalDate? = nil, editing: AbsenceRecord? = nil) {
         self.kit = kit
         self.staff = staff
+        self.editing = editing
         _model = State(initialValue: ReportAbsenceModel(service: kit.absences))
         let start = day ?? absenceToday(now: Date(), zone: kit.setting.zone)
         _startDay = State(initialValue: start)
         _endDay = State(initialValue: start)
+        guard let editing else { return }
+        let calendar = absenceCalendar(kit.setting.zone)
+        func clock(_ date: Date) -> String {
+            let parts = calendar.dateComponents([.hour, .minute], from: date)
+            return MbTimeLogic.text(parts.hour ?? 0, parts.minute ?? 0)
+        }
+        let (from, to) = (clock(editing.startsAt), clock(editing.endsAt))
+        let wholeDays = from == "00:00" && to == "00:00"
+        // A whole day is kept as midnight to the next midnight.
+        let last = wholeDays ? calendar.date(byAdding: .day, value: -1, to: editing.endsAt) ?? editing.endsAt : editing.endsAt
+        _span = State(initialValue: wholeDays ? .allDay : .hours)
+        _startDay = State(initialValue: LocalDate(editing.startsAt, zone: kit.setting.zone))
+        _endDay = State(initialValue: LocalDate(last, zone: kit.setting.zone))
+        if !wholeDays {
+            _startClock = State(initialValue: from)
+            _endClock = State(initialValue: to)
+        }
+        _reason = State(initialValue: editing.reason ?? "")
     }
 
     private var window: AbsenceWindow? {
@@ -276,11 +308,7 @@ struct ReportAbsenceView: View {
         )
     }
 
-    private var needsLate: Bool {
-        window.map { model.needsLateReason(onBehalf: staff != nil, startsAt: $0.startsAt) } ?? false
-    }
-
-    private var lateMissing: Bool { needsLate && !absenceReasonIsValid(lateReason) }
+    private var lateMissing: Bool { model.lateReasonNeeded && !absenceReasonIsValid(lateReason) }
 
     private var fieldErrors: [String: String] {
         if case .problem(let problem)? = model.problem { problem.errors ?? [:] } else { [:] }
@@ -289,7 +317,6 @@ struct ReportAbsenceView: View {
     var body: some View {
         let today = absenceToday(now: Date(), zone: kit.setting.zone)
         let orderError = tried && window == nil ? l10n.t("android-absence-error-order") : nil
-        let timeOptions = AbsenceClock.quarterHours.map { MbOption(id: $0.text, label: digits.format($0.text)) }
         AbsenceScroll {
             if let staff {
                 HStack(spacing: Tokens.Space.s2) {
@@ -311,27 +338,26 @@ struct ReportAbsenceView: View {
                     startDay = day
                     if let end = endDay, end < day { endDay = day } else if endDay == nil { endDay = day }
                 }
-                if span == .hours { time(l10n.t("android-absence-start-time"), $startClock, options: timeOptions, error: nil) }
+                if span == .hours { MbTimePicker(label: l10n.t("android-absence-start-time"), time: $startClock, error: nil) }
                 picker(
                     l10n.t("android-absence-end-date"), endDay, today: today,
                     error: fieldErrors["ends_at"] ?? (span == .allDay ? orderError : nil)
                 ) { endDay = $0 }
-                if span == .hours { time(l10n.t("android-absence-end-time"), $endClock, options: timeOptions, error: orderError) }
-                Text(verbatim: l10n.t("android-absence-zone-note", zoneLabel))
-                    .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                if span == .hours { MbTimePicker(label: l10n.t("android-absence-end-time"), time: $endClock, error: orderError) }
                 MbTextArea(
                     label: l10n.t("absence-field-reason"), text: $reason, maxChars: 280,
                     help: l10n.t("absence-reason-hint"), error: fieldErrors["reason"]
                 )
-                if needsLate {
+                if model.lateReasonNeeded {
                     MbTextArea(
                         label: l10n.t("absence-field-late-reason"), text: $lateReason, maxChars: 280,
+                        help: l10n.t("absence-late-reason-hint"),
                         error: fieldErrors["late_reason"] ?? (tried && lateMissing ? l10n.t("android-absence-error-late-reason") : nil),
                         required: true
                     )
                 }
                 if let problem = model.problem { problemBanner(problem) }
-                MbButton(l10n.t("absence-action-report"), loading: model.submitting) { submit() }
+                MbButton(l10n.t(editing != nil ? "absence-action-save" : staff != nil ? "absence-record" : "absence-action-report"), size: .wide, loading: model.submitting) { submit() }
             }
             .padding(.horizontal, Tokens.Space.s4)
         }
@@ -345,22 +371,6 @@ struct ReportAbsenceView: View {
             monthStyle: MonthStyle(setting: kit.setting.monthNames), showHijri: kit.setting.showHijri, error: error,
             onChange: onChange
         )
-    }
-
-    private func time(_ label: String, _ value: Binding<String>, options: [MbOption], error: String?) -> some View {
-        MbSelect(
-            label: label, options: options, selectedId: value.wrappedValue, placeholder: l10n.t("action-choose"),
-            error: error, onSelect: { value.wrappedValue = $0 }
-        )
-    }
-
-    /// "Central European Time · UTC+01:00" in the app language and the school's digits.
-    private var zoneLabel: String {
-        let zone = kit.setting.zone
-        let name = zone.localizedName(for: .standard, locale: l10n.language.locale) ?? zone.identifier
-        let seconds = zone.secondsFromGMT()
-        let offset = String(format: "UTC%@%02d:%02d", seconds < 0 ? "-" : "+", abs(seconds) / 3600, abs(seconds) % 3600 / 60)
-        return "\(name) · \(isolate(digits.format(offset)))"
     }
 
     @ViewBuilder private func problemBanner(_ problem: APIError) -> some View {
@@ -378,9 +388,10 @@ struct ReportAbsenceView: View {
         tried = true
         guard let ready = window, !lateMissing else { return }
         Task {
-            guard await model.submit(staffId: staff?.id, window: ready, reason: reason, lateReason: lateReason),
+            guard await model.submit(staffId: staff?.id, window: ready, reason: reason, lateReason: lateReason, absenceId: editing?.id),
                   let id = model.created?.id else { return }
             kit.context.back()
+            guard editing == nil else { return }
             kit.context.open(SchoolRoute(staff == nil ? .MyAbsence : .OfficeAbsence, id: id))
         }
     }

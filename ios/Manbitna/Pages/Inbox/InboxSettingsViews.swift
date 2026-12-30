@@ -257,10 +257,6 @@ struct NotificationPreferencesView: View {
                 // The refusal costs nothing in the inbox itself (FR-019).
                 InboxText(text: l10n.t("inbox-push-still-in-inbox"))
             }
-            // System permission can be managed even while notifications are currently enabled.
-            if !Self.isDemo {
-                InboxButton(l10n.t("android-notification-settings")) { push.openSystemSettings() }
-            }
             if enrolled {
                 // Optional categories only: the registration stays, so mandatory alerts still arrive (037 FR-015).
                 if optionalAlerts.offered {
@@ -281,6 +277,15 @@ struct NotificationPreferencesView: View {
                         pushUnavailable = result != .enabled
                         self.preferences = try await env.service.preferences()
                     }
+                }
+            }
+            // System permission can be managed even while notifications are currently enabled. A row, not a second button.
+            if !Self.isDemo {
+                MbListCard {
+                    MbListRow(
+                        primary: l10n.t("android-notification-settings"), showDivider: false, onTap: { push.openSystemSettings() },
+                        leading: { EmptyView() }, trailing: { MbChevron() }
+                    )
                 }
             }
         }

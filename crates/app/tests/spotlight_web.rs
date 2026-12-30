@@ -149,11 +149,12 @@ async fn dated_destinations_open_on_the_typed_day() {
     assert_eq!(unnonced(&dated.body), unnonced(&explicit.body), "?date= is the same page as its week and day");
 
     let staff = site.sidr.rows.staff;
+    // The whole of the typed day: its midnight to the next (004 FR-041).
     let form = site.get(director, &format!("/s/sidr/director/cover/absences/new?staff={staff}&date=2026-12-23")).await;
     assert_eq!(form.status, StatusCode::OK, "{}", form.body);
     assert!(form.body.contains(&format!(r#"value="{staff}" selected"#)), "the teacher is chosen");
-    assert!(form.body.contains(r#"name="starts_at" type="date" value="2026-12-23""#) && form.body.contains(r#"name="ends_at" type="date" value="2026-12-23""#));
-    assert!(form.body.contains(r#"name="starts_at_time" value="""#), "the times stay the person's to set");
+    assert!(form.body.contains(r#"name="starts_at" type="date" value="2026-12-23""#) && form.body.contains(r#"name="ends_at" type="date" value="2026-12-24""#));
+    assert!(form.body.contains(r#"name="starts_at_time" value="00:00""#), "the whole day until the person says otherwise");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -168,7 +169,7 @@ async fn the_payment_form_opens_with_the_amount_and_is_not_stored() {
         .unwrap()
         .get(0);
     let before = site.count("payments").await;
-    let page = site.get(Who::Director.membership(), &format!("/s/sidr/director/finance/tuition/payers/{payer}/payments/new?amount=5000")).await;
+    let page = site.get(Who::Director.membership(), &format!("/s/sidr/director/finance/tuition/payers/{payer}/payments/new?amount=5000&request={}", Uuid::from_u128(5))).await;
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
     assert!(page.body.contains(r#"name="amount""#) && page.body.contains(r#"value="5000""#), "the typed amount");
     assert!(page.body.contains("data-once"), "a second press waits for the first answer");
@@ -210,4 +211,16 @@ async fn the_composer_opens_without_a_draft_and_the_first_save_makes_one() {
     // A guardian cannot compose.
     let guardian = site.get(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, "/s/sidr/guardian/inbox/compose").await;
     assert_ne!(guardian.status, StatusCode::OK);
+}
+
+/// 044 FR-011: the web shows receipts, so it keeps their task.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_web_search_keeps_the_receipts_task() {
+    let Some(site) = site().await else { return };
+    let sidr = access_tests::seed::ids::SIDR;
+    let director = access_tests::seed::ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let finance = access_tests::tuition::member(&site.db.owner, sidr, director, "finance_officer", &["tuition"]).await;
+    let page = site.get(finance, "/s/sidr/finance_officer/search").await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(page.body.contains(&ar().t("spotlight-task-receipts")), "{}", page.body);
 }

@@ -4,11 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -24,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.manbitna.app.R
+import com.manbitna.app.api.ExtraSession
 import com.manbitna.app.api.ExtraSessionAdded
 import com.manbitna.app.api.FreeTeacher
 import com.manbitna.app.api.GroupRef
@@ -35,20 +35,23 @@ import com.manbitna.app.home.rememberScreenDraft
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.MbEmptyState
-import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbFieldMessage
 import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbMissing
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTimePicker
 import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.Needs
 import com.manbitna.app.ui.components.monthStyleOf
 import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.problemText
@@ -88,6 +91,8 @@ internal fun ExtraSessionFormScreen(
     monthNames: String?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSession: (ExtraSession) -> Unit = {},
+    onAddGroup: () -> Unit = {},
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -128,7 +133,7 @@ internal fun ExtraSessionFormScreen(
         state.checking = true
         try {
             delay(300)
-            state.check = optional { api.checkExtraSession(input) }
+            state.answered(optional { api.checkExtraSession(input) })
         } finally {
             state.checking = false
         }
@@ -150,12 +155,22 @@ internal fun ExtraSessionFormScreen(
             onBack = back,
         )
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(space.s4),
+            // Each step starts at its top.
+            Modifier.weight(1f).verticalScroll(remember(state.step) { ScrollState(0) }).padding(space.s4),
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
             val loaded = options
             state.done?.let { banner ->
                 MbBanner(MbBannerKind.Success, stringResource(banner))
+                state.saved?.let { s ->
+                    MbListCard {
+                        MbListRow(
+                            primary = extraWhenLine(s.group.label, s.date, s.start, s.end, s.room?.name, monthNames),
+                            secondary = s.type.label, icon = R.drawable.ic_calendar, chevron = true, showDivider = false,
+                            onClick = { onOpenSession(s) },
+                        )
+                    }
+                }
                 MbButton(
                     stringResource(if (office) R.string.extra_form_back_list else R.string.extra_form_back),
                     onBack,
@@ -172,6 +187,10 @@ internal fun ExtraSessionFormScreen(
                 MbSkeleton(rows = 4)
                 return@Column
             }
+            if (loaded.groups.isEmpty() && !state.editing) {
+                MbMissing(Needs.Group, onAddGroup.takeIf { office })
+                return@Column
+            }
             if (!state.editable) MbBanner(MbBannerKind.Warning, stringResource(R.string.extra_error_not_editable))
             state.problem?.let { MbBanner(MbBannerKind.Error, problemText(it), onClose = { state.problem = null }) }
             when (state.step) {
@@ -185,11 +204,14 @@ internal fun ExtraSessionFormScreen(
                         try {
                             val editing = state.editingId
                             state.done = if (editing != null) {
-                                api.editExtraSession(editing, input)
+                                state.saved = api.editExtraSession(editing, input)
                                 R.string.extra_updated_banner
-                            } else when (api.addExtraSession(input)) {
+                            } else when (val added = api.addExtraSession(input)) {
                                 is ExtraSessionAdded.Draft -> R.string.extra_draft_banner
-                                is ExtraSessionAdded.Live -> if (office) R.string.extra_added_banner_office else R.string.extra_added_banner
+                                is ExtraSessionAdded.Live -> {
+                                    state.saved = added.session
+                                    if (office) R.string.extra_added_banner_office else R.string.extra_added_banner
+                                }
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -229,15 +251,15 @@ private fun WhenStep(state: ExtraSessionFormState, options: FormOptions, today: 
         value = runCatching { LocalDate.parse(state.date) }.getOrNull(),
         onChange = { state.date = it.toString() },
         today = today,
+        minDate = today,
         monthStyle = monthStyleOf(monthNames),
         error = dateErrors.firstOrNull { it.severity == "block" }?.text,
     )
     MbFieldMessage(stringResource(R.string.extra_field_date_hint))
     val timeBlock = state.findings("time").firstOrNull { it.severity == "block" }?.text
-    Row(horizontalArrangement = Arrangement.spacedBy(space.s3)) {
-        MbTextField(state.start, { state.start = it.take(5) }, stringResource(R.string.extra_field_start), Modifier.weight(1f), kind = MbFieldKind.Time)
-        MbTextField(state.end, { state.end = it.take(5) }, stringResource(R.string.extra_field_end), Modifier.weight(1f), kind = MbFieldKind.Time, error = timeBlock)
-    }
+        ?: stringResource(R.string.timetable_error_time_order).takeIf { state.timeReversed }
+    MbTimePicker(stringResource(R.string.extra_field_start), state.start, state::pickStart)
+    MbTimePicker(stringResource(R.string.extra_field_end), state.end, state::pickEnd, error = timeBlock)
     MbSelect(
         options = listOf(MbOption(NO_ROOM, stringResource(R.string.extra_room_none))) + options.rooms.map { MbOption(it.id, it.name) },
         selectedId = state.roomId ?: NO_ROOM,
@@ -269,9 +291,11 @@ private fun TeacherStep(state: ExtraSessionFormState, options: FormOptions, mont
         MbSkeleton(rows = 3)
         return
     }
-    val (free, busy) = teachers.partition { it.free }
+    val (teaching, others) = teachers.partition { it.teaching }
+    val (free, busy) = teaching.partition { it.free }
     TeacherGroup(stringResource(R.string.extra_teachers_free), free, state)
     TeacherGroup(stringResource(R.string.extra_teachers_busy), busy, state)
+    TeacherGroup(stringResource(R.string.staff_other_employees), others, state)
     state.findings("teacher").forEach { FindingLine(it) }
     MbButton(stringResource(R.string.extra_step_next), state::next, Modifier.fillMaxWidth(), enabled = state.teacherId != null)
 }
@@ -288,7 +312,7 @@ private fun TeacherGroup(title: String, teachers: List<FreeTeacher>, state: Extr
                 selected = state.teacherId == t.id,
                 icon = if (state.teacherId == t.id) R.drawable.ic_circle_check else R.drawable.ic_user,
                 showDivider = i < teachers.lastIndex,
-                onClick = { state.teacherId = t.id },
+                onClick = { state.pickTeacher(t.id) },
             )
         }
     }
@@ -341,16 +365,16 @@ private fun WhyStep(state: ExtraSessionFormState, options: FormOptions, monthNam
         ),
         style = type.small.copy(color = colors.fg2),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
-        val primary = when {
-            state.editing -> R.string.extra_edit_submit
-            state.office -> R.string.extra_apply_now
-            else -> R.string.extra_submit
-        }
-        MbButton(stringResource(primary), { onSave(false) }, Modifier.fillMaxWidth(), loading = state.saving, enabled = state.canSubmit)
+    val primary = when {
+        state.editing -> R.string.extra_edit_submit
+        state.office -> R.string.extra_apply_now
+        else -> R.string.extra_submit
+    }
+    MbButtonRow { button ->
         if (state.office && !state.editing) {
-            MbButton(stringResource(R.string.extra_save_draft), { onSave(true) }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary, enabled = state.canSubmit)
+            MbButton(stringResource(R.string.extra_save_draft), { onSave(true) }, button, MbButtonVariant.Secondary, enabled = state.canSubmit)
         }
+        MbButton(stringResource(primary), { onSave(false) }, button, loading = state.saving, enabled = state.canSubmit)
     }
 }
 

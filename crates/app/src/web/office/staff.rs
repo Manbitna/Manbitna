@@ -63,6 +63,7 @@ pub fn routes() -> Router<Config> {
         .route("/s/{slug}/{role}/admin/employees/insurance", post(insurance))
         .route(&format!("{staff}/{{id}}"), get(detail).post(update))
         .route(&format!("{staff}/{{id}}/end"), post(end))
+        .route(&format!("{staff}/{{id}}/groups"), post(assign_group))
         .route(&format!("{staff}/{{id}}/availability"), post(availability))
         .route(&format!("{staff}/{{id}}/contact"), post(contact))
 }
@@ -225,13 +226,13 @@ pub fn assignment_views(tr: Translator, fmt: &SchoolFormat, detail: &Detail, gro
         .collect()
 }
 
-/// A window of the weekly set, for people: `الأحد 08:00 – 12:00`, in the school's digits.
+/// A window of the weekly set, for people: `الأحد 08:00–12:00`, in the school's digits.
 pub fn window_lines(tr: Translator, fmt: &SchoolFormat, windows: &[Window], order: &[i16]) -> Vec<String> {
     let mut sorted: Vec<&Window> = windows.iter().collect();
     sorted.sort_by_key(|w| (order.iter().position(|d| *d == w.weekday).unwrap_or(usize::MAX), w.start));
     sorted
         .iter()
-        .map(|w| format!("{} {}", tr.t(&format!("weekday-{}", w.weekday)), fmt.digits(&format!("{}–{}", w.start.format("%H:%M"), w.end.format("%H:%M")))))
+        .map(|w| format!("{} {}", tr.t(&format!("weekday-{}", w.weekday)), fmt.time_range(w.start, w.end)))
         .collect()
 }
 
@@ -860,6 +861,8 @@ pub struct ContactForm {
 #[allow(dead_code)]
 struct DetailPage {
     invite: crate::web::invite::Offer,
+    /// Says who can invite, to a viewer who cannot, about a person without an account.
+    invite_ask: bool,
     layout: Layout,
     tr: Translator,
     photo: Option<String>,
@@ -881,7 +884,14 @@ struct DetailPage {
     kinds: Vec<Choice>,
     change: FormView,
     end: FormView,
+    /// «تسجيل غياب» of a teacher at work (004 FR-041); empty otherwise.
+    absence_href: String,
+    /// The sessions a departed teacher leaves, and where they are listed (FR-027).
+    left: Option<(String, String)>,
     assignments: Vec<AssignmentView>,
+    /// «تكليف بمجموعة», for a teacher still at work.
+    assign: Option<FormView>,
+    groups: Vec<Choice>,
     availability_action: String,
     availability_error: String,
     windows: Vec<WindowRowView>,
@@ -966,6 +976,27 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     let mut day_choices = vec![Choice::new("", tr.t("staff-detail-none"))];
     day_choices.extend(order.iter().map(|d| Choice::new(d.to_string(), tr.t(&format!("weekday-{d}")))));
 
+    let assign = (row.teaching && !ended && may(actor, Action::ManageGroups))
+        .then(|| FormView::new("assign", format!("{base}/{id}/groups"), &[("group_id", String::new()), ("starts_on", today.max(row.starts_on).to_string())]).overlay(typed));
+    let mut groups = vec![Choice::new("", tr.t("changes-choose-group"))];
+    if assign.is_some() {
+        let open = db::groups::list(&req.tx, &db::groups::GroupQuery { limit: 300, ..Default::default() }, today).await.map_err(|e| auth.internal(e))?;
+        groups.extend(open.iter().filter(|g| !g.archived).map(|g| Choice::new(g.id.to_string(), format!("{} · {}", g.label, g.period_label()))));
+    }
+    let left = match row.ends_on.filter(|_| manage) {
+        Some(ends_on) => {
+            let from = ends_on.max(today);
+            let count = db::staff::stints::left_sessions(&req.tx, id, from).await.map_err(|e| auth.internal(e))?;
+            // The search shows at most 31 days (027 FR-005).
+            let to = from + chrono::Duration::days(30);
+            (count > 0).then(|| {
+                let args = Args::new().num("count", count).str("from", fmt.date(from)).str("to", fmt.date(to));
+                let href = crate::school_host::school_path(&actor.school.slug, format_args!("/{}/office/today?view=noteacher&teacher={id}&from={from}&from_to={to}", actor.role.as_str()));
+                (tr.t_args("staff-left-sessions", &args), href)
+            })
+        }
+        None => None,
+    };
     let contact = contact_view(&detail, actor);
     let contact_form = contact.as_ref().filter(|_| manage && may(actor, Action::ChangeContactNumber)).map(|c| ContactForm {
         form: FormView::new("contact", format!("{base}/{id}/contact"), &[("phone", String::new()), ("reason", String::new())]).overlay(typed),
@@ -983,6 +1014,10 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         .await
         .map_err(|e| auth.internal(e))?
         .header(row.person_id, db::conversations::direct::Audience::Staff);
+    let invite_ask = manage && !ended && !may(actor, Action::ManageInvitations) && {
+        let accounts = db::invitations::account_states(&req.tx, &[row.person_id]).await.map_err(|e| auth.internal(e))?;
+        accounts.get(&row.person_id).is_some_and(|a| !a.has_account)
+    };
     let invite = if ended {
         Default::default()
     } else {
@@ -991,6 +1026,7 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     };
     Ok(DetailPage {
         invite,
+        invite_ask,
         insurance,
         layout,
         tr,
@@ -1019,10 +1055,25 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         // The job title is the header's subtitle; the groups are the assignments list under the card.
         facts: {
             let job = tr.t("staff-detail-title");
-            facts(tr, &fmt, row).into_iter().filter(|f| f.label != job).collect()
+            facts(tr, &fmt, row)
+                .into_iter()
+                .filter(|f| f.label != job)
+                .chain(detail.email.clone().map(|value| Fact { label: tr.t("field-email"), value, ltr: true }))
+                .collect()
         },
         manage,
         ended,
+        absence_href: if row.teaching && !ended && actor.role.is_office() {
+            crate::page::with_return(
+                &school_path(&actor.school.slug, format_args!("/{}/absences/new?staff={id}", actor.role.as_str())),
+                &format!("{base}/{id}"),
+            )
+        } else {
+            String::new()
+        },
+        left,
+        assign,
+        groups,
         date_cfg: date_cfg(actor, tr),
         kinds: kind_choices(tr),
         change,
@@ -1050,6 +1101,7 @@ fn notice_text(tr: Translator, query: &HashMap<String, String>) -> Option<String
         "saved" => Some(tr.t("staff-notice-saved")),
         "ended" => Some(tr.t_args("staff-notice-ended", &Args::new().num("count", count))),
         "availability" => Some(tr.t("staff-notice-availability")),
+        "assigned" => Some(tr.t("groups-notice-assigned")),
         "contact" => Some(tr.t("staff-notice-contact")),
         _ => None,
     }
@@ -1222,6 +1274,37 @@ async fn contact(
         Err(refused) => {
             req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "contact".into(), form, errors: BTreeMap::new() }).await
+        }
+    }
+}
+
+/// «تكليف بمجموعة»: the assignment of the group page, from the teacher's.
+async fn assign_group(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = id_of(&params, &auth)?;
+    begin!(auth, db, conn, req, Action::ManageGroups);
+    let form = Form::parse(&body).scoped("assign_");
+    let input = crate::groups::AssignForm { staff_id: id.to_string(), starts_on: form.text("starts_on") };
+    let outcome = match Uuid::parse_str(&form.text("group_id")) {
+        Ok(group) => crate::groups::assign_teacher(&req, uuid_v7((config.now_ms)()), group, &input).await.map(|_| ()).map_err(|failed| match failed {
+            crate::groups::Failed::Refused(refused) => refused,
+            crate::groups::Failed::CapacityExceeded(_) => Refused::Code { code: ProblemCode::ValidationFailed, field: None },
+        }),
+        Err(_) => Err(Refused::Invalid(BTreeMap::from([("group_id", "validation-required")]))),
+    };
+    match outcome {
+        Ok(()) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&back_to(&auth, id, "assigned")))
+        }
+        Err(refused) => {
+            req.rollback().await.map_err(|e| auth.internal(e))?;
+            refuse(&auth, &mut conn, refused, Back::Detail(id), Typed { key: "assign".into(), form, errors: BTreeMap::new() }).await
         }
     }
 }

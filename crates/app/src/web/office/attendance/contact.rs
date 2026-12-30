@@ -17,6 +17,7 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::contact::{self, StartAttemptInput};
+use db::pupil_absences::AnnouncedPupil;
 use domain::attendance::Mark;
 use domain::students::Relationship;
 use domain::{Action, Resource};
@@ -30,7 +31,7 @@ use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
-use crate::page::{Shell, display_name};
+use crate::page::{Shell, display_name, with_return};
 use crate::render::SchoolFormat;
 use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{
@@ -42,7 +43,7 @@ use crate::data_view::{Action as DvAction, ListDef, ListState, Row as DvRow, Row
 use crate::queue::{self, Frame, Item, Spec};
 use crate::ui::Cell;
 use db::context::Request;
-use crate::web::{render, see_other};
+use crate::web::{pupil_absences as absences, render, see_other};
 
 pub fn routes() -> Router<Config> {
     Router::new()
@@ -96,13 +97,17 @@ struct CallSheetPage {
     /// 038 FR-024: a call about a presence request carries its purpose and the request.
     purpose: String,
     presence_request_id: String,
+    /// The group list the back arrow returns to (038 FR-065), carried through the forms; empty without one.
+    back: String,
     /// The day of the absent list this sheet was opened from, carried through the forms.
     date_input: String,
+    /// The attendance entry the calls are about (004 FR-031); empty when the sheet was opened without one.
+    mark_input: String,
     guardians: Vec<CallGuardianRow>,
     attempts: Vec<CallAttemptRow>,
 }
 
-const ABSENT_VIEWS: [&str; 3] = ["tocall", "called", "all"];
+const ABSENT_VIEWS: [&str; 4] = ["tocall", "called", "all", "announced"];
 const ABSENT_SORTS: [&str; 3] = ["order", "name", "group"];
 pub(crate) const ABSENT: ListDef<'static> = ListDef { views: &ABSENT_VIEWS, filters: &["date", "group"], aliases: &[] };
 
@@ -111,7 +116,7 @@ pub(crate) fn absent_spec(tr: Translator, base: String) -> Spec {
         id: "absent",
         base,
         title_key: "contact-absent-title",
-        views: vec![("tocall", tr.t("contact-view-to-call")), ("called", tr.t("contact-called")), ("all", tr.t("dv-all"))],
+        views: vec![("tocall", tr.t("contact-view-to-call")), ("called", tr.t("contact-called")), ("all", tr.t("dv-all")), ("announced", tr.t("contact-view-announced"))],
         filters: vec![("date", tr.t("ui-col-date")), ("group", tr.t("ui-col-group"))],
         columns: vec![("name", tr.t("ui-col-name"), 26), ("group", tr.t("ui-col-group"), 18), ("status", tr.t("ui-col-status"), 16), ("followup", tr.t("contact-col-followup"), 0)],
         search_label: Some(tr.t("contact-absent-search")),
@@ -119,31 +124,37 @@ pub(crate) fn absent_spec(tr: Translator, base: String) -> Spec {
     }
 }
 
-/// The pupils absent, late or excused on the chosen day (today without one), one row per mark.
-pub(crate) async fn absent_load(req: &Request<'_>, tr: Translator, state: &ListState, today: NaiveDate) -> db::Result<(Vec<Item>, Vec<contact::AbsentPupilItem>)> {
+/// The rows of the list as the API gives them: a mark, or a pupil of the announced view (059).
+pub(crate) struct Loaded {
+    pub marks: Vec<contact::AbsentPupilItem>,
+    pub announced: Vec<AnnouncedPupil>,
+}
+
+/// The pupils absent, late or excused on the chosen day (today without one), one row per mark; and in their own
+/// view the pupils announced for that day, one row each (059 FR-009). The announced ones are in no other view,
+/// because a row there may have no mark.
+pub(crate) async fn absent_load(req: &Request<'_>, tr: Translator, state: &ListState, today: NaiveDate) -> db::Result<(Vec<Item>, Loaded)> {
     let date = NaiveDate::parse_from_str(state.filter("date"), "%Y-%m-%d").unwrap_or(today);
     let stored = db::attendance_settings::get(&req.tx).await?;
     // shortcut: the first 200 of a day, shown as "200+"; a school with more needs paging in SQL.
     let (raw, cut) = contact::absent_pupils(&req.tx, date, None, 200, 0).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+    let back = state.href(&format!("{root}/attendance/absent"));
     let items = raw
         .iter()
         .map(|i| {
-            let followup = match (i.attempts, &i.last_outcome) {
-                (0, _) => tr.t("contact-not-called"),
-                (_, Some(o)) => format!("{}: {}", tr.t("contact-called"), tr.t(&format!("contact-outcome-{o}"))),
-                _ => tr.t("contact-called"),
-            };
+            let followup = followup(tr, i.attempts, i.last_outcome.as_deref(), i.announced);
             let mark = Mark::parse(&i.mark).map(|mk| mark_label(&tr, &stored.settings.mark_labels, mk)).unwrap_or_else(|| i.mark.clone());
             let profile = crate::web::students::common::record_path(&req.actor, i.student_id);
-            // The call opens where the call is, and remembers the day (015 FR-027).
-            let call = format!("{root}/students/{}/contact?date={date}", i.student_id);
+            // The call opens where the call is, and remembers the day (015 FR-027) and the entry (004 FR-031).
+            let call = format!("{root}/students/{}/contact?date={date}&mark={}", i.student_id, i.mark_id);
             Item {
                 cut: false,
                 id: i.mark_id,
-                views: vec![if i.attempts == 0 { "tocall" } else { "called" }, "all"],
-                filters: vec![("date", date.to_string(), fmt.date(date)), ("group", i.group_id.to_string(), i.group_label.clone())],
+                // Announced and not called: only in «الكل».
+                views: [("tocall", i.to_call), ("called", i.concluded), ("all", true)].into_iter().filter(|(_, on)| *on).map(|(v, _)| v).collect(),
+                filters: vec![("date", date.to_string(), fmt.session_day(date)), ("group", i.group_id.to_string(), i.group_label.clone())],
                 search: format!("{} {}", i.student_name, i.group_label),
                 sort: vec![("name", i.student_name.clone()), ("group", i.group_label.clone())],
                 amount: 0,
@@ -156,7 +167,14 @@ pub(crate) async fn absent_load(req: &Request<'_>, tr: Translator, state: &ListS
                     second: format!("{} · {followup}", i.group_label),
                     actions: RowActions {
                         button: Some(DvAction::link("phone", tr.t("contact-call-action"), call)),
-                        items: vec![DvAction::link("clipboard-check", tr.t("pupil-attendance-title"), format!("{root}/students/{}/attendance", i.student_id))],
+                        items: vec![
+                            DvAction::link("clipboard-check", tr.t("pupil-attendance-title"), format!("{root}/students/{}/attendance", i.student_id)),
+                            // 059 FR-005: the family tells it on the phone; or what it already announced.
+                            DvAction::link("calendar", tr.t(if i.announced { "absence-notice-title" } else { "absence-notice-office-record" }), {
+                                let reports = absences::path(&req.actor, i.student_id);
+                                with_return(&if i.announced { reports } else { format!("{reports}?new=1") }, &back)
+                            }),
+                        ],
                     },
                     ..DvRow::default()
                 },
@@ -164,8 +182,58 @@ pub(crate) async fn absent_load(req: &Request<'_>, tr: Translator, state: &ListS
         })
         .collect();
     let mut items: Vec<Item> = items;
-    crate::queue::mark_cut(&mut items, cut);
-    Ok((items, raw))
+    let (announced, more) = db::pupil_absences::announced(&req.tx, date, 200).await?;
+    items.extend(announced.iter().map(|a| announced_item(req, tr, &fmt, &stored.settings.mark_labels, &root, &back, date, a)));
+    crate::queue::mark_cut(&mut items, cut || more);
+    Ok((items, Loaded { marks: raw, announced }))
+}
+
+/// What was done about the family: the last call, else that it announced the absence itself.
+fn followup(tr: Translator, attempts: i64, outcome: Option<&str>, announced: bool) -> String {
+    match (attempts, outcome) {
+        (0, _) if announced => tr.t("contact-announced"),
+        (0, _) => tr.t("contact-not-called"),
+        (_, Some(o)) => format!("{}: {}", tr.t("contact-called"), tr.t(&format!("contact-outcome-{o}"))),
+        _ => tr.t("contact-called"),
+    }
+}
+
+/// One pupil of «مُبلَّغ عنهم»: the days, the mark if a sent register has one, call and cancel. Never the reason:
+/// this list is printed and read by the assistant (059 FR-013).
+#[allow(clippy::too_many_arguments)]
+fn announced_item(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, labels: &domain::attendance::MarkLabels, root: &str, back: &str, date: NaiveDate, a: &AnnouncedPupil) -> Item {
+    let (kind, word) = match a.mark.as_deref().and_then(Mark::parse) {
+        Some(mark) => (mark.as_str(), mark_label(&tr, labels, mark)),
+        None => ("unmarked", tr.t("contact-not-marked")),
+    };
+    let group = &a.session.group_label;
+    let days = absences::days_text(tr, fmt, a.span);
+    let call = if a.attempts > 0 { format!("{days} · {}", followup(tr, a.attempts, a.last_outcome.as_deref(), true)) } else { days };
+    let reports = absences::path(&req.actor, a.student_id);
+    let mark = a.mark_id.map(|m| format!("&mark={m}")).unwrap_or_default();
+    Item {
+        id: a.notice_id,
+        views: vec!["announced"],
+        filters: vec![("date", date.to_string(), fmt.session_day(date)), ("group", a.session.group_id.to_string(), group.clone())],
+        search: format!("{} {group}", a.student_name),
+        sort: vec![("name", a.student_name.clone()), ("group", group.clone())],
+        row: DvRow {
+            anchor: format!("pupil-{}", a.student_id),
+            name: a.student_name.clone(),
+            href: with_return(&reports, back),
+            cells: vec![Cell::plain(a.student_name.clone()), Cell::plain(group.clone()), Cell::chip(kind, word), Cell::plain(call.clone())],
+            second: format!("{group} · {call}"),
+            actions: RowActions {
+                button: Some(DvAction::link("phone", tr.t("contact-call-action"), format!("{root}/students/{}/contact?date={date}{mark}", a.student_id))),
+                items: vec![
+                    DvAction::link("clipboard-check", tr.t("pupil-attendance-title"), format!("{root}/students/{}/attendance", a.student_id)),
+                    DvAction::link("x", tr.t("absence-notice-cancel"), with_return(&format!("{reports}?cancel={}", a.notice_id), back)),
+                ],
+            },
+            ..DvRow::default()
+        },
+        ..Item::default()
+    }
 }
 
 async fn absent_list(
@@ -243,13 +311,15 @@ async fn call_sheet(
     let gender = if sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
 
     let writer = crate::web::conversations::Writer::load(&req).await.map_err(|e| auth.internal(e))?;
+    let mark = query.get("mark").and_then(|s| Uuid::parse_str(s).ok());
     let guardians = linked
         .iter()
         .map(|g| {
-            // The caller's own call of the day that has no outcome yet: the dial and the outcome form
+            // The caller's own call of the day about the same entry that has no outcome yet: the dial and the outcome form
             // of this row go on referring to it.
             let open = raw_attempts.iter().find(|a| {
                 a.guardian_id == g.guardian_id
+                    && a.attendance_mark_id == mark
                     && a.outcome.is_none()
                     && a.started_by_membership == req.actor.membership_id
                     && fmt.local_date(a.started_at) == today
@@ -293,28 +363,34 @@ async fn call_sheet(
     let presence_request = (query.get("purpose").map(String::as_str) == Some("presence_request"))
         .then(|| query.get("request").and_then(|s| Uuid::parse_str(s).ok()))
         .flatten();
+    let back = query.get("back").map(String::as_str);
+    let group = crate::web::presence::group_address(&req.actor, back);
+    let returns = group.is_some();
     let page = CallSheetPage {
         layout,
         tr,
         shell,
         title,
         no_actions: Vec::new(),
-        back_href: format!(
-            "{root}/attendance/absent?date={}#pupil-{student_id}",
-            date.unwrap_or(today)
-        ),
+        back_href: match (group, presence_request) {
+            (Some(group), _) => format!("{group}#pupil-{student_id}"),
+            (None, Some(request)) => format!("{root}/presence/{request}"),
+            (None, None) => format!("{root}/attendance/absent?date={}#pupil-{student_id}", date.unwrap_or(today)),
+        },
         notice: query.get("notice").map(|k| tr.t(k)),
         attempt_action: format!("{root}/students/{student_id}/contact-attempts"),
         purpose: if presence_request.is_some() { "presence_request".into() } else { "absence_follow_up".into() },
         presence_request_id: presence_request.map(|id| id.to_string()).unwrap_or_default(),
+        back: back.filter(|_| returns).unwrap_or_default().to_string(),
         date_input: date.unwrap_or(today).to_string(),
+        mark_input: mark.map(|m| m.to_string()).unwrap_or_default(),
         guardians,
         attempts,
     };
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
-/// Where a form on the call sheet returns to: the sheet again, with the day it was opened from and a
+/// Where a form on the call sheet returns to: the sheet again, with the day and the entry it was opened from and a
 /// word that the call was saved.
 fn sheet_path(root: &str, student_id: Uuid, form: &Form) -> String {
     let day = form
@@ -322,12 +398,18 @@ fn sheet_path(root: &str, student_id: Uuid, form: &Form) -> String {
         .and_then(|s| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok())
         .map(|d| format!("&date={d}"))
         .unwrap_or_default();
+    let mark = form
+        .get("attendance_mark_id")
+        .and_then(|s| Uuid::parse_str(s.trim()).ok())
+        .map(|m| format!("&mark={m}"))
+        .unwrap_or_default();
     let presence = form
         .get("presence_request_id")
         .filter(|s| !s.trim().is_empty())
         .map(|r| format!("&purpose=presence_request&request={}", r.trim()))
         .unwrap_or_default();
-    format!("{root}/students/{student_id}/contact?notice=contact-saved-toast{day}{presence}")
+    let back = form.get("back").filter(|s| !s.is_empty()).map(|b| format!("&back={}", crate::forms::url_encode(b))).unwrap_or_default();
+    format!("{root}/students/{student_id}/contact?notice=contact-saved-toast{day}{mark}{presence}{back}")
 }
 
 async fn log_attempt(

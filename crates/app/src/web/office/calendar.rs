@@ -173,6 +173,9 @@ pub struct RoomView {
     pub edit: Option<FormState>,
     pub archive_id: String,
     pub archive_action: String,
+    /// What archiving leaves: how many future sessions keep the room, and their list (003 FR-027).
+    pub archive_body: String,
+    pub sessions_href: String,
 }
 
 /// A day of the programme form's checkboxes.
@@ -194,6 +197,8 @@ struct CalendarPage {
     back_href: String,
     list: DataView,
     notice: Option<String>,
+    /// «معاينة ونشر» of the holiday just saved; empty otherwise.
+    publish_href: String,
     problem: Option<String>,
     tab: &'static str,
     manage: bool,
@@ -223,6 +228,8 @@ struct View {
     target: String,
     form: Option<Form>,
     errors: BTreeMap<String, String>,
+    /// The draft holiday the page was saved with (`?saved=`).
+    saved: Option<Uuid>,
 }
 
 const TABS: [(&str, &str); 4] = [
@@ -347,6 +354,9 @@ async fn tabbed(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState, 
                 let mut href = String::new();
                 if let Some(edit) = &v.edit {
                     href = format!("#{}", edit.sheet());
+                    if may(actor, Action::PublishChanges) {
+                        items.push(RowAction::link("check", tr.t("changes-preview-action"), publish_href(&b, e.id)));
+                    }
                     items.push(RowAction::link("pencil", tr.t("action-edit"), href.clone()));
                     items.push(RowAction { danger: true, ..RowAction::link("trash-2", tr.t("calendar-exception-discard"), format!("#{}", v.discard_id)) });
                 }
@@ -414,6 +424,7 @@ async fn tabbed(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState, 
             let campuses = db::settings::list_campuses(tx).await.map_err(internal)?;
             let mut found = db::calendar::rooms::list(tx, None, true).await.map_err(internal)?;
             found.retain(|r| listing::chosen(ids, r.id));
+            let future = db::calendar::rooms::future_sessions(tx).await.map_err(internal)?;
             list.columns = vec![
                 listing::column(tr, "name", "ui-col-name", 34),
                 listing::column(tr, "campus", "calendar-room-campus", 30),
@@ -423,7 +434,7 @@ async fn tabbed(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState, 
             let weeks = may(actor, Action::ViewSchedule);
             for r in &found {
                 let campus = r.campus_id.and_then(|id| campuses.iter().find(|c| c.id == id)).map(|c| c.name.clone()).unwrap_or_default();
-                let v = room_view(r, view, &b, manage);
+                let v = room_view(r, view, &b, manage, tr, actor.school.today, future.get(&r.id).copied().unwrap_or_default());
                 let week = format!("{b}/rooms/{}", r.id);
                 let mut items = Vec::new();
                 if let Some(edit) = &v.edit {
@@ -578,8 +589,9 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState) -
 
     let campuses = db::settings::list_campuses(tx).await.map_err(internal)?;
     let active_campuses: Vec<_> = campuses.iter().filter(|c| c.archived_at.is_none()).collect();
-    let new_room = FormState::new("room-new", format!("{b}/rooms"), &[("name", String::new()), ("campus_id", String::new())]).overlay(view);
-    let mut campus_choices = vec![Choice::new("", tr.t("calendar-room-no-campus"))];
+    let new_room = FormState::new("room-new", format!("{b}/rooms"), &[("name", String::new()), ("campus_id", match active_campuses.as_slice() { [only] => only.id.to_string(), _ => String::new() })]).overlay(view);
+    // A school with campuses says which one the room is on (003 FR-027).
+    let mut campus_choices = vec![Choice::new("", tr.t("action-choose"))];
     campus_choices.extend(active_campuses.iter().map(|c| Choice::new(c.id.to_string(), c.name.clone())));
 
     let tabbed = tabbed(req, auth, view, state, None).await?;
@@ -606,6 +618,7 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState) -
         back_href: String::new(),
         list,
         notice: view.notice.map(|k| tr.t(&format!("calendar-notice-{k}"))),
+        publish_href: view.saved.filter(|_| may(actor, Action::PublishChanges)).map(|id| publish_href(&b, id)).unwrap_or_default(),
         problem: view.problem.clone(),
         tab: view.tab,
         manage,
@@ -624,6 +637,11 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View, state: &ListState) -
         has_campuses: !active_campuses.is_empty(),
         campus_choices,
     })
+}
+
+/// The preview of publishing one drafted holiday.
+fn publish_href(office: &str, exception: Uuid) -> String {
+    format!("{office}/changes/preview?calendar_exception_ids={exception}")
 }
 
 fn exception_view(e: &CalendarException, view: &View, cal: &str, manage: bool) -> ExceptionView {
@@ -663,7 +681,7 @@ fn programme_view(p: &Programme, view: &View, b: &str) -> ProgrammeView {
     }
 }
 
-fn room_view(r: &Room, view: &View, b: &str, manage: bool) -> RoomView {
+fn room_view(r: &Room, view: &View, b: &str, manage: bool, tr: Translator, today: chrono::NaiveDate, future: i64) -> RoomView {
     RoomView {
         edit: (manage && !r.archived).then(|| {
             FormState::new(
@@ -675,6 +693,9 @@ fn room_view(r: &Room, view: &View, b: &str, manage: bool) -> RoomView {
         }),
         archive_id: format!("archive-room-{}", r.id),
         archive_action: format!("{b}/rooms/{}/archive", r.id),
+        archive_body: if future > 0 { tr.t_args("calendar-room-archive-used", &Args::new().num("count", future)) } else { tr.t("calendar-room-archive-body") },
+        // The search shows at most 31 days (027 FR-005).
+        sessions_href: if future > 0 { format!("{b}/today?room={}&from={today}&from_to={}", r.id, today + chrono::Duration::days(30)) } else { String::new() },
     }
 }
 
@@ -715,6 +736,7 @@ async fn show(
     let view = View {
         tab: tab_of(query.get("tab").map(String::as_str)),
         notice: query.get("notice").and_then(|n| notice_key(n)),
+        saved: query.get("saved").and_then(|id| Uuid::parse_str(id).ok()),
         ..View::default()
     };
     let state = ListState::parse(DEF, query.iter().map(|(k, v)| (k.as_str(), v.as_str())));
@@ -734,11 +756,13 @@ struct Spec {
     form: Form,
     /// The form has no field of its own to show a message on (the discard dialog): the banner says it.
     banner_only: bool,
+    /// The draft holiday just saved, published from the banner.
+    saved: Option<Uuid>,
 }
 
 fn spec(tab: &'static str, key: impl Into<String>, notice: &'static str, form: &Form) -> Spec {
     let key = key.into();
-    Spec { tab, form: form.scoped(&format!("{key}_")), key, notice, banner_only: false }
+    Spec { tab, form: form.scoped(&format!("{key}_")), key, notice, banner_only: false, saved: None }
 }
 
 /// Commits a request whose write succeeded; a refused write is rolled back (dropping the request),
@@ -766,7 +790,14 @@ fn url_after(auth: &Auth, tab: &str, notice: &str) -> String {
 /// Redirects after a write, or shows the page again with what was refused.
 async fn respond(auth: &Auth, conn: &mut Lease, outcome: Result<(), Refused>, spec: Spec) -> Result<Response, Problem> {
     let refused = match outcome {
-        Ok(()) => return Ok(see_other(&url_after(auth, spec.tab, spec.notice))),
+        Ok(()) => {
+            let mut to = url_after(auth, spec.tab, spec.notice);
+            // A saved holiday is published from its banner (003 FR-014).
+            if let Some(id) = spec.saved {
+                to.push_str(&format!("&saved={id}"));
+            }
+            return Ok(see_other(&to));
+        }
         Err(r) => r,
     };
     let (status, errors, banner): (StatusCode, BTreeMap<&'static str, &'static str>, Option<&'static str>) = match refused {
@@ -895,8 +926,9 @@ async fn draft_exception(
     body: Bytes,
 ) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ManageCalendarExceptions);
-    let s = spec("exceptions", "exception-new", "exception-drafted", &Form::parse(&body));
-    let result = calendar::draft_exception(&req, uuid_v7((config.now_ms)()), &exception_of(&s.form)).await;
+    let id = uuid_v7((config.now_ms)());
+    let s = Spec { saved: Some(id), ..spec("exceptions", "exception-new", "exception-drafted", &Form::parse(&body)) };
+    let result = calendar::draft_exception(&req, id, &exception_of(&s.form)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
 }
@@ -909,7 +941,7 @@ async fn update_exception(
 ) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageCalendarExceptions);
-    let s = spec("exceptions", format!("exception-{id}"), "exception-saved", &Form::parse(&body));
+    let s = Spec { saved: Some(id), ..spec("exceptions", format!("exception-{id}"), "exception-saved", &Form::parse(&body)) };
     let result = calendar::update_exception(&req, id, &exception_of(&s.form)).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
@@ -924,7 +956,7 @@ async fn discard_exception(
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageCalendarExceptions);
     let form = Form::parse(&body);
-    let s = Spec { tab: "exceptions", key: format!("discard-{id}"), notice: "exception-discarded", form: form.clone(), banner_only: true };
+    let s = Spec { tab: "exceptions", key: format!("discard-{id}"), notice: "exception-discarded", form: form.clone(), banner_only: true, saved: None };
     let result = calendar::discard_exception(&req, id, &form.text("reason")).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
@@ -942,7 +974,7 @@ async fn withdraw_exception(
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::PublishChanges);
     let form = Form::parse(&body);
-    let s = Spec { tab: "exceptions", key: format!("withdraw-{id}"), notice: "exception-withdrawn", form: form.clone(), banner_only: true };
+    let s = Spec { tab: "exceptions", key: format!("withdraw-{id}"), notice: "exception-withdrawn", form: form.clone(), banner_only: true, saved: None };
     match crate::changes::withdraw_exception(req, queue.as_ref(), uuid_v7((config.now_ms)()), id, &form.text("reason")).await {
         Ok(done) => Ok(see_other(&format!("{}/publications/{}?notice=changes-published", office_of(&auth), done.publication.id))),
         Err(failed) => {
@@ -1022,7 +1054,7 @@ async fn archive_room(
 ) -> Result<Response, Problem> {
     let id = id_of(&params, "id", &auth)?;
     begin!(auth, db, conn, req, Action::ManageRooms);
-    let s = Spec { tab: "rooms", key: format!("room-{id}"), notice: "room-archived", form: Form::default(), banner_only: true };
+    let s = Spec { tab: "rooms", key: format!("room-{id}"), notice: "room-archived", form: Form::default(), banner_only: true, saved: None };
     let result = calendar::archive_room(&req, id).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await

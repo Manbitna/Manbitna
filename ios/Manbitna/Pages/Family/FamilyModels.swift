@@ -267,6 +267,8 @@ struct FamilySession: Identifiable, Equatable, Sendable {
     var changes: [FamilySessionChange]
     /// The teacher shown is a substitute (004 cover; 019 shows the cover word).
     var cover = false
+    /// The teacher shown has left the school (003 FR-027).
+    var teacherLeft = false
     /// 039 R13: the type and the note of an extra session.
     var extraSession: ExtraMark? = nil
 }
@@ -290,7 +292,7 @@ enum FamilyWeekLogic {
     /// The sessions as lessons of a week table. A session outside `days`, or without a readable date or
     /// time, is left out rather than guessed. A cancelled, changed or extra class carries that word.
     static func lessons(
-        sessions: [FamilySession], days: [LocalDate], l10n: L10n, digits: SchoolDigits, overlapping: Set<String> = []
+        sessions: [FamilySession], days: [LocalDate], l10n: L10n, digits: SchoolDigits, overlapping: Set<String> = [], marksDeparted: Bool = false
     ) -> [MbLesson] {
         sessions.compactMap { session in
             guard let date = LocalDate(iso: session.date), let index = days.firstIndex(of: date),
@@ -312,6 +314,8 @@ enum FamilyWeekLogic {
             }
             let word: String? =
                 if cancelled { l10n.t("schedule-chip-cancelled") }
+                // The office alone reads that a lesson's teacher has left the school (003 FR-027).
+                else if marksDeparted && session.teacherLeft { l10n.t("schedule-needs-teacher-ended") }
                 else if extra { l10n.t("extra-mark") }
                 else if !session.changes.isEmpty || session.status == "changed" { l10n.t("schedule-chip-changed") }
                 else if session.cover { l10n.t("cover-badge") }
@@ -322,7 +326,7 @@ enum FamilyWeekLogic {
             if overlaps && word != l10n.t("subject-week-overlap") { notes.append(l10n.t("subject-week-overlap")) }
             return MbLesson(
                 id: session.id, dayIndex: index, startMinute: start, endMinute: end, group: session.group,
-                timeLabel: digits.format("\(session.start)–\(session.end)"), room: session.room,
+                timeLabel: timeRange(session.start, session.end, digits), room: session.room,
                 teacher: session.teacher, cancelled: cancelled, statusWord: word, notes: notes, extra: extra,
                 extraType: session.extraSession?.type
             )
@@ -343,8 +347,8 @@ enum FamilyWeekLogic {
             }
         case "time":
             return l10n.t(
-                "schedule-mark-time", isolate(digits.format("\(session.start)–\(session.end)")),
-                isolate(digits.format("\(change.usualStart ?? "")–\(change.usualEnd ?? "")"))
+                "schedule-mark-time", timeRange(session.start, session.end, digits),
+                timeRange(change.usualStart ?? "", change.usualEnd ?? "", digits)
             )
         default:
             switch (session.teacher, change.usualTeacher) {

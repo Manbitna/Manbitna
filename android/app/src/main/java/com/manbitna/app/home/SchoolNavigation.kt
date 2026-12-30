@@ -22,8 +22,8 @@ internal enum class SchoolPage {
     Scan,
     // 031: school conversations.
     Conversations, ConversationDetail,
-    // 029: one pupil's progress (read only).
-    StudentProgress,
+    // 029: one pupil's progress, and the class recitation sheet of a group.
+    StudentProgress, Recitation,
     // 005 FR-033: a child-specific notice, opened from Home, the child's page or a push, outside الرسائل.
     ChildItem,
     // 039: the extra-session form (id = session when editing, relatedId = group to prefill and lock, date), the direction's list (id opens its sheet), and the session types.
@@ -38,6 +38,8 @@ internal enum class SchoolPage {
     BehaviourNotes, MyBehaviourNotes,
     // 051: «إدارة المدرسة».
     Admin,
+    // 059: a pupil's announced absences, for a verified guardian and the office (id = pupil).
+    PupilAbsences,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -64,8 +66,9 @@ internal data class SchoolRoute(
         SchoolPage.MyAbsence, SchoolPage.OfficeAbsence, SchoolPage.ReportTeacherAbsence,
         SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register,
         SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge,
-        SchoolPage.ConversationDetail, SchoolPage.StudentProgress, SchoolPage.ChildItem,
-        SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose, SchoolPage.SessionCancellation, SchoolPage.Supervision -> id != null
+        SchoolPage.ConversationDetail, SchoolPage.StudentProgress, SchoolPage.Recitation, SchoolPage.ChildItem,
+        SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose, SchoolPage.SessionCancellation, SchoolPage.Supervision,
+        SchoolPage.PupilAbsences -> id != null
         SchoolPage.ReversePayment -> id != null && relatedId != null
         else -> true
     }
@@ -108,6 +111,8 @@ internal data class SchoolAccess(
         SchoolPage.Week -> office || role == "teacher"
         SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Register, SchoolPage.Correction,
         SchoolPage.PupilAttendance, SchoolPage.SubjectWeek -> office || role == "teacher"
+        // Only a teacher assigned to the group; the server checks (029 FR-021).
+        SchoolPage.Recitation -> role == "teacher"
         SchoolPage.OwnStaff -> role == "teacher" || role == "finance_officer"
         SchoolPage.Registers, SchoolPage.ReportMyAbsence,
         SchoolPage.MyAbsences, SchoolPage.MyAbsence -> role == "teacher"
@@ -132,6 +137,8 @@ internal data class SchoolAccess(
         SchoolPage.ExtraSessions, SchoolPage.ExtraSessionTypes -> office
         // 038 FR-005: only the director and administrators handle requests; a guardian reads their own.
         SchoolPage.PresenceRequest -> office || role == "guardian"
+        // 059 FR-012: which guardian, the server says on the page.
+        SchoolPage.PupilAbsences -> office || role == "guardian"
         SchoolPage.PresenceGroup, SchoolPage.PresenceCompose -> office
         // FR-048, FR-049: which sessions, the server says on the page.
         SchoolPage.SessionCancellation -> office || role == "teacher"
@@ -151,7 +158,7 @@ internal object SubjectKindRoute {
     fun of(value: String?): com.manbitna.app.api.SubjectKind? = com.manbitna.app.api.SubjectKind.entries.firstOrNull { name(it) == value }
 }
 
-/** [root]: reached from the bottom bar or the side menu, so its header has no back (028 M01). */
+/** [root]: a page of an entry, so it shows the entry's tabs (051 FR-014). */
 internal data class SchoolEntry(val key: Int, val route: SchoolRoute, val root: Boolean = false)
 
 /**
@@ -173,20 +180,25 @@ internal class SchoolNavigation private constructor(
     val current: SchoolEntry get() = entries.last()
     val hasPrevious: Boolean get() = entries.size > 1
 
+    /** Reached from the bottom bar or the side menu, so its header has no back (028 M01). */
+    val atTop: Boolean get() = current.root && entries.size == 2
+
     fun push(route: SchoolRoute): SchoolNavigation =
         if (current.route == route || !route.hasRequiredArguments()) this
         else SchoolNavigation(scope, entries + SchoolEntry(nextKey, route), nextKey + 1)
 
     /**
      * A top-level destination (bottom bar, side menu): the stack becomes the home and that page, so Back
-     * from it returns to the home and switching never builds a long stack (022 FR-003).
+     * from it returns to the home and switching never builds a long stack (022 FR-003). A row of «المدرسة»,
+     * or a tab of the entry it opened, is [withinSchool]: the hub stays below, so Back returns to it (051 US3).
      */
-    fun jump(route: SchoolRoute): SchoolNavigation {
+    fun jump(route: SchoolRoute, withinSchool: Boolean = false): SchoolNavigation {
         val home = entries.first()
+        val below = if (withinSchool && entries.getOrNull(1)?.route?.page == SchoolPage.School) entries.take(2) else listOf(home)
         return when {
             route.page == SchoolPage.Home -> if (entries.size == 1) this else SchoolNavigation(scope, listOf(home), nextKey)
-            !route.hasRequiredArguments() || entries.size == 2 && current.root && current.route == route -> this
-            else -> SchoolNavigation(scope, listOf(home, SchoolEntry(nextKey, route, root = true)), nextKey + 1)
+            !route.hasRequiredArguments() || entries.size == below.size + 1 && current.root && current.route == route -> this
+            else -> SchoolNavigation(scope, below + SchoolEntry(nextKey, route, root = true), nextKey + 1)
         }
     }
 

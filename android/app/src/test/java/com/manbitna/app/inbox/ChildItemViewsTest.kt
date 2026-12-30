@@ -3,6 +3,7 @@ package com.manbitna.app.inbox
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -42,9 +43,27 @@ class ChildItemViewsTest {
             }
         }
         rule.onNodeWithText("عنوان n1").assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.child_items_urgent) + " · ياسين").assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.child_items_urgent) + " · ياسين", substring = true).assertIsDisplayed()
         rule.onNodeWithText(context.getString(R.string.child_items_open)).performClick()
         assertEquals(1, opened.size)
+    }
+
+    /** 040 FR-014, FR-031: two notes about one child are told apart by kind and date, never by their text. */
+    @Test
+    fun aBehaviourNoteSaysItsKindTheChildAndTheDate() {
+        val note = item("n1", ChildItem.State.OPEN).copy(itemType = "behaviour_note")
+        rule.setContent {
+            MbTheme(layoutDirection = LayoutDirection.Rtl) {
+                androidx.compose.foundation.layout.Column {
+                    ChildItemCard(note.copy(kindLabel = "إشادة", praise = true), "سعاد", {})
+                    ChildItemCard(note.copy(kindLabel = "ملاحظة"), "سعاد", {})
+                }
+            }
+        }
+        rule.onNodeWithText("إشادة · سعاد · ", substring = true).assertTextContains("20", substring = true)
+        rule.onNodeWithText("ملاحظة · سعاد · ", substring = true).assertTextContains("20", substring = true)
+        rule.onNodeWithText(context.getString(R.string.behaviour_family_read_praise)).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.behaviour_family_read)).assertIsDisplayed()
     }
 
     @Test

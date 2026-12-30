@@ -71,9 +71,11 @@ struct MarkOp: Codable, Equatable, Sendable {
     var studentId: String
     var mark: RegisterMark?
     var markedAt: String
+    /// The mark the phone showed when the person acted (004 FR-026); nil when the pupil was unmarked.
+    var fromMark: RegisterMark?
 
     enum CodingKeys: String, CodingKey {
-        case opId = "op_id", studentId = "student_id", mark, markedAt = "marked_at"
+        case opId = "op_id", studentId = "student_id", mark, markedAt = "marked_at", fromMark = "from_mark"
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -82,6 +84,7 @@ struct MarkOp: Codable, Equatable, Sendable {
         try c.encode(studentId, forKey: .studentId)
         try c.encode(mark, forKey: .mark)
         try c.encode(markedAt, forKey: .markedAt)
+        try c.encodeIfPresent(fromMark, forKey: .fromMark)
     }
 }
 
@@ -118,9 +121,11 @@ struct RosterPupil: Codable, Equatable, Hashable, Sendable {
     var source: String?
     /// Takes part in a school activity overlapping the session (047 FR-025). Optional: older copies have none.
     var activity: Bool?
+    /// The family announced an absence for the session's day (059 FR-007): no mark, and never the reason. Optional as above.
+    var announced: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case studentId = "student_id", name, mark, source, activity
+        case studentId = "student_id", name, mark, source, activity, announced
     }
 }
 
@@ -155,9 +160,11 @@ struct RegisterCan: Codable, Equatable, Sendable {
     var correct: Bool
     var release: Bool
     var submitLate: Bool
+    /// May change an absence into an excused one (004 FR-029). Optional: older copies have none.
+    var excuse: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case write, submit, correct, release, submitLate = "submit_late"
+        case write, submit, correct, release, submitLate = "submit_late", excuse
     }
 }
 
@@ -208,9 +215,26 @@ struct RegisterListing: Codable, Equatable, Sendable {
     var cover: Bool
     var rosterSize: Int
     var canWrite: Bool
+    /// `todo`, `upcoming`, `closed` or `sent`, as the school sorts it (004 FR-028). Optional: older copies have none.
+    var view: String?
 
     enum CodingKeys: String, CodingKey {
-        case session, scope, status, dueAt = "due_at", cover, rosterSize = "roster_size", canWrite = "can_write"
+        case session, scope, status, dueAt = "due_at", cover, rosterSize = "roster_size", canWrite = "can_write", view
+    }
+
+    /// The list the register belongs to.
+    var listView: String {
+        if status == "submitted" { return "sent" }
+        return view ?? (canWrite ? "todo" : "closed")
+    }
+
+    /// A row saved earlier, as it reads at `now` (school time, `yyyy-MM-dd HH:mm`): a session that has started since
+    /// is no longer upcoming.
+    func at(_ now: String) -> RegisterListing {
+        guard view == "upcoming", canWrite, "\(session.sessionDate) \(session.startTime.prefix(5))" <= now else { return self }
+        var item = self
+        item.view = "todo"
+        return item
     }
 }
 
@@ -226,7 +250,7 @@ struct RegisterSummary: Codable, Equatable, Sendable {
     }
 }
 
-/// One op that lost to a newer mark: the phone adopts `serverMark` (004 R3).
+/// One op the school refused, for a newer mark or one the phone did not name: the phone adopts `serverMark` (004 R3).
 struct SyncConflict: Codable, Equatable, Sendable {
     var studentId: String
     var serverMark: RegisterMark?
@@ -306,6 +330,8 @@ struct PupilMark: Codable, Equatable, Sendable {
     var markedAt: String
     var opId: String
     var batchId: String?
+    /// The mark this tap replaces, nil when the pupil was unmarked (004 FR-026).
+    var fromMark: RegisterMark?
 }
 
 /// The roster as last fetched, with its clock: never shown after `usableUntil`.
@@ -337,15 +363,17 @@ enum SyncIndicator: String, Sendable {
     case savedLocal, submittedLocal, sending, sent, failed, needsSignIn, needsDiscardConfirm
 }
 
+/// A mark the school does not have, for a register sent elsewhere (004 FR-030); nil: the phone had cleared the pupil.
 struct ProposedCorrection: Equatable, Sendable {
     var studentId: String
-    var proposedMark: RegisterMark
+    var proposedMark: RegisterMark?
 }
 
 /// Android `FlushOutcome`: read back from the file, so it is the same after a restart.
 struct FlushOutcome: Equatable, Sendable {
     var indicator: SyncIndicator
     var receivedAt: String?
+    /// Changes the school refused, kept until the person marks the pupil again or sends the register (FR-026).
     var conflicts: [SyncConflict] = []
     var proposedCorrections: [ProposedCorrection] = []
     /// Unsent work older than 72 hours: the screen asks to send or discard it.
@@ -370,6 +398,8 @@ struct UnsentWork: Equatable, Sendable {
     var groupLabel: String
     var sessionDate: String
     var marks: Int
+    /// Of those, marks that differ from a register already sent: nothing can send them any more (004 FR-030).
+    var differing = 0
 }
 
 /// A register with work to send, by owner.
@@ -403,6 +433,8 @@ struct OfflineRegister: Codable, Equatable, Sendable {
     /// 040 behaviour notes: notes written from this register, sent after its marks. Optional so files written
     /// before 040 still decode.
     var notes: [QueuedNote]?
+    /// Changes the school refused that the person has not dealt with yet: they stop a submission (004 FR-026).
+    var conflicts: [SyncConflict]?
 
     init(owner: OfflineScope, sessionId: String, date: String = "") {
         self.owner = owner
@@ -414,7 +446,7 @@ struct OfflineRegister: Codable, Equatable, Sendable {
     /// tap and its queue entry cannot get out of step.
     var openBatch: [MarkOp] {
         marks.filter { $0.value.batchId == nil }
-            .map { MarkOp(opId: $0.value.opId, studentId: $0.key, mark: $0.value.mark, markedAt: $0.value.markedAt) }
+            .map { MarkOp(opId: $0.value.opId, studentId: $0.key, mark: $0.value.mark, markedAt: $0.value.markedAt, fromMark: $0.value.fromMark) }
             .sorted { ($0.markedAt, $0.studentId) < ($1.markedAt, $1.studentId) }
     }
 
@@ -440,11 +472,37 @@ struct OfflineRegister: Codable, Equatable, Sendable {
     // MARK: Transitions (004 R3; Android `SyncEngine`)
 
     /// Stores taps: a pupil's row is replaced by the new tap (new op id, open); a batch already
-    /// sealed keeps the earlier op.
-    mutating func record(_ taps: [String: RegisterMark?], at markedAt: String, newId: () -> String) {
+    /// sealed keeps the earlier op. Each tap names the mark it replaces (FR-026): what the school was
+    /// last told or, when nothing is on its way, what the screen showed (`shown`, unmarked when absent).
+    mutating func record(_ taps: [String: RegisterMark?], shown: [String: RegisterMark] = [:], at markedAt: String, newId: () -> String) {
+        let live = liveBatches
         for (student, mark) in taps.sorted(by: { $0.key < $1.key }) {
-            marks[student] = PupilMark(mark: mark, markedAt: markedAt, opId: newId(), batchId: nil)
+            let from: RegisterMark? = if let row = marks[student], row.batchId.map({ live.contains($0) }) ?? true {
+                row.batchId == nil ? row.fromMark : row.mark
+            } else {
+                shown[student]
+            }
+            marks[student] = PupilMark(mark: mark, markedAt: markedAt, opId: newId(), batchId: nil, fromMark: from)
         }
+        // Marked again: the person has dealt with what the school kept for these pupils.
+        setConflicts((conflicts ?? []).filter { !taps.keys.contains($0.studentId) })
+    }
+
+    /// Batches still on their way to the school.
+    private var liveBatches: Set<String> {
+        Set(sealedBatches.filter { $0.state == .queued || $0.state == .needsSignIn }.map(\.batchId))
+    }
+
+    private mutating func setConflicts(_ list: [SyncConflict]) { conflicts = list.isEmpty ? nil : list }
+
+    /// Seals the submission, unless the school refused a change the person has not been shown (`seen`):
+    /// false then, and nothing is submitted (FR-026).
+    mutating func sealSubmission(_ rosterIds: [String], baseRevision: Int?, lateReason: String?, seen: [SyncConflict],
+                                 now: Date, newId: () -> String) -> Bool {
+        guard (conflicts ?? []).allSatisfy(seen.contains) else { return false }
+        conflicts = nil
+        _ = seal(submit: rosterIds, baseRevision: baseRevision, lateReason: lateReason, now: now, newId: newId)
+        return true
     }
 
     /// Seals the open batch (and the submission, if any) into one batch; nil when nothing waits.
@@ -468,7 +526,7 @@ struct OfflineRegister: Codable, Equatable, Sendable {
 
     /// The marks still on their way: they override the school's marks when the register opens.
     var pendingMarks: [String: RegisterMark?] {
-        let live = Set(sealedBatches.filter { $0.state == .queued || $0.state == .needsSignIn }.map(\.batchId))
+        let live = liveBatches
         var result: [String: RegisterMark?] = [:]
         for (student, row) in marks where row.batchId.map({ live.contains($0) }) ?? true {
             result.updateValue(row.mark, forKey: student)
@@ -507,18 +565,35 @@ struct OfflineRegister: Codable, Equatable, Sendable {
         listing?.item.status = status
         schoolStatus = status
         receivedAt = receipt.receivedAt
+        setConflicts(status == "submitted" ? [] : (conflicts ?? []).filter { old in
+            !receipt.conflicts.contains { $0.studentId == old.studentId }
+        } + receipt.conflicts)
     }
 
-    /// An incomplete submission (atomic at the school: nothing applied): its marks wait again with
-    /// their own op ids, and the roster shows who is still missing.
+    /// A submission that was not applied: its marks wait again, with their own op ids, as a draft, and
+    /// the roster, when the school sent one, shows who is still missing.
     mutating func requeue(_ batchId: String, schoolRoster: [RosterPupil]) {
-        guard let batch = sealedBatches.first(where: { $0.batchId == batchId }) else { return }
+        guard let index = sealedBatches.firstIndex(where: { $0.batchId == batchId }) else { return }
+        let batch = sealedBatches[index]
+        // The school never got these marks, so a newer tap takes over what they replaced (FR-026).
+        // It may sit in a later batch, which has not been sent yet: batches leave in order.
+        var replaced = Set(batch.body.ops.map(\.studentId))
+        let from = Dictionary(batch.body.ops.map { ($0.studentId, $0.fromMark) }, uniquingKeysWith: { first, _ in first })
+        for i in sealedBatches.indices.dropFirst(index + 1) where sealedBatches[i].state == .queued {
+            for j in sealedBatches[i].body.ops.indices {
+                let student = sealedBatches[i].body.ops[j].studentId
+                if replaced.remove(student) != nil { sealedBatches[i].body.ops[j].fromMark = from[student] ?? nil }
+            }
+        }
         for op in batch.body.ops {
             if let row = marks[op.studentId] {
-                // A newer tap may already wait for this pupil: it is kept.
-                if row.batchId == batchId { marks[op.studentId]?.batchId = nil }
+                if row.batchId == batchId {
+                    marks[op.studentId]?.batchId = nil
+                } else if row.batchId == nil, replaced.contains(op.studentId) {
+                    marks[op.studentId]?.fromMark = op.fromMark
+                }
             } else {
-                marks[op.studentId] = PupilMark(mark: op.mark, markedAt: op.markedAt, opId: op.opId, batchId: nil)
+                marks[op.studentId] = PupilMark(mark: op.mark, markedAt: op.markedAt, opId: op.opId, batchId: nil, fromMark: op.fromMark)
             }
         }
         sealedBatches.removeAll { $0.batchId == batchId }
@@ -526,7 +601,9 @@ struct OfflineRegister: Codable, Equatable, Sendable {
             var known: [String: RegisterMark?] = [:]
             for entry in cached.view.roster { known.updateValue(entry.mark, forKey: entry.studentId) }
             // Names and order from the school; marks stay the school's own, not this batch's.
-            cached.view.roster = schoolRoster.map { RosterPupil(studentId: $0.studentId, name: $0.name, mark: known[$0.studentId] ?? nil) }
+            cached.view.roster = schoolRoster.map {
+                RosterPupil(studentId: $0.studentId, name: $0.name, mark: known[$0.studentId] ?? nil, activity: $0.activity, announced: $0.announced)
+            }
             roster = cached
         }
     }
@@ -557,15 +634,38 @@ struct OfflineRegister: Codable, Equatable, Sendable {
             roster = cached
         }
         schoolStatus = "submitted"
+        conflicts = nil
+    }
+
+    /// Marks of a register sent elsewhere that the school has too are no longer unsent; the rest wait for the
+    /// person (FR-030).
+    mutating func dropMatching(_ view: RegisterSnapshot) {
+        let superseded = Set(sealedBatches.filter { $0.state == .superseded }.map(\.batchId))
+        for pupil in view.roster {
+            if let row = marks[pupil.studentId], let id = row.batchId, superseded.contains(id), row.mark == pupil.mark {
+                marks.removeValue(forKey: pupil.studentId)
+            }
+        }
+        let kept = Set(marks.values.compactMap(\.batchId))
+        sealedBatches.removeAll { $0.state == .superseded && !kept.contains($0.batchId) }
+    }
+
+    /// Unsent marks that differ from a register already sent.
+    var differingMarks: Int {
+        let superseded = Set(sealedBatches.filter { $0.state == .superseded }.map(\.batchId))
+        return marks.values.count { $0.batchId.map(superseded.contains) ?? false }
     }
 
     /// Where the register's marks stand (Android `SyncEngine.outcome`).
     func outcome(now: Date) -> FlushOutcome {
-        let stale = oldestUnsentAt.map { now.timeIntervalSince($0) > offlineRetention } ?? false
         let superseded = Set(sealedBatches.filter { $0.state == .superseded }.map(\.batchId))
+        // Marks of a register sent elsewhere have their own notice: they can no longer be "sent now".
+        let waitingSince = marks.values.filter { !($0.batchId.map(superseded.contains) ?? false) }.compactMap { WireTime.date($0.markedAt) }
+            + sealedBatches.filter { $0.state != .superseded }.map(\.createdAt)
+        let stale = waitingSince.min().map { now.timeIntervalSince($0) > offlineRetention } ?? false
         let proposals = marks.compactMap { student, row -> ProposedCorrection? in
-            guard let id = row.batchId, superseded.contains(id), let mark = row.mark else { return nil }
-            return ProposedCorrection(studentId: student, proposedMark: mark)
+            guard let id = row.batchId, superseded.contains(id) else { return nil }
+            return ProposedCorrection(studentId: student, proposedMark: row.mark)
         }.sorted { $0.studentId < $1.studentId }
         let queued = sealedBatches.filter { $0.state == .queued }
         let waiting = marks.values.contains { $0.batchId == nil }
@@ -574,7 +674,6 @@ struct OfflineRegister: Codable, Equatable, Sendable {
         let indicator: SyncIndicator =
             if signIn { .needsSignIn }
             else if blocked != nil { .needsDiscardConfirm }
-            else if !superseded.isEmpty { .failed }
             else if queued.contains(where: { $0.attempts >= 3 }) { .failed }
             else if state == .sending { .sending }
             else if queued.contains(where: \.isSubmit) { .submittedLocal }
@@ -583,6 +682,7 @@ struct OfflineRegister: Codable, Equatable, Sendable {
         return FlushOutcome(
             indicator: indicator,
             receivedAt: receivedAt,
+            conflicts: conflicts ?? [],
             proposedCorrections: proposals,
             hasStaleUnsent: stale,
             problemCode: blocked?.problemCode ?? sealedBatches.first { $0.state != .queued }?.problemCode,
@@ -801,17 +901,17 @@ actor RegisterStore {
     // MARK: Taps
 
     /// Stores one tap: one atomic write.
-    func recordMark(_ owner: OfflineScope, _ sessionId: String, student: String, mark: RegisterMark?) throws {
-        try recordMarks(owner, sessionId, [student: mark])
+    func recordMark(_ owner: OfflineScope, _ sessionId: String, student: String, mark: RegisterMark?, shown: RegisterMark? = nil) throws {
+        try recordMarks(owner, sessionId, [student: mark], shown: shown.map { [student: $0] } ?? [:])
     }
 
     /// Stores several taps ("mark remaining present", undo) in one atomic write. Never waits for a
     /// send in progress.
-    func recordMarks(_ owner: OfflineScope, _ sessionId: String, _ taps: [String: RegisterMark?]) throws {
+    func recordMarks(_ owner: OfflineScope, _ sessionId: String, _ taps: [String: RegisterMark?], shown: [String: RegisterMark] = [:]) throws {
         if taps.isEmpty { return }
         try mutate(owner, sessionId) { register, now, newId in
             var r = register ?? OfflineRegister(owner: owner, sessionId: sessionId)
-            r.record(taps, at: WireTime.string(now), newId: newId)
+            r.record(taps, shown: shown, at: WireTime.string(now), newId: newId)
             register = r
         }
     }
@@ -825,6 +925,17 @@ actor RegisterStore {
             let batch = r.seal(submit: submit, baseRevision: baseRevision, lateReason: lateReason, now: now, newId: newId)
             if batch != nil { register = r }
             return batch
+        }
+    }
+
+    /// Seals the submission unless a refused change was not shown yet (`OfflineRegister.sealSubmission`).
+    func sealSubmission(_ owner: OfflineScope, _ sessionId: String, rosterIds: [String], baseRevision: Int?,
+                        lateReason: String?, seen: [SyncConflict]) throws -> Bool {
+        try mutate(owner, sessionId) { register, now, newId in
+            var r = register ?? OfflineRegister(owner: owner, sessionId: sessionId)
+            let sealed = r.sealSubmission(rosterIds, baseRevision: baseRevision, lateReason: lateReason, seen: seen, now: now, newId: newId)
+            if sealed { register = r }
+            return sealed
         }
     }
 
@@ -846,7 +957,14 @@ actor RegisterStore {
             r.date = view.session.sessionDate
             r.groupLabel = view.session.group.label
             r.startTime = view.session.startTime
+            if view.status == "submitted" { r.dropMatching(view) }
+            // Asked for before an acknowledgment and answered after it: the copy keeps the acknowledged marks (FR-027).
+            if let kept = r.roster?.view, kept.revision > view.revision {
+                register = r
+                return
+            }
             r.schoolStatus = view.status
+            if view.status == "submitted" { r.conflicts = nil }
             if OfflineRegister.isSubstitute(view, role: owner.role) {
                 r.roster = nil
             } else {
@@ -887,11 +1005,11 @@ actor RegisterStore {
         }
     }
 
-    /// Cached rows dated in `[from, to)` that may still be shown; cover rows only online.
-    func cachedList(_ owner: OfflineScope, from: String, to: String) -> [RegisterListing] {
+    /// Cached rows that may still be shown; cover rows only online.
+    func cachedList(_ owner: OfflineScope) -> [RegisterListing] {
         let now = now()
         return registers(owner).compactMap { r in
-            guard let l = r.listing, l.usableUntil > now, r.date >= from, r.date < to, !l.item.cover else { return nil }
+            guard let l = r.listing, l.usableUntil > now, !l.item.cover else { return nil }
             return l.item
         }
     }
@@ -963,7 +1081,7 @@ actor RegisterStore {
     private func unsent(_ accountKey: String) -> [UnsentWork] {
         everything().filter { $0.owner.accountKey == accountKey && $0.hasUnsent }
             // shortcut: notes counted as marks in the unsent wording (040), until a notes string exists.
-            .map { UnsentWork(owner: $0.owner, sessionId: $0.sessionId, groupLabel: $0.groupLabel, sessionDate: $0.date, marks: $0.marks.count + $0.waitingNotes.count) }
+            .map { UnsentWork(owner: $0.owner, sessionId: $0.sessionId, groupLabel: $0.groupLabel, sessionDate: $0.date, marks: $0.marks.count + $0.waitingNotes.count, differing: $0.differingMarks) }
             .sorted { ($0.sessionDate, $0.groupLabel, $0.sessionId) < ($1.sessionDate, $1.groupLabel, $1.sessionId) }
     }
 

@@ -14,17 +14,16 @@ re-checks access at read; office routes answer only request handlers (FR-005).
 | GET | `/s/{slug}/{role}/presence/{rid}` | Tracking page of one pupil request, with history | FR-021, FR-032 |
 | GET | `/s/{slug}/{role}/presence/groups/{gid}` | Group tracking: counts, rows by what needs action | FR-021 |
 | GET | `/s/{slug}/{role}/presence/groups/{gid}/print` | Printable collection list, no reason; appends `printed` | FR-025 |
-| POST | `/s/{slug}/{role}/presence/{rid}/remind` | Remind outstanding | 005 FR-019 |
-| GET/POST | `/s/{slug}/{role}/presence/{rid}/handover` | «سُلِّم» modal: who collected | FR-025 |
+| POST | `/s/{slug}/{role}/presence/{rid}/remind?back=` | Remind outstanding; the answer says how many were reminded and how many need a call | 005 FR-019, FR-065 |
+| GET/POST | `/s/{slug}/{role}/presence/{rid}/handover?back=` | «سُلِّم» modal: who collected. `back` (`<group id>?<view and search>`), also taken by the call sheet, returns to the group list | FR-025, FR-065 |
 | GET/POST | `/s/{slug}/{role}/presence/{rid}/cancel` | Cancel modal with reason | FR-026 |
 | POST | `/s/{slug}/{role}/presence/{rid}/close` | Close a non-urgent request | data model |
 | — | existing call sheet, opened with `purpose=presence_request&request={rid}` | Calls and outcome | FR-024 |
 
 ### Changes to existing office pages
 
-- `cover_cancel_confirm` (004): option block ticked by default, counts, exclusions with cause,
-  optional waiting place, guardian text preview; the existing confirm POST carries
-  `ask_guardians` and `waiting_place` (FR-009–FR-011). Shown only to request handlers.
+- `cover_cancel_confirm` (004): removed on 2026-12-29; the direction uses the one confirmation of FR-047, and nobody
+  else cancels from the desk (FR-048).
 - `office/today.html` («حصص اليوم»): urgent strip above the table and a rail badge while an urgent
   request is open; the cancelled row shows «ملغاة» and one link «ردود الأولياء n/m» (FR-022, FR-023).
 - Student record: «طلب حضور وليّ الأمر» is the first page-header action and the running-request banner,

@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{# The short list of a pupil with several guardians to invite (057 FR-023): each one, and all of them. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/invite.html" as invite %}
+{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/invite.js" defer></script>{% endblock %}
+{% block page %}
+{% call fb::sheet("invite-sheet", title, tr.t("action-close"), "default", true, back) %}
+<ul class="rows" data-testid="invite-guardians">{% for g in guardians %}<li class="row"><span class="row-main"><span class="row-text"><span class="row-primary"><bdi>{{ g.name }}</bdi></span><span class="row-secondary">{{ g.offer.chip_label }}</span></span></span>{% if let Some(a) = g.offer.button %}{{ invite::action(a, "secondary", false) }}{% endif %}</li>{% endfor %}</ul>
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  {% for id in people %}<input type="hidden" name="person_id" value="{{ id }}">{% endfor %}
+  <div class="sheet-actions"><button type="submit" class="btn" data-variant="primary"><span class="btn-label">{{ tr.t("invite-guardians-all") }}</span></button><a class="btn" data-variant="secondary" href="{{ back }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
+</form>
+{% endcall %}
+{% endblock %}

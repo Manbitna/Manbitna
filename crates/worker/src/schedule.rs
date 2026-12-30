@@ -55,7 +55,7 @@ pub struct Job {
 /// imports) and 003 the daily timetable catch-up (no cron trigger of its own: it runs in the 02:00 UTC
 /// tick) and 004 the every-tick `outbox_sweep` (no cron trigger of its own either). A demo build (feature 010) adds
 /// `demo.erase_expired` on every tick: no cron trigger is added, the one `*/10 * * * *` trigger runs it.
-pub const JOB_COUNT: usize = 9 + cfg!(feature = "demo") as usize;
+pub const JOB_COUNT: usize = 10 + cfg!(feature = "demo") as usize;
 
 pub static JOBS: [Job; JOB_COUNT] = [
     Job {
@@ -103,6 +103,12 @@ pub static JOBS: [Job; JOB_COUNT] = [
         name: "presence.retention",
         cadence: Cadence::Daily,
         run: presence_retention,
+    },
+    // 059 FR-017: erases the reasons of old announced absences.
+    Job {
+        name: "pupil_absence.retention",
+        cadence: Cadence::Daily,
+        run: pupil_absence_retention,
     },
     #[cfg(feature = "demo")]
     Job {
@@ -245,6 +251,14 @@ fn presence_retention(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     })
 }
 
+/// Daily: erases the reason of announced absences 90 days past (059 FR-017). Counts only.
+fn pupil_absence_retention(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let n = app::pupil_absences::retention(&ctx.db, ctx.now_ms).await?;
+        Ok(format!("erased {n} reasons of announced absences"))
+    })
+}
+
 // Feature 010
 
 /// Every tick, demo builds only: erases up to 5 copies idle for 7 days and prunes the address counts
@@ -315,6 +329,7 @@ mod tests {
             ("outbox_sweep", Cadence::EveryTick),
             ("presence.escalate_backstop", Cadence::EveryTick),
             ("presence.retention", Cadence::Daily),
+            ("pupil_absence.retention", Cadence::Daily),
         ];
         // Feature 010: the demo build adds its cleanup, and only it (no cron trigger of its own).
         if cfg!(feature = "demo") {

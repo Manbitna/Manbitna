@@ -1,11 +1,15 @@
 package com.manbitna.app.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -74,7 +81,6 @@ enum class MbFieldKind {
     Ltr,
     Number,
     Amount,
-    Time,
 }
 
 /** #40 Field message · رسالة الحقل (help or error with cross shape). */
@@ -110,6 +116,33 @@ fun MbFieldMessage(
     }
 }
 
+/**
+ * Brings a refused field into view and gives it the focus (002, a refused form): [attempt] counts the submits, so the
+ * same field shows again after a second refusal.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.revealOnError(active: Boolean, attempt: Int): Modifier {
+    val view = remember { BringIntoViewRequester() }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(active, attempt) {
+        if (!active) return@LaunchedEffect
+        // A field without a keyboard (a choice, a date) cannot take the focus in touch mode; it is still shown.
+        runCatching { focus.requestFocus() }
+        view.bringIntoView()
+    }
+    return bringIntoViewRequester(view).focusRequester(focus).focusGroup()
+}
+
+/** Scrolls what a field just opened under itself (a calendar, the hours) into view: in a sheet it opens below the edge. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Modifier.showWhenOpened(): Modifier {
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { view.bringIntoView() }
+    return bringIntoViewRequester(view)
+}
+
 /** #4 Text field · حقل نصي. */
 @Composable
 fun MbTextField(
@@ -135,7 +168,7 @@ fun MbTextField(
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
-    val isLtr = kind == MbFieldKind.Ltr || kind == MbFieldKind.Number || kind == MbFieldKind.Amount || kind == MbFieldKind.Time
+    val isLtr = kind == MbFieldKind.Ltr || kind == MbFieldKind.Number || kind == MbFieldKind.Amount
     val hasError = !error.isNullOrEmpty()
 
     val borderWidth = if (hasError || focused) 2.dp else space.hair
@@ -150,7 +183,6 @@ fun MbTextField(
     val keyboardType = when (kind) {
         MbFieldKind.Number, MbFieldKind.Amount -> KeyboardType.Number
         MbFieldKind.Ltr -> KeyboardType.Email
-        MbFieldKind.Time -> KeyboardType.Ascii
         MbFieldKind.Text -> KeyboardType.Text
     }
 
@@ -181,7 +213,6 @@ fun MbTextField(
                     onValueChange = { raw ->
                         val next = when (kind) {
                             MbFieldKind.Number, MbFieldKind.Amount -> normalizeArabicDigits(raw)
-                            MbFieldKind.Time -> normalizeArabicDigits(raw).filter { it.isDigit() || it == ':' }.take(5)
                             else -> raw
                         }
                         onValueChange(next)
@@ -189,11 +220,15 @@ fun MbTextField(
                     enabled = enabled,
                     readOnly = readOnly,
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = keyboardType, imeAction = imeAction,
+                        // An address is typed in Latin letters, whatever the keyboard's language (001 FR-028).
+                        hintLocales = LocaleList("en").takeIf { kind == MbFieldKind.Ltr },
+                    ),
                     keyboardActions = keyboardActions,
-                    textStyle = (if (kind == MbFieldKind.Time) type.mono else type.body).copy(
+                    textStyle = type.body.copy(
                         color = if (enabled) colors.fg else colors.stone,
-                        fontFeatureSettings = if (kind == MbFieldKind.Amount || kind == MbFieldKind.Time) "tnum" else null,
+                        fontFeatureSettings = if (kind == MbFieldKind.Amount) "tnum" else null,
                         textDirection = if (isLtr) TextDirection.Ltr else TextDirection.Content,
                     ),
                     cursorBrush = SolidColor(colors.main),
@@ -320,7 +355,11 @@ fun MbCodeInput(
     locked: Boolean = false,
     resendLabel: String? = null,
     onResend: (() -> Unit)? = null,
+    /** The page asks for nothing else, so the keyboard opens on it. */
+    autoFocus: Boolean = false,
 ) {
+    val focus = remember { FocusRequester() }
+    if (autoFocus) LaunchedEffect(Unit) { focus.requestFocus() }
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
@@ -383,6 +422,7 @@ fun MbCodeInput(
                     modifier = Modifier
                         .matchParentSize()
                         .alpha(0.01f)
+                        .focusRequester(focus)
                         .onFocusChanged { focused = it.isFocused }
                         .semantics {
                             contentDescription = label

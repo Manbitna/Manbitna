@@ -9,7 +9,6 @@
 {% import "components/actions.html" as actions %}
 {% import "components/choices.html" as choices %}
 {% import "components/feedback.html" as fb %}
-{% import "components/content.html" as content %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name) }}
@@ -25,10 +24,11 @@
 </section>
 
 <form method="post" action="{{ action }}" class="stack student-form" novalidate>
+  <button type="submit" hidden></button>
   {% if let Some(c) = conflict %}
   <section class="stack" role="alert">
     {{ fb::banner("warning", tr.t("students-conflict-phone")) }}
-    <ul class="rows">{% for m in c.phones %}{{ content::row(m.primary, "", "", "", m.primary, "", "", "") }}{% endfor %}</ul>
+    {% include "students/_phone_matches.html" %}
     {% call choices::checkbox("confirm_phone", tr.t("students-confirm-phone"), false, false, false, "", "1", "") %}{% endcall %}
     <p class="t-small">{{ tr.t("students-conflict-hint") }}</p>
   </section>

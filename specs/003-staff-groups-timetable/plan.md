@@ -323,3 +323,10 @@ Reuse the existing invitation email port and demo mailbox. There is no new depen
 schema change or push notification. Display validation and mail outcomes in the existing
 localized feedback components. Check unauthorized invitation requests, other-school
 search and IDs, shared guardian links, and replay using the same submission identifier.
+
+## Amendment 2026-12-29 · changes that apply and reach people (FR-024 to FR-028)
+
+A change draft equal to the session is refused in `db::changes::drafts::create`. The web form sends every
+differing value as one publication. Publishing writes one `notify_families` outbox row for the families and staff
+alerts for the teachers, in the same transaction; the queue projects one notice per group and day, as 038 does
+for a cancellation. No new dependency.
