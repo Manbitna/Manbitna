@@ -8,10 +8,11 @@
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 <p><bdi>{{ subtitle }}</bdi> · {{ state }}</p>
 {% if !notice.is_empty() %}{{ fb::banner("success", notice, "", "", tr.t("action-close")) }}{% endif %}
+{% for w in warnings %}{{ fb::banner("warning", w, "", "", tr.t("action-close")) }}{% endfor %}
 {% if !error.is_empty() %}{{ fb::banner("danger", error, "", "", tr.t("action-close")) }}{% endif %}
 <form class="stack" method="post" action="{{ action }}">
 {% for d in days %}
-<fieldset class="card stack">
+<fieldset class="card stack"{% if d.landing %} id="landing"{% endif %}>
   <legend><b>{{ d.label }}</b></legend>
   {% if !d.closed.is_empty() %}<p>{{ d.closed }}</p>
   {% else %}
@@ -27,7 +28,7 @@
     <table class="table"><tbody>{% for p in d.pupils %}
       <tr><td><bdi>{{ p.name }}</bdi></td><td>
         <input type="hidden" name="pupil_{{ d.id }}" value="{{ p.id }}">
-        <select name="mark_{{ d.id }}_{{ p.id }}" aria-label="{{ p.name }}">
+        <select name="mark_{{ d.id }}_{{ p.id }}" aria-label="{{ p.name }}"{% if loop.first && d.landing %} autofocus{% endif %}>
           <option value="">{{ tr.t("paper-mark-present") }}</option>
           <option value="absent"{% if p.mark == "absent" %} selected{% endif %}>{{ tr.t("paper-mark-absent") }}</option>
           <option value="late"{% if p.mark == "late" %} selected{% endif %}>{{ tr.t("paper-mark-late") }}</option>

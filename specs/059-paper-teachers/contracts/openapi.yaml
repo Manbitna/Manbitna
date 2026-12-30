@@ -195,6 +195,8 @@ components:
         title: { type: string }
         teacher: { type: string }
         period: { type: string }
+        group: { type: string }
+        state_label: { type: string }
         state: { type: string, enum: [unprinted, with_teacher, not_returned, returned, entered, replaced] }
         missing: { type: string, description: 'Worded by the server, e.g. «بقي يوم الثلاثاء»' }
         replaced_by: { type: string, format: uuid }
@@ -222,6 +224,7 @@ components:
         warnings: { type: array, items: { type: string } }
         returned: { type: integer }
         expected: { type: integer }
+        still_expected: { type: array, items: { $ref: '#/components/schemas/SheetSummary' } }
     SheetPage:
       type: object
       required: [items, counts]
@@ -231,6 +234,9 @@ components:
           type: object
           required: [waiting, not_returned, unprinted, entered]
           properties: { waiting: { type: integer }, not_returned: { type: integer }, unprinted: { type: integer }, entered: { type: integer } }
+        teachers:
+          type: array
+          items: { type: object, required: [staff_id, name, on_paper], properties: { staff_id: { type: string, format: uuid }, name: { type: string }, on_paper: { type: boolean } } }
         next_cursor: { type: string }
     SheetRequest:
       type: object
@@ -280,6 +286,9 @@ components:
               id: { type: string, format: uuid }
               label: { type: string }
               state: { type: string, enum: [open, sent, upcoming, cancelled] }
+              alerts: { type: boolean, description: Sending alerts families }
+              landing: { type: boolean, description: The column a scan opens on }
+              students: { type: array, items: { type: string, format: uuid }, description: The roster that day }
               marks: { type: object, additionalProperties: { type: string } }
         exercises:
           type: array

@@ -92,6 +92,8 @@ pub async fn purge_register_syncs(tx: &impl GenericClient) -> Result<i32> {
 pub enum Refusal {
     NotFound,
     Forbidden,
+    /// A teacher who works on paper gets no late-register reminder (059 FR-002).
+    PaperTeacher,
     CoverAccessEnded,
     SessionCancelled,
     SessionInFuture,
@@ -1895,6 +1897,21 @@ pub async fn remind(
             submitted_at: None,
             released_at: None,
         }));
+    }
+
+    let paper = req
+        .tx
+        .query_typed(
+            "SELECT 1 FROM app.session_teacher_of_record sor \
+               JOIN staff st ON st.school_id = sor.school_id AND st.id = sor.staff_id \
+              WHERE sor.school_id = (SELECT app.current_school_id()) AND sor.session_id = $1 \
+                AND (SELECT m.on_paper FROM staff_work_marks m WHERE m.school_id = st.school_id AND m.person_id = st.person_id \
+                      ORDER BY m.set_at DESC, m.id DESC LIMIT 1)",
+            &[(&session_id, Type::UUID)],
+        )
+        .await?;
+    if !paper.is_empty() {
+        return Err(Refusal::PaperTeacher);
     }
 
     let ev = Event::register_reminder(session_id, now);

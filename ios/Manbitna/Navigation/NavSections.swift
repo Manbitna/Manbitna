@@ -61,7 +61,8 @@ enum SchoolSections {
             tab("late-registers", .Outstanding, "ops-tab-outstanding"),
             tab("absent", .AbsentPupils, "place-absent"),
             tab("cover", .CoverDesk, "place-cover"),
-            tab("release", .ReleaseQueue, "place-release")
+            tab("release", .ReleaseQueue, "place-release"),
+            tab("sheets", .Paper, "paper-title")
         ),
         place(
             "week", "nav-timetable", "calendar-days",

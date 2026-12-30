@@ -1,0 +1,33 @@
+{% extends "layouts/app.html" %}
+{# Checking the pile in (059 FR-046): a number, or a link a hand scanner types, then Enter. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/inputs.html" as inputs %}
+{% block page %}
+<div class="stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if !said.is_empty() %}{{ fb::banner("success", said, "", "", tr.t("action-close")) }}{% endif %}
+{% for w in warnings %}{{ fb::banner("warning", w, "", "", tr.t("action-close")) }}{% endfor %}
+{% if !error.is_empty() %}{{ fb::banner("danger", error, "", "", tr.t("action-close")) }}{% endif %}
+<form class="card stack" method="post" action="{{ action }}">
+  <label>{{ tr.t("paper-check-in-field") }} <input name="sheet" autofocus required maxlength="200" autocomplete="off" dir="ltr"></label>
+  <div>{% call actions::button(tr.t("paper-check-in-add"), "primary", "submit") %}{% endcall %}</div>
+</form>
+<p><b>{{ count }}</b></p>
+<section class="stack">
+  <h2 class="t-title">{{ tr.t("paper-check-in-expected") }}</h2>
+  <ul>{% for s in expected %}<li><a href="{{ s.href }}"><bdi>{{ s.number }}</bdi></a> · <bdi>{{ s.teacher }}</bdi> · <bdi>{{ s.group }}</bdi></li>{% endfor %}</ul>
+</section>
+<section class="stack">
+  <h2 class="t-title">{{ tr.t("paper-state-returned") }}</h2>
+  {% for s in returned %}
+  <form class="row" method="post" action="{{ action }}">
+    <input type="hidden" name="undo" value="{{ s.id }}">
+    <a href="{{ s.href }}"><bdi>{{ s.number }}</bdi></a> <bdi>{{ s.teacher }}</bdi> <bdi>{{ s.group }}</bdi>
+    {% call actions::button(tr.t("paper-check-in-undo"), "secondary", "submit") %}{% endcall %}
+  </form>
+  {% endfor %}
+</section>
+</div>
+{% endblock %}

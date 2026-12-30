@@ -9,11 +9,21 @@ protocol QueueSource: Sendable {
     func page(_ path: String, query: [(String, String)]) async throws(APIError) -> Data
     @discardableResult
     func post(_ path: String, json: Data?) async throws(APIError) -> Data
+    /// 059: the one setting the apps replace rather than post.
+    func put(_ path: String, json: Data?) async throws(APIError)
+}
+
+extension QueueSource {
+    func put(_ path: String, json: Data?) async throws(APIError) {}
 }
 
 struct LiveQueueSource: QueueSource {
     let api: API
     let membershipId: String
+
+    func put(_ path: String, json: Data?) async throws(APIError) {
+        _ = try await api.queueData(.put, path: "/m/\(membershipId)\(path)", json: json)
+    }
 
     func page(_ path: String, query: [(String, String)]) async throws(APIError) -> Data {
         var allowed = CharacterSet.alphanumerics

@@ -78,6 +78,7 @@ private func spotlightPage(_ id: String?, role: String) -> SchoolPage? {
     case "absent": .AbsentPupils
     case "cover": .CoverDesk
     case "release": .ReleaseQueue
+    case "sheets": .Paper
     case "registers": .Registers
     case "my-absences": .MyAbsences
     case "campuses": .Campuses

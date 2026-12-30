@@ -20,6 +20,8 @@ struct CheckInView: View {
     var zone: String?
     /// The register's own close; nil on a pushed page, which the navigation bar closes.
     var onBack: (() -> Void)?
+    /// 059: a paper sheet's code read here opens the sheet; nil when the person may not.
+    var onSheet: ((String) -> Void)?
 
     @State private var front = false
     @State private var switchable = false
@@ -103,7 +105,9 @@ struct CheckInView: View {
             } else {
                 CameraScanner(
                     active: active, front: front,
-                    onCode: { code in Task { await model.scanned(code) } },
+                    onCode: { code in
+                        if let onSheet, isSheetCode(code) { onSheet(code) } else { Task { await model.scanned(code) } }
+                    },
                     onProblem: { model.cameraProblem($0) },
                     onSwitchable: { switchable = $0 }
                 )

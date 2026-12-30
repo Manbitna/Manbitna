@@ -5078,4 +5078,16 @@
     <string name="audit_action_paper_entered">Sheet entered</string>
     <string name="audit_action_paper_choices_changed">Choices from a sheet</string>
     <string name="spotlight_alias_page_sheets">paper sheets print</string>
+    <string name="paper_check_in">Check sheets in</string>
+    <string name="paper_check_in_field">Sheet number or link</string>
+    <string name="paper_check_in_add">Check in</string>
+    <string name="paper_check_in_undo">Undo</string>
+    <string name="paper_check_in_expected">Still expected</string>
+    <string name="paper_check_in_count">%1$s of %2$s returned</string>
+    <string name="paper_warning_replaced">This sheet was replaced by a newer one.</string>
+    <string name="paper_warning_entered">This sheet is already entered.</string>
+    <string name="paper_warning_next_week">This sheet is for a week to come.</string>
+    <string name="paper_warning_page_missing">A page of this sheet is missing.</string>
+    <string name="paper_error_unknown">Unknown sheet.</string>
+    <string name="paper_check_in_scan">Scan a sheet</string>
 </resources>

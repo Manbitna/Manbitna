@@ -282,7 +282,10 @@ internal fun RoleShell(
                         Modifier.weight(1f),
                     )
                 }
-                SchoolPage.Scan -> com.manbitna.app.checkin.EntranceScanPage(clients.attendance, mId + session, {}, back, plain)
+                SchoolPage.Scan -> com.manbitna.app.checkin.EntranceScanPage(
+                    clients.attendance, mId + session, {}, back, plain,
+                    onSheet = if (access.allows(SchoolPage.Paper)) ({ open(SchoolRoute(SchoolPage.Paper, prefill = mapOf("sheet" to it))) }) else null,
+                )
                 else -> error("Not a phone shell destination: $page")
             }
         }

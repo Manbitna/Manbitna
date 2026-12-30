@@ -14,12 +14,12 @@ use chrono::NaiveDate;
 use db::context::Request;
 use db::paper::{self, Filter};
 use domain::attendance::Mark;
-use domain::paper::{Kind, State as Sheet, rows_per_page};
+use domain::paper::{Kind, State as Sheet};
 use domain::{Action, Resource};
 use i18n::Translator;
 use uuid::Uuid;
 
-use super::{Column, Refused, Standing, code, plan_attendance, sheet_for, standing, standings, week_of};
+use super::{Column, Refused, Standing, code, standing, standings, week_of};
 use crate::Config;
 use crate::auth::{Auth, Token, session_token};
 use crate::data_view::{DataView, DvColumn, ListDef, ListState, Row};
@@ -29,7 +29,7 @@ use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, Surface, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, home_path};
-use crate::pdf::{self, Head};
+use crate::pdf;
 use crate::render::SchoolFormat;
 use crate::school_host::school_path;
 use crate::services::Services;
@@ -40,8 +40,6 @@ use crate::web::{no_store, render, see_other};
 const SHEETS: ListDef<'static> = ListDef { views: &["all"], filters: &[], aliases: &[] };
 
 const BASE: &str = "/s/{slug}/{role}/office/sheets";
-/// One document (research R4): what renders inside the browser's own limits.
-const MAX_PAGES: usize = 30;
 
 pub fn routes() -> Router<Config> {
     Router::new()
@@ -49,6 +47,7 @@ pub fn routes() -> Router<Config> {
         .route(BASE, get(list))
         .route(&format!("{BASE}/work"), post(work))
         .route(&format!("{BASE}/print"), post(print))
+        .route(&format!("{BASE}/check-in"), get(pile).post(take_in))
         .route(&format!("{BASE}/{{id}}"), get(sheet))
         .route(&format!("{BASE}/{{id}}/enter"), post(enter))
 }
@@ -74,6 +73,7 @@ struct ListPage {
     paper: Vec<TeacherRow>,
     others: Vec<TeacherRow>,
     list: DataView,
+    check_in: String,
 }
 
 async fn open<'a>(auth: &Auth, conn: &'a mut db::tokio_postgres::Client) -> Result<Request<'a>, Problem> {
@@ -89,7 +89,7 @@ fn base(req: &Request<'_>) -> String {
     school_path(&req.actor.school.slug, format_args!("/{}/office/sheets", req.actor.role.as_str()))
 }
 
-fn state_label(tr: Translator, state: Sheet) -> String {
+pub(crate) fn state_label(tr: Translator, state: Sheet) -> String {
     tr.t(match state {
         Sheet::Unprinted => "paper-state-unprinted",
         Sheet::WithTeacher => "paper-state-with-teacher",
@@ -161,6 +161,7 @@ async fn list(
         paper: on.into_iter().map(row).collect(),
         others: off.into_iter().map(row).collect(),
         list,
+        check_in: format!("{base}/check-in"),
         layout,
         tr,
         shell,
@@ -186,121 +187,126 @@ async fn work(auth: Auth, State(config): State<Config>, Extension(db): Extension
     Ok(see_other(&to))
 }
 
-/// One printed row: the pupil's number and name; empty rows are left for late arrivals.
-pub struct PupilRow {
-    number: String,
-    name: String,
-}
-
-pub struct SheetPage {
-    number: String,
-    teacher: String,
-    group: String,
-    dates: String,
-    page: String,
-    qr: String,
-    days: Vec<(String, String)>,
-    rows: Vec<PupilRow>,
-}
-
-#[derive(Template)]
-#[template(path = "print/attendance.html")]
-struct AttendanceDocument {
-    head: Head,
-    tr: Translator,
-    pages: Vec<SheetPage>,
-}
-
-/// The square code as an inline image.
-fn qr_image(link: &str) -> Result<String, qrcodegen::DataTooLong> {
-    use base64::{Engine as _, engine::general_purpose::STANDARD};
-    use std::fmt::Write as _;
-    let qr = crate::check_in::card_qr(link)?;
-    let side = qr.size() + 8;
-    let mut svg = format!("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {side} {side}' shape-rendering='crispEdges'><rect width='100%' height='100%' fill='white'/><path d='");
-    for y in 0..qr.size() {
-        for x in 0..qr.size() {
-            if qr.get_module(x, y) {
-                let _ = write!(svg, "M{} {}h1v1h-1z", x + 4, y + 4);
-            }
-        }
-    }
-    svg.push_str("'/></svg>");
-    Ok(format!("data:image/svg+xml;base64,{}", STANDARD.encode(svg)))
-}
-
 /// Makes the week's attendance sheets of the chosen paper teachers and returns them as one PDF.
 async fn print(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Extension(services): Extension<Services>, body: Bytes) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
     let form = Form::parse(&body);
-    let now = now_utc(&config);
-    let today = req.actor.school.today;
     let day = form.text("week").parse::<NaiveDate>().map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
-    let week = week_of(day);
     let wanted: Vec<Uuid> = form.all("teacher").into_iter().filter_map(|v| Uuid::parse_str(v).ok()).collect();
-    let teachers = paper::teachers(&req.tx, today).await.map_err(|e| auth.internal(e))?;
-    let chosen: Vec<_> = teachers.iter().filter(|t| t.on_paper && wanted.contains(&t.staff_id)).collect();
-    let secret = &services.settings.check_in_secret;
-    if chosen.is_empty() || secret.is_empty() {
+    // No box ticked prints nothing, not everyone.
+    if wanted.is_empty() {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
-    pdf::mark(&req).await.map_err(|e| auth.internal(e))?;
+    let bytes = super::print::week(&auth, req, &config, &services, day, &wanted).await?;
+    Ok(pdf::file(bytes, "sheets"))
+}
+
+#[derive(Default)]
+struct PileRow {
+    id: Uuid,
+    number: String,
+    teacher: String,
+    group: String,
+    href: String,
+}
+
+#[derive(Template)]
+#[template(path = "paper/check_in.html")]
+struct CheckInPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    actions: Vec<crate::ui::HeaderAction>,
+    back_href: String,
+    action: String,
+    count: String,
+    said: String,
+    warnings: Vec<String>,
+    error: String,
+    expected: Vec<PileRow>,
+    returned: Vec<PileRow>,
+}
+
+async fn check_in_view(req: &Request<'_>, auth: &Auth, config: &Config, said: String, warnings: Vec<String>, error: String) -> Result<CheckInPage, Problem> {
+    let today = req.actor.school.today;
+    let found = standings(req, Filter { from: Some(week_of(today).0 - chrono::Days::new(56)), ..Filter::default() }, now_utc(config))
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let (tr, layout, shell) = chrome(req, auth, &crate::page::translator_for_actor(&req.actor).t("paper-check-in")).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let base = base(req);
+    let row = |s: &&Standing| PileRow {
+        id: s.sheet.id,
+        number: fmt.digits(&format!("{:04}", s.sheet.number)),
+        teacher: s.sheet.teacher.clone(),
+        group: s.sheet.group_label.clone(),
+        href: format!("{base}/{}", s.sheet.id),
+    };
+    let (returned, expected) = super::pile(&found);
+    let count = i18n::Args::new()
+        .str("returned", fmt.digits(&returned.len().to_string()))
+        .str("expected", fmt.digits(&(returned.len() + expected.len()).to_string()));
+    Ok(CheckInPage {
+        title: tr.t("paper-check-in"),
+        actions: Vec::new(),
+        back_href: base.clone(),
+        action: format!("{base}/check-in"),
+        count: tr.t_args("paper-check-in-count", &count),
+        returned: returned.iter().map(row).collect(),
+        expected: expected.iter().map(row).collect(),
+        said,
+        warnings,
+        error,
+        layout,
+        tr,
+        shell,
+    })
+}
+
+async fn pile(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open(&auth, &mut conn).await?;
+    let page = check_in_view(&req, &auth, &config, String::new(), Vec::new(), String::new()).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(render(axum::http::StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// A typed number or a link read by a hand scanner checks a sheet in; `undo` takes it back.
+async fn take_in(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open(&auth, &mut conn).await?;
+    let form = Form::parse(&body);
+    let now = now_utc(&config);
+    let uuid = || uuid_v7((config.now_ms)());
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let origin = services.settings.app_origin.for_school(&req.actor.school.slug);
-    let existing = paper::sheets(&req.tx, Filter { starts_on: Some(week.0), ..Filter::default() }).await.map_err(|e| auth.internal(e))?;
-    let per_page = rows_per_page(Kind::Attendance);
-    let mut pages = Vec::new();
-    let mut printed = Vec::new();
-    for teacher in chosen {
-        for planned in plan_attendance(&req, teacher.staff_id, week, now).await.map_err(|e| auth.internal(e))? {
-            let (id, number) = sheet_for(&req, &planned, week, &existing, uuid_v7((config.now_ms)())).await.map_err(|e| auth.internal(e))?;
-            printed.push((id, number));
-            let chunks: Vec<_> = planned.students.chunks(per_page).collect();
-            let total = chunks.len().max(1);
-            for index in 0..total {
-                let students = chunks.get(index).copied().unwrap_or_default();
-                let mut rows: Vec<PupilRow> = students
-                    .iter()
-                    .enumerate()
-                    .map(|(i, s)| PupilRow { number: fmt.digits(&(index * per_page + i + 1).to_string()), name: s.name.clone() })
-                    .collect();
-                rows.extend((rows.len()..per_page).map(|_| PupilRow { number: String::new(), name: String::new() }));
-                let target = code::Target::Sheet { id, layout: domain::paper::LAYOUT, page: u8::try_from(index + 1).unwrap_or(u8::MAX) };
-                pages.push(SheetPage {
-                    number: format!("{number:04}"),
-                    teacher: teacher.name.clone(),
-                    group: planned.sessions.first().map(|s| s.group_label.clone()).unwrap_or_default(),
-                    dates: format!("{} – {}", fmt.date(week.0), fmt.date(week.1)),
-                    page: if total > 1 { fmt.digits(&format!("{} / {total}", index + 1)) } else { String::new() },
-                    qr: qr_image(&code::link(&origin, secret, req.actor.school_id, target)).map_err(|e| auth.internal(e))?,
-                    days: planned.sessions.iter().map(|s| (fmt.date(s.date), fmt.digits(&s.start.format("%H:%M").to_string()))).collect(),
-                    rows,
-                });
+    let undo = Uuid::parse_str(&form.text("undo")).ok();
+    let (mut said, mut warnings, mut error) = (String::new(), Vec::new(), String::new());
+    if let Some(id) = undo {
+        let found = standing(&req, id, now).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+        super::undo_return(&req, &found, uuid).await.map_err(|e| auth.internal(e))?;
+    } else {
+        match super::resolve(&req, &services.settings.check_in_secret, &form.text("sheet"), now).await.map_err(|e| auth.internal(e))? {
+            None => error = tr.t("paper-error-unknown"),
+            Some((found, page)) => {
+                super::check_in(&req, &found, page, uuid).await.map_err(|e| auth.internal(e))?;
+                let after = standing(&req, found.sheet.id, now).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+                said = format!("{} {} · {}", tr.t("paper-sheet"), fmt.digits(&format!("{:04}", after.sheet.number)), after.sheet.teacher);
+                warnings = super::warnings(&after, req.actor.school.today).into_iter().map(|k| tr.t(k)).collect();
             }
         }
     }
-    if pages.is_empty() || pages.len() > MAX_PAGES {
-        return Err(auth.problem(ProblemCode::ValidationFailed));
-    }
-    let document = AttendanceDocument { head: pdf::head(&req, &services).await, tr, pages };
-    let html = document.render().map_err(|e| auth.internal(e))?;
-    let bytes = match pdf::render(&req, &services, &html).await {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            // No sheet is made for a document that does not exist.
-            pdf::undo(&req).await.map_err(|e| auth.internal(e))?;
-            return Err(pdf::refuse(&auth, req, error).await);
-        }
-    };
-    let events: Vec<_> = printed.iter().map(|(id, _)| (uuid_v7((config.now_ms)()), *id, domain::paper::Event::Printed)).collect();
-    paper::record(&req, &events).await.map_err(|e| auth.internal(e))?;
-    for (id, number) in &printed {
-        paper::audit_sheet(&req, paper::actions::PRINTED, *id, *number).await.map_err(|e| auth.internal(e))?;
-    }
+    let page = check_in_view(&req, &auth, &config, said, warnings, error).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(pdf::file(bytes, "sheets"))
+    Ok(no_store(render(axum::http::StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
 struct Pupil {
@@ -320,6 +326,8 @@ struct Day {
     /// The review of what would be sent.
     summary: String,
     alerts: bool,
+    /// Where a scanned sheet opens (FR-047).
+    landing: bool,
 }
 
 #[derive(Template)]
@@ -338,6 +346,7 @@ struct SheetView {
     error: String,
     reviewing: bool,
     days: Vec<Day>,
+    warnings: Vec<String>,
 }
 
 const MARKS: [(&str, Mark); 3] = [("absent", Mark::Absent), ("late", Mark::Late), ("excused", Mark::Excused)];
@@ -435,6 +444,7 @@ async fn sheet_view(
             taken: column.is_some_and(|c| c.taken),
             summary: tr.t_args("paper-review-counts", &summary),
             alerts: session.date == today,
+            landing: super::landing_session(found, today) == Some(session.id),
             pupils,
         });
     }
@@ -445,6 +455,7 @@ async fn sheet_view(
         state: state_label(tr, found.state),
         back_href: base(req),
         action: format!("{}/{}/enter", base(req), found.sheet.id),
+        warnings: super::warnings(found, today).into_iter().map(|k| tr.t(k)).collect(),
         notice,
         error,
         reviewing,

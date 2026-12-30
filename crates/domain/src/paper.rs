@@ -100,6 +100,21 @@ pub fn returned_pages(events: &[Event]) -> BTreeSet<u8> {
     back
 }
 
+/// The pages not checked in yet (FR-048).
+pub fn missing_pages(events: &[Event], pages: u8) -> Vec<u8> {
+    let back = returned_pages(events);
+    (1..=pages).filter(|p| !back.contains(p)).collect()
+}
+
+/// The session a scanned sheet opens on (FR-047): today's if it is still to send, else the first
+/// missing one. `sessions` are `(date, still to send)` in order.
+pub fn landing(sessions: &[(chrono::NaiveDate, bool)], today: chrono::NaiveDate) -> Option<usize> {
+    let open = |day_is: fn(chrono::NaiveDate, chrono::NaiveDate) -> bool| {
+        sessions.iter().position(|(date, left)| *left && day_is(*date, today))
+    };
+    open(|d, t| d == t).or_else(|| open(|d, t| d < t)).or_else(|| open(|_, _| true))
+}
+
 /// `left`: what could still be entered; `due`: how much of that the teacher should already have filled.
 pub fn state(events: &[Event], pages: u8, replaced: bool, left: usize, due: usize) -> State {
     if replaced {
@@ -189,6 +204,17 @@ mod tests {
         assert_eq!(state(&[Printed, Returned(2), Returned(1)], 2, false, 5, 1), State::Returned);
         assert_eq!(state(&[Printed, Finished], 1, false, 5, 1), State::Entered);
         assert_eq!(state(&[Printed], 1, true, 5, 1), State::Replaced);
+    }
+
+    #[test]
+    fn a_scan_lands_on_what_is_left_and_names_missing_pages() {
+        let day = |d| chrono::NaiveDate::from_ymd_opt(2026, 12, d).unwrap();
+        let week = [(day(6), false), (day(7), true), (day(8), true)];
+        assert_eq!(landing(&week, day(8)), Some(2), "today first");
+        assert_eq!(landing(&week, day(9)), Some(1), "then the oldest missing");
+        assert_eq!(landing(&week, day(6)), Some(1), "then the next to come");
+        assert_eq!(landing(&[(day(6), false)], day(6)), None);
+        assert_eq!(missing_pages(&[Event::Printed, Event::Returned(2)], 3), [1, 3]);
     }
 
     #[test]

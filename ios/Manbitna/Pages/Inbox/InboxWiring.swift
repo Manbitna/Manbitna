@@ -234,6 +234,8 @@ final class InboxCoordinator {
             if authenticated, let membershipId = app.context?.membershipId {
                 pending = PendingNotice(membershipId: membershipId, noticeId: requestId, childItem: true, itemType: Presence.itemType)
             }
+        case .sheet(let code):
+            if authenticated { app.pendingSheet = code }
         case .presenceReply(let locator, let action):
             reply(locator: locator, action: action)
         case .external:

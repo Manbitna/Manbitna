@@ -14,6 +14,8 @@ enum LinkRoute: Equatable, Sendable {
     case presence(requestId: String)
     /// A lock-screen quick reply to an urgent presence request (038 FR-031): the alert's locator and the action id.
     case presenceReply(locator: String, action: String)
+    /// `/p/{code}` (059): a printed sheet; `code` is the whole link, which the school reads.
+    case sheet(code: String)
     /// Not for the app: hand a link to Safari, ignore a notification.
     case external
 }
@@ -88,6 +90,9 @@ struct LinkRouter: Sendable {
         guard host == Self.apexHost || host == Self.stagingHost || slug != nil else { return .external }
         if plainInbox, let locator = Self.locator(inPath: path) {
             return .inboxOpen(locator: locator, schoolSlug: slug)
+        }
+        if plainInbox, path.hasPrefix("/p/") {
+            return .sheet(code: url.absoluteString)
         }
         if let token = Self.invitationToken(inPath: path) {
             return .invitation(token: token, host: host)

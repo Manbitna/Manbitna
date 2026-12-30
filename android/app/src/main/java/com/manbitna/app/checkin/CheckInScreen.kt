@@ -76,6 +76,8 @@ fun CheckInScreen(
     context: ScanContext? = null,
     /** After a result the register or Home refreshes from the school; called on every accepted scan. */
     onAccepted: () -> Unit = {},
+    /** 059: a paper sheet's code read here opens the sheet; null when the person may not. */
+    onSheet: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var problem by remember { mutableStateOf<CameraProblem?>(null) }
@@ -105,7 +107,10 @@ fun CheckInScreen(
         camera = {
             CameraPreview(
                 active = vm.capturing && problem != CameraProblem.Missing,
-                onCode = { code -> scope.launch { vm.scanned(code); onAccepted() } },
+                onCode = { code ->
+                    if (onSheet != null && com.manbitna.app.paper.isSheetCode(code)) onSheet(code)
+                    else scope.launch { vm.scanned(code); onAccepted() }
+                },
                 onProblem = { problem = it },
                 useFront = front,
                 onCameras = { twoCameras = it },
@@ -293,7 +298,8 @@ fun EntranceScanPage(
     onSignInExpired: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onSheet: ((String) -> Unit)? = null,
 ) {
     val vm = remember(api, identity) { CheckInViewModel(api, null, onSignInExpired) }
-    CheckInScreen(vm, onBack, modifier)
+    CheckInScreen(vm, onBack, modifier, onSheet = onSheet)
 }

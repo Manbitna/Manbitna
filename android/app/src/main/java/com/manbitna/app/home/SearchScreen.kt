@@ -158,6 +158,7 @@ private fun pageRoute(id: String?): SchoolRoute? =
     "absent" -> SchoolPage.AbsentPupils
     "cover" -> SchoolPage.CoverDesk
     "release" -> SchoolPage.ReleaseQueue
+    "sheets" -> SchoolPage.Paper
     "registers" -> SchoolPage.Registers
     "my-absences" -> SchoolPage.MyAbsences
     "my-week" -> SchoolPage.Week

@@ -35,25 +35,25 @@ group; a pupil with a unit keeps it.
 **Independent test**: quickstart steps 1 to 4 and 11.
 
 - [x] T011 [US2] Migration: `staff_work_marks`, `paper_sheets`, `paper_sheet_events`, `registers.sheet_id` and `quiet` with its guard, `sheet_id` and `grade_word` columns, `behaviour_notes.written_by`, `capture_feature_push()`, in `migrations/0121_paper_sheets.sql` (every `data-model.md` table and column)
-- [ ] T012 [US2] Sheet states, due, landing, warnings, attendance taken and quiet in `crates/domain/src/paper.rs` with tests (`data-model.md` Rules)
+- [x] T012 [US2] Sheet states, due, landing, warnings, attendance taken and quiet in `crates/domain/src/paper.rs` with tests (`data-model.md` Rules)
 - [x] T013 [US2] `ManagePaper` and `EnterForTeacher` in `crates/domain/src/policy.rs` with tests (research R10)
 - [x] T014 [US2] Sheets, events, work marks in `crates/db/src/paper.rs`
 - [x] T015 [US1] Optional sheet and quiet on submission and release in `crates/db/src/registers.rs` (research R7, R8)
 - [ ] T016 [US2] Building sheets, codes (research R3) and attendance entry in `crates/app/src/paper/`
-- [ ] T017 [US2] `/p/{payload}` in `crates/app/src/web/paper.rs`, `school_host.rs`, `invalid_log.rs`, `web/well_known.rs`
+- [x] T017 [US2] `/p/{payload}` in `crates/app/src/web/paper.rs`, `school_host.rs`, `invalid_log.rs`, `web/well_known.rs`
 - [ ] T018 [US2] Printed programme and attendance sheet with corner marks in `crates/app/templates/print/`
 - [ ] T019 [US2] List, print dialog, enter dialog, attendance entry and review in `crates/app/src/web/paper.rs` and `crates/app/templates/paper/`, `static/css/paper.css`, `static/js/paper-entry.js`
 - [ ] T020 [US2] Way of working on the teacher page, tab under «اليوم», home card, no reminder to paper teachers in `crates/app/src/{places,homes}.rs`, `web/office/staff.rs`
 - [ ] T021 [US2] Source line on register detail, office only
-- [ ] T022 [US2] JSON API per `contracts/openapi.yaml` in `crates/app/src/api/paper.rs`
-- [ ] T023 [P] [US7] Android screens in `android/app/src/main/java/com/manbitna/app/paper/`, scanner and App Links
-- [ ] T024 [P] [US7] iPhone screens in `ios/Manbitna/Pages/Paper/`, scanner, `sync-contracts.sh`
+- [x] T022 [US2] JSON API per `contracts/openapi.yaml` in `crates/app/src/api/paper.rs` (attendance only; `POST /paper/sheets`, entry without printing, is not built)
+- [x] T023 [P] [US7] Android screens in `android/app/src/main/java/com/manbitna/app/paper/`, scanner and App Links
+- [x] T024 [P] [US7] iPhone screens in `ios/Manbitna/Pages/Paper/`, scanner, `sync-contracts.sh` (calls written by hand through the queue transport; no `sync-contracts.sh` run)
 - [ ] T025 [US2] Demo data in `tools/seed/src/demo/paper.rs`
 - [ ] T026 [US1] Tests in `tests/access/tests/paper.rs` (+ `mod` line) and `crates/app/tests/paper.rs`, with the plan's negative cases
 
 ## Phase 3: Check-in, slips and requests (US8, US6)
 
-- [ ] T027 [US8] Check-in and undo (research R18) in domain, db and `crates/app/src/web/paper.rs`, API
+- [x] T027 [US8] Check-in and undo (research R18) in domain, db and `crates/app/src/web/paper.rs`, API
 - [ ] T028 [US6] `written_by` on behaviour notes in `web/behaviour.rs` and API; slips and request forms with teacher codes (research R19); «إدخال ورقة»
 - [ ] T029 [P] [US7] Android and iPhone: check-in, slip and request scans
 - [ ] T030 [US8] Tests

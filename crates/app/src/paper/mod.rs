@@ -2,6 +2,7 @@
 //! Every function expects the caller to have asked the policy (`ManagePaper`).
 
 pub mod code;
+pub mod print;
 pub mod web;
 
 use std::collections::{HashMap, HashSet};
@@ -11,7 +12,7 @@ use db::context::Request;
 use db::paper::{self, Enrolment, Filter, NewSheet, Session, Sheet};
 use db::registers::{self, MarkOpInput, SheetSource, SubmitInput, SyncBatchInput};
 use domain::attendance::Mark;
-use domain::paper::{Event, Kind, State, pages, state};
+use domain::paper::{Event, Kind, State, landing, missing_pages, pages, returned_pages, state};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -281,4 +282,74 @@ pub async fn send(req: &Request<'_>, standing: &Standing, column: &Column, now: 
     paper::record(req, &[(uuid(), sheet, Event::Entered)]).await?;
     paper::audit_sheet(req, paper::actions::ENTERED, sheet, standing.sheet.number).await?;
     Ok(review)
+}
+
+/// The sheet a scanned link or a typed number names, with the page when a link says it. A code of
+/// another school, an altered one and a form's all answer `None`.
+pub async fn resolve(req: &Request<'_>, secret: &str, typed: &str, now: DateTime<Utc>) -> db::Result<Option<(Standing, Option<u8>)>> {
+    let typed = typed.trim();
+    if let Some(payload) = code::payload_of(typed) {
+        return Ok(match code::read(secret, req.actor.school_id, payload) {
+            Some(code::Target::Sheet { id, page, .. }) => standing(req, id, now).await?.map(|s| (s, Some(page))),
+            _ => None,
+        });
+    }
+    // A number as a hand types it, in either digits.
+    let Ok(number) = arabic::digits::fold_digits(typed).parse::<i32>() else { return Ok(None) };
+    let found = standings(req, Filter { number: Some(number), ..Filter::default() }, now).await?;
+    Ok(found.into_iter().next().map(|s| (s, None)))
+}
+
+/// What to say first when a sheet is opened or checked in (FR-048), as message keys.
+pub fn warnings(standing: &Standing, today: NaiveDate) -> Vec<&'static str> {
+    let mut out = Vec::new();
+    if standing.state == State::Replaced {
+        out.push("paper-warning-replaced");
+    }
+    if standing.state == State::Entered {
+        out.push("paper-warning-entered");
+    }
+    if standing.sheet.starts_on > week_of(today).1 {
+        out.push("paper-warning-next-week");
+    }
+    if !returned_pages(&standing.sheet.events).is_empty() && !missing_pages(&standing.sheet.events, standing.pages).is_empty() {
+        out.push("paper-warning-page-missing");
+    }
+    out
+}
+
+/// The session the entry opens on.
+pub fn landing_session(standing: &Standing, today: NaiveDate) -> Option<Uuid> {
+    let days: Vec<(NaiveDate, bool)> = standing.sessions.iter().map(|s| (s.date, s.held && !s.submitted)).collect();
+    landing(&days, today).map(|i| standing.sessions[i].id)
+}
+
+/// Marks a page returned, or every page when only the number is known. A page already in, or a sheet
+/// that is replaced or entered, changes nothing.
+pub async fn check_in(req: &Request<'_>, standing: &Standing, page: Option<u8>, uuid: impl Fn() -> Uuid) -> db::Result<bool> {
+    if matches!(standing.state, State::Replaced | State::Entered) {
+        return Ok(false);
+    }
+    let missing = missing_pages(&standing.sheet.events, standing.pages);
+    let events: Vec<_> = missing.into_iter().filter(|p| page.is_none_or(|wanted| wanted == *p)).map(|p| (uuid(), standing.sheet.id, Event::Returned(p))).collect();
+    if events.is_empty() {
+        return Ok(false);
+    }
+    paper::record(req, &events).await?;
+    paper::audit_sheet(req, paper::actions::RETURNED, standing.sheet.id, standing.sheet.number).await?;
+    Ok(true)
+}
+
+pub async fn undo_return(req: &Request<'_>, standing: &Standing, uuid: impl Fn() -> Uuid) -> db::Result<()> {
+    if returned_pages(&standing.sheet.events).is_empty() {
+        return Ok(());
+    }
+    paper::record(req, &[(uuid(), standing.sheet.id, Event::ReturnUndone)]).await?;
+    paper::audit_sheet(req, paper::actions::RETURNED, standing.sheet.id, standing.sheet.number).await
+}
+
+/// What the day's pile has and lacks: the sheets already back, and those still expected.
+pub fn pile(standings: &[Standing]) -> (Vec<&Standing>, Vec<&Standing>) {
+    let of = |state| standings.iter().filter(|s| s.state == state).collect();
+    (of(State::Returned), of(State::NotReturned))
 }

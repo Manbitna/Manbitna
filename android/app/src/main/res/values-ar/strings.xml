@@ -5194,4 +5194,16 @@
     <string name="audit_action_paper_entered">إدخال ورقة</string>
     <string name="audit_action_paper_choices_changed">اختيارات ورقية</string>
     <string name="spotlight_alias_page_sheets">أوراق المعلمين على الورق</string>
+    <string name="paper_check_in">استلام الأوراق</string>
+    <string name="paper_check_in_field">رقم الورقة أو رابطها</string>
+    <string name="paper_check_in_add">استلام</string>
+    <string name="paper_check_in_undo">تراجع</string>
+    <string name="paper_check_in_expected">لم تُعد بعد</string>
+    <string name="paper_check_in_count">أُعيدت %1$s من %2$s</string>
+    <string name="paper_warning_replaced">عُوّضت هذه الورقة بأخرى.</string>
+    <string name="paper_warning_entered">أُدخلت هذه الورقة.</string>
+    <string name="paper_warning_next_week">هذه الورقة لأسبوع قادم.</string>
+    <string name="paper_warning_page_missing">تنقص صفحة من هذه الورقة.</string>
+    <string name="paper_error_unknown">ورقة غير معروفة.</string>
+    <string name="paper_check_in_scan">مسح ورقة</string>
 </resources>

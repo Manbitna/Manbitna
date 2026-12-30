@@ -44,6 +44,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case NotificationCenter
     // 051: «إدارة المدرسة».
     case Admin
+    // 059: teachers on paper.
+    case Paper
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -121,7 +123,7 @@ struct SchoolAccess: Sendable, Equatable {
         case .Students, .StudentRecord: directory
         case .Enrol, .EditStudent, .Guardians, .GuardianRecord, .Duplicates, .Import, .ImportHistory,
              .Staff, .Employees, .StaffDetail, .Timetables, .Timetable, .Calendar, .Changes, .Today, .PickAbsentTeacher,
-             .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils:
+             .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils, .Paper:
             office
         case .Week: office || role == "teacher"
         case .Groups, .GroupDetail, .Register, .Correction, .PupilAttendance, .SubjectWeek: office || role == "teacher"

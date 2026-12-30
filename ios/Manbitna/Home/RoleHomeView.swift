@@ -35,6 +35,7 @@ extension SchoolPage {
         case .AbsentPupils: "contact-absent-title"
         case .Outstanding: "outstanding-title"
         case .ReleaseQueue: "release-queue-title"
+        case .Paper: "paper-title"
         case .Students: "students-directory-title"
         case .Guardians: "guardians-directory-title"
         case .Staff: "teachers-directory-title"
@@ -107,7 +108,7 @@ enum HomeLinks {
             candidates = [
                 Group(titleKey: nil, pages: [.Inbox, .Conversations, .Suggestions]),
                 Group(titleKey: "daily-ops-nav-label", pages: [
-                    .Today, .OfficeAbsences, .CoverDesk, .AbsentPupils, .Outstanding, .ReleaseQueue,
+                    .Today, .OfficeAbsences, .CoverDesk, .AbsentPupils, .Outstanding, .ReleaseQueue, .Paper,
                 ]),
                 Group(titleKey: "nav-section-community", pages: [.Students, .Guardians, .Staff, .Groups]),
                 Group(titleKey: "nav-section-today", pages: [.Timetables, .Calendar, .Changes, .AttendanceSettings]),

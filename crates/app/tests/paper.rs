@@ -226,6 +226,16 @@ async fn a_printed_sheet_is_typed_in_the_teachers_name_and_alerts_only_on_the_da
     let again = site.form(&enter, &director, &typed).await;
     assert_eq!(again.status, StatusCode::OK, "a sent day is refused: {}", again.body);
 
+    // Checking in: a typed number, then undo (research R18).
+    let number = number.to_string();
+    let pile = format!("{base}/check-in");
+    let taken_in = site.form(&pile, &director, &[("sheet", number.as_str())]).await;
+    assert_eq!(taken_in.status, StatusCode::OK, "{}", taken_in.body);
+    let events = "SELECT count(*) FROM paper_sheet_events WHERE kind = $1";
+    let count = |kind: &'static str| async move { o.query_one(events, &[&kind]).await.unwrap().get::<_, i64>(0) };
+    // Entered in full: nothing to check in.
+    assert_eq!(count("returned").await, 0);
+
     // The code opens the sheet for the office, and nothing else.
     let code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Sheet { id: sheet, layout: 1, page: 1 });
     let opened = site.get(&format!("/p/{code}"), &director).await;
@@ -233,4 +243,95 @@ async fn a_printed_sheet_is_typed_in_the_teachers_name_and_alerts_only_on_the_da
     assert_eq!(opened.header("location"), format!("{base}/{sheet}"));
     assert_eq!(site.get(&format!("/p/{code}"), &teacher).await.status, StatusCode::NOT_FOUND);
     assert_eq!(site.get(&format!("/p/{code}"), "").await.header("location"), "/sign-in");
+}
+
+#[tokio::test]
+async fn the_apps_check_a_sheet_in_and_send_a_day_and_only_the_office_may() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let teacher = site.token_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let api = format!("/api/v1/m/{}", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let session = new_id();
+    o.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '00:00', TIME '00:30', $5, 'scheduled', 'one_off')",
+        &[&session, &ids::SIDR, &gid::SIDR_FIRST_A, &today, &staff::STAFF_SIDR_AMINA],
+    )
+    .await
+    .unwrap();
+    let json = |method: Method, uri: String, token: &str, body: serde_json::Value| {
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let parsed = |reply: &Reply| serde_json::from_str::<serde_json::Value>(&reply.body).unwrap_or_default();
+
+    let work = format!("{api}/staff/{}/work", staff::STAFF_SIDR_AMINA);
+    let on = site.send(json(Method::PUT, work, &director, serde_json::json!({ "on_paper": true }))).await;
+    assert_eq!(on.status, StatusCode::NO_CONTENT, "{}", on.body);
+    let week = serde_json::json!({ "week": today.to_string(), "parts": ["attendance"] });
+    let counted = site.send(json(Method::POST, format!("{api}/paper/print/preview"), &director, week.clone())).await;
+    assert_eq!(parsed(&counted)["pages"], 2, "25 pupils: {}", counted.body);
+    let printed = site.send(json(Method::POST, format!("{api}/paper/print"), &director, week)).await;
+    assert_eq!(printed.status, StatusCode::OK, "{}", printed.body);
+    let listed = site.send(json(Method::GET, format!("{api}/paper/sheets"), &director, serde_json::Value::Null)).await;
+    let sheet = parsed(&listed)["items"][0]["id"].as_str().unwrap().to_string();
+
+    // A teacher learns nothing, whatever they call.
+    let theirs = format!("/api/v1/m/{}", sids::MEMBERSHIP_SIDR_TEACHER2);
+    for request in [
+        json(Method::GET, format!("{theirs}/paper/sheets/{sheet}"), &teacher, serde_json::Value::Null),
+        json(Method::POST, format!("{theirs}/paper/check-in"), &teacher, serde_json::json!({ "number": 1 })),
+    ] {
+        assert_eq!(site.send(request).await.status, StatusCode::NOT_FOUND);
+    }
+
+    // The link a phone reads opens today's column.
+    let code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Sheet { id: sheet.parse().unwrap(), layout: 1, page: 1 });
+    let link = format!("http://localhost:8787/p/{code}");
+    let resolved = site.send(json(Method::POST, format!("{api}/paper/sheets/resolve"), &director, serde_json::json!({ "code": link }))).await;
+    assert_eq!(parsed(&resolved)["session_id"], session.to_string(), "{}", resolved.body);
+    let unknown = site.send(json(Method::POST, format!("{api}/paper/sheets/resolve"), &director, serde_json::json!({ "number": 99 }))).await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+
+    let take_in = |body: serde_json::Value| json(Method::POST, format!("{api}/paper/check-in"), &director, body);
+    for _ in 0..2 {
+        let one_page = site.send(take_in(serde_json::json!({ "code": link }))).await;
+        let body = parsed(&one_page);
+        assert_eq!((body["returned"].as_i64(), &body["missing_pages"]), (Some(0), &serde_json::json!([2])), "{}", one_page.body);
+    }
+    // A number stands for every page.
+    let whole = site.send(take_in(serde_json::json!({ "number": 1 }))).await;
+    let body = parsed(&whole);
+    assert_eq!((body["returned"].as_i64(), body["expected"].as_i64(), body["sheet"]["state"].as_str()), (Some(1), Some(1), Some("returned")), "{}", whole.body);
+    let returned: i64 = o.query_one("SELECT count(*) FROM paper_sheet_events WHERE kind = 'returned'", &[]).await.unwrap().get(0);
+    assert_eq!(returned, 2, "one event a page, however often it is scanned");
+    let undone = site.send(json(Method::POST, format!("{api}/paper/sheets/{sheet}/undo-return"), &director, serde_json::Value::Null)).await;
+    assert_ne!(parsed(&undone)["state"], "returned", "{}", undone.body);
+
+    let entry = site.send(json(Method::GET, format!("{api}/paper/sheets/{sheet}"), &director, serde_json::Value::Null)).await;
+    let entry = parsed(&entry);
+    let pupil = entry["sessions"][0]["students"][0].as_str().unwrap().to_string();
+    let send = |taken: bool, preview: bool, batch: Uuid| {
+        json(
+            Method::POST,
+            format!("{api}/paper/sheets/{sheet}/attendance"),
+            &director,
+            serde_json::json!({ "batch_id": batch, "session_id": session, "taken": taken, "preview": preview, "exceptions": [{ "student_id": pupil, "mark": "late" }] }),
+        )
+    };
+    let batch = new_id();
+    assert_eq!(site.send(send(false, false, batch)).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let preview = site.send(send(true, true, batch)).await;
+    assert_eq!(parsed(&preview)["sent"], false, "{}", preview.body);
+    let registers: i64 = o.query_one("SELECT count(*) FROM registers", &[]).await.unwrap().get(0);
+    assert_eq!(registers, 0, "a preview writes nothing");
+    let sent = site.send(send(true, false, batch)).await;
+    assert_eq!(parsed(&sent)["sent"], true, "{}", sent.body);
 }

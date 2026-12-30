@@ -77,7 +77,7 @@ pub fn apple_app_site_association_json(app_ids: &[String]) -> Value {
         "applinks": {
             "details": [{
                 "appIDs": app_ids,
-                "components": [{ "/": "/i/*" }, { "/": "/inbox/open/*" }],
+                "components": [{ "/": "/i/*" }, { "/": "/inbox/open/*" }, { "/": "/p/*" }],
             }]
         }
     })
@@ -179,7 +179,7 @@ mod tests {
             get(set).await,
             json!({"applinks": {"details": [{
                 "appIDs": ["ABCDE12345.com.manbitna.app"],
-                "components": [{"/": "/i/*"}, {"/": "/inbox/open/*"}],
+                "components": [{"/": "/i/*"}, {"/": "/inbox/open/*"}, {"/": "/p/*"}],
             }]}})
         );
     }

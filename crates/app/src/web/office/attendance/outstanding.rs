@@ -255,7 +255,7 @@ pub(crate) async fn remind_chosen(req: &Request<'_>, auth: &Auth, config: &Confi
         }
         match registers::remind(req, item.id, uuid_v7((config.now_ms)()), now).await {
             Ok(_) => sent += 1,
-            Err(Refusal::RateLimited(_) | Refusal::RegisterSubmitted(_) | Refusal::SessionCancelled | Refusal::NotFound) => {}
+            Err(Refusal::RateLimited(_) | Refusal::RegisterSubmitted(_) | Refusal::SessionCancelled | Refusal::NotFound | Refusal::PaperTeacher) => {}
             Err(refusal) => return Err(crate::api::registers::map_register_refusal(refusal, auth)),
         }
     }

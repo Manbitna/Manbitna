@@ -21,6 +21,12 @@ private struct EntranceScanPage: View {
     }
 
     var body: some View {
-        if let model { CheckInView(model: model, zone: context.app.context?.school.timezone) }
+        if let model {
+            CheckInView(
+                model: model, zone: context.app.context?.school.timezone,
+                onSheet: ["director", "administrator"].contains(context.app.context?.role ?? "")
+                    ? { context.open(SchoolRoute(.Paper, prefill: ["sheet": $0])) } : nil
+            )
+        }
     }
 }

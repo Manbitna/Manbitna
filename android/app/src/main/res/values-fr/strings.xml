@@ -5078,4 +5078,16 @@
     <string name="audit_action_paper_entered">Saisie d’une feuille</string>
     <string name="audit_action_paper_choices_changed">Choix saisis depuis une feuille</string>
     <string name="spotlight_alias_page_sheets">feuilles imprimées papier</string>
+    <string name="paper_check_in">Réception des feuilles</string>
+    <string name="paper_check_in_field">Numéro ou lien de la feuille</string>
+    <string name="paper_check_in_add">Réceptionner</string>
+    <string name="paper_check_in_undo">Annuler</string>
+    <string name="paper_check_in_expected">Pas encore rendues</string>
+    <string name="paper_check_in_count">%1$s rendues sur %2$s</string>
+    <string name="paper_warning_replaced">Cette feuille a été remplacée.</string>
+    <string name="paper_warning_entered">Cette feuille est déjà saisie.</string>
+    <string name="paper_warning_next_week">Cette feuille est pour une semaine à venir.</string>
+    <string name="paper_warning_page_missing">Il manque une page à cette feuille.</string>
+    <string name="paper_error_unknown">Feuille inconnue.</string>
+    <string name="paper_check_in_scan">Scanner une feuille</string>
 </resources>
