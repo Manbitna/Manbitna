@@ -228,7 +228,7 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 4. **Given** a sheet of three pages, **When** two are scanned, **Then** it says which page is missing.
 5. **Given** a phone without the app, **When** its camera reads the code, **Then** the sheet opens in the browser
    after sign-in; with the app, it opens in the app.
-6. **Given** a sheet that was replaced or is already entered, **When** it is scanned, **Then** the screen says so
+6. **Given** a sheet that is already entered, **When** it is scanned, **Then** the screen says so
    first, and offers the new sheet or what was entered.
 7. **Given** a behaviour slip or a request form, **When** it is scanned, **Then** its form opens with the teacher
    already chosen.
@@ -249,8 +249,9 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 - **Same page scanned twice**: said once, counted once.
 - **Code torn or badly printed**: the number under it opens the sheet.
 - **Slip printed for a teacher who has left**: the form opens without a teacher chosen and says why.
-- **Sheet lost**: it can be printed again with the same number. When its content has changed, a new number
-  replaces it, and the old one says so and leads to the new one.
+- **Sheet lost, or printed several times**: the office prints as often as it likes. An unchanged sheet keeps its
+  number; a changed one gets a new number and the older copies stay valid. Each copy is entered as it was printed,
+  and what is entered from one counts for all (FR-052).
 - **Two crosses for one answer**: the sheet tells the teacher to underline the right one. The office decides.
 - **Long group**: the sheet continues on numbered pages, each with the headings, code and corner marks.
 - **Repetitions above what was asked**: refused, naming the pupil (029 FR-016).
@@ -387,7 +388,7 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
   or until the mistake is undone. Checking in is optional: entering never requires it.
 - **FR-047**: Opening a sheet from its code MUST land on what is left to do: today's session if it is on the sheet
   and not sent, else the first one missing, else the first empty row.
-- **FR-048**: Opening or checking in a sheet MUST say first when it was replaced, is already entered, belongs to a
+- **FR-048**: Opening or checking in a sheet MUST say first when it is already entered, belongs to a
   week to come, or misses a page.
 - **FR-049**: Behaviour slips and requests MUST be printed for a teacher, with their name and a code. The code opens
   the matching form with that teacher chosen, for those allowed to enter it (FR-035).
@@ -399,11 +400,16 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
   الأسبوع», which opens the print choices, and «إدخال ورقة», which opens the sheets to enter, on web, Android and
   iPhone. Neither prints, saves nor sends by itself (044 FR-014).
 
+- **FR-052** *(added 2026-12-31, replaces the reprint rule)*: Printing MUST NOT retire or block a sheet. The list
+  shows the newest copy of a teacher's sheet for a group and period; every copy opens from its number or code.
+  Return and entry recorded on a copy count for any copy that shows no pupil the recorded one lacked. Limits apply
+  at entry only: a lesson already sent is refused, as is a memorisation sheet already finished.
+
 ### Key Entities
 
 - **Way of working**: a teacher's choice of app or paper, dated.
 - **Sheet**: kind, number, layout version, teacher, group, period, pages, who printed it and when, whether it was
-  replaced, when it was returned, and what is still to enter.
+  when it was returned, and what is still to enter.
 - **Entry**: links a register, recitation, exercise, hand-in, note or behaviour note to the teacher it belongs
   to, the person who entered it, the time and the sheet.
 - **Learning unit**: as in 029, now with "not set" as a real state.

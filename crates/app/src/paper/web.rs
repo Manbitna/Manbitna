@@ -102,7 +102,6 @@ pub(crate) fn state_label(tr: Translator, state: Sheet) -> String {
         Sheet::NotReturned => "paper-state-not-returned",
         Sheet::Returned => "paper-state-returned",
         Sheet::Entered => "paper-state-entered",
-        Sheet::Replaced => "paper-state-replaced",
     })
 }
 
@@ -425,7 +424,7 @@ async fn sheet_view(
             tr.t("paper-day-sent")
         } else if session.date > today {
             tr.t("paper-error-upcoming")
-        } else if session.staff_id != found.sheet.staff_id || found.sheet.replaced_by.is_some() {
+        } else if session.staff_id != found.sheet.staff_id {
             tr.t("paper-error-not-allowed")
         } else {
             String::new()

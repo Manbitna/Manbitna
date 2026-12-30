@@ -5353,7 +5353,6 @@
     <string name="paper_state_not_returned">لم تُعد</string>
     <string name="paper_state_returned">أُعيدت</string>
     <string name="paper_state_entered">أُدخلت</string>
-    <string name="paper_state_replaced">عُوّضت</string>
     <string name="paper_way_of_working">طريقة العمل</string>
     <string name="paper_on_paper">على الورق</string>
     <string name="paper_use_app">يعمل بالتطبيق</string>
@@ -5450,7 +5449,6 @@
     <string name="paper_check_in_undo">تراجع</string>
     <string name="paper_check_in_expected">لم تُعد بعد</string>
     <string name="paper_check_in_count">أُعيدت %1$s من %2$s</string>
-    <string name="paper_warning_replaced">عُوّضت هذه الورقة بأخرى.</string>
     <string name="paper_warning_entered">أُدخلت هذه الورقة.</string>
     <string name="paper_warning_next_week">هذه الورقة لأسبوع قادم.</string>
     <string name="paper_warning_page_missing">تنقص صفحة من هذه الورقة.</string>

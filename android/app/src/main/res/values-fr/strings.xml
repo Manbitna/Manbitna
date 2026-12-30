@@ -5225,7 +5225,6 @@
     <string name="paper_state_not_returned">Non rendue</string>
     <string name="paper_state_returned">Rendue</string>
     <string name="paper_state_entered">Saisie</string>
-    <string name="paper_state_replaced">Remplacée</string>
     <string name="paper_way_of_working">Mode de travail</string>
     <string name="paper_on_paper">Sur papier</string>
     <string name="paper_use_app">Passer à l’application</string>
@@ -5322,7 +5321,6 @@
     <string name="paper_check_in_undo">Annuler</string>
     <string name="paper_check_in_expected">Pas encore rendues</string>
     <string name="paper_check_in_count">%1$s rendues sur %2$s</string>
-    <string name="paper_warning_replaced">Cette feuille a été remplacée.</string>
     <string name="paper_warning_entered">Cette feuille est déjà saisie.</string>
     <string name="paper_warning_next_week">Cette feuille est pour une semaine à venir.</string>
     <string name="paper_warning_page_missing">Il manque une page à cette feuille.</string>

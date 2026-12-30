@@ -78376,29 +78376,6 @@
         }
       }
     },
-    "paper-state-replaced" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عُوّضت"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replaced"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remplacée"
-          }
-        }
-      }
-    },
     "paper-state-returned" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78763,29 +78740,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il manque une page à cette feuille."
-          }
-        }
-      }
-    },
-    "paper-warning-replaced" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عُوّضت هذه الورقة بأخرى."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This sheet was replaced by a newer one."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette feuille a été remplacée."
           }
         }
       }

@@ -379,7 +379,8 @@ async fn memorisation_sheets_set_units_and_record_recitations() {
     assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
     assert_eq!(count("SELECT count(*) FROM progress_preferences WHERE sheet_id IS NOT NULL").await, 25);
 
-    // Printed again, the sheet nobody typed yet is replaced and now proposes where the pupil starts.
+    // Printed again: a new copy that proposes where the pupil starts. The first copy is not retired (FR-052).
+    let first_copy = recitation;
     assert_eq!(site.form(&format!("{base}/print"), &director, &print).await.status, StatusCode::OK);
     let recitation = newest("recitation").await;
     let page = site.get(&format!("{base}/{recitation}"), &director).await;
@@ -422,6 +423,15 @@ async fn memorisation_sheets_set_units_and_record_recitations() {
         (row.get::<_, i64>(0), row.get::<_, i32>(1), row.get::<_, i32>(2), row.get::<_, &str>(3), row.get::<_, bool>(4)),
         (1, 20, 10, "mastered", true)
     );
+
+    // What was entered from one copy counts for the other: the lesson is not recorded twice.
+    assert_ne!(first_copy, recitation);
+    let other = site.get(&format!("{base}/{first_copy}"), &director).await;
+    assert_eq!(other.status, StatusCode::OK, "{}", other.body);
+    let batch = new_id().to_string();
+    let again = site.form(&format!("{base}/{first_copy}/enter"), &director, &[("batch", batch.as_str()), (new.as_str(), "mastered")]).await;
+    assert_ne!(again.status, StatusCode::SEE_OTHER, "{}", again.body);
+    assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 1);
 }
 
 /// US6: a slip typed by the director is the teacher's note; nobody else may name a writer.
