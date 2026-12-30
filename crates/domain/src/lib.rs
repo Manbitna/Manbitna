@@ -27,6 +27,7 @@ pub mod logo;
 pub mod message;
 pub mod money;
 pub mod notifications;
+pub mod paper;
 pub mod phone;
 pub mod policy;
 pub mod ports;

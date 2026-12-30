@@ -49,6 +49,7 @@ pub mod tuition;
 pub mod activities;
 mod insurance;
 pub mod inventory;
+pub mod paper;
 pub mod progress;
 pub mod suggestions;
 mod voice_lessons;
@@ -323,6 +324,7 @@ pub struct Rows {
     // 040 behaviour notes
     pub behaviour: behaviour::Data,
     /// Feature 029: recitations and practice (`progress`).
+    pub paper: paper::Data,
     pub progress: Vec<progress::Lesson>,
     pub progress_settings: Vec<progress::Setting>,
     pub progress_report: progress::Report,
@@ -395,6 +397,8 @@ pub fn build() -> Rows {
     rows.behaviour = behaviour::build(&rows, &mut ids);
     // Feature 047: last, so prior deterministic ids stay unchanged.
     rows.activities = activities::build(&rows, &mut ids);
+    // Feature 059: last, so prior deterministic ids stay unchanged.
+    rows.paper = paper::build(&rows, &mut ids);
     rows
 }
 
@@ -588,6 +592,8 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     data_views::write(tx, r).await?;
     // Feature 047
     activities::write(tx, r).await?;
+    // 059 teachers on paper
+    paper::write(tx, &r.paper).await?;
     // Feature 049
     insurance::write(tx, r).await?;
     voice_lessons::write(tx).await?;

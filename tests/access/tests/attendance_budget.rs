@@ -177,6 +177,7 @@ async fn attendance_budget_hot_paths_stay_within_worker_limits() {
             ops,
             submit: Some(SubmitInput { submitted_at: now, student_ids, late_reason: None }),
             now,
+            sheet: None,
         },
     )
     .await

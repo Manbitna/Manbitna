@@ -646,7 +646,8 @@ pub(crate) async fn submit_nojs(
             late_reason: form.get("late_reason").map(str::to_string),
         }),
         now,
-    };
+            sheet: None,
+        };
 
     match registers::sync_batch(&req, &batch).await {
         Ok(_) => {
@@ -725,6 +726,7 @@ async fn mark_remaining_nojs(
             ops,
             submit: None,
             now,
+            sheet: None,
         };
         registers::sync_batch(&req, &batch)
             .await
@@ -767,6 +769,7 @@ async fn clear_nojs(
             ops,
             submit: None,
             now,
+            sheet: None,
         };
         registers::sync_batch(&req, &batch)
             .await

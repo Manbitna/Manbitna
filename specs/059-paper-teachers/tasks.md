@@ -36,9 +36,9 @@ group; a pupil with a unit keeps it.
 
 - [x] T011 [US2] Migration: `staff_work_marks`, `paper_sheets`, `paper_sheet_events`, `registers.sheet_id` and `quiet` with its guard, `sheet_id` and `grade_word` columns, `behaviour_notes.written_by`, `capture_feature_push()`, in `migrations/0121_paper_sheets.sql` (every `data-model.md` table and column)
 - [ ] T012 [US2] Sheet states, due, landing, warnings, attendance taken and quiet in `crates/domain/src/paper.rs` with tests (`data-model.md` Rules)
-- [ ] T013 [US2] `ManagePaper` and `EnterForTeacher` in `crates/domain/src/policy.rs` with tests (research R10)
-- [ ] T014 [US2] Sheets, events, work marks in `crates/db/src/paper.rs`
-- [ ] T015 [US1] Optional sheet and quiet on submission and release in `crates/db/src/registers.rs` (research R7, R8)
+- [x] T013 [US2] `ManagePaper` and `EnterForTeacher` in `crates/domain/src/policy.rs` with tests (research R10)
+- [x] T014 [US2] Sheets, events, work marks in `crates/db/src/paper.rs`
+- [x] T015 [US1] Optional sheet and quiet on submission and release in `crates/db/src/registers.rs` (research R7, R8)
 - [ ] T016 [US2] Building sheets, codes (research R3) and attendance entry in `crates/app/src/paper/`
 - [ ] T017 [US2] `/p/{payload}` in `crates/app/src/web/paper.rs`, `school_host.rs`, `invalid_log.rs`, `web/well_known.rs`
 - [ ] T018 [US2] Printed programme and attendance sheet with corner marks in `crates/app/templates/print/`

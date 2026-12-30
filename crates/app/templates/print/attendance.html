@@ -1,0 +1,37 @@
+{% extends "print/base.html" %}
+{# The week's attendance sheet (059 FR-005 to FR-011), after design/mockups/059-paper-teachers. #}
+{% block title %}{{ tr.t("paper-sheet-attendance") }}{% endblock %}
+{% block page_css %}@page{size:A4;margin:0}
+.pg{width:210mm;height:297mm;padding:11mm 13mm 10mm;position:relative;overflow:hidden;break-after:page;display:flex;flex-direction:column;font-size:11pt}
+.pg .meta{display:flex;align-items:center;gap:3mm}.pg .meta img{width:22mm;height:22mm}.pg .meta b{display:block;font-size:14pt}
+.how{border:.35mm solid var(--main);border-radius:2.5mm;padding:1.8mm 4mm;margin-bottom:3mm}
+.g{border:.4mm solid #6e6556}.g th,.g td{border:.25mm solid #a59b88;text-align:center;padding:.6mm 1.2mm}
+.g th+th{min-width:0}.g td{height:9.2mm}.g .nm{text-align:start;font-weight:600;white-space:nowrap;width:42mm}.g .n{width:8mm;padding:0}
+.o{display:inline-block;width:5.4mm;height:5.4mm;border:.35mm solid #1d1b17;border-radius:50%;margin:0 .4mm;vertical-align:middle}
+.foot{margin-top:auto;display:flex;gap:8mm;padding-top:3mm;font-size:10pt}.foot>div{flex:1}
+.c{position:absolute;width:5mm;height:5mm;background:#000}.c1{top:5mm;left:5mm}.c2{top:5mm;right:5mm}.c3{bottom:5mm;left:5mm}.c4{bottom:5mm;right:5mm}{% endblock %}
+{% block body %}
+{% for p in pages %}
+<section class="pg">
+  <i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i>
+  <div class="head">{% if head.logo.is_empty() %}<svg class="mark"><use href="#school"/></svg>{% else %}<img class="mark" src="{{ head.logo }}" alt="">{% endif %}
+    <div><div class="school"><bdi>{{ head.school }}</bdi></div></div>
+    <div class="meta"><div>{{ tr.t("paper-sheet") }}<b><bdi>{{ p.number }}</bdi></b>{{ p.page }}</div><img src="{{ p.qr }}" alt=""></div>
+  </div>
+  <div class="rule"></div>
+  <div class="title"><h1>{{ tr.t("paper-sheet-attendance") }}</h1><span class="chip"><bdi>{{ p.teacher }}</bdi></span><span class="chip"><bdi>{{ p.group }}</bdi></span><span class="chip">{{ p.dates }}</span></div>
+  <div class="how">{{ tr.t("paper-how-attendance") }}</div>
+  <table class="g">
+    <thead>
+      <tr><th class="n" rowspan="2">#</th><th class="nm" rowspan="2">{{ tr.t("paper-pupil") }}</th>{% for d in p.days %}<th colspan="3">{{ d.0 }}<br><bdi dir="ltr">{{ d.1 }}</bdi></th>{% endfor %}</tr>
+      <tr>{% for d in p.days %}<th>{{ tr.t("paper-mark-absent") }}</th><th>{{ tr.t("paper-mark-late") }}</th><th>{{ tr.t("paper-mark-excused") }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for r in p.rows %}<tr><td class="n">{{ r.number }}</td><td class="nm"><bdi>{{ r.name }}</bdi></td>{% for d in p.days %}<td><span class="o"></span></td><td><span class="o"></span></td><td><span class="o"></span></td>{% endfor %}</tr>{% endfor %}
+      <tr><td colspan="2" class="nm">{{ tr.t("paper-taken") }}</td>{% for d in p.days %}<td colspan="3"><span class="o"></span></td>{% endfor %}</tr>
+    </tbody>
+  </table>
+  <div class="foot"><div>{{ tr.t("paper-return") }}</div><div>{{ tr.t("paper-signature") }}</div></div>
+</section>
+{% endfor %}
+{% endblock %}

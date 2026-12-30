@@ -93,7 +93,7 @@ fn safe_path(path: &str) -> String {
     let mut previous = "";
     path.split('/')
         .map(|segment| {
-            let token = matches!(previous, "i" | "open") && !segment.is_empty();
+            let token = matches!(previous, "i" | "open" | "p") && !segment.is_empty();
             previous = segment;
             if token { REDACTED } else { segment }
         })

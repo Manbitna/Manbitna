@@ -1,0 +1,34 @@
+{% extends "layouts/app.html" %}
+{# The office's paper sheets (059 FR-002, FR-015): who works on paper, this week's printing, and
+   what has not come back. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/data-view.html" as dv %}
+{% block page_head %}<script src="/js/data-view.js" defer></script>{% endblock %}
+{% block page %}
+<div class="stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% include "layouts/_place_tabs.html" %}
+{% if paper.is_empty() %}
+<p>{{ tr.t("paper-none-on-paper") }}</p>
+{% else %}
+<form class="card stack" method="post" action="{{ base }}/print" target="_blank">
+  <h2 class="t-title">{{ tr.t("paper-print-week") }}</h2>
+  {% call inputs::field("week", tr.t("paper-week-of"), "date", week) %}{% endcall %}
+  {% for t in paper %}
+  <label><input type="checkbox" name="teacher" value="{{ t.staff }}" checked> <bdi>{{ t.name }}</bdi></label>
+  {% endfor %}
+  <div>{% call actions::button(tr.t("paper-print"), "primary", "submit") %}{% endcall %}</div>
+</form>
+{% endif %}
+<h2 class="t-title">{{ tr.t("paper-sheets") }}</h2>
+{{ dv::data_view(list) }}
+<section class="stack">
+  <h2 class="t-title">{{ tr.t("paper-way-of-working") }}</h2>
+  {% for t in paper %}{% include "paper/_way.html" %}{% endfor %}
+  {% for t in others %}{% include "paper/_way.html" %}{% endfor %}
+</section>
+</div>
+{% endblock %}

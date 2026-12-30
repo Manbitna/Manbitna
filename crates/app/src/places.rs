@@ -81,6 +81,7 @@ pub const PLACES: &[Place] = &[
         tab("absent", "place-absent", "attendance/absent", &[], Action::ViewSchedule),
         tab("cover", "place-cover", "cover", &["absences"], Action::CoverDesk),
         tab("release", "place-release", "registers/release", &["office/attendance"], Action::ViewSchedule),
+        tab("sheets", "paper-title", "office/sheets", &[], Action::ManagePaper),
     ] },
     Place { id: "week", label: "nav-timetable", icon: "calendar-days", roles: OFFICE, tabs: &[
         tab("timetable", "nav-week", "office/timetables", &[], Action::ViewDraftTimetable),
@@ -390,7 +391,7 @@ mod tests {
         // 051 FR-001, FR-002, FR-007, FR-013.
         let director = [
             "notification-center: notification-center",
-            "today: today late-registers absent cover release",
+            "today: today late-registers absent cover release sheets",
             "week: timetable activities closures changes",
             "students: students guardians behaviour-notes presence",
             "groups: groups",

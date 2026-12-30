@@ -656,6 +656,16 @@ pub struct SyncBatchInput {
     pub ops: Vec<MarkOpInput>,
     pub submit: Option<SubmitInput>,
     pub now: DateTime<Utc>,
+    /// Entered from a paper sheet (059); `None` for everything else.
+    pub sheet: Option<SheetSource>,
+}
+
+/// The sheet a submission is typed from. `quiet`: entered after the day itself, so families are not
+/// alerted, then or on release (059 FR-021).
+#[derive(Clone, Copy, Debug)]
+pub struct SheetSource {
+    pub id: Uuid,
+    pub quiet: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -1097,7 +1107,8 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                 "WITH lock AS (SELECT app.lock_session($2, true)) \
                  UPDATE registers SET status = 'submitted', revision = $3, roster_size = $4, \
                         submitted_at = $5, submitted_by = $6, submitted_batch_id = $7, \
-                        late_reason = $8, released_at = $9, release_kind = $10::text::release_kind \
+                        late_reason = $8, released_at = $9, release_kind = $10::text::release_kind, \
+                        sheet_id = $11, quiet = $12 \
                   FROM lock \
                  WHERE school_id = (SELECT app.current_school_id()) AND id = $1",
                 &[
@@ -1111,6 +1122,8 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     (&clean_late_reason, Type::TEXT),
                     (&rel_at, Type::TIMESTAMPTZ),
                     (&rel_kind, Type::TEXT),
+                    (&inp.sheet.map(|h| h.id), Type::UUID),
+                    (&inp.sheet.is_some_and(|h| h.quiet), Type::BOOL),
                 ],
             )
             .await?;
@@ -1146,7 +1159,9 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     OutboxNewRow::new(oid, e)
                 })
                 .collect();
-            outbox::write(&req.tx, &outbox_rows).await?;
+            if !inp.sheet.is_some_and(|h| h.quiet) {
+                outbox::write(&req.tx, &outbox_rows).await?;
+            }
         }
 
         ("submitted".to_string(), Some(inp.now), rel_at)
@@ -1556,7 +1571,10 @@ pub async fn correct_batch(
         });
     }
 
-    if !outbox_rows.is_empty() {
+    // A correction of a quiet register is quiet too.
+    let quiet = !outbox_rows.is_empty()
+        && req.tx.query_typed("SELECT quiet FROM registers WHERE id = $1", &[(&register_id, Type::UUID)]).await?.iter().any(|r| r.get(0));
+    if !outbox_rows.is_empty() && !quiet {
         outbox::write(&req.tx, &outbox_rows).await?;
     }
 
@@ -2132,7 +2150,7 @@ pub async fn release(
     let rows = req
         .tx
         .query_typed(
-            "SELECT id, status::text, revision, submitted_at, released_at \
+            "SELECT id, status::text, revision, submitted_at, released_at, quiet \
                FROM registers \
               WHERE school_id = (SELECT app.current_school_id()) AND session_id = $1 FOR UPDATE",
             &[(&session_id, Type::UUID)],
@@ -2195,7 +2213,9 @@ pub async fn release(
             OutboxNewRow::new(oid, e)
         })
         .collect();
-    outbox::write(&req.tx, &outbox_rows).await?;
+    if !r.try_get::<_, bool>(5)? {
+        outbox::write(&req.tx, &outbox_rows).await?;
+    }
 
     Ok(RegisterSummary {
         session_id,

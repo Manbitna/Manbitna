@@ -71,6 +71,7 @@ pub mod memberships;
 pub mod menu;
 pub mod notification_center;
 pub mod notifications;
+pub mod paper;
 pub mod numbers;
 pub mod operator;
 pub mod operator_access;

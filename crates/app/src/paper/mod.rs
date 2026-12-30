@@ -1,0 +1,284 @@
+//! Teachers on paper (059): what the web, the API and the assistant share, so the three cannot differ.
+//! Every function expects the caller to have asked the policy (`ManagePaper`).
+
+pub mod code;
+pub mod web;
+
+use std::collections::{HashMap, HashSet};
+
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use db::context::Request;
+use db::paper::{self, Enrolment, Filter, NewSheet, Session, Sheet};
+use db::registers::{self, MarkOpInput, SheetSource, SubmitInput, SyncBatchInput};
+use domain::attendance::Mark;
+use domain::paper::{Event, Kind, State, pages, state};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+/// The school week that holds `day`: seven days from the school's first day of the week.
+pub fn week_of(day: NaiveDate) -> (NaiveDate, NaiveDate) {
+    // shortcut: the week starts on Sunday, as every school of the pilot does; read the school's
+    // weekend here once one differs.
+    let start = day - chrono::Days::new(u64::from(day.weekday().num_days_from_sunday()));
+    (start, start + chrono::Days::new(6))
+}
+
+fn ids(content: &Value, key: &str) -> Vec<Uuid> {
+    content[key].as_array().into_iter().flatten().filter_map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok())).collect()
+}
+
+pub fn students_of(sheet: &Sheet) -> Vec<Uuid> {
+    ids(&sheet.content, "students")
+}
+
+pub fn sessions_of(sheet: &Sheet) -> Vec<Uuid> {
+    ids(&sheet.content, "sessions")
+}
+
+/// A sheet with what is left of it.
+#[derive(Debug)]
+pub struct Standing {
+    pub sheet: Sheet,
+    pub state: State,
+    /// The sessions of an attendance sheet, as they stand today.
+    pub sessions: Vec<Session>,
+    pub pages: u8,
+}
+
+impl Standing {
+    /// The sessions still to send, the ones already over first in line.
+    pub fn open(&self) -> impl Iterator<Item = &Session> {
+        self.sessions.iter().filter(|s| s.held && !s.submitted)
+    }
+}
+
+/// The sheets a filter names, each with its state, in one query for the sheets and one for their
+/// sessions.
+pub async fn standings(req: &Request<'_>, filter: Filter, now: DateTime<Utc>) -> db::Result<Vec<Standing>> {
+    let sheets = paper::sheets(&req.tx, filter).await?;
+    let wanted: Vec<Uuid> = sheets.iter().flat_map(sessions_of).collect();
+    let today = req.actor.school.today;
+    let sessions = match wanted.is_empty() {
+        true => Vec::new(),
+        false => paper::sessions(&req.tx, None, Some(&wanted), today, today, now).await?,
+    };
+    let by_id: HashMap<Uuid, &Session> = sessions.iter().map(|s| (s.id, s)).collect();
+    Ok(sheets
+        .into_iter()
+        .map(|sheet| {
+            let sessions: Vec<Session> = sessions_of(&sheet).iter().filter_map(|id| by_id.get(id).map(|s| (*s).clone())).collect();
+            let pages = pages(sheet.kind, students_of(&sheet).len());
+            let left = sessions.iter().filter(|s| s.held && !s.submitted).count();
+            let due = sessions.iter().filter(|s| s.held && !s.submitted && s.over).count();
+            let state = state(&sheet.events, pages, sheet.replaced_by.is_some(), left, due);
+            Standing { sheet, state, sessions, pages }
+        })
+        .collect())
+}
+
+pub async fn standing(req: &Request<'_>, id: Uuid, now: DateTime<Utc>) -> db::Result<Option<Standing>> {
+    Ok(standings(req, Filter { id: Some(id), ..Filter::default() }, now).await?.into_iter().next())
+}
+
+/// What one sheet to print holds before it has a number.
+#[derive(Debug)]
+pub struct Planned {
+    pub staff_id: Uuid,
+    pub group_id: Uuid,
+    /// Set for the one session a substitute covers (FR-037).
+    pub session_id: Option<Uuid>,
+    pub sessions: Vec<Session>,
+    pub students: Vec<Enrolment>,
+}
+
+impl Planned {
+    fn content(&self) -> Value {
+        json!({
+            "students": self.students.iter().map(|s| s.student_id).collect::<Vec<_>>(),
+            "sessions": self.sessions.iter().map(|s| s.id).collect::<Vec<_>>(),
+        })
+    }
+}
+
+/// The attendance sheets of one teacher's week: one per group they teach, one per session they cover.
+pub async fn plan_attendance(req: &Request<'_>, staff: Uuid, week: (NaiveDate, NaiveDate), now: DateTime<Utc>) -> db::Result<Vec<Planned>> {
+    let (from, to) = week;
+    let expected: HashSet<Uuid> = paper::expected(&req.tx, from, to).await?.into_iter().collect();
+    let sessions: Vec<Session> =
+        paper::sessions(&req.tx, Some(staff), None, from, to, now).await?.into_iter().filter(|s| s.held && expected.contains(&s.id)).collect();
+    let groups: Vec<Uuid> = sessions.iter().map(|s| s.group_id).collect::<HashSet<_>>().into_iter().collect();
+    let enrolments = paper::enrolments(&req.tx, &groups, from, to).await?;
+    let mut planned: Vec<Planned> = Vec::new();
+    for session in sessions {
+        let single = session.cover.then_some(session.id);
+        match planned.iter_mut().find(|p| p.group_id == session.group_id && p.session_id == single) {
+            Some(p) => p.sessions.push(session),
+            None => planned.push(Planned { staff_id: staff, group_id: session.group_id, session_id: single, sessions: vec![session], students: Vec::new() }),
+        }
+    }
+    for p in &mut planned {
+        let mut seen = HashSet::new();
+        p.students = enrolments
+            .iter()
+            .filter(|e| e.group_id == p.group_id && p.sessions.iter().any(|s| e.on(s.date)) && seen.insert(e.student_id))
+            .cloned()
+            .collect();
+    }
+    planned.sort_by_key(|p| (p.sessions.first().map(|s| (s.date, s.start)), p.group_id));
+    Ok(planned)
+}
+
+/// The sheet to print for a plan: the one already made while it still shows the same thing, else a
+/// new one that replaces it (data-model.md `Sheet.reprint`). A sheet with something entered is kept,
+/// and only what it does not show gets a new sheet.
+pub async fn sheet_for(
+    req: &Request<'_>,
+    planned: &Planned,
+    week: (NaiveDate, NaiveDate),
+    existing: &[Sheet],
+    new_id: Uuid,
+) -> db::Result<(Uuid, i32)> {
+    let same = |h: &&Sheet| {
+        h.kind == Kind::Attendance && h.staff_id == planned.staff_id && h.group_id == Some(planned.group_id) && h.session_id == planned.session_id && h.replaced_by.is_none()
+    };
+    let content = planned.content();
+    let previous: Vec<&Sheet> = existing.iter().filter(same).collect();
+    if let Some(h) = previous.iter().find(|h| h.content == content) {
+        return Ok((h.id, h.number));
+    }
+    let entered = |h: &Sheet| h.events.iter().any(|e| matches!(e, Event::Entered | Event::Finished));
+    let covered: HashSet<Uuid> = previous.iter().flat_map(|h| sessions_of(h)).collect();
+    if let Some(h) = previous.iter().find(|h| entered(h))
+        && planned.sessions.iter().all(|s| covered.contains(&s.id))
+    {
+        return Ok((h.id, h.number));
+    }
+    let number = paper::create(
+        req,
+        &NewSheet {
+            id: new_id,
+            kind: Kind::Attendance,
+            staff_id: planned.staff_id,
+            group_id: Some(planned.group_id),
+            session_id: planned.session_id,
+            term_id: None,
+            starts_on: week.0,
+            ends_on: week.1,
+            content: &content,
+            replaces_id: previous.iter().find(|h| !entered(h)).map(|h| h.id),
+        },
+    )
+    .await?;
+    Ok((new_id, number))
+}
+
+/// One day of an attendance sheet, as typed.
+#[derive(Debug)]
+pub struct Column {
+    pub session_id: Uuid,
+    pub batch_id: Uuid,
+    /// The last row of the column was crossed (FR-019).
+    pub taken: bool,
+    pub exceptions: Vec<(Uuid, Mark)>,
+}
+
+#[derive(Debug)]
+pub enum Refused {
+    /// Not on this sheet, or the teacher does not take it (FR-036).
+    NotAllowed,
+    Cancelled,
+    Upcoming,
+    AlreadySent,
+    NotTaken,
+    /// A pupil who was not in the group that day.
+    NotOnRoster,
+    Register(registers::Refusal),
+    Db(db::Error),
+}
+
+impl From<db::Error> for Refused {
+    fn from(e: db::Error) -> Self {
+        Refused::Db(e)
+    }
+}
+
+/// What sending a column would do (US1 scenario 5).
+#[derive(Debug)]
+pub struct Review {
+    pub session: Session,
+    pub present: usize,
+    pub exceptions: Vec<(Uuid, String, Mark)>,
+    /// Families are alerted: entered on the day itself (FR-021).
+    pub alerts: bool,
+}
+
+/// Checks a typed column against the sheet and the day's roster; writes nothing.
+pub async fn review(req: &Request<'_>, standing: &Standing, column: &Column) -> Result<(Review, Vec<Enrolment>), Refused> {
+    let session = standing.sessions.iter().find(|s| s.id == column.session_id).ok_or(Refused::NotAllowed)?;
+    if standing.sheet.replaced_by.is_some() || session.staff_id != standing.sheet.staff_id {
+        return Err(Refused::NotAllowed);
+    }
+    let today = req.actor.school.today;
+    if !session.held {
+        return Err(Refused::Cancelled);
+    }
+    if session.submitted {
+        return Err(Refused::AlreadySent);
+    }
+    if session.date > today {
+        return Err(Refused::Upcoming);
+    }
+    if !column.taken {
+        return Err(Refused::NotTaken);
+    }
+    let roster: Vec<Enrolment> =
+        paper::enrolments(&req.tx, &[session.group_id], session.date, session.date).await?.into_iter().filter(|e| e.on(session.date)).collect();
+    let mut exceptions = Vec::with_capacity(column.exceptions.len());
+    for (student, mark) in &column.exceptions {
+        let pupil = roster.iter().find(|e| e.student_id == *student).ok_or(Refused::NotOnRoster)?;
+        exceptions.push((*student, pupil.name.clone(), *mark));
+    }
+    let present = roster.len() - exceptions.len();
+    Ok((Review { session: session.clone(), present, exceptions, alerts: session.date == today }, roster))
+}
+
+/// Sends one session in the teacher's name through 004's own submission (research R8). `uuid` makes
+/// the ids of the register rows.
+pub async fn send(req: &Request<'_>, standing: &Standing, column: &Column, now: DateTime<Utc>, uuid: impl Fn() -> Uuid) -> Result<Review, Refused> {
+    let (review, roster) = review(req, standing, column).await?;
+    let marked: HashMap<Uuid, Mark> = column.exceptions.iter().copied().collect();
+    let ops = roster
+        .iter()
+        .enumerate()
+        .map(|(i, e)| MarkOpInput {
+            // Derived from the batch, so posting the same form twice is one submission.
+            op_id: Uuid::from_u128(column.batch_id.as_u128().wrapping_add((i as u128 + 1) << 32)),
+            student_id: e.student_id,
+            mark: Some(marked.get(&e.student_id).copied().unwrap_or(Mark::Present)),
+            marked_at: now,
+        })
+        .collect();
+    let sheet = standing.sheet.id;
+    registers::sync_batch(
+        req,
+        &SyncBatchInput {
+            session_id: column.session_id,
+            batch_id: column.batch_id,
+            new_register_id: uuid(),
+            ops,
+            submit: Some(SubmitInput {
+                submitted_at: now,
+                student_ids: roster.iter().map(|e| e.student_id).collect(),
+                // Read only when the correction window has closed.
+                late_reason: Some(format!("#{}", standing.sheet.number)),
+            }),
+            now,
+            sheet: Some(SheetSource { id: sheet, quiet: !review.alerts }),
+        },
+    )
+    .await
+    .map_err(Refused::Register)?;
+    paper::record(req, &[(uuid(), sheet, Event::Entered)]).await?;
+    paper::audit_sheet(req, paper::actions::ENTERED, sheet, standing.sheet.number).await?;
+    Ok(review)
+}

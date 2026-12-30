@@ -59,6 +59,7 @@ pub mod notification_center;
 pub mod operator_notices;
 pub mod jobs;
 pub mod pdf;
+pub mod paper;
 pub mod layout;
 pub mod lifecycle;
 pub mod links;
@@ -184,6 +185,7 @@ fn build_router(config: Config, school_zone: Option<(&str, bool)>) -> Router {
     // files in front of this fallback.
     app = app
         .merge(web::routes())
+        .merge(paper::web::routes())
         .merge(api::routes())
         .merge(mcp::routes())
         .fallback(not_found)

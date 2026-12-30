@@ -348,7 +348,8 @@ pub fn parse_sync_request(
         ops,
         submit,
         now,
-    })
+            sheet: None,
+        })
 }
 
 /// Parses a `CorrectionRequest` JSON object into [`CorrectionBatchInput`]. Shared with web island.
