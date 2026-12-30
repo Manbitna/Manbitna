@@ -48,7 +48,9 @@ async function withdraw(page: Page, slug: string, name: string) {
   await page.locator('main [data-testid="row"] a.dv-id').filter({ hasText: name }).first().click();
   // On a phone the status changes are behind «المزيد» (048 FR-024).
   if ((page.viewportSize()?.width ?? 1280) < 600) await page.getByRole('button', { name: 'المزيد' }).first().click();
-  await page.getByRole('button', { name: 'تسجيل الانسحاب' }).click();
+  const withdraw = page.getByRole('button', { name: 'تسجيل الانسحاب' });
+  if (!(await withdraw.isVisible())) await page.locator('[popovertarget="record-more"]').click();
+  await withdraw.click();
   const dialog = page.locator('dialog[data-testid="status-dialog"][data-status="withdrawn"][open]');
   await expect(dialog).toBeVisible();
   await dialog.locator('textarea[name="reason"]').fill('انتقلت الأسرة إلى مدينة أخرى');

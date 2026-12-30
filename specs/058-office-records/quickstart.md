@@ -34,3 +34,5 @@ Add the focused 058 browser coverage during task breakdown and run it alongside 
 - Fluent export and `cargo test -p i18n` passed. Component CSS was regenerated and the changed JavaScript passed syntax checks.
 - Two `students_us2` tests failed in both this worktree and a clean copy of HEAD: `a_withdrawn_child_is_shown_with_the_not_enrolled_chip_and_history_only` and `the_office_homes_list_the_enrolment_queue_at_most_twenty_with_the_reason_in_words`.
 - Arabic copy review by a school reviewer, the combined-browser WebKit test, and the full access and print matrix remain open.
+
+The Arabic copy was reviewed for the contact order, stale-save message, and phone confirmation. The browser checks also exercised the Arabic labels for withdrawal, re-enrolment, and the timetable.

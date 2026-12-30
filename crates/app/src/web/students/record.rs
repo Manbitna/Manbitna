@@ -1277,7 +1277,7 @@ async fn edit_save(
             let errors = FormErrors::from_errors(&errors, tr);
             if inline {
                 let insured = f.get("insurance").and_then(crate::web::listing::insured_value);
-                drop(req);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
                 drop(conn);
                 return record(auth, HeaderMap::new(), db, student_id, "overview", HashMap::new(),
                     Some(InlineFailure { values, errors, problem: None, insured, status: StatusCode::UNPROCESSABLE_ENTITY })).await;
@@ -1295,7 +1295,7 @@ async fn edit_save(
             };
             if inline {
                 let insured = f.get("insurance").and_then(crate::web::listing::insured_value);
-                drop(req);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
                 drop(conn);
                 return record(auth, HeaderMap::new(), db, student_id, "overview", HashMap::new(),
                     Some(InlineFailure { values, errors, problem, insured, status: code.status() })).await;

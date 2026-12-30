@@ -1006,7 +1006,7 @@ async fn the_record_opens_with_the_first_guardian_and_leads_back_to_the_filtered
     assert!(header.find("presence/new").unwrap() < header.find("/edit").unwrap_or(usize::MAX) && !header.contains("/invite?"), "{header}");
     // The order buttons say what they do.
     let tab = site.get(&format!("{url}?tab=guardians"), &director).await;
-    assert!(tab.body.contains("<span>تقديم في ترتيب الاتصال</span>"));
+    assert!(tab.body.contains("aria-label=\"تقديم في ترتيب الاتصال · "));
 }
 
 fn page_actions(body: &str) -> String {

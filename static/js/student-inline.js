@@ -5,7 +5,6 @@
     const edit = section.querySelector('[data-inline-edit]');
     const actions = section.querySelector('[data-inline-actions]');
     const form = section.querySelector('#student-inline-form');
-    const values = [...section.querySelectorAll('[data-inline-value]')];
     const fields = [...section.querySelectorAll('[data-inline-field]')];
     const reason = section.querySelector('#student-inline-reason');
     const reasonInput = section.querySelector('#student-inline-reason-value');
@@ -16,7 +15,6 @@
       edit.hidden = active;
       actions.hidden = !active;
       fields.forEach((field) => { field.hidden = !active; });
-      values.forEach((value) => { value.hidden = active; });
     };
     section.dataset.inlineReady = 'true';
     setEditing(section.dataset.editing === 'true');

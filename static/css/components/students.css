@@ -543,6 +543,7 @@ dialog.sheet:not([open]):target {
   .guardian-inline-details dt { color: var(--mb-fg2); font-size: var(--mb-small-size); }
   .guardian-inline-details dd { margin: 0; min-block-size: var(--mb-control); display: grid; align-items: center; }
   .guardian-inline-details dd > span { grid-area: 1 / 1; }
+  [data-editing="true"] .guardian-inline-details dd > [data-inline-value] { visibility: hidden; }
 }
 .student-inline { display: none; }
 @media (min-width: 860px) {

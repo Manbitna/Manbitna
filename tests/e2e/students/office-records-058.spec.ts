@@ -30,7 +30,7 @@ test('desktop pages fit and inline editing keeps the cards and fields in place',
       const geometry = async () => section.evaluate((root) => {
         const rect = (el: Element) => {
           const r = el.getBoundingClientRect();
-          return [r.x, r.y, r.width, r.height];
+          return [r.x + window.scrollX, r.y + window.scrollY, r.width, r.height];
         };
         return [rect(root), ...Array.from(root.querySelectorAll('dl > div, dl dt, dl dd')).map(rect)];
       });
