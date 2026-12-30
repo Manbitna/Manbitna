@@ -67,7 +67,7 @@ pub mod data_views;
 mod operator;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 31;
+pub const VERSION: i32 = 32;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -575,6 +575,8 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     timetable::write(tx, r).await?;
     personas::write(tx, r).await?;
     profile_photos::write(tx, r).await?;
+    // 061 teachers on paper (written before attendance so 060 FR-026's photo-read register can link to sheet #2).
+    paper::write(tx, &r.paper).await?;
     // Feature 004: the registers need the sessions the timetable materialised, and the template's system context.
     attendance::write(tx, r).await?;
     inbox::write(tx, r).await?;
@@ -595,8 +597,6 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     data_views::write(tx, r).await?;
     // Feature 047
     activities::write(tx, r).await?;
-    // 061 teachers on paper
-    paper::write(tx, &r.paper).await?;
     // Feature 049
     insurance::write(tx, r).await?;
     // Feature 059: after the registers and the personas.

@@ -161,6 +161,8 @@ suggestion box.
 | A03 | Supervisors: ask, reply, record, the list once accepted (047 FR-017, FR-018) | `047:askActivitySupervisors`, `047:replyAsSupervisor`, `047:recordSupervisorReply`, `047:listSupervisions`, `047:getSupervision` | `SupervisionCards`, `SupervisionPage` | `SupervisionCards`, `SupervisionPage` | built |
 | A04 | Next steps and group chats after publishing (047 FR-019 to FR-021) | `047:getActivityNextSteps`, `047:runActivityNextSteps`, `047:createActivityGroup` | `ActivitiesScreen` | `ActivityPageView` | built |
 | A05 | Change or cancel a published activity (047 FR-022, FR-023) | `047:cancelActivity`, `047:updateActivity` | `ActivitiesScreen` | `ActivityPageView` | built |
+| R01 | Unified sheet reading, stop states, attendance photo review, zoom and fold recovery (060 FR-001 to FR-018) | `060:paperSheetResolve`, `060:paperSheetGet`, `060:paperAttendanceSend` | `AttendancePhotoReviewScreen`, `ReadingStopCard`, `ReadingDoneOverlay` | `AttendancePhotoReviewView`, `ReadingStopCard`, `ReadingDoneOverlay` | built |
+| R02 | Check-in pile reading, confirmation queue and sequential save (060 FR-019, FR-020) | `060:paperSheetResolve`, `060:paperAttendanceSend` | `PileQueueScreen`, `PileSentScreen` | `PileQueueView`, `PileSentView` | built |
 
 ## Shared building blocks
 

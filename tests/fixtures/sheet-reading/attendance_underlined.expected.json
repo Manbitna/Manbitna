@@ -1,0 +1,600 @@
+{
+  "name": "attendance_underlined",
+  "image": "attendance_underlined.png",
+  "width": 1000,
+  "height": 1360,
+  "kind": "attendance",
+  "layout": 1,
+  "qr_corners": [
+    [
+      132.0,
+      130.0
+    ],
+    [
+      220.0,
+      130.0
+    ],
+    [
+      220.0,
+      218.0
+    ],
+    [
+      132.0,
+      218.0
+    ]
+  ],
+  "day_count": 5,
+  "pupil_count": 16,
+  "page": 1,
+  "expected_error": null,
+  "exceeds_doubt_cutoff": false,
+  "taken": {
+    "0": true,
+    "1": false,
+    "2": false,
+    "3": false,
+    "4": false
+  },
+  "answers": [
+    {
+      "row": 0,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 0,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 0,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 0,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 0,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 1,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 1,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 1,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 1,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 1,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 2,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 2,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 2,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 2,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 2,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 3,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 3,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 3,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 3,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 3,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 4,
+      "day": 0,
+      "status": "doubtful",
+      "doubt_reason": "multiple_underlined",
+      "proposed_value": "late"
+    },
+    {
+      "row": 4,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 4,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 4,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 4,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 5,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 5,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 5,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 5,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 5,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 6,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 6,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 6,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 6,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 6,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 7,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 7,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 7,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 7,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 7,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 8,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 8,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 8,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 8,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 8,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 9,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 9,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 9,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 9,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 9,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 10,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 10,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 10,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 10,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 10,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 11,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 11,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 11,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 11,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 11,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 12,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 12,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 12,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 12,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 12,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 13,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 13,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 13,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 13,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 13,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 14,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 14,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 14,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 14,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 14,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 15,
+      "day": 0,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 15,
+      "day": 1,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 15,
+      "day": 2,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 15,
+      "day": 3,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    },
+    {
+      "row": 15,
+      "day": 4,
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "present"
+    }
+  ]
+}

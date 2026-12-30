@@ -1,0 +1,29 @@
+{
+  "name": "frame_two_sheets",
+  "image": "frame_two_sheets.png",
+  "width": 1044,
+  "height": 773,
+  "kind": "attendance",
+  "layout": 1,
+  "qr_corners": [
+    [
+      68.6,
+      84.2
+    ],
+    [
+      117.0,
+      84.2
+    ],
+    [
+      117.0,
+      132.6
+    ],
+    [
+      68.6,
+      132.6
+    ]
+  ],
+  "day_count": 5,
+  "pupil_count": 16,
+  "expected_error": "two_sheets"
+}

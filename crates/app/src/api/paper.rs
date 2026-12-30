@@ -73,6 +73,8 @@ fn summary(req: &Request<'_>, s: &Standing) -> Value {
         "period": format!("{} – {}", fmt.date(s.sheet.starts_on), fmt.date(s.sheet.ends_on)),
         "state": s.state.as_str(),
         "state_label": crate::paper::web::state_label(tr, s.state),
+        "layout": s.sheet.layout,
+        "pages": s.pages,
     });
     let today = req.actor.school.today;
     let kind = tr.t(&format!("paper-kind-{}", s.sheet.kind.as_str()));
@@ -98,6 +100,12 @@ fn summary(req: &Request<'_>, s: &Standing) -> Value {
     out["chip"] = json!({ "kind": chip, "label": label });
     if let Some(next) = s.sheet.replaced_by {
         out["replaced_by"] = json!(next);
+    }
+    if let Some(number) = s.sheet.replaced_by_number {
+        out["replaced_by_number"] = json!(number);
+    }
+    if let Some(on) = s.sheet.replaced_on {
+        out["replaced_on"] = json!(on.to_string());
     }
     out
 }
@@ -141,21 +149,21 @@ async fn found(req: &Request<'_>, auth: &Auth, config: &Config, id: Uuid) -> Res
     crate::paper::standing(req, id, now_utc(config)).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 
-/// The rows and columns of an attendance sheet, as its entry screen shows them.
-async fn sheet(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>) -> Result<Response, Problem> {
-    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
-    let req = open(&auth, &mut conn).await?;
-    let found = found(&req, &auth, &config, id).await?;
+/// The rows and columns of a sheet, as its entry screen shows them.
+async fn sheet_entry(req: &Request<'_>, auth: &Auth, found: &Standing) -> Result<Value, Problem> {
+    let page_size = domain::paper::rows_per_page(found.sheet.kind);
+    let printed_students = crate::paper::students_of(&found.sheet);
     if matches!(found.sheet.kind, Kind::Recitation | Kind::Start) {
-        let body = memorisation::entry(&req, &auth, &found).await?;
-        req.commit().await.map_err(|e| auth.internal(e))?;
-        return Ok(reply(StatusCode::OK, &body));
+        let mut body = memorisation::entry(req, auth, found).await?;
+        body["page_size"] = json!(page_size);
+        body["printed_students"] = json!(printed_students);
+        return Ok(body);
     }
-    let (_, fmt) = words(&req);
+    let (_, fmt) = words(req);
     let today = req.actor.school.today;
     let groups: Vec<Uuid> = found.sheet.group_id.into_iter().collect();
     let enrolments = paper::enrolments(&req.tx, &groups, found.sheet.starts_on, found.sheet.ends_on).await.map_err(|e| auth.internal(e))?;
-    let landing = crate::paper::landing_session(&found, today);
+    let landing = crate::paper::landing_session(found, today);
     let sessions: Vec<Value> = found
         .sessions
         .iter()
@@ -173,7 +181,7 @@ async fn sheet(auth: Auth, State(config): State<Config>, Extension(db): Extensio
                 "id": s.id,
                 "label": format!("{} · {}", fmt.date(s.date), fmt.digits(&s.start.format("%H:%M").to_string())),
                 "day": ({
-                    let day = words(&req).0.t(&format!("weekday-{}", s.date.weekday().number_from_monday()));
+                    let day = words(req).0.t(&format!("weekday-{}", s.date.weekday().number_from_monday()));
                     // Two sessions on one day are told apart by their time.
                     match found.sessions.iter().filter(|o| o.date == s.date).count() {
                         1 => day,
@@ -189,7 +197,21 @@ async fn sheet(auth: Auth, State(config): State<Config>, Extension(db): Extensio
         .collect();
     let mut seen = std::collections::HashSet::new();
     let students: Vec<Value> = enrolments.iter().filter(|e| seen.insert(e.student_id)).map(|e| json!({ "id": e.student_id, "name": e.name, "open": true })).collect();
-    let body = json!({ "sheet": summary(&req, &found), "students": students, "sessions": sessions });
+    Ok(json!({
+        "sheet": summary(req, found),
+        "page_size": page_size,
+        "printed_students": printed_students,
+        "students": students,
+        "sessions": sessions,
+    }))
+}
+
+/// The rows and columns of an attendance sheet, as its entry screen shows them.
+async fn sheet(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, Path((_, id)): Path<(Uuid, Uuid)>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open(&auth, &mut conn).await?;
+    let found = found(&req, &auth, &config, id).await?;
+    let body = sheet_entry(&req, &auth, &found).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }
@@ -240,20 +262,43 @@ async fn resolve(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
+    let input = object(&headers, &body)?;
+    let include_entry = input.get("include_entry").and_then(Value::as_bool).unwrap_or(false);
     let typed = typed(&auth, &headers, &body)?;
-    let (found, _) = crate::paper::resolve(&req, &services.settings.check_in_secret, &typed, now_utc(&config))
+    let resolved = crate::paper::resolve_any(&req, &services.settings.check_in_secret, &typed, now_utc(&config))
         .await
         .map_err(|e| auth.internal(e))?
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    let (tr, _) = words(&req);
-    let today = req.actor.school.today;
-    let mut out = json!({
-        "sheet": summary(&req, &found),
-        "warnings": crate::paper::warnings(&found, today).into_iter().map(|k| tr.t(k)).collect::<Vec<_>>(),
-    });
-    if let Some(session) = crate::paper::landing_session(&found, today) {
-        out["session_id"] = json!(session);
-    }
+    let out = match resolved {
+        crate::paper::ResolvedTarget::Sheet(found, page) => {
+            let (tr, _) = words(&req);
+            let today = req.actor.school.today;
+            let mut out = json!({
+                "sheet": summary(&req, &found),
+                "warnings": crate::paper::warnings(&found, today).into_iter().map(|k| tr.t(k)).collect::<Vec<_>>(),
+            });
+            if let Some(page) = page {
+                out["page"] = json!(page);
+            }
+            if let Some(session) = crate::paper::landing_session(&found, today) {
+                out["session_id"] = json!(session);
+            }
+            if include_entry {
+                out["entry"] = sheet_entry(&req, &auth, &found).await?;
+            }
+            out
+        }
+        crate::paper::ResolvedTarget::Form { form, staff_id, teacher } => {
+            let mut info = json!({ "kind": if form == 1 { "behaviour_slip" } else { "request" } });
+            if let Some(id) = staff_id {
+                info["staff_id"] = json!(id);
+            }
+            if let Some(name) = teacher {
+                info["teacher"] = json!(name);
+            }
+            json!({ "form": info })
+        }
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &out))
 }
@@ -330,6 +375,7 @@ fn column(auth: &Auth, input: &serde_json::Map<String, Value>) -> Result<Column,
         session_id: id(input.get("session_id"))?,
         batch_id: id(input.get("batch_id"))?,
         taken: input.get("taken").and_then(Value::as_bool).ok_or_else(invalid)?,
+        from_photo: input.get("from_photo").and_then(Value::as_bool).unwrap_or(false),
         exceptions,
     })
 }
@@ -369,7 +415,16 @@ async fn attendance(
         false => crate::paper::send(&req, &found, &column, now_utc(&config), || uuid_v7((config.now_ms)())).await,
     }
     .map_err(|e| refused(&auth, e))?;
-    let out = json!({ "present": done.present, "exceptions": done.exceptions.len(), "alerts": done.alerts, "sent": !preview });
+    let (tr, _) = words(&req);
+    let source_label = tr.t(if column.from_photo { "paper-photo-method-read" } else { "paper-photo-method-manual" });
+    let out = json!({
+        "present": done.present,
+        "exceptions": done.exceptions.len(),
+        "alerts": done.alerts,
+        "sent": !preview,
+        "from_photo": column.from_photo,
+        "source_label": source_label,
+    });
     if !preview {
         req.commit().await.map_err(|e| auth.internal(e))?;
     }

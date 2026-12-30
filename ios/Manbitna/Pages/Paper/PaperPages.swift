@@ -29,6 +29,26 @@ struct PaperSheetRow: Decodable, Sendable, Identifiable {
     let chip: Chip
     let day: String?
     let kind: String?
+    let layout: Int?
+    let pages: Int?
+    let replaced_by: String?
+    let replaced_by_number: Int?
+    let replaced_on: String?
+}
+
+struct PaperForm: Decodable, Sendable {
+    let kind: String
+    let staff_id: String?
+    let teacher: String?
+}
+
+struct PaperResolved: Decodable, Sendable {
+    let sheet: PaperSheetRow?
+    let page: Int?
+    let warnings: [String]?
+    let session_id: String?
+    let entry: PaperEntry?
+    let form: PaperForm?
 }
 
 struct PaperTeacher: Decodable, Sendable, Identifiable {
@@ -49,7 +69,7 @@ private struct PaperCheckedIn: Decodable, Sendable {
     let warnings: [String]
 }
 
-private struct PaperEntry: Decodable, Sendable {
+struct PaperEntry: Decodable, Sendable {
     struct Pupil: Decodable, Sendable, Identifiable { let id: String; let name: String }
     struct Session: Decodable, Sendable, Identifiable {
         let id: String
@@ -61,13 +81,17 @@ private struct PaperEntry: Decodable, Sendable {
     let sheet: PaperSheetRow
     let students: [Pupil]
     let sessions: [Session]
+    let page_size: Int?
+    let printed_students: [String]?
 }
 
-private struct PaperReview: Decodable, Sendable {
+struct PaperReview: Decodable, Sendable {
     let present: Int
     let exceptions: Int
     let alerts: Bool
     let sent: Bool
+    let from_photo: Bool?
+    let source_label: String?
 }
 
 /// The paper routes over the school's transport.
@@ -81,9 +105,15 @@ struct PaperCalls: Sendable {
     }
 
     func resolve(_ code: String) async throws -> PaperSheetRow {
-        struct Resolved: Decodable { let sheet: PaperSheetRow }
-        let data = try await source.post("/paper/sheets/resolve", json: body(["code": code]))
-        return try JSONDecoder().decode(Resolved.self, from: data).sheet
+        guard let sheet = try await resolveFull(code).sheet else { throw URLError(.resourceUnavailable) }
+        return sheet
+    }
+
+    func resolveFull(_ code: String, includeEntry: Bool = false) async throws -> PaperResolved {
+        var payload: [String: Any] = ["code": code]
+        if includeEntry { payload["include_entry"] = true }
+        let data = try await source.post("/paper/sheets/resolve", json: body(payload))
+        return try JSONDecoder().decode(PaperResolved.self, from: data)
     }
 
     fileprivate func checkIn(_ code: String) async throws -> PaperCheckedIn {
@@ -94,16 +124,16 @@ struct PaperCalls: Sendable {
         try await source.post("/paper/sheets/\(id)/undo-return", json: body([:]))
     }
 
-    fileprivate func entry(_ id: String) async throws -> PaperEntry {
+    func entry(_ id: String) async throws -> PaperEntry {
         try JSONDecoder().decode(PaperEntry.self, from: await source.page("/paper/sheets/\(id)", query: []))
     }
 
-    fileprivate func attendance(
-        _ id: String, batch: String, session: String, taken: Bool, preview: Bool, marks: [String: String]
+    func attendance(
+        _ id: String, batch: String, session: String, taken: Bool, preview: Bool, marks: [String: String], fromPhoto: Bool = false
     ) async throws -> PaperReview {
         let exceptions = marks.map { ["student_id": $0.key, "mark": $0.value] }
         return try JSONDecoder().decode(PaperReview.self, from: await source.post("/paper/sheets/\(id)/attendance", json: body([
-            "batch_id": batch, "session_id": session, "taken": taken, "preview": preview, "exceptions": exceptions,
+            "batch_id": batch, "session_id": session, "taken": taken, "preview": preview, "from_photo": fromPhoto, "exceptions": exceptions,
         ])))
     }
 
@@ -374,7 +404,9 @@ struct PaperFoot<Content: View>: View {
     }
 }
 
-/// «استلام الأوراق»: scan the returned pile one sheet after another and see what is missing.
+private enum PileStep { case camera, queue, review, sent }
+
+/// «استلام الأوراق»: check in the returned pile, read full pages in one go, and confirm sequentially (060 US5, FR-019, FR-020).
 private struct PaperCheckInView: View {
     let calls: PaperCalls
 
@@ -382,6 +414,20 @@ private struct PaperCheckInView: View {
     @State private var pile: [PaperSheetRow] = []
     @State private var last: PaperSheetRow?
     @State private var warnings: [String] = []
+    @State private var pileQueue = PileQueue()
+    @State private var entriesById: [String: PaperEntry] = [:]
+    @State private var checkedCodes: Set<String> = []
+    @State private var resolvedByCode: [String: PaperResolved] = [:]
+    @State private var steadiness = SteadinessTracker()
+    @State private var layoutSpec: LayoutSpec? = LayoutSpec.loadBundled()
+    @State private var step: PileStep = .camera
+    @State private var activeSheetId: String?
+    @State private var lastSavedSheet: PaperSheetRow?
+    @State private var rescanSheetId: String?
+    @State private var cornersNorm: [Point2D] = []
+    @State private var lastReadBanner: String?
+    @State private var resolving = false
+    @State private var analyzing = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.mbTheme) private var theme
@@ -389,7 +435,88 @@ private struct PaperCheckInView: View {
     @Environment(\.schoolDigits) private var digits
 
     var body: some View {
-        ScrollView {
+        Group {
+            switch step {
+            case .queue:
+                PileQueueView(
+                    items: pileQueue.queueDisplayItems,
+                    onSelect: { activeSheetId = $0.sheet.id; step = .review },
+                    onStart: { if let next = pileQueue.nextUnconfirmed() { activeSheetId = next.sheet.id; step = .review } },
+                    onDone: { clearQueue(); dismiss() },
+                    onBack: { step = .camera }
+                )
+            case .review:
+                if let sheetId = activeSheetId, let queued = pileQueue.find(sheetId),
+                   let entry = entriesById[sheetId], let reading = queued.reading {
+                    AttendancePhotoReviewView(
+                        calls: calls,
+                        entry: entry,
+                        reading: reading,
+                        onUpdateReading: { updated in
+                            let initialDay = ReadingRules.pickInitialDayIndex(sessions: entry.reviewSessions, reading: updated)
+                            let pending = ReadingRules.buildDayReview(
+                                sessions: entry.reviewSessions, students: entry.reviewPupils,
+                                reading: updated, dayIndex: initialDay, joinedMarks: [:]
+                            )?.remaining ?? 0
+                            let handwriting = updated.pages.values.reduce(0) { $0 + $1.handwritingCrops.count }
+                            pileQueue.updateReading(sheetId: entry.sheet.id, reading: updated, pendingCount: pending, handwritingCount: handwriting)
+                        },
+                        onRescanUnread: {
+                            rescanSheetId = entry.sheet.id
+                            step = .camera
+                            cornersNorm = []
+                            steadiness.reset()
+                        },
+                        onSaved: { _ in
+                            pileQueue.markSaved(entry.sheet.id)
+                            entriesById.removeValue(forKey: entry.sheet.id)
+                            lastSavedSheet = entry.sheet
+                            step = .sent
+                        },
+                        onBack: { step = .queue }
+                    )
+                } else {
+                    PileQueueView(
+                        items: pileQueue.queueDisplayItems,
+                        onSelect: { activeSheetId = $0.sheet.id; step = .review },
+                        onStart: { if let next = pileQueue.nextUnconfirmed() { activeSheetId = next.sheet.id; step = .review } },
+                        onDone: { clearQueue(); dismiss() },
+                        onBack: { step = .camera }
+                    )
+                }
+            case .sent:
+                if let saved = lastSavedSheet {
+                    let next = pileQueue.nextUnconfirmed(afterSheetId: saved.id)
+                    PileSentView(
+                        savedSheet: saved,
+                        nextItem: next,
+                        onNext: {
+                            if let next {
+                                activeSheetId = next.sheet.id
+                                step = .review
+                            } else {
+                                clearQueue()
+                                dismiss()
+                            }
+                        },
+                        onDone: { clearQueue(); dismiss() }
+                    )
+                } else {
+                    cameraBody
+                }
+            case .camera:
+                cameraBody
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { clearQueue() }
+        }
+        .onDisappear { clearQueue() }
+    }
+
+    private var cameraBody: some View {
+        let readableCount = pileQueue.readableItems.count
+        return ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 if let problem = work.problem { MbBanner(kind: .error, text: problem) }
                 camera
@@ -400,7 +527,18 @@ private struct PaperCheckInView: View {
         }
         .background(theme.colors.bg)
         .safeAreaInset(edge: .bottom) {
-            PaperFoot { MbButton(l10n.t("paper-done"), size: .wide) { dismiss() } }
+            PaperFoot {
+                if readableCount > 0 {
+                    HStack(spacing: Tokens.Space.s2) {
+                        MbButton(l10n.t("paper-done"), variant: .secondary, size: .wide) { clearQueue(); dismiss() }
+                        MbButton(digits.format(l10n.t("paper-photo-pile-confirm-count", readableCount)), icon: "clipboard-check", size: .wide) {
+                            step = .queue
+                        }
+                    }
+                } else {
+                    MbButton(l10n.t("paper-done"), size: .wide) { clearQueue(); dismiss() }
+                }
+            }
         }
         .navigationTitle(l10n.t("paper-check-in"))
         .navigationBarTitleDisplayMode(.inline)
@@ -411,23 +549,32 @@ private struct PaperCheckInView: View {
         ZStack(alignment: .bottom) {
             Color.black.opacity(0.88)
             CameraScanner(
-                active: scenePhase == .active, front: false,
+                active: scenePhase == .active && step == .camera, front: false,
                 onCode: { code in
-                    guard isSheetCode(code) else { return }
+                    guard isSheetCode(code), !checkedCodes.contains(code) else { return }
                     work.run(l10n.t("paper-error-unknown")) {
                         let done = try await calls.checkIn(code)
+                        checkedCodes.insert(code)
                         last = done.sheet
                         warnings = done.warnings
+                        lastReadBanner = nil
+                        if pileQueue.find(done.sheet.id) == nil {
+                            pileQueue.addOrUpdate(QueuedSheetReading(sheet: done.sheet, reading: nil, pendingCount: 0, handwritingCount: 0, state: .ready))
+                        }
                         try await load()
                     }
                 },
                 onProblem: { _ in },
-                onSwitchable: { _ in }
+                onSwitchable: { _ in },
+                onSheetFrame: layoutSpec != nil ? { code, qrCorners, frame in
+                    handlePileFrame(code: code, qrCorners: qrCorners, frame: frame)
+                } : nil
             )
-            if let last {
+            if !cornersNorm.isEmpty { CornerDotsOverlay(cornersNormalized: cornersNorm) }
+            if let statusText = lastReadBanner ?? last.map({ l10n.t("paper-scanned-back", $0.name) }) {
                 HStack(spacing: Tokens.Space.s1) {
                     MbIconImage(name: "circle-check", size: 18, color: .white)
-                    Text(verbatim: l10n.t("paper-scanned-back", last.name)).mbText(theme.type.small).foregroundStyle(.white)
+                    Text(verbatim: statusText).mbText(theme.type.small).foregroundStyle(.white)
                 }
                 .padding(Tokens.Space.s3)
             }
@@ -448,7 +595,12 @@ private struct PaperCheckInView: View {
                     Button {
                         work.run(l10n.t("paper-error-register")) {
                             try await calls.undoReturn(last.id)
+                            pileQueue.remove(last.id)
+                            entriesById.removeValue(forKey: last.id)
+                            resolvedByCode = resolvedByCode.filter { $0.value.sheet?.id != last.id }
+                            checkedCodes.removeAll()
                             self.last = nil
+                            lastReadBanner = nil
                             warnings = []
                             try await load()
                         }
@@ -459,11 +611,14 @@ private struct PaperCheckInView: View {
             }
             .padding(Tokens.Space.s4)
             ForEach(rows) { sheet in
+                let queued = pileQueue.find(sheet.id)
                 MbListRow(
                     primary: sheet.name, secondary: sheet.teacher, showDivider: sheet.id != rows.last?.id, dataRow: true,
                     leading: { EmptyView() },
                     trailing: {
-                        if sheet.state == "returned" {
+                        if let queued, queued.reading != nil || queued.state == .saved {
+                            QueuedSheetChip(item: queued)
+                        } else if sheet.state == "returned" {
                             MbStatusChip(kind: .present, label: l10n.t("paper-chip-back"))
                         } else {
                             MbStatusChip(kind: .absent, label: l10n.t("paper-state-not-returned"), icon: "triangle-alert")
@@ -472,6 +627,110 @@ private struct PaperCheckInView: View {
                 )
             }
         }
+    }
+
+    private func handlePileFrame(code: String, qrCorners: [Point2D], frame: LumaFrame) {
+        guard let spec = layoutSpec, !resolving, !analyzing, step == .camera else { return }
+        guard let cached = resolvedByCode[code] else {
+            resolving = true
+            Task {
+                defer { resolving = false }
+                if !checkedCodes.contains(code), let done = try? await calls.checkIn(code) {
+                    checkedCodes.insert(code)
+                    last = done.sheet
+                    warnings = done.warnings
+                    lastReadBanner = nil
+                    if pileQueue.find(done.sheet.id) == nil {
+                        pileQueue.addOrUpdate(QueuedSheetReading(sheet: done.sheet, reading: nil, pendingCount: 0, handwritingCount: 0, state: .ready))
+                    }
+                    try? await load()
+                }
+                if let res = try? await calls.resolveFull(code, includeEntry: true) {
+                    resolvedByCode[code] = res
+                    if let s = res.sheet, let e = res.entry { entriesById[s.id] = e }
+                }
+                steadiness.reset()
+            }
+            return
+        }
+        guard let sheet = cached.sheet, let entry = cached.entry,
+              (sheet.kind ?? "attendance") == "attendance",
+              (sheet.layout ?? 1) <= SUPPORTED_MAX_LAYOUT,
+              sheet.state != "replaced"
+        else { return }
+        let pageNo = cached.page ?? 1
+        let existing = pileQueue.find(sheet.id)?.reading
+        let isRescan = rescanSheetId == sheet.id
+        if !isRescan, existing?.pages[pageNo] != nil { return }
+
+        analyzing = true
+        let started = ProcessInfo.processInfo.systemUptime
+        let pageSize = entry.page_size ?? 20
+        let pageOffset = (pageNo - 1) * pageSize
+        let totalPrinted = (entry.printed_students?.isEmpty == false) ? entry.printed_students!.count : entry.students.count
+        let pagePupils = max(1, min(pageSize, totalPrinted - pageOffset))
+        let outcome = SheetReader.readAttendance(
+            frame: frame, qrCorners: qrCorners, spec: spec,
+            dayCount: max(1, min(7, entry.sessions.count)),
+            pupilCount: pagePupils,
+            pageNumber: pageNo,
+            printedStudents: entry.printed_students ?? [],
+            sessionIds: entry.sessions.map(\.id)
+        )
+        let elapsedMs = Int64((ProcessInfo.processInfo.systemUptime - started) * 1000)
+        analyzing = false
+        switch outcome {
+        case .failure:
+            cornersNorm = []
+        case .success(let page, let corners):
+            cornersNorm = corners
+            guard steadiness.isSteady(corners640: corners.map { Point2D(x: $0.x * 640, y: $0.y * 640) }, frameDurationMs: elapsedMs),
+                  !page.exceedsDoubtCutoff
+            else { return }
+            let nextPage: PageReading
+            if isRescan, let prior = existing?.pages[pageNo] {
+                nextPage = ReadingRules.mergeRescan(existing: prior, fresh: page)
+            } else {
+                nextPage = page
+            }
+            var updatedReading = existing ?? SheetReading(
+                sheetId: sheet.id, number: sheet.number, kind: sheet.kind ?? "attendance",
+                layout: sheet.layout ?? 1, totalPages: sheet.pages ?? 1, pages: [:],
+                createdAtMs: Int64(Date().timeIntervalSince1970 * 1000)
+            )
+            updatedReading.pages[pageNo] = nextPage
+            let initialDay = ReadingRules.pickInitialDayIndex(sessions: entry.reviewSessions, reading: updatedReading)
+            let pending = ReadingRules.buildDayReview(
+                sessions: entry.reviewSessions, students: entry.reviewPupils,
+                reading: updatedReading, dayIndex: initialDay, joinedMarks: [:]
+            )?.remaining ?? 0
+            let handwriting = updatedReading.pages.values.reduce(0) { $0 + $1.handwritingCrops.count }
+            pileQueue.addOrUpdate(QueuedSheetReading(
+                sheet: sheet, reading: updatedReading, pendingCount: pending,
+                handwritingCount: handwriting, state: pileQueue.stateFor(pendingCount: pending, handwritingCount: handwriting)
+            ))
+            last = sheet
+            lastReadBanner = l10n.t("paper-photo-pile-next")
+            if isRescan {
+                rescanSheetId = nil
+                activeSheetId = sheet.id
+                step = .review
+            }
+        }
+    }
+
+    private func clearQueue() {
+        pileQueue.clear()
+        entriesById.removeAll()
+        checkedCodes.removeAll()
+        resolvedByCode.removeAll()
+        steadiness.reset()
+        cornersNorm = []
+        lastReadBanner = nil
+        activeSheetId = nil
+        lastSavedSheet = nil
+        rescanSheetId = nil
+        step = .camera
     }
 
     private func load() async throws {

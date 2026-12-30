@@ -222,3 +222,53 @@ pub async fn week(
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(bytes)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn layout_v1_contract_matches_assets_and_print_template() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let contract = std::fs::read(root.join("specs/060-sheet-photo-reading/contracts/layout_v1.json")).expect("layout_v1.json contract");
+        let android = std::fs::read(root.join("android/app/src/main/assets/layout_v1.json")).expect("android layout_v1.json");
+        let ios = std::fs::read(root.join("ios/Manbitna/Resources/layout_v1.json")).expect("ios layout_v1.json");
+        assert_eq!(contract, android, "android layout_v1.json must match contract verbatim");
+        assert_eq!(contract, ios, "ios layout_v1.json must match contract verbatim");
+
+        let json: serde_json::Value = serde_json::from_slice(&contract).expect("valid layout_v1.json");
+        assert_eq!(json["version"].as_u64(), Some(u64::from(domain::paper::LAYOUT)));
+        assert_eq!(json["corner_marks"]["size_mm"].as_f64(), Some(5.0));
+        assert_eq!(json["corner_marks"]["inset_mm"].as_f64(), Some(5.0));
+
+        let att = &json["sheets"]["attendance"];
+        assert_eq!(att["page_width_mm"].as_f64(), Some(210.0));
+        assert_eq!(att["page_height_mm"].as_f64(), Some(297.0));
+        let table = &att["table"];
+        assert_eq!(table["top_mm"].as_f64(), Some(64.0));
+        assert_eq!(table["width_mm"].as_f64(), Some(184.0));
+        assert_eq!(table["header_height_mm"].as_f64(), Some(18.0));
+        assert_eq!(table["row_height_mm"].as_f64(), Some(9.2));
+        assert_eq!(table["rows_per_page"].as_u64(), Some(rows_per_page(Kind::Attendance) as u64));
+        assert_eq!(table["fixed_columns_from_right_mm"]["number"].as_f64(), Some(8.0));
+        assert_eq!(table["fixed_columns_from_right_mm"]["name"].as_f64(), Some(42.0));
+        assert_eq!(table["circle_diameter_mm"].as_f64(), Some(6.0));
+
+        let template = std::fs::read_to_string(root.join("crates/app/templates/print/attendance.html")).expect("attendance.html");
+        for needle in [
+            "size:A4;margin:0",
+            "width:210mm;height:297mm",
+            "width:5mm;height:5mm;background:#000",
+            "top:5mm;left:5mm",
+            "top:64mm;left:13mm;width:184mm;table-layout:fixed",
+            "thead{height:18mm}",
+            "tbody td{height:9.2mm;padding:0}",
+            ".n{width:8mm}",
+            ".nm{width:42mm",
+            "width:6mm;height:6mm",
+        ] {
+            assert!(template.contains(needle), "attendance.html missing locked layout rule: {needle}");
+        }
+    }
+}

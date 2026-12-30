@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreVideo
 import SwiftUI
 
 /// The camera reading student-card QR codes, one code after another (028 FR-010, M05): the rear camera by
@@ -12,31 +13,44 @@ struct CameraScanner: UIViewControllerRepresentable {
     let onProblem: (CameraProblem) -> Void
     /// Whether this phone has a camera on each side.
     let onSwitchable: (Bool) -> Void
+    /// 060: optional Y-plane callback invoked ONLY for `/p/` sheet links; `mbc1:` cards short-circuit (SC-009).
+    var onSheetFrame: ((String, [Point2D], LumaFrame) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> ScannerController {
-        ScannerController(onCode: onCode, onProblem: onProblem, onSwitchable: onSwitchable)
+        ScannerController(onCode: onCode, onProblem: onProblem, onSwitchable: onSwitchable, onSheetFrame: onSheetFrame)
     }
 
     func updateUIViewController(_ controller: ScannerController, context: Context) {
-        controller.set(active: active, front: front)
+        controller.set(active: active, front: front, onSheetFrame: onSheetFrame)
     }
 }
 
-final class ScannerController: UIViewController, @preconcurrency AVCaptureMetadataOutputObjectsDelegate {
+final class ScannerController: UIViewController, @preconcurrency AVCaptureMetadataOutputObjectsDelegate, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let onCode: (String) -> Void
     private let onProblem: (CameraProblem) -> Void
     private let onSwitchable: (Bool) -> Void
+    private var onSheetFrame: ((String, [Point2D], LumaFrame) -> Void)?
     private nonisolated(unsafe) let session = AVCaptureSession()
+    private let videoQueue = DispatchQueue(label: "manbitna.scanner.luma", qos: .userInitiated)
+    private nonisolated(unsafe) var latestSheetCode: String?
+    private nonisolated(unsafe) var latestQrCorners: [Point2D] = []
+    private nonisolated(unsafe) var lastQrAt: TimeInterval = 0
     private var preview: AVCaptureVideoPreviewLayer?
     private var configured = false
     private var wantsActive = false
     private var wantsFront = false
     private var shownFront = false
 
-    init(onCode: @escaping (String) -> Void, onProblem: @escaping (CameraProblem) -> Void, onSwitchable: @escaping (Bool) -> Void) {
+    init(
+        onCode: @escaping (String) -> Void,
+        onProblem: @escaping (CameraProblem) -> Void,
+        onSwitchable: @escaping (Bool) -> Void,
+        onSheetFrame: ((String, [Point2D], LumaFrame) -> Void)? = nil
+    ) {
         self.onCode = onCode
         self.onProblem = onProblem
         self.onSwitchable = onSwitchable
+        self.onSheetFrame = onSheetFrame
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -79,6 +93,15 @@ final class ScannerController: UIViewController, @preconcurrency AVCaptureMetada
             session.addOutput(output)
             output.setMetadataObjectsDelegate(self, queue: .main)
             output.metadataObjectTypes = [.qr]
+            if onSheetFrame != nil {
+                let video = AVCaptureVideoDataOutput()
+                video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
+                video.alwaysDiscardsLateVideoFrames = true
+                if session.canAddOutput(video) {
+                    session.addOutput(video)
+                    video.setSampleBufferDelegate(self, queue: videoQueue)
+                }
+            }
             let layer = AVCaptureVideoPreviewLayer(session: session)
             layer.videoGravity = .resizeAspectFill
             layer.frame = view.bounds
@@ -88,9 +111,10 @@ final class ScannerController: UIViewController, @preconcurrency AVCaptureMetada
         return true
     }
 
-    func set(active: Bool, front: Bool) {
+    func set(active: Bool, front: Bool, onSheetFrame: ((String, [Point2D], LumaFrame) -> Void)? = nil) {
         wantsActive = active
         wantsFront = front
+        self.onSheetFrame = onSheetFrame
         if configured { apply() }
     }
 
@@ -118,7 +142,39 @@ final class ScannerController: UIViewController, @preconcurrency AVCaptureMetada
     }
 
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
-        guard wantsActive, let text = (objects.first as? AVMetadataMachineReadableCodeObject)?.stringValue else { return }
-        onCode(text)
+        guard wantsActive, let obj = objects.first as? AVMetadataMachineReadableCodeObject, let text = obj.stringValue else { return }
+        if onSheetFrame != nil && !text.hasPrefix("mbc1:") && text.contains("/p/") {
+            let corners = obj.corners.map { Point2D(x: Double($0.x), y: Double($0.y)) }
+            latestSheetCode = text
+            latestQrCorners = corners
+            lastQrAt = ProcessInfo.processInfo.systemUptime
+        } else {
+            latestSheetCode = nil
+            onCode(text)
+        }
+    }
+
+    nonisolated func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let code = latestSheetCode, ProcessInfo.processInfo.systemUptime - lastQrAt < 0.75,
+              let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer)
+        else { return }
+        CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0) else { return }
+        let w = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
+        let h = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
+        let stride = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
+        var yPlane = [UInt8](repeating: 0, count: w * h)
+        let src = base.assumingMemoryBound(to: UInt8.self)
+        for row in 0..<h {
+            yPlane.withUnsafeMutableBufferPointer { dst in
+                dst.baseAddress!.advanced(by: row * w).update(from: src.advanced(by: row * stride), count: w)
+            }
+        }
+        let corners = latestQrCorners.map { Point2D(x: $0.x * Double(w), y: $0.y * Double(h)) }
+        let frame = LumaFrame(width: w, height: h, y: yPlane)
+        Task { @MainActor [weak self] in
+            self?.onSheetFrame?(code, corners, frame)
+        }
     }
 }

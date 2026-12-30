@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "name": "attendance_clean",
+      "image": "attendance_clean.png",
+      "expected": "attendance_clean.expected.json"
+    },
+    {
+      "name": "attendance_rotated_90",
+      "image": "attendance_rotated_90.png",
+      "expected": "attendance_rotated_90.expected.json"
+    },
+    {
+      "name": "attendance_upside_down",
+      "image": "attendance_upside_down.png",
+      "expected": "attendance_upside_down.expected.json"
+    },
+    {
+      "name": "attendance_tilted",
+      "image": "attendance_tilted.png",
+      "expected": "attendance_tilted.expected.json"
+    },
+    {
+      "name": "attendance_faint",
+      "image": "attendance_faint.png",
+      "expected": "attendance_faint.expected.json"
+    },
+    {
+      "name": "attendance_double",
+      "image": "attendance_double.png",
+      "expected": "attendance_double.expected.json"
+    },
+    {
+      "name": "attendance_underlined",
+      "image": "attendance_underlined.png",
+      "expected": "attendance_underlined.expected.json"
+    },
+    {
+      "name": "attendance_folded",
+      "image": "attendance_folded.png",
+      "expected": "attendance_folded.expected.json"
+    },
+    {
+      "name": "attendance_mostly_doubtful",
+      "image": "attendance_mostly_doubtful.png",
+      "expected": "attendance_mostly_doubtful.expected.json"
+    },
+    {
+      "name": "attendance_page2",
+      "image": "attendance_page2.png",
+      "expected": "attendance_page2.expected.json"
+    },
+    {
+      "name": "frame_too_dark",
+      "image": "frame_too_dark.png",
+      "expected": "frame_too_dark.expected.json"
+    },
+    {
+      "name": "frame_blurry",
+      "image": "frame_blurry.png",
+      "expected": "frame_blurry.expected.json"
+    },
+    {
+      "name": "frame_two_sheets",
+      "image": "frame_two_sheets.png",
+      "expected": "frame_two_sheets.expected.json"
+    }
+  ]
+}

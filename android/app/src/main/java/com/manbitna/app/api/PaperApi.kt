@@ -7,13 +7,20 @@ import org.json.JSONObject
 data class PaperSheet(
     val id: String, val number: Int, val name: String, val teacher: String, val whenText: String,
     val state: String, val chipKind: String, val chipLabel: String, val day: String?, val kind: String = "attendance",
+    val layout: Int = 1, val pages: Int = 1,
+    val replacedBy: String? = null, val replacedByNumber: Int? = null, val replacedOn: String? = null,
 )
+
+data class PaperForm(val kind: String, val staffId: String?, val teacher: String?)
 
 data class PaperTeacher(val staffId: String, val name: String, val onPaper: Boolean)
 
 data class PaperList(val sheets: List<PaperSheet>, val counts: Map<String, Int>, val teachers: List<PaperTeacher>)
 
-data class PaperResolved(val sheet: PaperSheet, val warnings: List<String>)
+data class PaperResolved(
+    val sheet: PaperSheet?, val warnings: List<String> = emptyList(),
+    val page: Int? = null, val sessionId: String? = null, val entry: PaperEntry? = null, val form: PaperForm? = null,
+)
 
 /** What a scan or a typed number answered: the sheet, the pile and what to say first. */
 data class PaperCheckedIn(val sheet: PaperSheet, val returned: Int, val expected: Int, val warnings: List<String>)
@@ -23,9 +30,15 @@ data class PaperPupil(val id: String, val name: String)
 /** A column of the sheet; [state] is open, sent, upcoming or cancelled. */
 data class PaperSession(val id: String, val day: String, val state: String, val alerts: Boolean, val landing: Boolean, val students: List<String>)
 
-data class PaperEntry(val sheet: PaperSheet, val students: List<PaperPupil>, val sessions: List<PaperSession>)
+data class PaperEntry(
+    val sheet: PaperSheet, val students: List<PaperPupil>, val sessions: List<PaperSession>,
+    val pageSize: Int = 20, val printedStudents: List<String> = emptyList(),
+)
 
-data class PaperReview(val present: Int, val exceptions: Int, val alerts: Boolean, val sent: Boolean)
+data class PaperReview(
+    val present: Int, val exceptions: Int, val alerts: Boolean, val sent: Boolean,
+    val fromPhoto: Boolean = false, val sourceLabel: String = "",
+)
 
 data class PaperChoice(val value: String, val label: String)
 
@@ -50,8 +63,8 @@ data class PaperMemoRow(
 interface PaperApi {
     /** [view] is waiting, not_returned, unprinted or entered. */
     suspend fun list(view: String = "waiting"): PaperList
-    /** The sheet a code names, without checking it in. */
-    suspend fun resolve(code: String): PaperResolved
+    /** The sheet or form a code names, without checking it in. */
+    suspend fun resolve(code: String, includeEntry: Boolean = false): PaperResolved
     /** How many pages [print] would make. */
     suspend fun pages(week: String, staffIds: List<String>, memorise: Boolean = false): Int
     suspend fun setWork(staffId: String, onPaper: Boolean)
@@ -60,10 +73,10 @@ interface PaperApi {
     suspend fun checkIn(code: String? = null, number: Int? = null): PaperCheckedIn
     suspend fun undoReturn(sheetId: String)
     suspend fun entry(sheetId: String): PaperEntry
-    suspend fun attendance(sheetId: String, batchId: String, sessionId: String, taken: Boolean, preview: Boolean, marks: Map<String, String>): PaperReview
+    suspend fun attendance(sheetId: String, batchId: String, sessionId: String, taken: Boolean, preview: Boolean, marks: Map<String, String>, fromPhoto: Boolean = false): PaperReview
     suspend fun memo(sheetId: String): PaperMemo
     /** Saved whole or not at all; a refusal names the pupil. */
-    suspend fun saveMemo(sheetId: String, batchId: String, keepOpen: Boolean, start: Boolean, rows: Map<String, PaperMemoRow>)
+    suspend fun saveMemo(sheetId: String, batchId: String, keepOpen: Boolean, start: Boolean, rows: Map<String, PaperMemoRow>, fromPhoto: Boolean = false)
 }
 
 class HttpPaperApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : PaperApi {
@@ -79,9 +92,14 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         )
     }
 
-    override suspend fun resolve(code: String): PaperResolved {
-        val o = JSONObject(http.request("POST", "/paper/sheets/resolve", JSONObject().put("code", code)))
-        return PaperResolved(parseSheet(o.getJSONObject("sheet")), o.list("warnings").strings())
+    override suspend fun resolve(code: String, includeEntry: Boolean): PaperResolved {
+        val body = JSONObject().put("code", code).apply { if (includeEntry) put("include_entry", true) }
+        val o = JSONObject(http.request("POST", "/paper/sheets/resolve", body))
+        val sheet = o.optJSONObject("sheet")?.let(::parseSheet)
+        val entry = o.optJSONObject("entry")?.let(::parseEntry)
+        val form = o.optJSONObject("form")?.let { PaperForm(it.getString("kind"), it.str("staff_id"), it.str("teacher")) }
+        val page = o.takeIf { it.has("page") && !it.isNull("page") }?.getInt("page")
+        return PaperResolved(sheet, o.list("warnings").strings(), page, o.str("session_id"), entry, form)
     }
 
     override suspend fun pages(week: String, staffIds: List<String>, memorise: Boolean): Int =
@@ -108,23 +126,17 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         http.request("POST", "/paper/sheets/$sheetId/undo-return")
     }
 
-    override suspend fun entry(sheetId: String): PaperEntry {
-        val o = http.get("/paper/sheets/$sheetId")
-        return PaperEntry(
-            parseSheet(o.getJSONObject("sheet")),
-            o.list("students").mapJson { PaperPupil(it.getString("id"), it.getString("name")) },
-            o.list("sessions").mapJson {
-                PaperSession(it.getString("id"), it.getString("day"), it.getString("state"), it.optBoolean("alerts"), it.optBoolean("landing"), it.list("students").strings())
-            },
-        )
-    }
+    override suspend fun entry(sheetId: String): PaperEntry = parseEntry(http.get("/paper/sheets/$sheetId"))
 
-    override suspend fun attendance(sheetId: String, batchId: String, sessionId: String, taken: Boolean, preview: Boolean, marks: Map<String, String>): PaperReview {
+    override suspend fun attendance(
+        sheetId: String, batchId: String, sessionId: String, taken: Boolean, preview: Boolean, marks: Map<String, String>, fromPhoto: Boolean,
+    ): PaperReview {
         val exceptions = JSONArray()
         marks.forEach { (student, mark) -> exceptions.put(JSONObject().put("student_id", student).put("mark", mark)) }
-        val body = JSONObject().put("batch_id", batchId).put("session_id", sessionId).put("taken", taken).put("preview", preview).put("exceptions", exceptions)
+        val body = JSONObject().put("batch_id", batchId).put("session_id", sessionId).put("taken", taken).put("preview", preview)
+            .put("from_photo", fromPhoto).put("exceptions", exceptions)
         val o = JSONObject(http.request("POST", "/paper/sheets/$sheetId/attendance", body))
-        return PaperReview(o.getInt("present"), o.getInt("exceptions"), o.getBoolean("alerts"), o.getBoolean("sent"))
+        return PaperReview(o.getInt("present"), o.getInt("exceptions"), o.getBoolean("alerts"), o.getBoolean("sent"), o.optBoolean("from_photo"), o.optString("source_label"))
     }
 
     override suspend fun memo(sheetId: String): PaperMemo {
@@ -145,10 +157,10 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         )
     }
 
-    override suspend fun saveMemo(sheetId: String, batchId: String, keepOpen: Boolean, start: Boolean, rows: Map<String, PaperMemoRow>) {
+    override suspend fun saveMemo(sheetId: String, batchId: String, keepOpen: Boolean, start: Boolean, rows: Map<String, PaperMemoRow>, fromPhoto: Boolean) {
         val typed = JSONArray()
         rows.filterValues { it != PaperMemoRow() }.forEach { (student, row) -> typed.put(memoRowJson(student, row, start)) }
-        http.request("PUT", "/paper/sheets/$sheetId", JSONObject().put("batch_id", batchId).put("keep_open", keepOpen).put("rows", typed))
+        http.request("PUT", "/paper/sheets/$sheetId", JSONObject().put("batch_id", batchId).put("keep_open", keepOpen).put("from_photo", fromPhoto).put("rows", typed))
     }
 }
 
@@ -169,10 +181,23 @@ private fun memoRowJson(student: String, row: PaperMemoRow, start: Boolean): JSO
     return o
 }
 
+private fun parseEntry(o: JSONObject): PaperEntry = PaperEntry(
+    parseSheet(o.getJSONObject("sheet")),
+    o.list("students").mapJson { PaperPupil(it.getString("id"), it.getString("name")) },
+    o.list("sessions").mapJson {
+        PaperSession(it.getString("id"), it.getString("day"), it.getString("state"), it.optBoolean("alerts"), it.optBoolean("landing"), it.list("students").strings())
+    },
+    o.optInt("page_size", 20),
+    o.list("printed_students").strings(),
+)
+
 private fun parseSheet(o: JSONObject): PaperSheet {
     val chip = o.getJSONObject("chip")
     return PaperSheet(
         o.getString("id"), o.getInt("number"), o.optString("name"), o.optString("teacher"), o.optString("when"),
         o.optString("state"), chip.getString("kind"), chip.getString("label"), o.str("day"), o.optString("kind"),
+        o.optInt("layout", 1), o.optInt("pages", 1),
+        o.str("replaced_by"), o.takeIf { it.has("replaced_by_number") && !it.isNull("replaced_by_number") }?.getInt("replaced_by_number"),
+        o.str("replaced_on"),
     )
 }

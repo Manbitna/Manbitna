@@ -206,6 +206,8 @@ pub struct Column {
     pub batch_id: Uuid,
     /// The last row of the column was crossed (FR-019).
     pub taken: bool,
+    /// Confirmed from an on-device photo reading (060 FR-024).
+    pub from_photo: bool,
     pub exceptions: Vec<(Uuid, Mark)>,
 }
 
@@ -301,30 +303,61 @@ pub async fn send(req: &Request<'_>, standing: &Standing, column: &Column, now: 
                 late_reason: Some(format!("#{}", standing.sheet.number)),
             }),
             now,
-            sheet: Some(SheetSource { id: sheet, quiet: !review.alerts }),
+            sheet: Some(SheetSource { id: sheet, quiet: !review.alerts, from_photo: column.from_photo }),
         },
     )
     .await
     .map_err(Refused::Register)?;
-    paper::record(req, &[(uuid(), sheet, Event::Entered)]).await?;
-    paper::audit_sheet(req, paper::actions::ENTERED, sheet, standing.sheet.number).await?;
+    paper::record_entered(req, uuid(), sheet, column.from_photo).await?;
+    paper::audit_entered(req, sheet, standing.sheet.number, column.from_photo).await?;
     Ok(review)
 }
 
-/// The sheet a scanned link or a typed number names, with the page when a link says it. A code of
-/// another school, an altered one and a form's all answer `None`.
-pub async fn resolve(req: &Request<'_>, secret: &str, typed: &str, now: DateTime<Utc>) -> db::Result<Option<(Standing, Option<u8>)>> {
+/// What a scanned link or a typed number names (060 R2, 061 FR-049).
+#[derive(Debug)]
+pub enum ResolvedTarget {
+    Sheet(Standing, Option<u8>),
+    /// `form`: 1 = behaviour slip (director only), 2 = request; `staff_id`/`teacher` are `None` if teacher left.
+    Form { form: u8, staff_id: Option<Uuid>, teacher: Option<String> },
+}
+
+/// Resolves a scanned link (sheet or unnumbered form) or typed sheet number. A code of another school,
+/// an altered one, or a behaviour slip scanned by a non-director answers `None`.
+pub async fn resolve_any(req: &Request<'_>, secret: &str, typed: &str, now: DateTime<Utc>) -> db::Result<Option<ResolvedTarget>> {
     let typed = typed.trim();
     if let Some(payload) = code::payload_of(typed) {
         return Ok(match code::read(secret, req.actor.school_id, payload) {
-            Some(code::Target::Sheet { id, page, .. }) => standing(req, id, now).await?.map(|s| (s, Some(page))),
-            _ => None,
+            Some(code::Target::Sheet { id, page, .. }) => standing(req, id, now).await?.map(|s| ResolvedTarget::Sheet(s, Some(page))),
+            Some(code::Target::Form { staff, form }) => {
+                if form == 1 && req.actor.role != domain::Role::Director {
+                    return Ok(None);
+                }
+                if form != 1 && form != 2 {
+                    return Ok(None);
+                }
+                let teacher = paper::teachers(&req.tx, req.actor.school.today).await?.into_iter().find(|t| t.staff_id == staff);
+                Some(ResolvedTarget::Form {
+                    form,
+                    staff_id: teacher.as_ref().map(|t| t.staff_id),
+                    teacher: teacher.map(|t| t.name),
+                })
+            }
+            None => None,
         });
     }
     // A number as a hand types it, in either digits.
     let Ok(number) = arabic::digits::fold_digits(typed).parse::<i32>() else { return Ok(None) };
     let found = standings(req, Filter { number: Some(number), ..Filter::default() }, now).await?;
-    Ok(found.into_iter().next().map(|s| (s, None)))
+    Ok(found.into_iter().next().map(|s| ResolvedTarget::Sheet(s, None)))
+}
+
+/// The sheet a scanned link or a typed number names, with the page when a link says it. A code of
+/// another school, an altered one and a form's all answer `None`.
+pub async fn resolve(req: &Request<'_>, secret: &str, typed: &str, now: DateTime<Utc>) -> db::Result<Option<(Standing, Option<u8>)>> {
+    Ok(match resolve_any(req, secret, typed, now).await? {
+        Some(ResolvedTarget::Sheet(standing, page)) => Some((standing, page)),
+        _ => None,
+    })
 }
 
 /// What to say first when a sheet is opened or checked in (FR-048), as message keys.

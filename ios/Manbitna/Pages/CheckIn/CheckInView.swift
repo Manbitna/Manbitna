@@ -27,6 +27,20 @@ struct CheckInView: View {
 
     @State private var found: PaperSheetRow?
     @State private var unknownSheet = false
+    @State private var readingSession = SheetReadingSession()
+    @State private var steadiness = SteadinessTracker()
+    @State private var layoutSpec: LayoutSpec? = LayoutSpec.loadBundled()
+    @State private var resolvedSheet: PaperResolved?
+    @State private var resolvedCode: String?
+    @State private var stopCard: ReadingStopKind?
+    @State private var liveHint: String?
+    @State private var cornersNorm: [Point2D] = []
+    @State private var duplicatePage: Int?
+    @State private var readComplete = false
+    @State private var reviewingPhoto = false
+    @State private var rescanUnreadOnly = false
+    @State private var resolving = false
+    @State private var analyzing = false
     /// At the entrance: the day's registers, the way on without a camera.
     var onRegisters: (() -> Void)?
 
@@ -42,12 +56,48 @@ struct CheckInView: View {
     private var active: Bool { scenePhase == .active && model.capturing }
 
     var body: some View {
+        Group {
+            if reviewingPhoto, let paper, let entry = resolvedSheet?.entry, let reading = readingSession.current {
+                AttendancePhotoReviewView(
+                    calls: PaperCalls(source: paper),
+                    entry: entry,
+                    reading: reading,
+                    onUpdateReading: { readingSession.replace($0) },
+                    onRescanUnread: {
+                        rescanUnreadOnly = true
+                        reviewingPhoto = false
+                        readComplete = false
+                        duplicatePage = nil
+                        liveHint = nil
+                        cornersNorm = []
+                        steadiness.reset()
+                    },
+                    onSaved: { _ in resetReading() },
+                    onBack: { resetReading() }
+                )
+            } else {
+                scannerBody
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // A protected result never stays on a screen the person left; the list is read again on return (FR-022).
+            guard phase == .active else {
+                resetReading()
+                return model.clearProtected()
+            }
+            // Back from the phone's settings with the camera allowed.
+            if model.state == .camera(.denied), AVCaptureDevice.authorizationStatus(for: .video) == .authorized { model.retryCamera() }
+            Task { await model.loadRecent() }
+        }
+    }
+
+    private var scannerBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 header
                 if model.state != .camera(.denied) { camera }
                 if unknownSheet { MbBanner(kind: .error, text: l10n.t("paper-error-unknown")) }
-                if let found { PaperFoundCard(sheet: found) { onSheet?(found.id) } }
+                sheetArea
                 resultArea
                 recentList
             }
@@ -68,13 +118,6 @@ struct CheckInView: View {
         // The camera page: no pull (028 FR-037); the recent list is read once and again on return to the app.
         .mbLoad(owner: model, refreshable: false) { await model.loadRecent(); return model.recent != nil }
         .task { debugScan() }
-        .onChange(of: scenePhase) { _, phase in
-            // A protected result never stays on a screen the person left; the list is read again on return.
-            guard phase == .active else { return model.clearProtected() }
-            // Back from the phone's settings with the camera allowed.
-            if model.state == .camera(.denied), AVCaptureDevice.authorizationStatus(for: .video) == .authorized { model.retryCamera() }
-            Task { await model.loadRecent() }
-        }
         .onChange(of: model.state) { _, state in announce(state) }
     }
 
@@ -100,7 +143,8 @@ struct CheckInView: View {
             }
         } else {
             // The bar already names the page (DESIGN.md «Say each thing once»).
-            Text(verbatim: l10n.t("scan-entrance-auto")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            Text(verbatim: l10n.t(paper == nil ? "scan-entrance-auto" : "paper-photo-idle-hint"))
+                .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
         }
     }
 
@@ -115,25 +159,34 @@ struct CheckInView: View {
                 EmptyView()
             } else {
                 CameraScanner(
-                    active: active, front: front,
+                    active: active && stopCard == nil && !readComplete, front: front,
                     onCode: { code in
                         if let paper, isSheetCode(code) {
                             Task {
-                                found = try? await PaperCalls(source: paper).resolve(code)
-                                unknownSheet = found == nil
+                                guard let res = try? await PaperCalls(source: paper).resolveFull(code, includeEntry: true) else {
+                                    unknownSheet = true; found = nil; return
+                                }
+                                unknownSheet = false
+                                resolvedCode = code
+                                resolvedSheet = res
+                                found = res.sheet
+                                _ = handleResolvedStop(res)
                             }
                         } else {
-                            found = nil
-                            unknownSheet = false
+                            resetReading()
                             Task { await model.scanned(code) }
                         }
                     },
                     onProblem: { model.cameraProblem($0) },
-                    onSwitchable: { switchable = $0 }
+                    onSwitchable: { switchable = $0 },
+                    onSheetFrame: (info == nil && paper != nil && layoutSpec != nil) ? { code, qrCorners, luma in
+                        handleSheetFrame(code: code, qrCorners: qrCorners, frame: luma)
+                    } : nil
                 )
                 .id(attempt)
             }
-            frame
+            if !cornersNorm.isEmpty { CornerDotsOverlay(cornersNormalized: cornersNorm) }
+            if info != nil || paper == nil { frame }
         }
         .aspectRatio(typeSize.isAccessibilitySize ? 1 : 1.25, contentMode: .fit)
         .clipShape(shape)
@@ -145,8 +198,181 @@ struct CheckInView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: l10n.t(paper == nil ? "scan-frame-hint" : "paper-scan-hint")))
+        .accessibilityLabel(Text(verbatim: l10n.t(paper == nil ? "scan-frame-hint" : "paper-photo-idle-hint")))
         .accessibilityIdentifier("scan.camera")
+    }
+
+    @ViewBuilder private var sheetArea: some View {
+        if let stopCard {
+            ReadingStopCard(stop: stopCard)
+        } else if info == nil, paper != nil, model.state == .camera(.denied) {
+            ReadingStopCard(stop: .cameraDenied(
+                onOpenSettings: { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } },
+                onPaperSheets: { onRegisters?() }
+            ))
+        } else if let sheetMeta = resolvedSheet?.sheet ?? found, readComplete, let reading = readingSession.current {
+            let entry = resolvedSheet?.entry
+            let initialDay = entry.map { ReadingRules.pickInitialDayIndex(sessions: $0.reviewSessions, reading: reading) } ?? 0
+            let dayAnswers = reading.pages.values.flatMap(\.answers).filter { $0.day == initialDay }
+            ReadingDoneOverlay(
+                sheetName: sheetMeta.name,
+                subtitle: "\(sheetMeta.teacher) · \(sheetMeta.when)",
+                absent: dayAnswers.filter { $0.status == .clear && $0.proposedValue == "absent" }.count,
+                late: dayAnswers.filter { $0.status == .clear && $0.proposedValue == "late" }.count,
+                excused: dayAnswers.filter { $0.status == .clear && $0.proposedValue == "excused" }.count,
+                present: dayAnswers.filter { $0.status == .clear && $0.proposedValue == "present" }.count,
+                toConfirm: dayAnswers.filter { $0.status != .clear }.count,
+                onAnother: { resetReading() },
+                onReview: {
+                    if entry != nil { reviewingPhoto = true }
+                    else { let id = sheetMeta.id; resetReading(); onSheet?(id) }
+                }
+            )
+        } else if let sheetMeta = resolvedSheet?.sheet ?? found {
+            PaperFoundCard(sheet: sheetMeta) { let id = sheetMeta.id; resetReading(); onSheet?(id) }
+            Text(verbatim: l10n.t("paper-photo-private-note")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            MbButton(l10n.t("paper-photo-manual-entry"), icon: "pencil", variant: .secondary, size: .wide) {
+                let id = sheetMeta.id; resetReading(); onSheet?(id)
+            }
+        }
+        if let reading = readingSession.current, reading.totalPages > 1 {
+            MultiPageStrip(
+                totalPages: reading.totalPages,
+                readPages: Set(reading.pages.keys),
+                pageSize: resolvedSheet?.entry?.page_size ?? 20,
+                duplicatePage: duplicatePage
+            ) {
+                let id = reading.sheetId; resetReading(); onSheet?(id)
+            }
+        }
+    }
+
+    private func resetReading() {
+        readingSession.clear()
+        steadiness.reset()
+        resolvedSheet = nil
+        resolvedCode = nil
+        found = nil
+        unknownSheet = false
+        stopCard = nil
+        liveHint = nil
+        cornersNorm = []
+        duplicatePage = nil
+        readComplete = false
+        reviewingPhoto = false
+        rescanUnreadOnly = false
+    }
+
+    @discardableResult private func handleResolvedStop(_ res: PaperResolved) -> Bool {
+        if let form = res.form {
+            stopCard = .handwrittenForm(
+                isSlip: form.kind == "behaviour_slip",
+                teacher: form.teacher ?? "",
+                onOpenForm: { if let id = form.staff_id { resetReading(); onSheet?(id) } else { resetReading() } },
+                onClose: { resetReading() }
+            )
+            return true
+        }
+        guard let sheet = res.sheet else { return false }
+        if sheet.state == "replaced" {
+            let nextId = sheet.replaced_by ?? sheet.id
+            stopCard = .replaced(
+                newNumber: sheet.replaced_by_number ?? sheet.number,
+                date: sheet.replaced_on ?? "",
+                onOpenReplacement: { resetReading(); onSheet?(nextId) },
+                onClose: { resetReading() }
+            )
+            return true
+        }
+        if (sheet.layout ?? 1) > SUPPORTED_MAX_LAYOUT {
+            stopCard = .newerLayout(onUpdate: {}, onManual: { let id = sheet.id; resetReading(); onSheet?(id) })
+            return true
+        }
+        return false
+    }
+
+    private func handleSheetFrame(code: String, qrCorners: [Point2D], frame: LumaFrame) {
+        guard let paper, let spec = layoutSpec, !resolving, !analyzing, stopCard == nil, !readComplete else { return }
+        if resolvedCode != code {
+            resolving = true
+            Task {
+                defer { resolving = false }
+                guard let res = try? await PaperCalls(source: paper).resolveFull(code, includeEntry: true) else {
+                    unknownSheet = true; return
+                }
+                unknownSheet = false
+                resolvedCode = code
+                resolvedSheet = res
+                found = res.sheet
+                if handleResolvedStop(res) { return }
+                if let s = res.sheet {
+                    readingSession.start(
+                        sheetId: s.id, number: s.number, kind: s.kind ?? "attendance",
+                        layout: s.layout ?? 1, totalPages: s.pages ?? 1, nowMs: Int64(Date().timeIntervalSince1970 * 1000)
+                    )
+                }
+            }
+            return
+        }
+        guard let res = resolvedSheet, let s = res.sheet, let entry = res.entry, (s.kind ?? "attendance") == "attendance" else { return }
+        let pageNo = res.page ?? 1
+        if !rescanUnreadOnly, readingSession.current?.pages[pageNo] != nil {
+            duplicatePage = pageNo
+            return
+        }
+        duplicatePage = nil
+        analyzing = true
+        let started = ProcessInfo.processInfo.systemUptime
+        let pageSize = entry.page_size ?? 20
+        let pageOffset = (pageNo - 1) * pageSize
+        let totalPrinted = (entry.printed_students?.isEmpty == false) ? entry.printed_students!.count : entry.students.count
+        let pagePupils = max(1, min(pageSize, totalPrinted - pageOffset))
+        let outcome = SheetReader.readAttendance(
+            frame: frame, qrCorners: qrCorners, spec: spec,
+            dayCount: max(1, min(7, entry.sessions.count)),
+            pupilCount: pagePupils,
+            pageNumber: pageNo,
+            printedStudents: entry.printed_students ?? [],
+            sessionIds: entry.sessions.map(\.id)
+        )
+        let elapsedMs = Int64((ProcessInfo.processInfo.systemUptime - started) * 1000)
+        analyzing = false
+        switch outcome {
+        case .failure(let err):
+            cornersNorm = []
+            switch err {
+            case .tooDark: liveHint = l10n.t("paper-photo-too-dark")
+            case .blurry: liveHint = l10n.t("paper-photo-blurry")
+            case .twoSheetsInView: liveHint = l10n.t("paper-photo-two-sheets")
+            case .missingCorners: liveHint = l10n.t("paper-photo-move-back")
+            case .unsupportedLayout:
+                stopCard = .newerLayout(onUpdate: {}, onManual: { let id = s.id; resetReading(); onSheet?(id) })
+            }
+        case .success(let page, let corners):
+            cornersNorm = corners
+            guard steadiness.isSteady(corners640: corners.map { Point2D(x: $0.x * 640, y: $0.y * 640) }, frameDurationMs: elapsedMs) else { return }
+            if page.exceedsDoubtCutoff {
+                let clear = page.answers.filter { $0.status == .clear }.count
+                stopCard = .mostlyDoubtful(
+                    clear: clear, total: page.answers.count,
+                    onRetry: { stopCard = nil; steadiness.reset() },
+                    onManual: { let id = s.id; resetReading(); onSheet?(id) }
+                )
+                return
+            }
+            readingSession.putPage(page, mergeUnreadOnly: rescanUnreadOnly)
+            if rescanUnreadOnly {
+                rescanUnreadOnly = false
+                liveHint = l10n.t("paper-photo-read-complete")
+                readComplete = true
+                reviewingPhoto = true
+                return
+            }
+            if (readingSession.current?.pages.count ?? 1) >= (s.pages ?? 1) {
+                liveHint = l10n.t("paper-photo-read-complete")
+                readComplete = true
+            }
+        }
     }
 
     private var frame: some View {
@@ -209,7 +435,7 @@ struct CheckInView: View {
     }
 
     private var hint: some View {
-        Text(verbatim: l10n.t(paper == nil ? "scan-frame-hint" : "paper-scan-hint"))
+        Text(verbatim: liveHint ?? l10n.t(paper == nil ? "scan-frame-hint" : "paper-photo-idle-hint"))
             .mbText(theme.type.body).foregroundStyle(theme.colors.fg)
             .frame(maxWidth: .infinity, minHeight: 56)
             .padding(.horizontal, Tokens.Space.s4)

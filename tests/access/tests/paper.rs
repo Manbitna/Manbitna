@@ -81,3 +81,124 @@ async fn a_teacher_on_paper_gets_no_reminder() {
     paper::set_work(&req, new_id(), person, false).await.unwrap();
     registers::remind(&req, session, new_id(), chrono::Utc::now()).await.expect("back on the app");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn from_photo_requires_a_sheet_and_is_frozen_after_submission() {
+    let Some(db) = TestDb::start().await else { return };
+    let sheet = printed(&db).await;
+    let student: Uuid = db
+        .owner
+        .query_one("SELECT student_id FROM group_enrolments WHERE school_id = $1 AND group_id = $2 LIMIT 1", &[&ids::SIDR, &gid::SIDR_FIRST_A])
+        .await
+        .unwrap()
+        .get(0);
+    let session = new_id();
+    db.owner
+        .execute(
+            "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+             VALUES ($1, $2, $3, current_date, TIME '08:00', TIME '09:00', $4, 'scheduled', 'one_off')",
+            &[&session, &ids::SIDR, &gid::SIDR_FIRST_A, &staff::STAFF_SIDR_AMINA],
+        )
+        .await
+        .unwrap();
+
+    let mut app = db.app().await;
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+
+    // PaperSheetEvents.from_photo only allowed when kind = 'entered'.
+    let err = req
+        .tx
+        .execute(
+            "INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, from_photo, actor_membership_id) \
+             VALUES ($1, $2, $3, 'printed', true, $4)",
+            &[&new_id(), &ids::SIDR, &sheet, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .expect_err("from_photo must fail on printed event");
+    assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
+
+    paper::record_entered(&req, new_id(), sheet, true).await.unwrap();
+
+    // ProgressRecords.from_photo requires sheet_id.
+    let err = req
+        .tx
+        .execute(
+            "INSERT INTO progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id, from_photo) \
+             VALUES ($1, $2, $3, 2, 1, $4, true)",
+            &[&ids::SIDR, &new_id(), &student, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .expect_err("from_photo must fail without sheet_id on progress_preferences");
+    assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
+
+    let err = req
+        .tx
+        .execute(
+            "INSERT INTO progress_lessons (school_id, id, root_id, student_id, from_pos, to_pos, taught_on, kind, errors, prompts, target, voided, actor_membership_id, from_photo) \
+             VALUES ($1, $2, $2, $3, 1000, 1005, current_date, 'new', 0, 0, 0, false, $4, true)",
+            &[&ids::SIDR, &new_id(), &student, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .expect_err("from_photo must fail without sheet_id on progress_lessons");
+    assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
+
+    // Registers.from_photo forbidden while in_progress and without sheet_id.
+    let reg = new_id();
+    let due: chrono::DateTime<chrono::Utc> = chrono::Utc::now() + chrono::Duration::hours(1);
+    let err = req
+        .tx
+        .execute(
+            "INSERT INTO registers (id, school_id, session_id, group_id, register_date, scope, status, revision, due_at, created_by, from_photo) \
+             VALUES ($1, $2, $3, $4, current_date, 'session', 'in_progress', 1, $5, $6, true)",
+            &[&reg, &ids::SIDR, &session, &gid::SIDR_FIRST_A, &due, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .expect_err("from_photo must fail while in_progress");
+    assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
+    req.commit().await.unwrap();
+
+    // Submit through sync_batch with from_photo = true, then verify guard freezes it.
+    let now = chrono::Utc::now();
+    let roster: Vec<Uuid> = db
+        .owner
+        .query("SELECT student_id FROM group_enrolments WHERE school_id = $1 AND group_id = $2 AND ends_on IS NULL", &[&ids::SIDR, &gid::SIDR_FIRST_A])
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    let mut app = db.app().await;
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let batch = new_id();
+    let ops = roster
+        .iter()
+        .map(|sid| registers::MarkOpInput { op_id: new_id(), student_id: *sid, mark: Some(domain::attendance::Mark::Present), from_mark: None, marked_at: now })
+        .collect();
+    registers::sync_batch(
+        &req,
+        &registers::SyncBatchInput {
+            session_id: session,
+            batch_id: batch,
+            new_register_id: reg,
+            ops,
+            submit: Some(registers::SubmitInput { submitted_at: now, student_ids: roster, late_reason: None }),
+            now,
+            sheet: Some(registers::SheetSource { id: sheet, quiet: false, from_photo: true }),
+        },
+    )
+    .await
+    .unwrap();
+    let view = registers::get_register(&req.tx, ids::MEMBERSHIP_SIDR_DIRECTOR, domain::Role::Director, session, now).await.unwrap();
+    assert_eq!(view.sheet_source, Some(registers::RegisterSheetInfo { number: 1, from_photo: true }));
+
+    // Teacher (non-office) must never see sheet_source.
+    let teacher_view = registers::get_register(&req.tx, ids::MEMBERSHIP_SIDR_AMINA_TEACHER, domain::Role::Teacher, session, now).await.unwrap();
+    assert_eq!(teacher_view.sheet_source, None);
+
+    let err = req
+        .tx
+        .execute("UPDATE registers SET from_photo = false WHERE id = $1", &[&reg])
+        .await
+        .expect_err("app.registers_guard must freeze from_photo after submit");
+    assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
+}

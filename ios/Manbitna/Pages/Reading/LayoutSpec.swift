@@ -1,0 +1,88 @@
+import Foundation
+
+/// Parsed geometry from bundled `layout_v1.json` (060 R3).
+struct LayoutSpec: Decodable, Sendable {
+    struct CornerMarks: Decodable, Sendable {
+        let size_mm: Double
+        let inset_mm: Double
+        let center_from_edge_mm: Double
+    }
+
+    struct AttendanceTable: Decodable, Sendable {
+        let top_mm: Double
+        let right_mm: Double
+        let left_mm: Double
+        let width_mm: Double
+        let header_height_mm: Double
+        let row_height_mm: Double
+        let rows_per_page: Int
+        let taken_row_height_mm: Double
+        let day_area_width_mm: Double
+        let day_area_right_mm: Double
+        let subcolumns_rtl: [String]
+        let circle_diameter_mm: Double
+    }
+
+    struct AttendanceSheet: Decodable, Sendable {
+        let page_width_mm: Double
+        let page_height_mm: Double
+        let canonical_width_px: Int
+        let canonical_height_px: Int
+        let table: AttendanceTable
+    }
+
+    struct Sheets: Decodable, Sendable {
+        let attendance: AttendanceSheet
+    }
+
+    let version: Int
+    let canonical_px_per_mm: Double
+    let qr_corner_rtl: String
+    let corner_marks: CornerMarks
+    let sheets: Sheets
+
+    var attendance: AttendanceSheet { sheets.attendance }
+
+    func circleCenterPx(dayIndex: Int, subIndex: Int, rowIndex: Int, dayCount: Int) -> Point2D {
+        let t = attendance.table
+        let dayW = t.day_area_width_mm / Double(dayCount)
+        let subW = dayW / 3.0
+        let cxMm = t.day_area_right_mm - Double(dayIndex) * dayW - (Double(subIndex) + 0.5) * subW
+        let cyMm = t.top_mm + t.header_height_mm + (Double(rowIndex) + 0.5) * t.row_height_mm
+        return Point2D(x: cxMm * canonical_px_per_mm, y: cyMm * canonical_px_per_mm)
+    }
+
+    func takenCenterPx(dayIndex: Int, dayCount: Int) -> Point2D {
+        let t = attendance.table
+        let dayW = t.day_area_width_mm / Double(dayCount)
+        let cxMm = t.day_area_right_mm - (Double(dayIndex) + 0.5) * dayW
+        let cyMm = t.top_mm + t.header_height_mm + (Double(t.rows_per_page) + 0.5) * t.row_height_mm
+        return Point2D(x: cxMm * canonical_px_per_mm, y: cyMm * canonical_px_per_mm)
+    }
+
+    func rowTopPx(rowIndex: Int) -> Double {
+        let t = attendance.table
+        return (t.top_mm + t.header_height_mm + Double(rowIndex) * t.row_height_mm) * canonical_px_per_mm
+    }
+
+    func rowHeightPx() -> Double { attendance.table.row_height_mm * canonical_px_per_mm }
+    func circleRadiusPx() -> Double { (attendance.table.circle_diameter_mm / 2.0) * canonical_px_per_mm }
+
+    func canonicalCornerCenters() -> [Point2D] {
+        let c = corner_marks.center_from_edge_mm * canonical_px_per_mm
+        let w = Double(attendance.canonical_width_px)
+        let h = Double(attendance.canonical_height_px)
+        return [Point2D(x: c, y: c), Point2D(x: w - c, y: c), Point2D(x: w - c, y: h - c), Point2D(x: c, y: h - c)]
+    }
+
+    static func fromData(_ data: Data) throws -> LayoutSpec {
+        try JSONDecoder().decode(LayoutSpec.self, from: data)
+    }
+
+    static func loadBundled() -> LayoutSpec? {
+        guard let url = Bundle.main.url(forResource: "layout_v1", withExtension: "json"),
+              let data = try? Data(contentsOf: url)
+        else { return nil }
+        return try? fromData(data)
+    }
+}

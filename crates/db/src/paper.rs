@@ -48,6 +48,8 @@ pub struct Sheet {
     pub replaces_id: Option<Uuid>,
     /// The sheet that replaced this one.
     pub replaced_by: Option<Uuid>,
+    pub replaced_by_number: Option<i32>,
+    pub replaced_on: Option<NaiveDate>,
     pub events: Vec<Event>,
 }
 
@@ -169,8 +171,10 @@ pub async fn sheets(tx: &impl GenericClient, filter: Filter) -> Result<Vec<Sheet
                 "SELECT h.id, h.number, h.kind, h.layout, h.staff_id, s.person_id, {NAME}, h.group_id, coalesce(g.label, ''), \
                         h.session_id, h.term_id, h.starts_on, h.ends_on, h.content, h.replaces_id, n.id, \
                         coalesce((SELECT jsonb_agg(jsonb_build_array(e.kind, e.page) ORDER BY e.at, e.id) FROM paper_sheet_events e \
-                                   WHERE e.school_id = h.school_id AND e.sheet_id = h.id), '[]'::jsonb) \
+                                   WHERE e.school_id = h.school_id AND e.sheet_id = h.id), '[]'::jsonb), \
+                        n.number, (n.created_at AT TIME ZONE sc.timezone)::date \
                    FROM paper_sheets h \
+                   JOIN schools sc ON sc.id = h.school_id \
                    JOIN staff s ON s.school_id = h.school_id AND s.id = h.staff_id \
                    JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
                    LEFT JOIN groups g ON g.school_id = h.school_id AND g.id = h.group_id \
@@ -227,6 +231,8 @@ fn sheet_of(r: &Row) -> Result<Sheet> {
         content: r.try_get(13)?,
         replaces_id: r.try_get(14)?,
         replaced_by: r.try_get(15)?,
+        replaced_by_number: r.try_get(17)?,
+        replaced_on: r.try_get(18)?,
         events,
     })
 }
@@ -302,6 +308,18 @@ pub async fn record(req: &Request<'_>, events: &[(Uuid, Uuid, Event)]) -> Result
     Ok(())
 }
 
+/// Appends an `entered` event recording whether the entry came from a photo reading (060 FR-024).
+pub async fn record_entered(req: &Request<'_>, id: Uuid, sheet: Uuid, from_photo: bool) -> Result<()> {
+    req.tx
+        .execute_typed(
+            "INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, page, from_photo, actor_membership_id) \
+             VALUES ($1, (SELECT app.current_school_id()), $2, 'entered', NULL, $3, $4)",
+            &[(&id, Type::UUID), (&sheet, Type::UUID), (&from_photo, Type::BOOL), (&req.actor.membership_id, Type::UUID)],
+        )
+        .await?;
+    Ok(())
+}
+
 /// Held until the transaction ends, so a sheet is typed by one request at a time.
 pub async fn lock(req: &Request<'_>, sheet: Uuid) -> Result<()> {
     req.tx.query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 61))", &[(&sheet, Type::UUID)]).await?;
@@ -310,6 +328,14 @@ pub async fn lock(req: &Request<'_>, sheet: Uuid) -> Result<()> {
 
 pub async fn audit_sheet(req: &Request<'_>, action: &'static str, sheet: Uuid, number: i32) -> Result<()> {
     let event = AuditEvent::new(action, "paper_sheet", sheet).change("number", Value::Null, json!(number));
+    audit(&req.tx, req, req.request_id, &event).await?;
+    Ok(())
+}
+
+pub async fn audit_entered(req: &Request<'_>, sheet: Uuid, number: i32, from_photo: bool) -> Result<()> {
+    let event = AuditEvent::new(actions::ENTERED, "paper_sheet", sheet)
+        .change("number", Value::Null, json!(number))
+        .change("from_photo", Value::Null, json!(from_photo));
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(())
 }

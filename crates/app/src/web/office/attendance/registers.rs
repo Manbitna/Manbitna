@@ -137,6 +137,7 @@ struct OfficeRegisterPage {
     pupil_count: String,
     submitted_by: String,
     submitted_at: String,
+    sheet_source: String,
     counts: Vec<MarkCount>,
     /// `cancelled`, `writable`, `review`, `submitted` or `readonly` (screens.md view 10).
     state: &'static str,
@@ -639,6 +640,20 @@ pub(crate) async fn render_register_page(
         other => other,
     };
 
+    let submitted_by = view.submitted_by_name.clone().unwrap_or_else(|| tr.t("records-submitter-unknown"));
+    let sheet_source = if is_submitted {
+        match view.sheet_source {
+            Some(src) => {
+                let args = i18n::Args::new()
+                    .str("number", fmt.digits(&format!("{:04}", src.number)))
+                    .str("name", submitted_by.clone());
+                tr.t_args(if src.from_photo { "paper-source-photo" } else { "paper-source-manual" }, &args)
+            }
+            None => String::new(),
+        }
+    } else {
+        String::new()
+    };
     let page = OfficeRegisterPage {
         layout,
         tr,
@@ -663,8 +678,9 @@ pub(crate) async fn render_register_page(
         teacher_href: view.teacher_of_record_id.map(|id| crate::web::office::staff::profile_path(&req.actor, id)),
         room_name: view.session.room_name.clone().unwrap_or_else(|| tr.t("ui-empty-cell")),
         pupil_count: fmt.digits(&view.roster.len().to_string()),
-        submitted_by: view.submitted_by_name.clone().unwrap_or_else(|| tr.t("records-submitter-unknown")),
+        submitted_by,
         submitted_at: view.submitted_at.map(|at| fmt.datetime(at)).unwrap_or_else(|| tr.t("records-time-unrecorded")),
+        sheet_source,
         counts,
         state,
         cancel_text,

@@ -205,14 +205,13 @@ fn open(standing: &Standing, kind: Kind) -> Result<(), Refused> {
     Ok(())
 }
 
-async fn close(req: &Request<'_>, standing: &Standing, keep_open: bool, uuid: &impl Fn() -> Uuid) -> db::Result<()> {
+async fn close(req: &Request<'_>, standing: &Standing, keep_open: bool, from_photo: bool, uuid: &impl Fn() -> Uuid) -> db::Result<()> {
     let sheet = standing.sheet.id;
-    let mut events = vec![(uuid(), sheet, Event::Entered)];
+    paper::record_entered(req, uuid(), sheet, from_photo).await?;
     if !keep_open {
-        events.push((uuid(), sheet, Event::Finished));
+        paper::record(req, &[(uuid(), sheet, Event::Finished)]).await?;
     }
-    paper::record(req, &events).await?;
-    paper::audit_sheet(req, paper::actions::ENTERED, sheet, standing.sheet.number).await
+    paper::audit_entered(req, sheet, standing.sheet.number, from_photo).await
 }
 
 /// The session of a recitation sheet, when its teacher may still be recorded for it (FR-036).
@@ -236,6 +235,7 @@ pub async fn save(
     rows: &[RecitationRow],
     batch: Uuid,
     keep_open: bool,
+    from_photo: bool,
     uuid: impl Fn() -> Uuid,
 ) -> Result<(), Refused> {
     paper::lock(req, standing.sheet.id).await?;
@@ -303,15 +303,15 @@ pub async fn save(
     if !errors.is_empty() {
         return Err(Refused::Rows(errors));
     }
-    progress::record_many(req, standing.sheet.id, &lessons).await?;
-    progress::practise_many(req, standing.sheet.id, date, &practice).await?;
-    close(req, standing, keep_open, &uuid).await?;
+    progress::record_many(req, standing.sheet.id, from_photo, &lessons).await?;
+    progress::practise_many(req, standing.sheet.id, from_photo, date, &practice).await?;
+    close(req, standing, keep_open, from_photo, &uuid).await?;
     Ok(())
 }
 
 /// Sets the units and starting places of a start sheet, or nothing. The sheet stays open while a
 /// pupil on it still has no unit.
-pub async fn save_start(req: &Request<'_>, standing: &Standing, rows: &[StartRow], uuid: impl Fn() -> Uuid) -> Result<(), Refused> {
+pub async fn save_start(req: &Request<'_>, standing: &Standing, rows: &[StartRow], from_photo: bool, uuid: impl Fn() -> Uuid) -> Result<(), Refused> {
     paper::lock(req, standing.sheet.id).await?;
     open(standing, Kind::Start)?;
     let listed = super::students_of(&standing.sheet);
@@ -353,8 +353,8 @@ pub async fn save_start(req: &Request<'_>, standing: &Standing, rows: &[StartRow
     }
     let keep_open = listed.iter().any(|s| !chosen.contains_key(s) && !writes.contains_key(s));
     for (student, (preference, start)) in writes {
-        progress::set_preference_from(req, uuid(), student, preference, start, Some(standing.sheet.id)).await?;
+        progress::set_preference_from(req, uuid(), student, preference, start, Some((standing.sheet.id, from_photo))).await?;
     }
-    close(req, standing, keep_open, &uuid).await?;
+    close(req, standing, keep_open, from_photo, &uuid).await?;
     Ok(())
 }

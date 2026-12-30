@@ -379,7 +379,7 @@ fn columns(form: &Form) -> Vec<Column> {
                     MARKS.iter().find(|(k, _)| *k == typed).map(|(_, m)| (student, *m))
                 })
                 .collect::<Vec<_>>();
-            (taken || !exceptions.is_empty()).then_some(Column { session_id: session, batch_id, taken, exceptions })
+            (taken || !exceptions.is_empty()).then_some(Column { session_id: session, batch_id, taken, from_photo: false, exceptions })
         })
         .collect()
 }

@@ -35,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -43,11 +46,28 @@ import com.manbitna.app.R
 import com.manbitna.app.api.PaperApi
 import com.manbitna.app.api.PaperEntry
 import com.manbitna.app.api.PaperList
+import com.manbitna.app.api.PaperResolved
 import com.manbitna.app.api.PaperReview
 import com.manbitna.app.api.PaperSheet
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.checkin.CameraPreview
 import com.manbitna.app.home.printPdf
+import com.manbitna.app.reading.AttendancePhotoReviewScreen
+import com.manbitna.app.reading.CornerDotsOverlay
+import com.manbitna.app.reading.LayoutSpec
+import com.manbitna.app.reading.PileQueue
+import com.manbitna.app.reading.PileQueueScreen
+import com.manbitna.app.reading.PileSentScreen
+import com.manbitna.app.reading.Point2D
+import com.manbitna.app.reading.QueuedSheetChip
+import com.manbitna.app.reading.QueuedSheetReading
+import com.manbitna.app.reading.QueuedState
+import com.manbitna.app.reading.ReadOutcome
+import com.manbitna.app.reading.ReadingRules
+import com.manbitna.app.reading.SUPPORTED_MAX_LAYOUT
+import com.manbitna.app.reading.SheetReader
+import com.manbitna.app.reading.SheetReading
+import com.manbitna.app.reading.SteadinessTracker
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.LocalMbShell
 import com.manbitna.app.ui.components.MbAttendanceMark
@@ -199,7 +219,7 @@ fun PaperScreen(
     var reload by remember { mutableIntStateOf(0) }
     val calls = rememberCalls()
 
-    LaunchedEffect(api, scanned) { if (scanned != null) calls.run { openId = api.resolve(scanned).sheet.id } }
+    LaunchedEffect(api, scanned) { if (scanned != null) calls.run { openId = api.resolve(scanned).sheet?.id } }
     LaunchedEffect(api, view, reload) { calls.run { list = api.list(view) } }
 
     openId?.let { id ->
@@ -319,45 +339,279 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
     }
 }
 
-/** «استلام الأوراق»: scan the returned pile one sheet after another and see what is missing. */
+private enum class PileStep { Camera, Queue, Review, Sent }
+
+/** «استلام الأوراق»: check in the returned pile, read full pages in one go, and confirm sequentially (060 US5, FR-019, FR-020). */
 @Composable
 private fun PaperCheckInScreen(api: PaperApi, modifier: Modifier, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val space = LocalMbSpacing.current
     val colors = LocalMbColors.current
     val type = LocalMbType.current
+    val digits = LocalMbDigits.current
     val calls = rememberCalls()
     var pile by remember { mutableStateOf<List<PaperSheet>>(emptyList()) }
     var last by remember { mutableStateOf<PaperSheet?>(null) }
     var warnings by remember { mutableStateOf<List<String>>(emptyList()) }
 
+    // Strictly in-memory queue and resolved entries; wiped on background/close/done (FR-022, US5.4).
+    val pileQueue = remember { PileQueue() }
+    val entriesById = remember { mutableMapOf<String, PaperEntry>() }
+    val checkedCodes = remember { mutableSetOf<String>() }
+    val resolvedByCode = remember { mutableMapOf<String, PaperResolved>() }
+    val steadiness = remember { SteadinessTracker() }
+    val layoutSpec = remember(context) { runCatching { LayoutSpec.fromAssets(context) }.getOrNull() }
+    var queueVersion by remember { mutableIntStateOf(0) }
+    var step by remember { mutableStateOf(PileStep.Camera) }
+    var activeSheetId by remember { mutableStateOf<String?>(null) }
+    var lastSavedSheet by remember { mutableStateOf<PaperSheet?>(null) }
+    var rescanSheetId by remember { mutableStateOf<String?>(null) }
+    var cornersNorm by remember { mutableStateOf<List<Point2D>>(emptyList()) }
+    var lastReadBanner by remember { mutableStateOf<String?>(null) }
+    var resolving by remember { mutableStateOf(false) }
+    var analyzing by remember { mutableStateOf(false) }
+    val pileNextLabel = stringResource(R.string.paper_photo_pile_next)
+
+    fun clearQueue() {
+        pileQueue.clear()
+        entriesById.clear()
+        checkedCodes.clear()
+        resolvedByCode.clear()
+        steadiness.reset()
+        cornersNorm = emptyList()
+        lastReadBanner = null
+        activeSheetId = null
+        lastSavedSheet = null
+        rescanSheetId = null
+        step = PileStep.Camera
+        queueVersion++
+    }
+
     suspend fun load() { pile = api.list().sheets.filter { it.state == "returned" || it.state == "not_returned" } }
     LaunchedEffect(api) { calls.run { load() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { clearQueue() }
 
+    // Read queueVersion so Compose observes every mutation to the in-memory PileQueue.
+    @Suppress("UNUSED_VARIABLE")
+    val version = queueVersion
+
+    when (step) {
+        PileStep.Queue -> {
+            BackHandler { step = PileStep.Camera }
+            PileQueueScreen(
+                items = pileQueue.queueDisplayItems,
+                onSelect = { activeSheetId = it.sheet.id; step = PileStep.Review },
+                onStart = { pileQueue.nextUnconfirmed()?.let { activeSheetId = it.sheet.id; step = PileStep.Review } },
+                onDone = { clearQueue(); onDone() },
+                onBack = { step = PileStep.Camera },
+                modifier = modifier,
+            )
+            return
+        }
+        PileStep.Review -> {
+            val queued = activeSheetId?.let(pileQueue::find)
+            val entry = activeSheetId?.let(entriesById::get)
+            val reading = queued?.reading
+            if (queued != null && entry != null && reading != null) {
+                BackHandler { step = PileStep.Queue }
+                AttendancePhotoReviewScreen(
+                    api = api,
+                    entry = entry,
+                    reading = reading,
+                    onUpdateReading = { updated ->
+                        val initialDay = ReadingRules.pickInitialDayIndex(entry.sessions, updated)
+                        val pending = ReadingRules.buildDayReview(entry, updated, initialDay, emptyMap())?.remaining ?: 0
+                        val handwriting = updated.pages.values.sumOf { it.handwritingCrops.size }
+                        pileQueue.updateReading(entry.sheet.id, updated, pending, handwriting)
+                        queueVersion++
+                    },
+                    onRescanUnread = {
+                        rescanSheetId = entry.sheet.id
+                        step = PileStep.Camera
+                        cornersNorm = emptyList()
+                        steadiness.reset()
+                    },
+                    onSaved = {
+                        pileQueue.markSaved(entry.sheet.id)
+                        entriesById.remove(entry.sheet.id)
+                        lastSavedSheet = entry.sheet
+                        queueVersion++
+                        step = PileStep.Sent
+                    },
+                    onBack = { step = PileStep.Queue },
+                    modifier = modifier,
+                )
+                return
+            }
+            step = PileStep.Queue
+        }
+        PileStep.Sent -> {
+            val saved = lastSavedSheet
+            if (saved != null) {
+                val next = pileQueue.nextUnconfirmed(afterSheetId = saved.id)
+                BackHandler { step = PileStep.Queue }
+                PileSentScreen(
+                    savedSheet = saved,
+                    nextItem = next,
+                    onNext = {
+                        if (next != null) {
+                            activeSheetId = next.sheet.id
+                            step = PileStep.Review
+                        } else {
+                            clearQueue()
+                            onDone()
+                        }
+                    },
+                    onDone = { clearQueue(); onDone() },
+                    modifier = modifier,
+                )
+                return
+            }
+            step = PileStep.Queue
+        }
+        PileStep.Camera -> Unit
+    }
+
+    val readableCount = pileQueue.readableItems.size
     Page(
-        stringResource(R.string.paper_check_in), onDone, modifier,
-        foot = { MbButton(stringResource(R.string.paper_done), onDone, Modifier.fillMaxWidth(), size = MbButtonSize.Wide) },
+        stringResource(R.string.paper_check_in), { clearQueue(); onDone() }, modifier,
+        foot = {
+            if (readableCount > 0) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                    MbButton(stringResource(R.string.paper_done), { clearQueue(); onDone() }, Modifier.weight(1f), MbButtonVariant.Secondary, size = MbButtonSize.Wide)
+                    MbButton(
+                        digits.format(pluralStringResource(R.plurals.paper_photo_pile_confirm_count, readableCount, readableCount)),
+                        { step = PileStep.Queue },
+                        Modifier.weight(1f),
+                        size = MbButtonSize.Wide,
+                        icon = R.drawable.ic_clipboard_check,
+                    )
+                }
+            } else {
+                MbButton(stringResource(R.string.paper_done), { clearQueue(); onDone() }, Modifier.fillMaxWidth(), size = MbButtonSize.Wide)
+            }
+        },
     ) {
         calls.problem?.let { MbBanner(MbBannerKind.Error, it) }
         Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(space.radiusCard)).background(colors.fg)) {
             CameraPreview(
-                active = true,
+                active = step == PileStep.Camera,
                 onCode = { code ->
-                    if (isSheetCode(code)) calls.run {
+                    if (isSheetCode(code) && code !in checkedCodes) calls.run {
                         val done = api.checkIn(code = code)
+                        checkedCodes.add(code)
                         last = done.sheet
                         warnings = done.warnings
+                        lastReadBanner = null
+                        if (pileQueue.find(done.sheet.id) == null) {
+                            pileQueue.addOrUpdate(QueuedSheetReading(done.sheet, null, 0, 0, QueuedState.Ready))
+                            queueVersion++
+                        }
                         load()
+                    }
+                },
+                onSheetFrame = if (layoutSpec == null) null else { code, qrCorners, frame ->
+                    if (resolving || analyzing || step != PileStep.Camera) return@CameraPreview
+                    val cached = resolvedByCode[code]
+                    if (cached == null) {
+                        resolving = true
+                        scope.launch {
+                            try {
+                                if (code !in checkedCodes) {
+                                    val done = runCatching { api.checkIn(code = code) }.getOrNull()
+                                    if (done != null) {
+                                        checkedCodes.add(code)
+                                        last = done.sheet
+                                        warnings = done.warnings
+                                        lastReadBanner = null
+                                        if (pileQueue.find(done.sheet.id) == null) {
+                                            pileQueue.addOrUpdate(QueuedSheetReading(done.sheet, null, 0, 0, QueuedState.Ready))
+                                            queueVersion++
+                                        }
+                                        load()
+                                    }
+                                }
+                                val res = runCatching { api.resolve(code, includeEntry = true) }.getOrNull()
+                                if (res != null) {
+                                    resolvedByCode[code] = res
+                                    val s = res.sheet
+                                    val e = res.entry
+                                    if (s != null && e != null) entriesById[s.id] = e
+                                }
+                                steadiness.reset()
+                            } finally {
+                                resolving = false
+                            }
+                        }
+                        return@CameraPreview
+                    }
+                    val sheet = cached.sheet ?: return@CameraPreview
+                    val entry = cached.entry ?: return@CameraPreview
+                    if (sheet.kind != "attendance" || sheet.layout > SUPPORTED_MAX_LAYOUT || sheet.state == "replaced") return@CameraPreview
+                    val pageNo = cached.page ?: 1
+                    val existing = pileQueue.find(sheet.id)?.reading
+                    val isRescan = rescanSheetId == sheet.id
+                    if (!isRescan && existing?.pages?.containsKey(pageNo) == true) return@CameraPreview
+
+                    analyzing = true
+                    val started = System.currentTimeMillis()
+                    val pageOffset = (pageNo - 1) * entry.pageSize
+                    val totalPrinted = if (entry.printedStudents.isNotEmpty()) entry.printedStudents.size else entry.students.size
+                    val pagePupils = (totalPrinted - pageOffset).coerceIn(1, entry.pageSize)
+                    val outcome = SheetReader.readAttendance(
+                        frame = frame, qrCorners = qrCorners, spec = layoutSpec,
+                        dayCount = entry.sessions.size.coerceIn(1, 7),
+                        pupilCount = pagePupils,
+                        pageNumber = pageNo,
+                        printedStudents = entry.printedStudents,
+                        sessionIds = entry.sessions.map { it.id },
+                    )
+                    val elapsed = System.currentTimeMillis() - started
+                    ContextCompat.getMainExecutor(context).execute {
+                        analyzing = false
+                        when (outcome) {
+                            is ReadOutcome.Failure -> cornersNorm = emptyList()
+                            is ReadOutcome.Success -> {
+                                cornersNorm = outcome.cornersNormalized
+                                val steady = steadiness.isSteady(outcome.cornersNormalized.map { Point2D(it.x * 640.0, it.y * 640.0) }, elapsed)
+                                if (!steady || outcome.page.exceedsDoubtCutoff) return@execute
+                                val priorPage = existing?.pages?.get(pageNo)
+                                val nextPage = if (isRescan && priorPage != null) ReadingRules.mergeRescan(priorPage, outcome.page) else outcome.page
+                                val updatedReading = (existing ?: SheetReading(
+                                    sheetId = sheet.id, number = sheet.number, kind = sheet.kind,
+                                    layout = sheet.layout, totalPages = sheet.pages, pages = emptyMap(),
+                                    createdAtMs = System.currentTimeMillis(),
+                                )).let { it.copy(pages = it.pages + (pageNo to nextPage)) }
+                                val initialDay = ReadingRules.pickInitialDayIndex(entry.sessions, updatedReading)
+                                val pending = ReadingRules.buildDayReview(entry, updatedReading, initialDay, emptyMap())?.remaining ?: 0
+                                val handwriting = updatedReading.pages.values.sumOf { it.handwritingCrops.size }
+                                pileQueue.addOrUpdate(
+                                    QueuedSheetReading(sheet, updatedReading, pending, handwriting, pileQueue.stateFor(pending, handwriting)),
+                                )
+                                last = sheet
+                                lastReadBanner = pileNextLabel
+                                queueVersion++
+                                if (isRescan) {
+                                    rescanSheetId = null
+                                    activeSheetId = sheet.id
+                                    step = PileStep.Review
+                                }
+                            }
+                        }
                     }
                 },
                 onProblem = {},
             )
-            last?.let {
+            if (cornersNorm.isNotEmpty()) CornerDotsOverlay(cornersNorm)
+            val statusText = lastReadBanner ?: last?.let { stringResource(R.string.paper_scanned_back, it.name) }
+            statusText?.let { text ->
                 Row(
                     Modifier.align(Alignment.BottomCenter).padding(space.s3),
                     horizontalArrangement = Arrangement.spacedBy(space.s1), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(painterResource(R.drawable.ic_circle_check), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(18.dp))
-                    BasicText(stringResource(R.string.paper_scanned_back, it.name), style = type.caption.copy(color = colors.onMain))
+                    BasicText(text, style = type.caption.copy(color = colors.onMain))
                 }
             }
         }
@@ -372,17 +626,34 @@ private fun PaperCheckInScreen(api: PaperApi, modifier: Modifier, onDone: () -> 
                 last?.let { sheet ->
                     BasicText(
                         stringResource(R.string.paper_undo_last),
-                        Modifier.clickable { calls.run { api.undoReturn(sheet.id); last = null; warnings = emptyList(); load() } },
+                        Modifier.clickable {
+                            calls.run {
+                                api.undoReturn(sheet.id)
+                                pileQueue.remove(sheet.id)
+                                entriesById.remove(sheet.id)
+                                resolvedByCode.entries.removeAll { it.value.sheet?.id == sheet.id }
+                                checkedCodes.clear()
+                                last = null
+                                lastReadBanner = null
+                                warnings = emptyList()
+                                queueVersion++
+                                load()
+                            }
+                        },
                         style = type.body.copy(color = colors.mainText),
                     )
                 }
             }
             pile.sortedBy { it.state == "returned" }.forEachIndexed { i, sheet ->
+                val queued = pileQueue.find(sheet.id)
                 MbListRow(
                     sheet.name, secondary = sheet.teacher, dataRow = true, showDivider = i < pile.lastIndex,
                     trailing = {
-                        if (sheet.state == "returned") MbStatusChip(MbStatusKind.Present, stringResource(R.string.paper_chip_back))
-                        else MbStatusChip(MbStatusKind.Absent, stringResource(R.string.paper_state_not_returned), icon = R.drawable.ic_triangle_alert)
+                        when {
+                            queued != null && (queued.reading != null || queued.state == QueuedState.Saved) -> QueuedSheetChip(queued)
+                            sheet.state == "returned" -> MbStatusChip(MbStatusKind.Present, stringResource(R.string.paper_chip_back))
+                            else -> MbStatusChip(MbStatusKind.Absent, stringResource(R.string.paper_state_not_returned), icon = R.drawable.ic_triangle_alert)
+                        }
                     },
                 )
             }

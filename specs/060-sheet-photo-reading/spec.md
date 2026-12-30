@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-29
 
-**Status**: Specified. Mockups approved. Planning waits for the trial of FR-027.
+**Status**: Planned. Mockups approved. Real-sheet trial (FR-027) moved to a post-Slice-1 validation gate before real-school rollout (founder decision, 2026-12-30).
 
 **Input**: Founder question on 061: "can the iPhone neural engine do the OCR to try to automatically pick up the
 input?", then "skip the written parts, but rearrange the rest with a format that only needs ticking". Split from
@@ -228,8 +228,7 @@ sheets are then confirmed one after the other.
 - **FR-026**: Families MUST be notified exactly as for entry by hand (061 FR-021, FR-041). Reading sends no notification
   of its own. The demo school MUST have sheets that can be printed and read, and assistant tools (026) get nothing
   new.
-- **FR-027**: Before this feature is planned, reading MUST be tried on at least 100 sheets filled by real teachers, with
-  different pens, cheap printers, folds and photocopies. Real sheets never enter the repository.
+- **FR-027**: Before rollout to a real school (after Slice 1 is built), reading MUST be tried on at least 100 sheets filled by real teachers, with different pens, cheap printers, folds and photocopies. Real sheets never enter the repository.
 
 ### Key Entities
 
@@ -260,8 +259,7 @@ sheets are then confirmed one after the other.
 - 061 is in use, so real sheets exist for the trial, with the agreement of the teachers and the school. The Law 18-07
   gate applies to them.
 - No text recognition is needed: the code says which sheet it is, and the layout says where each circle is.
-- The limits of SC-001, SC-003, SC-005, SC-007 and the quarter of FR-016 are targets. The trial confirms or changes
-  them, and this spec is amended before planning.
+- The limits of SC-001, SC-003, SC-005, SC-007 and the quarter cutoff of FR-016 are initial targets. The post-Slice-1 trial (FR-027) confirms or adjusts them before real-school rollout, and this spec is amended if any threshold changes.
 - A new sheet layout ships in the apps before it is printed, so few people meet the "newer than the app" message.
 - Out of scope: reading handwriting, slips and requests; scanned files from an office copier; reading on the web;
   reading without a connection; keeping a picture of the sheet.

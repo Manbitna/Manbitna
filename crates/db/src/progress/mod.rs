@@ -448,7 +448,7 @@ pub struct SheetLesson {
 
 /// Every recitation of a sheet in one statement (061 research R9). The caller has checked the day's
 /// attendance and validated each lesson.
-pub async fn record_many(req: &Request<'_>, sheet: Uuid, rows: &[SheetLesson]) -> Result<()> {
+pub async fn record_many(req: &Request<'_>, sheet: Uuid, from_photo: bool, rows: &[SheetLesson]) -> Result<()> {
     if rows.is_empty() {
         return Ok(());
     }
@@ -466,15 +466,16 @@ pub async fn record_many(req: &Request<'_>, sheet: Uuid, rows: &[SheetLesson]) -
     req.tx
         .execute_typed(
             "INSERT INTO progress_lessons (school_id, id, root_id, student_id, from_pos, to_pos, taught_on, kind, mark, \
-                    errors, prompts, target, voided, actor_membership_id, sheet_id, grade_word) \
-             SELECT $1, t.id, t.id, t.student, t.from_pos, t.to_pos, t.day, t.kind, t.mark, 0, 0, t.target, false, $2, $3, t.word \
-               FROM unnest($4, $5, $6, $7, $8, $9, $10, $11, $12) \
+                    errors, prompts, target, voided, actor_membership_id, sheet_id, from_photo, grade_word) \
+             SELECT $1, t.id, t.id, t.student, t.from_pos, t.to_pos, t.day, t.kind, t.mark, 0, 0, t.target, false, $2, $3, $4, t.word \
+               FROM unnest($5, $6, $7, $8, $9, $10, $11, $12, $13) \
                     AS t (id, student, from_pos, to_pos, day, kind, mark, target, word) \
              ON CONFLICT DO NOTHING",
             &[
                 (&req.actor.school_id, Type::UUID),
                 (&req.actor.membership_id, Type::UUID),
                 (&sheet, Type::UUID),
+                (&from_photo, Type::BOOL),
                 (&ids, Type::UUID_ARRAY),
                 (&students, Type::UUID_ARRAY),
                 (&from, Type::INT4_ARRAY),
@@ -492,7 +493,7 @@ pub async fn record_many(req: &Request<'_>, sheet: Uuid, rows: &[SheetLesson]) -
 
 /// Repetitions done, `(id, lesson root, count)`, credited on `day`. The caller has checked each count
 /// against what is left of the assignment.
-pub async fn practise_many(req: &Request<'_>, sheet: Uuid, day: NaiveDate, rows: &[(Uuid, Uuid, u32)]) -> Result<()> {
+pub async fn practise_many(req: &Request<'_>, sheet: Uuid, from_photo: bool, day: NaiveDate, rows: &[(Uuid, Uuid, u32)]) -> Result<()> {
     if rows.is_empty() {
         return Ok(());
     }
@@ -501,14 +502,15 @@ pub async fn practise_many(req: &Request<'_>, sheet: Uuid, day: NaiveDate, rows:
     let counts: Vec<i32> = rows.iter().map(|r| i32::try_from(r.2).unwrap_or(i32::MAX)).collect();
     req.tx
         .execute_typed(
-            "INSERT INTO progress_practice (school_id, id, lesson_root_id, count, practised_on, actor_membership_id, sheet_id) \
-             SELECT $1, t.id, t.root, t.count, $2, $3, $4 FROM unnest($5, $6, $7) AS t (id, root, count) \
+            "INSERT INTO progress_practice (school_id, id, lesson_root_id, count, practised_on, actor_membership_id, sheet_id, from_photo) \
+             SELECT $1, t.id, t.root, t.count, $2, $3, $4, $5 FROM unnest($6, $7, $8) AS t (id, root, count) \
              ON CONFLICT DO NOTHING",
             &[
                 (&req.actor.school_id, Type::UUID),
                 (&day, Type::DATE),
                 (&req.actor.membership_id, Type::UUID),
                 (&sheet, Type::UUID),
+                (&from_photo, Type::BOOL),
                 (&ids, Type::UUID_ARRAY),
                 (&roots, Type::UUID_ARRAY),
                 (&counts, Type::INT4_ARRAY),
@@ -547,8 +549,8 @@ pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Pre
     set_preference_from(req, id, student, new, start, None).await
 }
 
-/// The same, typed from a start sheet (061 FR-018).
-pub async fn set_preference_from(req: &Request<'_>, id: Uuid, student: Uuid, new: Preference, start: Option<u32>, sheet: Option<Uuid>) -> Result<()> {
+/// The same, typed from a start sheet (061 FR-018, 060 FR-024).
+pub async fn set_preference_from(req: &Request<'_>, id: Uuid, student: Uuid, new: Preference, start: Option<u32>, sheet: Option<(Uuid, bool)>) -> Result<()> {
     let old = preference(&req.tx, student).await?;
     let start = start.or(old.and_then(|o| o.start));
     if old == Some(Chosen { preference: new, start }) {
@@ -557,8 +559,8 @@ pub async fn set_preference_from(req: &Request<'_>, id: Uuid, student: Uuid, new
     let small = |n: u32| i16::try_from(n).unwrap_or(i16::MAX);
     req.tx
         .execute_typed(
-            "INSERT INTO progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id, start_pos, sheet_id) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            "INSERT INTO progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id, start_pos, sheet_id, from_photo) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
             &[
                 (&req.actor.school_id, Type::UUID),
                 (&id, Type::UUID),
@@ -567,7 +569,8 @@ pub async fn set_preference_from(req: &Request<'_>, id: Uuid, student: Uuid, new
                 (&small(new.size.clamp(1, MAX_GROUP)), Type::INT2),
                 (&req.actor.membership_id, Type::UUID),
                 (&start.and_then(|s| i32::try_from(s).ok()), Type::INT4),
-                (&sheet, Type::UUID),
+                (&sheet.map(|(id, _)| id), Type::UUID),
+                (&sheet.is_some_and(|(_, from_photo)| from_photo), Type::BOOL),
             ],
         )
         .await?;
