@@ -245,6 +245,7 @@ async fn accept(
     if rows.is_empty() {
         return Err(problem(ProblemCode::InvitationUnavailable, &headers));
     }
+    crate::obs::biz(crate::obs::BizEvent::InvitationAccepted, None, 1);
     let invited = rows.iter().find_map(|row| {
         (row.school_slug.as_deref() == Some(preview.school_slug.as_str())
             && row.role.as_deref() == Some(preview.role.as_str()))

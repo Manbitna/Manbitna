@@ -679,6 +679,39 @@ list it here when it exists. The same applies to the Law 18-07 review of the US 
 -platform=darwin_arm64 -platform=darwin_amd64` in `envs/production` and commit `.terraform.lock.hcl`
 (`plan` fails without the Sentry entry).
 
+### 7. Grafana Cloud business monitoring (feature 062)
+
+Production exports two telemetry feeds to Grafana Cloud: real-time `ev=biz` domain events through the
+existing Workers Logs OTLP pipe to Loki, and hourly/daily aggregate SQL snapshots pushed to
+`${GRAFANA_OTLP_ENDPOINT}/v1/metrics` in Mimir. Staging, dev, and demo never export metrics.
+
+**Provider token (`TOFU_GRAFANA_TOKEN`).** In Grafana Cloud, open Administration, Users and access,
+Service accounts, and create `manbitna-opentofu` with the Admin role (or write permissions for folders,
+dashboards, and alerting). Generate a token and save it as the repository secret `TOFU_GRAFANA_TOKEN`.
+
+**Stack URL and alert email.** Set these in GitHub repository settings:
+
+- Variable `GRAFANA_STACK_URL`: your Grafana Cloud stack base URL, e.g. `https://manbitna.grafana.net`.
+- Secret `GRAFANA_ALERT_EMAIL`: the founder email address that receives Grafana alerts.
+
+The module reuses the existing `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_AUTHORIZATION` secrets for the
+Worker metrics push. When production deploys, `worker_secrets` includes both values automatically.
+Staging and demo never receive them.
+
+**Datasource UIDs.** By default, dashboards and alerts reference `grafanacloud-prom` and
+`grafanacloud-logs`. If your stack uses different UIDs, check Connections, Data sources in Grafana and
+pass `grafana_prometheus_uid` and `grafana_loki_uid` in `infra/envs/production/grafana.tf`.
+
+**First apply and verification.**
+
+1. Apply `infra/envs/production` through CI after setting the three GitHub values above.
+2. Confirm the folder `Manbitna - Business Monitoring` contains five dashboards: Executive Overview,
+   School-Day Operations, Family & Community, Learning & Finance, and Reliability & Capacity.
+3. Open Alerting, Contact points, and send a test email from `manbitna-owner-email`.
+4. After the next top-of-hour UTC tick, run `manbitna_school_info` in Grafana Explore (Prometheus) to
+   verify the first snapshot arrived, and verify `{service_name=~"manbitna-production|manbitna"} | json | ev="biz"`
+   in Loki.
+
 ### Firebase staging bootstrap (037)
 
 The 037 Firebase module is enabled in the staging root via `firebase_project_id`. It declares a

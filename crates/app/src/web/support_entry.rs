@@ -72,6 +72,7 @@ async fn leave(
             {
                 return Err(internal(e));
             }
+            crate::obs::biz(crate::obs::BizEvent::OperatorAccessEnded, None, 1);
         }
         db::auth::sign_out(&*conn, &token.hash()).await.map_err(internal)?;
     }

@@ -796,6 +796,7 @@ async fn island_apply(auth: Auth, Extension(db): Extension<Db>, log: Option<Exte
     match result {
         Ok(batch) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
+            crate::obs::biz(crate::obs::BizEvent::ImportApplied, None, 1);
             Ok(crate::api::reply(StatusCode::OK, &imports::batch_json(&batch)))
         }
         Err(f) => refusal(&auth, tr, f),

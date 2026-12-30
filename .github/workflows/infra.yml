@@ -120,6 +120,9 @@ jobs:
       TF_VAR_privacy_forward_to: ${{ secrets.PRIVACY_FORWARD_TO }}
       TF_VAR_grafana_otlp_endpoint: ${{ secrets.GRAFANA_OTLP_ENDPOINT }}
       TF_VAR_grafana_otlp_authorization: ${{ secrets.GRAFANA_OTLP_AUTHORIZATION }}
+      TF_VAR_grafana_stack_url: ${{ vars.GRAFANA_STACK_URL }}
+      TF_VAR_grafana_token: ${{ secrets.TOFU_GRAFANA_TOKEN }}
+      TF_VAR_grafana_alert_email: ${{ secrets.GRAFANA_ALERT_EMAIL }}
       TF_VAR_store_review_code: ${{ vars.STORE_REVIEW_CODE }}
       # Firebase (staging, production): bootstrap uses a short-lived access token; subsequent
       # runs use the dedicated CI identity. Neither value enters OpenTofu state.

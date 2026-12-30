@@ -1,0 +1,100 @@
+{
+  "uid": "manbitna-family",
+  "title": "Manbitna - Family & Community",
+  "tags": ["manbitna", "business", "community"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "5m",
+  "time": { "from": "now-7d", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "school",
+        "label": "School",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+        "query": "label_values(manbitna_school_info, school)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": { "text": ["All"], "value": ["$__all"] }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Notices Published (7d)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_notices_7d{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Notice Ack Rate (7d, %)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 }, "overrides": [] },
+      "targets": [{ "expr": "100 * sum(manbitna_notice_acks_7d{school=~\"$school\"}) / clamp_min(sum(manbitna_notice_recipients_7d{school=~\"$school\"}), 1)", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Open Suggestions",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_suggestions_open{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Active Push Devices",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_push_devices_active{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Outbound Delivery (24h: Email & Push)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum by (dimension) (manbitna_delivery_24h{school=~\"$school\"})", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Push Devices by Platform",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum by (dimension) (manbitna_push_devices_active{school=~\"$school\"})", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Conversations & Private Messages (7d)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        { "expr": "sum(manbitna_inbox_messages_7d{school=~\"$school\"})", "legendFormat": "inbox replies", "refId": "A" },
+        { "expr": "sum(manbitna_conversation_posts_7d{school=~\"$school\"})", "legendFormat": "conversation posts", "refId": "B" },
+        { "expr": "sum by (dimension) (manbitna_conversations_active{school=~\"$school\"})", "legendFormat": "active: {{dimension}}", "refId": "C" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "bargauge",
+      "title": "Behaviour Notes (7d), Activities & Answers (30d)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        { "expr": "sum by (dimension) (manbitna_behaviour_notes_7d{school=~\"$school\"})", "legendFormat": "behaviour: {{dimension}}", "refId": "A" },
+        { "expr": "sum(manbitna_activities_published_30d{school=~\"$school\"})", "legendFormat": "activities published (30d)", "refId": "B" },
+        { "expr": "sum by (dimension) (manbitna_activity_answers_30d{school=~\"$school\"})", "legendFormat": "activity answer: {{dimension}}", "refId": "C" }
+      ]
+    }
+  ]
+}

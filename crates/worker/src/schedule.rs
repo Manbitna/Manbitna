@@ -19,6 +19,8 @@ use app::jobs::{self, EventsQueue, JobError, TimetableQueue, UsageSource};
 pub enum Cadence {
     /// On every tick (every 10 minutes).
     EveryTick,
+    /// In the first tick of each UTC hour (`:00`..`:09`).
+    Hourly,
     /// In the tick that starts at 02:00 UTC, once a day.
     Daily,
 }
@@ -36,6 +38,10 @@ pub struct JobContext {
     pub usage: Arc<dyn UsageSource>,
     /// The sender of 053's access notices and the origin their links start with.
     pub notices: Option<(Arc<dyn app::mail::Mailer>, app::school_host::WebOrigin)>,
+    /// Exporter for feature 062 aggregate business metrics (Noop outside production).
+    pub metrics: Arc<dyn app::business_metrics::MetricsExporter>,
+    pub environment: &'static str,
+    pub revision: String,
 }
 
 /// A job's result: a short line for the log (counts, never personal data), or the failure.
@@ -55,7 +61,7 @@ pub struct Job {
 /// imports) and 003 the daily timetable catch-up (no cron trigger of its own: it runs in the 02:00 UTC
 /// tick) and 004 the every-tick `outbox_sweep` (no cron trigger of its own either). A demo build (feature 010) adds
 /// `demo.erase_expired` on every tick: no cron trigger is added, the one `*/10 * * * *` trigger runs it.
-pub const JOB_COUNT: usize = 10 + cfg!(feature = "demo") as usize;
+pub const JOB_COUNT: usize = 12 + cfg!(feature = "demo") as usize;
 
 pub static JOBS: [Job; JOB_COUNT] = [
     Job {
@@ -110,6 +116,17 @@ pub static JOBS: [Job; JOB_COUNT] = [
         cadence: Cadence::Daily,
         run: pupil_absence_retention,
     },
+    // 062: aggregate business metrics exported to Grafana Cloud (production only).
+    Job {
+        name: "business_metrics.hourly",
+        cadence: Cadence::Hourly,
+        run: business_metrics_hourly,
+    },
+    Job {
+        name: "business_metrics.daily",
+        cadence: Cadence::Daily,
+        run: business_metrics_daily,
+    },
     #[cfg(feature = "demo")]
     Job {
         name: "demo.erase_expired",
@@ -130,11 +147,19 @@ pub fn is_daily_tick(scheduled_ms: u64) -> bool {
     (DAILY_FROM_MINUTE..DAILY_FROM_MINUTE + TICK_MINUTES).contains(&minute_of_day)
 }
 
+/// Whether the tick scheduled at `scheduled_ms` is the first tick of its UTC hour.
+pub fn is_hourly_tick(scheduled_ms: u64) -> bool {
+    let minute_of_hour = (scheduled_ms / MINUTE_MS) % 60;
+    minute_of_hour < TICK_MINUTES
+}
+
 /// The rows of `jobs` due at this tick, in table order.
 pub fn due(jobs: &[Job], scheduled_ms: u64) -> impl Iterator<Item = &Job> {
     let daily = is_daily_tick(scheduled_ms);
+    let hourly = is_hourly_tick(scheduled_ms);
     jobs.iter().filter(move |job| match job.cadence {
         Cadence::EveryTick => true,
+        Cadence::Hourly => hourly,
         Cadence::Daily => daily,
     })
 }
@@ -259,6 +284,36 @@ fn pupil_absence_retention(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     })
 }
 
+/// Hourly (062): exports live operational business metrics to Grafana Cloud (production only).
+fn business_metrics_hourly(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let n = app::business_metrics::collect_and_export_hourly(
+            &ctx.db,
+            ctx.metrics.as_ref(),
+            ctx.environment,
+            &ctx.revision,
+            ctx.now_ms,
+        )
+        .await?;
+        Ok(format!("exported {n} hourly business metrics"))
+    })
+}
+
+/// Daily (062): exports full stock, funnel, learning, and finance metrics (production only).
+fn business_metrics_daily(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let n = app::business_metrics::collect_and_export_daily(
+            &ctx.db,
+            ctx.metrics.as_ref(),
+            ctx.environment,
+            &ctx.revision,
+            ctx.now_ms,
+        )
+        .await?;
+        Ok(format!("exported {n} daily business metrics"))
+    })
+}
+
 // Feature 010
 
 /// Every tick, demo builds only: erases up to 5 copies idle for 7 days and prunes the address counts
@@ -330,6 +385,8 @@ mod tests {
             ("presence.escalate_backstop", Cadence::EveryTick),
             ("presence.retention", Cadence::Daily),
             ("pupil_absence.retention", Cadence::Daily),
+            ("business_metrics.hourly", Cadence::Hourly),
+            ("business_metrics.daily", Cadence::Daily),
         ];
         // Feature 010: the demo build adds its cleanup, and only it (no cron trigger of its own).
         if cfg!(feature = "demo") {
@@ -337,12 +394,24 @@ mod tests {
         }
         assert_eq!(names, expected);
         let every_tick = expected.iter().filter(|(_, c)| *c == Cadence::EveryTick).count();
-        assert_eq!(due(&JOBS, at(3, 0)).count(), every_tick, "no daily job on an ordinary tick");
+        assert_eq!(due(&JOBS, at(3, 10)).count(), every_tick, "no hourly/daily job on :10 tick");
+        assert_eq!(due(&JOBS, at(3, 0)).count(), every_tick + 1, "hourly job runs on :00 tick");
         assert_eq!(due(&JOBS, at(2, 0)).count(), expected.len());
         assert!(due(&JOBS, at(2, 0)).any(|j| j.name == "import_purge"), "the purge runs in the 02:00 UTC tick");
         // Feature 004: the sweep runs on every tick, in the table, with no trigger of its own.
         assert!(due(&JOBS, at(3, 0)).any(|j| j.name == "outbox_sweep"), "the sweep runs on every tick");
         assert!(due(&JOBS, at(2, 0)).any(|j| j.name == "outbox_sweep"));
+    }
+
+    #[test]
+    fn hourly_tick_fires_once_per_hour() {
+        let hourly_count = (0..24)
+            .flat_map(|h| (0..60).step_by(10).map(move |m| (h, m)))
+            .filter(|&(h, m)| is_hourly_tick(at(h, m)))
+            .count();
+        assert_eq!(hourly_count, 24);
+        assert!(is_hourly_tick(at(7, 9)));
+        assert!(!is_hourly_tick(at(7, 10)));
     }
 
     #[test]
@@ -371,6 +440,9 @@ mod tests {
             events: std::sync::Arc::new(jobs::MemoryEventsQueue::default()),
             usage: Arc::new(NoUsage),
             notices: None,
+            metrics: Arc::new(app::business_metrics::NoopMetricsExporter),
+            environment: "dev",
+            revision: "test".into(),
         };
         let results = run_jobs(&table, &ctx, at(5, 30)).await;
         assert_eq!(results.len(), 2);

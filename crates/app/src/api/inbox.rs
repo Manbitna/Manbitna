@@ -764,6 +764,9 @@ async fn receipt(
     };
     let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    if event == ReceiptEvent::Acknowledged {
+        crate::obs::biz(crate::obs::BizEvent::NoticeAcknowledged, None, 1);
+    }
     delivery::announce_staff(queue.as_ref().map(|q| &q.0), school, alerts).await;
     Ok(reply(
         StatusCode::OK,

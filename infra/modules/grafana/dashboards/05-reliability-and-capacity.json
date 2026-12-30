@@ -1,0 +1,94 @@
+{
+  "uid": "manbitna-reliability",
+  "title": "Manbitna - Reliability & Capacity",
+  "tags": ["manbitna", "reliability", "capacity"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "5m",
+  "time": { "from": "now-24h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "school",
+        "label": "School",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+        "query": "label_values(manbitna_school_info, school)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": { "text": ["All"], "value": ["$__all"] }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Outbox Stuck Rows",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_outbox_stuck{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Outbox Pending Items",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_outbox_pending{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active Operator Accesses",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_operator_access_active{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Operator Accesses Opened (30d)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum by (dimension) (manbitna_operator_accesses_30d{school=~\"$school\"})", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Free-Tier Daily Usage (Latest Day)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "manbitna_usage_daily_latest", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Free-Tier Usage Over Time",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "manbitna_usage_daily_latest", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "HTTP 5xx & 422 Rate (Loki ev=request)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "targets": [
+        { "expr": "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"request\" | status >= 500 [5m]))", "legendFormat": "5xx", "refId": "A" },
+        { "expr": "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"request\" | status == 422 [5m]))", "legendFormat": "422", "refId": "B" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Background Job Outcomes (Loki ev=job)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "targets": [{ "expr": "sum by (job, outcome) (count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"job\" [1h]))", "legendFormat": "{{job}} ({{outcome}})", "refId": "A" }]
+    }
+  ]
+}
