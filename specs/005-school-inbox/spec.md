@@ -25,6 +25,12 @@ discussion") and step 3 of "The day the pilot should handle", plus the Arabic di
 conversation and carry the reader's own unread count (FR-042, FR-043), correction and archive are on the
 notice (FR-044), and FR-015, FR-017, FR-019 and FR-020 change.
 
+**Amended**: 2026-12-30 (with [037](../037-mobile-push-notifications/spec.md)). Opening an attendance
+notice link (`/inbox/open/{locator}` or `GET /api/v1/inbox/links/{locator}`) resolves straight to the
+actionable resource (`register`, `office_absence`, `my_absence`, `family_attendance`) while keeping
+the notice in the inbox as history. `LinkTarget` also supports `activity_office`, `statement`,
+`voice_lesson` (with `webPath`), and `destinationDate`.
+
 ## Clarifications
 
 ### Session 2026-11-30

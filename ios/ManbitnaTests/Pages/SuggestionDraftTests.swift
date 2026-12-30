@@ -98,8 +98,9 @@ struct SuggestionDraftTests {
     }
 
     @Test func theEntryNeedsTheSchoolsAnswerAndIsNeverAStudents() {
-        #expect(!SchoolAccess(role: "teacher", permissions: []).allows(.Suggestions))
-        #expect(SchoolAccess(role: "teacher", permissions: [], suggestionBox: true).allows(.Suggestions))
+        #expect(!MessagesSegments.segments(SchoolAccess(role: "teacher", permissions: [])).contains(.Suggestions))
+        #expect(MessagesSegments.segments(SchoolAccess(role: "teacher", permissions: [], suggestionBox: true)).contains(.Suggestions))
+        #expect(SchoolAccess(role: "teacher", permissions: []).allows(.Suggestions))
         #expect(!SchoolAccess(role: "student", permissions: [], suggestionBox: true).allows(.Suggestions))
     }
 

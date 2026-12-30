@@ -12,6 +12,12 @@ review" and "Founder design rules", 2026-12-20).
 
 **Amended**: 2026-12-25. [050](../050-email-notifications/spec.md) replaces the no-child-name limit on pushes (SC-005): the child's first name shows; reasons and notes still never do. Not built yet.
 
+**Amended**: 2026-12-30 (with [037](../037-mobile-push-notifications/spec.md)). When a guardian answers
+an urgent request with `coming` or `someone_else`, the urgent follow-up owner receives a mandatory
+`presence_answered` staff alert opening `PresenceRequest(request_id)`. Teacher-cancelled session
+alerts to the direction use route `session_cancellation` (review/cancel screen), while office session
+change/restore alerts to teachers use route `session` (dated session/register).
+
 ## Clarifications
 
 ### Session 2026-12-20

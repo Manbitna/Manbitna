@@ -12,8 +12,9 @@ use crate::inbox::Refusal;
 
 pub struct StaffAlertTarget<'a> {
     /// Route key the apps and the web resolve, owned by the feature: `presence_request` (038),
-    /// `extra_session` (039), `behaviour_note` (040), `session` (038, a cancelled or restored session),
-    /// `pupil_absence` (059, the pupil).
+    /// `extra_session` (039), `behaviour_note` (040), `session` (038/003/059, a dated session/register),
+    /// `session_cancellation` (038, teacher-cancelled session review for office),
+    /// `pupil_absence` (059, the pupil), `student` (059 fallback for teachers when no session exists).
     pub route: &'a str,
     pub id: Uuid,
 }
@@ -23,6 +24,7 @@ pub const fn is_staff_event(event: Event) -> bool {
     matches!(
         event,
         Event::UrgentRequestEscalated
+            | Event::PresenceAnswered
             | Event::NoteToDirection
             | Event::NoteAnsweredToAuthor
             | Event::ExtraSessionByTeacher
@@ -122,6 +124,8 @@ async fn enqueue_in(
 }
 
 /// The route and target of a staff alert addressed to the current membership (the push link).
+/// Recipient ownership only: mobile target screens re-check access on load, allowing closed/called
+/// requests to stay viewable while web redirects keep `linked_staff_web_alert`.
 pub async fn linked_staff_alert(
     req: &Request<'_>,
     alert: Uuid,
@@ -149,6 +153,7 @@ mod tests {
             staff,
             vec![
                 Event::UrgentRequestEscalated,
+                Event::PresenceAnswered,
                 Event::NoteToDirection,
                 Event::NoteAnsweredToAuthor,
                 Event::ExtraSessionByTeacher,

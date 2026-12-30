@@ -79,3 +79,11 @@ Extend the 005 intents and dispatches with push-only feature sources and members
 ## Firebase production provision (2026-12-22, FR-024 to FR-026)
 
 Production reuses the staging module with its own project, identity and keys. A push to `main` only plans production, and leaves Firebase out of that plan while CI holds no Google credential, so staging and demo still apply. The owner's manual production run creates the project, bootstraps the keys and deploys the Worker with the events consumer attached, after migrations (005 cutover: older events keep their notice and skip the alert past the 23-hour window). Real school data still waits for the data-handling and international-transfer decision.
+
+
+## Timely Pushes, Direct Deeplinks & Cross-Platform Parity (2026-12-30)
+
+- Migration `0143_push_notifications_timely_deeplinks.sql` adds `tuition` category, `activity_reply` and `tuition_payment` feature kinds, `presence_answered` staff alert event, fixes `app.capture_feature_push()` for behaviour-note replies and `payments`, and completes `app.staff_web_alert_allowed` for session/presence/teacher-absence alerts.
+- `crates/db/src/inbox/dispatch.rs` lifts the `web_push`-only gate for `voice_lessons`, adds direct attendance notice target lookup (`linked_attendance_target`), and updates `feature_scope.sql` / `facts.rs`.
+- `crates/app/src/api/inbox.rs` and `crates/app/src/web/inbox.rs` resolve attendance notices straight to actionable screens and include `webPath` for `voice_lesson`; web redirects keep `linked_staff_web_alert` (`app.staff_web_alert_allowed`), while mobile `linked_staff_alert` keeps recipient ownership and target screens re-check access on load.
+- `static/sw/push.js`, `android/`, and `ios/` implement the full route registry, 4 Android channels, wildcard `*.manbitna.com` App Links, cross-school switch confirmation on Android, iOS `suggestions` race fix, foreground `.sound`, multi-role auto-enrollment, bulk optional-alerts toggle on Android, and new category labels.

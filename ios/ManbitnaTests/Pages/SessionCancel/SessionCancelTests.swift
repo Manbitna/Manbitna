@@ -80,9 +80,9 @@ import Testing
     }
 
     @Test func theCardAndTheAlertOpenTheSessionAndAFamilyNeverDoes() throws {
-        for key in ["session", "session_cancellation"] {
-            #expect(PresenceCards.routes[key]?("s1") == SchoolRoute(.SessionCancellation, id: "s1"))
-        }
+        #expect(PresenceCards.routes["session"]?("s1") == SchoolRoute(.Register, id: "s1"))
+        #expect(PresenceCards.routes["session_cancellation"]?("s1") == SchoolRoute(.SessionCancellation, id: "s1"))
+        #expect(PresenceCards.routes["student"]?("p1") == SchoolRoute(.StudentRecord, id: "p1"))
         #expect(SchoolAccess(role: "teacher", permissions: []).allows(.SessionCancellation))
         #expect(!SchoolAccess(role: "guardian", permissions: []).allows(.SessionCancellation))
         #expect(!SchoolRoute(.SessionCancellation).hasRequiredArguments)

@@ -5761,6 +5761,17 @@ voice-error-limit = You reached the demo start limit. Try again shortly.
 voice-error-conflict = The lesson changed while this page was open. Refresh and try again.
 voice-error-unavailable = This lesson is unavailable.
 notification-category-voice-lessons = Voice lessons
+notification-category-tuition = Tuition and payments
+notification-channel-cover = Cover and schedule
+notification-channel-messages = Messages and notes
+notification-channel-updates = School updates
+notify-presence-answered = { $child }’s guardian responded to the urgent presence request
+notify-activity-reply =
+    { $count ->
+        [one] New reply to “{ $name }”
+       *[other] { $count } new replies to “{ $name }”
+    }
+notify-tuition-payment = A payment was recorded on your account. View your statement and receipt.
 voice-alert-started = { $child }’s voice lesson with { $teacher } in { $group } has started.
 voice-alert-open = Open invitation
 voice-mute = Mute microphone

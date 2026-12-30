@@ -5961,6 +5961,21 @@ voice-error-limit = بلغت الحدّ المؤقّت لبدء الحصص ال�
 voice-error-conflict = تغيّرت الحصّة منذ فتح هذه الصفحة. حدّثها وحاول مجددًا.
 voice-error-unavailable = الحصّة غير متاحة الآن.
 notification-category-voice-lessons = الحصص الصوتية
+notification-category-tuition = الرسوم والمدفوعات
+notification-channel-cover = الغياب والجدول
+notification-channel-messages = الرسائل والملاحظات
+notification-channel-updates = تحديثات المدرسة
+notify-presence-answered = أجاب وليّ أمر { $child } على طلب الحضور العاجل
+notify-activity-reply =
+    { $count ->
+        [zero] لا ردود جديدة على نشاط «{ $name }»
+        [one] ردّ جديد على نشاط «{ $name }»
+        [two] ردّان جديدان على نشاط «{ $name }»
+        [few] { $count } ردود جديدة على نشاط «{ $name }»
+        [many] { $count } ردًّا جديدًا على نشاط «{ $name }»
+       *[other] { $count } ردّ جديد على نشاط «{ $name }»
+    }
+notify-tuition-payment = سُجّلت دفعة جديدة في حسابكم. يمكنكم الاطلاع على الكشف والوصل.
 voice-alert-started = بدأت حصّة { $child } الصوتية مع { $teacher }، في مجموعة { $group }.
 voice-alert-open = فتح الدعوة
 voice-mute = كتم الميكروفون

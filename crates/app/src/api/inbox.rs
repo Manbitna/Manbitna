@@ -1344,17 +1344,41 @@ async fn link(
     let target = if let Some(notice) = inbox::dispatch::linked_notice(&req, recipient)
         .await.map_err(|e| auth.internal(e))?
     {
-        let item = inbox::child_item_ref(&req, notice)
-            .await
-            .map_err(|e| problem(&auth, e))?;
-        json!({"membershipId": membership, "noticeId": notice,
-            "childItem": item.map(|(student, kind)| json!({"studentId": student, "itemType": kind}))})
+        if let Some(att) = inbox::dispatch::linked_attendance_target(&req, notice)
+            .await.map_err(|e| auth.internal(e))?
+        {
+            let mut target = json!({
+                "membershipId": membership,
+                "destination": att.destination,
+                "destinationId": att.id,
+            });
+            if let Some(date) = att.date {
+                target["destinationDate"] = json!(date.to_string());
+            }
+            target
+        } else {
+            let item = inbox::child_item_ref(&req, notice)
+                .await
+                .map_err(|e| problem(&auth, e))?;
+            json!({"membershipId": membership, "noticeId": notice,
+                "childItem": item.map(|(student, kind)| json!({"studentId": student, "itemType": kind}))})
+        }
     } else if let Some((kind, id)) = inbox::dispatch::linked_feature(&req, recipient)
         .await.map_err(|e| auth.internal(e))?
     {
         let mut target = json!({"membershipId": membership, "destination": kind});
         if let Some(id) = id {
             target["destinationId"] = json!(id);
+            if kind == "voice_lesson"
+                && let Some(child) = inbox::dispatch::linked_feature_pupil(&req, recipient)
+                    .await.map_err(|e| auth.internal(e))?
+            {
+                let path = crate::school_host::school_path(
+                    &req.actor.school.slug,
+                    format_args!("/{}/voice-lessons/{id}?child={child}", req.actor.role.as_str()),
+                );
+                target["webPath"] = json!(path);
+            }
         }
         target
     } else {

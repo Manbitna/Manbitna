@@ -8,6 +8,12 @@
 
 **Input**: Usability audit of 28 December 2026 (issue 173): "A guardian can report a child's absence, and the school sees it where it works."
 
+**Amended**: 2026-12-30 (with [037](../037-mobile-push-notifications/spec.md)). Guardian absence reports,
+changes and cancellations also alert active assigned/covering teacher(s) for the pupil across the
+reported span (route `session` to the earliest upcoming session's register, else `student` to the
+pupil's record), with no reason or dates in the push. The existing `attendance` category is now shown
+in Director, Administrator, and Teacher settings as well as Guardian settings.
+
 ## Clarifications
 
 ### Session 2026-12-29

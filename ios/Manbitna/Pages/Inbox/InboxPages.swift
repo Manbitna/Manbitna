@@ -168,7 +168,10 @@ struct InboxView: View {
                 go(.thread(id, review: review, canAssign: canAssign))
             }
         case .thread(let id, let review, let canAssign):
-            ThreadView(env: env, id: id, review: review, initialCanAssign: canAssign, onBack: onExit, onNotice: { go(.notice($0)) })
+            ThreadView(env: env, id: id, review: review, initialCanAssign: canAssign, onBack: onExit, onNotice: { noticeId in
+                if env.role == "guardian" { onOpen(SchoolRoute(.ChildItem, id: noticeId)) }
+                else { go(.notice(noticeId)) }
+            })
         case .preferences:
             NotificationPreferencesView(env: env, onBack: onExit)
         case .settings:

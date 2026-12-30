@@ -48,7 +48,7 @@ WHERE i.feature_kind IS NULL AND i.event IS NULL AND i.kind <> 'attendance' AND 
   AND NOT EXISTS (SELECT FROM inbox_child_items c WHERE c.school_id = n.school_id AND c.notice_id = n.id)";
 
 /// Rows 16 to 18, 27 to 29, 35, 36 and 39. An intent may gather several sources; the last names it.
-const FEATURE: &str = "SELECT i.feature_kind, d.role, d.month_names, d.calendar_display, d.timezone,
+const FEATURE: &str = "SELECT i.feature_kind, i.event, d.role, d.month_names, d.calendar_display, d.timezone,
     t.title AS thread_title,
     t.id IS NOT NULL AND t.participant_person_id <> (SELECT person_id FROM memberships WHERE school_id = d.school_id AND id = d.membership_id)
         AND d.role IN ('director', 'administrator') AS office_side,
@@ -62,7 +62,8 @@ const FEATURE: &str = "SELECT i.feature_kind, d.role, d.month_names, d.calendar_
     sg.title AS suggestion_title, sg.state AS suggestion_state,
     (SELECT count(*) FROM inbox_feature_sources f WHERE f.school_id = i.school_id AND f.intent_id = i.id) AS sources,
     a.role::text AS actor_role, coalesce(p.name_ar, p.name_latin) AS actor_name,
-    p.form_of_address IS NOT DISTINCT FROM 'f' AS actor_female
+    p.form_of_address IS NOT DISTINCT FROM 'f' AS actor_female,
+    coalesce(bcp.name_ar, bcp.name_latin) AS child_name, bst.sex = 'female' AS child_female
 FROM d
 JOIN inbox_alert_intents i ON i.school_id = d.school_id AND i.id = d.intent_id
 CROSS JOIN LATERAL (
@@ -72,6 +73,9 @@ CROSS JOIN LATERAL (
 LEFT JOIN inbox_messages msg ON i.feature_kind = 'message' AND msg.school_id = d.school_id AND msg.id = f.source_id
 LEFT JOIN inbox_thread_events ev ON i.feature_kind = 'assignment' AND ev.school_id = d.school_id AND ev.id = f.source_id
 LEFT JOIN inbox_threads t ON t.school_id = d.school_id AND t.id = coalesce(msg.thread_id, ev.thread_id)
+LEFT JOIN inbox_child_items bci ON bci.school_id = t.school_id AND bci.notice_id = t.notice_id AND bci.item_type = 'behaviour_note'
+LEFT JOIN students bst ON bst.school_id = bci.school_id AND bst.id = bci.student_id
+LEFT JOIN persons bcp ON bcp.school_id = bst.school_id AND bcp.id = bst.person_id
 LEFT JOIN conversation_posts post ON i.feature_kind = 'conversation' AND post.school_id = d.school_id AND post.id = f.source_id
 LEFT JOIN conversations c ON c.school_id = post.school_id AND c.id = post.conversation_id
 LEFT JOIN suggestions sg ON i.feature_kind LIKE 'suggestion%' AND sg.school_id = d.school_id AND sg.id = f.source_id
@@ -187,6 +191,14 @@ CROSS JOIN LATERAL (
     SELECT 'progress', NULL, disp.feature_pupil_id, NULL, NULL, NULL, NULL, NULL, NULL
     FROM inbox_dispatches disp
     WHERE src.feature_kind = 'progress' AND disp.school_id = d.school_id AND disp.id = $1
+    UNION ALL
+    SELECT 'activity-reply', NULL, NULL, NULL, NULL, a.name, NULL, NULL,
+           (SELECT count(*) FROM inbox_feature_sources f2 WHERE f2.school_id = d.school_id AND f2.intent_id = d.intent_id)
+    FROM activities a
+    WHERE src.feature_kind = 'activity_reply' AND a.school_id = d.school_id AND a.id = src.source_id
+    UNION ALL
+    SELECT 'tuition-payment', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+    WHERE src.feature_kind = 'tuition_payment'
 ) x";
 
 /// Rows 23, 24, 31 to 34: alerts to one staff member.
@@ -207,6 +219,9 @@ const STAFF_SOURCES: &str = "CROSS JOIN LATERAL (
            r.student_id, NULL::uuid AS teacher_person, NULL::text AS title, NULL::text AS name, NULL::date AS date,
            NULL::time AS start, NULL::bigint AS count
     FROM presence_requests r WHERE d.event = 'urgent_request_escalated' AND r.school_id = d.school_id AND r.id = d.target_id
+    UNION ALL
+    SELECT 'presence-answered', NULL, r.student_id, NULL::uuid, NULL::text, NULL::text, NULL::date, NULL::time, NULL::bigint
+    FROM presence_requests r WHERE d.event = 'presence_answered' AND r.school_id = d.school_id AND r.id = d.target_id
     UNION ALL
     SELECT CASE WHEN d.event = 'note_to_direction' THEN 'note-direction' ELSE 'note-reply' END,
            CASE WHEN d.event = 'note_to_direction' AND d.actor_role = 'guardian' THEN 'family'
@@ -280,6 +295,9 @@ fn event_facts(row: &Row) -> Option<(Kind, Facts)> {
         "extra-teacher" => ExtraTeacher,
         "teacher-cancel" => TeacherCancel,
         "office-session" => OfficeSession,
+        "presence-answered" => PresenceAnswered,
+        "activity-reply" => ActivityReply,
+        "tuition-payment" => TuitionPayment,
         _ => return None,
     };
     let variant = match row.get::<_, Option<&str>>("variant") {
@@ -378,6 +396,14 @@ fn feature_facts(row: &Row) -> Option<(Kind, Facts)> {
         "conversation" => {
             let name: Option<String> = row.get("conversation_name");
             (Kind::Conversation, Facts { name: Some(name?), teacher, sender, ..base })
+        }
+        "message" | "assignment" if row.get::<_, Option<&str>>("event") == Some("author_answer_to_family") => {
+            let child = row.get::<_, Option<String>>("child_name").map(|full| Person {
+                first: first_name(&full),
+                full,
+                female: row.get::<_, Option<bool>>("child_female").unwrap_or(false),
+            });
+            (Kind::NoteAnswer, Facts { child, teacher, ..base })
         }
         "message" | "assignment" => {
             let title: Option<String> = row.get("thread_title");

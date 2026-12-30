@@ -18,9 +18,11 @@ enum PresenceCards {
         "presence_request": { id in id.map { SchoolRoute(.PresenceRequest, id: $0) } },
         "presence_tracking": { id in id.map { SchoolRoute(.PresenceRequest, id: $0) } },
         "presence_call": { id in id.map { SchoolRoute(.PresenceRequest, id: $0) } },
-        // FR-058: a lesson its teacher cancelled (the card), and the staff alert of a cancelled or restored lesson.
+        // FR-058: a lesson its teacher cancelled (review/cancel screen), and a dated session alert (register).
         "session_cancellation": { id in id.map { SchoolRoute(.SessionCancellation, id: $0) } },
-        "session": { id in id.map { SchoolRoute(.SessionCancellation, id: $0) } },
+        "session": { id in id.map { SchoolRoute(.Register, id: $0) } },
+        // 059: fallback for teachers when no upcoming session exists.
+        "student": { id in id.map { SchoolRoute(.StudentRecord, id: $0) } },
         "presence_group": { id in id.map { SchoolRoute(.PresenceGroup, id: $0) } },
     ]
 }

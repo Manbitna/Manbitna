@@ -289,7 +289,7 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
         });
     };
     let feature: Option<String> = target.get(2);
-    if let Some(kind @ ("suggestion_submission" | "progress")) = feature.as_deref() {
+    if let Some(kind @ ("suggestion_submission" | "progress" | "activity_reply")) = feature.as_deref() {
         job.tx.query_typed(
             "SELECT pg_advisory_xact_lock(hashtextextended(app.current_school_id()::text || $1, 37084))",
             &[(&kind, Type::TEXT)],
@@ -304,7 +304,6 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
                 SELECT e.recipient_id, e.feature_membership_id, e.feature_pupil_id, d.id AS registration_id, d.id AS target_cursor
                 FROM eligible e JOIN live_devices d ON d.school_id = e.school_id AND d.membership_id = e.membership_id
                 WHERE e.intent_id = $1 AND (e.feature_membership_id IS NULL OR e.push_enabled)
-                  AND (e.push_category IS DISTINCT FROM 'voice_lessons' OR d.kind = 'web_push')
                 UNION ALL
                 -- 050 FR-005: the email row, whatever push does. Its cursor is the membership, which
                 -- two readers about one pupil do not share.
@@ -552,6 +551,80 @@ pub async fn linked_notice(req: &Request<'_>, recipient: Uuid) -> Result<Option<
         .map(|r| r.get(0)))
 }
 
+
+pub struct AttendanceTarget {
+    pub destination: &'static str,
+    pub id: Uuid,
+    pub date: Option<chrono::NaiveDate>,
+}
+
+/// Direct actionable resource for an attendance notice (037 amendment, 2026-12-30).
+/// Returns `None` when the notice should remain on its inbox page (e.g. cover withdrawn for substitute).
+pub async fn linked_attendance_target(req: &Request<'_>, notice: Uuid) -> Result<Option<AttendanceTarget>> {
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT o.kind::text,
+                    (o.payload->>'session_id')::uuid AS session_id,
+                    (o.payload->>'absence_id')::uuid AS absence_id,
+                    (o.payload->>'student_id')::uuid AS student_id,
+                    (o.payload->>'decision_id')::uuid AS decision_id,
+                    (a.starts_at AT TIME ZONE s.timezone)::date AS absence_day,
+                    EXISTS (SELECT FROM staff st WHERE st.school_id = a.school_id AND st.id = a.staff_id
+                            AND st.person_id = app.current_person_id()) AS is_absent_teacher,
+                    EXISTS (SELECT FROM cover_assignments ca JOIN staff st ON st.school_id = ca.school_id
+                            AND st.id = ca.substitute_staff_id AND st.person_id = app.current_person_id()
+                            WHERE ca.school_id = o.school_id AND ca.decision_id = (o.payload->>'decision_id')::uuid) AS is_substitute
+             FROM inbox_notices n
+             JOIN schools s ON s.id = n.school_id
+             JOIN attendance_outbox o ON o.school_id = n.school_id AND o.id = n.attendance_event_id
+             LEFT JOIN teacher_absences a ON a.school_id = o.school_id AND a.id = (o.payload->>'absence_id')::uuid
+             WHERE n.school_id = app.current_school_id() AND n.id = $1",
+            &[(&notice, Type::UUID)],
+        )
+        .await?;
+    let Some(r) = rows.first() else {
+        return Ok(None);
+    };
+    let kind: &str = r.get(0);
+    let session_id: Option<Uuid> = r.get(1);
+    let absence_id: Option<Uuid> = r.get(2);
+    let student_id: Option<Uuid> = r.get(3);
+    let absence_day: Option<chrono::NaiveDate> = r.get(5);
+    let is_absent_teacher: bool = r.get(6);
+    let is_substitute: bool = r.get(7);
+    let role = req.actor.role;
+    let target = match kind {
+        "register.reminder" => session_id.map(|id| AttendanceTarget { destination: "register", id, date: None }),
+        "cover.decided" if is_substitute => session_id.map(|id| AttendanceTarget { destination: "register", id, date: None }),
+        "cover.decided" if is_absent_teacher => absence_id.map(|id| AttendanceTarget { destination: "my_absence", id, date: None }),
+        "absence.reported" if role.is_office() => absence_id.map(|id| AttendanceTarget { destination: "office_absence", id, date: absence_day }),
+        "absence.reported" if role == domain::Role::Teacher => absence_day.map(|d| AttendanceTarget { destination: "cover_desk", id: absence_id.unwrap_or(notice), date: Some(d) }),
+        "absence.confirmed" if is_absent_teacher => absence_id.map(|id| AttendanceTarget { destination: "my_absence", id, date: None }),
+        "absence.withdrawn" if is_absent_teacher => absence_id.map(|id| AttendanceTarget { destination: "my_absence", id, date: None }),
+        "attendance.visible" | "attendance.arrived" if role == domain::Role::Guardian => {
+            student_id.map(|id| AttendanceTarget { destination: "family_attendance", id, date: None })
+        }
+        _ => None,
+    };
+    Ok(target)
+}
+
+/// Returns the pending feature alert intent id written for a source row (e.g. a payment) in this transaction.
+pub async fn feature_intent_for_source(req: &Request<'_>, source_table: &str, source_id: Uuid) -> Result<Option<Uuid>> {
+    Ok(req
+        .tx
+        .query_typed(
+            "SELECT i.id FROM inbox_feature_sources f
+             JOIN inbox_alert_intents i ON i.school_id = f.school_id AND i.id = f.intent_id
+             WHERE f.school_id = app.current_school_id() AND f.source_table = $1 AND f.source_id = $2 AND NOT i.complete
+             ORDER BY i.created_at DESC LIMIT 1",
+            &[(&source_table, Type::TEXT), (&source_id, Type::UUID)],
+        )
+        .await?
+        .first()
+        .map(|r| r.get(0)))
+}
 
 /// Resolves an opaque dispatch ID for the current membership using the current source audience.
 pub async fn linked_feature(req: &Request<'_>, dispatch: Uuid) -> Result<Option<(String, Option<Uuid>)>> {
