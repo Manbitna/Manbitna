@@ -125,6 +125,10 @@ struct PaperCalls: Sendable {
     }
 }
 
+private func sheetName(_ number: Int, _ l10n: L10n, _ digits: SchoolDigits) -> String {
+    "\(l10n.t("paper-sheet")) \(digits.format(String(format: "%04d", number)))"
+}
+
 private struct SheetChip: View {
     let sheet: PaperSheetRow
 
@@ -150,7 +154,7 @@ struct PaperFoundCard: View {
     var body: some View {
         MbListCard {
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                Text(verbatim: "\(l10n.t("paper-sheet")) \(digits.format(String(format: "%04d", sheet.number)))")
+                Text(verbatim: sheetName(sheet.number, l10n, digits))
                     .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                 Text(verbatim: sheet.name).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
                 Text(verbatim: "\(sheet.teacher) · \(sheet.chip.label)").mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
@@ -538,7 +542,7 @@ private struct PaperEntryView: View {
     @ViewBuilder private func content(_ entry: PaperEntry) -> some View {
         HStack(spacing: Tokens.Space.s1) {
             MbIconImage(name: "file-text", size: 16, color: theme.colors.fg2)
-            Text(verbatim: "\(l10n.t("paper-sheet")) \(digits.format(String(format: "%04d", entry.sheet.number))) · \(entry.sheet.teacher)")
+            Text(verbatim: "\(sheetName(entry.sheet.number, l10n, digits)) · \(entry.sheet.teacher)")
                 .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
         }
         ScrollView(.horizontal, showsIndicators: false) {

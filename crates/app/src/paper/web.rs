@@ -526,8 +526,8 @@ async fn enter(
         req.commit().await.map_err(|e| auth.internal(e))?;
         return Ok(see_other(&to));
     }
-    // A refused day sends nothing: the transaction is dropped with whatever it wrote.
-    drop(req);
+    // A refused day sends nothing: whatever it wrote is rolled back.
+    req.rollback().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let reviewing = error.is_none();
