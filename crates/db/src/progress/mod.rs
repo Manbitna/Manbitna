@@ -418,6 +418,106 @@ pub async fn set_missing_preference(req: &Request<'_>, students: &[Uuid], new: P
     Ok(missing.len())
 }
 
+/// The unit and start of several pupils; one with no setting is left out.
+pub async fn chosen_of(tx: &impl GenericClient, students: &[Uuid]) -> Result<HashMap<Uuid, Chosen>> {
+    let rows = tx
+        .query_typed(
+            "SELECT DISTINCT ON (student_id) student_id, unit::int, verse_group_size::int, start_pos FROM progress_preferences \
+              WHERE student_id = ANY($1) ORDER BY student_id, position DESC",
+            &[(&students, Type::UUID_ARRAY)],
+        )
+        .await?;
+    rows.iter()
+        .map(|r| {
+            let unit = Unit::from_number(number(r.try_get(1)?)).unwrap_or_default();
+            let start: Option<i32> = r.try_get(3)?;
+            Ok((r.try_get(0)?, Chosen { preference: Preference { unit, size: number(r.try_get(2)?) }, start: start.map(number) }))
+        })
+        .collect()
+}
+
+/// One recitation typed from a sheet. Its id is its root, and is derived from what was posted, so the
+/// same form sent twice records once.
+pub struct SheetLesson {
+    pub id: Uuid,
+    pub student: Uuid,
+    pub lesson: Lesson,
+    /// The word it was graded with (061 FR-024); `None` for a typed mark or none.
+    pub word: Option<&'static str>,
+}
+
+/// Every recitation of a sheet in one statement (061 research R9). The caller has checked the day's
+/// attendance and validated each lesson.
+pub async fn record_many(req: &Request<'_>, sheet: Uuid, rows: &[SheetLesson]) -> Result<()> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let small = |n: u32| i16::try_from(n).unwrap_or(i16::MAX);
+    let position = |n: u32| i32::try_from(n).unwrap_or(i32::MAX);
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let students: Vec<Uuid> = rows.iter().map(|r| r.student).collect();
+    let from: Vec<i32> = rows.iter().map(|r| position(r.lesson.passage.from)).collect();
+    let to: Vec<i32> = rows.iter().map(|r| position(r.lesson.passage.to)).collect();
+    let dates: Vec<NaiveDate> = rows.iter().map(|r| r.lesson.taught_on).collect();
+    let kinds: Vec<&str> = rows.iter().map(|r| r.lesson.kind.as_str()).collect();
+    let marks: Vec<Option<i16>> = rows.iter().map(|r| r.lesson.mark.map(small)).collect();
+    let targets: Vec<i16> = rows.iter().map(|r| small(r.lesson.target)).collect();
+    let words: Vec<Option<&str>> = rows.iter().map(|r| r.word).collect();
+    req.tx
+        .execute_typed(
+            "INSERT INTO progress_lessons (school_id, id, root_id, student_id, from_pos, to_pos, taught_on, kind, mark, \
+                    errors, prompts, target, voided, actor_membership_id, sheet_id, grade_word) \
+             SELECT $1, t.id, t.id, t.student, t.from_pos, t.to_pos, t.day, t.kind, t.mark, 0, 0, t.target, false, $2, $3, t.word \
+               FROM unnest($4, $5, $6, $7, $8, $9, $10, $11, $12) \
+                    AS t (id, student, from_pos, to_pos, day, kind, mark, target, word) \
+             ON CONFLICT DO NOTHING",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&req.actor.membership_id, Type::UUID),
+                (&sheet, Type::UUID),
+                (&ids, Type::UUID_ARRAY),
+                (&students, Type::UUID_ARRAY),
+                (&from, Type::INT4_ARRAY),
+                (&to, Type::INT4_ARRAY),
+                (&dates, Type::DATE_ARRAY),
+                (&kinds, Type::TEXT_ARRAY),
+                (&marks, Type::INT2_ARRAY),
+                (&targets, Type::INT2_ARRAY),
+                (&words, Type::TEXT_ARRAY),
+            ],
+        )
+        .await?;
+    Ok(())
+}
+
+/// Repetitions done, `(id, lesson root, count)`, credited on `day`. The caller has checked each count
+/// against what is left of the assignment.
+pub async fn practise_many(req: &Request<'_>, sheet: Uuid, day: NaiveDate, rows: &[(Uuid, Uuid, u32)]) -> Result<()> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
+    let roots: Vec<Uuid> = rows.iter().map(|r| r.1).collect();
+    let counts: Vec<i32> = rows.iter().map(|r| i32::try_from(r.2).unwrap_or(i32::MAX)).collect();
+    req.tx
+        .execute_typed(
+            "INSERT INTO progress_practice (school_id, id, lesson_root_id, count, practised_on, actor_membership_id, sheet_id) \
+             SELECT $1, t.id, t.root, t.count, $2, $3, $4 FROM unnest($5, $6, $7) AS t (id, root, count) \
+             ON CONFLICT DO NOTHING",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&day, Type::DATE),
+                (&req.actor.membership_id, Type::UUID),
+                (&sheet, Type::UUID),
+                (&ids, Type::UUID_ARRAY),
+                (&roots, Type::UUID_ARRAY),
+                (&counts, Type::INT4_ARRAY),
+            ],
+        )
+        .await?;
+    Ok(())
+}
+
 /// The learning units of several pupils; one with no setting is left out.
 pub async fn preferences(tx: &impl GenericClient, students: &[Uuid]) -> Result<HashMap<Uuid, Preference>> {
     let rows = tx
@@ -437,13 +537,18 @@ pub async fn preferences(tx: &impl GenericClient, students: &[Uuid]) -> Result<H
 
 /// What the class recitation sheet is built from, sent together: every lesson of the pupils, their learning
 /// units and who missed `on`.
-pub async fn sheet_of(tx: &impl GenericClient, students: &[Uuid], on: NaiveDate) -> Result<(Vec<(Uuid, Entry)>, HashMap<Uuid, Preference>, HashSet<Uuid>)> {
-    tokio::try_join!(lessons_of(tx, students), preferences(tx, students), absent_on(tx, students, on))
+pub async fn sheet_of(tx: &impl GenericClient, students: &[Uuid], on: NaiveDate) -> Result<(Vec<(Uuid, Entry)>, HashMap<Uuid, Chosen>, HashSet<Uuid>)> {
+    tokio::try_join!(lessons_of(tx, students), chosen_of(tx, students), absent_on(tx, students, on))
 }
 
 /// Sets the pupil's learning unit and audits the change (FR-025). Nothing recorded moves (FR-019).
 /// A `start` of `None` keeps the one already set.
 pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Preference, start: Option<u32>) -> Result<()> {
+    set_preference_from(req, id, student, new, start, None).await
+}
+
+/// The same, typed from a start sheet (061 FR-018).
+pub async fn set_preference_from(req: &Request<'_>, id: Uuid, student: Uuid, new: Preference, start: Option<u32>, sheet: Option<Uuid>) -> Result<()> {
     let old = preference(&req.tx, student).await?;
     let start = start.or(old.and_then(|o| o.start));
     if old == Some(Chosen { preference: new, start }) {
@@ -452,8 +557,8 @@ pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Pre
     let small = |n: u32| i16::try_from(n).unwrap_or(i16::MAX);
     req.tx
         .execute_typed(
-            "INSERT INTO progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id, start_pos) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            "INSERT INTO progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id, start_pos, sheet_id) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
             &[
                 (&req.actor.school_id, Type::UUID),
                 (&id, Type::UUID),
@@ -462,6 +567,7 @@ pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Pre
                 (&small(new.size.clamp(1, MAX_GROUP)), Type::INT2),
                 (&req.actor.membership_id, Type::UUID),
                 (&start.and_then(|s| i32::try_from(s).ok()), Type::INT4),
+                (&sheet, Type::UUID),
             ],
         )
         .await?;

@@ -12,7 +12,7 @@ mod office;
 mod periods;
 mod recitation;
 
-pub(crate) use office::{Standing, class_standings};
+pub(crate) use office::{Standing, class_standings, group_unit_json};
 pub(crate) use json::{absences_json, map_json, print_document, report_json};
 pub(crate) use recitation::{correct_json, href as recitation_href, options_json, practice_json, record_json, sheet_json, void_json};
 
@@ -311,7 +311,7 @@ fn limited(tr: Translator, key: &str) -> String {
 }
 
 /// The passage in words: «صفحة ٥٦٢ · الملك ١ – ١٢».
-fn passage_text(tr: Translator, fmt: &SchoolFormat, passage: Interval) -> String {
+pub(crate) fn passage_text(tr: Translator, fmt: &SchoolFormat, passage: Interval) -> String {
     let range = verses_text(tr, fmt, passage);
     match rules::as_page(passage) {
         Some(page) => tr.t_args("progress-passage-page", &Args::new().str("page", fmt.digits(&page.to_string())).str("range", range)),

@@ -15,7 +15,7 @@ use chrono::NaiveDate;
 use db::context::Request;
 use db::progress;
 use domain::attendance::Mark;
-use domain::progress::{self as rules, Interval, Kind, Preference, warsh};
+use domain::progress::{self as rules, Interval, Kind, Preference, Unit, warsh};
 use domain::{Action, Resource};
 use i18n::{Args, Translator};
 use serde::Deserialize;
@@ -93,13 +93,14 @@ async fn class(req: &Request<'_>, auth: &Auth, tr: Translator, fmt: &SchoolForma
         .into_iter()
         .map(|p| {
             let entries = history.get(&p.student_id).map_or(&[][..], Vec::as_slice);
-            let preference = units.get(&p.student_id).copied();
+            let chosen = units.get(&p.student_id).copied();
+            let preference = chosen.map(|c| c.preference);
             Pupil {
                 id: p.student_id,
                 name: p.name,
                 preference,
                 absent: absent.contains(&p.student_id),
-                suggested: preference.and_then(|u| rules::next_passage(entries.iter().map(|e| &e.lesson), u)),
+                suggested: chosen.and_then(|c| rules::suggested(entries.iter().map(|e| &e.lesson), c.preference, c.start)),
                 recorded: entries
                     .iter()
                     .filter(|e| e.lesson.taught_on == date)
@@ -448,7 +449,15 @@ pub(crate) async fn sheet_json(auth: Auth, db: Db, group: Uuid, query: HashMap<S
             })
         })
         .collect();
+    let missing = class.pupils.iter().filter(|p| p.preference.is_none()).count();
+    let missing = match missing {
+        0 => String::new(),
+        n => tr.t_args("progress-group-missing", &Args::new().num("count", i64::try_from(n).unwrap_or(0)).str("shown", fmt.digits(&n.to_string()))),
+    };
+    let units: Vec<Value> = Unit::ALL.iter().map(|u| json!({ "value": u.as_str(), "label": tr.t(&format!("progress-unit-choice-{}", u.as_str())) })).collect();
     let body = json!({
+        "missing": missing,
+        "unitChoices": units,
         "date": date.to_string(),
         "today": today.to_string(),
         "groupLabel": class.label,
@@ -467,12 +476,13 @@ pub(crate) async fn options_json(auth: Auth, db: Db, student: Uuid, query: HashM
     recorder(&req, &auth, student).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let preference = progress::preference(&req.tx, student).await.map_err(|e| auth.internal(e))?.map(|c| c.preference);
+    let chosen = progress::preference(&req.tx, student).await.map_err(|e| auth.internal(e))?;
+    let preference = chosen.map(|c| c.preference);
     let selected = match query.get("passage") {
         Some(raw) => Some(picked(raw).ok_or_else(|| invalid(&auth, tr, super::Errors::from([("page", "progress-error-passage")])))?),
         None => {
             let lessons = progress::lessons(&req.tx, student).await.map_err(|e| auth.internal(e))?;
-            preference.and_then(|u| rules::next_passage(lessons.iter().map(|e| &e.lesson), u))
+            chosen.and_then(|c| rules::suggested(lessons.iter().map(|e| &e.lesson), c.preference, c.start))
         }
     };
     let body = json!({

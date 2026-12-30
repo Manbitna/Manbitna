@@ -137,6 +137,12 @@ pub fn next_passage<'a>(history: impl Iterator<Item = &'a Lesson>, preference: P
     }
 }
 
+/// The new passage to propose: the next one after what was recited, or the one where the pupil starts
+/// (061 FR-033).
+pub fn suggested<'a>(history: impl Iterator<Item = &'a Lesson>, preference: Preference, start: Option<u32>) -> Option<Interval> {
+    next_passage(history, preference).or_else(|| start.map(|at| preference.containing(at)))
+}
+
 /// Hizb `n` (1 to 60).
 pub fn hizb(n: u32) -> Option<Interval> {
     let i = usize::try_from(n.checked_sub(1)?).ok()?;

@@ -263,6 +263,8 @@ struct Draft {
     audience: Option<Audience>,
     session: Option<Uuid>,
     group: Option<Uuid>,
+    /// The teacher whose slip the director is typing (061).
+    written_by: Option<Uuid>,
 }
 
 fn uuid_field(form: &Form, name: &str) -> Option<Uuid> {
@@ -298,6 +300,7 @@ impl Draft {
             audience: form.get("audience").and_then(Audience::parse),
             session: uuid_field(form, "session"),
             group: uuid_field(form, "group"),
+            written_by: uuid_field(form, "written_by"),
         }
     }
 
@@ -310,6 +313,7 @@ impl Draft {
             audience: self.audience.unwrap_or(Audience::Direction),
             group_id: self.group,
             session_ref: self.session,
+            written_by: self.written_by,
         }
     }
 
@@ -379,6 +383,7 @@ struct ComposePage {
     motives: Vec<String>,
     session: String,
     group: String,
+    written_by: String,
     error: Option<String>,
     focus_text: bool,
     audience_error: bool,
@@ -429,7 +434,13 @@ async fn compose_page(
         })
         .collect();
     let name = crate::page::display_name(a.person_name_ar.as_deref(), a.person_name_latin.as_deref());
-    let from = crate::behaviour::signature(tr, a.role.as_str(), a.form_of_address.as_deref(), &name);
+    let mut from = crate::behaviour::signature(tr, a.role.as_str(), a.form_of_address.as_deref(), &name);
+    if let Some(writer) = d.written_by {
+        // The family preview is signed by the teacher who wrote the slip.
+        if let Some(t) = db::paper::teachers(&req.tx, a.school.today).await.map_err(|e| auth.internal(e))?.into_iter().find(|t| t.person_id == writer) {
+            from = crate::behaviour::signature(tr, "teacher", None, &t.name);
+        }
+    }
     let body = d.body.trim().to_owned();
     let previews = pupils
         .iter()
@@ -480,6 +491,7 @@ async fn compose_page(
         motives: d.motives.clone(),
         session: d.session.map(|s| s.to_string()).unwrap_or_default(),
         group: d.group.map(|g| g.to_string()).unwrap_or_default(),
+        written_by: d.written_by.map(|w| w.to_string()).unwrap_or_default(),
         error,
         focus_text,
         audience_error,

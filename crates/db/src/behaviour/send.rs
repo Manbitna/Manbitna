@@ -30,6 +30,8 @@ pub struct NewNotes {
     pub group_id: Option<Uuid>,
     /// The register (session) it was written from, for the row counter (FR-002).
     pub session_ref: Option<Uuid>,
+    /// The person who wrote the slip the director is typing (061 FR-018).
+    pub written_by: Option<Uuid>,
 }
 
 /// Idempotency keys of the 005 draft and publication (callers make them, UUIDv7).
@@ -79,6 +81,14 @@ pub async fn check(req: &Request<'_>, notes: &NewNotes) -> Result<(Vec<String>, 
     if !may_write(req, &students).await? {
         return Err(Refusal::Forbidden);
     }
+    // Only the director enters a note in a teacher's name (FR-035).
+    if let Some(writer) = notes.written_by {
+        let teacher = req.actor.role == domain::Role::Director
+            && !req.tx.query_typed("SELECT FROM staff WHERE person_id = $1", &[(&writer, Type::UUID)]).await?.is_empty();
+        if !teacher {
+            return Err(Refusal::Forbidden);
+        }
+    }
     Ok(checked)
 }
 
@@ -97,9 +107,9 @@ pub async fn send(req: &Request<'_>, notes: &NewNotes, keys: Keys, item_body: &s
                  SELECT DISTINCT ON (client_id) client_id, student_id FROM unnest($1::uuid[], $2::uuid[]) AS t(client_id, student_id)
              ), ins AS (
                  INSERT INTO behaviour_notes (id, school_id, client_note_id, student_id, author_membership_id, author_role,
-                                              group_id, session_ref, audience, batch_id)
+                                              group_id, session_ref, audience, batch_id, written_by)
                  SELECT app.uuid_v7(), app.current_school_id(), i.client_id, i.student_id, app.current_membership_id(),
-                        app.current_actor_role()::role, $3, $4, $5::text::behaviour_audience, $6
+                        app.current_actor_role()::role, $3, $4, $5::text::behaviour_audience, $6, $7
                  FROM input i
                  ON CONFLICT (school_id, author_membership_id, client_note_id) DO NOTHING
                  RETURNING id, client_note_id, student_id
@@ -117,6 +127,7 @@ pub async fn send(req: &Request<'_>, notes: &NewNotes, keys: Keys, item_body: &s
                 (&notes.session_ref, Type::UUID),
                 (&notes.audience.code(), Type::TEXT),
                 (&batch, Type::UUID),
+                (&notes.written_by, Type::UUID),
             ],
         )
         .await?;

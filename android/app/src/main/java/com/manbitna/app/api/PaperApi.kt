@@ -6,7 +6,7 @@ import org.json.JSONObject
 /** One sheet as a row names it; [chipKind] is waiting, missing, with_teacher or done; [day] the oldest day still to enter. */
 data class PaperSheet(
     val id: String, val number: Int, val name: String, val teacher: String, val whenText: String,
-    val state: String, val chipKind: String, val chipLabel: String, val day: String?,
+    val state: String, val chipKind: String, val chipLabel: String, val day: String?, val kind: String = "attendance",
 )
 
 data class PaperTeacher(val staffId: String, val name: String, val onPaper: Boolean)
@@ -27,6 +27,25 @@ data class PaperEntry(val sheet: PaperSheet, val students: List<PaperPupil>, val
 
 data class PaperReview(val present: Int, val exceptions: Int, val alerts: Boolean, val sent: Boolean)
 
+data class PaperChoice(val value: String, val label: String)
+
+/** A pupil of a recitation or start sheet, with what the sheet printed for them; [unit] and [size] are the start sheet's current choice. */
+data class PaperMemoPupil(
+    val id: String, val name: String, val open: Boolean, val note: String?,
+    val new: String?, val review: String?, val owed: Int?, val unit: String?, val size: Int?,
+)
+
+data class PaperMemo(
+    val sheet: PaperSheet, val pupils: List<PaperMemoPupil>, val note: String?,
+    val words: List<PaperChoice>, val units: List<PaperChoice>, val surahs: List<PaperChoice>,
+)
+
+/** What was typed for one pupil; empty fields are not sent. */
+data class PaperMemoRow(
+    val done: String = "", val new: String = "", val review: String = "", val repeat: String = "",
+    val unit: String = "", val size: String = "", val surah: String = "", val verse: String = "",
+)
+
 /** Teachers on paper (061 contracts/openapi.yaml), director and administrator only. */
 interface PaperApi {
     /** [view] is waiting, not_returned, unprinted or entered. */
@@ -34,14 +53,17 @@ interface PaperApi {
     /** The sheet a code names, without checking it in. */
     suspend fun resolve(code: String): PaperResolved
     /** How many pages [print] would make. */
-    suspend fun pages(week: String, staffIds: List<String>): Int
+    suspend fun pages(week: String, staffIds: List<String>, memorise: Boolean = false): Int
     suspend fun setWork(staffId: String, onPaper: Boolean)
-    suspend fun print(week: String, staffIds: List<String>): ByteArray
+    suspend fun print(week: String, staffIds: List<String>, memorise: Boolean = false): ByteArray
     /** [code] is what a camera read; a typed [number] stands for every page. */
     suspend fun checkIn(code: String? = null, number: Int? = null): PaperCheckedIn
     suspend fun undoReturn(sheetId: String)
     suspend fun entry(sheetId: String): PaperEntry
     suspend fun attendance(sheetId: String, batchId: String, sessionId: String, taken: Boolean, preview: Boolean, marks: Map<String, String>): PaperReview
+    suspend fun memo(sheetId: String): PaperMemo
+    /** Saved whole or not at all; a refusal names the pupil. */
+    suspend fun saveMemo(sheetId: String, batchId: String, keepOpen: Boolean, start: Boolean, rows: Map<String, PaperMemoRow>)
 }
 
 class HttpPaperApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : PaperApi {
@@ -62,18 +84,18 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         return PaperResolved(parseSheet(o.getJSONObject("sheet")), o.list("warnings").strings())
     }
 
-    override suspend fun pages(week: String, staffIds: List<String>): Int =
-        JSONObject(http.request("POST", "/paper/print/preview", printBody(week, staffIds))).getInt("pages")
+    override suspend fun pages(week: String, staffIds: List<String>, memorise: Boolean): Int =
+        JSONObject(http.request("POST", "/paper/print/preview", printBody(week, staffIds, memorise))).getInt("pages")
 
-    private fun printBody(week: String, staffIds: List<String>) =
-        JSONObject().put("week", week).put("parts", JSONArray().put("attendance")).put("staff_ids", JSONArray(staffIds))
+    private fun printBody(week: String, staffIds: List<String>, memorise: Boolean) =
+        JSONObject().put("week", week).put("parts", JSONArray().put("attendance").apply { if (memorise) put("recitation") }).put("staff_ids", JSONArray(staffIds))
 
     override suspend fun setWork(staffId: String, onPaper: Boolean) {
         http.request("PUT", "/staff/$staffId/work", JSONObject().put("on_paper", onPaper))
     }
 
-    override suspend fun print(week: String, staffIds: List<String>): ByteArray =
-        http.request("POST", "/paper/print", printBody(week, staffIds), pdf = true).toByteArray(Charsets.ISO_8859_1)
+    override suspend fun print(week: String, staffIds: List<String>, memorise: Boolean): ByteArray =
+        http.request("POST", "/paper/print", printBody(week, staffIds, memorise), pdf = true).toByteArray(Charsets.ISO_8859_1)
 
     override suspend fun checkIn(code: String?, number: Int?): PaperCheckedIn {
         val body = JSONObject()
@@ -104,12 +126,53 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         val o = JSONObject(http.request("POST", "/paper/sheets/$sheetId/attendance", body))
         return PaperReview(o.getInt("present"), o.getInt("exceptions"), o.getBoolean("alerts"), o.getBoolean("sent"))
     }
+
+    override suspend fun memo(sheetId: String): PaperMemo {
+        val o = http.get("/paper/sheets/$sheetId")
+        fun choices(key: String) = o.list(key).mapJson { PaperChoice(it.getString("value"), it.getString("label")) }
+        return PaperMemo(
+            parseSheet(o.getJSONObject("sheet")),
+            o.list("students").mapJson {
+                val shown = it.optJSONObject("suggested")
+                val unit = it.optJSONObject("row")?.optJSONObject("unit")
+                PaperMemoPupil(
+                    it.getString("id"), it.getString("name"), it.getBoolean("open"), it.str("note"),
+                    shown?.str("new"), shown?.str("review"), shown?.takeIf { s -> s.has("owed") }?.getInt("owed"),
+                    unit?.str("unit"), unit?.takeIf { u -> u.optString("unit") == "verses" }?.getInt("size"),
+                )
+            },
+            o.str("note"), choices("words"), choices("units"), choices("surahs"),
+        )
+    }
+
+    override suspend fun saveMemo(sheetId: String, batchId: String, keepOpen: Boolean, start: Boolean, rows: Map<String, PaperMemoRow>) {
+        val typed = JSONArray()
+        rows.filterValues { it != PaperMemoRow() }.forEach { (student, row) -> typed.put(memoRowJson(student, row, start)) }
+        http.request("PUT", "/paper/sheets/$sheetId", JSONObject().put("batch_id", batchId).put("keep_open", keepOpen).put("rows", typed))
+    }
+}
+
+/** A typed number in either digits; a value that is no number is sent as -1, so the school refuses it. */
+private fun typedNumber(typed: String): Int? = typed.trim().takeIf(String::isNotEmpty)
+    ?.map { c -> Character.digit(c, 10).takeIf { it >= 0 }?.let { '0' + it } ?: c }?.joinToString("")?.let { it.toIntOrNull() ?: -1 }
+
+private fun memoRowJson(student: String, row: PaperMemoRow, start: Boolean): JSONObject {
+    val o = JSONObject().put("student_id", student)
+    if (start) {
+        if (row.unit.isNotEmpty()) o.put("unit", JSONObject().put("unit", row.unit).putOpt("size", typedNumber(row.size)))
+        typedNumber(row.surah)?.let { o.put("start", JSONObject().put("surah", it).putOpt("verse", typedNumber(row.verse))) }
+    } else {
+        o.putOpt("done", typedNumber(row.done)).putOpt("repeat", typedNumber(row.repeat))
+        if (row.new.isNotEmpty()) o.put("new", JSONObject().put("word", row.new))
+        if (row.review.isNotEmpty()) o.put("review", JSONObject().put("word", row.review))
+    }
+    return o
 }
 
 private fun parseSheet(o: JSONObject): PaperSheet {
     val chip = o.getJSONObject("chip")
     return PaperSheet(
         o.getString("id"), o.getInt("number"), o.optString("name"), o.optString("teacher"), o.optString("when"),
-        o.optString("state"), chip.getString("kind"), chip.getString("label"), o.str("day"),
+        o.optString("state"), chip.getString("kind"), chip.getString("label"), o.str("day"), o.optString("kind"),
     )
 }

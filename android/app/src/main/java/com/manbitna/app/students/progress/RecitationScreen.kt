@@ -42,6 +42,10 @@ import com.manbitna.app.ui.components.MbDateField
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbNoStretch
 import com.manbitna.app.ui.components.MbSkeleton
+import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbSelect
+import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
@@ -69,7 +73,7 @@ internal fun RecitationContent(vm: RecitationViewModel, api: ProgressApi, onBack
     LaunchedEffect(vm.advancedTo) {
         val at = sheet?.pupils?.indexOfFirst { it.studentId == vm.advancedTo } ?: -1
         if (at >= 0) {
-            list.animateScrollToItem(at + 1)
+            list.animateScrollToItem(at + if (sheet?.missing.isNullOrEmpty()) 1 else 2)
             runCatching { firstFocus.requestFocus() }
         }
     }
@@ -92,6 +96,9 @@ internal fun RecitationContent(vm: RecitationViewModel, api: ProgressApi, onBack
                         }
                     }
                 }
+                if (sheet != null && sheet.missing.isNotEmpty()) item(key = "unit") {
+                    GroupUnit(vm, sheet) { scope.launch { vm.applyGroupUnit() } }
+                }
                 if (sheet != null) items(sheet.pupils, key = { it.studentId }) { pupil ->
                     PupilCard(
                         vm, sheet, pupil,
@@ -102,6 +109,34 @@ internal fun RecitationContent(vm: RecitationViewModel, api: ProgressApi, onBack
                 }
             }
         }
+    }
+}
+
+/** One unit for the pupils nobody chose one for (061 FR-032). */
+@Composable
+private fun GroupUnit(vm: RecitationViewModel, sheet: RecitationSheet, onApply: () -> Unit) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val shape = RoundedCornerShape(space.radiusPanel)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(colors.surface).border(space.hair, colors.line, shape).padding(space.s4),
+        verticalArrangement = Arrangement.spacedBy(space.s3),
+    ) {
+        Line(sheet.missing, strong = true)
+        MbSelect(
+            sheet.unitChoices.map { MbOption(it.value, it.label) },
+            vm.groupUnit, { vm.groupUnit = it }, stringResource(R.string.progress_unit),
+        )
+        if (vm.groupUnit == "verses") {
+            MbTextField(
+                vm.groupSize, { vm.groupSize = it }, stringResource(R.string.progress_unit_size), kind = MbFieldKind.Number,
+                help = stringResource(R.string.progress_unit_size_help),
+            )
+        }
+        MbButton(
+            stringResource(R.string.progress_group_apply), onApply, Modifier.fillMaxWidth(),
+            loading = vm.groupSaving, enabled = vm.groupUnit.isNotEmpty() && (vm.groupUnit != "verses" || vm.groupSize.isNotEmpty()),
+        )
     }
 }
 

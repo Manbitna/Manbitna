@@ -335,3 +335,133 @@ async fn the_apps_check_a_sheet_in_and_send_a_day_and_only_the_office_may() {
     let sent = site.send(send(true, false, batch)).await;
     assert_eq!(parsed(&sent)["sent"], true, "{}", sent.body);
 }
+
+/// US3 and US4: the start sheet sets the units, the recitation sheet then proposes passages, and what is
+/// typed from it is the teacher's, once however often it is posted.
+#[tokio::test]
+async fn memorisation_sheets_set_units_and_record_recitations() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let base = "/s/sidr/director/office/sheets";
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let session = new_id();
+    o.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '00:00', TIME '00:30', $5, 'scheduled', 'one_off')",
+        &[&session, &ids::SIDR, &gid::SIDR_FIRST_A, &today, &staff::STAFF_SIDR_AMINA],
+    )
+    .await
+    .unwrap();
+    let person: Uuid = o.query_one("SELECT person_id FROM staff WHERE id = $1", &[&staff::STAFF_SIDR_AMINA]).await.unwrap().get(0);
+    site.form(&format!("{base}/work"), &director, &[("person", &person.to_string()), ("paper", "1")]).await;
+    let (staff_id, week, group) = (staff::STAFF_SIDR_AMINA.to_string(), today.to_string(), gid::SIDR_FIRST_A.to_string());
+    let print = [("week", week.as_str()), ("teacher", staff_id.as_str()), ("memorise", group.as_str())];
+    assert_eq!(site.form(&format!("{base}/print"), &director, &print).await.status, StatusCode::OK);
+    let newest = async |kind: &str| -> Uuid {
+        o.query_one("SELECT id FROM paper_sheets WHERE kind = $1 ORDER BY number DESC LIMIT 1", &[&kind]).await.unwrap().get(0)
+    };
+    let count = async |sql: &str| -> i64 { o.query_one(sql, &[]).await.unwrap().get(0) };
+
+    // Nobody has a unit: a start sheet, and a recitation sheet that proposes nothing.
+    let (start, recitation) = (newest("start").await, newest("recitation").await);
+    let page = site.get(&format!("{base}/{recitation}"), &director).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(!page.body.contains("name=\"new_"), "no passage without a unit");
+
+    let page = site.get(&format!("{base}/{start}"), &director).await;
+    let pupil = page.body.split("name=\"unit_").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let batch = field(&page.body, "batch");
+    let (surah, verse) = (format!("surah_{pupil}"), format!("verse_{pupil}"));
+    let page_unit = domain::progress::Unit::Page.number().to_string();
+    let typed = [("batch", batch.as_str()), ("all_unit", page_unit.as_str()), (surah.as_str(), "78"), (verse.as_str(), "1")];
+    let saved = site.form(&format!("{base}/{start}/enter"), &director, &typed).await;
+    assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
+    assert_eq!(count("SELECT count(*) FROM progress_preferences WHERE sheet_id IS NOT NULL").await, 25);
+
+    // Printed again, the sheet nobody typed yet is replaced and now proposes where the pupil starts.
+    assert_eq!(site.form(&format!("{base}/print"), &director, &print).await.status, StatusCode::OK);
+    let recitation = newest("recitation").await;
+    let page = site.get(&format!("{base}/{recitation}"), &director).await;
+    assert!(page.body.contains(&format!("name=\"new_{pupil}\"")), "{}", page.body);
+    let batch = field(&page.body, "batch");
+    let (new, mark, repeat) = (format!("new_{pupil}"), format!("newmark_{pupil}"), format!("repeat_{pupil}"));
+    let enter = format!("{base}/{recitation}/enter");
+
+    let refused = site.form(&enter, &director, &[("batch", &batch), (&new, "mastered"), (&mark, "25")]).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+    assert!(refused.body.contains("value=\"25\""), "what was typed stays");
+    assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 0);
+
+    // The apps read the same rows and are refused the same way.
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let api = format!("/api/v1/m/{}/paper/sheets/{recitation}", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let call = |method: Method, body: serde_json::Value| {
+        Request::builder()
+            .method(method)
+            .uri(&api)
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let entry = site.send(call(Method::GET, serde_json::Value::Null)).await;
+    assert!(entry.body.contains("\"suggested\"") && entry.body.contains("\"mastered\""), "{}", entry.body);
+    let wrong = serde_json::json!({ "batch_id": new_id(), "rows": [{ "student_id": pupil, "new": { "mark": 25 } }] });
+    let refused = site.send(call(Method::PUT, wrong)).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+    assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 0);
+
+    let typed = [("batch", batch.as_str()), (new.as_str(), "mastered"), (repeat.as_str(), "10"), ("keep", "1")];
+    for _ in 0..2 {
+        let saved = site.form(&enter, &director, &typed).await;
+        assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
+    }
+    let row = o.query_one("SELECT count(*), min(mark)::int, min(target)::int, min(grade_word), bool_and(sheet_id = $1) FROM progress_lessons", &[&recitation]).await.unwrap();
+    assert_eq!(
+        (row.get::<_, i64>(0), row.get::<_, i32>(1), row.get::<_, i32>(2), row.get::<_, &str>(3), row.get::<_, bool>(4)),
+        (1, 20, 10, "mastered", true)
+    );
+}
+
+/// US6: a slip typed by the director is the teacher's note; nobody else may name a writer.
+#[tokio::test]
+async fn a_slip_is_the_teachers_note() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let base = "/s/sidr/director/office/sheets";
+    let row = o.query_one("SELECT person_id FROM staff WHERE id = $1", &[&staff::STAFF_SIDR_AMINA]).await.unwrap();
+    let person: Uuid = row.get(0);
+    site.form(&format!("{base}/work"), &director, &[("person", &person.to_string()), ("paper", "1")]).await;
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let staff_id = staff::STAFF_SIDR_AMINA.to_string();
+    let week = today.to_string();
+    let printed = site.form(&format!("{base}/print"), &director, &[("week", &week), ("teacher", &staff_id), ("slips", "1"), ("requests", "1")]).await;
+    assert_eq!(printed.status, StatusCode::OK, "{}", printed.body);
+    assert!(printed.body.contains("ملاحظة سلوك") && printed.body.contains("طلب إلى الإدارة"), "{}", printed.body);
+
+    // The code on a slip opens the form with the teacher chosen.
+    let code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Form { staff: staff::STAFF_SIDR_AMINA, form: 1 });
+    let opened = site.get(&format!("/p/{code}"), &director).await;
+    assert_eq!(opened.header("location"), format!("{base}/form?staff={staff_id}&form=1"), "{}", opened.body);
+    let page = site.get(&format!("{base}/form?staff={staff_id}&form=1"), &director).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(page.body.contains("name=\"written_by\""), "{}", page.body);
+
+    let pupil: Uuid = o
+        .query_one("SELECT student_id FROM group_enrolments WHERE group_id = $1 AND ends_on IS NULL LIMIT 1", &[&gid::SIDR_FIRST_A])
+        .await
+        .unwrap()
+        .get(0);
+    let sent = format!("{pupil}:{}", new_id());
+    let writer = person.to_string();
+    let fields = [("pupil", sent.as_str()), ("kind", "praise"), ("motive", "praise.tidy"), ("audience", "direction"), ("written_by", writer.as_str())];
+    let refused = site.form("/s/sidr/teacher/behaviour-notes", &teacher, &fields).await;
+    assert_ne!(refused.status, StatusCode::SEE_OTHER, "{}", refused.body);
+    let saved = site.form("/s/sidr/director/behaviour-notes", &director, &fields).await;
+    assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
+    let note = o.query_one("SELECT written_by, author_role::text FROM behaviour_notes", &[]).await.unwrap();
+    assert_eq!((note.get::<_, Option<Uuid>>(0), note.get::<_, &str>(1)), (Some(person), "director"));
+}

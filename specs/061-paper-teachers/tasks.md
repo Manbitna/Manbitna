@@ -22,9 +22,9 @@ group; a pupil with a unit keeps it.
 - [ ] T003 [US4] Move `plan` to `crates/domain/src/progress/` with an explicit start (research R5), with tests
 - [x] T004 [US4] Group unit write for pupils who have none (`data-model.md` Unit.group) in `crates/db/src/progress/mod.rs`
 - [x] T005 [US4] "Not set" state, starting passage and group action on the web in `crates/app/src/web/progress/` and `crates/app/templates/progress/`, copy in `locales/{ar,fr,en}.ftl`
-- [ ] T006 [US4] API: unit may be absent; `POST /api/v1/groups/{id}/learning-unit` in `crates/app/src/api/`
-- [ ] T007 [P] [US4] Android: "not set" and group action under `android/app/src/main/java/com/manbitna/app/`
-- [ ] T008 [P] [US4] iPhone: the same under `ios/Manbitna/Pages/`
+- [x] T006 [US4] API: unit may be absent; `POST /api/v1/groups/{id}/learning-unit` in `crates/app/src/api/`
+- [x] T007 [P] [US4] Android: "not set" and group action under `android/app/src/main/java/com/manbitna/app/`
+- [x] T008 [P] [US4] iPhone: the same under `ios/Manbitna/Pages/`
 - [ ] T009 [US4] Explicit units for seeded pupils, one pupil left without, in `tools/seed/src/demo/progress.rs`
 - [x] T010 [US4] Tests: `tests/access/tests/progress.rs`, `crates/app/tests/progress.rs`
 
@@ -54,17 +54,17 @@ group; a pupil with a unit keeps it.
 ## Phase 3: Check-in, slips and requests (US8, US6)
 
 - [x] T027 [US8] Check-in and undo (research R18) in domain, db and `crates/app/src/web/paper.rs`, API
-- [ ] T028 [US6] `written_by` on behaviour notes in `web/behaviour.rs` and API; slips and request forms with teacher codes (research R19); «إدخال ورقة»
+- [x] T028 [US6] `written_by` on behaviour notes in `web/behaviour.rs` (API with T029); slips and request forms with teacher codes (research R19); «إدخال ورقة»
 - [ ] T029 [P] [US7] Android and iPhone: check-in, slip and request scans
 - [ ] T030 [US8] Tests
 
 ## Phase 4: Recitation and start sheet (US3, US4)
 
-- [ ] T031 [US3] Three words (`data-model.md` Grade.word, Repeat.done) in `crates/domain/src/paper.rs`
-- [ ] T032 [US3] Set-based `record_many`, `practise_many` in `crates/db/src/progress/` (research R9)
-- [ ] T033 [US3] Recitation and start sheets: print, entry web and API
-- [ ] T034 [P] [US7] Android and iPhone recitation and start entry
-- [ ] T035 [US3] Tests, including substitute and ended assignment
+- [x] T031 [US3] Three words (`data-model.md` Grade.word, Repeat.done) in `crates/domain/src/paper.rs`
+- [x] T032 [US3] Set-based `record_many`, `practise_many` in `crates/db/src/progress/` (research R9)
+- [x] T033 [US3] Recitation and start sheets: print, entry web and API
+- [x] T034 [P] [US7] Android and iPhone recitation and start entry
+- [x] T035 [US3] Tests, including substitute and ended assignment
 
 ## Phase 5: Exercises, end of term, availability (US5)
 

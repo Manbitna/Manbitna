@@ -84,7 +84,7 @@ import java.util.UUID
 fun isSheetCode(code: String): Boolean = code.contains("/p/")
 
 @Composable
-private fun sheetNumber(number: Int): String = LocalMbDigits.current.format("%04d".format(number))
+internal fun sheetNumber(number: Int): String = LocalMbDigits.current.format("%04d".format(number))
 
 @Composable
 private fun SheetChip(sheet: PaperSheet) {
@@ -117,7 +117,7 @@ fun PaperFoundCard(sheet: PaperSheet, onEnter: () -> Unit) {
 }
 
 /** One call at a time, with the school's refusal shown in its own words. */
-private class Calls(private val scope: CoroutineScope, private val failed: String) {
+internal class Calls(private val scope: CoroutineScope, private val failed: String) {
     var problem by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
 
@@ -140,7 +140,7 @@ private class Calls(private val scope: CoroutineScope, private val failed: Strin
 }
 
 @Composable
-private fun rememberCalls(): Calls {
+internal fun rememberCalls(): Calls {
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.paper_error_register)
     return remember { Calls(scope, failed) }
@@ -148,7 +148,7 @@ private fun rememberCalls(): Calls {
 
 /** A title, what scrolls, and the one action held at the foot. */
 @Composable
-private fun Page(
+internal fun Page(
     title: String,
     onBack: (() -> Unit)?,
     modifier: Modifier,
@@ -205,7 +205,16 @@ fun PaperScreen(
     openId?.let { id ->
         val close = { openId = null; reload++; Unit }
         BackHandler(onBack = close)
-        Inner { PaperEntryScreen(api, id, modifier, close) }
+        // A sheet the list has not named yet (scanned) is asked what it is.
+        var kind by remember(id) { mutableStateOf(list?.sheets?.firstOrNull { it.id == id }?.kind) }
+        LaunchedEffect(id) { if (kind == null) calls.run { kind = api.memo(id).sheet.kind } }
+        Inner {
+            when (kind) {
+                "recitation", "start" -> PaperMemoScreen(api, id, modifier, close)
+                null -> Page(stringResource(R.string.paper_title), close, modifier) { calls.problem?.let { MbBanner(MbBannerKind.Error, it) } }
+                else -> PaperEntryScreen(api, id, modifier, close)
+            }
+        }
         return
     }
     if (step == Step.CheckIn) {
@@ -266,11 +275,12 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
     var week by rememberSaveable { mutableStateOf("this") }
     var who by rememberSaveable { mutableStateOf("") }
     var attendance by rememberSaveable { mutableStateOf(true) }
+    var memorise by rememberSaveable { mutableStateOf(false) }
     var pages by remember { mutableStateOf<Int?>(null) }
     val day = (if (week == "this") today else today.plusWeeks(1)).toString()
     val staff = if (who.isEmpty()) emptyList() else listOf(who)
     val job = stringResource(R.string.paper_title)
-    LaunchedEffect(day, who) { pages = null; calls.run { pages = api.pages(day, staff) } }
+    LaunchedEffect(day, who, memorise) { pages = null; calls.run { pages = api.pages(day, staff, memorise) } }
 
     MbBottomSheet(
         onDismiss = onDismiss,
@@ -280,7 +290,7 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
                 MbButton(stringResource(R.string.action_cancel), onDismiss, Modifier.weight(1f), MbButtonVariant.Secondary)
                 MbButton(
                     pluralStringResource(R.plurals.paper_print_pages, pages ?: 0, pages ?: 0),
-                    { calls.run { printPdf(context, job, api.print(day, staff)); onPrinted() } },
+                    { calls.run { printPdf(context, job, api.print(day, staff, memorise)); onPrinted() } },
                     Modifier.weight(2f), icon = R.drawable.ic_printer, loading = calls.busy,
                     enabled = attendance && (pages ?: 0) > 0,
                 )
@@ -303,6 +313,7 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
             Column {
                 MbCheckbox(attendance, { attendance = it }, stringResource(R.string.paper_kind_attendance))
                 BasicText(stringResource(R.string.paper_part_attendance_hint), style = type.caption.copy(color = colors.fg2))
+                MbCheckbox(memorise, { memorise = it }, stringResource(R.string.paper_print_memorise))
             }
         }
     }

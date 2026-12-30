@@ -3,6 +3,7 @@
 
 pub mod code;
 pub mod print;
+pub mod recitation;
 pub mod web;
 
 use std::collections::{HashMap, HashSet};
@@ -69,8 +70,16 @@ pub async fn standings(req: &Request<'_>, filter: Filter, now: DateTime<Utc>) ->
         .map(|sheet| {
             let sessions: Vec<Session> = sessions_of(&sheet).iter().filter_map(|id| by_id.get(id).map(|s| (*s).clone())).collect();
             let pages = pages(sheet.kind, students_of(&sheet).len());
-            let left = sessions.iter().filter(|s| s.held && !s.submitted).count();
-            let due = sessions.iter().filter(|s| s.held && !s.submitted && s.over).count();
+            // A memorisation sheet is left until it is finished: due from the session's end, and at once
+            // for a start sheet (data-model.md, "Due and left").
+            let (left, due) = match sheet.kind {
+                Kind::Attendance => (
+                    sessions.iter().filter(|s| s.held && !s.submitted).count(),
+                    sessions.iter().filter(|s| s.held && !s.submitted && s.over).count(),
+                ),
+                Kind::Recitation => (1, usize::from(sessions.iter().any(|s| s.over))),
+                _ => (1, 1),
+            };
             let state = state(&sheet.events, pages, sheet.replaced_by.is_some(), left, due);
             Standing { sheet, state, sessions, pages }
         })
@@ -84,20 +93,27 @@ pub async fn standing(req: &Request<'_>, id: Uuid, now: DateTime<Utc>) -> db::Re
 /// What one sheet to print holds before it has a number.
 #[derive(Debug)]
 pub struct Planned {
+    pub kind: Kind,
     pub staff_id: Uuid,
     pub group_id: Uuid,
     /// Set for the one session a substitute covers (FR-037).
     pub session_id: Option<Uuid>,
     pub sessions: Vec<Session>,
     pub students: Vec<Enrolment>,
+    /// What the sheet shows each pupil beyond their name; null for attendance.
+    pub rows: Value,
 }
 
 impl Planned {
     fn content(&self) -> Value {
-        json!({
+        let mut content = json!({
             "students": self.students.iter().map(|s| s.student_id).collect::<Vec<_>>(),
             "sessions": self.sessions.iter().map(|s| s.id).collect::<Vec<_>>(),
-        })
+        });
+        if !self.rows.is_null() {
+            content["rows"] = self.rows.clone();
+        }
+        content
     }
 }
 
@@ -114,7 +130,15 @@ pub async fn plan_attendance(req: &Request<'_>, staff: Uuid, week: (NaiveDate, N
         let single = session.cover.then_some(session.id);
         match planned.iter_mut().find(|p| p.group_id == session.group_id && p.session_id == single) {
             Some(p) => p.sessions.push(session),
-            None => planned.push(Planned { staff_id: staff, group_id: session.group_id, session_id: single, sessions: vec![session], students: Vec::new() }),
+            None => planned.push(Planned {
+                kind: Kind::Attendance,
+                staff_id: staff,
+                group_id: session.group_id,
+                session_id: single,
+                sessions: vec![session],
+                students: Vec::new(),
+                rows: Value::Null,
+            }),
         }
     }
     for p in &mut planned {
@@ -140,7 +164,7 @@ pub async fn sheet_for(
     new_id: Uuid,
 ) -> db::Result<(Uuid, i32)> {
     let same = |h: &&Sheet| {
-        h.kind == Kind::Attendance && h.staff_id == planned.staff_id && h.group_id == Some(planned.group_id) && h.session_id == planned.session_id && h.replaced_by.is_none()
+        h.kind == planned.kind && h.staff_id == planned.staff_id && h.group_id == Some(planned.group_id) && h.session_id == planned.session_id && h.replaced_by.is_none()
     };
     let content = planned.content();
     let previous: Vec<&Sheet> = existing.iter().filter(same).collect();
@@ -149,8 +173,10 @@ pub async fn sheet_for(
     }
     let entered = |h: &Sheet| h.events.iter().any(|e| matches!(e, Event::Entered | Event::Finished));
     let covered: HashSet<Uuid> = previous.iter().flat_map(|h| sessions_of(h)).collect();
+    let shown: HashSet<Uuid> = previous.iter().flat_map(|h| students_of(h)).collect();
     if let Some(h) = previous.iter().find(|h| entered(h))
         && planned.sessions.iter().all(|s| covered.contains(&s.id))
+        && (planned.kind != Kind::Start || planned.students.iter().all(|s| shown.contains(&s.student_id)))
     {
         return Ok((h.id, h.number));
     }
@@ -158,7 +184,7 @@ pub async fn sheet_for(
         req,
         &NewSheet {
             id: new_id,
-            kind: Kind::Attendance,
+            kind: planned.kind,
             staff_id: planned.staff_id,
             group_id: Some(planned.group_id),
             session_id: planned.session_id,

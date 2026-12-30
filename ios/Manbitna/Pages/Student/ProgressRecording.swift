@@ -129,6 +129,10 @@ final class RecitationModel {
     /// The pupil a save led to: their mark takes the keyboard.
     private(set) var advancedTo: String?
     private(set) var drafts: [String: LessonDraft] = [:]
+    /// The unit about to be given to the pupils who have none, and how many verses when it counts them.
+    var groupUnit = ""
+    var groupSize = ""
+    private(set) var groupSaving = false
     /// Nil is today.
     private var date: String?
     private var asked = 0
@@ -170,6 +174,19 @@ final class RecitationModel {
     /// No fields for an absent pupil, unless the refusal has to stand beside what was typed.
     func writable(_ pupil: ProgressWire.RecitationPupil) -> Bool {
         !pupil.absent || !(drafts[pupil.studentId]?.refused.isEmpty ?? true)
+    }
+
+    func applyGroupUnit() async {
+        guard !groupUnit.isEmpty, !groupSaving else { return }
+        groupSaving = true
+        defer { groupSaving = false }
+        do throws(StudentFailure) {
+            try await service.setGroupUnit(groupId, unit: groupUnit, size: groupUnit == "verses" ? Int(groupSize) : nil)
+            await load()
+        } catch {
+            failure = error
+            onFailure(error)
+        }
     }
 
     func save(_ studentId: String) async {

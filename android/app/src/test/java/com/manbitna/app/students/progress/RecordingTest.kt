@@ -31,6 +31,10 @@ import org.robolectric.annotation.Config
 
 /** A school that keeps lessons by id as the server does (029 FR-035). Fictional pupils. */
 internal class FakeProgressApi : ProgressApi {
+    var groupUnit: Pair<String, Int?>? = null
+    override suspend fun setGroupUnit(groupId: String, unit: String, size: Int?) {
+        groupUnit = unit to size
+    }
     val lessons = linkedMapOf<String, Pair<String, LessonInput>>()
     val writes = mutableListOf<String>()
     val absent = mutableSetOf("p3")
@@ -133,6 +137,17 @@ class RecordingTest {
     private val api = FakeProgressApi()
     private var made = 0
     private val sheet = RecitationViewModel(api, "g1") { "id-${++made}" }
+
+    /** 061 FR-032: a size goes only with verses. */
+    @Test fun oneUnitIsGivenToThePupilsWithoutOne(): Unit = runBlocking {
+        sheet.groupSize = "5"
+        sheet.groupUnit = "page"
+        sheet.applyGroupUnit()
+        assertEquals("page" to null, api.groupUnit)
+        sheet.groupUnit = "verses"
+        sheet.applyGroupUnit()
+        assertEquals("verses" to 5, api.groupUnit)
+    }
 
     /** FR-033: the pupil after, past the absent one. */
     @Test fun savingAPupilLeadsToTheNextWhoIsThere(): Unit = runBlocking {

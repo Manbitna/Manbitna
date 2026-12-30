@@ -1107,6 +1107,7 @@ async fn a_behaviour_note_push_lands_in_the_copys_mailbox_with_the_neutral_line(
         audience: db::behaviour::Audience::Guardians,
         group_id: None,
         session_ref: None,
+        written_by: None,
     };
     let keys = db::behaviour::send::Keys { draft: new_id(), publish: new_id(), batch: new_id() };
     let sent = db::behaviour::send::send(&req, &notes, keys, &app::behaviour::item_body(&req.actor)).await.unwrap();

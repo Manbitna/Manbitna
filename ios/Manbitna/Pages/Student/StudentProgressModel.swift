@@ -86,6 +86,15 @@ struct StudentProgressService: Sendable {
         }
     }
 
+    /// One unit for the group's pupils who have none (061 FR-032). `size` counts verses only.
+    func setGroupUnit(_ groupId: String, unit: String, size: Int?) async throws(StudentFailure) {
+        let (client, id) = (client, membershipId)
+        guard let unit = ProgressWire.GroupUnit.UnitPayload(rawValue: unit) else { return }
+        _ = try await call {
+            try await client.setGroupLearningUnit(path: .init(membershipId: id, groupId: groupId), body: .json(.init(unit: unit, size: size))).ok
+        }
+    }
+
     /// Around `passage`, or around the one to propose.
     func passages(_ studentId: String, passage: String?) async throws(StudentFailure) -> ProgressWire.PassageOptions {
         let (client, id) = (client, membershipId)

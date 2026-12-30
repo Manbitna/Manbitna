@@ -1,0 +1,31 @@
+{% extends "layouts/app.html" %}
+{# A behaviour slip or a request written on paper (061 US6). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/actions.html" as actions_ui %}
+{% block page %}
+<div class="stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+<form class="card stack" method="get" action="{{ action }}">
+  <label>{{ tr.t("paper-form-teacher") }}
+    <select name="staff">{% for t in teachers %}<option value="{{ t.value }}"{% if t.selected %} selected{% endif %}>{{ t.label }}</option>{% endfor %}</select>
+  </label>
+  <div>{% call actions_ui::button(tr.t("paper-form-continue"), "secondary", "submit") %}{% endcall %}</div>
+</form>
+{% if !pupils.is_empty() %}
+<form class="card stack" method="get" action="{{ compose }}">
+  <h2 class="t-title">{{ tr.t("paper-form-slip") }}</h2>
+  <input type="hidden" name="written_by" value="{{ staff }}">
+  <label>{{ tr.t("paper-pupil") }}
+    <select name="students">{% for p in pupils %}<option value="{{ p.value }}">{{ p.label }}</option>{% endfor %}</select>
+  </label>
+  <div>{% call actions_ui::button(tr.t("paper-form-continue"), "primary", "submit") %}{% endcall %}</div>
+</form>
+{% endif %}
+{% if !requests.is_empty() %}
+<section class="card stack">
+  <h2 class="t-title">{{ tr.t("paper-form-request") }}</h2>
+  {% for r in requests %}<a class="btn" data-variant="secondary" href="{{ r.href }}">{{ r.label }}</a>{% endfor %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

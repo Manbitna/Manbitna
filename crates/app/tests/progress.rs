@@ -595,3 +595,29 @@ async fn the_head_of_a_report_is_short_and_a_reached_goal_says_so() {
     }
     assert!(site.get(&staff, &teacher).await.body.contains("تحقّق الهدف"));
 }
+
+/// 061 FR-032 for the phones: an assigned teacher gives one unit to the pupils who have none, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_phone_sets_one_unit_for_the_pupils_without_one() {
+    let Some(site) = site().await else { return };
+    let membership = sids::MEMBERSHIP_SIDR_TEACHER2;
+    let token = site.token_for(membership).await;
+    let group = access_tests::seed::scheduling::groups::ids::SIDR_SECOND_B;
+    let post = async |body: &str| {
+        site.send(
+            Request::builder()
+                .method(Method::POST)
+                .uri(format!("/api/v1/m/{membership}/groups/{group}/learning-unit"))
+                .header("authorization", format!("Bearer {token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap(),
+        )
+        .await
+    };
+    assert_eq!(post(r#"{"unit":"nothing"}"#).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let first = post(r#"{"unit":"page"}"#).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    assert!(!first.body.contains("\"changed\":0"), "{}", first.body);
+    assert_eq!(post(r#"{"unit":"verses","size":4}"#).await.body, r#"{"changed":0}"#);
+}

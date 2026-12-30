@@ -25,10 +25,13 @@ use crate::api::reply;
 use crate::api::staff::object;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::paper::print::Forms;
 use crate::paper::{Column, Refused, Standing};
 use crate::render::SchoolFormat;
 use crate::services::Services;
 use crate::web::attendance_ui::{allow_action, now_utc};
+
+mod memorisation;
 
 pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}";
@@ -38,7 +41,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/paper/check-in"), post(check_in))
         .route(&format!("{base}/paper/print/preview"), post(preview))
         .route(&format!("{base}/paper/print"), post(print))
-        .route(&format!("{base}/paper/sheets/{{id}}"), get(sheet))
+        .route(&format!("{base}/paper/sheets/{{id}}"), get(sheet).put(save))
         .route(&format!("{base}/paper/sheets/{{id}}/attendance"), post(attendance))
         .route(&format!("{base}/paper/sheets/{{id}}/undo-return"), post(undo_return))
         .route(&format!("{base}/staff/{{id}}/work"), put(work))
@@ -143,6 +146,11 @@ async fn sheet(auth: Auth, State(config): State<Config>, Extension(db): Extensio
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
     let found = found(&req, &auth, &config, id).await?;
+    if matches!(found.sheet.kind, Kind::Recitation | Kind::Start) {
+        let body = memorisation::entry(&req, &auth, &found).await?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        return Ok(reply(StatusCode::OK, &body));
+    }
     let (_, fmt) = words(&req);
     let today = req.actor.school.today;
     let groups: Vec<Uuid> = found.sheet.group_id.into_iter().collect();
@@ -184,6 +192,32 @@ async fn sheet(auth: Auth, State(config): State<Config>, Extension(db): Extensio
     let body = json!({ "sheet": summary(&req, &found), "students": students, "sessions": sessions });
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
+}
+
+async fn save(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path((_, id)): Path<(Uuid, Uuid)>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open(&auth, &mut conn).await?;
+    let input = object(&headers, &body)?;
+    let found = found(&req, &auth, &config, id).await?;
+    if !matches!(found.sheet.kind, Kind::Recitation | Kind::Start) {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    match memorisation::save(&req, &auth, &found, &input, || uuid_v7((config.now_ms)())).await? {
+        Some(refused) => Ok(reply(StatusCode::UNPROCESSABLE_ENTITY, &refused)),
+        None => {
+            let after = self::found(&req, &auth, &config, id).await?;
+            let out = summary(&req, &after);
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &out))
+        }
+    }
 }
 
 /// What a scanned link or a typed number names.
@@ -342,8 +376,8 @@ async fn attendance(
     Ok(reply(StatusCode::OK, &out))
 }
 
-/// `week` and the teachers named; only the attendance sheet prints so far.
-fn print_request(auth: &Auth, headers: &HeaderMap, body: &[u8]) -> Result<(NaiveDate, Vec<Uuid>), Problem> {
+/// `week`, the teachers named and whether the memorisation sheets are wanted too.
+fn print_request(auth: &Auth, headers: &HeaderMap, body: &[u8]) -> Result<(NaiveDate, Vec<Uuid>, bool, Forms), Problem> {
     let input = object(headers, body)?;
     let invalid = || auth.problem(ProblemCode::ValidationFailed);
     let week = input.get("week").and_then(Value::as_str).and_then(|s| s.parse().ok()).ok_or_else(invalid)?;
@@ -355,14 +389,16 @@ fn print_request(auth: &Auth, headers: &HeaderMap, body: &[u8]) -> Result<(Naive
         .iter()
         .map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(invalid))
         .collect::<Result<_, _>>()?;
-    Ok((week, staff))
+    let part = |name: &str| input.get("parts").and_then(Value::as_array).is_some_and(|parts| parts.iter().any(|p| p == name));
+    Ok((week, staff, part("recitation"), Forms { slips: part("slips"), requests: part("request") }))
 }
 
 async fn preview(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
-    let (week, staff) = print_request(&auth, &headers, &body)?;
-    let pages = crate::paper::print::count(&req, &config, week, &staff).await.map_err(|e| auth.internal(e))?;
+    let (week, staff, memorise, forms) = print_request(&auth, &headers, &body)?;
+    let classes = memorisation::classes(&req, &auth, memorise, &staff).await?;
+    let pages = crate::paper::print::count(&req, &config, week, &staff, &classes, forms).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &json!({ "pages": pages, "batches": usize::from(pages > 0) })))
 }
 
@@ -376,8 +412,9 @@ async fn print(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
-    let (week, staff) = print_request(&auth, &headers, &body)?;
-    let bytes = crate::paper::print::week(&auth, req, &config, &services, week, &staff).await?;
+    let (week, staff, memorise, forms) = print_request(&auth, &headers, &body)?;
+    let classes = memorisation::classes(&req, &auth, memorise, &staff).await?;
+    let bytes = crate::paper::print::week(&auth, req, &config, &services, week, &staff, &classes, forms).await?;
     Ok(crate::pdf::file(bytes, "sheets"))
 }
 

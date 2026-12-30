@@ -302,6 +302,12 @@ pub async fn record(req: &Request<'_>, events: &[(Uuid, Uuid, Event)]) -> Result
     Ok(())
 }
 
+/// Held until the transaction ends, so a sheet is typed by one request at a time.
+pub async fn lock(req: &Request<'_>, sheet: Uuid) -> Result<()> {
+    req.tx.query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 61))", &[(&sheet, Type::UUID)]).await?;
+    Ok(())
+}
+
 pub async fn audit_sheet(req: &Request<'_>, action: &'static str, sheet: Uuid, number: i32) -> Result<()> {
     let event = AuditEvent::new(action, "paper_sheet", sheet).change("number", Value::Null, json!(number));
     audit(&req.tx, req, req.request_id, &event).await?;
@@ -358,6 +364,25 @@ pub async fn sessions(
             })
         })
         .collect()
+}
+
+/// The classes of these teachers, and whether anyone in them already has a unit or a recitation:
+/// the memorisation sheets offered ticked.
+pub async fn classes(tx: &impl GenericClient, staff: &[Uuid], on: NaiveDate) -> Result<Vec<(Uuid, String, bool)>> {
+    let rows = tx
+        .query_typed(
+            "SELECT DISTINCT g.id, g.label, EXISTS (SELECT FROM group_enrolments e \
+                    WHERE e.school_id = g.school_id AND e.group_id = g.id AND e.ends_on IS NULL \
+                      AND (EXISTS (SELECT FROM progress_preferences p WHERE p.school_id = e.school_id AND p.student_id = e.student_id) \
+                        OR EXISTS (SELECT FROM progress_lessons l WHERE l.school_id = e.school_id AND l.student_id = e.student_id))) \
+               FROM teaching_assignments ta \
+               JOIN groups g ON g.school_id = ta.school_id AND g.id = ta.group_id \
+              WHERE ta.staff_id = ANY($1) AND (ta.ends_on IS NULL OR $2 < ta.ends_on) \
+              ORDER BY 2, 1",
+            &[(&staff, Type::UUID_ARRAY), (&on, Type::DATE)],
+        )
+        .await?;
+    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?))).collect()
 }
 
 /// The sessions that expect a register in a period, and whether each is a whole day's (004 FR-019).

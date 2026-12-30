@@ -16,6 +16,7 @@
   {% for p in pupils %}<input type="hidden" name="pupil" value="{{ p.pupil_id }}:{{ p.client }}">{% endfor %}
   {% if !session.is_empty() %}<input type="hidden" name="session" value="{{ session }}">{% endif %}
   {% if !group.is_empty() %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+  <input type="hidden" name="written_by" value="{{ written_by }}">
   <p class="bn-meta">{{ about }}</p>
   {% if let Some(e) = error %}{{ fb::banner("error", e) }}{% endif %}
   <fieldset class="bn-tags" role="radiogroup">
@@ -51,6 +52,7 @@
   {% for p in pupils %}<input type="hidden" name="pupil" value="{{ p.pupil_id }}:{{ p.client }}">{% endfor %}
   {% if !session.is_empty() %}<input type="hidden" name="session" value="{{ session }}">{% endif %}
   {% if !group.is_empty() %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+  <input type="hidden" name="written_by" value="{{ written_by }}">
   <input type="hidden" name="kind" value="{{ kind_code }}">
   {% for m in motives %}<input type="hidden" name="motive" value="{{ m }}">{% endfor %}
   <input type="hidden" name="body" value="{{ body }}">

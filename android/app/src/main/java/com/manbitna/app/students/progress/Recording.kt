@@ -187,6 +187,27 @@ internal class RecitationViewModel(
     /** No fields for an absent pupil, unless the refusal has to stand beside what was typed. */
     fun writable(pupil: RecitationPupil): Boolean = !pupil.absent || drafts[pupil.studentId]?.refused?.isNotEmpty() == true
 
+    /** The unit about to be given to the pupils who have none, and how many verses when it counts them. */
+    var groupUnit by mutableStateOf("")
+    var groupSize by mutableStateOf("")
+    var groupSaving by mutableStateOf(false)
+        private set
+
+    suspend fun applyGroupUnit() {
+        if (groupUnit.isEmpty() || groupSaving) return
+        groupSaving = true
+        try {
+            api.setGroupUnit(groupId, groupUnit, groupSize.toIntOrNull().takeIf { groupUnit == "verses" })
+            load()
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            failure = e
+        } finally {
+            groupSaving = false
+        }
+    }
+
     suspend fun save(studentId: String) {
         val draft = drafts[studentId] ?: return
         val day = sheet?.date ?: return

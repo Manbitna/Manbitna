@@ -196,7 +196,7 @@ pub(crate) const NOTE_ROWS: &str = "
     note_rows AS (
         SELECT n.id, n.student_id, coalesce(sp.name_ar, sp.name_latin) AS student_name, s.sex::text AS sex,
                n.author_membership_id, coalesce(ap.name_ar, ap.name_latin) AS author_name, ap.form_of_address AS author_form,
-               n.author_role::text AS author_role,
+               CASE WHEN n.written_by IS NULL THEN n.author_role::text ELSE 'teacher' END AS author_role,
                n.group_id, g.label AS group_label, n.session_ref, n.audience::text AS audience, n.sent_at,
                v.version, v.kind::text AS kind, v.motives, v.body,
                coalesce(ev.acknowledged, false) AS direction_acknowledged, coalesce(ev.forwarded, false) AS forwarded,
@@ -222,7 +222,7 @@ pub(crate) const NOTE_ROWS: &str = "
         JOIN students s ON s.school_id = n.school_id AND s.id = n.student_id
         JOIN persons sp ON sp.school_id = s.school_id AND sp.id = s.person_id
         JOIN memberships am ON am.school_id = n.school_id AND am.id = n.author_membership_id
-        JOIN persons ap ON ap.school_id = am.school_id AND ap.id = am.person_id
+        JOIN persons ap ON ap.school_id = am.school_id AND ap.id = coalesce(n.written_by, am.person_id)
         LEFT JOIN groups g ON g.school_id = n.school_id AND g.id = n.group_id
         LEFT JOIN LATERAL (
             SELECT bool_or(e.kind = 'direction_acknowledged') AS acknowledged, bool_or(e.kind = 'forwarded') AS forwarded,
