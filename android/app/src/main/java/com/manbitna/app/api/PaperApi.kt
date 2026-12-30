@@ -61,6 +61,37 @@ data class PaperMemoRow(
     val unit: String = "", val size: String = "", val surah: String = "", val verse: String = "",
 )
 
+data class PaperExercise(val id: String, val title: String, val subject: String, val due: String)
+
+data class PaperAvailWindow(val weekday: Int, val start: String, val end: String)
+
+data class PaperAvailDay(val weekday: Int, val label: String)
+
+data class PaperAvailHour(val hour: Int, val label: String)
+
+data class PaperExtrasPupil(val id: String, val name: String, val handedIn: List<String> = emptyList())
+
+data class PaperExtrasEntry(
+    val sheet: PaperSheet,
+    val pupils: List<PaperExtrasPupil> = emptyList(),
+    val exercises: List<PaperExercise> = emptyList(),
+    val labels: List<String> = emptyList(),
+    val groupPrefixes: List<String> = emptyList(),
+    val windows: List<PaperAvailWindow> = emptyList(),
+    val days: List<PaperAvailDay> = emptyList(),
+    val hours: List<PaperAvailHour> = emptyList(),
+)
+
+data class PaperNewExercise(val title: String, val subject: String, val due: String)
+
+data class PaperTermRowInput(
+    val choices: Set<Int> = emptySet(),
+    val feedback: String = "",
+    val homeActivity: String = "",
+    val goalNew: String = "",
+    val goalReview: String = "",
+)
+
 /** Teachers on paper (061 contracts/openapi.yaml), director and administrator only. */
 interface PaperApi {
     /** [view] is waiting, not_returned, unprinted or entered. */
@@ -68,9 +99,15 @@ interface PaperApi {
     /** The sheet or form a code names, without checking it in. */
     suspend fun resolve(code: String, includeEntry: Boolean = false): PaperResolved
     /** How many pages [print] would make. */
-    suspend fun pages(week: String, staffIds: List<String>, memorise: Boolean = false): Int
+    suspend fun pages(
+        week: String, staffIds: List<String>, memorise: Boolean = false,
+        exercises: Boolean = false, term: Boolean = false, availability: Boolean = false,
+    ): Int
     suspend fun setWork(staffId: String, onPaper: Boolean)
-    suspend fun print(week: String, staffIds: List<String>, memorise: Boolean = false): ByteArray
+    suspend fun print(
+        week: String, staffIds: List<String>, memorise: Boolean = false,
+        exercises: Boolean = false, term: Boolean = false, availability: Boolean = false,
+    ): ByteArray
     /** [code] is what a camera read; a typed [number] stands for every page. */
     suspend fun checkIn(code: String? = null, number: Int? = null): PaperCheckedIn
     suspend fun undoReturn(sheetId: String)
@@ -79,6 +116,12 @@ interface PaperApi {
     suspend fun memo(sheetId: String): PaperMemo
     /** Saved whole or not at all; a refusal names the pupil. */
     suspend fun saveMemo(sheetId: String, batchId: String, keepOpen: Boolean, start: Boolean, rows: Map<String, PaperMemoRow>, fromPhoto: Boolean = false)
+    suspend fun extras(sheetId: String): PaperExtrasEntry
+    suspend fun saveExercises(sheetId: String, batchId: String, keepOpen: Boolean, handedIn: Map<String, Set<String>>, newExercises: List<PaperNewExercise>, fromPhoto: Boolean = false)
+    suspend fun saveTerm(sheetId: String, batchId: String, keepOpen: Boolean, rows: Map<String, PaperTermRowInput>, fromPhoto: Boolean = false)
+    suspend fun saveAvailability(sheetId: String, batchId: String, keepOpen: Boolean, windows: List<PaperAvailWindow>, fromPhoto: Boolean = false)
+    suspend fun choices(): List<String>
+    suspend fun setChoices(labels: List<String>)
 }
 
 class HttpPaperApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : PaperApi {
@@ -107,18 +150,34 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         return PaperResolved(sheet, o.list("warnings").strings(), page, o.str("session_id"), entry, form, memo)
     }
 
-    override suspend fun pages(week: String, staffIds: List<String>, memorise: Boolean): Int =
-        JSONObject(http.request("POST", "/paper/print/preview", printBody(week, staffIds, memorise))).getInt("pages")
+    override suspend fun pages(
+        week: String, staffIds: List<String>, memorise: Boolean,
+        exercises: Boolean, term: Boolean, availability: Boolean,
+    ): Int =
+        JSONObject(http.request("POST", "/paper/print/preview", printBody(week, staffIds, memorise, exercises, term, availability))).getInt("pages")
 
-    private fun printBody(week: String, staffIds: List<String>, memorise: Boolean) =
-        JSONObject().put("week", week).put("parts", JSONArray().put("attendance").apply { if (memorise) put("recitation") }).put("staff_ids", JSONArray(staffIds))
+    private fun printBody(
+        week: String, staffIds: List<String>, memorise: Boolean,
+        exercises: Boolean, term: Boolean, availability: Boolean,
+    ) = JSONObject().put("week", week).put(
+        "parts",
+        JSONArray().put("attendance").apply {
+            if (memorise) put("recitation")
+            if (exercises) put("exercises")
+            if (term) put("term")
+            if (availability) put("availability")
+        },
+    ).put("staff_ids", JSONArray(staffIds))
 
     override suspend fun setWork(staffId: String, onPaper: Boolean) {
         http.request("PUT", "/staff/$staffId/work", JSONObject().put("on_paper", onPaper))
     }
 
-    override suspend fun print(week: String, staffIds: List<String>, memorise: Boolean): ByteArray =
-        http.request("POST", "/paper/print", printBody(week, staffIds, memorise), pdf = true).toByteArray(Charsets.ISO_8859_1)
+    override suspend fun print(
+        week: String, staffIds: List<String>, memorise: Boolean,
+        exercises: Boolean, term: Boolean, availability: Boolean,
+    ): ByteArray =
+        http.request("POST", "/paper/print", printBody(week, staffIds, memorise, exercises, term, availability), pdf = true).toByteArray(Charsets.ISO_8859_1)
 
     override suspend fun checkIn(code: String?, number: Int?): PaperCheckedIn {
         val body = JSONObject()
@@ -151,7 +210,80 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         rows.filterValues { it != PaperMemoRow() }.forEach { (student, row) -> typed.put(memoRowJson(student, row, start)) }
         http.request("PUT", "/paper/sheets/$sheetId", JSONObject().put("batch_id", batchId).put("keep_open", keepOpen).put("from_photo", fromPhoto).put("rows", typed))
     }
+
+    override suspend fun extras(sheetId: String): PaperExtrasEntry = parseExtras(http.get("/paper/sheets/$sheetId"))
+
+    override suspend fun saveExercises(
+        sheetId: String, batchId: String, keepOpen: Boolean,
+        handedIn: Map<String, Set<String>>, newExercises: List<PaperNewExercise>, fromPhoto: Boolean,
+    ) {
+        val rows = JSONArray()
+        handedIn.filterValues { it.isNotEmpty() }.forEach { (student, exIds) ->
+            rows.put(JSONObject().put("student_id", student).put("handed_in", JSONArray(exIds.toList())))
+        }
+        val created = JSONArray()
+        newExercises.filter { it.title.isNotBlank() || it.subject.isNotBlank() }.forEach {
+            created.put(JSONObject().put("title", it.title.trim()).put("subject", it.subject.trim()).put("due", it.due.trim()))
+        }
+        val body = JSONObject().put("batch_id", batchId).put("keep_open", keepOpen).put("from_photo", fromPhoto)
+            .put("rows", rows).put("new_exercises", created)
+        http.request("PUT", "/paper/sheets/$sheetId", body)
+    }
+
+    override suspend fun saveTerm(
+        sheetId: String, batchId: String, keepOpen: Boolean,
+        rows: Map<String, PaperTermRowInput>, fromPhoto: Boolean,
+    ) {
+        val typed = JSONArray()
+        rows.forEach { (student, row) ->
+            if (row.choices.isEmpty() && row.feedback.isBlank() && row.homeActivity.isBlank() && row.goalNew.isBlank() && row.goalReview.isBlank()) return@forEach
+            val o = JSONObject().put("student_id", student)
+                .put("choices", JSONArray(row.choices.sorted()))
+                .put("feedback", row.feedback.trim())
+                .put("home_activity", row.homeActivity.trim())
+            typedNumber(row.goalNew)?.let { o.put("goal_new", it) }
+            typedNumber(row.goalReview)?.let { o.put("goal_review", it) }
+            typed.put(o)
+        }
+        http.request("PUT", "/paper/sheets/$sheetId", JSONObject().put("batch_id", batchId).put("keep_open", keepOpen).put("from_photo", fromPhoto).put("rows", typed))
+    }
+
+    override suspend fun saveAvailability(
+        sheetId: String, batchId: String, keepOpen: Boolean,
+        windows: List<PaperAvailWindow>, fromPhoto: Boolean,
+    ) {
+        val arr = JSONArray()
+        windows.forEach { arr.put(JSONObject().put("weekday", it.weekday).put("start", it.start).put("end", it.end)) }
+        http.request("PUT", "/paper/sheets/$sheetId", JSONObject().put("batch_id", batchId).put("keep_open", keepOpen).put("from_photo", fromPhoto).put("windows", arr))
+    }
+
+    override suspend fun choices(): List<String> = http.get("/paper/choices").list("labels").strings()
+
+    override suspend fun setChoices(labels: List<String>) {
+        http.request("PUT", "/paper/choices", JSONObject().put("labels", JSONArray(labels)))
+    }
 }
+
+private fun parseExtras(o: JSONObject): PaperExtrasEntry = PaperExtrasEntry(
+    sheet = parseSheet(o.getJSONObject("sheet")),
+    pupils = o.list("students").mapJson {
+        PaperExtrasPupil(
+            it.getString("id"),
+            it.getString("name"),
+            it.optJSONObject("row")?.list("handed_in")?.strings().orEmpty(),
+        )
+    },
+    exercises = o.list("exercises").mapJson {
+        PaperExercise(it.getString("id"), it.getString("title"), it.optString("subject"), it.getString("due"))
+    },
+    labels = o.list("labels").strings(),
+    groupPrefixes = o.list("group_prefixes").strings(),
+    windows = o.list("windows").mapJson {
+        PaperAvailWindow(it.getInt("weekday"), it.getString("start"), it.getString("end"))
+    },
+    days = o.list("days").mapJson { PaperAvailDay(it.getInt("weekday"), it.getString("label")) },
+    hours = o.list("hours").mapJson { PaperAvailHour(it.getInt("hour"), it.getString("label")) },
+)
 
 /** A typed number in either digits; a value that is no number is sent as -1, so the school refuses it. */
 private fun typedNumber(typed: String): Int? = typed.trim().takeIf(String::isNotEmpty)

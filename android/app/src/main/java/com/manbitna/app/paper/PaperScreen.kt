@@ -189,7 +189,7 @@ internal fun Page(
     }
 }
 
-private enum class Step { List, CheckIn }
+private enum class Step { List, CheckIn, Choices }
 
 /** A page under the list: its header carries no section tabs. */
 @Composable
@@ -231,10 +231,17 @@ fun PaperScreen(
         Inner {
             when (kind) {
                 "recitation", "start" -> PaperMemoScreen(api, id, modifier, close)
+                "exercises", "term", "availability" -> PaperExtrasScreen(api, id, modifier, close)
                 null -> Page(stringResource(R.string.paper_title), close, modifier) { calls.problem?.let { MbBanner(MbBannerKind.Error, it) } }
                 else -> PaperEntryScreen(api, id, modifier, close)
             }
         }
+        return
+    }
+    if (step == Step.Choices) {
+        val done = { step = Step.List; Unit }
+        BackHandler(onBack = done)
+        Inner { PaperChoicesScreen(api, modifier, done) }
         return
     }
     if (step == Step.CheckIn) {
@@ -248,6 +255,7 @@ fun PaperScreen(
         stringResource(R.string.paper_title), onBack, modifier,
         actions = {
             Row {
+                MbIconButton(R.drawable.ic_settings, stringResource(R.string.paper_choices_title), { step = Step.Choices })
                 MbIconButton(R.drawable.ic_circle_check, stringResource(R.string.paper_check_in), { view = "waiting"; step = Step.CheckIn })
                 MbIconButton(R.drawable.ic_printer, stringResource(R.string.paper_print_title), { printing = true })
             }
@@ -296,11 +304,17 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
     var who by rememberSaveable { mutableStateOf("") }
     var attendance by rememberSaveable { mutableStateOf(true) }
     var memorise by rememberSaveable { mutableStateOf(false) }
+    var exercises by rememberSaveable { mutableStateOf(false) }
+    var term by rememberSaveable { mutableStateOf(false) }
+    var availability by rememberSaveable { mutableStateOf(false) }
     var pages by remember { mutableStateOf<Int?>(null) }
     val day = (if (week == "this") today else today.plusWeeks(1)).toString()
     val staff = if (who.isEmpty()) emptyList() else listOf(who)
     val job = stringResource(R.string.paper_title)
-    LaunchedEffect(day, who, memorise) { pages = null; calls.run { pages = api.pages(day, staff, memorise) } }
+    LaunchedEffect(day, who, memorise, exercises, term, availability) {
+        pages = null
+        calls.run { pages = api.pages(day, staff, memorise, exercises, term, availability) }
+    }
 
     MbBottomSheet(
         onDismiss = onDismiss,
@@ -310,7 +324,7 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
                 MbButton(stringResource(R.string.action_cancel), onDismiss, Modifier.weight(1f), MbButtonVariant.Secondary)
                 MbButton(
                     pluralStringResource(R.plurals.paper_print_pages, pages ?: 0, pages ?: 0),
-                    { calls.run { printPdf(context, job, api.print(day, staff, memorise)); onPrinted() } },
+                    { calls.run { printPdf(context, job, api.print(day, staff, memorise, exercises, term, availability)); onPrinted() } },
                     Modifier.weight(2f), icon = R.drawable.ic_printer, loading = calls.busy,
                     enabled = attendance && (pages ?: 0) > 0,
                 )
@@ -334,6 +348,9 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
                 MbCheckbox(attendance, { attendance = it }, stringResource(R.string.paper_kind_attendance))
                 BasicText(stringResource(R.string.paper_part_attendance_hint), style = type.caption.copy(color = colors.fg2))
                 MbCheckbox(memorise, { memorise = it }, stringResource(R.string.paper_print_memorise))
+                MbCheckbox(exercises, { exercises = it }, stringResource(R.string.paper_print_exercises))
+                MbCheckbox(term, { term = it }, stringResource(R.string.paper_print_term))
+                MbCheckbox(availability, { availability = it }, stringResource(R.string.paper_print_availability))
             }
         }
     }

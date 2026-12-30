@@ -163,18 +163,23 @@ struct PaperCalls: Sendable {
         try await source.put("/staff/\(staffId)/work", json: body(["on_paper": on]))
     }
 
-    private func printBody(_ week: String, _ staffIds: [String], _ memorise: Bool) -> Data? {
-        body(["week": week, "parts": memorise ? ["attendance", "recitation"] : ["attendance"], "staff_ids": staffIds])
+    private func printBody(_ week: String, _ staffIds: [String], _ memorise: Bool, _ exercises: Bool, _ term: Bool, _ availability: Bool) -> Data? {
+        var parts = ["attendance"]
+        if memorise { parts.append("recitation") }
+        if exercises { parts.append("exercises") }
+        if term { parts.append("term") }
+        if availability { parts.append("availability") }
+        return body(["week": week, "parts": parts, "staff_ids": staffIds])
     }
 
-    func pages(week: String, staffIds: [String], memorise: Bool = false) async throws -> Int {
+    func pages(week: String, staffIds: [String], memorise: Bool = false, exercises: Bool = false, term: Bool = false, availability: Bool = false) async throws -> Int {
         struct Preview: Decodable { let pages: Int }
-        let data = try await source.post("/paper/print/preview", json: printBody(week, staffIds, memorise))
+        let data = try await source.post("/paper/print/preview", json: printBody(week, staffIds, memorise, exercises, term, availability))
         return try JSONDecoder().decode(Preview.self, from: data).pages
     }
 
-    func pdf(week: String, staffIds: [String], memorise: Bool = false) async throws -> Data {
-        try await source.post("/paper/print", json: printBody(week, staffIds, memorise))
+    func pdf(week: String, staffIds: [String], memorise: Bool = false, exercises: Bool = false, term: Bool = false, availability: Bool = false) async throws -> Data {
+        try await source.post("/paper/print", json: printBody(week, staffIds, memorise, exercises, term, availability))
     }
 }
 
@@ -251,6 +256,7 @@ private struct PaperView: View {
     @State private var query = ""
     @State private var open: SheetID?
     @State private var checking = false
+    @State private var editingChoices = false
     @State private var printing = false
     @State private var print = PaperPrint()
     @Environment(\.mbTheme) private var theme
@@ -267,6 +273,11 @@ private struct PaperView: View {
         .background(theme.colors.bg)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { editingChoices = true } label: {
+                    Label { Text(verbatim: l10n.t("paper-choices-title")) } icon: { MbIconImage(name: "settings", size: 22, color: theme.colors.fg) }
+                }
+                .labelStyle(.iconOnly)
+                .accessibilityIdentifier("paper.choices")
                 Button { view = "waiting"; checking = true } label: {
                     Label { Text(verbatim: l10n.t("paper-check-in")) } icon: { MbIconImage(name: "circle-check", size: 22, color: theme.colors.fg) }
                 }
@@ -289,6 +300,9 @@ private struct PaperView: View {
         }
         .navigationDestination(isPresented: $checking) {
             PaperCheckInView(calls: calls).onDisappear { Task { await load() } }
+        }
+        .navigationDestination(isPresented: $editingChoices) {
+            PaperChoicesView(calls: calls)
         }
         .mbBottomSheet(isPresented: $printing, title: l10n.t("paper-print-title")) {
             PaperPrintFields(calls: calls, teachers: list?.teachers.filter(\.on_paper) ?? [], model: print)
@@ -337,6 +351,9 @@ private final class PaperPrint {
     var who = ""
     var attendance = true
     var memorise = false
+    var exercises = false
+    var term = false
+    var availability = false
     var pages: Int?
     let work = PaperWork()
 
@@ -380,12 +397,15 @@ private struct PaperPrintFields: View {
                 MbCheckbox(label: l10n.t("paper-kind-attendance"), isOn: $model.attendance)
                 Text(verbatim: l10n.t("paper-part-attendance-hint")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                 MbCheckbox(label: l10n.t("paper-print-memorise"), isOn: $model.memorise)
+                MbCheckbox(label: l10n.t("paper-print-exercises"), isOn: $model.exercises)
+                MbCheckbox(label: l10n.t("paper-print-term"), isOn: $model.term)
+                MbCheckbox(label: l10n.t("paper-print-availability"), isOn: $model.availability)
             }
         }
         .padding(Tokens.Space.s3)
-        .task(id: model.week + model.who + String(model.memorise)) {
+        .task(id: model.week + model.who + String(model.memorise) + String(model.exercises) + String(model.term) + String(model.availability)) {
             model.pages = nil
-            model.pages = try? await calls.pages(week: model.day, staffIds: model.staff, memorise: model.memorise)
+            model.pages = try? await calls.pages(week: model.day, staffIds: model.staff, memorise: model.memorise, exercises: model.exercises, term: model.term, availability: model.availability)
         }
     }
 }
@@ -406,7 +426,7 @@ private struct PaperPrintFooter: View {
             ) {
                 model.work.run(l10n.t("paper-error-register")) {
                     let controller = UIPrintInteractionController.shared
-                    controller.printingItem = try await calls.pdf(week: model.day, staffIds: model.staff, memorise: model.memorise)
+                    controller.printingItem = try await calls.pdf(week: model.day, staffIds: model.staff, memorise: model.memorise, exercises: model.exercises, term: model.term, availability: model.availability)
                     controller.present(animated: true)
                     onPrinted()
                 }
@@ -771,6 +791,7 @@ private struct PaperOpenView: View {
     var body: some View {
         switch kind {
         case "recitation", "start": PaperMemoView(calls: calls, sheetId: sheetId)
+        case "exercises", "term", "availability": PaperExtrasView(calls: calls, sheetId: sheetId)
         case nil:
             VStack {
                 if let problem = work.problem { MbBanner(kind: .error, text: problem) }

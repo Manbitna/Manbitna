@@ -1,0 +1,130 @@
+{% extends "layouts/app.html" %}
+{# Entry screen for exercises, end-of-term and availability sheets (061 US5, FR-017, FR-029). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+<div class="stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+<p><bdi>{{ subtitle }}</bdi> · {{ state }}</p>
+{% if saved %}{{ fb::banner("success", tr.t("paper-notice-saved"), "", "", tr.t("action-close")) }}{% endif %}
+{% for w in warnings %}{{ fb::banner("warning", w, "", "", tr.t("action-close")) }}{% endfor %}
+{% for e in errors %}{{ fb::banner("danger", e.clone(), "", "", tr.t("action-close")) }}{% endfor %}
+<form class="stack" method="post" action="{{ action }}">
+<input type="hidden" name="batch" value="{{ batch }}">
+
+{% if kind == "exercises" %}
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ tr.t("paper-pupil") }}</th>
+        {% for ex in exercises %}<th><bdi>{{ ex.title }}</bdi><br><small>{{ ex.due }}</small></th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for l in ex_lines %}
+      <tr>
+        <td><bdi>{{ l.name }}</bdi>{% for e in l.errors %}<div role="alert" class="t-small">{{ e }}</div>{% endfor %}</td>
+        {% for c in l.cells %}
+        <td>
+          {% if c.done %}
+            <input type="checkbox" checked disabled aria-label="{{ tr.t("paper-exercises-done") }}">
+          {% else %}
+            <input type="checkbox" name="ex_{{ l.id }}" value="{{ c.ex_id }}"{% if c.checked %} checked{% endif %}>
+          {% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<fieldset class="card stack">
+  <legend><b>{{ tr.t("paper-exercises-new") }}</b></legend>
+  {% for i in new_slots %}
+  <div class="row" style="gap:0.5rem;flex-wrap:wrap">
+    <input name="nt_{{ i }}" placeholder="{{ tr.t("paper-exercises-title") }}" maxlength="120">
+    <input name="ns_{{ i }}" placeholder="{{ tr.t("paper-exercises-subject") }}" maxlength="60">
+    <input name="nd_{{ i }}" type="date" aria-label="{{ tr.t("paper-exercises-due") }}">
+  </div>
+  {% endfor %}
+</fieldset>
+
+{% elif kind == "term" %}
+<div id="term-meta" hidden data-well="{{ prefix_well }}" data-improve="{{ prefix_improve }}" data-labels='[{% for lb in labels %}"{{ lb }}"{% if !loop.last %},{% endif %}{% endfor %}]'></div>
+{% for l in term_lines %}
+<fieldset class="card stack" data-term-row="{{ l.id }}">
+  <legend><b><bdi>{{ l.name }}</bdi></b></legend>
+  {% for e in l.errors %}<p role="alert" class="t-small">{{ e }}</p>{% endfor %}
+  <div class="stack">
+    <strong>{{ tr.t("paper-term-group-well") }}</strong>
+    {% for i in 0..3 %}<label><input type="checkbox" name="ch_{{ l.id }}" value="{{ i }}"{% if l.choices[i] %} checked{% endif %}> <bdi>{{ labels[i] }}</bdi></label>{% endfor %}
+  </div>
+  <div class="stack">
+    <strong>{{ tr.t("paper-term-group-improve") }}</strong>
+    {% for i in 3..6 %}<label><input type="checkbox" name="ch_{{ l.id }}" value="{{ i }}"{% if l.choices[i] %} checked{% endif %}> <bdi>{{ labels[i] }}</bdi></label>{% endfor %}
+  </div>
+  <div class="stack">
+    <strong>{{ tr.t("paper-term-group-home") }}</strong>
+    {% for i in 6..9 %}<label><input type="checkbox" name="ch_{{ l.id }}" value="{{ i }}"{% if l.choices[i] %} checked{% endif %}> <bdi>{{ labels[i] }}</bdi></label>{% endfor %}
+  </div>
+  <label>{{ tr.t("paper-term-feedback") }} <input name="fb_{{ l.id }}" maxlength="280" value="{{ l.feedback }}"></label>
+  <label>{{ tr.t("paper-term-home-activity") }} <input name="hm_{{ l.id }}" maxlength="280" value="{{ l.home }}"></label>
+  <label>{{ tr.t("paper-term-goal-new") }} <input name="gn_{{ l.id }}" inputmode="numeric" value="{{ l.goal_new }}"></label>
+  <label>{{ tr.t("paper-term-goal-review") }} <input name="gr_{{ l.id }}" inputmode="numeric" value="{{ l.goal_review }}"></label>
+  <p class="t-small"><strong>{{ tr.t("paper-term-preview") }}:</strong> <output data-preview="{{ l.id }}">{{ l.preview }}</output></p>
+</fieldset>
+{% endfor %}
+<script>
+(function(){
+  var meta=document.getElementById("term-meta");if(!meta)return;
+  var labels=JSON.parse(meta.dataset.labels||"[]"),pw=meta.dataset.well||"",pi=meta.dataset.improve||"";
+  document.querySelectorAll("[data-term-row]").forEach(function(fs){
+    var id=fs.dataset.termRow,out=fs.querySelector("[data-preview]");
+    function update(){
+      var well=[],imp=[],home=[];
+      fs.querySelectorAll("input[type=checkbox]:checked").forEach(function(c){
+        var i=Number(c.value);if(i<3)well.push(labels[i]);else if(i<6)imp.push(labels[i]);else home.push(labels[i]);
+      });
+      var parts=[];if(well.length)parts.push(pw+": "+well.join("، "));if(imp.length)parts.push(pi+": "+imp.join("، "));
+      var fb=parts.join(". "),ft=(fs.querySelector("[name=fb_"+id+"]").value||"").trim();
+      if(ft)fb=fb?(fb+". "+ft):ft;
+      var hm=home.join("، "),ht=(fs.querySelector("[name=hm_"+id+"]").value||"").trim();
+      if(ht)hm=hm?(hm+". "+ht):ht;
+      out.textContent=hm?(fb?(fb+" / "+hm):hm):fb;
+    }
+    fs.addEventListener("input",update);fs.addEventListener("change",update);
+  });
+})();
+</script>
+
+{% elif kind == "availability" %}
+<p>{{ tr.t("paper-availability-hint") }}</p>
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>{{ tr.t("paper-availability-day") }}</th>
+        {% for h in avail_hours %}<th><bdi dir="ltr">{{ h.1 }}</bdi></th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in avail_rows %}
+      <tr>
+        <td>{{ r.label }}</td>
+        {% for cell in r.hours %}
+        <td><input type="checkbox" name="slot" value="{{ r.weekday }}:{{ cell.0 }}"{% if cell.1 %} checked{% endif %}></td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<label><input type="checkbox" name="keep" value="1"{% if keep %} checked{% endif %}> {{ tr.t("paper-keep-open") }}</label>
+<div>{% call actions::button(tr.t("paper-save"), "primary", "submit") %}{% endcall %}</div>
+</form>
+</div>
+{% endblock %}

@@ -68,10 +68,10 @@ group; a pupil with a unit keeps it.
 
 ## Phase 5: Exercises, end of term, availability (US5)
 
-- [ ] T036 [US5] `hand_in_many`, `write_notes`, `paper_choices`, `Note.compose`
-- [ ] T037 [US5] Sheets, entry web and API, choices settings page
-- [ ] T038 [P] [US7] Android and iPhone
-- [ ] T039 [US5] Tests
+- [x] T036 [US5] `hand_in_many`, `write_notes`, `paper_choices`, `Note.compose`
+- [x] T037 [US5] Sheets, entry web and API, choices settings page
+- [x] T038 [P] [US7] Android and iPhone
+- [x] T039 [US5] Tests
 
 ## Phase 6: Assistant tools, demo, checks
 

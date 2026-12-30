@@ -166,3 +166,101 @@ async fn lock(req: &Request<'_>, exercise: Uuid) -> Result<()> {
     req.tx.query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6292))", &[(&exercise, Type::UUID)]).await?;
     Ok(())
 }
+
+/// A new exercise entered from a paper sheet (061 US5).
+#[derive(Clone, Debug)]
+pub struct SheetExercise {
+    pub id: Uuid,
+    pub title: String,
+    pub subject: String,
+    pub due_on: NaiveDate,
+}
+
+/// Creates new exercises of a group from a paper sheet in one statement.
+pub async fn create_from_sheet(req: &Request<'_>, sheet_id: Uuid, from_photo: bool, group: Uuid, items: &[SheetExercise]) -> Result<()> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<Uuid> = items.iter().map(|i| i.id).collect();
+    let titles: Vec<&str> = items.iter().map(|i| i.title.as_str()).collect();
+    let subjects: Vec<&str> = items.iter().map(|i| i.subject.as_str()).collect();
+    let dues: Vec<NaiveDate> = items.iter().map(|i| i.due_on).collect();
+    req.tx
+        .execute_typed(
+            "INSERT INTO progress_exercises (school_id, id, root_id, group_id, title, subject, due_on, sheet_id, from_photo, actor_membership_id) \
+             SELECT $1, t.id, t.id, $2, t.title, t.subject, t.due_on, $3, $4, $5 \
+               FROM unnest($6::uuid[], $7::text[], $8::text[], $9::date[]) AS t(id, title, subject, due_on) \
+             ON CONFLICT (id) DO NOTHING",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&group, Type::UUID),
+                (&sheet_id, Type::UUID),
+                (&from_photo, Type::BOOL),
+                (&req.actor.membership_id, Type::UUID),
+                (&ids, Type::UUID_ARRAY),
+                (&titles, Type::TEXT_ARRAY),
+                (&subjects, Type::TEXT_ARRAY),
+                (&dues, Type::DATE_ARRAY),
+            ],
+        )
+        .await?;
+    Ok(())
+}
+
+/// Records multiple hand-ins from a paper sheet in one statement. Each item is `(id, exercise_root_id, student_id)`.
+/// Skips withdrawn exercises, pupils not enrolled on the due date, and already-received hand-ins.
+pub async fn hand_in_many(req: &Request<'_>, sheet_id: Uuid, from_photo: bool, group: Uuid, items: &[(Uuid, Uuid, Uuid)]) -> Result<u64> {
+    if items.is_empty() {
+        return Ok(0);
+    }
+    let ids: Vec<Uuid> = items.iter().map(|(id, _, _)| *id).collect();
+    let exercises: Vec<Uuid> = items.iter().map(|(_, ex, _)| *ex).collect();
+    let students: Vec<Uuid> = items.iter().map(|(_, _, st)| *st).collect();
+    let done = req
+        .tx
+        .execute_typed(
+            "INSERT INTO progress_handins (school_id, id, exercise_root_id, student_id, received, sheet_id, from_photo, actor_membership_id) \
+             SELECT $1, t.id, e.root_id, t.student_id, true, $3, $4, $5 \
+               FROM unnest($6::uuid[], $7::uuid[], $8::uuid[]) AS t(id, exercise_root_id, student_id) \
+               JOIN LATERAL ( \
+                   SELECT * FROM progress_exercises \
+                    WHERE root_id = t.exercise_root_id AND group_id = $2 \
+                    ORDER BY position DESC LIMIT 1 \
+               ) e ON NOT e.withdrawn \
+              WHERE EXISTS (SELECT 1 FROM group_enrolments en WHERE en.school_id = e.school_id AND en.group_id = e.group_id AND en.student_id = t.student_id \
+                        AND en.starts_on <= e.due_on AND (en.ends_on IS NULL OR e.due_on < en.ends_on)) \
+                AND NOT coalesce((SELECT received FROM progress_handins \
+                        WHERE exercise_root_id = e.root_id AND student_id = t.student_id ORDER BY position DESC LIMIT 1), false) \
+             ON CONFLICT (id) DO NOTHING",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&group, Type::UUID),
+                (&sheet_id, Type::UUID),
+                (&from_photo, Type::BOOL),
+                (&req.actor.membership_id, Type::UUID),
+                (&ids, Type::UUID_ARRAY),
+                (&exercises, Type::UUID_ARRAY),
+                (&students, Type::UUID_ARRAY),
+            ],
+        )
+        .await?;
+    Ok(done)
+}
+
+/// All `(exercise_root_id, student_id)` pairs whose current hand-in is received across `exercises`.
+pub async fn received_of(tx: &impl GenericClient, exercises: &[Uuid]) -> Result<Vec<(Uuid, Uuid)>> {
+    if exercises.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows = tx
+        .query_typed(
+            "SELECT exercise_root_id, student_id FROM ( \
+                 SELECT DISTINCT ON (exercise_root_id, student_id) exercise_root_id, student_id, received \
+                   FROM progress_handins WHERE exercise_root_id = ANY($1) \
+                  ORDER BY exercise_root_id, student_id, position DESC \
+             ) h WHERE received",
+            &[(&exercises, Type::UUID_ARRAY)],
+        )
+        .await?;
+    rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).collect()
+}

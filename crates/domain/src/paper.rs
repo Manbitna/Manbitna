@@ -173,6 +173,24 @@ pub fn repeated(asked: u32, all: bool) -> u32 {
     if all { asked } else { asked / 2 }
 }
 
+/// Default nine end-of-term choices (three groups of three: did well, needs work, at home).
+pub const DEFAULT_CHOICES: [&str; 9] = [
+    "الاجتهاد",
+    "المشاركة",
+    "التحسّن",
+    "الانتباه",
+    "المراجعة",
+    "ترتيب الكراس",
+    "مراجعة يومية",
+    "قراءة",
+    "تكرار الحفظ",
+];
+
+/// Every school stores exactly 9 choices, each 1 to 30 characters after trimming.
+pub fn valid_choices(labels: &[String]) -> bool {
+    labels.len() == 9 && labels.iter().all(|l| (1..=30).contains(&l.trim().chars().count()))
+}
+
 /// The end-of-term note as the family reads it (FR-028, FR-029): the chosen phrases, then what was
 /// typed. `None` when it passes the 280 characters of 029 FR-028.
 pub fn compose(chosen: &[&str], typed: &str) -> Option<String> {
@@ -185,6 +203,45 @@ pub fn compose(chosen: &[&str], typed: &str) -> Option<String> {
         text.push_str(typed);
     }
     (text.chars().count() <= 280).then_some(text)
+}
+
+/// Composes the `(feedback, home_activity)` pair from the nine end-of-term choices (061 FR-028, FR-029).
+/// Groups 0..3 and 3..6 go into `feedback` prefixed by `prefixes[0]` and `prefixes[1]`.
+/// Group 6..9 goes into `home_activity` without duplicating its heading.
+/// Returns `None` if either text exceeds 280 characters.
+pub fn compose_term_note(
+    labels: &[String; 9],
+    prefixes: [&str; 2],
+    chosen: &[usize],
+    feedback_typed: &str,
+    home_typed: &str,
+) -> Option<(String, String)> {
+    let mut indices: Vec<usize> = chosen.iter().copied().filter(|&i| i < 9).collect();
+    indices.sort_unstable();
+    indices.dedup();
+    let well: Vec<&str> = indices.iter().filter(|&&i| i < 3).map(|&i| labels[i].as_str()).collect();
+    let improve: Vec<&str> = indices.iter().filter(|&&i| (3..6).contains(&i)).map(|&i| labels[i].as_str()).collect();
+    let home: Vec<&str> = indices.iter().filter(|&&i| i >= 6).map(|&i| labels[i].as_str()).collect();
+    let mut feedback_parts = Vec::new();
+    if !well.is_empty() {
+        feedback_parts.push(format!("{}: {}", prefixes[0], well.join("، ")));
+    }
+    if !improve.is_empty() {
+        feedback_parts.push(format!("{}: {}", prefixes[1], improve.join("، ")));
+    }
+    let mut feedback = feedback_parts.join(". ");
+    let feedback_typed = feedback_typed.trim();
+    if !feedback_typed.is_empty() {
+        if !feedback.is_empty() {
+            feedback.push_str(". ");
+        }
+        feedback.push_str(feedback_typed);
+    }
+    if feedback.chars().count() > 280 {
+        return None;
+    }
+    let home_activity = compose(&home, home_typed)?;
+    Some((feedback, home_activity))
 }
 
 #[cfg(test)]
@@ -229,5 +286,30 @@ mod tests {
     fn a_long_note_is_refused_not_cut() {
         assert_eq!(compose(&["أ", "ب"], " ج ").as_deref(), Some("أ، ب. ج"));
         assert_eq!(compose(&[], &"م".repeat(281)), None);
+    }
+
+    #[test]
+    fn valid_choices_checks_count_and_trimmed_length() {
+        let defaults: Vec<String> = DEFAULT_CHOICES.iter().map(|s| (*s).to_string()).collect();
+        assert!(valid_choices(&defaults));
+        let mut short = defaults.clone();
+        short.pop();
+        assert!(!valid_choices(&short));
+        let mut blank = defaults.clone();
+        blank[0] = "   ".into();
+        assert!(!valid_choices(&blank));
+        let mut long = defaults.clone();
+        long[2] = "أ".repeat(31);
+        assert!(!valid_choices(&long));
+    }
+
+    #[test]
+    fn compose_term_note_groups_labels_and_rejects_overflow() {
+        let labels: [String; 9] = DEFAULT_CHOICES.map(String::from);
+        let (fb, home) = compose_term_note(&labels, ["أحسن في", "يحتاج إلى تحسين"], &[7, 1, 0, 1, 3], " ممتاز ", " كل مساء ").unwrap();
+        assert_eq!(fb, "أحسن في: الاجتهاد، المشاركة. يحتاج إلى تحسين: الانتباه. ممتاز");
+        assert_eq!(home, "قراءة. كل مساء");
+        assert!(compose_term_note(&labels, ["أحسن في", "يحتاج إلى تحسين"], &[], &"م".repeat(281), "").is_none());
+        assert!(compose_term_note(&labels, ["أحسن في", "يحتاج إلى تحسين"], &[6], "", &"ق".repeat(280)).is_none());
     }
 }

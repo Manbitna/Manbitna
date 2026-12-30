@@ -2,6 +2,7 @@
 //! Every function expects the caller to have asked the policy (`ManagePaper`).
 
 pub mod code;
+pub mod extras;
 pub mod print;
 pub mod recitation;
 pub mod web;
@@ -71,14 +72,16 @@ pub async fn standings(req: &Request<'_>, filter: Filter, now: DateTime<Utc>) ->
             let sessions: Vec<Session> = sessions_of(&sheet).iter().filter_map(|id| by_id.get(id).map(|s| (*s).clone())).collect();
             let pages = pages(sheet.kind, students_of(&sheet).len());
             // A memorisation sheet is left until it is finished: due from the session's end, and at once
-            // for a start sheet (data-model.md, "Due and left").
+            // for a start sheet (data-model.md, "Due and left"). Exercises, term and availability sheets
+            // are due from `ends_on`.
             let (left, due) = match sheet.kind {
                 Kind::Attendance => (
                     sessions.iter().filter(|s| s.held && !s.submitted).count(),
                     sessions.iter().filter(|s| s.held && !s.submitted && s.over).count(),
                 ),
                 Kind::Recitation => (1, usize::from(sessions.iter().any(|s| s.over))),
-                _ => (1, 1),
+                Kind::Start => (1, 1),
+                Kind::Exercises | Kind::Term | Kind::Availability => (1, usize::from(sheet.ends_on <= today)),
             };
             let state = state(&sheet.events, pages, sheet.replaced_by.is_some(), left, due);
             Standing { sheet, state, sessions, pages }
@@ -95,13 +98,19 @@ pub async fn standing(req: &Request<'_>, id: Uuid, now: DateTime<Utc>) -> db::Re
 pub struct Planned {
     pub kind: Kind,
     pub staff_id: Uuid,
-    pub group_id: Uuid,
-    /// Set for the one session a substitute covers (FR-037).
+    /// `None` for availability sheets only.
+    pub group_id: Option<Uuid>,
+    pub group_label: String,
+    /// Set for the one session a substitute covers (FR-037) or a recitation sheet.
     pub session_id: Option<Uuid>,
+    /// Set for term and availability sheets when tied to a term.
+    pub term_id: Option<Uuid>,
     pub sessions: Vec<Session>,
     pub students: Vec<Enrolment>,
     /// What the sheet shows each pupil beyond their name; null for attendance.
     pub rows: Value,
+    /// Additional frozen content keys (e.g. `exercises`, `labels`).
+    pub extra: serde_json::Map<String, Value>,
 }
 
 impl Planned {
@@ -112,6 +121,11 @@ impl Planned {
         });
         if !self.rows.is_null() {
             content["rows"] = self.rows.clone();
+        }
+        if let Some(obj) = content.as_object_mut() {
+            for (k, v) in &self.extra {
+                obj.insert(k.clone(), v.clone());
+            }
         }
         content
     }
@@ -128,16 +142,19 @@ pub async fn plan_attendance(req: &Request<'_>, staff: Uuid, week: (NaiveDate, N
     let mut planned: Vec<Planned> = Vec::new();
     for session in sessions {
         let single = session.cover.then_some(session.id);
-        match planned.iter_mut().find(|p| p.group_id == session.group_id && p.session_id == single) {
+        match planned.iter_mut().find(|p| p.group_id == Some(session.group_id) && p.session_id == single) {
             Some(p) => p.sessions.push(session),
             None => planned.push(Planned {
                 kind: Kind::Attendance,
                 staff_id: staff,
-                group_id: session.group_id,
+                group_id: Some(session.group_id),
+                group_label: session.group_label.clone(),
                 session_id: single,
+                term_id: None,
                 sessions: vec![session],
                 students: Vec::new(),
                 rows: Value::Null,
+                extra: serde_json::Map::new(),
             }),
         }
     }
@@ -145,7 +162,7 @@ pub async fn plan_attendance(req: &Request<'_>, staff: Uuid, week: (NaiveDate, N
         let mut seen = HashSet::new();
         p.students = enrolments
             .iter()
-            .filter(|e| e.group_id == p.group_id && p.sessions.iter().any(|s| e.on(s.date)) && seen.insert(e.student_id))
+            .filter(|e| Some(e.group_id) == p.group_id && p.sessions.iter().any(|s| e.on(s.date)) && seen.insert(e.student_id))
             .cloned()
             .collect();
     }
@@ -164,7 +181,12 @@ pub async fn sheet_for(
     new_id: Uuid,
 ) -> db::Result<(Uuid, i32)> {
     let same = |h: &&Sheet| {
-        h.kind == planned.kind && h.staff_id == planned.staff_id && h.group_id == Some(planned.group_id) && h.session_id == planned.session_id && h.replaced_by.is_none()
+        h.kind == planned.kind
+            && h.staff_id == planned.staff_id
+            && h.group_id == planned.group_id
+            && h.session_id == planned.session_id
+            && h.term_id == planned.term_id
+            && h.replaced_by.is_none()
     };
     let content = planned.content();
     let previous: Vec<&Sheet> = existing.iter().filter(same).collect();
@@ -186,9 +208,9 @@ pub async fn sheet_for(
             id: new_id,
             kind: planned.kind,
             staff_id: planned.staff_id,
-            group_id: Some(planned.group_id),
+            group_id: planned.group_id,
             session_id: planned.session_id,
-            term_id: None,
+            term_id: planned.term_id,
             starts_on: week.0,
             ends_on: week.1,
             content: &content,

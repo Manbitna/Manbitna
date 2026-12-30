@@ -8,7 +8,7 @@ use domain::paper::{Event, Kind, rows_per_page};
 use i18n::Translator;
 use uuid::Uuid;
 
-use super::{Planned, code, plan_attendance, recitation, sheet_for, week_of};
+use super::{Planned, code, extras, plan_attendance, recitation, sheet_for, week_of};
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Problem, ProblemCode, uuid_v7};
@@ -30,11 +30,14 @@ struct FormPage {
     qr: String,
 }
 
-/// The unnumbered forms of a teacher (061 US6): behaviour slips, and requests to the office.
-#[derive(Clone, Copy, Debug, Default)]
+/// The unnumbered forms and optional extra sheets of a teacher (061 US5, US6).
+#[derive(Clone, Debug, Default)]
 pub struct Forms {
     pub slips: bool,
     pub requests: bool,
+    pub exercises: Vec<Uuid>,
+    pub term: Vec<Uuid>,
+    pub availability: bool,
 }
 
 #[derive(Default)]
@@ -44,6 +47,8 @@ struct PupilRow {
     owed: String,
     new: String,
     review: String,
+    /// Handed-in flags matching `SheetPage.exercises` (already received = true).
+    handed_in: Vec<bool>,
 }
 
 struct SheetPage {
@@ -58,6 +63,14 @@ struct SheetPage {
     qr: String,
     days: Vec<(String, String)>,
     rows: Vec<PupilRow>,
+    /// Exercise column headers (up to 5 titles) for `exercises` sheets.
+    exercises: Vec<String>,
+    /// Nine labels for `term` sheets.
+    labels: Vec<String>,
+    /// Weekday names for `availability` sheets.
+    avail_days: Vec<String>,
+    /// Hour labels (`08`..`19`) for `availability` sheets.
+    avail_hours: Vec<String>,
 }
 
 #[derive(Template)]
@@ -89,9 +102,16 @@ fn qr_image(link: &str) -> Result<String, qrcodegen::DataTooLong> {
     Ok(format!("data:image/svg+xml;base64,{}", STANDARD.encode(svg)))
 }
 
-/// What would be printed: every chosen paper teacher's plans, and the memorisation sheets of the
+/// What would be printed: every chosen paper teacher's plans, and the optional sheets of the
 /// groups named. No teacher named means all of them.
-async fn plans(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid], memorise: &[Uuid]) -> db::Result<Vec<(paper::Teacher, Planned)>> {
+async fn plans(
+    req: &Request<'_>,
+    config: &Config,
+    day: NaiveDate,
+    wanted: &[Uuid],
+    memorise: &[Uuid],
+    forms: &Forms,
+) -> db::Result<Vec<(paper::Teacher, Planned)>> {
     let week = week_of(day);
     let mut out = Vec::new();
     for teacher in paper::teachers(&req.tx, req.actor.school.today).await? {
@@ -99,6 +119,15 @@ async fn plans(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uui
             let mut mine = plan_attendance(req, teacher.staff_id, week, now_utc(config)).await?;
             if !memorise.is_empty() {
                 mine.extend(recitation::plan(req, teacher.staff_id, week, memorise, now_utc(config)).await?);
+            }
+            if !forms.exercises.is_empty() {
+                mine.extend(extras::plan_exercises(req, teacher.staff_id, week, &forms.exercises).await?);
+            }
+            if !forms.term.is_empty() {
+                mine.extend(extras::plan_term(req, teacher.staff_id, week, &forms.term).await?);
+            }
+            if forms.availability {
+                mine.push(extras::plan_availability(req, teacher.staff_id, week).await?);
             }
             for planned in mine {
                 out.push((teacher.clone(), planned));
@@ -112,14 +141,15 @@ fn pages_of(planned: &Planned) -> usize {
     planned.students.len().max(1).div_ceil(rows_per_page(planned.kind))
 }
 
-pub async fn count(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid], memorise: &[Uuid], forms: Forms) -> db::Result<usize> {
+pub async fn count(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid], memorise: &[Uuid], forms: &Forms) -> db::Result<usize> {
     let teachers = paper::teachers(&req.tx, req.actor.school.today).await?;
     let formed = teachers.iter().filter(|t| t.on_paper && (wanted.is_empty() || wanted.contains(&t.staff_id))).count();
-    let sheets: usize = plans(req, config, day, wanted, memorise).await?.iter().map(|(_, p)| pages_of(p)).sum();
+    let sheets: usize = plans(req, config, day, wanted, memorise, forms).await?.iter().map(|(_, p)| pages_of(p)).sum();
     Ok(sheets + formed * (usize::from(forms.slips) + usize::from(forms.requests)))
 }
 
 /// Makes the sheets and renders them; the request is committed only when the document exists.
+#[allow(clippy::too_many_arguments)]
 pub async fn week(
     auth: &Auth,
     req: Request<'_>,
@@ -132,7 +162,7 @@ pub async fn week(
 ) -> Result<Vec<u8>, Problem> {
     let week = week_of(day);
     let secret = &services.settings.check_in_secret;
-    let planned = plans(&req, config, day, wanted, memorise).await.map_err(|e| auth.internal(e))?;
+    let planned = plans(&req, config, day, wanted, memorise, &forms).await.map_err(|e| auth.internal(e))?;
     let total: usize = planned.iter().map(|(_, p)| pages_of(p)).sum();
     let teachers = paper::teachers(&req.tx, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
     let formed: Vec<&paper::Teacher> = teachers.iter().filter(|t| t.on_paper && (wanted.is_empty() || wanted.contains(&t.staff_id))).collect();
@@ -146,6 +176,8 @@ pub async fn week(
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let origin = services.settings.app_origin.for_school(&req.actor.school.slug);
     let existing = paper::sheets(&req.tx, Filter { starts_on: Some(week.0), ..Filter::default() }).await.map_err(|e| auth.internal(e))?;
+    let avail_days: Vec<String> = extras::AVAIL_DAYS.iter().map(|d| tr.t(&format!("weekday-{d}"))).collect();
+    let avail_hours: Vec<String> = extras::AVAIL_HOURS.map(|h| fmt.digits(&format!("{h:02}"))).collect();
     let mut pages = Vec::new();
     let mut printed = Vec::new();
     for (teacher, planned) in &planned {
@@ -153,6 +185,43 @@ pub async fn week(
         printed.push((id, number));
         let total = pages_of(planned);
         let per_page = rows_per_page(planned.kind);
+        let mut exercise_titles = Vec::new();
+        let mut received_set = std::collections::HashSet::new();
+        let mut ex_ids = Vec::new();
+        if planned.kind == Kind::Exercises
+            && let Some(group) = planned.group_id
+        {
+            let group_ex = db::progress::exercises(&req.tx, group).await.map_err(|e| auth.internal(e))?;
+            ex_ids = planned
+                .extra
+                .get("exercises")
+                .and_then(serde_json::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok()))
+                .collect();
+            for eid in &ex_ids {
+                exercise_titles.push(group_ex.iter().find(|e| e.root_id == *eid).map_or_else(String::new, |e| e.title.clone()));
+            }
+            for pair in db::progress::received_of(&req.tx, &ex_ids).await.map_err(|e| auth.internal(e))? {
+                received_set.insert(pair);
+            }
+        }
+        let mut labels = Vec::new();
+        if planned.kind == Kind::Term {
+            labels = planned
+                .extra
+                .get("labels")
+                .and_then(serde_json::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str().map(String::from))
+                .collect();
+        }
+        let padded_ex_count = if planned.kind == Kind::Exercises { extras::MAX_PRINTED_EXERCISES } else { 0 };
+        while exercise_titles.len() < padded_ex_count {
+            exercise_titles.push(String::new());
+        }
         for index in 0..total {
             let mut rows: Vec<PupilRow> = planned
                 .students
@@ -162,20 +231,33 @@ pub async fn week(
                 .take(per_page)
                 .map(|(i, s)| {
                     let shown = recitation::printed_in(&planned.rows, s.student_id);
+                    let mut handed_in: Vec<bool> = ex_ids.iter().map(|eid| received_set.contains(&(*eid, s.student_id))).collect();
+                    while handed_in.len() < padded_ex_count {
+                        handed_in.push(false);
+                    }
                     PupilRow {
                         number: fmt.digits(&(i + 1).to_string()),
                         name: s.name.clone(),
                         owed: shown.owed.map_or_else(String::new, |(_, n)| fmt.digits(&n.to_string())),
                         new: shown.new.map_or_else(String::new, |p| passage_text(tr, &fmt, p)),
                         review: shown.review.map_or_else(String::new, |p| passage_text(tr, &fmt, p)),
+                        handed_in,
                     }
                 })
                 .collect();
-            rows.extend((rows.len()..per_page).map(|_| PupilRow::default()));
+            if planned.kind != Kind::Availability {
+                rows.extend((rows.len()..per_page).map(|_| PupilRow {
+                    handed_in: vec![false; padded_ex_count],
+                    ..PupilRow::default()
+                }));
+            }
             let (kind, title, how) = match planned.kind {
                 Kind::Recitation => ("recitation", "paper-sheet-recitation", "paper-how-recitation"),
                 Kind::Start => ("start", "paper-sheet-start", "paper-how-start"),
-                _ => ("attendance", "paper-sheet-attendance", "paper-how-attendance"),
+                Kind::Exercises => ("exercises", "paper-sheet-exercises", "paper-how-exercises"),
+                Kind::Term => ("term", "paper-sheet-term", "paper-how-term"),
+                Kind::Availability => ("availability", "paper-sheet-availability", "paper-how-availability"),
+                Kind::Attendance => ("attendance", "paper-sheet-attendance", "paper-how-attendance"),
             };
             let target = code::Target::Sheet { id, layout: domain::paper::LAYOUT, page: u8::try_from(index + 1).unwrap_or(u8::MAX) };
             pages.push(SheetPage {
@@ -184,12 +266,16 @@ pub async fn week(
                 how: tr.t(how),
                 number: format!("{number:04}"),
                 teacher: teacher.name.clone(),
-                group: planned.sessions.first().map(|s| s.group_label.clone()).unwrap_or_default(),
+                group: planned.group_label.clone(),
                 dates: format!("{} – {}", fmt.date(week.0), fmt.date(week.1)),
                 page: if total > 1 { fmt.digits(&format!("{} / {total}", index + 1)) } else { String::new() },
                 qr: qr_image(&code::link(&origin, secret, req.actor.school_id, target)).map_err(|e| auth.internal(e))?,
                 days: planned.sessions.iter().map(|s| (fmt.date(s.date), fmt.digits(&s.start.format("%H:%M").to_string()))).collect(),
                 rows,
+                exercises: exercise_titles.clone(),
+                labels: labels.clone(),
+                avail_days: avail_days.clone(),
+                avail_hours: avail_hours.clone(),
             });
         }
     }

@@ -31,6 +31,7 @@ use crate::render::SchoolFormat;
 use crate::services::Services;
 use crate::web::attendance_ui::{allow_action, now_utc};
 
+mod extras;
 mod memorisation;
 
 pub fn routes() -> Router<Config> {
@@ -41,6 +42,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{base}/paper/check-in"), post(check_in))
         .route(&format!("{base}/paper/print/preview"), post(preview))
         .route(&format!("{base}/paper/print"), post(print))
+        .route(&format!("{base}/paper/choices"), get(choices_get).put(choices_set))
         .route(&format!("{base}/paper/sheets/{{id}}"), get(sheet).put(save))
         .route(&format!("{base}/paper/sheets/{{id}}/attendance"), post(attendance))
         .route(&format!("{base}/paper/sheets/{{id}}/undo-return"), post(undo_return))
@@ -159,6 +161,12 @@ async fn sheet_entry(req: &Request<'_>, auth: &Auth, found: &Standing) -> Result
         body["printed_students"] = json!(printed_students);
         return Ok(body);
     }
+    if matches!(found.sheet.kind, Kind::Exercises | Kind::Term | Kind::Availability) {
+        let mut body = extras::entry(req, auth, found).await?;
+        body["page_size"] = json!(page_size);
+        body["printed_students"] = json!(printed_students);
+        return Ok(body);
+    }
     let (_, fmt) = words(req);
     let today = req.actor.school.today;
     let groups: Vec<Uuid> = found.sheet.group_id.into_iter().collect();
@@ -228,10 +236,14 @@ async fn save(
     let req = open(&auth, &mut conn).await?;
     let input = object(&headers, &body)?;
     let found = found(&req, &auth, &config, id).await?;
-    if !matches!(found.sheet.kind, Kind::Recitation | Kind::Start) {
+    let outcome = if matches!(found.sheet.kind, Kind::Recitation | Kind::Start) {
+        memorisation::save(&req, &auth, &found, &input, || uuid_v7((config.now_ms)())).await?
+    } else if matches!(found.sheet.kind, Kind::Exercises | Kind::Term | Kind::Availability) {
+        extras::save(&req, &auth, &found, &input, || uuid_v7((config.now_ms)())).await?
+    } else {
         return Err(auth.problem(ProblemCode::NotFound));
-    }
-    match memorisation::save(&req, &auth, &found, &input, || uuid_v7((config.now_ms)())).await? {
+    };
+    match outcome {
         Some(refused) => Ok(reply(StatusCode::UNPROCESSABLE_ENTITY, &refused)),
         None => {
             let after = self::found(&req, &auth, &config, id).await?;
@@ -431,8 +443,8 @@ async fn attendance(
     Ok(reply(StatusCode::OK, &out))
 }
 
-/// `week`, the teachers named and whether the memorisation sheets are wanted too.
-fn print_request(auth: &Auth, headers: &HeaderMap, body: &[u8]) -> Result<(NaiveDate, Vec<Uuid>, bool, Forms), Problem> {
+/// `week`, the teachers named and which optional sheets are wanted.
+fn print_request(auth: &Auth, headers: &HeaderMap, body: &[u8]) -> Result<(NaiveDate, Vec<Uuid>, bool, bool, bool, bool, bool, bool), Problem> {
     let input = object(headers, body)?;
     let invalid = || auth.problem(ProblemCode::ValidationFailed);
     let week = input.get("week").and_then(Value::as_str).and_then(|s| s.parse().ok()).ok_or_else(invalid)?;
@@ -445,15 +457,18 @@ fn print_request(auth: &Auth, headers: &HeaderMap, body: &[u8]) -> Result<(Naive
         .map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(invalid))
         .collect::<Result<_, _>>()?;
     let part = |name: &str| input.get("parts").and_then(Value::as_array).is_some_and(|parts| parts.iter().any(|p| p == name));
-    Ok((week, staff, part("recitation"), Forms { slips: part("slips"), requests: part("request") }))
+    Ok((week, staff, part("recitation"), part("exercises"), part("term"), part("availability"), part("slips"), part("request")))
 }
 
 async fn preview(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
-    let (week, staff, memorise, forms) = print_request(&auth, &headers, &body)?;
+    let (week, staff, memorise, want_ex, want_term, want_av, slips, requests) = print_request(&auth, &headers, &body)?;
     let classes = memorisation::classes(&req, &auth, memorise, &staff).await?;
-    let pages = crate::paper::print::count(&req, &config, week, &staff, &classes, forms).await.map_err(|e| auth.internal(e))?;
+    let exercises = extras::active_classes(&req, &auth, want_ex, &staff).await?;
+    let term = extras::active_classes(&req, &auth, want_term, &staff).await?;
+    let forms = Forms { slips, requests, exercises, term, availability: want_av };
+    let pages = crate::paper::print::count(&req, &config, week, &staff, &classes, &forms).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &json!({ "pages": pages, "batches": usize::from(pages > 0) })))
 }
 
@@ -467,10 +482,47 @@ async fn print(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
-    let (week, staff, memorise, forms) = print_request(&auth, &headers, &body)?;
+    let (week, staff, memorise, want_ex, want_term, want_av, slips, requests) = print_request(&auth, &headers, &body)?;
     let classes = memorisation::classes(&req, &auth, memorise, &staff).await?;
+    let exercises = extras::active_classes(&req, &auth, want_ex, &staff).await?;
+    let term = extras::active_classes(&req, &auth, want_term, &staff).await?;
+    let forms = Forms { slips, requests, exercises, term, availability: want_av };
     let bytes = crate::paper::print::week(&auth, req, &config, &services, week, &staff, &classes, forms).await?;
     Ok(crate::pdf::file(bytes, "sheets"))
+}
+
+async fn choices_get(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open(&auth, &mut conn).await?;
+    let labels = paper::choices(&req.tx).await.map_err(|e| auth.internal(e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({ "labels": labels })))
+}
+
+async fn choices_set(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = open(&auth, &mut conn).await?;
+    let input = object(&headers, &body)?;
+    let raw: Vec<String> = input
+        .get("labels")
+        .and_then(Value::as_array)
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?
+        .iter()
+        .map(|v| v.as_str().map(|s| s.trim().to_string()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed)))
+        .collect::<Result<_, _>>()?;
+    if !domain::paper::valid_choices(&raw) {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    }
+    let labels: [String; 9] = raw.try_into().map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    paper::set_choices(&req, uuid_v7((config.now_ms)()), &labels).await.map_err(|e| auth.internal(e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 async fn work(

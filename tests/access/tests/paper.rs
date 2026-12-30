@@ -202,3 +202,72 @@ async fn from_photo_requires_a_sheet_and_is_frozen_after_submission() {
         .expect_err("app.registers_guard must freeze from_photo after submit");
     assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn paper_phase5_db_helpers_respect_school_and_from_photo() {
+    let Some(db) = TestDb::start().await else { return };
+    let sheet = printed(&db).await;
+    let student: Uuid = db
+        .owner
+        .query_one("SELECT student_id FROM group_enrolments WHERE school_id = $1 AND group_id = $2 AND ends_on IS NULL LIMIT 1", &[&ids::SIDR, &gid::SIDR_FIRST_A])
+        .await
+        .unwrap()
+        .get(0);
+    let term_id: Uuid = db.owner.query_one("SELECT id FROM terms WHERE school_id = $1 ORDER BY starts_on LIMIT 1", &[&ids::SIDR]).await.unwrap().get(0);
+    let today: chrono::NaiveDate = db.owner.query_one("SELECT current_date", &[]).await.unwrap().get(0);
+
+    let mut app = db.app().await;
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+
+    // Choices default and update + tenant isolation.
+    let defaults = paper::choices(&req.tx).await.unwrap();
+    assert_eq!(defaults[0], domain::paper::DEFAULT_CHOICES[0]);
+    let mut custom = defaults.clone();
+    custom[0] = "المثابرة".into();
+    paper::set_choices(&req, new_id(), &custom).await.unwrap();
+    assert_eq!(paper::choices(&req.tx).await.unwrap()[0], "المثابرة");
+
+    // Create exercise & record hand-in with from_photo = true.
+    let ex_id = new_id();
+    db::progress::create_from_sheet(
+        &req,
+        sheet,
+        true,
+        gid::SIDR_FIRST_A,
+        &[db::progress::SheetExercise { id: ex_id, title: "تمرين تجريبي".into(), subject: "فقه".into(), due_on: today }],
+    )
+    .await
+    .unwrap();
+    let count = db::progress::hand_in_many(&req, sheet, true, gid::SIDR_FIRST_A, &[(new_id(), ex_id, student)]).await.unwrap();
+    assert_eq!(count, 1);
+    let received = db::progress::received_of(&req.tx, &[ex_id]).await.unwrap();
+    assert_eq!(received, vec![(ex_id, student)]);
+    // Repeating hand-in changes nothing.
+    assert_eq!(db::progress::hand_in_many(&req, sheet, true, gid::SIDR_FIRST_A, &[(new_id(), ex_id, student)]).await.unwrap(), 0);
+
+    // Term note & goals with from_photo = true.
+    db::progress::write_notes(
+        &req,
+        sheet,
+        true,
+        term_id,
+        &[(new_id(), student, db::progress::Note { feedback: "أحسن في: المثابرة".into(), home_activity: "قراءة".into() })],
+    )
+    .await
+    .unwrap();
+    db::progress::set_goals_from_sheet(
+        &req,
+        sheet,
+        true,
+        domain::progress::PeriodKind::Term,
+        &[(new_id(), student, domain::progress::Goals { new: 4, revision: 8 })],
+    )
+    .await
+    .unwrap();
+    req.commit().await.unwrap();
+
+    // Another school never sees Sidr's custom choices.
+    let mut app_other = db.app().await;
+    let req_other = db.act_as(&mut app_other, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    assert_eq!(paper::choices(&req_other.tx).await.unwrap()[0], domain::paper::DEFAULT_CHOICES[0]);
+}

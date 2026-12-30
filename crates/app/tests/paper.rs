@@ -677,3 +677,132 @@ async fn memorisation_save_records_from_photo() {
     let ev_photo: bool = o.query_one("SELECT from_photo FROM paper_sheet_events WHERE sheet_id = $1 AND kind = 'entered' LIMIT 1", &[&start_id]).await.unwrap().get(0);
     assert!(ev_photo);
 }
+
+/// 061 Phase 5: choices settings, exercises, end-of-term and availability sheets over API and web.
+#[tokio::test]
+async fn paper_phase5_choices_exercises_term_and_availability() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let teacher = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let api = format!("/api/v1/m/{}", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let req_json = |method: Method, uri: String, tok: &str, body: serde_json::Value| {
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("authorization", format!("Bearer {tok}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let parsed = |reply: &Reply| serde_json::from_str::<serde_json::Value>(&reply.body).unwrap_or_default();
+
+    // Non-office teacher gets 404 on choices.
+    assert_eq!(site.send(req_json(Method::GET, format!("{api}/paper/choices"), &teacher, serde_json::Value::Null)).await.status, StatusCode::NOT_FOUND);
+
+    // Choices GET/PUT + validation.
+    let initial = parsed(&site.send(req_json(Method::GET, format!("{api}/paper/choices"), &director, serde_json::Value::Null)).await);
+    assert_eq!(initial["labels"].as_array().unwrap().len(), 9);
+    let bad = site.send(req_json(Method::PUT, format!("{api}/paper/choices"), &director, serde_json::json!({ "labels": ["واحد"] }))).await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let labels = ["المثابرة", "المشاركة", "التحسّن", "الانتباه", "المراجعة", "ترتيب الكراس", "مراجعة يومية", "قراءة", "تكرار الحفظ"];
+    let put = site.send(req_json(Method::PUT, format!("{api}/paper/choices"), &director, serde_json::json!({ "labels": labels }))).await;
+    assert_eq!(put.status, StatusCode::NO_CONTENT);
+    let after = parsed(&site.send(req_json(Method::GET, format!("{api}/paper/choices"), &director, serde_json::Value::Null)).await);
+    assert_eq!(after["labels"][0], "المثابرة");
+
+    // Put Amina on paper, ensure a session exists today, and print exercises + term + availability.
+    let session = new_id();
+    o.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '08:00', TIME '09:00', $5, 'scheduled', 'one_off')",
+        &[&session, &ids::SIDR, &gid::SIDR_FIRST_A, &today, &staff::STAFF_SIDR_AMINA],
+    )
+    .await
+    .unwrap();
+    site.send(req_json(Method::PUT, format!("{api}/staff/{}/work", staff::STAFF_SIDR_AMINA), &director, serde_json::json!({ "on_paper": true }))).await;
+    let print_res = site
+        .send(req_json(
+            Method::POST,
+            format!("{api}/paper/print"),
+            &director,
+            serde_json::json!({
+                "week": today.to_string(),
+                "staff_ids": [staff::STAFF_SIDR_AMINA],
+                "parts": ["attendance", "exercises", "term", "availability"],
+            }),
+        ))
+        .await;
+    assert_eq!(print_res.status, StatusCode::OK, "{}", print_res.body);
+
+    // Save exercises sheet with one new handwritten exercise.
+    let ex_sheet: Uuid = o.query_one("SELECT id FROM paper_sheets WHERE kind = 'exercises' ORDER BY number DESC LIMIT 1", &[]).await.unwrap().get(0);
+    let ex_entry = parsed(&site.send(req_json(Method::GET, format!("{api}/paper/sheets/{ex_sheet}"), &director, serde_json::Value::Null)).await);
+    assert_eq!(ex_entry["sheet"]["kind"], "exercises");
+    let ex_save = site
+        .send(req_json(
+            Method::PUT,
+            format!("{api}/paper/sheets/{ex_sheet}"),
+            &director,
+            serde_json::json!({
+                "batch_id": new_id(),
+                "from_photo": true,
+                "rows": [],
+                "new_exercises": [{ "title": "حفظ السورة", "subject": "قرآن", "due": today.to_string() }],
+            }),
+        ))
+        .await;
+    assert_eq!(ex_save.status, StatusCode::OK, "{}", ex_save.body);
+    let created_ex: i64 = o.query_one("SELECT count(*) FROM progress_exercises WHERE sheet_id = $1 AND from_photo", &[&ex_sheet]).await.unwrap().get(0);
+    assert_eq!(created_ex, 1);
+
+    // Save end-of-term sheet: overflow refused with 422, valid composed note saved.
+    let tm_sheet: Uuid = o.query_one("SELECT id FROM paper_sheets WHERE kind = 'term' ORDER BY number DESC LIMIT 1", &[]).await.unwrap().get(0);
+    let tm_entry = parsed(&site.send(req_json(Method::GET, format!("{api}/paper/sheets/{tm_sheet}"), &director, serde_json::Value::Null)).await);
+    let pupil = tm_entry["printed_students"][0].as_str().unwrap().to_string();
+    let too_long = site
+        .send(req_json(
+            Method::PUT,
+            format!("{api}/paper/sheets/{tm_sheet}"),
+            &director,
+            serde_json::json!({
+                "batch_id": new_id(),
+                "rows": [{ "student_id": pupil, "choices": [0], "feedback": "م".repeat(280), "home_activity": "" }],
+            }),
+        ))
+        .await;
+    assert_eq!(too_long.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", too_long.body);
+    let tm_save = site
+        .send(req_json(
+            Method::PUT,
+            format!("{api}/paper/sheets/{tm_sheet}"),
+            &director,
+            serde_json::json!({
+                "batch_id": new_id(),
+                "rows": [{ "student_id": pupil, "choices": [0, 3, 7], "feedback": "مستوى جيد", "home_activity": "", "goal_new": 3, "goal_review": 6 }],
+            }),
+        ))
+        .await;
+    assert_eq!(tm_save.status, StatusCode::OK, "{}", tm_save.body);
+    let note_row = o.query_one("SELECT feedback, home_activity FROM progress_notes WHERE sheet_id = $1 LIMIT 1", &[&tm_sheet]).await.unwrap();
+    assert!(note_row.get::<_, String>(0).contains("المثابرة"));
+    assert_eq!(note_row.get::<_, String>(1), "قراءة");
+
+    // Save availability sheet.
+    let av_sheet: Uuid = o.query_one("SELECT id FROM paper_sheets WHERE kind = 'availability' ORDER BY number DESC LIMIT 1", &[]).await.unwrap().get(0);
+    let av_save = site
+        .send(req_json(
+            Method::PUT,
+            format!("{api}/paper/sheets/{av_sheet}"),
+            &director,
+            serde_json::json!({
+                "batch_id": new_id(),
+                "windows": [{ "weekday": 7, "start": "08:00", "end": "10:00" }],
+            }),
+        ))
+        .await;
+    assert_eq!(av_save.status, StatusCode::OK, "{}", av_save.body);
+    let wins: i64 = o.query_one("SELECT count(*) FROM staff_availability WHERE staff_id = $1 AND removed_at IS NULL", &[&staff::STAFF_SIDR_AMINA]).await.unwrap().get(0);
+    assert_eq!(wins, 1);
+}

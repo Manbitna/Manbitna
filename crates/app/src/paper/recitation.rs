@@ -96,7 +96,19 @@ pub async fn plan(
         let missing: Vec<Enrolment> =
             enrolments.iter().filter(|e| e.group_id == *group && e.ends_on.is_none() && !chosen.contains_key(&e.student_id)).cloned().collect();
         if !missing.is_empty() {
-            out.push(Planned { kind: Kind::Start, staff_id: staff, group_id: *group, session_id: None, sessions: Vec::new(), students: missing, rows: Value::Null });
+            let label = sessions.iter().find(|s| s.group_id == *group).map(|s| s.group_label.clone()).unwrap_or_default();
+            out.push(Planned {
+                kind: Kind::Start,
+                staff_id: staff,
+                group_id: Some(*group),
+                group_label: label,
+                session_id: None,
+                term_id: None,
+                sessions: Vec::new(),
+                students: missing,
+                rows: Value::Null,
+                extra: Map::new(),
+            });
         }
     }
     for session in sessions {
@@ -108,11 +120,14 @@ pub async fn plan(
         out.push(Planned {
             kind: Kind::Recitation,
             staff_id: staff,
-            group_id: session.group_id,
+            group_id: Some(session.group_id),
+            group_label: session.group_label.clone(),
             session_id: Some(session.id),
+            term_id: None,
             sessions: vec![session],
             students: pupils,
             rows: Value::Object(rows),
+            extra: Map::new(),
         });
     }
     Ok(out)
@@ -186,16 +201,16 @@ impl From<db::Error> for Refused {
     }
 }
 
-fn refuse(key: &'static str) -> Refused {
+pub(super) fn refuse(key: &'static str) -> Refused {
     Refused::Rows(vec![(None, key)])
 }
 
 /// The same for a row of the same post, so posting twice records once.
-fn derived(batch: Uuid, row: usize, column: u128) -> Uuid {
+pub(super) fn derived(batch: Uuid, row: usize, column: u128) -> Uuid {
     Uuid::from_u128(batch.as_u128().wrapping_add((row as u128 + 1) << 32 | column))
 }
 
-fn open(standing: &Standing, kind: Kind) -> Result<(), Refused> {
+pub(super) fn open(standing: &Standing, kind: Kind) -> Result<(), Refused> {
     if standing.sheet.kind != kind || standing.state == State::Replaced {
         return Err(refuse("paper-error-not-allowed"));
     }
@@ -205,7 +220,7 @@ fn open(standing: &Standing, kind: Kind) -> Result<(), Refused> {
     Ok(())
 }
 
-async fn close(req: &Request<'_>, standing: &Standing, keep_open: bool, from_photo: bool, uuid: &impl Fn() -> Uuid) -> db::Result<()> {
+pub(super) async fn close(req: &Request<'_>, standing: &Standing, keep_open: bool, from_photo: bool, uuid: &impl Fn() -> Uuid) -> db::Result<()> {
     let sheet = standing.sheet.id;
     paper::record_entered(req, uuid(), sheet, from_photo).await?;
     if !keep_open {
