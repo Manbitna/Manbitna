@@ -72,6 +72,7 @@ every app test as a routine check: each takes several minutes, and CI runs them 
 | New school data | the access module `demo_template::` |
 | `locales/*.ftl` | `cargo run -p i18n-export`, then `cargo test -p i18n` |
 | A screen on Android or iPhone | that app's test class, then `cargo run -p tokens -- parity` |
+| OpenTofu or deploy config in `infra/` | `tofu fmt -check -recursive -diff infra`, then `tofu -chdir=infra/<dir> validate` (run `tofu providers lock` when changing providers) |
 
 - Find the files by searching the tests for the function, route, table or string you touched.
 - Database tests return early and pass when there is no database. Set `DATABASE_URL_OWNER` and
