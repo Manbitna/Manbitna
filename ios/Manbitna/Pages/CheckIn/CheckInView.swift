@@ -194,16 +194,19 @@ struct CheckInView: View {
             )
             .accessibilityIdentifier("scan.camera-problem")
             // Asking again shows nothing once refused: only the phone's settings can allow it (028 FR-010).
-            if problem == .denied {
-                MbButton(l10n.t("scan-open-settings"), size: .wide) {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            if problem == .denied || onRegisters != nil || (info != nil && onBack != nil) {
+                MbButtonRow {
+                    if let onRegisters {
+                        MbButton(l10n.t("scan-open-registers"), variant: .secondary, size: .wide, action: onRegisters)
+                    } else if info != nil, let onBack {
+                        MbButton(l10n.t("scan-manual-fallback"), variant: .secondary, size: .wide, action: onBack)
+                    }
+                    if problem == .denied {
+                        MbButton(l10n.t("scan-open-settings"), size: .wide) {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    }
                 }
-            }
-            if let onRegisters {
-                MbButton(l10n.t("scan-open-registers"), variant: .secondary, size: .wide, action: onRegisters)
-            }
-            if info != nil, let onBack {
-                MbButton(l10n.t("scan-manual-fallback"), variant: .secondary, size: .wide, action: onBack)
             }
         }
     }

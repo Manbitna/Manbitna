@@ -1,0 +1,1509 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manbitna · 062 · Mobile screen fixes (mockups)</title>
+<link rel="stylesheet" href="../../../static/css/tokens.css">
+<link rel="stylesheet" href="../../../static/css/base.css">
+<link rel="stylesheet" href="../../../static/css/components.css">
+<style>
+@font-face{font-family:"Noto Kufi Arabic";src:url("../../../static/fonts/noto-kufi-arabic.woff2") format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:url("../../../static/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}
+
+*{box-sizing:border-box}
+body{margin:0;background:#E7E2D8;color:var(--mb-fg);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.m-wrap{max-width:1320px;margin:0 auto;padding:28px 24px 64px;display:grid;gap:48px}
+.m-doc{direction:ltr;text-align:left;color:#221E18;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif}
+.m-doc h1{margin:0 0 6px;font-size:24px;font-weight:700;letter-spacing:-0.01em}
+.m-doc h2{margin:0 0 6px;font-size:19px;font-weight:700}
+.m-doc p{margin:0;font-size:14px;line-height:1.55;max-width:860px;color:#464037}
+.m-nav-top{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;direction:ltr}
+.m-nav-top a{display:inline-flex;align-items:center;padding:6px 12px;border-radius:999px;background:#FFFDF9;border:1px solid #DDD3C2;color:#0F5A50;text-decoration:none;font-size:13px;font-weight:600}
+.m-nav-top a:hover{background:#EFE8DB}
+.m-sec{display:grid;gap:16px}
+.m-tools{direction:ltr;text-align:left;display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#FFFDF9;border:1px solid #DDD3C2;border-radius:12px;padding:10px 14px;font-size:13px;color:#221E18}
+.m-tools label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+.m-tools input[type="checkbox"]{width:16px;height:16px;accent-color:#0F5A50}
+.bn.toast-err{position:absolute;bottom:76px;inset-inline:12px;z-index:20;box-shadow:0 8px 24px -10px rgba(34,30,24,0.32)}
+.m-tools .m-status{color:#575044;font-weight:400;margin-left:auto}
+.m-row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;direction:ltr}
+figure{margin:0;display:grid;gap:8px;align-content:start}
+figcaption{direction:ltr;text-align:left;font-size:13px;line-height:1.45;color:#221E18;max-width:360px}
+figcaption b{display:block;font-size:13.5px;margin-bottom:2px}
+figcaption .tag{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;margin-right:6px;vertical-align:middle}
+figcaption .tag.bad{background:#F8E1DE;color:#AF3026}
+figcaption .tag.good{background:#E2F0E9;color:#1F6D44}
+figcaption .tag.and{background:#E8ECF4;color:#4D6280}
+
+/* Phone frame */
+.ph{position:relative;direction:rtl;width:360px;height:780px;border-radius:40px;border:8px solid #1C1A17;background:var(--mb-bg);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 16px 36px -18px rgba(34,30,24,0.35)}
+.ph.short{height:760px}
+.ph.tall{height:820px}
+.ph.and{border-radius:30px;border-width:7px}
+
+/* Status bar */
+.m-st{flex:none;display:flex;justify-content:space-between;align-items:center;padding:8px 18px 4px;direction:ltr;font-size:12px;font-weight:600;line-height:16px;color:var(--mb-fg);background:var(--mb-raised)}
+.m-st.green{background:var(--mb-main);color:var(--mb-on-main)}
+.m-st .ic-row{display:flex;align-items:center;gap:5px}
+
+/* App bar */
+.m-bar{flex:none;display:flex;align-items:center;gap:8px;min-height:54px;padding:4px 12px 10px;background:var(--mb-raised);border-bottom:1px solid var(--mb-line)}
+.m-bar.and{min-height:56px;padding:4px 8px 8px}
+.m-bar .back{width:40px;height:40px;border-radius:20px;display:grid;place-items:center;color:var(--mb-fg);background:var(--mb-bg);border:1px solid var(--mb-line);flex:none}
+.m-bar.and .back{background:transparent;border:0}
+.m-bar .title{flex:1;min-width:0;font-family:"Noto Kufi Arabic",system-ui,sans-serif;font-weight:600;font-size:17px;line-height:24px;color:var(--mb-fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-bar .pill-acts{display:flex;align-items:center;gap:2px;background:var(--mb-surface);border:1px solid var(--mb-line);border-radius:999px;padding:2px 6px}
+.m-bar .pill-acts span{width:34px;height:34px;display:grid;place-items:center;color:var(--mb-fg)}
+
+/* Body scroll area */
+.m-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;position:relative;display:flex;flex-direction:column}
+.m-pad{padding:12px 14px 18px;display:grid;gap:12px;align-content:start}
+.m-pad.tight{padding:12px 12px 16px;gap:10px}
+
+/* Bottom nav */
+.m-bnav{flex:none;display:flex;justify-content:space-around;align-items:flex-start;padding:8px 4px 14px;background:var(--mb-raised);border-top:1px solid var(--mb-line)}
+.ph.and .m-bnav{padding:8px 4px 10px}
+.m-bnav .it{flex:1;display:grid;justify-items:center;gap:2px;font-size:11px;line-height:15px;color:var(--mb-fg2);position:relative}
+.m-bnav .it .ico{height:30px;min-width:48px;border-radius:999px;display:grid;place-items:center}
+.m-bnav .it.on{color:var(--mb-main-text);font-weight:600}
+.m-bnav .it.on .ico{background:var(--mb-main-tint)}
+.m-bnav .it.scan .ico{width:44px;height:44px;min-width:44px;margin-top:-6px;border-radius:22px;background:var(--mb-main);color:var(--mb-on-main)}
+.m-bnav .it.scan{gap:1px}
+.m-bnav .it .bdg{position:absolute;top:-2px;right:calc(50% - 2px);background:var(--mb-main);color:var(--mb-on-main);font-size:10px;font-weight:600;line-height:1;padding:2px 5px;border-radius:999px}
+
+/* Cards and rows */
+.card{background:var(--mb-raised);border:1px solid var(--mb-line);border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(74,54,24,0.05),0 10px 24px -16px rgba(74,54,24,0.16)}
+.card.flat{box-shadow:none}
+.hair{height:1px;background:var(--mb-line);margin:0}
+.hair.inset{margin-inline:14px}
+
+/* Banners */
+.bn{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid;font-size:13px;line-height:20px;background:var(--mb-raised)}
+.bn.info{border-color:var(--mb-excused);border-inline-start-width:4px;color:var(--mb-fg)}
+.bn.info svg{color:var(--mb-excused);margin-top:2px}
+.bn.err{border-color:var(--mb-absent);border-inline-start-width:4px;color:var(--mb-fg)}
+.bn.err svg{color:var(--mb-absent);margin-top:2px}
+.bn-txt{flex:1;min-width:0}
+.bn-txt b{display:block;font-weight:600;font-size:13px}
+.bn-txt small{display:block;color:var(--mb-fg2);font-size:12px;line-height:18px;margin-top:1px}
+.bn .bn-act{background:none;border:0;color:var(--mb-main-text);font:600 12.5px "IBM Plex Sans Arabic",sans-serif;padding:2px 4px;cursor:pointer;white-space:nowrap}
+
+/* Spinner */
+.spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(15,90,80,0.22);border-top-color:var(--mb-main);margin:2px auto 0;animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* Notification preferences table */
+.email-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 14px;background:var(--mb-surface);border:1px solid var(--mb-line);border-radius:14px;font-size:12.5px;color:var(--mb-fg2)}
+.email-bar .ltr{direction:ltr;unicode-bidi:isolate;color:var(--mb-fg);font-weight:600}
+.np-head{display:grid;grid-template-columns:1fr 52px 52px;align-items:center;padding:8px 14px;background:var(--mb-surface);font-size:12px;font-weight:600;color:var(--mb-fg2)}
+.np-head span:not(:first-child){text-align:center}
+.np-row{display:grid;grid-template-columns:1fr 52px 52px;align-items:center;min-height:44px;padding:6px 14px;gap:4px;background:var(--mb-raised)}
+.np-row.noborder{border-top:0}
+.np-row.bdr{border-top:1px solid var(--mb-line)}
+.np-row.grp-split{border-top:2px solid var(--mb-line)}
+.np-label{font-size:13.5px;line-height:19px;color:var(--mb-fg);display:grid}
+.np-label small{font-size:11px;line-height:15px;color:var(--mb-fg2);font-weight:400}
+.np-cell{display:grid;place-items:center}
+
+/* Switch - Broken states matching current code */
+.sw-bad{width:44px;height:24px;border-radius:999px;padding:2px;display:flex;align-items:center;border:0;background:var(--mb-stone);justify-content:flex-start}
+.sw-bad.on{background:var(--mb-main);justify-content:flex-end}
+.sw-bad.frozen.on{background:rgba(15,90,80,0.32);justify-content:flex-end}
+.sw-bad.frozen.off{background:#F1ECE3;justify-content:flex-start}
+.sw-bad.disabled-off{background:var(--mb-line);justify-content:flex-start}
+.sw-bad i{width:20px;height:20px;border-radius:50%;background:var(--mb-bg);display:block}
+.sw-bad.on i{background:var(--mb-on-main)}
+.sw-bad.frozen.on i{background:rgba(246,242,234,0.85)}
+.sw-bad.frozen.off i{background:#F6F2EA}
+
+/* Switch - Fixed 4-state tokens */
+.sw{position:relative;width:44px;height:24px;border-radius:999px;padding:2px;border:1px solid var(--mb-line-strong);background:var(--mb-line-strong);display:inline-flex;align-items:center;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease;flex:none}
+.sw i{width:18px;height:18px;border-radius:50%;background:var(--mb-raised);display:block;box-shadow:0 1px 2px rgba(34,30,24,0.18);transform:translateX(0);transition:transform 140ms ease}
+.sw.on{background:var(--mb-main);border-color:var(--mb-main)}
+.sw.on i{background:var(--mb-on-main);transform:translateX(-20px)}
+.sw.locked{cursor:not-allowed;opacity:1}
+.sw.locked.on{background:rgba(15,90,80,0.50);border-color:transparent}
+.sw.locked.on i{background:var(--mb-on-main);box-shadow:none;transform:translateX(-20px)}
+.sw.disabled{cursor:not-allowed;background:var(--mb-sunken);border-color:var(--mb-line-strong)}
+.sw.disabled i{background:var(--mb-surface);box-shadow:none;border:1px solid var(--mb-line);transform:translateX(0)}
+.sw.saving::after{content:"";position:absolute;inset:-3px;border-radius:999px;border:1.5px solid rgba(15,90,80,0.45);animation:pulse 0.7s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:0.25}to{opacity:0.85}}
+
+/* Android Material-proportioned tweak */
+.ph.and .sw{height:26px;width:46px}
+.ph.and .sw i{width:20px;height:20px}
+.ph.and .sw.on i,.ph.and .sw.locked.on i{transform:translateX(-20px)}
+
+/* Record hero */
+.hero{position:relative;isolation:isolate;overflow:hidden;flex:none;background:var(--mb-main);color:var(--mb-on-main);padding:4px 12px 14px;display:grid;justify-items:center;gap:6px}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:url("../../../static/img/lattice.svg") repeat;background-size:56px 56px;opacity:0.42;mask:linear-gradient(to left,transparent 15%,#000);-webkit-mask:linear-gradient(to left,transparent 15%,#000)}
+.hero-top{width:100%;display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.hero-top .grp{display:flex;gap:6px}
+.hero-ib{width:40px;height:40px;border-radius:12px;background:rgba(246,242,234,0.12);color:var(--mb-on-main);display:grid;place-items:center;border:0}
+.hero-name{font-family:"Noto Kufi Arabic",system-ui,sans-serif;font-weight:700;font-size:20px;line-height:28px;margin-top:2px;text-align:center}
+.hero-name.compact{margin-top:0;font-size:18px;line-height:26px}
+.hero-pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.hpill{background:rgba(246,242,234,0.16);color:var(--mb-on-main);padding:2px 10px;border-radius:999px;font-size:12px;line-height:18px}
+.hero-meta{font-size:12.5px;line-height:18px;opacity:0.95;text-align:center}
+.hero-acts{width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:4px}
+.hact{background:rgba(246,242,234,0.12);border-radius:10px;padding:8px 4px;display:grid;justify-items:center;gap:3px;font-size:11.5px;line-height:16px}
+
+/* Tabs */
+.tabs{flex:none;display:flex;gap:0;padding:0 8px;background:var(--mb-raised);border-bottom:1px solid var(--mb-line);overflow:hidden;white-space:nowrap}
+.tabs span{padding:0 10px;font-size:13.5px;line-height:42px;font-weight:600;color:var(--mb-fg2);border-bottom:2px solid transparent}
+.tabs span.on{color:var(--mb-main-text);border-color:var(--mb-main)}
+
+/* Buttons */
+.btn{min-height:42px;padding:0 14px;border-radius:10px;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;font-weight:600;font-size:14px;line-height:20px;cursor:default}
+.btn.wide{width:100%}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px}
+.btn.pri{background:var(--mb-main);color:var(--mb-on-main)}
+.btn.tint{background:var(--mb-main-tint);color:var(--mb-main-text)}
+.btn.sec{background:var(--mb-raised);color:var(--mb-fg);border-color:var(--mb-line-strong)}
+.btn.dng{background:var(--mb-raised);color:var(--mb-absent);border-color:var(--mb-absent)}
+.btn-row{display:flex;gap:8px;width:100%}
+.btn-row .btn{flex:1;min-width:0;padding-inline:8px;white-space:nowrap}
+
+/* Avatar */
+.av{width:44px;height:44px;border-radius:50%;background:var(--mb-surface);border:1px solid var(--mb-line-strong);color:var(--mb-fg2);display:grid;place-items:center;font-weight:600;font-size:16px;flex:none}
+.av.tint{background:var(--mb-main-tint);border-color:transparent;color:var(--mb-main-text)}
+
+/* Guardian card */
+.gcard{padding:12px;display:grid;gap:10px}
+.gcard-bad{padding:12px;display:grid;gap:0}
+.ghead{display:flex;align-items:center;gap:10px}
+.ghead .meta{flex:1;min-width:0;display:grid;gap:2px}
+.ghead b{font-size:15px;font-weight:600;line-height:21px;color:var(--mb-fg)}
+.ghead small{font-size:12.5px;line-height:18px;color:var(--mb-fg2)}
+.more-ib{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;color:var(--mb-fg);flex:none}
+
+/* Section headers */
+.sec-h{font-family:"Noto Kufi Arabic",system-ui,sans-serif;font-weight:600;font-size:16px;line-height:24px;color:var(--mb-fg);padding:2px 2px 0}
+.sec-h.double-pad{padding-inline:18px}
+
+/* Chips */
+.chip{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:2px 10px;border-radius:999px;font-size:12.5px;font-weight:600;line-height:18px;white-space:nowrap}
+.chip.neu{background:var(--mb-sunken);color:var(--mb-fg2)}
+.chip.ok{background:rgba(31,109,68,0.12);color:var(--mb-present)}
+.chip.late{background:rgba(136,85,14,0.12);color:var(--mb-late)}
+
+/* Facts card */
+.facts-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;padding:14px}
+.facts-grid div{display:grid;gap:2px}
+.facts-grid small{font-size:12px;color:var(--mb-fg2);line-height:17px}
+.facts-grid b{font-size:14px;font-weight:600;color:var(--mb-fg);line-height:20px}
+.card-foot-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-top:1px solid var(--mb-line)}
+.card-foot-row .lbl{font-size:13px;font-weight:600;color:var(--mb-fg2);margin-inline-end:6px;white-space:nowrap}
+.card-foot-row .btn{white-space:nowrap;flex:none}
+.card-foot-row .pair{display:flex;align-items:center;gap:6px;min-width:0}
+
+/* Empty guardian compact card */
+.empty-g{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.empty-g .txt{flex:1;min-width:0}
+.empty-g b{display:block;font-size:14px;font-weight:600;color:var(--mb-fg)}
+.empty-g small{display:block;font-size:12px;color:var(--mb-fg2)}
+
+/* Bloated empty state (before) */
+.empty-bad{display:grid;justify-items:center;gap:8px;padding:18px 16px;text-align:center}
+.empty-bad .disc{width:60px;height:60px;border-radius:30px;background:var(--mb-main-tint);color:var(--mb-main-text);display:grid;place-items:center}
+
+/* Floating row (before) */
+.float-row{display:flex;align-items:center;justify-content:space-between;padding:2px 2px}
+
+/* Overflow sheet preview */
+.menu-preview{background:var(--mb-raised);border:1px solid var(--mb-line);border-radius:16px;padding:10px 12px;display:grid;gap:6px;direction:rtl}
+.menu-preview .mh{font-size:12px;font-weight:600;color:var(--mb-fg2);direction:ltr;text-align:left;margin-bottom:2px}
+.menu-preview .mi{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mb-fg);padding:4px 2px}
+.menu-preview .mi.d{color:var(--mb-absent);border-top:1px solid var(--mb-line);padding-top:8px;margin-top:2px}
+.menu-preview .mtile{width:28px;height:28px;border-radius:8px;background:var(--mb-main-tint);color:var(--mb-main-text);display:grid;place-items:center;flex:none}
+.menu-preview .mi.d .mtile{background:rgba(175,48,38,0.12);color:var(--mb-absent)}
+
+/* DataView */
+.dv-card{background:var(--mb-raised);border:1px solid var(--mb-line);border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(74,54,24,0.05),0 10px 24px -16px rgba(74,54,24,0.16)}
+.dv-tabs-wrap{position:relative;padding-top:8px;overflow:hidden}
+.dv-tabs{display:flex;gap:4px;padding:0 12px;overflow:hidden;white-space:nowrap;align-items:center}
+.dv-tab{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border-radius:10px;font-size:13.5px;font-weight:600;color:var(--mb-fg2);flex:none}
+.dv-tab.on{background:var(--mb-main-tint);color:var(--mb-main-text)}
+.dv-tab em{font-style:normal;font-size:12px;font-weight:500}
+.dv-fade-bad{position:absolute;inset-block:8px 0;inset-inline-start:0;width:64px;display:flex;align-items:center;justify-content:flex-start;padding-inline-start:4px;background:linear-gradient(to left,var(--mb-raised) 48%,rgba(255,255,255,0));color:var(--mb-main-text)}
+.dv-fade-good{position:absolute;inset-block:8px 0;inset-inline-start:0;width:30px;display:flex;align-items:center;justify-content:flex-start;padding-inline-start:2px;background:linear-gradient(to left,var(--mb-raised) 38%,rgba(255,255,255,0));color:var(--mb-main-text)}
+.dv-bar-bad{padding:8px 12px;display:grid;gap:4px}
+.dv-bar-good{padding:8px 10px;display:flex;align-items:center;gap:4px}
+.dv-search{flex:1;min-width:0;height:40px;border:1px solid var(--mb-stone);border-radius:10px;background:var(--mb-raised);display:flex;align-items:center;gap:6px;padding:0 10px;font-size:13.5px;color:var(--mb-fg2);overflow:hidden}
+.dv-search span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dv-icons-bad{display:flex;justify-content:flex-end;gap:2px}
+.dv-icons-good{display:flex;align-items:center;gap:0;flex:none}
+.dv-ib{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;color:var(--mb-fg);flex:none}
+.dv-row-bad{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--mb-line)}
+.dv-row-bad .col{flex:1;min-width:0;display:grid;gap:8px}
+.dv-row-bad b{font-size:15px;font-weight:600}
+.dv-row-bad small{display:block;font-size:13px;color:var(--mb-fg2);line-height:18px}
+.dv-row-good{padding:12px 14px;border-top:1px solid var(--mb-line);display:grid;gap:10px}
+.dv-row-good .top{display:flex;align-items:center;gap:8px}
+.dv-row-good .top .txt{flex:1;min-width:0;display:grid;gap:2px}
+.dv-row-good .top b{font-size:15px;font-weight:600;line-height:21px}
+.dv-row-good .top small{font-size:13px;color:var(--mb-fg2);line-height:18px}
+.dv-foot{display:flex;align-items:center;padding:12px 14px;border-top:1px solid var(--mb-line);font-size:13px;color:var(--mb-fg2)}
+
+/* Sheets / overlays / extra components for Sections 5-9 */
+.sheet-scrim{position:absolute;inset:0;background:rgba(18,20,23,0.44);display:flex;align-items:flex-end;z-index:10}
+.sheet-panel{width:100%;background:var(--mb-raised);border-radius:22px 22px 0 0;display:grid;gap:0;overflow:hidden;box-shadow:0 -8px 28px -12px rgba(18,20,23,0.32)}
+.sheet-grab{width:38px;height:4px;border-radius:2px;background:var(--mb-line-strong);margin:8px auto 2px}
+.sheet-head{padding:8px 16px 10px;font-family:"Noto Kufi Arabic",system-ui,sans-serif;font-weight:600;font-size:16px;color:var(--mb-fg)}
+.sheet-body{padding:4px 16px 14px;display:grid;gap:10px}
+.sheet-foot{padding:12px 16px 18px;border-top:1px solid var(--mb-line);background:var(--mb-raised)}
+.fld{display:grid;gap:4px}
+.fld label{font-size:12.5px;font-weight:600;color:var(--mb-fg)}
+.fld-box{min-height:40px;padding:0 12px;border:1px solid var(--mb-stone);border-radius:10px;background:var(--mb-raised);display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--mb-fg)}
+.fld-box.m3{border-radius:4px;background:transparent;border-color:#79747E;min-height:44px}
+.fld-m3-lbl{font-size:11px;color:#49454F;background:#F3EDF7;padding:0 4px;margin-bottom:-11px;margin-inline-start:10px;width:fit-content;z-index:1;position:relative}
+.m3-card{background:#FEF7FF;border:1px solid #CAC4D0;border-radius:12px;padding:12px;display:grid;gap:10px}
+.m3-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:8px;border:1px solid #79747E;font-size:12.5px;color:#1D1B20;background:transparent}
+.m3-chip.on{background:#E8DEF8;border-color:transparent;color:#1D192B;font-weight:600}
+.m3-btn{min-height:40px;border-radius:20px;background:#6750A4;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:600;padding:0 18px}
+.m3-spin{width:28px;height:28px;border-radius:50%;border:3px solid rgba(103,80,164,0.18);border-top-color:#6750A4;margin:10px auto}
+.list-row{display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--mb-raised);border-top:1px solid var(--mb-line)}
+.list-row.first{border-top:0}
+.list-row.bare{background:transparent;padding-inline:2px;border-top:1px solid var(--mb-line)}
+.list-row .txt{flex:1;min-width:0;display:grid;gap:1px}
+.list-row b{font-size:14px;font-weight:600;color:var(--mb-fg)}
+.list-row small{font-size:12px;color:var(--mb-fg2)}
+.tile-ic{width:36px;height:36px;border-radius:10px;background:var(--mb-main-tint);color:var(--mb-main-text);display:grid;place-items:center;flex:none}
+.otp-row{display:flex;justify-content:center;gap:8px;direction:ltr;margin:6px 0}
+.otp-box{width:38px;height:46px;border:1px solid var(--mb-stone);border-radius:10px;background:var(--mb-raised);display:grid;place-items:center;font-size:20px;font-weight:600;color:var(--mb-fg)}
+.otp-box.on{border:2px solid var(--mb-main)}
+.btn-spin{width:15px;height:15px;border-radius:50%;border:2px solid rgba(246,242,234,0.35);border-top-color:var(--mb-on-main);animation:sp 0.9s linear infinite;flex:none}
+.btn-spin.dark{border-color:rgba(15,90,80,0.25);border-top-color:var(--mb-main-text)}
+.wk-mini{display:grid;grid-template-columns:34px repeat(6,1fr);font-size:10.5px;border-top:1px solid var(--mb-line)}
+.wk-mini div{padding:6px 2px;text-align:center;border-inline-start:1px solid var(--mb-line);color:var(--mb-fg2)}
+.wk-mini .blk{background:var(--mb-main-tint);color:var(--mb-main-text);font-weight:600;border-radius:4px;margin:2px}
+.pal-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pal-dot{height:28px;border-radius:8px;border:1px solid var(--mb-line)}
+.pal-dot.sel{outline:2px solid var(--mb-main);outline-offset:2px}
+.chip-btn-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.ph.bare-m3{background:#F3EDF7}
+
+/* Note strip inside mockup */
+.callout-bad{position:relative;outline:2px dashed rgba(175,48,38,0.55);outline-offset:2px;border-radius:10px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+
+/* Responsive */
+@media(max-width:780px){
+  .m-wrap{padding:16px 12px 48px}
+  .ph{width:100%;max-width:360px}
+}
+</style>
+</head>
+<body>
+
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-ellipsis" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-ellipsis-v" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-clipboard-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></symbol>
+  <symbol id="i-book-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v16"/><path d="M20 19a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2l-4 0a5 5 0 0 0-4 2 5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/></symbol>
+  <symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4a2 2 0 0 1 1.8 1.1l.4.9A2 2 0 0 0 18 7h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2a2 2 0 0 0 1.8-1l.4-.9A2 2 0 0 1 10 4z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+  <symbol id="i-funnel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20a1 1 0 0 0 .55.9l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .5-1.3L21.7 4.7A1 1 0 0 0 21 3H3a1 1 0 0 0-.7 1.7l7.2 8a2 2 0 0 1 .5 1.3z"/></symbol>
+  <symbol id="i-columns" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+  <symbol id="i-circle-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+  <symbol id="i-circle-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-arrow-up-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+</svg>
+
+<div class="m-wrap">
+  <header class="m-doc">
+    <h1>062 · Mobile screen fixes (iPhone &amp; Android parity)</h1>
+    <p>Before / after mockups for the four initial screens (Sections 1–4, Q1–Q4 approved) plus systemic UI traps found in the full non-demo walkdown (Sections 5–9). Fictional data only (Waha · Sidr · Arabic RTL). Click any switch in Section 1 to verify optimistic updates without layout jumps.</p>
+    <nav class="m-nav-top">
+      <a href="#s1">1 · Notification preferences</a>
+      <a href="#s2">2 · Student: Family</a>
+      <a href="#s3">3 · Student: Overview</a>
+      <a href="#s4">4 · Pending enrolment</a>
+      <a href="#s5">5 · Guardian &amp; Staff records</a>
+      <a href="#s6">6 · Sheet &amp; dialog footers</a>
+      <a href="#s7">7 · Home stacked green &amp; cards</a>
+      <a href="#s8">8 · Jumping spinners &amp; freezes</a>
+      <a href="#s9">9 · Crowded rows &amp; M3 drift</a>
+    </nav>
+  </header>
+
+  <!-- SECTION 1 -->
+  <section class="m-sec" id="s1">
+    <div class="m-doc">
+      <h2>1 · Notification preferences (تفضيلات التنبيهات)</h2>
+      <p>Fixes the top spinner jump and full-screen switch freeze on every toggle, disabled-OFF contrast (cream pill on cream ground), missing table header/hairlines, scattered mandatory rows, and the bottom push-unavailable line clipped by the tab bar.</p>
+    </div>
+    <div class="m-tools">
+      <label><input type="checkbox" id="sim-fail"> Simulate API failure on next toggle (tests single-switch revert + banner without jumping)</label>
+      <span class="m-status" id="sim-status">Ready · Try clicking switches in Proposed iPhone or Android</span>
+    </div>
+    <div class="m-row" id="sec1-row"></div>
+  </section>
+
+  <!-- SECTION 2 -->
+  <section class="m-sec" id="s2">
+    <div class="m-doc">
+      <h2>2 · Student record · Family tab (الأسرة)</h2>
+      <p>Fixes stacked full-width buttons inside guardian cards (<code>WriteButton</code>, <code>InviteRecordAction</code>, and the call/presence row) and removes the solid green primary button sitting directly below the dark-green hero. Each card keeps one equal-width row of actions; overflow lives under ⋮.</p>
+    </div>
+    <div class="m-row" id="sec2-row"></div>
+  </section>
+
+  <!-- SECTION 3 -->
+  <section class="m-sec" id="s3">
+    <div class="m-doc">
+      <h2>3 · Student record · Overview tab (نبذة)</h2>
+      <p>Fixes double horizontal padding on section headers (32pt instead of 16pt), the oversized uncarded empty-guardian block, floating uncarded insurance and student-invite controls, and the applicant fees state (where the API call returned 404). Android frame shows the populated enrolled state for parity.</p>
+    </div>
+    <div class="m-row" id="sec3-row"></div>
+  </section>
+
+  <!-- SECTION 4 -->
+  <section class="m-sec" id="s4">
+    <div class="m-doc">
+      <h2>4 · Students list · Pending enrolment (الطلاب · بانتظار التسجيل)</h2>
+      <p>Fixes <code>MbListRow</code> putting <code>below</code> inside the text column beside <code>trailing</code> (floating ⋮ and shortening قبول/رفض by 48pt), the wide opaque fade clipping «يحتاجون متابعة», the truncated 55-character search placeholder, and the uneven two-row toolbar.</p>
+    </div>
+    <div class="m-row" id="sec4-row"></div>
+  </section>
+
+  <!-- SECTION 5 -->
+  <section class="m-sec" id="s5">
+    <div class="m-doc">
+      <h2>5 · Guardian &amp; Staff records (ملف وليّ الأمر وملف المعلّم)</h2>
+      <p>Same systemic record-page traps outside Student: async narrow <code>WriteButton</code> pops in above stacked <code>InviteRecordAction</code> and narrow action pairs, <code>InsuranceRow</code> floats uncarded, <code>الأبناء</code> rows sit bare on sand ground, and Android Staff double-pads <code>أوقات التفرّغ</code>.</p>
+    </div>
+    <div class="m-row" id="sec5-row"></div>
+  </section>
+
+  <!-- SECTION 6 -->
+  <section class="m-sec" id="s6">
+    <div class="m-doc">
+      <h2>6 · Stacked sheet &amp; dialog footers (InviteSheet · CallSheet)</h2>
+      <p><code>InviteSheet</code>, <code>StudentCallSheet</code>, <code>PresenceCallSheet</code>, <code>NextStepsSheet</code>, and <code>UnsentSignOutDialog</code> stack full-width or narrow buttons vertically (or omit Cancel on Android). All sheets move to one sticky <code>MbSheetButtons</code> row: Cancel beside the primary action.</p>
+    </div>
+    <div class="m-row" id="sec6-row"></div>
+  </section>
+
+  <!-- SECTION 7 -->
+  <section class="m-sec" id="s7">
+    <div class="m-doc">
+      <h2>7 · Stacked green blocks &amp; lone narrow Home buttons (الرئيسية)</h2>
+      <p>Guardian Home stacks solid <code>.primary</code> «إبلاغ عن غياب» directly under the green header band; Finance Officer Home does the same with «تسجيل دفعة» (and double-pads <code>الرسوم</code> on iOS). iOS notice, presence, and attention cards strand a narrow button on one side instead of using tappable chevron rows.</p>
+    </div>
+    <div class="m-row" id="sec7-row"></div>
+  </section>
+
+  <!-- SECTION 8 -->
+  <section class="m-sec" id="s8">
+    <div class="m-doc">
+      <h2>8 · Layout-jumping spinners &amp; freezes (SignIn · InboxFeedback)</h2>
+      <p><code>SignIn</code> stacks two wide buttons and inserts a duplicate spinner row below the form while the button already spins. <code>InboxFeedback</code> inserts a spinner above 10+ screens (causing double spinners on <code>FamilyNoteView</code> and freezing every control). Use inline button <code>loading</code> and floating error toasts.</p>
+    </div>
+    <div class="m-row" id="sec8-row"></div>
+  </section>
+
+  <!-- SECTION 9 -->
+  <section class="m-sec" id="s9">
+    <div class="m-doc">
+      <h2>9 · Crowded queue rows &amp; Android Material3 drift (غيابات اليوم · الإعدادات)</h2>
+      <p>All four crowded <code>MbDataRow</code> queues (<code>CoverDesk</code>, <code>AbsentPupils</code>, <code>OfficeAbsences</code>, <code>ExtraSessions</code>) inherit the squeezed <code>below</code> beside floating ⋮ bug. Android <code>SchoolSettings</code>, <code>ContextChooser</code>, <code>PeopleScreen</code>, and <code>AttendanceSettings</code> drift into raw Material3 widgets instead of Waha <code>Mb*</code> components.</p>
+    </div>
+    <div class="m-row" id="sec9-row"></div>
+  </section>
+</div>
+
+<script>
+const ic = (name, s=18) => `<svg width="${s}" height="${s}" aria-hidden="true" style="flex:none"><use href="#i-${name}"/></svg>`;
+
+const bnav = (active='school') => `
+  <div class="m-bnav">
+    <div class="it ${active==='home'?'on':''}"><span class="ico">${ic('house',20)}</span><span>الرئيسية</span></div>
+    <div class="it ${active==='today'?'on':''}"><span class="bdg">27</span><span class="ico">${ic('sun',20)}</span><span>اليوم</span></div>
+    <div class="it scan"><span class="ico">${ic('camera',20)}</span><span>المسح</span></div>
+    <div class="it ${active==='msg'?'on':''}"><span class="ico">${ic('msg',20)}</span><span>الرسائل</span></div>
+    <div class="it ${active==='school'?'on':''}"><span class="ico">${ic('grid',20)}</span><span>المدرسة</span></div>
+  </div>`;
+
+const statusBar = (os='ios', green=false) => `
+  <div class="m-st ${green?'green':''}">
+    <span>${os==='ios'?'16:17':'16:17'}</span>
+    <span class="ic-row">${os==='ios'?'●●●● ▮':'▲ ▮'}</span>
+  </div>`;
+
+const appBar = (title, os='ios', rightPill=false) => `
+  <div class="m-bar ${os}">
+    <button class="back" aria-label="رجوع">${ic(os==='ios'?'chevron-right':'arrow-left',20)}</button>
+    <div class="title">${title}</div>
+    ${rightPill ? `<div class="pill-acts"><span>${ic('plus',18)}</span><span>${ic('ellipsis',18)}</span></div>` : ''}
+  </div>`;
+
+/* ==================== SECTION 1: Notification preferences ==================== */
+const prefCatsBad = [
+  {id:'ess', label:'الإعلانات الضرورية', mand:true, push:true, email:true},
+  {id:'cov', label:'الغياب والتعويض', mand:true, push:true, email:true},
+  {id:'sch', label:'إعلانات المدرسة', mand:false, push:true, email:false},
+  {id:'pm',  label:'الرسائل الخاصة', mand:false, push:true, email:true},
+  {id:'reg', label:'تذكيرات سجل الحضور', mand:false, push:true, email:false},
+  {id:'att', label:'الحضور', mand:false, push:true, email:false},
+  {id:'cnv', label:'المحادثات', mand:false, push:true, email:false},
+  {id:'sug', label:'الاقتراحات', mand:false, push:true, email:false},
+  {id:'prg', label:'تقدم التلميذ', mand:false, push:true, email:false},
+  {id:'urg', label:'طلبات الحضور العاجلة', mand:true, push:true, email:false},
+  {id:'tn',  label:'ملاحظات المعلّمين', mand:false, push:true, email:false},
+  {id:'xs',  label:'الحصص الإضافية', mand:false, push:true, email:false},
+];
+
+// Fixed order: mandatory grouped first, matching 050 mockup
+const prefCatsGood = [
+  {id:'urg', label:'طلبات الحضور العاجلة', mand:true, push:true, email:false},
+  {id:'ess', label:'الإعلانات الضرورية', mand:true, push:true, email:true},
+  {id:'cov', label:'الغياب والتعويض', mand:true, push:true, email:true},
+  {id:'sch', label:'إعلانات المدرسة', mand:false, push:true, email:false},
+  {id:'pm',  label:'الرسائل الخاصة', mand:false, push:true, email:true},
+  {id:'reg', label:'تذكيرات سجل الحضور', mand:false, push:true, email:false},
+  {id:'att', label:'الحضور', mand:false, push:true, email:false},
+  {id:'cnv', label:'المحادثات', mand:false, push:true, email:false},
+  {id:'sug', label:'الاقتراحات', mand:false, push:true, email:false},
+  {id:'prg', label:'تقدم التلميذ', mand:false, push:true, email:false},
+  {id:'tn',  label:'ملاحظات المعلّمين', mand:false, push:true, email:false},
+  {id:'xs',  label:'الحصص الإضافية', mand:false, push:true, email:false},
+];
+
+const prefState = Object.fromEntries(prefCatsGood.map(c => [c.id, {push:c.push, email:c.email}]));
+
+function renderBadPrefs() {
+  const rows = prefCatsBad.map(c => `
+    <div class="np-row noborder">
+      <div class="np-label">${c.label}${c.mand?'<small>ضروري</small>':''}</div>
+      <div class="np-cell"><span class="sw-bad frozen ${c.push?'on':'off'}"><i></i></span></div>
+      <div class="np-cell"><span class="sw-bad frozen ${c.email?'on':'off'}"><i></i></span></div>
+    </div>`).join('');
+  return `
+    <figure>
+      <figcaption><b><span class="tag bad">Current</span>iOS · Jump, freeze, low contrast</b>Spinner inserts above the card and freezes all 24 switches; disabled-OFF pills vanish into cream; no hairlines; mandatory row 10 split from 1–2; bottom notice clipped.</figcaption>
+      <div class="ph tall">
+        ${statusBar('ios')}
+        ${appBar('تفضيلات التنبيهات','ios')}
+        <div class="m-body">
+          <div class="m-pad">
+            <div class="callout-bad" style="padding:2px 0"><div class="spin"></div></div>
+            <div class="card flat">
+              <div class="np-head" style="background:transparent"><span></span><span>إشعار</span><span>بريد</span></div>
+              ${rows}
+            </div>
+            <div style="font-size:13px;color:var(--mb-fg);padding:0 2px">الإشعارات الفورية غير متاحة على هذا الجهاز.</div>
+          </div>
+        </div>
+        ${bnav('school')}
+      </div>
+    </figure>`;
+}
+
+function renderGoodPrefs(os) {
+  const label = os === 'ios' ? 'iPhone' : 'Android';
+  const tagCls = os === 'ios' ? 'good' : 'and';
+  const rows = prefCatsGood.map((c, idx) => {
+    const st = prefState[c.id];
+    const cls = idx === 0 ? 'noborder' : (idx === 3 ? 'grp-split' : 'bdr');
+    return `
+      <div class="np-row ${cls}">
+        <div class="np-label">${c.label}${c.mand?'<small>ضروري</small>':''}</div>
+        <div class="np-cell">
+          <button type="button" class="sw ${c.mand?'locked on':(st.push?'on':'')}"
+            data-os="${os}" data-cat="${c.id}" data-ch="push" data-mand="${c.mand?1:0}"
+            aria-label="إشعار ${c.label}" aria-pressed="${st.push}" ${c.mand?'disabled':''}><i></i></button>
+        </div>
+        <div class="np-cell">
+          <button type="button" class="sw ${st.email?'on':''}"
+            data-os="${os}" data-cat="${c.id}" data-ch="email" data-mand="0"
+            aria-label="بريد ${c.label}" aria-pressed="${st.email}"><i></i></button>
+        </div>
+      </div>`;
+  }).join('');
+  return `
+    <figure>
+      <figcaption><b><span class="tag ${tagCls}">${os==='ios'?'Proposed':'Parity'}</span>${label} · Optimistic, clear table</b>Top info banner, header with «الفئة», mandatory rows grouped first, crisp hairlines, 4-state switch contrast. Click switches to test zero-jump updates.</figcaption>
+      <div class="ph tall ${os}">
+        ${statusBar(os)}
+        ${appBar('تفضيلات التنبيهات', os)}
+        <div class="m-body">
+          <div class="m-pad" style="padding-bottom:24px">
+            <div class="bn info">
+              ${ic('info',16)}
+              <div class="bn-txt">
+                <b>الإشعارات الفورية غير متاحة على هذا الجهاز</b>
+                <small>تبقى الإعدادات سارية على أجهزتك الأخرى وعبر البريد.</small>
+              </div>
+            </div>
+            <div class="email-bar">
+              <span>يصل البريد إلى</span>
+              <span class="ltr">parent@example.test</span>
+            </div>
+            <div class="card">
+              <div class="np-head"><span>الفئة</span><span>إشعار</span><span>بريد</span></div>
+              ${rows}
+            </div>
+          </div>
+        </div>
+        <div class="bn err toast-err" id="err-${os}" style="display:none">
+          ${ic('circle-x',16)}
+          <div class="bn-txt"><b>تعذّر حفظ التغيير</b><small id="err-msg-${os}">أُعيد المفتاح إلى حالته السابقة.</small></div>
+          <button type="button" class="bn-act" onclick="this.parentElement.style.display='none'">إغلاق</button>
+        </div>
+        ${bnav('school')}
+      </div>
+    </figure>`;
+}
+
+document.getElementById('sec1-row').innerHTML =
+  renderBadPrefs() + renderGoodPrefs('ios') + renderGoodPrefs('and');
+
+document.getElementById('sec1-row').addEventListener('click', (e) => {
+  const btn = e.target.closest('button.sw');
+  if (!btn || btn.disabled) return;
+  const cat = btn.dataset.cat;
+  const ch = btn.dataset.ch;
+  const prev = prefState[cat][ch];
+  const next = !prev;
+  prefState[cat][ch] = next;
+
+  // Sync both proposed phones optimistically with zero layout shift
+  const pair = document.querySelectorAll(`button.sw[data-cat="${cat}"][data-ch="${ch}"]`);
+  pair.forEach(b => {
+    b.classList.toggle('on', next);
+    b.classList.add('saving');
+    b.setAttribute('aria-pressed', String(next));
+  });
+
+  const shouldFail = document.getElementById('sim-fail').checked;
+  const statusEl = document.getElementById('sim-status');
+  statusEl.textContent = `Saving ${cat}.${ch} = ${next} in background (other switches stay active)…`;
+
+  setTimeout(() => {
+    if (shouldFail) {
+      prefState[cat][ch] = prev;
+      pair.forEach(b => {
+        b.classList.toggle('on', prev);
+        b.classList.remove('saving');
+        b.setAttribute('aria-pressed', String(prev));
+      });
+      document.getElementById('sim-fail').checked = false;
+      ['ios','and'].forEach(os => {
+        const el = document.getElementById(`err-${os}`);
+        if (el) el.style.display = 'flex';
+      });
+      statusEl.textContent = `Failed → reverted only ${cat}.${ch} · 0px card shift (floating toast).`;
+    } else {
+      pair.forEach(b => b.classList.remove('saving'));
+      ['ios','and'].forEach(os => {
+        const el = document.getElementById(`err-${os}`);
+        if (el) el.style.display = 'none';
+      });
+      statusEl.textContent = `Saved ${cat}.${ch} = ${next} · Zero layout jump, zero freeze.`;
+    }
+  }, 550);
+});
+
+/* ==================== SECTION 2: Student record · Family tab ==================== */
+const studentHeroFull = (os='ios') => `
+  <div class="hero">
+    <div class="hero-top">
+      <button class="hero-ib" aria-label="رجوع">${ic(os==='ios'?'chevron-right':'arrow-left',20)}</button>
+      <div class="grp">
+        <button class="hero-ib" aria-label="تعديل">${ic('pencil',18)}</button>
+        <button class="hero-ib" aria-label="المزيد">${ic('ellipsis-v',18)}</button>
+      </div>
+    </div>
+    <div class="hero-name">إبراهيم بلقاسم</div>
+    <div class="hero-pills">
+      <span class="hpill">مسجّل</span>
+      <span class="hpill">متعلّم بالغ</span>
+    </div>
+    <div class="hero-meta">فوج الهدى · <span class="ltr">D26-040</span></div>
+    <div class="hero-acts">
+      <div class="hact">${ic('clipboard-check',20)}<span>الحضور</span></div>
+      <div class="hact">${ic('calendar',20)}<span>الجدول</span></div>
+      <div class="hact">${ic('book-open',20)}<span>الحفظ</span></div>
+      <div class="hact">${ic('bell',20)}<span>استدعاء</span></div>
+    </div>
+  </div>`;
+
+const recordTabs = (on) => `
+  <div class="tabs">
+    <span class="${on==='brief'?'on':''}">نبذة</span>
+    <span class="${on==='family'?'on':''}">الأسرة</span>
+    <span class="${on==='groups'?'on':''}">المجموعات</span>
+    <span class="${on==='hist'?'on':''}">السجل</span>
+    <span class="${on==='beh'?'on':''}">السلوك</span>
+  </div>`;
+
+const sec2Bad = `
+  <figure>
+    <figcaption><b><span class="tag bad">Current</span>iOS · Stacked buttons &amp; primary add</b>Solid green add button sits right under the dark-green hero. Guardian cards stack full-width buttons vertically with zero gap below «دعوة للدخول».</figcaption>
+    <div class="ph tall">
+      ${statusBar('ios', true)}
+      ${studentHeroFull('ios')}
+      ${recordTabs('family')}
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="btn wide pri">${ic('plus',18)}إضافة وليّ أمر</div>
+          <div class="card flat gcard-bad">
+            <div class="ghead" style="padding-bottom:10px">
+              <div class="av">إ</div>
+              <div class="meta"><b>إبراهيم بلقاسم</b><small>الطالب نفسه · أولوية الاتصال 1 · الدافع · صلة غير موثّقة</small></div>
+              <div class="more-ib">${ic('ellipsis-v',18)}</div>
+            </div>
+            <div class="callout-bad" style="display:grid;gap:0">
+              <div class="btn wide tint">${ic('mail',17)}دعوة للدخول</div>
+              <div class="btn wide tint">${ic('bell',17)}اطلب الحضور</div>
+            </div>
+          </div>
+          <div class="card flat gcard-bad">
+            <div class="ghead" style="padding-bottom:10px">
+              <div class="av">س</div>
+              <div class="meta"><b>سمية بلقاسم</b><small>صلة أخرى · أولوية الاتصال 2 · صلة غير موثّقة</small></div>
+              <div class="more-ib">${ic('ellipsis-v',18)}</div>
+            </div>
+            <div class="callout-bad" style="display:grid;gap:0">
+              <div class="btn wide tint">${ic('mail',17)}دعوة للدخول</div>
+              <div class="btn wide tint">${ic('bell',17)}اطلب الحضور</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+const sec2Good = (os) => `
+  <figure>
+    <figcaption><b><span class="tag ${os==='ios'?'good':'and'}">${os==='ios'?'Proposed':'Parity'}</span>${os==='ios'?'iPhone':'Android'} · Single button row</b>Tinted wide «إضافة وليّ أمر». One equal-width row per card; «اطلب الحضور» hidden on self-links. Secondary actions move into ⋮.</figcaption>
+    <div class="ph tall ${os}">
+      ${statusBar(os, true)}
+      ${studentHeroFull(os)}
+      ${recordTabs('family')}
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="btn wide tint">${ic('plus',18)}إضافة وليّ أمر</div>
+          <div class="card gcard">
+            <div class="ghead">
+              <div class="av tint">س</div>
+              <div class="meta"><b>سمية بلقاسم</b><small>والدة · أولوية الاتصال 1 · الدافعة · موثّقة</small></div>
+              <div class="more-ib">${ic('ellipsis-v',18)}</div>
+            </div>
+            <div class="btn-row">
+              <div class="btn sm tint">${ic('phone',16)}اتصال</div>
+              <div class="btn sm tint">${ic('bell',16)}اطلب الحضور</div>
+            </div>
+          </div>
+          <div class="card gcard">
+            <div class="ghead">
+              <div class="av">إ</div>
+              <div class="meta"><b>إبراهيم بلقاسم</b><small>الطالب نفسه · أولوية الاتصال 2 · غير موثّقة</small></div>
+              <div class="more-ib">${ic('ellipsis-v',18)}</div>
+            </div>
+            <div class="btn-row">
+              <div class="btn sm tint">${ic('mail',16)}دعوة للدخول</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+    ${os==='and' ? `
+      <div class="menu-preview" style="width:360px;margin-top:8px">
+        <div class="mh" style="direction:rtl;text-align:right">قائمة المزيد (⋮) · سمية بلقاسم</div>
+        <div class="mi"><span class="mtile">${ic('msg',15)}</span>مراسلة</div>
+        <div class="mi"><span class="mtile">${ic('mail',15)}</span>دعوة للدخول</div>
+        <div class="mi"><span class="mtile">${ic('arrow-up-down',15)}</span>تغيير الأولوية</div>
+        <div class="mi"><span class="mtile">${ic('pencil',15)}</span>تعديل العلاقة</div>
+        <div class="mi d"><span class="mtile">${ic('x',15)}</span>إنهاء العلاقة</div>
+      </div>` : ''}
+  </figure>`;
+
+document.getElementById('sec2-row').innerHTML = sec2Bad + sec2Good('ios') + sec2Good('and');
+
+/* ==================== SECTION 3: Student record · Overview tab ==================== */
+const studentHeroCompact = (name, os='ios') => `
+  <div class="hero" style="padding-bottom:10px">
+    <div class="hero-top" style="min-height:40px">
+      <button class="hero-ib" aria-label="رجوع">${ic(os==='ios'?'chevron-right':'arrow-left',20)}</button>
+      <div class="hero-name compact" style="flex:1;text-align:center">${name}</div>
+      <div class="grp">
+        <button class="hero-ib" aria-label="تعديل">${ic('pencil',18)}</button>
+        <button class="hero-ib" aria-label="المزيد">${ic('ellipsis-v',18)}</button>
+      </div>
+    </div>
+  </div>`;
+
+const sec3Bad = `
+  <figure>
+    <figcaption><b><span class="tag bad">Current</span>iOS · Double indent, loose controls, 404</b>Section headers indented 32pt. Empty guardian eats half the screen. Insurance and invite float outside cards. Fees shows red 404 banner.</figcaption>
+    <div class="ph tall">
+      ${statusBar('ios', true)}
+      ${studentHeroCompact('سلمى بن علي','ios')}
+      ${recordTabs('brief')}
+      <div class="m-body">
+        <div class="m-pad" style="gap:10px">
+          <div class="sec-h double-pad callout-bad">وليّ الأمر</div>
+          <div class="empty-bad">
+            <div class="disc">${ic('users',24)}</div>
+            <b style="font-size:15px">لا يوجد وليّ أمر</b>
+            <div class="btn pri" style="padding-inline:20px">إضافة وليّ أمر</div>
+          </div>
+          <div class="float-row callout-bad">
+            <span class="chip neu">${ic('info',14)}غير مؤمّن</span>
+            <span class="btn sm sec">تعيين كمؤمّن</span>
+          </div>
+          <div class="card flat">
+            <div class="facts-grid">
+              <div><small>تاريخ الميلاد</small><b>1 جانفي 2010</b></div>
+              <div><small>العمر</small><b>16 سنة</b></div>
+              <div><small>الجنس</small><b>أنثى</b></div>
+              <div><small>قيد التسجيل منذ</small><b>25 ديسمبر 2026</b></div>
+            </div>
+          </div>
+          <div class="btn wide tint callout-bad">${ic('mail',17)}دعوة للدخول</div>
+          <div class="sec-h double-pad callout-bad">الرسوم</div>
+          <div class="bn err">${ic('circle-x',16)}<div class="bn-txt"><b>الصفحة غير موجودة</b></div></div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+const sec3GoodIos = `
+  <figure>
+    <figcaption><b><span class="tag good">Proposed</span>iPhone · Applicant, no guardian</b>Flush headers (16pt), compact empty-guardian card, insurance row inside facts card. Student invite and Fees hidden while applicant.</figcaption>
+    <div class="ph tall ios">
+      ${statusBar('ios', true)}
+      ${studentHeroCompact('سلمى بن علي','ios')}
+      ${recordTabs('brief')}
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="sec-h">وليّ الأمر</div>
+          <div class="card empty-g">
+            <div class="av tint">${ic('users',20)}</div>
+            <div class="txt"><b>لا يوجد وليّ أمر</b><small>أضف وليّ أمر للتواصل والمتابعة</small></div>
+            <div class="btn sm tint">إضافة</div>
+          </div>
+          <div class="sec-h">البيانات</div>
+          <div class="card">
+            <div class="facts-grid">
+              <div><small>تاريخ الميلاد</small><b>1 جانفي 2010</b></div>
+              <div><small>العمر</small><b>16 سنة</b></div>
+              <div><small>الجنس</small><b>أنثى</b></div>
+              <div><small>قيد التسجيل منذ</small><b>25 ديسمبر 2026</b></div>
+            </div>
+            <div class="card-foot-row">
+              <div class="pair">
+                <span class="lbl">التأمين</span>
+                <span class="chip neu">${ic('info',13)}غير مؤمّن</span>
+              </div>
+              <div class="btn sm sec">تعيين كمؤمّن</div>
+            </div>
+          </div>
+          <div class="bn info" style="margin-top:4px">
+            ${ic('info',16)}
+            <div class="bn-txt"><small>تظهر الرسوم وحساب الطالب بعد قبول التسجيل.</small></div>
+          </div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+const sec3GoodAnd = `
+  <figure>
+    <figcaption><b><span class="tag and">Parity</span>Android · Enrolled student state</b>Same flush layout when enrolled: populated first-guardian card, insurance and student invite neatly inside the facts card, clean Fees card.</figcaption>
+    <div class="ph tall and">
+      ${statusBar('and', true)}
+      ${studentHeroCompact('مريم بن عمر','and')}
+      ${recordTabs('brief')}
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="sec-h">وليّ الأمر الأول</div>
+          <div class="card" style="padding:12px">
+            <div class="ghead">
+              <div class="av tint">س</div>
+              <div class="meta"><b>سمية بلقاسم</b><small>والدة · صلة موثّقة</small></div>
+              <div class="av tint" style="width:38px;height:38px">${ic('phone',17)}</div>
+            </div>
+          </div>
+          <div class="sec-h">البيانات</div>
+          <div class="card">
+            <div class="facts-grid">
+              <div><small>تاريخ الميلاد</small><b>14 مارس 2012</b></div>
+              <div><small>العمر</small><b>14 سنة</b></div>
+              <div><small>الجنس</small><b>أنثى</b></div>
+              <div><small>مسجّلة منذ</small><b>6 سبتمبر 2026</b></div>
+            </div>
+            <div class="card-foot-row">
+              <div class="pair">
+                <span class="lbl">التأمين</span>
+                <span class="chip ok">${ic('shield',13)}مؤمّنة</span>
+              </div>
+              <div class="btn sm sec">إلغاء التأمين</div>
+            </div>
+            <div class="card-foot-row">
+              <div class="pair">
+                <span class="lbl">حساب الطالبة</span>
+                <span class="chip neu">بدون حساب</span>
+              </div>
+              <div class="btn sm tint">${ic('mail',15)}دعوة</div>
+            </div>
+          </div>
+          <div class="sec-h">الرسوم</div>
+          <div class="card" style="padding:12px 14px;display:grid;gap:8px">
+            <div style="display:flex;justify-content:space-between;font-size:14px">
+              <span style="color:var(--mb-fg2)">المستحق</span>
+              <b class="ltr">4 000 دج</b>
+            </div>
+            <div class="btn-row">
+              <div class="btn sm sec">فتح الحساب</div>
+              <div class="btn sm tint">تسجيل دفعة</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+document.getElementById('sec3-row').innerHTML = sec3Bad + sec3GoodIos + sec3GoodAnd;
+
+/* ==================== SECTION 4: Students list · Pending enrolment ==================== */
+const dirTabs = `
+  <div class="tabs">
+    <span class="on">الطلاب</span>
+    <span>أولياء الأمور</span>
+    <span>ملاحظات السلوك</span>
+  </div>`;
+
+const sec4Bad = `
+  <figure>
+    <figcaption><b><span class="tag bad">Current</span>iOS · Cramped row &amp; clipped tab</b>64pt fade hides «يحت» in «يحتاجون متابعة». 55-char placeholder truncates. Icons sit alone on a 2nd row. ⋮ floats vertically beside squeezed قبول/رفض.</figcaption>
+    <div class="ph short">
+      ${statusBar('ios')}
+      ${appBar('الطلاب','ios', true)}
+      ${dirTabs}
+      <div class="m-body">
+        <div class="m-pad tight">
+          <div class="dv-card">
+            <div class="dv-tabs-wrap">
+              <div class="dv-tabs">
+                <span class="dv-tab">يحتاجون متابعة <em>281</em></span>
+                <span class="dv-tab on">بانتظار التسجيل <em>1</em></span>
+                <span class="dv-tab">مؤرشفون <em>18</em></span>
+              </div>
+              <div class="dv-fade-bad">${ic('chevron-left',16)}</div>
+            </div>
+            <div class="dv-bar-bad">
+              <div class="dv-search">${ic('search',16)}<span>ابحث باسم الطالب أو وليّ الأمر أو رقم هاتفه أو الرقم المد...</span></div>
+              <div class="dv-icons-bad callout-bad">
+                <span class="dv-ib">${ic('funnel',18)}</span>
+                <span class="dv-ib">${ic('columns',18)}</span>
+                <span class="dv-ib">${ic('printer',18)}</span>
+                <span class="dv-ib">${ic('circle-check',18)}</span>
+              </div>
+            </div>
+            <div class="dv-row-bad">
+              <div class="col">
+                <div><b>سلمى بن علي</b><small>فوج الهدى</small></div>
+                <div class="btn-row callout-bad">
+                  <div class="btn sm tint">${ic('check',15)}قبول</div>
+                  <div class="btn sm sec">${ic('x',15)}رفض</div>
+                </div>
+              </div>
+              <span class="more-ib">${ic('ellipsis-v',18)}</span>
+            </div>
+            <div class="dv-foot">1 من 1</div>
+          </div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+const sec4Good = (os) => `
+  <figure>
+    <figcaption><b><span class="tag ${os==='ios'?'good':'and'}">${os==='ios'?'Proposed':'Parity'}</span>${os==='ios'?'iPhone':'Android'} · Full-width answers &amp; clean bar</b>Tighter 30pt tab fade, single-row search + icons matching mockup 056, ⋮ aligned with the name, full-width equal قبول (tinted) / رفض (danger).</figcaption>
+    <div class="ph short ${os}">
+      ${statusBar(os)}
+      ${appBar('الطلاب', os, os==='ios')}
+      ${dirTabs}
+      <div class="m-body">
+        <div class="m-pad tight">
+          <div class="dv-card">
+            <div class="dv-tabs-wrap">
+              <div class="dv-tabs" style="padding-inline-start:34px">
+                <span class="dv-tab">متابعة <em>281</em></span>
+                <span class="dv-tab on">بانتظار التسجيل <em>1</em></span>
+                <span class="dv-tab">مؤرشفون <em>18</em></span>
+              </div>
+              <div class="dv-fade-good">${ic('chevron-left',16)}</div>
+            </div>
+            <div class="dv-bar-good">
+              <div class="dv-search">${ic('search',15)}<span>بحث</span></div>
+              <div class="dv-icons-good">
+                <span class="dv-ib">${ic('funnel',17)}</span>
+                <span class="dv-ib">${ic('columns',17)}</span>
+                <span class="dv-ib">${ic('printer',17)}</span>
+                <span class="dv-ib">${ic('circle-check',17)}</span>
+              </div>
+            </div>
+            <div class="dv-row-good">
+              <div class="top">
+                <div class="txt"><b>سلمى بن علي</b><small>فوج الهدى</small></div>
+                <span class="more-ib">${ic('ellipsis-v',18)}</span>
+              </div>
+              <div class="btn-row">
+                <div class="btn sm tint">${ic('check',16)}قبول</div>
+                <div class="btn sm dng">${ic('x',16)}رفض</div>
+              </div>
+            </div>
+            <div class="dv-row-good">
+              <div class="top">
+                <div class="txt"><b>أحمد بن يحيى</b><small>فوج البيان</small></div>
+                <span class="more-ib">${ic('ellipsis-v',18)}</span>
+              </div>
+              <div class="btn-row">
+                <div class="btn sm tint">${ic('check',16)}قبول</div>
+                <div class="btn sm dng">${ic('x',16)}رفض</div>
+              </div>
+            </div>
+            <div class="dv-foot">2 من 2</div>
+          </div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+document.getElementById('sec4-row').innerHTML = sec4Bad + sec4Good('ios') + sec4Good('and');
+
+/* ==================== SECTION 5: Guardian & Staff records ==================== */
+const sec5Bad = `
+  <figure>
+    <figcaption><b><span class="tag bad">Current</span>iOS · Guardian record stacked actions</b>Narrow async <code>WriteButton</code> jumps in above wide invite and narrow pair. Children rows sit bare on sand ground. Staff record repeats this with floating <code>InsuranceRow</code>.</figcaption>
+    <div class="ph short">
+      ${statusBar('ios')}
+      ${appBar('سمية بلقاسم','ios')}
+      <div class="m-body">
+        <div class="m-pad" style="gap:10px">
+          <div class="card flat">
+            <div class="facts-grid">
+              <div><small>الهاتف</small><b class="ltr">0555 01 00 12</b></div>
+              <div><small>الحالة</small><b>غير موثّقة</b></div>
+            </div>
+          </div>
+          <div class="callout-bad" style="display:grid;gap:6px;padding:4px">
+            <div><span class="btn sm tint">${ic('msg',15)}مراسلة</span></div>
+            <div class="btn wide tint">${ic('mail',16)}دعوة للدخول</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <span class="btn sm pri">توثيق الصلة</span>
+              <span class="btn sm sec">تغيير الرقم</span>
+            </div>
+          </div>
+          <div class="sec-h double-pad">الأبناء</div>
+          <div class="callout-bad" style="padding-inline:4px">
+            <div class="list-row bare first"><div class="av">إ</div><div class="txt"><b>إبراهيم بلقاسم</b><small>فوج الهدى · الدافعة</small></div>${ic('chevron-left',16)}</div>
+            <div class="list-row bare"><div class="av">س</div><div class="txt"><b>سلمى بن علي</b><small>فوج البيان</small></div>${ic('chevron-left',16)}</div>
+          </div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+const sec5GoodIos = `
+  <figure>
+    <figcaption><b><span class="tag good">Proposed</span>iPhone · Guardian record</b>Account invite sits inside the facts card. One equal-width row (<bdi dir="rtl"><code>مراسلة</code></bdi> | <bdi dir="rtl"><code>تغيير الرقم</code></bdi>), secondary actions in ⋮. Children wrapped in <code>MbListCard</code>.</figcaption>
+    <div class="ph short ios">
+      ${statusBar('ios')}
+      ${appBar('سمية بلقاسم','ios')}
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="sec-h">البيانات</div>
+          <div class="card">
+            <div class="facts-grid">
+              <div><small>الهاتف</small><b class="ltr">0555 01 00 12</b></div>
+              <div><small>التوثيق</small><b>غير موثّقة</b></div>
+            </div>
+            <div class="card-foot-row">
+              <div class="pair"><span class="lbl">الحساب</span><span class="chip neu">بدون حساب</span></div>
+              <div class="btn sm tint">${ic('mail',15)}دعوة</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <div class="btn sm tint">${ic('msg',16)}مراسلة</div>
+            <div class="btn sm sec">${ic('phone',16)}تغيير الرقم</div>
+          </div>
+          <div class="sec-h">الأبناء</div>
+          <div class="card">
+            <div class="list-row first"><div class="av tint">إ</div><div class="txt"><b>إبراهيم بلقاسم</b><small>فوج الهدى · الدافعة</small></div>${ic('chevron-left',16)}</div>
+            <div class="list-row"><div class="av tint">س</div><div class="txt"><b>سلمى بن علي</b><small>فوج البيان</small></div>${ic('chevron-left',16)}</div>
+          </div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+const sec5GoodAnd = `
+  <figure>
+    <figcaption><b><span class="tag and">Parity</span>Android · Staff record</b>Unified pattern: insurance and account invite inside the facts card, one equal action row, flush «أوقات التفرّغ» header (fixes 32dp double indent).</figcaption>
+    <div class="ph short and">
+      ${statusBar('and', true)}
+      ${studentHeroCompact('الأستاذ يوسف مراد','and')}
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="sec-h">البيانات</div>
+          <div class="card">
+            <div class="facts-grid">
+              <div><small>الصفة</small><b>معلّم دائم</b></div>
+              <div><small>الهاتف</small><b class="ltr">0555 01 00 77</b></div>
+            </div>
+            <div class="card-foot-row">
+              <div class="pair"><span class="lbl">التأمين</span><span class="chip ok">${ic('shield',13)}مؤمّن</span></div>
+              <div class="btn sm sec">إلغاء التأمين</div>
+            </div>
+            <div class="card-foot-row">
+              <div class="pair"><span class="lbl">الحساب</span><span class="chip late">أُرسلت دعوة</span></div>
+              <div class="btn sm sec">إعادة</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <div class="btn sm tint">${ic('msg',16)}مراسلة</div>
+            <div class="btn sm sec">${ic('calendar',16)}الجدول</div>
+          </div>
+          <div class="sec-h">أوقات التفرّغ</div>
+          <div class="card">
+            <div class="wk-mini" style="border-top:0;background:var(--mb-surface)">
+              <div></div><div>أحد</div><div>إثن</div><div>ثلا</div><div>أرب</div><div>خمي</div><div>سبت</div>
+            </div>
+            <div class="wk-mini">
+              <div class="ltr">08:00</div><div><span class="blk">✓</span></div><div></div><div><span class="blk">✓</span></div><div></div><div><span class="blk">✓</span></div><div></div>
+            </div>
+            <div class="wk-mini">
+              <div class="ltr">10:00</div><div><span class="blk">✓</span></div><div><span class="blk">✓</span></div><div></div><div><span class="blk">✓</span></div><div></div><div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+document.getElementById('sec5-row').innerHTML = sec5Bad + sec5GoodIos + sec5GoodAnd;
+
+/* ==================== SECTION 6: Stacked sheet & dialog footers ==================== */
+const sec6Bad = `
+  <figure>
+    <figcaption><b><span class="tag bad">Current</span>iOS · InviteSheet stacked narrow</b><bdi dir="rtl"><code>خيارات أكثر</code></bdi>, <bdi dir="rtl"><code>إرسال الدعوة</code></bdi>, and <bdi dir="rtl"><code>إلغاء</code></bdi> stack vertically at narrow width. Android omits Cancel. Same stack pattern in <code>CallSheet</code> &amp; <code>UnsentSignOut</code>.</figcaption>
+    <div class="ph short">
+      ${statusBar('ios')}
+      ${appBar('الأشخاص','ios')}
+      <div class="m-body" style="opacity:0.4"><div class="m-pad"><div class="card" style="height:180px"></div></div></div>
+      <div class="sheet-scrim">
+        <div class="sheet-panel">
+          <div class="sheet-grab"></div>
+          <div class="sheet-head">دعوة · الأستاذ يوسف مراد</div>
+          <div class="sheet-body">
+            <div class="fld"><label>الدور</label><div class="fld-box"><span>معلّم</span>${ic('chevron-down',16)}</div></div>
+            <div class="fld"><label>البريد الإلكتروني</label><div class="fld-box ltr">youssef@example.test</div></div>
+            <div class="callout-bad" style="display:grid;justify-items:start;gap:8px;padding:6px">
+              <span class="btn sm sec" style="border-color:transparent;color:var(--mb-main-text);padding-inline:4px">خيارات أكثر</span>
+              <span class="btn sm pri">إرسال الدعوة</span>
+              <span class="btn sm sec">إلغاء</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>`;
+
+const sec6GoodIos = `
+  <figure>
+    <figcaption><b><span class="tag good">Proposed</span>iPhone · InviteSheet footer</b>Expandable options row inside the form, sticky hairline footer with equal-width <code>MbSheetButtons</code> (<bdi dir="rtl"><code>إلغاء</code></bdi> beside <bdi dir="rtl"><code>إرسال الدعوة</code></bdi>).</figcaption>
+    <div class="ph short ios">
+      ${statusBar('ios')}
+      ${appBar('الأشخاص','ios')}
+      <div class="m-body" style="opacity:0.4"><div class="m-pad"><div class="card" style="height:180px"></div></div></div>
+      <div class="sheet-scrim">
+        <div class="sheet-panel">
+          <div class="sheet-grab"></div>
+          <div class="sheet-head">دعوة · الأستاذ يوسف مراد</div>
+          <div class="sheet-body">
+            <div class="fld"><label>الدور</label><div class="fld-box"><span>معلّم</span>${ic('chevron-down',16)}</div></div>
+            <div class="fld"><label>البريد الإلكتروني</label><div class="fld-box ltr">youssef@example.test</div></div>
+            <div class="card flat">
+              <div class="list-row first">
+                <div class="txt"><b>خيارات أكثر</b><small>الصلاحيات، الصورة، تاريخ البداية والنهاية</small></div>
+                ${ic('chevron-down',16)}
+              </div>
+            </div>
+          </div>
+          <div class="sheet-foot">
+            <div class="btn-row">
+              <div class="btn sec">إلغاء</div>
+              <div class="btn pri">إرسال الدعوة</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>`;
+
+const sec6GoodAnd = `
+  <figure>
+    <figcaption><b><span class="tag and">Parity</span>Android · CallSheet footer</b>Guardian contact in a card with verified chip, equal-width <code>MbSheetButtons</code> (<bdi dir="rtl"><code>إغلاق</code></bdi> beside <bdi dir="rtl"><code>اتصال</code></bdi>) in sticky footer. No stacked wide buttons.</figcaption>
+    <div class="ph short and">
+      ${statusBar('and')}
+      ${appBar('الطلاب','and')}
+      <div class="m-body" style="opacity:0.4"><div class="m-pad"><div class="card" style="height:180px"></div></div></div>
+      <div class="sheet-scrim">
+        <div class="sheet-panel">
+          <div class="sheet-grab"></div>
+          <div class="sheet-head">الاتصال بوليّ الأمر</div>
+          <div class="sheet-body">
+            <div class="card flat" style="padding:12px;display:grid;gap:8px">
+              <div class="ghead">
+                <div class="av tint">س</div>
+                <div class="meta"><b>سمية بلقاسم</b><small>والدة · سلمى بن علي</small></div>
+                <span class="chip ok">${ic('check',13)}موثّق</span>
+              </div>
+              <div class="card-foot-row" style="padding:8px 0 0">
+                <span class="lbl">رقم الهاتف</span>
+                <b class="ltr" style="font-size:16px">0555 01 00 12</b>
+              </div>
+            </div>
+          </div>
+          <div class="sheet-foot">
+            <div class="btn-row">
+              <div class="btn sec">إغلاق</div>
+              <div class="btn pri">${ic('phone',16)}اتصال</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>`;
+
+document.getElementById('sec6-row').innerHTML = sec6Bad + sec6GoodIos + sec6GoodAnd;
+
+/* ==================== SECTION 7: Stacked green blocks & Home cards ==================== */
+const sec7Bad = `
+  <figure>
+    <figcaption><b><span class="tag bad">Current</span>iOS · Guardian Home double green</b>Solid <code>.primary</code> «إبلاغ عن غياب» sits directly under the dark-green hero. Notice card strands a narrow «فتح» button on the left edge with dead space beside it.</figcaption>
+    <div class="ph short">
+      ${statusBar('ios', true)}
+      <div class="hero" style="align-items:start;justify-items:start;padding:6px 16px 14px">
+        <div style="font-size:12px;opacity:0.9">مدرسة النور (مثال)</div>
+        <div class="hero-name" style="margin:0;text-align:right">مرحباً، سمية</div>
+      </div>
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="callout-bad"><div class="btn wide pri">${ic('calendar',17)}إبلاغ عن غياب</div></div>
+          <div class="sec-h">سلمى بن علي</div>
+          <div class="card flat" style="padding:12px 14px;display:grid;gap:8px">
+            <div><b style="font-size:14.5px">إعلان جديد: اجتماع الأولياء</b><small style="display:block;color:var(--mb-fg2);font-size:12.5px">يُرجى تأكيد الاطلاع قبل الخميس</small></div>
+            <div class="callout-bad" style="display:flex;justify-content:flex-end"><span class="btn sm tint">فتح</span></div>
+          </div>
+          <div class="card flat" style="padding:12px 14px;display:grid;gap:8px">
+            <div><b style="font-size:14.5px">طلب حضور: مكتب الإدارة</b><small style="display:block;color:var(--mb-fg2);font-size:12.5px">اليوم 10:40 بخصوص سلمى</small></div>
+            <div class="callout-bad" style="display:flex;justify-content:flex-end"><span class="btn sm sec">الرد</span></div>
+          </div>
+        </div>
+      </div>
+      ${bnav('home')}
+    </div>
+  </figure>`;
+
+const sec7GoodIos = `
+  <figure>
+    <figcaption><b><span class="tag good">Proposed</span>iPhone · Guardian Home</b><code>.tinted</code> wide «إبلاغ عن غياب» removes double green. Notices and presence requests use full-width tappable <code>MbListRow</code>s with trailing chevrons.</figcaption>
+    <div class="ph short ios">
+      ${statusBar('ios', true)}
+      <div class="hero" style="align-items:start;justify-items:start;padding:6px 16px 14px">
+        <div style="font-size:12px;opacity:0.9">مدرسة النور (مثال)</div>
+        <div class="hero-name" style="margin:0;text-align:right">مرحباً، سمية</div>
+      </div>
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="btn wide tint">${ic('calendar',17)}إبلاغ عن غياب</div>
+          <div class="sec-h">سلمى بن علي · بحاجة لردّك</div>
+          <div class="card">
+            <div class="list-row first">
+              <div class="tile-ic">${ic('bell',18)}</div>
+              <div class="txt"><b>طلب حضور: مكتب الإدارة</b><small>اليوم 10:40 · يُرجى الردّ</small></div>
+              ${ic('chevron-left',17)}
+            </div>
+            <div class="list-row">
+              <div class="tile-ic">${ic('mail',18)}</div>
+              <div class="txt"><b>إعلان: اجتماع الأولياء</b><small>يُرجى تأكيد الاطلاع قبل الخميس</small></div>
+              ${ic('chevron-left',17)}
+            </div>
+          </div>
+          <div class="btn wide sec">عرض كل سجل الحضور</div>
+        </div>
+      </div>
+      ${bnav('home')}
+    </div>
+  </figure>`;
+
+const sec7GoodAnd = `
+  <figure>
+    <figcaption><b><span class="tag and">Parity</span>Android · Finance Home</b>Flush «الرسوم» header (no 32dp indent), figures inside a card with <code>.tinted</code> wide «تسجيل دفعة» (no second green block), and tappable attention rows.</figcaption>
+    <div class="ph short and">
+      ${statusBar('and', true)}
+      <div class="hero" style="align-items:start;justify-items:start;padding:6px 16px 14px">
+        <div style="font-size:12px;opacity:0.9">مدرسة النور (مثال) · المالية</div>
+        <div class="hero-name" style="margin:0;text-align:right">مرحباً، مريم</div>
+      </div>
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="sec-h">الرسوم</div>
+          <div class="card" style="padding:12px 14px;display:grid;gap:10px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div><small style="color:var(--mb-fg2);font-size:12px">المستحق</small><b class="ltr" style="display:block;font-size:16px">142 000 دج</b></div>
+              <div><small style="color:var(--mb-fg2);font-size:12px">المتأخر</small><b class="ltr" style="display:block;font-size:16px;color:var(--mb-absent)">38 000 دج</b></div>
+            </div>
+            <div class="btn wide tint">${ic('wallet',17)}تسجيل دفعة</div>
+          </div>
+          <div class="sec-h">يحتاج متابعة</div>
+          <div class="card">
+            <div class="list-row first">
+              <div class="tile-ic">${ic('clock',18)}</div>
+              <div class="txt"><b>9 مستحقات متأخّرة</b><small>عرض القائمة والتواصل مع الأولياء</small></div>
+              ${ic('chevron-left',17)}
+            </div>
+          </div>
+        </div>
+      </div>
+      ${bnav('home')}
+    </div>
+  </figure>`;
+
+document.getElementById('sec7-row').innerHTML = sec7Bad + sec7GoodIos + sec7GoodAnd;
+
+/* ==================== SECTION 8: Jumping spinners & freezes ==================== */
+const sec8Bad = `
+  <figure>
+    <figcaption><b><span class="tag bad">Current</span>iOS · SignIn double spinner &amp; stack</b>Submit and Resend stack vertically while a second <code>MbSpinner + جارٍ التحميل</code> row inserts underneath, jumping the centered form. <code>InboxFeedback</code> repeats this on 10+ screens.</figcaption>
+    <div class="ph short">
+      ${statusBar('ios')}
+      <div class="m-body" style="justify-content:center">
+        <div class="m-pad" style="gap:12px;text-align:center">
+          <div style="font-family:'Noto Kufi Arabic',sans-serif;font-weight:700;font-size:19px">أدخل رمز الدخول</div>
+          <div class="ltr" style="font-size:13.5px;color:var(--mb-fg2)">parent@example.test</div>
+          <div class="otp-row">
+            <div class="otp-box">4</div><div class="otp-box">8</div><div class="otp-box">1</div>
+            <div class="otp-box">9</div><div class="otp-box">2</div><div class="otp-box on">6</div>
+          </div>
+          <div class="btn wide pri"><span class="btn-spin"></span>تأكيد</div>
+          <div class="btn wide sec" style="color:var(--mb-stone)">إعادة إرسال الرمز</div>
+          <div class="callout-bad" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;font-size:13px;color:var(--mb-fg2)">
+            <span class="spin" style="margin:0;width:16px;height:16px"></span><span>جارٍ التحميل…</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>`;
+
+const sec8GoodIos = `
+  <figure>
+    <figcaption><b><span class="tag good">Proposed</span>iPhone · SignIn inline loading</b>No duplicate spinner row (zero jump). Spinner lives inside the active button only; quiet Resend + Change email sit on one calm row below.</figcaption>
+    <div class="ph short ios">
+      ${statusBar('ios')}
+      <div class="m-body" style="justify-content:center">
+        <div class="m-pad" style="gap:14px;text-align:center">
+          <div style="font-family:'Noto Kufi Arabic',sans-serif;font-weight:700;font-size:19px">أدخل رمز الدخول</div>
+          <div class="ltr" style="font-size:13.5px;color:var(--mb-fg2)">parent@example.test</div>
+          <div class="otp-row">
+            <div class="otp-box">4</div><div class="otp-box">8</div><div class="otp-box">1</div>
+            <div class="otp-box">9</div><div class="otp-box">2</div><div class="otp-box on">6</div>
+          </div>
+          <div class="btn wide pri"><span class="btn-spin"></span>جارٍ التحقّق</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-inline:4px;font-size:13px;color:var(--mb-main-text);font-weight:600">
+            <span>إعادة إرسال الرمز</span>
+            <span style="color:var(--mb-fg2)">تغيير البريد</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </figure>`;
+
+const sec8GoodAnd = `
+  <figure>
+    <figcaption><b><span class="tag and">Parity</span>Android · Notice inline action loading</b>Replaces <code>InboxFeedback</code> top spinner (which jumped &amp; froze <code>NoticeView</code> / <code>FamilyNoteView</code> / <code>InboxSettings</code>). Only the tapped button spins; errors float as a toast.</figcaption>
+    <div class="ph short and">
+      ${statusBar('and')}
+      ${appBar('إعلان المدرسة','and')}
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="card" style="padding:14px;display:grid;gap:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <b style="font-size:15.5px">اجتماع أولياء الأمور</b>
+              <span class="chip late">ضروري</span>
+            </div>
+            <small style="color:var(--mb-fg2);font-size:12.5px">الإدارة · الخميس 14 يناير</small>
+            <div style="font-size:14px;line-height:1.65;color:var(--mb-fg)">نرجو حضوركم لمناقشة برنامج الفصل الثاني ومتابعة الحضور والحفظ.</div>
+          </div>
+          <div class="btn-row">
+            <div class="btn sm sec">ردّ خاص</div>
+            <div class="btn sm pri"><span class="btn-spin"></span>تأكيد الاطلاع</div>
+          </div>
+        </div>
+      </div>
+      <div class="bn err toast-err" style="display:flex">
+        ${ic('circle-x',16)}
+        <div class="bn-txt"><b>تعذّر الإرسال</b><small>تحقّق من الاتصال وأعد المحاولة.</small></div>
+        <button type="button" class="bn-act">إعادة</button>
+      </div>
+      ${bnav('msg')}
+    </div>
+  </figure>`;
+
+document.getElementById('sec8-row').innerHTML = sec8Bad + sec8GoodIos + sec8GoodAnd;
+
+/* ==================== SECTION 9: Crowded queue rows & Material3 drift ==================== */
+const sec9Bad = `
+  <figure>
+    <figcaption><b><span class="tag bad">Current</span>Android · Raw Material3 drift</b><code>SchoolSettings</code> (plus <code>ContextChooser</code>, <code>PeopleScreen</code>, <code>AttendanceSettings</code>) uses purple Material3 cards, outlined fields, filter chips, and bare spinner instead of Waha <code>Mb*</code> components.</figcaption>
+    <div class="ph short and bare-m3">
+      <div class="m-st" style="background:#F3EDF7;color:#1D1B20"><span>16:17</span><span>▲ ▮</span></div>
+      <div class="m-bar and" style="background:#F3EDF7;border-bottom-color:#CAC4D0">
+        <button class="back" style="color:#1D1B20">${ic('arrow-left',20)}</button>
+        <div class="title" style="color:#1D1B20;font-family:'IBM Plex Sans Arabic',sans-serif">إعدادات المدرسة</div>
+      </div>
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="m3-card callout-bad">
+            <div style="font-size:13px;font-weight:600;color:#1D1B20">الهوية والاسم</div>
+            <div><span class="fld-m3-lbl">اسم المدرسة</span><div class="fld-box m3">مدرسة النور</div></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <span class="m3-chip on">سدر</span><span class="m3-chip">نور</span><span class="m3-chip">زيتون</span><span class="m3-chip">بحر</span>
+            </div>
+            <div style="display:flex;justify-content:flex-start"><span class="m3-btn">حفظ</span></div>
+          </div>
+          <div class="m3-spin"></div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+const sec9GoodIos = `
+  <figure>
+    <figcaption><b><span class="tag good">Proposed</span>iPhone · Crowded queue row fix</b>Same <code>MbListRow</code> fix applied to <code>CoverDesk</code>, <code>AbsentPupils</code>, <code>OfficeAbsences</code>, and <code>ExtraSessions</code>: ⋮ aligned with name, chip + action share full-width row below.</figcaption>
+    <div class="ph short ios">
+      ${statusBar('ios')}
+      ${appBar('غيابات اليوم','ios')}
+      <div class="m-body">
+        <div class="m-pad tight">
+          <div class="dv-card">
+            <div class="dv-bar-good">
+              <div class="dv-search">${ic('search',15)}<span>بحث</span></div>
+              <div class="dv-icons-good">
+                <span class="dv-ib">${ic('funnel',17)}</span>
+                <span class="dv-ib">${ic('printer',17)}</span>
+                <span class="dv-ib">${ic('circle-check',17)}</span>
+              </div>
+            </div>
+            <div class="dv-row-good">
+              <div class="top">
+                <div class="txt"><b>مريم بن عمر</b><small>فوج الهدى · حصة 08:00</small></div>
+                <span class="more-ib">${ic('ellipsis-v',18)}</span>
+              </div>
+              <div class="chip-btn-row">
+                <span class="chip" style="background:rgba(175,48,38,0.12);color:var(--mb-absent)">${ic('x',13)}غائبة</span>
+                <div class="btn sm tint" style="min-width:130px">${ic('phone',15)}اتصال بوليّ الأمر</div>
+              </div>
+            </div>
+            <div class="dv-row-good">
+              <div class="top">
+                <div class="txt"><b>أحمد بن يحيى</b><small>فوج البيان · حصة 10:00</small></div>
+                <span class="more-ib">${ic('ellipsis-v',18)}</span>
+              </div>
+              <div class="chip-btn-row">
+                <span class="chip late">${ic('clock',13)}متأخّر</span>
+                <div class="btn sm tint" style="min-width:130px">${ic('phone',15)}اتصال بوليّ الأمر</div>
+              </div>
+            </div>
+            <div class="dv-foot">2 من 2</div>
+          </div>
+        </div>
+      </div>
+      ${bnav('today')}
+    </div>
+  </figure>`;
+
+const sec9GoodAnd = `
+  <figure>
+    <figcaption><b><span class="tag and">Parity</span>Android · SchoolSettings Waha</b>Rebuilt with Waha <code>MbListCard</code>, <code>MbTextField</code>, palette swatches, <code>MbSwitch</code>, and wide <code>MbButton</code> Save (no raw Material3 purple or full-screen touch freeze).</figcaption>
+    <div class="ph short and">
+      ${statusBar('and')}
+      ${appBar('إعدادات المدرسة','and')}
+      <div class="m-body">
+        <div class="m-pad">
+          <div class="sec-h">الهوية والمظهر</div>
+          <div class="card" style="padding:14px;display:grid;gap:12px">
+            <div class="fld"><label>اسم المدرسة</label><div class="fld-box">مدرسة النور (مثال)</div></div>
+            <div class="fld"><label>لوحة الألوان</label>
+              <div class="pal-row">
+                <div class="pal-dot sel" style="background:#0F5A50"></div>
+                <div class="pal-dot" style="background:#2F3E9E"></div>
+                <div class="pal-dot" style="background:#4D5B23"></div>
+                <div class="pal-dot" style="background:#0E6474"></div>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="list-row first">
+              <div class="txt"><b>التقويم الهجري</b><small>إظهار التاريخ الهجري بجانب الميلادي</small></div>
+              <span class="sw on"><i></i></span>
+            </div>
+            <div class="list-row">
+              <div class="txt"><b>الأرقام العربية</b><small>استعمال 1، 2، 3 بدل ١، ٢، ٣</small></div>
+              <span class="sw"><i></i></span>
+            </div>
+          </div>
+          <div class="btn wide pri">حفظ الإعدادات</div>
+        </div>
+      </div>
+      ${bnav('school')}
+    </div>
+  </figure>`;
+
+document.getElementById('sec9-row').innerHTML = sec9Bad + sec9GoodIos + sec9GoodAnd;
+</script>
+</body>
+</html>

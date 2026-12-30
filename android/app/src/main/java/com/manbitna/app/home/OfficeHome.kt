@@ -328,7 +328,7 @@ private fun AbsentTodaySheet(
                         icon = R.drawable.ic_user,
                         trailing = {
                             MbStatusChip(
-                                MbStatusKind.Late,
+                                if (item.mark == "excused") MbStatusKind.Excused else MbStatusKind.Absent,
                                 stringResource(if (item.mark == "excused") R.string.mark_excused_short else R.string.mark_absent),
                                 showIcon = false,
                             )
@@ -463,7 +463,7 @@ internal fun OfficeHomeContent(
                             // The apps choose the payer in the fee follow-up, which has the search.
                             if (fees.canRecord) MbButton(
                                 stringResource(R.string.tuition_record_payment), { onOpen(SchoolRoute(SchoolPage.Tuition)) },
-                                Modifier.fillMaxWidth(), icon = R.drawable.ic_plus,
+                                Modifier.fillMaxWidth(), variant = com.manbitna.app.ui.components.MbButtonVariant.Tinted, icon = R.drawable.ic_plus,
                             )
                             MbFeesBlock(fees, context.settings.currency, onTarget)
                         }

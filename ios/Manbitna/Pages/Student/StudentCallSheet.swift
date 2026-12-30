@@ -171,16 +171,18 @@ struct StudentCallSheet: View {
     }
 
     @ViewBuilder private var calling: some View {
-        MbButton(
-            l10n.t("call-action"), icon: "phone", size: .wide, loading: model.phase == .starting,
-            enabled: model.phase != .starting
-        ) {
-            Task {
-                if let url = await model.startCall(fallbackNumber: phoneE164) { openURL(url) }
+        MbButtonRow {
+            MbButton(l10n.t("call-sheet-close"), variant: .secondary, size: .wide, action: onClose)
+            MbButton(
+                l10n.t("call-action"), icon: "phone", size: .wide, loading: model.phase == .starting,
+                enabled: model.phase != .starting
+            ) {
+                Task {
+                    if let url = await model.startCall(fallbackNumber: phoneE164) { openURL(url) }
+                }
             }
+            .accessibilityLabel(l10n.t("call-action-aria", guardianName))
         }
-        .accessibilityLabel(l10n.t("call-action-aria", guardianName))
-        MbButton(l10n.t("call-sheet-close"), variant: .secondary, size: .wide, action: onClose)
     }
 
     @ViewBuilder private var asking: some View {
@@ -190,12 +192,14 @@ struct StudentCallSheet: View {
             options: StudentCallModel.outcomes.map { MbOption(id: $0, label: l10n.t("contact-outcome-\($0)")) },
             selectedId: model.outcome
         ) { model.outcome = $0 }
-        MbButton(
-            l10n.t("contact-outcome-save"), size: .wide, loading: model.phase == .saving,
-            enabled: model.outcome != nil && model.phase == .asking
-        ) {
-            Task { await model.saveOutcome() }
+        MbButtonRow {
+            MbButton(l10n.t("call-sheet-close"), variant: .secondary, size: .wide, action: onClose)
+            MbButton(
+                l10n.t("contact-outcome-save"), size: .wide, loading: model.phase == .saving,
+                enabled: model.outcome != nil && model.phase == .asking
+            ) {
+                Task { await model.saveOutcome() }
+            }
         }
-        MbButton(l10n.t("call-sheet-close"), variant: .secondary, size: .wide, action: onClose)
     }
 }

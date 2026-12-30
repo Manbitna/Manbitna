@@ -226,15 +226,8 @@ fun StudentRecordScreen(
                 "overview" -> {
                     // Who to ring is why the office opens a pupil (002 FR-030).
                     FirstGuardian(current, onCall = { callTarget = it }, onOpenGuardian = onOpenGuardian, onAddGuardian = { showAddGuardian = true })
-                    current.insured?.let { insured ->
-                        com.manbitna.app.home.InsuranceRow(
-                            insured,
-                            { mark(com.manbitna.app.home.oneForInsurance(studentId), it) },
-                            Modifier.padding(start = space.s4, top = space.s4, end = space.s4),
-                        )
-                    }
-                    OverviewTab(current)
-                    balance?.invoke()
+                    OverviewTab(current, onMarkInsurance = { insured -> mark(com.manbitna.app.home.oneForInsurance(studentId), insured) })
+                    if (current.status != StudentStatus.Applicant) balance?.invoke()
                 }
                 "guardians" -> GuardiansTab(
                     detail = current,
@@ -363,8 +356,16 @@ private fun FirstGuardian(detail: StudentDetail, onCall: (GuardianLinkView) -> U
         val first = detail.guardians.firstOrNull()
         if (first == null) {
             if (detail.permissions.canEdit) {
-                MbSectionHeader(stringResource(R.string.students_first_guardian))
-                MbEmptyState(text = stringResource(R.string.guardians_none), actionLabel = stringResource(R.string.guardians_add_action), onAction = onAddGuardian)
+                MbSectionHeader(stringResource(R.string.students_first_guardian), horizontalPadding = 0.dp)
+                Row(
+                    Modifier.fillMaxWidth().mbCard().padding(space.s3),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(space.s3),
+                ) {
+                    com.manbitna.app.ui.components.MbIconTile(R.drawable.ic_users)
+                    BasicText(stringResource(R.string.guardians_none), Modifier.weight(1f), style = type.bodyStrong.copy(color = colors.fg))
+                    MbButton(stringResource(R.string.action_add), onAddGuardian, variant = MbButtonVariant.Tinted)
+                }
             }
             return@Column
         }
@@ -378,7 +379,7 @@ private fun FirstGuardian(detail: StudentDetail, onCall: (GuardianLinkView) -> U
             add(stringResource(StudentLabels.relationship(first.relationship, detail.sex)))
             first.verification?.let { add(stringResource(if (it.verified) R.string.link_verified else R.string.link_unverified)) }
         }.joinToString(" · ")
-        MbSectionHeader(stringResource(R.string.guardians_first))
+        MbSectionHeader(stringResource(R.string.guardians_first), horizontalPadding = 0.dp)
         Row(
             Modifier.fillMaxWidth().mbCard().then(if (open != null) Modifier.clickable(onClick = open) else Modifier).padding(space.s3),
             verticalAlignment = Alignment.CenterVertically,
@@ -400,12 +401,14 @@ private fun FirstGuardian(detail: StudentDetail, onCall: (GuardianLinkView) -> U
     }
 }
 
-/** What the header does not already say, side by side, then the pupil's own account (048 FR-017). */
+/** What the header does not already say, side by side, with insurance and student invite inside the card (048 amendment 2026-12-30). */
 @Composable
-private fun OverviewTab(detail: StudentDetail) {
+private fun OverviewTab(detail: StudentDetail, onMarkInsurance: (Boolean) -> Unit) {
     val dates = schoolDates()
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
     val facts = buildList {
         detail.dateOfBirth?.let { dob ->
             add(stringResource(R.string.students_detail_dob) to dates.date(dob))
@@ -421,11 +424,39 @@ private fun OverviewTab(detail: StudentDetail) {
         }
     }
     val latin = detail.nameLatin?.let { stringResource(R.string.students_detail_latin) to "\u2066$it\u2069" }
-
-    Column(Modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        MbFacts(facts, listOfNotNull(latin))
-        // 057 FR-005: the pupil's own account, under the details and never in the header.
-        com.manbitna.app.ui.InviteRecordAction(detail.personId, detail.displayName, detail.invite, "student", Modifier.fillMaxWidth())
+    val showInvite = detail.status != StudentStatus.Applicant && detail.invite != null && detail.invite?.state != "account"
+    val hasCard = facts.isNotEmpty() || latin != null || detail.insured != null || showInvite
+    if (!hasCard) return
+    Column(Modifier.fillMaxWidth().padding(space.s4).mbCard()) {
+        if (facts.isNotEmpty() || latin != null) {
+            Column(Modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                facts.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(space.s3)) {
+                        pair.forEach { (k, v) ->
+                            Column(Modifier.weight(1f)) {
+                                BasicText(k, style = type.small.copy(color = colors.fg2))
+                                BasicText(v, style = type.bodyStrong.copy(color = colors.fg))
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                latin?.let { (k, v) ->
+                    Column(Modifier.fillMaxWidth()) {
+                        BasicText(k, style = type.small.copy(color = colors.fg2))
+                        BasicText(v, style = type.bodyStrong.copy(color = colors.fg))
+                    }
+                }
+            }
+        }
+        detail.insured?.let { insured ->
+            if (facts.isNotEmpty() || latin != null) androidx.compose.material3.HorizontalDivider(color = colors.line)
+            com.manbitna.app.home.InsuranceRow(insured, onMarkInsurance)
+        }
+        if (showInvite) {
+            androidx.compose.material3.HorizontalDivider(color = colors.line)
+            com.manbitna.app.ui.InviteRecordAction(detail.personId, detail.displayName, detail.invite, "student")
+        }
     }
 }
 
@@ -471,10 +502,24 @@ private fun GuardiansTab(
             }.joinToString(" · ")
 
             val canDial = detail.permissions.canCall && g.contact?.phoneE164 != null
+            // 038 amendment 2026-12-30: hide presence request on adult-learner self-links.
+            val canAsk = onRequestPresence != null && g.relationship != com.manbitna.api.students.Relationship.Self
+            val inviteParts = com.manbitna.app.ui.rememberInviteParts()(g.personId, g.displayName, g.invite, "guardian", null)
             val open: (() -> Unit)? = when {
                 onOpenGuardian != null -> ({ onOpenGuardian(g.guardianId) })
                 canDial -> ({ onCall(g) })
                 else -> null
+            }
+            val rowActions = mutableListOf<Triple<String, Int, () -> Unit>>()
+            val callText = stringResource(R.string.call_action)
+            val callAria = stringResource(R.string.call_action_aria, g.displayName)
+            val askText = stringResource(R.string.presence_web_ask)
+            val inviteText = stringResource(R.string.invite_record_action)
+            if (canDial) rowActions += Triple(callText, R.drawable.ic_phone) { onCall(g) }
+            if (canAsk) rowActions += Triple(askText, R.drawable.ic_bell) { onRequestPresence!!(g.guardianId) }
+            val inviteOverflow = inviteParts.button != null && rowActions.size >= 2
+            if (inviteParts.button != null && !inviteOverflow) {
+                rowActions += Triple(inviteText, inviteParts.button.icon, inviteParts.button.onClick)
             }
             Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s3).fillMaxWidth().mbCard()) {
                 Row(
@@ -487,33 +532,18 @@ private fun GuardiansTab(
                         BasicText(g.displayName, style = type.bodyStrong.copy(color = colors.fg))
                         BasicText(secondary, style = type.small.copy(color = colors.fg2))
                     }
-                    if (detail.permissions.canEdit) {
+                    if (detail.permissions.canEdit || inviteOverflow || inviteParts.menu.isNotEmpty() || write[g.guardianId] != null) {
                         MbIconButton(icon = R.drawable.ic_ellipsis_vertical, contentDescription = moreLabel, onClick = { menuFor = idx })
                     }
                 }
-                write[g.guardianId]?.let {
-                    com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s3))
-                }
-                com.manbitna.app.ui.InviteRecordAction(g.personId, g.displayName, g.invite, "guardian", Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s3))
-                if (canDial || onRequestPresence != null) {
+                if (rowActions.isNotEmpty()) {
                     Row(
                         Modifier.fillMaxWidth().padding(start = space.s3, end = space.s3, bottom = space.s3),
                         horizontalArrangement = Arrangement.spacedBy(space.s2),
                     ) {
-                        if (canDial) {
-                            val callLabel = stringResource(R.string.call_action_aria, g.displayName)
-                            MbButton(
-                                stringResource(R.string.call_action), { onCall(g) },
-                                Modifier.weight(1f).semantics { contentDescription = callLabel },
-                                MbButtonVariant.Tinted, icon = R.drawable.ic_phone,
-                            )
-                        }
-                        // 038 FR-022: ask this guardian only to come.
-                        onRequestPresence?.let { request ->
-                            MbButton(
-                                stringResource(R.string.presence_web_ask), { request(g.guardianId) }, Modifier.weight(1f),
-                                MbButtonVariant.Tinted, icon = R.drawable.ic_bell,
-                            )
+                        rowActions.forEach { (label, icon, act) ->
+                            val ariaMod = if (label == callText) Modifier.weight(1f).semantics { contentDescription = callAria } else Modifier.weight(1f)
+                            MbButton(label, act, ariaMod, MbButtonVariant.Tinted, icon = icon)
                         }
                     }
                 }
@@ -521,19 +551,31 @@ private fun GuardiansTab(
         }
         menuFor?.let { idx ->
             val g = detail.guardians.getOrNull(idx) ?: return@let
+            val inviteParts = com.manbitna.app.ui.rememberInviteParts()(g.personId, g.displayName, g.invite, "guardian", null)
             MbBottomSheet(title = g.displayName, onDismiss = { menuFor = null }) {
                 Column(Modifier.padding(bottom = space.s4)) {
-                    if (idx > 0) {
-                        MbListRow(primary = stringResource(R.string.links_move_up), onClick = { menuFor = null; onMove(idx, -1) })
+                    write[g.guardianId]?.let { openWrite ->
+                        MbListRow(primary = stringResource(R.string.conversations_write), icon = R.drawable.ic_message_circle, onClick = { menuFor = null; openWrite() })
                     }
-                    if (idx < detail.guardians.lastIndex) {
-                        MbListRow(primary = stringResource(R.string.links_move_down), onClick = { menuFor = null; onMove(idx, +1) })
+                    inviteParts.button?.let { btn ->
+                        MbListRow(primary = stringResource(R.string.invite_record_action), icon = btn.icon, onClick = { menuFor = null; btn.onClick() })
                     }
-                    MbListRow(primary = stringResource(R.string.links_change_action), onClick = { menuFor = null; onChangeLink(g) })
-                    MbListRow(
-                        primary = stringResource(R.string.links_end_action), danger = true,
-                        onClick = { menuFor = null; onEndLink(g) },
-                    )
+                    inviteParts.menu.forEach { item ->
+                        MbListRow(primary = item.label, icon = item.icon, danger = item.danger, onClick = { menuFor = null; item.onClick() })
+                    }
+                    if (detail.permissions.canEdit) {
+                        if (idx > 0) {
+                            MbListRow(primary = stringResource(R.string.links_move_up), onClick = { menuFor = null; onMove(idx, -1) })
+                        }
+                        if (idx < detail.guardians.lastIndex) {
+                            MbListRow(primary = stringResource(R.string.links_move_down), onClick = { menuFor = null; onMove(idx, +1) })
+                        }
+                        MbListRow(primary = stringResource(R.string.links_change_action), onClick = { menuFor = null; onChangeLink(g) })
+                        MbListRow(
+                            primary = stringResource(R.string.links_end_action), danger = true,
+                            onClick = { menuFor = null; onEndLink(g) },
+                        )
+                    }
                 }
             }
         }
@@ -558,8 +600,8 @@ private fun GroupsTab(
         MbEmptyState(text = stringResource(R.string.staff_no_groups))
         return
     }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        detail.groups.forEach { g ->
+    com.manbitna.app.ui.components.MbListCard(Modifier.padding(horizontal = LocalMbSpacing.current.s4)) {
+        detail.groups.forEachIndexed { index, g ->
             val range = if (g.endsOn == null) {
                 stringResource(R.string.groups_membership_open, g.programmeName, dates.date(g.startsOn))
             } else {
@@ -568,6 +610,7 @@ private fun GroupsTab(
             MbListRow(
                 primary = g.groupLabel,
                 secondary = range,
+                showDivider = index < detail.groups.lastIndex,
                 trailing = if (g.endsOn == null && detail.permissions.canEdit && onTransfer != null) {
                     {
                         MbButton(

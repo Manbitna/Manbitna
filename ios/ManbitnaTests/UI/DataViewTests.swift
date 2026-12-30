@@ -51,6 +51,13 @@ struct DataViewStateTests {
     @Test func leavingSelectionForgetsIt() {
         #expect(picked.leaveSelection() == MbDataViewState())
     }
+
+    @Test func dangerActionFlagRoundTrips() {
+        let neutral = MbDataAction(label: "Accept", icon: "check")
+        let danger = MbDataAction(label: "Decline", icon: "x", danger: true)
+        #expect(!neutral.danger)
+        #expect(danger.danger)
+    }
 }
 
 /// 046 T012: every state drawn in a window, right to left, at the default and the largest text size.

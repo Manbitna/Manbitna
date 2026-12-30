@@ -102,15 +102,15 @@ internal fun PaperMemoScreen(api: PaperApi, sheetId: String, modifier: Modifier,
                 if (!pupil.open) return@Column
                 if (start) {
                     MbSelect(listOf(none) + loaded.units.map { MbOption(it.value, it.label) }, row.unit, { set(row.copy(unit = it)) }, stringResource(R.string.progress_unit))
-                    if (row.unit == "verses") MbTextField(row.size, { set(row.copy(size = it)) }, stringResource(R.string.progress_unit_size))
+                    if (row.unit == "verses") MbTextField(row.size, { set(row.copy(size = it)) }, stringResource(R.string.progress_unit_size), kind = com.manbitna.app.ui.components.MbFieldKind.Number)
                     MbSelect(listOf(none) + loaded.surahs.map { MbOption(it.value, it.label) }, row.surah, { set(row.copy(surah = it)) }, stringResource(R.string.progress_surah))
-                    MbTextField(row.verse, { set(row.copy(verse = it)) }, stringResource(R.string.paper_col_verse))
+                    MbTextField(row.verse, { set(row.copy(verse = it)) }, stringResource(R.string.paper_col_verse), kind = com.manbitna.app.ui.components.MbFieldKind.Number)
                 } else {
                     val words = listOf(none) + loaded.words.map { MbOption(it.value, it.label) }
-                    pupil.owed?.let { MbTextField(row.done, { set(row.copy(done = it)) }, stringResource(R.string.paper_done_count), help = digits.format("/ $it")) }
+                    pupil.owed?.let { MbTextField(row.done, { set(row.copy(done = it)) }, stringResource(R.string.paper_done_count), kind = com.manbitna.app.ui.components.MbFieldKind.Number, help = digits.format("/ $it")) }
                     pupil.new?.let { MbSelect(words, row.new, { w -> set(row.copy(new = w)) }, stringResource(R.string.progress_kind_new) + ": " + it) }
                     pupil.review?.let { MbSelect(words, row.review, { w -> set(row.copy(review = w)) }, stringResource(R.string.paper_col_review) + ": " + it) }
-                    MbTextField(row.repeat, { set(row.copy(repeat = it)) }, stringResource(R.string.paper_col_next))
+                    MbTextField(row.repeat, { set(row.copy(repeat = it)) }, stringResource(R.string.paper_col_next), kind = com.manbitna.app.ui.components.MbFieldKind.Number)
                 }
             }
         }

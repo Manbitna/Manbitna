@@ -74,19 +74,27 @@ extension L10n {
     }
 }
 
-/// A record's status and the button that flips it.
+/// A record's status and the button that flips it, framed as a hairline-separated card footer row.
 struct InsuranceRow: View {
     let insured: Bool
     let onChange: (Bool) -> Void
 
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
 
     var body: some View {
-        HStack {
-            MbStatusChip(kind: insured ? .present : .neutral, label: l10n.insurance(insured))
-            Spacer()
+        HStack(spacing: Tokens.Space.s2) {
+            HStack(spacing: Tokens.Space.s2) {
+                Text(verbatim: l10n.t("insurance-col"))
+                    .mbText(theme.type.small).fontWeight(.semibold)
+                    .foregroundStyle(theme.colors.fg2)
+                MbStatusChip(kind: insured ? .present : .neutral, label: l10n.insurance(insured))
+            }
+            Spacer(minLength: Tokens.Space.s2)
             MbButton(l10n.t(insured ? "insurance-unmark" : "insurance-mark"), variant: .secondary) { onChange(!insured) }
                 .fixedSize()
         }
+        .padding(.horizontal, Tokens.Space.s4)
+        .padding(.vertical, Tokens.Space.s3)
     }
 }

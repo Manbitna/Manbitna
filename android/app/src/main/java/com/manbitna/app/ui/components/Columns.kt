@@ -96,10 +96,10 @@ internal fun MbColumnsSheet(
                 BasicText(row.title, style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg))
                 BasicText(line, style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg), maxLines = 1)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s2), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { MbButton(stringResource(R.string.dv_columns_reset), { draft = "" }, variant = MbButtonVariant.Quiet) }
-                MbButton(stringResource(R.string.action_cancel), onDismiss, variant = MbButtonVariant.Secondary)
-                MbButton(stringResource(R.string.dv_columns_save), { onSave(draft) })
+            MbButtonRow { button ->
+                MbButton(stringResource(R.string.dv_columns_reset), { draft = "" }, button, variant = MbButtonVariant.Quiet)
+                MbButton(stringResource(R.string.action_cancel), onDismiss, button, variant = MbButtonVariant.Secondary)
+                MbButton(stringResource(R.string.dv_columns_save), { onSave(draft) }, button)
             }
         }
     }

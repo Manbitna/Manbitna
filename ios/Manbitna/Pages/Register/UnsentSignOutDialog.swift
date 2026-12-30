@@ -61,10 +61,17 @@ struct UnsentSignOutDialog: View {
                     }
                     VStack(spacing: Tokens.Space.s2) {
                         if marks > 0 {
-                            MbButton(l10n.t("action-send"), icon: "send", size: .wide, loading: prompt.sending, action: onSend)
+                            MbButtonRow {
+                                MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide, enabled: !prompt.sending, action: onCancel)
+                                MbButton(l10n.t("action-send"), icon: "send", size: .wide, loading: prompt.sending, action: onSend)
+                            }
+                            MbButton(l10n.t("offline-signout-confirm"), variant: .dangerFill, size: .wide, enabled: !prompt.sending, action: onDiscard)
+                        } else {
+                            MbButtonRow {
+                                MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide, enabled: !prompt.sending, action: onCancel)
+                                MbButton(l10n.t("offline-signout-confirm"), variant: .dangerFill, size: .wide, enabled: !prompt.sending, action: onDiscard)
+                            }
                         }
-                        MbButton(l10n.t("offline-signout-confirm"), variant: .dangerFill, size: .wide, enabled: !prompt.sending, action: onDiscard)
-                        MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide, enabled: !prompt.sending, action: onCancel)
                     }
                 }
                 .padding(Tokens.Space.s5)

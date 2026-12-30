@@ -39,6 +39,7 @@ struct CallGuardianView: View {
     @State private var model: FollowupCallModel
     /// The guardians the office may write to, by guardian id.
     @State private var writable: [String: String] = [:]
+    @State private var startingGuardianId: String?
 
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -101,7 +102,8 @@ struct CallGuardianView: View {
                             }
                             if guardian.phoneDisplay != nil {
                                 MbButton(
-                                    l10n.t("contact-call-action"), icon: "phone", size: .wide, loading: model.phase == .starting,
+                                    l10n.t("contact-call-action"), icon: "phone", size: .wide,
+                                    loading: model.phase == .starting && startingGuardianId == guardian.guardianId,
                                     enabled: !model.busy
                                 ) { call(guardian) }
                                 .accessibilityLabel(l10n.t("call-action-aria", guardian.name))
@@ -151,7 +153,9 @@ struct CallGuardianView: View {
     }
 
     private func call(_ guardian: CallGuardian) {
+        startingGuardianId = guardian.guardianId
         Task {
+            defer { startingGuardianId = nil }
             guard let url = await model.startCall(guardianId: guardian.guardianId) else { return }
             openURL(url) { accepted in
                 if !accepted { Task { @MainActor in model.dialerFailed() } }

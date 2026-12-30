@@ -221,11 +221,13 @@ fun ScanContent(
             when (cameraProblem) {
                 CameraProblem.Denied -> {
                     MbBanner(MbBannerKind.Warning, stringResource(if (entrance) R.string.scan_camera_denied_entrance else R.string.scan_camera_denied))
-                    MbButton(stringResource(R.string.scan_open_settings), onOpenSettings, Modifier.fillMaxWidth(), size = MbButtonSize.Wide)
-                    MbButton(
-                        stringResource(if (entrance) R.string.scan_open_registers else R.string.scan_manual_fallback),
-                        onManual, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary, size = MbButtonSize.Wide,
-                    )
+                    com.manbitna.app.ui.components.MbButtonRow { button ->
+                        MbButton(
+                            stringResource(if (entrance) R.string.scan_open_registers else R.string.scan_manual_fallback),
+                            onManual, button, variant = MbButtonVariant.Secondary,
+                        )
+                        MbButton(stringResource(R.string.scan_open_settings), onOpenSettings, button)
+                    }
                 }
                 CameraProblem.Missing -> MbBanner(MbBannerKind.Warning, stringResource(R.string.scan_camera_missing))
                 CameraProblem.Failed -> {
@@ -304,7 +306,7 @@ private fun ScanResult(state: CheckInState, onReconcile: () -> Unit) {
 @Composable
 private fun Recent(entrance: Boolean, recent: List<RecentScanDto>, count: Int) {
     val space = LocalMbSpacing.current
-    MbSectionHeader(stringResource(if (entrance) R.string.scan_recent_title else R.string.scan_recent_title_class), Modifier.padding(horizontal = 0.dp))
+    MbSectionHeader(stringResource(if (entrance) R.string.scan_recent_title else R.string.scan_recent_title_class), horizontalPadding = 0.dp)
     if (recent.isEmpty()) {
         BasicText(stringResource(R.string.scan_recent_empty), style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg2))
         return

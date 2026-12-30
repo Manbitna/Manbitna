@@ -57,6 +57,8 @@ final class Inviter {
     private let service: any AdminService
     private(set) var revision = 0
     var form: InviteTarget?
+    var canSubmitForm = false
+    var submitFormAction: (() -> Void)?
     var failure: APIError?
     private(set) var loading = false
     let toast = MbToastState()
@@ -174,24 +176,48 @@ extension EnvironmentValues {
     @Entry var inviter: Inviter?
 }
 
-/// A record's invite, under the person's details (057 FR-005): the button only while it is needed.
+/// A record's invite, inside the person's details card (057 FR-005; 048 amendment 2026-12-30).
 struct InviteRecordAction: View {
     let personId: String
     let name: String
     let account: InviteAccount?
     var role: String?
+    var asCardRow = true
     @Environment(\.inviter) private var inviter
     @Environment(\.l10n) private var l10n
+    @Environment(\.mbTheme) private var theme
 
     var body: some View {
-        if let parts = inviter?.parts(personId, name, account, role: role, l10n) {
-            if let button = parts.button {
+        if let parts = inviter?.parts(personId, name, account, role: role, l10n), parts.button != nil || parts.chip != nil {
+            if asCardRow {
+                HStack(spacing: Tokens.Space.s2) {
+                    HStack(spacing: Tokens.Space.s2) {
+                        Text(verbatim: l10n.t("invite-account-column"))
+                            .mbText(theme.type.small).fontWeight(.semibold)
+                            .foregroundStyle(theme.colors.fg2)
+                        if let chip = parts.chip {
+                            MbStatusChip(kind: chip.kind, label: chip.label)
+                        } else {
+                            MbStatusChip(kind: .neutral, label: l10n.t("invite-state-none"))
+                        }
+                    }
+                    Spacer(minLength: Tokens.Space.s2)
+                    if let button = parts.button {
+                        MbButton(l10n.t("invite-action"), variant: .tinted, icon: button.icon, action: button.action)
+                            .fixedSize()
+                    } else if let first = parts.menu.first {
+                        MbButton(first.label, variant: .secondary, action: first.action).fixedSize()
+                    }
+                }
+                .padding(.horizontal, Tokens.Space.s4)
+                .padding(.vertical, Tokens.Space.s3)
+            } else if let button = parts.button {
                 MbButton(l10n.t("invite-record-action"), variant: .tinted, icon: button.icon, size: .wide, action: button.action)
             } else if let chip = parts.chip {
                 VStack(alignment: .leading, spacing: Tokens.Space.s1) {
                     AdminText(text: chip.label, style: .body)
-                    HStack(spacing: Tokens.Space.s2) {
-                        ForEach(parts.menu, id: \.label) { MbButton($0.label, variant: .quiet, action: $0.action) }
+                    MbButtonRow {
+                        ForEach(parts.menu, id: \.label) { MbButton($0.label, variant: .quiet, size: .wide, action: $0.action) }
                     }
                 }
             }
@@ -222,6 +248,12 @@ struct InviteHost: ViewModifier {
                 isPresented: Binding(get: { inviter?.form != nil }, set: { if !$0 { inviter?.form = nil; inviter?.failure = nil } })
             ) {
                 if let inviter, let target = inviter.form { InviteSheet(inviter: inviter, target: target, setting: setting) }
+            } footer: {
+                if let inviter, let target = inviter.form {
+                    MbSheetButtons(confirm: l10n.t("invite-submit"), loading: inviter.loading, enabled: inviter.canSubmitForm) {
+                        inviter.submitFormAction?()
+                    }
+                }
             }
             .mbBottomSheet(
                 isPresented: Binding(get: { inviter?.several != nil }, set: { if !$0 { inviter?.several = nil } }),
@@ -290,6 +322,7 @@ private struct InviteSheet: View {
     var body: some View {
         let needsEmail = target.account.state == "no_email"
         let backwards = adminEndsBeforeStart(start: startsOn, end: endsOn)
+        let ready = !backwards && !photo.loading && (!needsEmail || !email.schedTrimmed.isEmpty)
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             AdminText(text: "\(l10n.t("invite-title")) · \(target.name)", style: .title)
             MbSelect(
@@ -297,13 +330,25 @@ private struct InviteSheet: View {
                 options: inviteRoles.map { MbOption(id: $0, label: AdminWords.role($0, l10n)) }, selectedId: role
             ) { role = $0 }
             if needsEmail { MbTextField(label: l10n.t("field-email"), text: $email, kind: .ltr) }
-            MbButton(l10n.t("invite-more"), variant: .quiet) { more.toggle() }
+            MbListCard {
+                MbListRow(
+                    primary: l10n.t("invite-more"),
+                    secondary: l10n.t("invite-more-note"),
+                    showDivider: false,
+                    onTap: { more.toggle() },
+                    leading: { EmptyView() },
+                    trailing: { MbIconImage(name: more ? "chevron-up" : "chevron-down", color: .secondary) }
+                )
+            }
             if more { options(backwards: backwards) }
             AdminFailure(failure: inviter.failure, onClose: { inviter.failure = nil })
-            MbButton(
-                l10n.t("invite-submit"), loading: inviter.loading,
-                enabled: !backwards && !photo.loading && (!needsEmail || !email.schedTrimmed.isEmpty)
-            ) {
+        }
+        .padding(Tokens.Space.s4)
+        .onChange(of: ready, initial: true) { _, ok in
+            inviter.canSubmitForm = ok
+        }
+        .onAppear {
+            inviter.submitFormAction = {
                 Task {
                     await inviter.send(
                         target, role: role, grants: inviteGrants(for: role).filter(grants.contains),
@@ -312,9 +357,26 @@ private struct InviteSheet: View {
                     )
                 }
             }
-            MbButton(l10n.t("action-cancel"), variant: .secondary) { inviter.form = nil }
         }
-        .padding(Tokens.Space.s4)
+        .onChange(of: role) { syncSubmit() }
+        .onChange(of: email) { syncSubmit() }
+        .onChange(of: grants) { syncSubmit() }
+        .onChange(of: startsOn) { syncSubmit() }
+        .onChange(of: endsOn) { syncSubmit() }
+        .onChange(of: photo.jpeg) { syncSubmit() }
+    }
+
+    private func syncSubmit() {
+        let needsEmail = target.account.state == "no_email"
+        inviter.submitFormAction = {
+            Task {
+                await inviter.send(
+                    target, role: role, grants: inviteGrants(for: role).filter(grants.contains),
+                    startsOn: startsOn?.absenceISO, endsOn: endsOn?.absenceISO,
+                    photo: role == "guardian" ? nil : photo.jpeg, newEmail: needsEmail ? email.schedTrimmed : nil, l10n: l10n
+                )
+            }
+        }
     }
 
     @ViewBuilder private func options(backwards: Bool) -> some View {

@@ -44,6 +44,7 @@ import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbMissing
 import com.manbitna.app.ui.components.MbOption
+import androidx.compose.ui.unit.dp
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbSkeleton
@@ -303,7 +304,7 @@ private fun TeacherStep(state: ExtraSessionFormState, options: FormOptions, mont
 @Composable
 private fun TeacherGroup(title: String, teachers: List<FreeTeacher>, state: ExtraSessionFormState) {
     if (teachers.isEmpty()) return
-    MbSectionHeader(title)
+    MbSectionHeader(title, horizontalPadding = 0.dp)
     MbListCard {
         teachers.forEachIndexed { i, t ->
             MbListRow(

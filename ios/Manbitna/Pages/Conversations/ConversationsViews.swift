@@ -1564,7 +1564,7 @@ private struct CreatePollSheet: View {
                         }
                     }
 
-                    MbButton(l10n.t("conversations-poll-create"), variant: .primary, size: .wide, enabled: canSubmit) {
+                    MbSheetButtons(confirm: l10n.t("conversations-poll-create"), enabled: canSubmit) {
                         onCreate(question.trimmingCharacters(in: .whitespacesAndNewlines), cleanedOptions)
                     }
                 }

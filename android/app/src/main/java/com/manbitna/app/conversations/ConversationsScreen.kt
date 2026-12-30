@@ -860,7 +860,7 @@ internal fun ConversationDetailScreen(
                 val backDesc = stringResource(R.string.action_back)
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(colors.raised)
                         .border(sp.hair, colors.line, CircleShape)

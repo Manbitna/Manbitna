@@ -278,7 +278,7 @@ struct StudentDirectoryPage: View {
             menu: menu,
             answers: office && data.state.view == "applicant" ? [
                 MbDataAction(label: l10n.t("students-accept"), icon: "check") { Task { await answer(item.studentId, .enrolled) } },
-                MbDataAction(label: l10n.t("students-decline"), icon: "x") { Task { await answer(item.studentId, .withdrawn) } },
+                MbDataAction(label: l10n.t("students-decline"), icon: "x", danger: true) { Task { await answer(item.studentId, .withdrawn) } },
             ] : [],
             details: [
                 "group": (item.groups?.compactMap { $0.value as? String } ?? []).joined(separator: "، "),

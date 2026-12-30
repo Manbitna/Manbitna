@@ -245,24 +245,26 @@ private fun NextStepsSheet(api: ActivitiesApi, id: String, onClose: () -> Unit, 
                 MbCheckbox(families, { families = it }, stringResource(R.string.activities_next_group_families))
                 BasicText(stringResource(R.string.activities_next_group_families_help), style = LocalMbType.current.caption.copy(color = LocalMbColors.current.fg2))
             }
-            MbButton(stringResource(R.string.activities_next_send), {
-                sending = true
-                scope.launch {
-                    try {
-                        api.runNext(
-                            id, invite && found.invite > 0, ask && found.ask > 0,
-                            supervisors && found.supervisorsGroup, families && found.familiesGroup,
-                        )
-                        onDone()
-                    } catch (c: CancellationException) {
-                        throw c
-                    } catch (e: Exception) {
-                        failed(e)
-                        sending = false
+            MbButtonRow { button ->
+                MbButton(stringResource(R.string.activities_next_later), onClose, button, variant = MbButtonVariant.Secondary, enabled = !sending)
+                MbButton(stringResource(R.string.activities_next_send), {
+                    sending = true
+                    scope.launch {
+                        try {
+                            api.runNext(
+                                id, invite && found.invite > 0, ask && found.ask > 0,
+                                supervisors && found.supervisorsGroup, families && found.familiesGroup,
+                            )
+                            onDone()
+                        } catch (c: CancellationException) {
+                            throw c
+                        } catch (e: Exception) {
+                            failed(e)
+                            sending = false
+                        }
                     }
-                }
-            }, Modifier.fillMaxWidth(), loading = sending, enabled = !sending)
-            MbButton(stringResource(R.string.activities_next_later), onClose, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary)
+                }, button, loading = sending, enabled = !sending)
+            }
         }
     }
 }
@@ -715,12 +717,16 @@ private fun ActivityPage(
                     if (invited) "invited" else "participants", { invited = it == "invited" }, stringResource(R.string.activities_print_who),
                 )
                 if (canPhones) MbCheckbox(phones, { phones = it }, stringResource(R.string.activities_print_phones))
-                MbButton(printName, {
-                    act {
-                        printPdf(context, printName, api.printActivity(a.id, invited, phones))
-                        printing = false
-                    }
-                }, Modifier.fillMaxWidth())
+                com.manbitna.app.ui.components.MbSheetButtons(
+                    confirm = printName,
+                    onCancel = { printing = false },
+                    onConfirm = {
+                        act {
+                            printPdf(context, printName, api.printActivity(a.id, invited, phones))
+                            printing = false
+                        }
+                    },
+                )
             }
         }
     }
@@ -734,23 +740,30 @@ private fun ActivityPage(
                 BasicText(stringResource(R.string.activities_cancel_effect), style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg))
                 MbTextArea(reason, { reason = it }, stringResource(R.string.activities_cancel_reason), maxChars = 280)
                 failure?.let { MbBanner(MbBannerKind.Error, it) }
-                MbButton(stringResource(R.string.activities_cancel), {
-                    saving = true; failure = null
-                    scope.launch {
-                        try {
-                            api.cancel(a.id, reason)
-                            cancelling = false
-                            onChanged(R.string.activities_notice_cancelled)
-                        } catch (c: CancellationException) {
-                            throw c
-                        } catch (e: ProblemException) {
-                            failure = e.problem.errors.values.firstOrNull() ?: e.problem.title.ifEmpty { other }
-                        } catch (e: Exception) {
-                            failure = other
+                com.manbitna.app.ui.components.MbSheetButtons(
+                    confirm = stringResource(R.string.activities_cancel),
+                    danger = true,
+                    enabled = reason.isNotBlank() && !saving,
+                    loading = saving,
+                    onCancel = { cancelling = false },
+                    onConfirm = {
+                        saving = true; failure = null
+                        scope.launch {
+                            try {
+                                api.cancel(a.id, reason)
+                                cancelling = false
+                                onChanged(R.string.activities_notice_cancelled)
+                            } catch (c: CancellationException) {
+                                throw c
+                            } catch (e: ProblemException) {
+                                failure = e.problem.errors.values.firstOrNull() ?: e.problem.title.ifEmpty { other }
+                            } catch (e: Exception) {
+                                failure = other
+                            }
+                            saving = false
                         }
-                        saving = false
-                    }
-                }, Modifier.fillMaxWidth(), variant = MbButtonVariant.Danger, enabled = reason.isNotBlank() && !saving, loading = saving)
+                    },
+                )
             }
         }
     }

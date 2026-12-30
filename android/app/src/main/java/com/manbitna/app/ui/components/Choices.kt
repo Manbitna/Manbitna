@@ -239,11 +239,17 @@ fun MbSwitch(
     val space = LocalMbSpacing.current
 
     val trackColor = when {
-        // A locked switch that is on still reads as on (037 FR-002).
+        // Four distinct token states (009 amendment 2026-12-30; 037 FR-002).
         checked -> if (enabled) colors.main else colors.main.copy(alpha = 0.5f)
-        !enabled -> colors.line
-        else -> colors.stone
+        !enabled -> colors.neutrals.sunken
+        else -> colors.neutrals.lineStrong
     }
+    val thumbColor = when {
+        checked -> colors.onMain
+        !enabled -> colors.surface
+        else -> colors.raised
+    }
+    val borderColor = if (checked) Color.Transparent else colors.neutrals.lineStrong
 
     Row(
         modifier = modifier
@@ -272,20 +278,21 @@ fun MbSwitch(
                 .size(width = 44.dp, height = 24.dp)
                 .clip(RoundedCornerShape(MbTokens.Radius.pill))
                 .background(trackColor)
-                .padding(2.dp),
+                .border(space.hair, borderColor, RoundedCornerShape(MbTokens.Radius.pill))
+                .padding(3.dp),
             contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
         ) {
             Box(
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(18.dp)
                     .clip(CircleShape)
-                    .background(if (checked) colors.onMain else colors.bg),
+                    .background(thumbColor),
             )
         }
     }
 }
 
-/** #13 Segmented control · مفاتيح مجزّأة. 2–4 equal segments, tinted when selected. */
+/** #13 Segmented control · مفاتيح مجزّأة. 2–4 equal segments, tinted when selected; stacks at large text sizes. */
 @Composable
 fun MbSegmented(
     options: List<MbOption>,
@@ -298,51 +305,60 @@ fun MbSegmented(
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .clip(shape)
-            .border(space.hair, colors.stone, shape),
-    ) {
-        options.forEachIndexed { index, option ->
-            val isSelected = option.id == selectedId
-            val segEnabled = enabled && option.enabled
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .defaultMinSize(minHeight = space.control)
-                    .background(if (isSelected) colors.mainTint else colors.bg)
-                    .clickable(
-                        enabled = segEnabled,
-                        role = Role.RadioButton,
-                    ) { onSelect(option.id) }
-                    .semantics { selected = isSelected }
-                    .padding(horizontal = space.s2, vertical = space.s2),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = option.label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = type.bodyStrong.copy(
-                        color = when {
-                            !segEnabled -> colors.stone
-                            isSelected -> colors.mainText
-                            else -> colors.fg
-                        },
-                    ),
-                )
+    val segContent: @Composable (MbOption, Modifier) -> Unit = { option, segMod ->
+        val isSelected = option.id == selectedId
+        val segEnabled = enabled && option.enabled
+        Box(
+            modifier = segMod
+                .defaultMinSize(minHeight = space.control)
+                .background(if (isSelected) colors.mainTint else colors.surface)
+                .clickable(
+                    enabled = segEnabled,
+                    role = Role.RadioButton,
+                ) { onSelect(option.id) }
+                .semantics { selected = isSelected }
+                .padding(horizontal = space.s2, vertical = space.s2),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = option.label,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = type.bodyStrong.copy(
+                    color = when {
+                        !segEnabled -> colors.stone
+                        isSelected -> colors.mainText
+                        else -> colors.fg
+                    },
+                ),
+            )
+        }
+    }
+
+    if (stacked) {
+        Column(modifier = modifier.fillMaxWidth().clip(shape).border(space.hair, colors.stone, shape)) {
+            options.forEachIndexed { index, option ->
+                segContent(option, Modifier.fillMaxWidth())
+                if (index < options.lastIndex) {
+                    Box(modifier = Modifier.fillMaxWidth().height(space.hair).background(colors.stone))
+                }
             }
-            if (index < options.lastIndex) {
-                Box(
-                    modifier = Modifier
-                        .width(space.hair)
-                        .fillMaxHeight()
-                        .background(colors.stone),
-                )
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+                .clip(shape)
+                .border(space.hair, colors.stone, shape),
+        ) {
+            options.forEachIndexed { index, option ->
+                segContent(option, Modifier.weight(1f).fillMaxHeight())
+                if (index < options.lastIndex) {
+                    Box(modifier = Modifier.width(space.hair).fillMaxHeight().background(colors.stone))
+                }
             }
         }
     }

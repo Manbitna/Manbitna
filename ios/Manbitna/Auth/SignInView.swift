@@ -25,13 +25,6 @@ struct SignInView: View {
                 case .code: codeStep
                 case .invitation: invitationStep
                 }
-                if model.loading {
-                    HStack {
-                        MbSpinner(size: 24)
-                        Text(verbatim: l10n.t("loading")).mbText(theme.type.small).foregroundStyle(colors.fg2)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
             }
             .padding(Tokens.Space.s6)
             .frame(maxWidth: 520, alignment: .leading)
@@ -89,16 +82,19 @@ struct SignInView: View {
         MbButton(
             l10n.t("sign-in-code-submit"), size: .wide, loading: model.loading, enabled: model.canVerify
         ) { Task { await model.verifyCode() } }
-        MbButton(
-            l10n.t("sign-in-code-resend"), variant: .secondary, size: .wide, enabled: model.canResend
-        ) { Task { await model.resend() } }
+        MbButtonRow {
+            MbButton(
+                l10n.t("sign-in-code-resend"), variant: .quiet, size: .wide, enabled: model.canResend
+            ) { Task { await model.resend() } }
+            MbButton(
+                l10n.t("sign-in-change-email"), variant: .quiet, size: .wide
+            ) { model.backToEmail() }
+        }
         if model.resendSecondsLeft > 0 {
             Text(verbatim: l10n.t("sign-in-code-resend-wait", model.resendSecondsLeft))
                 .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                 .accessibilityElement(children: .combine)
         }
-        MbLink(l10n.t("sign-in-change-email")) { model.backToEmail() }
-            .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private var invitationStep: some View {

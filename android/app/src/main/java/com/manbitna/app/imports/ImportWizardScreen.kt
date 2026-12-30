@@ -44,6 +44,7 @@ import com.manbitna.app.ui.components.MbFilePicker
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbPickedFile
+import androidx.compose.ui.unit.dp
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbStatusChip
@@ -155,7 +156,7 @@ fun ImportWizardScreen(
                             pickedFile = MbPickedFile(state.fileName, stringResource(R.string.import_mapping_read, parsed.rows.size.toString())),
                             onPick = { openDoc.launch(arrayOf("*/*")) },
                         )
-                        MbSectionHeader(text = stringResource(R.string.import_mapping_title))
+                        MbSectionHeader(text = stringResource(R.string.import_mapping_title), horizontalPadding = 0.dp)
                         MbSelect(
                             options = ImportDateFormat.entries.map { MbOption(it.wire, stringResource(StudentLabels.dateFormat(it))) },
                             selectedId = state.dateFormat.wire,

@@ -138,6 +138,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
     }
     @State private var page: QueuePage<Item>?
     @State private var failed = false
+    @State private var actionFailed = false
     @State private var more = false
     @State private var attempt = 0
     @State private var document: URL? { didSet { PrintedPDF.discard(oldValue) } }
@@ -165,10 +166,18 @@ struct QueueView<Item: Decodable & Sendable>: View {
         }
     }
 
+    @Environment(\.l10n) private var l10n
+
     var body: some View {
         let items = page?.items ?? []
         let rows = items.map { row($0, run) }
-        MbDataView(
+        VStack(spacing: 0) {
+            if actionFailed {
+                MbBanner(kind: .error, text: l10n.t("mobile-data-view-failed"), onClose: { actionFailed = false })
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.vertical, Tokens.Space.s2)
+            }
+            MbDataView(
             state: Binding(get: { state }, set: { state = $0 }), rows: rows.map(\.row), total: page?.total ?? 0, emptyText: emptyText,
             views: tabs,
             searchLabel: views == nil ? page?.search : searchLabel,
@@ -196,6 +205,7 @@ struct QueueView<Item: Decodable & Sendable>: View {
             },
             header: { header(page) }
         )
+        }
         .quickLookPreview($document)
         .task(id: query.map { "\($0.0)=\($0.1)" }.joined(separator: "&") + "#\(attempt)#\(refresh)") {
             // Typing settles before the list is asked again.
@@ -257,12 +267,13 @@ struct QueueView<Item: Decodable & Sendable>: View {
     }
 
     private func run(_ change: @escaping @MainActor () async throws -> Void) {
+        actionFailed = false
         Task {
             do {
                 try await change()
                 attempt += 1
             } catch {
-                failed = true
+                actionFailed = true
             }
         }
     }

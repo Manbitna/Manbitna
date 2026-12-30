@@ -117,19 +117,19 @@ struct ExtraFormView: View {
         let free = teaching.filter(\.free), busy = teaching.filter { !$0.free }
         return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             if !free.isEmpty {
-                MbSectionHeader(text: l10n.t("extra-teachers-free"))
+                MbSectionHeader(text: l10n.t("extra-teachers-free")).padding(.horizontal, -Tokens.Space.s4)
                 MbListCard {
                     ForEach(free) { teacher in pickerRow(teacher, last: teacher.id == free.last?.id) }
                 }
             }
             if !busy.isEmpty {
-                MbSectionHeader(text: l10n.t("extra-teachers-busy"))
+                MbSectionHeader(text: l10n.t("extra-teachers-busy")).padding(.horizontal, -Tokens.Space.s4)
                 MbListCard {
                     ForEach(busy) { teacher in pickerRow(teacher, last: teacher.id == busy.last?.id) }
                 }
             }
             if !others.isEmpty {
-                MbSectionHeader(text: l10n.t("staff-other-employees"))
+                MbSectionHeader(text: l10n.t("staff-other-employees")).padding(.horizontal, -Tokens.Space.s4)
                 MbListCard {
                     ForEach(others) { teacher in pickerRow(teacher, last: teacher.id == others.last?.id) }
                 }

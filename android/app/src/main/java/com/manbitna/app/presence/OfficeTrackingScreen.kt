@@ -216,11 +216,28 @@ internal fun rememberDialler(): (String) -> Unit {
 @Composable
 private fun CallOutcomeSheet(vm: OfficeTrackingViewModel) {
     val scope = rememberCoroutineScope()
-    MbBottomSheet(onDismiss = vm::skipOutcome, title = stringResource(R.string.presence_app_outcome_title)) {
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    val options = CALL_OUTCOMES.map { (code, label) -> MbOption(code, stringResource(label)) }
+    MbBottomSheet(
+        onDismiss = vm::skipOutcome,
+        title = stringResource(R.string.presence_app_outcome_title),
+        footer = {
+            com.manbitna.app.ui.components.MbSheetButtons(
+                confirm = stringResource(R.string.contact_outcome_save),
+                enabled = selected != null && !vm.busy,
+                loading = vm.busy,
+                onCancel = vm::skipOutcome,
+                onConfirm = { selected?.let { code -> scope.launch { vm.outcome(code) } } },
+            )
+        },
+    ) {
         Column(Modifier.padding(horizontal = LocalMbSpacing.current.s4), verticalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
-            CALL_OUTCOMES.forEach { (code, label) ->
-                MbButton(stringResource(label), { scope.launch { vm.outcome(code) } }, Modifier.fillMaxWidth(), MbButtonVariant.Secondary)
-            }
+            com.manbitna.app.ui.components.MbRadioGroup(
+                options = options,
+                selectedId = selected,
+                onSelect = { selected = it },
+                legend = stringResource(R.string.contact_outcome_label),
+            )
         }
     }
 }

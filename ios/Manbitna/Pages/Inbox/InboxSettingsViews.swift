@@ -194,9 +194,9 @@ private struct InboxSettingsForm: View {
 
 // MARK: Alert preferences
 
-/// Push and email alerts for this role (050, 017 FR-016, FR-019). Turning push on is where the
-/// system permission is asked for; after a refusal the phone's own settings are the only way back, so the
-/// screen says alerts are unavailable and offers them, while the inbox itself stays fully usable.
+/// Push and email alerts for this role (050 amendment 2026-12-30, 017 FR-016, FR-019). Turning push on asks for
+/// system permission. Toggles update optimistically with no top spinner or freeze; failures revert only the tapped
+/// switch and show a floating toast above the bottom bar.
 struct NotificationPreferencesView: View {
     let env: InboxEnv
     let onBack: () -> Void
@@ -205,6 +205,7 @@ struct NotificationPreferencesView: View {
     @State private var preferences: InboxSchemas.NotificationPreferences?
     @State private var pushUnavailable = false
     @State private var optionalAlerts: OptionalAlertsModel
+    @State private var toast = MbToastState()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
@@ -226,9 +227,14 @@ struct NotificationPreferencesView: View {
 
     var body: some View {
         InboxPage(title: l10n.t("inbox-alert-preferences"), onBack: onBack) {
-            InboxFeedback(actions: actions, fallback: preferences == nil ? { Task { await load() } } : nil)
+            if preferences == nil {
+                InboxFeedback(actions: actions, fallback: { Task { await load() } })
+            } else if let error = actions.error {
+                MbBanner(kind: .error, text: error.inboxMessage(l10n), onClose: { actions.clearError() })
+            }
             if let preferences { content(preferences) }
         }
+        .overlay(alignment: .bottom) { MbToastHost(state: toast) }
         .mbLoad(owner: actions) {
             await env.push?.refreshPermissionState()
             await load()
@@ -247,29 +253,20 @@ struct NotificationPreferencesView: View {
     }
 
     @ViewBuilder private func content(_ preferences: InboxSchemas.NotificationPreferences) -> some View {
-        if let categories = optionalAlerts.categories { channelSwitches(categories) }
-        if preferences.demo != Self.isDemo {
-            InboxText(text: l10n.t("inbox-push-unavailable"))
-        } else if let push = env.push {
+        let wrongEnv = preferences.demo != Self.isDemo
+        let denied = (env.push?.permissionState == .denied) || pushUnavailable
+        if wrongEnv || denied {
+            MbBanner(kind: .info, text: l10n.t("inbox-push-unavailable"))
+        }
+        if !optionalAlerts.emailAvailable {
+            MbBanner(kind: .info, text: l10n.t("notification-email-unavailable"))
+        }
+        if let categories = optionalAlerts.categories {
+            channelSwitches(categories)
+        }
+        if !wrongEnv, let push = env.push {
             let enrolled = preferences.pushRegistered && (Self.isDemo || push.isEnrolled(env.membershipId))
-            if pushUnavailable || push.permissionState == .denied {
-                InboxText(text: l10n.t("inbox-push-unavailable"))
-                // The refusal costs nothing in the inbox itself (FR-019).
-                InboxText(text: l10n.t("inbox-push-still-in-inbox"))
-            }
-            if enrolled {
-                // Optional categories only: the registration stays, so mandatory alerts still arrive (037 FR-015).
-                if optionalAlerts.offered {
-                    InboxButton(
-                        l10n.t(optionalAlerts.allOff ? "inbox-push-optional-on" : "inbox-push-optional-off"),
-                        enabled: !actions.busy && !optionalAlerts.busy
-                    ) {
-                        actions.run { [optionalAlerts] in try await optionalAlerts.toggle() }
-                    }
-                    .accessibilityIdentifier("settings.optional-alerts")
-                    if !optionalAlerts.allOff { InboxText(text: l10n.t("inbox-push-optional-off-hint")) }
-                }
-            } else {
+            if !enrolled {
                 InboxButton(l10n.t("inbox-push-enable"), enabled: !actions.busy) {
                     pushUnavailable = false
                     actions.run { [env] in
@@ -279,7 +276,7 @@ struct NotificationPreferencesView: View {
                     }
                 }
             }
-            // System permission can be managed even while notifications are currently enabled. A row, not a second button.
+            // System permission can be managed independently of category switches.
             if !Self.isDemo {
                 MbListCard {
                     MbListRow(
@@ -291,38 +288,52 @@ struct NotificationPreferencesView: View {
         }
     }
 
-    /// One push and one email switch per category (050 FR-006). Mandatory categories lock push only.
+    /// One push and one email switch per category (050 amendment 2026-12-30). Mandatory categories group first and lock push only.
     @ViewBuilder private func channelSwitches(_ categories: [NotificationCategory]) -> some View {
-        MbListCard {
-            Grid(horizontalSpacing: Tokens.Space.s3, verticalSpacing: Tokens.Space.s1) {
-                GridRow {
-                    Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+        let known = categories.compactMap { category -> (NotificationCategory, String)? in
+            guard let key = categoryLabel(category.id) else { return nil }
+            return (category, key)
+        }
+        let ordered = known.filter { $0.0.mandatory } + known.filter { !$0.0.mandatory }
+        let mandatoryCount = known.filter { $0.0.mandatory }.count
+        if !ordered.isEmpty {
+            MbListCard {
+                HStack(spacing: Tokens.Space.s2) {
+                    Text(verbatim: l10n.t("notification-category-col"))
+                        .mbText(theme.type.caption).fontWeight(.semibold).foregroundStyle(theme.colors.fg2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     ForEach([NotificationChannel.push, .email], id: \.self) { channel in
                         Text(verbatim: l10n.t("notification-channel-" + channel.rawValue))
-                            .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                            .accessibilityHidden(true)
+                            .mbText(theme.type.caption).fontWeight(.semibold).foregroundStyle(theme.colors.fg2)
+                            .frame(width: Tokens.Size.touchTarget)
                     }
                 }
-                ForEach(categories) { category in
-                    if let key = categoryLabel(category.id) {
-                        GridRow {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text(verbatim: l10n.t(key)).mbText(theme.type.body)
-                                if category.mandatory {
-                                    Text(verbatim: l10n.t("notification-category-required"))
-                                        .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
-                                }
+                .padding(.horizontal, Tokens.Space.s4)
+                .padding(.vertical, Tokens.Space.s2)
+                .background(theme.colors.surface)
+                ForEach(Array(ordered.enumerated()), id: \.element.0.id) { index, pair in
+                    let (category, key) = pair
+                    MbHairline()
+                    HStack(spacing: Tokens.Space.s2) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: l10n.t(key)).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
+                            if category.mandatory {
+                                Text(verbatim: l10n.t("notification-category-required"))
+                                    .mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            channelSwitch(category, .push, name: l10n.t(key))
-                            channelSwitch(category, .email, name: l10n.t(key))
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        channelSwitch(category, .push, name: l10n.t(key))
+                        channelSwitch(category, .email, name: l10n.t(key))
+                    }
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.vertical, Tokens.Space.s1)
+                    .overlay(alignment: .top) {
+                        if index == mandatoryCount && mandatoryCount > 0 { MbHairline() }
                     }
                 }
             }
-            .padding(Tokens.Space.s4)
         }
-        if !optionalAlerts.emailAvailable { InboxText(text: l10n.t("notification-email-unavailable")) }
     }
 
     private func channelSwitch(_ category: NotificationCategory, _ channel: NotificationChannel, name: String) -> some View {
@@ -331,11 +342,14 @@ struct NotificationPreferencesView: View {
         return MbSwitch(
             label: l10n.t("notification-channel-" + channel.rawValue) + " · " + name,
             isOn: Binding(get: { on }, set: { enabled in
-                actions.write { [optionalAlerts] key in
-                    try await optionalAlerts.set(category: category.id, channel: channel, enabled: enabled, key: key)
+                optionalAlerts.optimisticSet(
+                    category: category.id, channel: channel, enabled: enabled, key: InboxActions.commandKey()
+                ) { [env] error in
+                    env.onFailure(error)
+                    toast.show(error.inboxMessage(l10n))
                 }
             }),
-            enabled: !locked && !actions.busy, showsLabel: false
+            enabled: !locked, showsLabel: false
         )
         .accessibilityIdentifier("settings.\(channel.rawValue).\(category.id)")
     }

@@ -135,7 +135,8 @@ struct PeopleAdminView: View {
             chip = MbDataChip(kind: kind, label: label)
         }
         var menu = [MbDataAction(label: l10n.t("field-email"), icon: "pencil") { emailTarget = person }]
-        let invite = inviter?.parts(person.id, person.displayName, person.account, role: nil, l10n) ?? InviteParts()
+        let onlyEnded = !person.memberships.isEmpty && person.memberships.allSatisfy { $0.status == "ended" }
+        let invite = onlyEnded ? InviteParts() : (inviter?.parts(person.id, person.displayName, person.account, role: nil, l10n) ?? InviteParts())
         menu += invite.menu
         let open = person.memberships.filter(\.canManage)
         for membership in open {

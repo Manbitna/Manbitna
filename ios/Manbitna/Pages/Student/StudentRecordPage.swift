@@ -257,7 +257,7 @@ struct StudentRecordPage: View {
 
     // MARK: Overview
 
-    /// What the header does not already say, side by side, after who to ring first (048 FR-017, FR-018).
+    /// What the header does not already say, side by side, after who to ring first (048 FR-017, FR-018, 2026-12-30 amendment).
     private func overview(_ current: StudentSchemas.StudentDetail) -> some View {
         var facts: [(String, String)] = []
         if let dob = current.summary.dateOfBirth {
@@ -272,28 +272,75 @@ struct StudentRecordPage: View {
             facts.append((l10n.t("students-detail-since", status), format.date(since)))
         }
         let latin = current.summary.nameLatin
+        let isApplicant = current.status == .applicant
+        let showInvite = !isApplicant && inviter != nil && current.value2.account != nil
         return VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             // Who to ring is why the office opens a pupil (002 FR-030).
             if let first = current.guardians.first { firstGuardian(current, first) }
             if current.guardians.isEmpty && current.permissions.canEdit {
                 MbSectionHeader(text: l10n.t("students-first-guardian"))
-                MbEmptyState(
-                    text: l10n.t("guardians-none"), icon: "users", actionLabel: l10n.t("guardians-add-action"),
-                    onAction: { adding = StudentAddGuardianRequest() }
-                )
+                    .padding(.horizontal, -Tokens.Space.s4)
+                HStack(spacing: Tokens.Space.s3) {
+                    MbIconTile(icon: "users")
+                    Text(verbatim: l10n.t("guardians-none"))
+                        .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    MbButton(l10n.t("action-add"), variant: .tinted) { adding = StudentAddGuardianRequest() }
+                        .fixedSize()
+                }
+                .padding(Tokens.Space.s3)
+                .mbCard()
             }
-            if let insured = current.summary.insured {
-                InsuranceRow(insured: insured) { value in Task { await mark(value) } }
+            if !facts.isEmpty || latin != nil || current.summary.insured != nil || showInvite {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !facts.isEmpty || latin != nil {
+                        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                            Grid(alignment: .topLeading, horizontalSpacing: Tokens.Space.s3, verticalSpacing: Tokens.Space.s3) {
+                                ForEach(Array(stride(from: 0, to: facts.count, by: 2)), id: \.self) { i in
+                                    GridRow {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(verbatim: facts[i].0).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                                            Text(verbatim: facts[i].1).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .accessibilityElement(children: .combine)
+                                        if i + 1 < facts.count {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(verbatim: facts[i + 1].0).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                                                Text(verbatim: facts[i + 1].1).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                                            }
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .accessibilityElement(children: .combine)
+                                        }
+                                    }
+                                }
+                            }
+                            if let latin {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: l10n.t("students-detail-latin")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                                    Text(verbatim: "\u{2066}\(latin)\u{2069}").mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityElement(children: .combine)
+                            }
+                        }
+                        .padding(Tokens.Space.s4)
+                    }
+                    if let insured = current.summary.insured {
+                        if !facts.isEmpty || latin != nil { MbHairline() }
+                        InsuranceRow(insured: insured) { value in Task { await mark(value) } }
+                    }
+                    // 057 FR-005 / 048 amendment: hidden while applicant; inside facts card otherwise.
+                    if showInvite, let account = current.value2.account.flatMap({ InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) }),
+                       account.state != "account" {
+                        MbHairline()
+                        InviteRecordAction(personId: current.value1.personId, name: current.displayName, account: account, role: "student")
+                    }
+                }
+                .mbCard()
             }
-            MbFacts(facts: facts, long: latin.map { [(l10n.t("students-detail-latin"), "\u{2066}\($0)\u{2069}")] } ?? [])
-            // 057 FR-005: the pupil's own account, under the details and never in the header.
-            InviteRecordAction(
-                personId: current.value1.personId, name: current.displayName,
-                account: current.value2.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
-                role: "student"
-            )
-            // 006 FR-019: for holders of the tuition permission only; nobody else sees a trace of money.
-            if page.access.allows(.Tuition) {
+            // 006 FR-019 / 048 amendment: tuition hidden for applicants until enrolled.
+            if !isApplicant && page.access.allows(.Tuition) {
                 StudentBalanceBlock(
                     service: LiveTuitionService(client: page.app.api.tuition, membershipId: page.membershipId),
                     context: TuitionContext(page.app), studentId: current.studentId,
@@ -322,6 +369,7 @@ struct StudentRecordPage: View {
             link.verification.map { l10n.t($0.verified ? "link-verified" : "link-unverified") },
         ].compactMap { $0 }
         MbSectionHeader(text: l10n.t("guardians-first"))
+            .padding(.horizontal, -Tokens.Space.s4)
         HStack(spacing: Tokens.Space.s2) {
             Button { open?() } label: {
                 HStack(spacing: Tokens.Space.s3) {
@@ -352,7 +400,7 @@ struct StudentRecordPage: View {
     @ViewBuilder private func guardians(_ current: StudentSchemas.StudentDetail) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if current.permissions.canEdit {
-                MbButton(l10n.t("guardians-add-action"), icon: "plus", size: .wide) { adding = StudentAddGuardianRequest() }
+                MbButton(l10n.t("guardians-add-action"), variant: .tinted, icon: "plus", size: .wide) { adding = StudentAddGuardianRequest() }
                     .padding(Tokens.Space.s4)
             }
             if let moveFailure { MbBanner(kind: .error, text: moveFailure.message(l10n)).padding(.horizontal, Tokens.Space.s4) }
@@ -375,12 +423,35 @@ struct StudentRecordPage: View {
         return parts.joined(separator: " · ")
     }
 
-    /// One card per guardian: who they are and «⋮», then calling and asking them to come (048 FR-016).
+    /// One card per guardian: who they are and «⋮», then ONE equal-width row of at most two actions (048 amendment 2026-12-30; 038 amendment).
     private func guardianRow(_ current: StudentSchemas.StudentDetail, index: Int, link: StudentSchemas.GuardianLinkView) -> some View {
         let canDial = current.permissions.canCall && link.contact?.phoneE164 != nil
-        let canAsk = page.access.allows(.PresenceCompose)
+        // 038 amendment 2026-12-30: hide presence request on adult-learner self-links.
+        let canAsk = page.access.allows(.PresenceCompose) && link.relationship != ._self
+        let inviteAccount = link.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) }
+        let inviteParts = inviter?.parts(link.personId, link.displayName, inviteAccount, role: "guardian", l10n)
+        let inviteBtn = inviteParts?.button
         let open: (() -> Void)? = page.access.office
             ? { page.open(.GuardianRecord, id: link.guardianId) } : (canDial ? { callTarget = link } : nil)
+
+        // Pick up to two visible primary actions: Call + Ask, else Invite + Ask/Call, else Invite alone.
+        var rowActions: [(label: String, icon: String, a11y: String?, id: String?, run: () -> Void)] = []
+        if canDial {
+            rowActions.append((l10n.t("call-action"), "phone", l10n.t("call-action-aria", link.displayName), nil, { callTarget = link }))
+        }
+        if canAsk {
+            rowActions.append((l10n.t("presence-web-ask"), "bell", nil, "student.guardian.presence", {
+                page.page.open(SchoolRoute(.PresenceCompose, id: current.studentId, relatedId: link.guardianId))
+            }))
+        }
+        var inviteOverflow = false
+        if let inviteBtn {
+            if rowActions.count < 2 {
+                rowActions.append((l10n.t("invite-record-action"), inviteBtn.icon, nil, nil, inviteBtn.action))
+            } else {
+                inviteOverflow = true
+            }
+        }
         return VStack(spacing: 0) {
             HStack(spacing: Tokens.Space.s2) {
                 Button { open?() } label: {
@@ -397,28 +468,17 @@ struct StudentRecordPage: View {
                 }
                 .buttonStyle(.plain)
                 .allowsHitTesting(open != nil)
-                if current.permissions.canEdit { guardianMenu(current, index: index, link: link) }
+                if current.permissions.canEdit || inviteOverflow || !(inviteParts?.menu.isEmpty ?? true) {
+                    guardianMenu(current, index: index, link: link, inviteAction: inviteOverflow ? inviteBtn : nil, inviteMenu: inviteParts?.menu ?? [])
+                }
             }
             .padding(Tokens.Space.s3)
-            WriteButton(id: link.guardianId, audience: .guardian).padding(.horizontal, Tokens.Space.s3)
-            InviteRecordAction(
-                personId: link.personId, name: link.displayName,
-                account: link.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
-                role: "guardian"
-            )
-            .padding(.horizontal, Tokens.Space.s3)
-            if canDial || canAsk {
-                HStack(spacing: Tokens.Space.s2) {
-                    if canDial {
-                        MbButton(l10n.t("call-action"), variant: .tinted, icon: "phone", size: .wide) { callTarget = link }
-                            .accessibilityLabel(l10n.t("call-action-aria", link.displayName))
-                    }
-                    // 038 FR-022: «اطلب الحضور» beside the call, with this guardian selected.
-                    if canAsk {
-                        MbButton(l10n.t("presence-web-ask"), variant: .tinted, icon: "bell", size: .wide) {
-                            page.page.open(SchoolRoute(.PresenceCompose, id: current.studentId, relatedId: link.guardianId))
-                        }
-                        .accessibilityIdentifier("student.guardian.presence")
+            if !rowActions.isEmpty {
+                MbButtonRow {
+                    ForEach(Array(rowActions.enumerated()), id: \.offset) { _, act in
+                        MbButton(act.label, variant: .tinted, icon: act.icon, size: .wide, action: act.run)
+                            .accessibilityLabel(act.a11y ?? act.label)
+                            .accessibilityIdentifier(act.id ?? "")
                     }
                 }
                 .padding([.horizontal, .bottom], Tokens.Space.s3)
@@ -429,12 +489,21 @@ struct StudentRecordPage: View {
         .padding(.bottom, Tokens.Space.s3)
     }
 
-    private func guardianMenu(_ current: StudentSchemas.StudentDetail, index: Int, link: StudentSchemas.GuardianLinkView) -> some View {
+    private func guardianMenu(
+        _ current: StudentSchemas.StudentDetail, index: Int, link: StudentSchemas.GuardianLinkView,
+        inviteAction: MbDataAction? = nil, inviteMenu: [MbDataAction] = []
+    ) -> some View {
         Menu {
-            if index > 0 { Button(l10n.t("links-move-up")) { Task { await move(current, index, -1) } } }
-            if index < current.guardians.count - 1 { Button(l10n.t("links-move-down")) { Task { await move(current, index, 1) } } }
-            Button(l10n.t("links-change-action")) { changeTarget = link }
-            Button(l10n.t("links-end-action"), role: .destructive) { endTarget = link }
+            if let inviteAction { Button(l10n.t("invite-record-action"), action: inviteAction.action) }
+            ForEach(Array(inviteMenu.enumerated()), id: \.offset) { _, item in
+                Button(item.label, role: item.danger ? .destructive : nil, action: item.action)
+            }
+            if current.permissions.canEdit {
+                if index > 0 { Button(l10n.t("links-move-up")) { Task { await move(current, index, -1) } } }
+                if index < current.guardians.count - 1 { Button(l10n.t("links-move-down")) { Task { await move(current, index, 1) } } }
+                Button(l10n.t("links-change-action")) { changeTarget = link }
+                Button(l10n.t("links-end-action"), role: .destructive) { endTarget = link }
+            }
         } label: {
             MbIconImage(name: "ellipsis-vertical", color: theme.colors.fg)
                 .frame(width: Tokens.Size.touchTarget, height: Tokens.Size.touchTarget)
@@ -469,17 +538,19 @@ struct StudentRecordPage: View {
         if current.groups.isEmpty {
             MbEmptyState(text: l10n.t("staff-no-groups"), icon: "users").frame(maxWidth: .infinity)
         } else {
-            VStack(spacing: 0) {
-                ForEach(Array(current.groups.enumerated()), id: \.offset) { _, group in
+            MbListCard {
+                ForEach(Array(current.groups.enumerated()), id: \.offset) { index, group in
                     let programme = group.programmeName ?? ""
                     let starts = format.date(group.startsOn)
                     MbListRow(
                         primary: group.groupLabel ?? "",
                         secondary: group.endsOn.map { l10n.t("groups-membership-range", programme, starts, format.date($0)) }
-                            ?? l10n.t("groups-membership-open", programme, starts)
+                            ?? l10n.t("groups-membership-open", programme, starts),
+                        showDivider: index < current.groups.count - 1
                     )
                 }
             }
+            .padding(.horizontal, Tokens.Space.s4)
         }
     }
 }
@@ -505,11 +576,17 @@ struct StudentHistoryList: View {
             if events.isEmpty && loaded && failure == nil {
                 MbEmptyState(text: l10n.t("history-empty"), icon: "clock").frame(maxWidth: .infinity)
             }
-            ForEach(Array(events.enumerated()), id: \.offset) { _, event in
-                MbListRow(
-                    primary: event.summary ?? event.action,
-                    secondary: meta(event, format)
-                )
+            if !events.isEmpty {
+                MbListCard {
+                    ForEach(Array(events.enumerated()), id: \.offset) { index, event in
+                        MbListRow(
+                            primary: event.summary ?? event.action,
+                            secondary: meta(event, format),
+                            showDivider: index < events.count - 1
+                        )
+                    }
+                }
+                .padding(.horizontal, Tokens.Space.s4)
             }
             if nextCursor != nil {
                 MbButton(l10n.t("history-more"), variant: .secondary, size: .wide, enabled: !loading) {

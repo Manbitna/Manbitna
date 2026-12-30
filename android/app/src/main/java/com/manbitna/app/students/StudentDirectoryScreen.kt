@@ -143,7 +143,7 @@ fun StudentDirectoryScreen(
             ),
             answers = if (isOffice && data.state.view == "applicant") listOf(
                 MbDataAction(acceptLabel, R.drawable.ic_check) { answer(item, StudentStatus.Enrolled) },
-                MbDataAction(declineLabel, R.drawable.ic_x) { answer(item, StudentStatus.Withdrawn) },
+                MbDataAction(declineLabel, R.drawable.ic_x, danger = true) { answer(item, StudentStatus.Withdrawn) },
             ) else emptyList(),
             menu = listOfNotNull(
                 item.guardiansAccount?.takeIf { it.toInvite.isNotEmpty() }?.let { MbDataAction(inviteGuardians, R.drawable.ic_mail) { invite(item) } },

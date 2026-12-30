@@ -53,6 +53,41 @@ final class OptionalAlertsModel {
         emailAvailable = loaded.emailAvailable
     }
 
+    /// Optimistically flips one category switch, persists it without blocking other toggles,
+    /// and reverts only that switch if the server rejects it (050 amendment 2026-12-30).
+    @ObservationIgnored private var pendingWrite: Task<Void, Never>?
+
+    func optimisticSet(
+        category: String, channel: NotificationChannel, enabled: Bool, key: String,
+        onFailure: @escaping @MainActor (APIError) -> Void
+    ) {
+        guard let index = categories?.firstIndex(where: { $0.id == category }) else { return }
+        let previous = channel == .push ? categories![index].enabled : categories![index].emailEnabled
+        guard previous != enabled else { return }
+        if channel == .push {
+            categories![index].enabled = enabled
+        } else {
+            categories![index].emailEnabled = enabled
+        }
+        let prior = pendingWrite
+        pendingWrite = Task { [weak self] in
+            await prior?.value
+            guard let self else { return }
+            do throws(APIError) {
+                try await self.service.set(category: category, channel: channel, enabled: enabled, key: key)
+            } catch {
+                if let idx = self.categories?.firstIndex(where: { $0.id == category }) {
+                    if channel == .push {
+                        self.categories![idx].enabled = previous
+                    } else {
+                        self.categories![idx].emailEnabled = previous
+                    }
+                }
+                onFailure(error)
+            }
+        }
+    }
+
     func set(category: String, channel: NotificationChannel = .push, enabled: Bool, key: String) async throws(APIError) {
         try await service.set(category: category, channel: channel, enabled: enabled, key: key)
         try await load()

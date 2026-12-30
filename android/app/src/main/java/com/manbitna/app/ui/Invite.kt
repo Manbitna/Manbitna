@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -92,6 +94,8 @@ class Inviter(
         private set
     /** What another page says after a change, in the same toast (166). */
     private var said by mutableStateOf<String?>(null)
+    var loading by mutableStateOf(false)
+        private set
     private var busy = false
     /** 057 FR-010: many at once, over the whole app like the form. */
     private var bulk by mutableStateOf<BulkInvite?>(null)
@@ -155,12 +159,14 @@ class Inviter(
     private fun call(block: suspend () -> Unit) {
         if (busy) return
         busy = true
+        loading = true
         error = null
         scope.launch {
             runCatching { block() }
                 .onSuccess { revision++ }
                 .onFailure { error = it }
             busy = false
+            loading = false
         }
     }
 
@@ -226,14 +232,16 @@ class Inviter(
             onDismiss = { form = null; error = null },
             title = "${stringResource(R.string.invite_title)} · ${target.name}",
             footer = {
-                MbButton(
-                    text = stringResource(R.string.invite_submit),
-                    onClick = {
+                com.manbitna.app.ui.components.MbSheetButtons(
+                    confirm = stringResource(R.string.invite_submit),
+                    onConfirm = {
                         send(
                             target, role, grants.filter { it in grantsFor(role) }, startsOn, endsOn,
                             photo.jpeg.takeUnless { role == "guardian" }, email.trim().takeIf { needsEmail },
                         )
                     },
+                    onCancel = { form = null; error = null },
+                    loading = loading,
                     enabled = ordered && !photo.loading && (!needsEmail || email.isNotBlank()),
                 )
             },
@@ -330,15 +338,61 @@ fun rememberInviteParts(): (personId: String, name: String, account: InviteAccou
     }
 }
 
-/** A record's invite, under the person's details (057 FR-005): the button only while it is needed. */
+/** A record's invite, inside the person's details card (057 FR-005; 048 amendment 2026-12-30). */
 @Composable
-fun InviteRecordAction(personId: String, name: String, account: InviteAccount?, role: String?, modifier: Modifier = Modifier, email: String? = null) {
+fun InviteRecordAction(
+    personId: String,
+    name: String,
+    account: InviteAccount?,
+    role: String?,
+    modifier: Modifier = Modifier,
+    email: String? = null,
+    asCardRow: Boolean = true,
+) {
     val parts = rememberInviteParts()(personId, name, account, role, email)
-    if (parts.button != null) {
+    if (parts.button == null && parts.chip == null) return
+    val space = MbTokens.Space
+    val colors = com.manbitna.app.ui.theme.LocalMbColors.current
+    val type = com.manbitna.app.ui.theme.LocalMbType.current
+    if (asCardRow) {
+        androidx.compose.foundation.layout.Row(
+            modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s3),
+            Arrangement.SpaceBetween,
+            androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            androidx.compose.foundation.layout.Row(
+                horizontalArrangement = Arrangement.spacedBy(space.s2),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                androidx.compose.foundation.text.BasicText(
+                    stringResource(R.string.invite_account_column),
+                    style = type.small.copy(color = colors.fg2, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                )
+                val chip = parts.chip
+                com.manbitna.app.ui.components.MbStatusChip(
+                    kind = chip?.kind ?: MbStatusKind.Neutral,
+                    label = chip?.label ?: stringResource(R.string.invite_state_none),
+                )
+            }
+            when {
+                parts.button != null -> MbButton(
+                    text = stringResource(R.string.invite_action),
+                    onClick = parts.button.onClick,
+                    variant = MbButtonVariant.Tinted,
+                    icon = parts.button.icon,
+                )
+                parts.menu.isNotEmpty() -> MbButton(
+                    text = parts.menu.first().label,
+                    onClick = parts.menu.first().onClick,
+                    variant = MbButtonVariant.Secondary,
+                )
+            }
+        }
+    } else if (parts.button != null) {
         MbButton(
             text = stringResource(R.string.invite_record_action),
             onClick = parts.button.onClick,
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
             variant = MbButtonVariant.Tinted,
             icon = parts.button.icon,
         )

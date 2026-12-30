@@ -207,7 +207,7 @@ struct GroupDetailView: View {
                 }
             }
             .mbPageTitle(model.current?.label)
-            .mbLoad(owner: model, name: "group") { await load(); return model.failure == nil }
+            .mbLoad(id: groupId, owner: model, name: "group") { await load(); return model.failure == nil }
         }
         // 040 behaviour notes: the selection's compose sheet and its toast.
         .mbBottomSheet(

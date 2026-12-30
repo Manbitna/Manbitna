@@ -163,13 +163,12 @@ struct OfficeHomeView: View {
             }
             Text(verbatim: card.title).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg).mbLineLimit(1)
             Text(verbatim: card.status).mbText(theme.type.small).foregroundStyle(colors.fg2).mbLineLimit(1)
-            HStack {
-                Spacer(minLength: 0)
-                MbButton(card.action.label, variant: .tinted, enabled: route != nil) {
+            if route != nil {
+                MbButton(card.action.label, variant: .tinted, size: .wide) {
                     if let route { open(route) }
                 }
+                .padding(.top, Tokens.Space.s2)
             }
-            .padding(.top, Tokens.Space.s2)
         }
         .padding(Tokens.Space.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -472,7 +471,7 @@ struct OfficeHomeView: View {
         return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             if fees.recordTarget != nil {
                 // The apps choose the payer in the fee follow-up, which has the search.
-                MbButton(l10n.t("tuition-record-payment"), icon: "plus", size: .wide) { open(SchoolRoute(.Tuition)) }
+                MbButton(l10n.t("tuition-record-payment"), variant: .tinted, icon: "plus", size: .wide) { open(SchoolRoute(.Tuition)) }
                     .accessibilityIdentifier("home.record-payment")
             }
             MbSectionHeader(text: l10n.t("tuition-home-title"), actionLabel: l10n.t("tuition-home-open"), onAction: { go(fees.target) })

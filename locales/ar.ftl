@@ -5940,6 +5940,7 @@ school-line-tuition = الرسوم والدفعات
 school-line-admin = السنة والقاعات والصلاحيات والجرد
 
 # 050 email channel
+notification-category-col = الفئة
 notification-channel-push = إشعار
 notification-channel-email = بريد
 notification-email-address = يصل البريد إلى { $email }

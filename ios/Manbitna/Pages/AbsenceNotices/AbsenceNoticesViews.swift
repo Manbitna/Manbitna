@@ -42,7 +42,7 @@ struct ReportAbsenceButton: View {
 
     var body: some View {
         if model.list?.canReport == true {
-            MbButton(l10n.t(model.office ? "absence-notice-office-record" : "absence-notice-action"), icon: "calendar", size: .wide, action: model.report)
+            MbButton(l10n.t(model.office ? "absence-notice-office-record" : "absence-notice-action"), variant: .tinted, icon: "calendar", size: .wide, action: model.report)
                 .accessibilityIdentifier("absence.report")
         }
     }

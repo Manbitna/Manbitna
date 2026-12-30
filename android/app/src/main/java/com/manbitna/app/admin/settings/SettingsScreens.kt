@@ -124,24 +124,22 @@ fun SchoolSettingsScreen(
 
     val focus = LocalFocusManager.current
     LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            // The saved answer fills the form again: nothing is typed while it is on its way (015 FR-042).
-            .then(if (state.loading && lastAction == "save") Modifier.pointerInput(Unit) { awaitTouchesAndDropThem() } else Modifier),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(MbTokens.Space.s4),
         verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3),
     ) {
         if (settings == null) {
-            // Not loaded yet: a spinner. Not loaded at all: why, and a retry, never an empty form.
             item(key = "loading") {
                 val why = state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) }
                 if (!state.loading && why != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                        Text(why, color = MaterialTheme.colorScheme.error)
-                        MbButton(stringResource(R.string.sync_retry), onClick = { viewModel.load() }, variant = MbButtonVariant.Secondary)
-                    }
+                    com.manbitna.app.ui.components.MbBanner(
+                        kind = com.manbitna.app.ui.components.MbBannerKind.Error,
+                        text = why,
+                        actionLabel = stringResource(R.string.sync_retry),
+                        onAction = { viewModel.load() },
+                    )
                 } else {
-                    CircularProgressIndicator()
+                    com.manbitna.app.ui.components.MbSkeleton(rows = 4)
                 }
             }
             return@LazyColumn
@@ -396,10 +394,6 @@ fun SchoolSettingsScreen(
     }
 }
 
-private suspend fun PointerInputScope.awaitTouchesAndDropThem() = awaitPointerEventScope {
-    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
-}
-
 /** The fields that show their own refusal beside the control, so the outcome above Save does not repeat them. */
 private val SETTINGS_FIELDS_SHOWN_IN_PLACE = setOf(
     "name_ar", "name_latin", "timezone", "currency", "phone_region", "weekend_days",
@@ -414,10 +408,10 @@ private val SETTINGS_FIELDS_SHOWN_IN_PLACE = setOf(
 private fun SettingsOutcome(state: SettingsUiState, ignoreFields: Set<String>) {
     val failureText = state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) }
     when {
-        failureText != null -> Column {
-            Text(failureText, color = MaterialTheme.colorScheme.error)
+        failureText != null -> Column(verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s1)) {
+            com.manbitna.app.ui.components.MbBanner(kind = com.manbitna.app.ui.components.MbBannerKind.Error, text = failureText)
             state.fieldErrors.filterKeys { it !in ignoreFields }.values.forEach { err ->
-                Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Text(err, color = com.manbitna.app.ui.theme.LocalMbColors.current.absent, style = MaterialTheme.typography.bodyMedium)
             }
         }
         state.noticeCode != null -> {
@@ -426,7 +420,7 @@ private fun SettingsOutcome(state: SettingsUiState, ignoreFields: Set<String>) {
                 "logo_removed" -> R.string.logo_removed
                 else -> R.string.settings_saved
             }
-            Text(stringResource(res), color = MaterialTheme.colorScheme.primary)
+            com.manbitna.app.ui.components.MbBanner(kind = com.manbitna.app.ui.components.MbBannerKind.Success, text = stringResource(res))
         }
     }
 }

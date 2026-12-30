@@ -238,3 +238,12 @@ invitation email is the only message.
   050).
 - The invite offered while enrolling a student (002 FR-022) stays as it is: the person is already in
   that form.
+
+## Amendment (2026-12-30): sheet footer and eligibility rules
+
+Approved in [mockups](../../design/mockups/062-mobile-screen-fixes/) (iOS and Android parity):
+
+- `InviteSheet` ends with one sticky `MbSheetButtons` row (Cancel beside Send) on both platforms.
+- Do not offer a student `دعوة للدخول` while the student status is `applicant`.
+- Do not show an Invite button on `"ended"` memberships in the People list.
+- Gate `InviteRecordAction` on staff records by `endedReason == null` (not `endsOn == nil`), so staff with a future scheduled end date can still be invited.

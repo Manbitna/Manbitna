@@ -53,4 +53,9 @@ class DataViewStateTest {
     @Test fun `leaving selection forgets it`() {
         assertEquals(MbDataViewState(), picked.leaveSelection())
     }
+
+    @Test fun `danger action flag round trips`() {
+        assertFalse(MbDataAction("Accept", icon = 0) {}.danger)
+        assertTrue(MbDataAction("Decline", icon = 0, danger = true) {}.danger)
+    }
 }

@@ -233,19 +233,13 @@ struct GuardianRecordPage: View {
             MbBanner(kind: .info, text: l10n.t("problem-guardian-merged"), actionLabel: kept.name, onAction: { replace(kept.guardianId) })
                 .padding(.horizontal, Tokens.Space.s4)
         }
-        MbFacts(facts: facts(current), long: email.map { [$0] } ?? []).padding([.horizontal, .top], Tokens.Space.s4)
+        guardianFactsCard(current)
         WriteButton(id: current.guardianId, audience: .guardian).padding(.horizontal, Tokens.Space.s4)
-        InviteRecordAction(
-            personId: current.value1.personId, name: current.displayName,
-            account: current.value2.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) },
-            role: "guardian"
-        )
-        .padding(.horizontal, Tokens.Space.s4)
 
-        MbChipFlowLayout {
-            MbButton(l10n.t("guardians-verify-open"), variant: .secondary) { verifySheet = GuardianSheetFlag() }
+        MbButtonRow {
+            MbButton(l10n.t("guardians-verify-open"), variant: .secondary, size: .wide) { verifySheet = GuardianSheetFlag() }
             if hasContactVisibility {
-                MbButton(l10n.t("guardians-number-change"), variant: .secondary) { numberSheet = GuardianSheetFlag() }
+                MbButton(l10n.t("guardians-number-change"), variant: .secondary, size: .wide) { numberSheet = GuardianSheetFlag() }
             }
         }
         .padding(.horizontal, Tokens.Space.s4)
@@ -256,17 +250,22 @@ struct GuardianRecordPage: View {
         if current.value2.children.isEmpty {
             MbEmptyState(text: l10n.t("guardians-no-children"), icon: "users").frame(maxWidth: .infinity)
         } else {
-            ForEach(current.value2.children, id: \.linkId) { child in
-                MbListRow(
-                    primary: child.student.displayName,
-                    secondary: [
-                        StudentLabels.relationship(child.relationship, l10n),
-                        child.verification.map { l10n.t($0.verified ? "link-verified" : "link-unverified") },
-                        studentIsolate(child.student.schoolNumber),
-                    ].compactMap { $0 }.joined(separator: " · "),
-                    onTap: { page.open(.StudentRecord, id: child.student.studentId) }
-                )
+            let children = current.value2.children
+            MbListCard {
+                ForEach(Array(children.enumerated()), id: \.element.linkId) { index, child in
+                    MbListRow(
+                        primary: child.student.displayName,
+                        secondary: [
+                            StudentLabels.relationship(child.relationship, l10n),
+                            child.verification.map { l10n.t($0.verified ? "link-verified" : "link-unverified") },
+                            studentIsolate(child.student.schoolNumber),
+                        ].compactMap { $0 }.joined(separator: " · "),
+                        showDivider: index < children.count - 1,
+                        onTap: { page.open(.StudentRecord, id: child.student.studentId) }
+                    )
+                }
             }
+            .padding(.horizontal, Tokens.Space.s4)
         }
         if current.value2.mergedInto == nil {
             MbSectionHeader(text: l10n.t("guardians-merge-section"))
@@ -277,6 +276,51 @@ struct GuardianRecordPage: View {
             }
             .padding([.horizontal, .bottom], Tokens.Space.s4)
         }
+    }
+
+    @ViewBuilder private func guardianFactsCard(_ current: StudentSchemas.GuardianDetail) -> some View {
+        let items = facts(current)
+        let longItem = email
+        let inviteAccount = current.value2.account.flatMap { InviteAccount(state: $0.state, invitationId: $0.invitationId, role: $0.role) }
+        let hasFacts = !items.isEmpty || longItem != nil
+        let showInvite = inviteAccount != nil && inviteAccount?.state != "account"
+        if hasFacts || showInvite {
+            VStack(alignment: .leading, spacing: 0) {
+                if hasFacts {
+                    VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                        Grid(alignment: .topLeading, horizontalSpacing: Tokens.Space.s3, verticalSpacing: Tokens.Space.s3) {
+                            ForEach(Array(stride(from: 0, to: items.count, by: 2)), id: \.self) { i in
+                                GridRow {
+                                    guardianFactCell(items[i])
+                                    if i + 1 < items.count { guardianFactCell(items[i + 1]) }
+                                }
+                            }
+                        }
+                        if let longItem { guardianFactCell(longItem) }
+                    }
+                    .padding(Tokens.Space.s4)
+                }
+                if showInvite {
+                    if hasFacts { MbHairline() }
+                    InviteRecordAction(
+                        personId: current.value1.personId, name: current.displayName,
+                        account: inviteAccount,
+                        role: "guardian"
+                    )
+                }
+            }
+            .mbCard()
+            .padding([.horizontal, .top], Tokens.Space.s4)
+        }
+    }
+
+    private func guardianFactCell(_ fact: (String, String)) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: fact.0).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            Text(verbatim: fact.1).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     /// The name is in the bar above: here only what it does not say (048).
@@ -297,13 +341,17 @@ struct GuardianRecordPage: View {
     @ViewBuilder private func numberSection(_ current: StudentSchemas.GuardianDetail) -> some View {
         MbSectionHeader(text: l10n.t("guardians-section-number"))
         if let contact = current.value2.contact, let e164 = contact.phoneE164 {
-            MbListRow(
-                primary: studentIsolate(contact.phoneDisplay ?? e164),
-                onTap: current.value2.children.isEmpty ? nil : { callSheet = GuardianSheetFlag() },
-                trailing: {
-                    MbStatusChip(kind: .neutral, label: l10n.t(contact.phoneVerified ? "number-verified" : "number-unverified"))
-                }
-            )
+            MbListCard {
+                MbListRow(
+                    primary: studentIsolate(contact.phoneDisplay ?? e164),
+                    showDivider: false,
+                    onTap: current.value2.children.isEmpty ? nil : { callSheet = GuardianSheetFlag() },
+                    trailing: {
+                        MbStatusChip(kind: .neutral, label: l10n.t(contact.phoneVerified ? "number-verified" : "number-unverified"))
+                    }
+                )
+            }
+            .padding(.horizontal, Tokens.Space.s4)
         } else {
             MbEmptyState(text: l10n.t("call-no-number"), icon: "phone").frame(maxWidth: .infinity)
         }
@@ -315,9 +363,12 @@ struct GuardianRecordPage: View {
         }
         if let history = current.value2.numberHistory, !history.isEmpty {
             MbSectionHeader(text: l10n.t("guardians-number-history"))
-            ForEach(Array(history.enumerated()), id: \.offset) { _, entry in
-                MbListRow(primary: numberLine(entry), secondary: entry.endedReason)
+            MbListCard {
+                ForEach(Array(history.enumerated()), id: \.offset) { index, entry in
+                    MbListRow(primary: numberLine(entry), secondary: entry.endedReason, showDivider: index < history.count - 1)
+                }
             }
+            .padding(.horizontal, Tokens.Space.s4)
         }
     }
 

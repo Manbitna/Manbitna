@@ -767,3 +767,7 @@ In this spec "the office" means the director and administrators. 038 does not us
 
 Since [feature 045](../045-printable-documents/spec.md) the collection list is printed from a PDF the server builds, not from
 a web page. Where this spec describes a printable web page or HTML document, 045 applies.
+
+## Amendment (2026-12-30): adult-learner self-links
+
+Approved in [mockups](../../design/mockups/062-mobile-screen-fixes/): on the student record Family tab, hide `اطلب الحضور` on adult-learner self-links (`relationship == self`). Calling and invitation actions stay available where permitted.
