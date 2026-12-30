@@ -75,7 +75,7 @@ resource "grafana_rule_group" "business_monitoring" {
       }
       datasource_uid = var.prometheus_datasource_uid
       model = jsonencode({
-        expr = <<-EOT
+        expr  = <<-EOT
           max(
             (manbitna_usage_daily_latest{dimension="worker_requests"} / 100000) or
             (manbitna_usage_daily_latest{dimension="hyperdrive_queries"} / 100000) or
