@@ -189,13 +189,14 @@ fun PaperScreen(
     onBack: (() -> Unit)? = null,
     scanned: String? = null,
     opened: String? = null,
+    printNow: Boolean = false,
 ) {
     var step by rememberSaveable { mutableStateOf(Step.List) }
     var openId by rememberSaveable { mutableStateOf(opened) }
     var view by rememberSaveable { mutableStateOf("waiting") }
     var query by rememberSaveable { mutableStateOf("") }
     var list by remember { mutableStateOf<PaperList?>(null) }
-    var printing by rememberSaveable { mutableStateOf(false) }
+    var printing by rememberSaveable { mutableStateOf(printNow) }
     var reload by remember { mutableIntStateOf(0) }
     val calls = rememberCalls()
 

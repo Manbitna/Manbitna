@@ -395,6 +395,10 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 - **FR-050**: The product MUST keep, for each numbered sheet, which pupils, sessions, passages and choices it showed
   and in what order, without keeping the document itself. Entry follows it (FR-017), and 060 needs it.
 
+- **FR-051** *(added 2026-12-30, 044 FR-006)*: Spotlight MUST offer the director and administrators «طباعة أوراق
+  الأسبوع», which opens the print choices, and «إدخال ورقة», which opens the sheets to enter, on web, Android and
+  iPhone. Neither prints, saves nor sends by itself (044 FR-014).
+
 ### Key Entities
 
 - **Way of working**: a teacher's choice of app or paper, dated.

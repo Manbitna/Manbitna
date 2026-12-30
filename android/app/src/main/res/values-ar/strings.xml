@@ -4612,6 +4612,10 @@
     <string name="spotlight_alias_statement">رسوم وصل دفعات ديون relevé paiement</string>
     <string name="spotlight_task_enrol">تسجيل تلميذ جديد</string>
     <string name="spotlight_alias_enrol">تسجيل إدراج إضافة تلميذ inscription</string>
+    <string name="spotlight_task_paper_print">طباعة أوراق الأسبوع</string>
+    <string name="spotlight_alias_paper_print">طباعة أوراق المعلمين حضور حفظ ورقية imprimer print</string>
+    <string name="spotlight_task_paper_enter">إدخال ورقة</string>
+    <string name="spotlight_alias_paper_enter">إدخال تسجيل ورقة ورقية سجل معلم saisir enter</string>
     <string name="spotlight_task_presence">طلب حضور الولي</string>
     <string name="spotlight_alias_presence">استدعاء ولي convocation</string>
     <string name="spotlight_task_guardians">الاتصال بالولي</string>

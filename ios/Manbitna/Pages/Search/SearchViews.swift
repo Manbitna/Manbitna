@@ -44,6 +44,8 @@ func spotlightRoute(_ target: SpotlightTarget, role: String) -> SchoolRoute? {
     case "presence_compose": return with(.PresenceCompose)
     case "presence_group": return with(.PresenceGroup)
     case "extra_session_form": return SchoolRoute(.ExtraSessionForm, relatedId: id)
+    case "paper_print": return SchoolRoute(.Paper, prefill: ["print": "1"])
+    case "paper_sheets": return SchoolRoute(.Paper)
     default: return nil
     }
 }

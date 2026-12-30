@@ -4492,6 +4492,10 @@
     <string name="spotlight_alias_statement">fees receipt payment balance كشف رسوم</string>
     <string name="spotlight_task_enrol">Enrol a new pupil</string>
     <string name="spotlight_alias_enrol">enrol add تسجيل</string>
+    <string name="spotlight_task_paper_print">Print the week\'s sheets</string>
+    <string name="spotlight_alias_paper_print">print paper sheets attendance طباعة أوراق</string>
+    <string name="spotlight_task_paper_enter">Enter a sheet</string>
+    <string name="spotlight_alias_paper_enter">enter type paper sheet إدخال ورقة</string>
     <string name="spotlight_task_presence">Ask a guardian to come in</string>
     <string name="spotlight_alias_presence">summon استدعاء</string>
     <string name="spotlight_task_guardians">Contact the guardian</string>

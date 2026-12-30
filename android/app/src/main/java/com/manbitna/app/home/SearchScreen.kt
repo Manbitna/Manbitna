@@ -123,6 +123,8 @@ internal fun spotlightRoute(target: Target): SchoolRoute? {
         "payers" -> SchoolRoute(SchoolPage.Tuition)
         "statement" -> SchoolRoute(SchoolPage.Statement)
         "enquiry" -> SchoolRoute(SchoolPage.Enquiry, id)
+        "paper_print" -> SchoolRoute(SchoolPage.Paper, prefill = mapOf("print" to "1"))
+        "paper_sheets" -> SchoolRoute(SchoolPage.Paper)
         else -> routeFor(target)
     }
 }
@@ -204,6 +206,7 @@ private fun rowIcon(name: String): Int = when (name) {
     "graduation-cap" -> R.drawable.ic_graduation_cap
     "clock" -> R.drawable.ic_clock
     "file-text" -> R.drawable.ic_file_text
+    "printer" -> R.drawable.ic_printer
     "sun" -> R.drawable.ic_sun
     "inbox" -> R.drawable.ic_inbox
     else -> R.drawable.ic_search

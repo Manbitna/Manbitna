@@ -224,3 +224,17 @@ async fn the_web_search_keeps_the_receipts_task() {
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
     assert!(page.body.contains(&ar().t("spotlight-task-receipts")), "{}", page.body);
 }
+
+/// 061 FR-051: the office finds the paper actions; finance, which may not use them, does not.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_office_finds_the_paper_actions() {
+    let Some(site) = site().await else { return };
+    let sidr = access_tests::seed::ids::SIDR;
+    let director = access_tests::seed::ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let page = site.get(director, "/s/sidr/director/search?q=print").await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(page.body.contains("/s/sidr/director/office/sheets#print"), "{}", page.body);
+    let finance = access_tests::tuition::member(&site.db.owner, sidr, director, "finance_officer", &["tuition"]).await;
+    let page = site.get(finance, "/s/sidr/finance_officer/search?q=print").await;
+    assert!(!page.body.contains("office/sheets"), "{}", page.body);
+}

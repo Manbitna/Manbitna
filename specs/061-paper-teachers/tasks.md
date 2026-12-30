@@ -88,3 +88,7 @@ run in parallel once its API exists.
 
 The printer check of SC-011, the staging CPU measures of research R4 and R9, and the school's review of the
 sheets and of the three marks.
+
+## Phase 7: Quick access
+
+- [x] T043 Spotlight actions for printing the week and entering a sheet, web, Android and iPhone (FR-051)

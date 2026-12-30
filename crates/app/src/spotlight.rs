@@ -251,6 +251,8 @@ const TASKS: &[Def] = &[
     def!("teacher-absence", Some(Kind::Staff), "user", "report_absence", "absences/new?staff={id}", STAFF, false),
     def!("group-notice", Some(Kind::Group), "file-text", "compose", "inbox/compose?groups={id}", STAFF, false),
     def!("pupil-message", Some(Kind::Student), "file-text", "compose", "inbox/compose?student={id}&recipients=guardians", STAFF, false),
+    def!("paper-print", None, "printer", "paper_print", "office/sheets#print", OFFICE, false),
+    def!("paper-enter", None, "file-text", "paper_sheets", "office/sheets#sheets", OFFICE, false),
 ];
 
 /// The tasks that take a typed date (FR-013): attendance, timetables, changing and covering a lesson,
@@ -361,6 +363,7 @@ fn defs(req: &Request<'_>, cover_desk: bool, write: bool, no_receipts: bool, fam
             "child-enquiry" => !family.asks_about.is_empty(),
             "pay" | "receipts" => may(actor, Action::ViewTuition),
             "enrol" => may(actor, Action::WriteStudents),
+            "paper-print" | "paper-enter" => may(actor, Action::ManagePaper),
             "guardians" | "guardian-record" => may(actor, Action::SearchGuardians),
             "staff-record" => may(actor, Action::ViewStaffDirectory),
             "write-guardian" => write && may(actor, Action::ViewConversations) && may(actor, Action::SearchGuardians),

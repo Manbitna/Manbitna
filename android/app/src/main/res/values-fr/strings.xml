@@ -4492,6 +4492,10 @@
     <string name="spotlight_alias_statement">frais reçu paiement solde كشف رسوم</string>
     <string name="spotlight_task_enrol">Inscrire un élève</string>
     <string name="spotlight_alias_enrol">inscription ajouter تسجيل</string>
+    <string name="spotlight_task_paper_print">Imprimer les feuilles de la semaine</string>
+    <string name="spotlight_alias_paper_print">imprimer feuilles papier présence طباعة أوراق</string>
+    <string name="spotlight_task_paper_enter">Saisir une feuille</string>
+    <string name="spotlight_alias_paper_enter">saisir entrer feuille papier إدخال ورقة</string>
     <string name="spotlight_task_presence">Demander la présence du parent</string>
     <string name="spotlight_alias_presence">convocation استدعاء</string>
     <string name="spotlight_task_guardians">Contacter le parent</string>
