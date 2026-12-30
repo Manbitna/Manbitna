@@ -24,6 +24,20 @@ const MAX_PAGES: usize = 30;
 /// One printed row: the pupil's number and name; empty rows are left for late arrivals. The last
 /// three are a recitation sheet's: blank where the pupil has no unit or nothing is owed.
 #[derive(Default)]
+struct FormPage {
+    slip: bool,
+    teacher: String,
+    qr: String,
+}
+
+/// The unnumbered forms of a teacher (061 US6): behaviour slips, and requests to the office.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Forms {
+    pub slips: bool,
+    pub requests: bool,
+}
+
+#[derive(Default)]
 struct PupilRow {
     number: String,
     name: String,
@@ -52,6 +66,7 @@ struct AttendanceDocument {
     head: Head,
     tr: Translator,
     pages: Vec<SheetPage>,
+    forms: Vec<FormPage>,
     /// The seven learning units, as a start sheet names its columns.
     units: Vec<String>,
 }
@@ -97,8 +112,11 @@ fn pages_of(planned: &Planned) -> usize {
     planned.students.len().max(1).div_ceil(rows_per_page(planned.kind))
 }
 
-pub async fn count(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid], memorise: &[Uuid]) -> db::Result<usize> {
-    Ok(plans(req, config, day, wanted, memorise).await?.iter().map(|(_, p)| pages_of(p)).sum())
+pub async fn count(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid], memorise: &[Uuid], forms: Forms) -> db::Result<usize> {
+    let teachers = paper::teachers(&req.tx, req.actor.school.today).await?;
+    let formed = teachers.iter().filter(|t| t.on_paper && (wanted.is_empty() || wanted.contains(&t.staff_id))).count();
+    let sheets: usize = plans(req, config, day, wanted, memorise).await?.iter().map(|(_, p)| pages_of(p)).sum();
+    Ok(sheets + formed * (usize::from(forms.slips) + usize::from(forms.requests)))
 }
 
 /// Makes the sheets and renders them; the request is committed only when the document exists.
@@ -110,11 +128,16 @@ pub async fn week(
     day: NaiveDate,
     wanted: &[Uuid],
     memorise: &[Uuid],
+    forms: Forms,
 ) -> Result<Vec<u8>, Problem> {
     let week = week_of(day);
     let secret = &services.settings.check_in_secret;
     let planned = plans(&req, config, day, wanted, memorise).await.map_err(|e| auth.internal(e))?;
     let total: usize = planned.iter().map(|(_, p)| pages_of(p)).sum();
+    let teachers = paper::teachers(&req.tx, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
+    let formed: Vec<&paper::Teacher> = teachers.iter().filter(|t| t.on_paper && (wanted.is_empty() || wanted.contains(&t.staff_id))).collect();
+    let form_pages = formed.len() * (usize::from(forms.slips) + usize::from(forms.requests));
+    let total = total + form_pages;
     if secret.is_empty() || total == 0 || total > MAX_PAGES {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
@@ -170,8 +193,18 @@ pub async fn week(
             });
         }
     }
+    let mut extra = Vec::new();
+    for teacher in formed {
+        for (wanted, slip, form) in [(forms.slips, true, 1), (forms.requests, false, 2)] {
+            if wanted {
+                let target = code::Target::Form { staff: teacher.staff_id, form };
+                let qr = qr_image(&code::link(&origin, secret, req.actor.school_id, target)).map_err(|e| auth.internal(e))?;
+                extra.push(FormPage { slip, teacher: teacher.name.clone(), qr });
+            }
+        }
+    }
     let units = domain::progress::Unit::ALL.map(|u| tr.t(&format!("progress-unit-choice-{}", u.as_str()))).to_vec();
-    let document = AttendanceDocument { head: pdf::head(&req, services).await, tr, pages, units };
+    let document = AttendanceDocument { head: pdf::head(&req, services).await, tr, pages, forms: extra, units };
     let html = document.render().map_err(|e| auth.internal(e))?;
     let bytes = match pdf::render(&req, services, &html).await {
         Ok(bytes) => bytes,

@@ -25,6 +25,7 @@ use crate::api::reply;
 use crate::api::staff::object;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::paper::print::Forms;
 use crate::paper::{Column, Refused, Standing};
 use crate::render::SchoolFormat;
 use crate::services::Services;
@@ -376,7 +377,7 @@ async fn attendance(
 }
 
 /// `week`, the teachers named and whether the memorisation sheets are wanted too.
-fn print_request(auth: &Auth, headers: &HeaderMap, body: &[u8]) -> Result<(NaiveDate, Vec<Uuid>, bool), Problem> {
+fn print_request(auth: &Auth, headers: &HeaderMap, body: &[u8]) -> Result<(NaiveDate, Vec<Uuid>, bool, Forms), Problem> {
     let input = object(headers, body)?;
     let invalid = || auth.problem(ProblemCode::ValidationFailed);
     let week = input.get("week").and_then(Value::as_str).and_then(|s| s.parse().ok()).ok_or_else(invalid)?;
@@ -388,16 +389,16 @@ fn print_request(auth: &Auth, headers: &HeaderMap, body: &[u8]) -> Result<(Naive
         .iter()
         .map(|v| v.as_str().and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(invalid))
         .collect::<Result<_, _>>()?;
-    let memorise = input.get("parts").and_then(Value::as_array).is_some_and(|parts| parts.iter().any(|p| p == "recitation"));
-    Ok((week, staff, memorise))
+    let part = |name: &str| input.get("parts").and_then(Value::as_array).is_some_and(|parts| parts.iter().any(|p| p == name));
+    Ok((week, staff, part("recitation"), Forms { slips: part("slips"), requests: part("request") }))
 }
 
 async fn preview(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: HeaderMap, body: Bytes) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
-    let (week, staff, memorise) = print_request(&auth, &headers, &body)?;
+    let (week, staff, memorise, forms) = print_request(&auth, &headers, &body)?;
     let classes = memorisation::classes(&req, &auth, memorise, &staff).await?;
-    let pages = crate::paper::print::count(&req, &config, week, &staff, &classes).await.map_err(|e| auth.internal(e))?;
+    let pages = crate::paper::print::count(&req, &config, week, &staff, &classes, forms).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &json!({ "pages": pages, "batches": usize::from(pages > 0) })))
 }
 
@@ -411,9 +412,9 @@ async fn print(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
-    let (week, staff, memorise) = print_request(&auth, &headers, &body)?;
+    let (week, staff, memorise, forms) = print_request(&auth, &headers, &body)?;
     let classes = memorisation::classes(&req, &auth, memorise, &staff).await?;
-    let bytes = crate::paper::print::week(&auth, req, &config, &services, week, &staff, &classes).await?;
+    let bytes = crate::paper::print::week(&auth, req, &config, &services, week, &staff, &classes, forms).await?;
     Ok(crate::pdf::file(bytes, "sheets"))
 }
 

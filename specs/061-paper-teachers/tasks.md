@@ -54,7 +54,7 @@ group; a pupil with a unit keeps it.
 ## Phase 3: Check-in, slips and requests (US8, US6)
 
 - [x] T027 [US8] Check-in and undo (research R18) in domain, db and `crates/app/src/web/paper.rs`, API
-- [ ] T028 [US6] `written_by` on behaviour notes in `web/behaviour.rs` and API; slips and request forms with teacher codes (research R19); «إدخال ورقة»
+- [x] T028 [US6] `written_by` on behaviour notes in `web/behaviour.rs` (API with T029); slips and request forms with teacher codes (research R19); «إدخال ورقة»
 - [ ] T029 [P] [US7] Android and iPhone: check-in, slip and request scans
 - [ ] T030 [US8] Tests
 

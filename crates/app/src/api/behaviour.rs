@@ -369,6 +369,8 @@ fn new_notes(auth: &Auth, bytes: &[u8]) -> Result<send::NewNotes, Problem> {
         audience: Audience::parse(&b.audience).ok_or_else(invalid)?,
         group_id: b.group_id,
         session_ref: b.session_ref,
+        // A slip is typed on the web only for now (061 T029).
+        written_by: None,
     })
 }
 

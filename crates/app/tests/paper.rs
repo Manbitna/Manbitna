@@ -423,3 +423,45 @@ async fn memorisation_sheets_set_units_and_record_recitations() {
         (1, 20, 10, "mastered", true)
     );
 }
+
+/// US6: a slip typed by the director is the teacher's note; nobody else may name a writer.
+#[tokio::test]
+async fn a_slip_is_the_teachers_note() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let base = "/s/sidr/director/office/sheets";
+    let row = o.query_one("SELECT person_id FROM staff WHERE id = $1", &[&staff::STAFF_SIDR_AMINA]).await.unwrap();
+    let person: Uuid = row.get(0);
+    site.form(&format!("{base}/work"), &director, &[("person", &person.to_string()), ("paper", "1")]).await;
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let staff_id = staff::STAFF_SIDR_AMINA.to_string();
+    let week = today.to_string();
+    let printed = site.form(&format!("{base}/print"), &director, &[("week", &week), ("teacher", &staff_id), ("slips", "1"), ("requests", "1")]).await;
+    assert_eq!(printed.status, StatusCode::OK, "{}", printed.body);
+    assert!(printed.body.contains("ملاحظة سلوك") && printed.body.contains("طلب إلى الإدارة"), "{}", printed.body);
+
+    // The code on a slip opens the form with the teacher chosen.
+    let code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Form { staff: staff::STAFF_SIDR_AMINA, form: 1 });
+    let opened = site.get(&format!("/p/{code}"), &director).await;
+    assert_eq!(opened.header("location"), format!("{base}/form?staff={staff_id}&form=1"), "{}", opened.body);
+    let page = site.get(&format!("{base}/form?staff={staff_id}&form=1"), &director).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(page.body.contains("name=\"written_by\""), "{}", page.body);
+
+    let pupil: Uuid = o
+        .query_one("SELECT student_id FROM group_enrolments WHERE group_id = $1 AND ends_on IS NULL LIMIT 1", &[&gid::SIDR_FIRST_A])
+        .await
+        .unwrap()
+        .get(0);
+    let sent = format!("{pupil}:{}", new_id());
+    let writer = person.to_string();
+    let fields = [("pupil", sent.as_str()), ("kind", "praise"), ("motive", "praise.tidy"), ("audience", "direction"), ("written_by", writer.as_str())];
+    let refused = site.form("/s/sidr/teacher/behaviour-notes", &teacher, &fields).await;
+    assert_ne!(refused.status, StatusCode::SEE_OTHER, "{}", refused.body);
+    let saved = site.form("/s/sidr/director/behaviour-notes", &director, &fields).await;
+    assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
+    let note = o.query_one("SELECT written_by, author_role::text FROM behaviour_notes", &[]).await.unwrap();
+    assert_eq!((note.get::<_, Option<Uuid>>(0), note.get::<_, &str>(1)), (Some(person), "director"));
+}

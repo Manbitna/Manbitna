@@ -19,6 +19,7 @@ fn notes(students: &[Uuid], kind: Kind, motives: &[&str], audience: Audience) ->
         audience,
         group_id: None,
         session_ref: None,
+        written_by: None,
     }
 }
 

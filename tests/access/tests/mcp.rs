@@ -204,6 +204,7 @@ async fn behaviour_notes_over_a_director_pat_and_the_administrator_refused() {
         audience: Audience::Direction,
         group_id: None,
         session_ref: None,
+        written_by: None,
     };
     let keys = send::Keys { draft: new_id(), publish: new_id(), batch: new_id() };
 

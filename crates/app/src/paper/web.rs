@@ -37,6 +37,7 @@ use crate::web::attendance_ui::{allow_action, now_utc};
 use crate::web::students::common::chrome;
 use crate::web::{no_store, render, see_other};
 
+mod form;
 mod memorise;
 
 const SHEETS: ListDef<'static> = ListDef { views: &["all"], filters: &[], aliases: &[] };
@@ -50,6 +51,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{BASE}/work"), post(work))
         .route(&format!("{BASE}/print"), post(print))
         .route(&format!("{BASE}/check-in"), get(pile).post(take_in))
+        .route(&format!("{BASE}/form"), get(form::page))
         .route(&format!("{BASE}/{{id}}"), get(sheet))
         .route(&format!("{BASE}/{{id}}/enter"), post(enter))
 }
@@ -205,8 +207,9 @@ async fn print(auth: Auth, State(config): State<Config>, Extension(db): Extensio
     if wanted.is_empty() {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
+    let forms = super::print::Forms { slips: form.get("slips").is_some(), requests: form.get("requests").is_some() };
     let memorise: Vec<Uuid> = form.all("memorise").into_iter().filter_map(|v| Uuid::parse_str(v).ok()).collect();
-    let bytes = super::print::week(&auth, req, &config, &services, day, &wanted, &memorise).await?;
+    let bytes = super::print::week(&auth, req, &config, &services, day, &wanted, &memorise, forms).await?;
     Ok(pdf::file(bytes, "sheets"))
 }
 
@@ -595,7 +598,10 @@ async fn link(
         let target = code::read(&services.settings.check_in_secret, m.school_id?, &payload)?;
         Some((m.school_slug.clone()?, role, target))
     });
-    // 061 stage 1: a teacher's own forms are entered from their page.
-    let Some((slug, role, code::Target::Sheet { id, .. })) = office else { return Err(missing()) };
-    Ok(no_store(see_other(&school_path(&slug, format_args!("/{}/office/sheets/{id}", role.as_str())))))
+    let Some((slug, role, target)) = office else { return Err(missing()) };
+    let path = match target {
+        code::Target::Sheet { id, .. } => format!("/{}/office/sheets/{id}", role.as_str()),
+        code::Target::Form { staff, form } => format!("/{}/office/sheets/form?staff={staff}&form={form}", role.as_str()),
+    };
+    Ok(no_store(see_other(&school_path(&slug, format_args!("{path}")))))
 }
