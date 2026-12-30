@@ -71,8 +71,8 @@ components:
           type: string
           description: >-
             A 037 category code, e.g. school_notices, essential_notices, urgent_presence_requests,
-            teacher_notes, extra_sessions. Push payloads carry the same code (FCM data and APNs
-            key "category").
+            teacher_notes, extra_sessions, attendance, tuition, voice_lessons. Push payloads carry
+            the same code (FCM data and APNs key "category").
         mandatory: { type: boolean }
         enabled: { type: boolean, description: push }
         emailEnabled: { type: boolean }

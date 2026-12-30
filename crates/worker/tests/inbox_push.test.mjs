@@ -289,3 +289,42 @@ test('FCM forwards the category and the urgent channel as string data', async ()
     globalThis.fetch = original;
   }
 });
+
+test('Web push service worker appends valid dispatch id on click and ignores malformed ids', async () => {
+  const fs = await import('node:fs');
+  const vm = await import('node:vm');
+  const swPath = new URL('../../../static/sw/push.js', import.meta.url);
+  const code = fs.readFileSync(swPath, 'utf8');
+  const handlers = {};
+  const shown = [];
+  const opened = [];
+  const context = {
+    URL,
+    self: {
+      location: { origin: 'https://sidr.manbitna.com' },
+      addEventListener: (name, fn) => { handlers[name] = fn; },
+      registration: { showNotification: async (title, opts) => shown.push({ title, opts }) },
+      clients: {
+        matchAll: async () => [],
+        openWindow: async (url) => opened.push(url),
+      },
+    },
+  };
+  vm.runInNewContext(code, context);
+  const path = `/inbox/open/${'A'.repeat(43)}`;
+  const goodId = '01940000-0000-7000-8000-000000000042';
+  for (const id of [goodId, 'not-a-uuid']) {
+    let wait;
+    handlers.push({ data: { json: () => ({ id, title: 'School', prompt: 'Alert', path, category: 'school_notices' }) }, waitUntil: (p) => { wait = p; } });
+    await wait;
+  }
+  assert.equal(shown.length, 2);
+  assert.equal(shown[0].opts.data.dispatchId, goodId);
+  assert.equal(shown[1].opts.data.dispatchId, undefined);
+  for (const entry of shown) {
+    let wait;
+    handlers.notificationclick({ notification: { data: entry.opts.data, close() {} }, waitUntil: (p) => { wait = p; } });
+    await wait;
+  }
+  assert.deepEqual(opened, [`${path}?d=${goodId}`, path]);
+});

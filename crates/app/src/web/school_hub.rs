@@ -58,7 +58,7 @@ async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
-    let rows = places::school(&crate::page::member(&actor), &actor.school.slug, places::Facts::default())
+    let rows = places::school(&crate::page::member(&actor), &actor.school.slug, places::Facts { paper: actor.paper_teachers, ..Default::default() })
         .into_iter()
         .map(|(e, line)| Row { id: e.id, label: tr.t(e.label), line: tr.t(line), href: e.href, icon: e.icon })
         .collect();

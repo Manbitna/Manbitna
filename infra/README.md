@@ -248,6 +248,37 @@ Levels are `error`, `warn`, `info` and `debug`. `info` is the default and the on
 `wrangler.jsonc` as `LOG_LEVEL`, the same path as the observability flag above). Set it back to `info` after
 the investigation; no code change is involved. Lines never hold names, addresses, SQL or request bodies.
 
+### Push notification monitoring (Grafana Cloud LogQL and alerts)
+
+Push delivery logs follow `specs/032-observability/contracts/log-fields.md` (FR-045, FR-046):
+`ev=send` carries `channel`, `category`, `event`, `role`, `dispatch_id`, `outcome`, `class`, `provider_ms` and `lag_ms`;
+`ev=push_skip` carries `reason`; and `ev=push_open` carries `resolve_outcome`, `first_open` and `time_to_open_ms`.
+Count-only aggregates and live device reachability are available both in-app at `/ops/push` and in Grafana Cloud
+on the managed dashboard `infra/modules/grafana/dashboards/06-push-notifications.json` (`manbitna-push`), backed by
+the hourly gauges in `app.business_metrics_hourly()` (`push_opened_24h`, `push_expired_24h`, `push_stuck`,
+`push_reachable_members`, `push_active_members`) and the `manbitna-push-alerts` rule group in `infra/modules/grafana/main.tf`.
+
+```logql
+# Sends by exact event and channel (last 1h)
+sum by (event, channel) (count_over_time({service_name=~"manbitna-production|manbitna"} | json | ev="send" | channel=~"fcm|apns|web_push" | outcome="sent" [1h]))
+
+# Delivery lag p95 in ms (time from due_at to claim)
+quantile_over_time(0.95, {service_name=~"manbitna-production|manbitna"} | json | ev="send" | channel=~"fcm|apns|web_push" | unwrap lag_ms [15m]) by (category)
+
+# Click-through opens by event (first open only)
+sum by (event, channel) (count_over_time({service_name=~"manbitna-production|manbitna"} | json | ev="push_open" | resolve_outcome="ok" | first_open="true" [24h]))
+
+# Broken deeplinks after deploy
+sum(count_over_time({service_name=~"manbitna-production|manbitna"} | json | ev="push_open" | resolve_outcome!="ok" [15m]))
+```
+
+Managed Grafana Cloud alert rules (`grafana_rule_group.push_monitoring`):
+1. Provider auth/cert failure: `ev="send" | class="provider_refused"` > 5 in 5m (`critical`).
+2. Urgent presence lag: `ev="send" | category="urgent_presence_requests" | unwrap lag_ms` max > 120000 ms in 5m (`critical`).
+3. Broken deeplinks: `ev="push_open" | resolve_outcome!="ok"` > 3 in 15m (`warning`).
+4. Stuck push dispatches: `sum(manbitna_push_stuck) > 0` for 15m (`critical`).
+5. Token rot spike: `ev="send" | class="destination_expired"` > 20 in 1h (`warning`).
+
 At `debug`, each request also logs `ev=step` lines before its summary, with the same `req`: one `step=access` per
 distinct policy check (`check`, `decision`, `deny`, `n`) and one `step=write` per verb and table the request changed
 (`op`, `table`, `stmts`, `rows`). They show what the request did without any of the data it touched. Read them with
@@ -678,6 +709,39 @@ list it here when it exists. The same applies to the Law 18-07 review of the US 
 **Lock file.** After the first `tofu init`, run `tofu providers lock -platform=linux_amd64
 -platform=darwin_arm64 -platform=darwin_amd64` in `envs/production` and commit `.terraform.lock.hcl`
 (`plan` fails without the Sentry entry).
+
+### 7. Grafana Cloud business monitoring (feature 062)
+
+Production exports two telemetry feeds to Grafana Cloud: real-time `ev=biz` domain events through the
+existing Workers Logs OTLP pipe to Loki, and hourly/daily aggregate SQL snapshots pushed to
+`${GRAFANA_OTLP_ENDPOINT}/v1/metrics` in Mimir. Staging, dev, and demo never export metrics.
+
+**Provider token (`TOFU_GRAFANA_TOKEN`).** In Grafana Cloud, open Administration, Users and access,
+Service accounts, and create `manbitna-opentofu` with the Admin role (or write permissions for folders,
+dashboards, and alerting). Generate a token and save it as the repository secret `TOFU_GRAFANA_TOKEN`.
+
+**Stack URL and alert email.** Set these in GitHub repository settings:
+
+- Variable `GRAFANA_STACK_URL`: your Grafana Cloud stack base URL, e.g. `https://manbitna.grafana.net`.
+- Secret `GRAFANA_ALERT_EMAIL`: the founder email address that receives Grafana alerts.
+
+The module reuses the existing `GRAFANA_OTLP_ENDPOINT` and `GRAFANA_OTLP_AUTHORIZATION` secrets for the
+Worker metrics push. When production deploys, `worker_secrets` includes both values automatically.
+Staging and demo never receive them.
+
+**Datasource UIDs.** By default, dashboards and alerts reference `grafanacloud-prom` and
+`grafanacloud-logs`. If your stack uses different UIDs, check Connections, Data sources in Grafana and
+pass `grafana_prometheus_uid` and `grafana_loki_uid` in `infra/envs/production/grafana.tf`.
+
+**First apply and verification.**
+
+1. Apply `infra/envs/production` through CI after setting the three GitHub values above.
+2. Confirm the folder `Manbitna - Business Monitoring` contains five dashboards: Executive Overview,
+   School-Day Operations, Family & Community, Learning & Finance, and Reliability & Capacity.
+3. Open Alerting, Contact points, and send a test email from `manbitna-owner-email`.
+4. After the next top-of-hour UTC tick, run `manbitna_school_info` in Grafana Explore (Prometheus) to
+   verify the first snapshot arrived, and verify `{service_name=~"manbitna-production|manbitna"} | json | ev="biz"`
+   in Loki.
 
 ### Firebase staging bootstrap (037)
 

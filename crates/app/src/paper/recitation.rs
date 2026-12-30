@@ -211,7 +211,7 @@ pub(super) fn derived(batch: Uuid, row: usize, column: u128) -> Uuid {
 }
 
 pub(super) fn open(standing: &Standing, kind: Kind) -> Result<(), Refused> {
-    if standing.sheet.kind != kind || standing.state == State::Replaced {
+    if standing.sheet.kind != kind {
         return Err(refuse("paper-error-not-allowed"));
     }
     if standing.state == State::Entered {

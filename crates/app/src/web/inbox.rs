@@ -1117,6 +1117,9 @@ async fn apply_receipt(
     let school = req.actor.school_id;
     let path = format!("{}/notices/{id}", base(&req.actor));
     req.commit().await.map_err(|e| auth.internal(e))?;
+    if event == ReceiptEvent::Acknowledged {
+        crate::obs::biz(crate::obs::BizEvent::NoticeAcknowledged, None, 1);
+    }
     delivery::announce_staff(queue.as_ref().map(|q| &q.0), school, alerts).await;
     Ok(no_store(see_other(&path)))
 }
@@ -1171,6 +1174,7 @@ async fn link(
 ) -> Result<Response, Problem> {
     use crate::web::see_other_with_cookie;
     let (parts, _) = request.into_parts();
+    let dispatch_id = delivery::parse_dispatch_query(parts.uri.query());
     let sign_in = || {
         no_store(see_other_with_cookie(
             "/sign-in",
@@ -1232,7 +1236,26 @@ async fn link(
         {
             school_path(&req.actor.school.slug, format_args!("/{}/activities/{notice}", req.actor.role.as_str()))
         }
-        Some(notice) => format!("{}/notices/{notice}", base(&req.actor)),
+        Some(notice) => {
+            if let Some(att) = inbox::dispatch::linked_attendance_target(&req, notice)
+                .await
+                .map_err(|e| auth.internal(e))?
+            {
+                let school = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+                match att.destination {
+                    "register" => format!("{school}/sessions/{}/register", att.id),
+                    "office_absence" | "my_absence" => format!("{school}/absences/{}", att.id),
+                    "cover_desk" => match att.date {
+                        Some(d) => format!("{school}/cover?date={d}"),
+                        None => format!("{school}/cover"),
+                    },
+                    "family_attendance" => format!("{school}/child/{}/attendance", att.id),
+                    _ => format!("{}/notices/{notice}", base(&req.actor)),
+                }
+            } else {
+                format!("{}/notices/{notice}", base(&req.actor))
+            }
+        }
         None => {
             if let Some((kind, id)) = inbox::dispatch::linked_feature(&req, recipient)
                 .await
@@ -1247,6 +1270,8 @@ async fn link(
                     ("suggestions", None) => format!("{school}/suggestions"),
                     ("progress", Some(id)) => format!("{school}/family/progress/{id}"),
                     ("activity", Some(id)) => format!("{school}/activities/supervising/{id}"),
+                    ("activity_office", Some(id)) => format!("{school}/activities/{id}"),
+                    ("statement", Some(_)) => format!("{school}/statement"),
                     ("voice_lesson", Some(lesson)) => {
                         let child = inbox::dispatch::linked_feature_pupil(&req, recipient)
                             .await.map_err(|e| auth.internal(e))?
@@ -1256,14 +1281,18 @@ async fn link(
                     _ => return Err(auth.problem(ProblemCode::NotFound)),
                 }
             } else {
-                let (route, target) = db::staff_alerts::linked_staff_web_alert(&req, recipient)
+                let Some((route, target)) = db::staff_alerts::linked_staff_web_alert(&req, recipient)
                     .await
                     .map_err(|e| problem(&auth, e))?
-                    .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+                else {
+                    delivery::record_and_log_open(&req, &parts, dispatch_id, recipient, "not_found").await;
+                    return Err(auth.problem(ProblemCode::NotFound));
+                };
                 staff_alert_path(&req.actor, &route, target)
             }
         }
     };
+    delivery::record_and_log_open(&req, &parts, dispatch_id, recipient, "ok").await;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(no_store(see_other_with_cookie(
         &path,
@@ -1279,10 +1308,12 @@ const STAFF_ALERT_ROUTES: &[(&str, fn(&Actor, Uuid) -> String)] = &[
     ("presence_request", |actor, id| school_path(&actor.school.slug, format_args!("/{}/presence/{id}", actor.role.as_str()))),
     // 039 exceptional session
     ("extra_session", crate::web::office::extra_sessions::staff_alert_path),
-    // 038 FR-058: a cancelled or restored session opens its own page.
+    // 038 FR-058: a dated session opens its register; a teacher-cancelled session alert opens its review/cancel page.
     ("session", |actor, id| school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/register", actor.role.as_str()))),
-    // 059: the pupil's announced absences.
+    ("session_cancellation", |actor, id| school_path(&actor.school.slug, format_args!("/{}/sessions/{id}/cancel", actor.role.as_str()))),
+    // 059: the pupil's announced absences, and fallback student record for teachers when no session exists.
     (db::pupil_absences::ROUTE, crate::web::pupil_absences::path),
+    ("student", |actor, id| school_path(&actor.school.slug, format_args!("/{}/students/{id}", actor.role.as_str()))),
     // 040 behaviour notes: the note's detail page.
     (db::behaviour::alerts::ROUTE, |a: &Actor, id: Uuid| crate::behaviour::web_href(&a.school.slug, a.role, id)),
 ];

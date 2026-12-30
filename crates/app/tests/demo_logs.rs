@@ -37,3 +37,20 @@ fn a_line_logged_in_a_demo_reaches_its_ring_and_the_console_sink() {
     assert_eq!(console.lines().len(), 1);
     assert_eq!(demo.lines().len(), 1);
 }
+
+#[test]
+fn the_demo_metrics_exporter_is_always_noop() {
+    let source = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../worker/src/runtime.rs"
+    ))
+    .unwrap();
+    let demo = source
+        .split("#[cfg(feature = \"demo\")]\npub fn metrics_exporter")
+        .nth(1)
+        .expect("a demo metrics_exporter");
+    let body = demo.split("\n}\n").next().unwrap();
+    assert!(body.contains("NoopMetricsExporter"), "demo metrics exporter must be Noop");
+    assert!(!body.contains("OtlpHttpMetricsExporter"));
+    assert!(!body.contains("GRAFANA_OTLP"));
+}

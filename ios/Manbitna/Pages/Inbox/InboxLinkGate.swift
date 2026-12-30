@@ -17,6 +17,13 @@ extension InboxSchemas.LinkTarget {
         case "suggestions": SchoolRoute(.Suggestions)
         case "progress": destinationId.map { SchoolRoute(.StudentProgress, id: $0) }
         case "activity": destinationId.map { SchoolRoute(.Supervision, id: $0) }
+        case "activity_office": destinationId.map { SchoolRoute(.Activities, id: $0) }
+        case "statement": SchoolRoute(.Statement)
+        case "register": destinationId.map { SchoolRoute(.Register, id: $0) }
+        case "cover_desk": SchoolRoute(.CoverDesk, date: destinationDate)
+        case "office_absence": destinationId.map { SchoolRoute(.OfficeAbsence, id: $0) }
+        case "my_absence": destinationId.map { SchoolRoute(.MyAbsence, id: $0) }
+        case "family_attendance": destinationId.map { SchoolRoute(.FamilyAttendance, id: $0) }
         case nil: noticeId.map { SchoolRoute(.Inbox, id: $0) }
         default: nil
         }
@@ -45,10 +52,12 @@ extension AppModel: LinkGateHost {
 enum LinkDestination: Equatable {
     case notice(id: String, childItem: Bool)
     case staffAlert(route: String, id: String)
+    case web(path: String)
 
     var id: String {
         switch self {
         case .notice(let id, _), .staffAlert(_, let id): id
+        case .web(let path): path
         }
     }
 }
@@ -74,16 +83,20 @@ final class LinkGateModel {
     /// notice is a child-specific item, which opens outside الرسائل (005 FR-033, 037 FR-021).
     @ObservationIgnored var onOpened: (@MainActor (_ membershipId: String, _ noticeId: String, _ childItem: Bool) -> Void)?
     @ObservationIgnored private let locator: String
+    @ObservationIgnored private let dispatchId: String?
     @ObservationIgnored private let resolver: any InboxLinkResolving
     @ObservationIgnored private let host: any LinkGateHost
     @ObservationIgnored private var target: (membershipId: String, destination: LinkDestination)?
     /// Called instead of `onOpened` for a staff alert: the membership, its route key and the item's id.
     @ObservationIgnored var onStaffAlert: (@MainActor (_ membershipId: String, _ route: String, _ id: String) -> Void)?
+    /// Called for a browser-handoff destination (052 `voice_lesson`).
+    @ObservationIgnored var onWebPath: (@MainActor (_ path: String) -> Void)?
     /// The child-specific item's type (038 `presence_request` opens its own page), once resolved.
     @ObservationIgnored private(set) var itemType: String?
 
-    init(locator: String, resolver: any InboxLinkResolving, host: any LinkGateHost, state: State = .resolving) {
+    init(locator: String, dispatchId: String? = nil, resolver: any InboxLinkResolving, host: any LinkGateHost, state: State = .resolving) {
         self.locator = locator
+        self.dispatchId = dispatchId
         self.resolver = resolver
         self.host = host
         self.state = state
@@ -102,7 +115,7 @@ final class LinkGateModel {
         state = .resolving
         let resolved: InboxSchemas.LinkTarget
         do throws(APIError) {
-            resolved = try await resolver.resolve(locator: locator)
+            resolved = try await resolver.resolve(locator: locator, dispatchId: dispatchId)
         } catch {
             guard !Task.isCancelled else { return }
             if case .problem(let problem) = error, problem.status == 403 || problem.status == 404 {
@@ -119,6 +132,8 @@ final class LinkGateModel {
             destination = .notice(id: noticeId, childItem: resolved.childItem != nil)
         } else if let alert = resolved.staffAlert {
             destination = .staffAlert(route: alert.route, id: alert.id)
+        } else if resolved.destination?.rawValue == "voice_lesson", let webPath = resolved.webPath {
+            destination = .web(path: webPath)
         } else if let route = resolved.schoolRoute {
             destination = .notice(id: route.id ?? "", childItem: false)
         } else {
@@ -165,6 +180,7 @@ final class LinkGateModel {
         switch destination {
         case .notice(let id, let childItem): onOpened?(membershipId, id, childItem)
         case .staffAlert(let route, let id): onStaffAlert?(membershipId, route, id)
+        case .web(let path): onWebPath?(path)
         }
     }
 }

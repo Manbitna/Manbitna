@@ -171,6 +171,8 @@ async fn open(
         match opened {
             Some(id) => {
                 drop(conn);
+                let mode = if level == Level::Act { crate::obs::BizMode::Act } else { crate::obs::BizMode::Read };
+                crate::obs::biz(crate::obs::BizEvent::OperatorAccessOpened, Some(mode), 1);
                 crate::operator_notices::send_soon(db, &services, school, (config.now_ms)()).await;
                 return Ok(no_store(see_other(&format!("/ops/access/{id}"))));
             }
@@ -338,6 +340,7 @@ async fn end(
     };
     operator_access::end(&*conn, id, Some(&session.token.hash())).await.map_err(|e| session.internal(e))?;
     drop(conn);
+    crate::obs::biz(crate::obs::BizEvent::OperatorAccessEnded, None, 1);
     crate::operator_notices::send_soon(db, &services, school, (config.now_ms)()).await;
     Ok(no_store(see_other(&format!("/ops/schools/{school}"))))
 }

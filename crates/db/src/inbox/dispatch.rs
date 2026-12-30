@@ -289,7 +289,7 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
         });
     };
     let feature: Option<String> = target.get(2);
-    if let Some(kind @ ("suggestion_submission" | "progress")) = feature.as_deref() {
+    if let Some(kind @ ("suggestion_submission" | "progress" | "activity_reply")) = feature.as_deref() {
         job.tx.query_typed(
             "SELECT pg_advisory_xact_lock(hashtextextended(app.current_school_id()::text || $1, 37084))",
             &[(&kind, Type::TEXT)],
@@ -304,7 +304,6 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
                 SELECT e.recipient_id, e.feature_membership_id, e.feature_pupil_id, d.id AS registration_id, d.id AS target_cursor
                 FROM eligible e JOIN live_devices d ON d.school_id = e.school_id AND d.membership_id = e.membership_id
                 WHERE e.intent_id = $1 AND (e.feature_membership_id IS NULL OR e.push_enabled)
-                  AND (e.push_category IS DISTINCT FROM 'voice_lessons' OR d.kind = 'web_push')
                 UNION ALL
                 -- 050 FR-005: the email row, whatever push does. Its cursor is the membership, which
                 -- two readers about one pupil do not share.
@@ -358,6 +357,7 @@ pub struct Target {
     pub feature: bool,
     pub attempts: i32,
     pub ttl_seconds: u32,
+    pub lag_ms: u64,
     pub language: String,
     pub digit_system: String,
     pub school: String,
@@ -380,8 +380,50 @@ pub struct Target {
     pub event: Option<String>,
 }
 
+pub struct SkippedPush {
+    pub dispatch_id: Uuid,
+    pub category: String,
+    pub event: Option<String>,
+    pub role: String,
+    pub reason: &'static str,
+}
+
 pub struct Claim {
     pub target: Option<Target>,
+    pub skipped: Option<SkippedPush>,
+}
+
+pub struct PushOpen {
+    pub channel: String,
+    pub category: String,
+    pub event: String,
+    pub role: String,
+    pub sent_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub first_open: bool,
+}
+
+/// Records an accepted push open for the caller's active membership (037 FR-033).
+/// Returns `None` without mutating anything when the dispatch does not match.
+pub async fn record_push_open(
+    req: &Request<'_>,
+    dispatch_id: Uuid,
+    recipient_id: Uuid,
+) -> Result<Option<PushOpen>> {
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT channel, category, event, role, sent_at, first_open FROM app.record_push_open($1, $2)",
+            &[(&dispatch_id, Type::UUID), (&recipient_id, Type::UUID)],
+        )
+        .await?;
+    Ok(rows.first().map(|r| PushOpen {
+        channel: r.get(0),
+        category: r.get(1),
+        event: r.get(2),
+        role: r.get(3),
+        sent_at: r.get(4),
+        first_open: r.get(5),
+    }))
 }
 
 pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> {
@@ -411,6 +453,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
                 lease_id = CASE WHEN p.can_send THEN $2::uuid END,
                 leased_until = CASE WHEN p.can_send THEN now() + interval '2 minutes' END,
                 attempts = d.attempts + CASE WHEN p.can_send THEN 1 ELSE 0 END,
+                device_kind = coalesce(p.kind, d.device_kind),
                 finished_at = CASE WHEN NOT p.can_send THEN now() END,
                 outcome = CASE WHEN NOT p.can_send THEN 'ineligible' END
             FROM assessed p WHERE d.school_id = p.school_id AND d.id = p.id
@@ -427,16 +470,30 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
                (SELECT logo_object_key FROM job_school) AS logo_object_key,
                p.push_category, p.push_event,
                p.feature_membership_id IS NOT NULL AS feature,
-               (SELECT m.role::text FROM memberships m WHERE m.school_id = app.current_school_id() AND m.id = p.membership_id) AS role
+               (SELECT m.role::text FROM memberships m WHERE m.school_id = app.current_school_id() AND m.id = p.membership_id) AS role,
+               GREATEST(0, floor(extract(epoch FROM (now() - p.due_at)) * 1000))::bigint AS lag_ms,
+               p.channel
         FROM assessed p JOIN updated u ON u.id = p.id");
     let rows = job
         .tx
         .query_typed(&sql, &[(&dispatch, Type::UUID), (&lease, Type::UUID)])
         .await?;
     let Some(r) = rows.first() else {
-        return Ok(Claim { target: None });
+        return Ok(Claim { target: None, skipped: None });
     };
-    let target = r.get::<_, bool>(0).then(|| Target {
+    let can_send: bool = r.get(0);
+    if !can_send {
+        let is_push = r.get::<_, String>("channel") == "push";
+        let skipped = is_push.then(|| SkippedPush {
+            dispatch_id: dispatch,
+            category: r.get::<_, Option<String>>("push_category").unwrap_or_default(),
+            event: r.get("push_event"),
+            role: r.get::<_, Option<String>>("role").unwrap_or_default(),
+            reason: "ineligible",
+        });
+        return Ok(Claim { target: None, skipped });
+    }
+    let target = Some(Target {
         dispatch_id: dispatch,
         lease_id: lease,
         membership_id: r.get(1),
@@ -444,6 +501,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         feature: r.get("feature"),
         attempts: r.get(3),
         ttl_seconds: u32::try_from(r.get::<_, i32>(14)).unwrap_or(0),
+        lag_ms: u64::try_from(r.get::<_, i64>("lag_ms")).unwrap_or(0),
         language: r.get(4),
         digit_system: r.get(5),
         school: r.get(6),
@@ -463,7 +521,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         category: r.get::<_, Option<String>>("push_category").unwrap_or_default(),
         event: r.get("push_event"),
     });
-    Ok(Claim { target })
+    Ok(Claim { target, skipped: None })
 }
 
 pub async fn store_fingerprint(job: &Job<'_>, target: &Target, digest: &[u8]) -> Result<bool> {
@@ -552,6 +610,80 @@ pub async fn linked_notice(req: &Request<'_>, recipient: Uuid) -> Result<Option<
         .map(|r| r.get(0)))
 }
 
+
+pub struct AttendanceTarget {
+    pub destination: &'static str,
+    pub id: Uuid,
+    pub date: Option<chrono::NaiveDate>,
+}
+
+/// Direct actionable resource for an attendance notice (037 amendment, 2026-12-30).
+/// Returns `None` when the notice should remain on its inbox page (e.g. cover withdrawn for substitute).
+pub async fn linked_attendance_target(req: &Request<'_>, notice: Uuid) -> Result<Option<AttendanceTarget>> {
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT o.kind::text,
+                    (o.payload->>'session_id')::uuid AS session_id,
+                    (o.payload->>'absence_id')::uuid AS absence_id,
+                    (o.payload->>'student_id')::uuid AS student_id,
+                    (o.payload->>'decision_id')::uuid AS decision_id,
+                    (a.starts_at AT TIME ZONE s.timezone)::date AS absence_day,
+                    EXISTS (SELECT FROM staff st WHERE st.school_id = a.school_id AND st.id = a.staff_id
+                            AND st.person_id = app.current_person_id()) AS is_absent_teacher,
+                    EXISTS (SELECT FROM cover_assignments ca JOIN staff st ON st.school_id = ca.school_id
+                            AND st.id = ca.substitute_staff_id AND st.person_id = app.current_person_id()
+                            WHERE ca.school_id = o.school_id AND ca.decision_id = (o.payload->>'decision_id')::uuid) AS is_substitute
+             FROM inbox_notices n
+             JOIN schools s ON s.id = n.school_id
+             JOIN attendance_outbox o ON o.school_id = n.school_id AND o.id = n.attendance_event_id
+             LEFT JOIN teacher_absences a ON a.school_id = o.school_id AND a.id = (o.payload->>'absence_id')::uuid
+             WHERE n.school_id = app.current_school_id() AND n.id = $1",
+            &[(&notice, Type::UUID)],
+        )
+        .await?;
+    let Some(r) = rows.first() else {
+        return Ok(None);
+    };
+    let kind: &str = r.get(0);
+    let session_id: Option<Uuid> = r.get(1);
+    let absence_id: Option<Uuid> = r.get(2);
+    let student_id: Option<Uuid> = r.get(3);
+    let absence_day: Option<chrono::NaiveDate> = r.get(5);
+    let is_absent_teacher: bool = r.get(6);
+    let is_substitute: bool = r.get(7);
+    let role = req.actor.role;
+    let target = match kind {
+        "register.reminder" => session_id.map(|id| AttendanceTarget { destination: "register", id, date: None }),
+        "cover.decided" if is_substitute => session_id.map(|id| AttendanceTarget { destination: "register", id, date: None }),
+        "cover.decided" if is_absent_teacher => absence_id.map(|id| AttendanceTarget { destination: "my_absence", id, date: None }),
+        "absence.reported" if role.is_office() => absence_id.map(|id| AttendanceTarget { destination: "office_absence", id, date: absence_day }),
+        "absence.reported" if role == domain::Role::Teacher => absence_day.map(|d| AttendanceTarget { destination: "cover_desk", id: absence_id.unwrap_or(notice), date: Some(d) }),
+        "absence.confirmed" if is_absent_teacher => absence_id.map(|id| AttendanceTarget { destination: "my_absence", id, date: None }),
+        "absence.withdrawn" if is_absent_teacher => absence_id.map(|id| AttendanceTarget { destination: "my_absence", id, date: None }),
+        "attendance.visible" | "attendance.arrived" if role == domain::Role::Guardian => {
+            student_id.map(|id| AttendanceTarget { destination: "family_attendance", id, date: None })
+        }
+        _ => None,
+    };
+    Ok(target)
+}
+
+/// Returns the pending feature alert intent id written for a source row (e.g. a payment) in this transaction.
+pub async fn feature_intent_for_source(req: &Request<'_>, source_table: &str, source_id: Uuid) -> Result<Option<Uuid>> {
+    Ok(req
+        .tx
+        .query_typed(
+            "SELECT i.id FROM inbox_feature_sources f
+             JOIN inbox_alert_intents i ON i.school_id = f.school_id AND i.id = f.intent_id
+             WHERE f.school_id = app.current_school_id() AND f.source_table = $1 AND f.source_id = $2 AND NOT i.complete
+             ORDER BY i.created_at DESC LIMIT 1",
+            &[(&source_table, Type::TEXT), (&source_id, Type::UUID)],
+        )
+        .await?
+        .first()
+        .map(|r| r.get(0)))
+}
 
 /// Resolves an opaque dispatch ID for the current membership using the current source audience.
 pub async fn linked_feature(req: &Request<'_>, dispatch: Uuid) -> Result<Option<(String, Option<Uuid>)>> {

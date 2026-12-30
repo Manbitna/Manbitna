@@ -92,6 +92,9 @@
       if (code === lastCode && now - lastAt < 4000) { lastAt = now; return; }
       lastCode = code; lastAt = now;
       if (!navigator.onLine) { say(t.tOffline); return; }
+      // A paper sheet's code is a link: the office's scanner opens it, on this site (061 FR-053).
+      var sheet = /\/p\/[A-Za-z0-9_-]{47}$/.exec(code);
+      if (sheet && /\/office\/scan$/.test(root.dataset.post)) { stop(); location.assign(sheet[0]); return; }
       submit(code, '', uuid());
     }).catch(function () { /* a frame that cannot be read is skipped */ });
   }

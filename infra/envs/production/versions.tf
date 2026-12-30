@@ -22,6 +22,10 @@ terraform {
       source  = "jianyuan/sentry"
       version = "~> 0.19.0"
     }
+    grafana = {
+      source  = "grafana/grafana"
+      version = "~> 3.25"
+    }
     random = {
       source  = "hashicorp/random"
       version = "~> 3.8.1"

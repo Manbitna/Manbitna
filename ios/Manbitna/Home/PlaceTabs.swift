@@ -20,7 +20,8 @@ struct MenuCounts: Equatable, Sendable {
         let figures: [(String, Any?)] = [
             ("notification-center", o["notifications"]), ("late-registers", today?["lateRegisters"]),
             ("absent", today?["absentToCall"]), ("cover", today?["uncovered"]),
-            ("behaviour-notes", o["behaviourNotes"]), ("registers", o["myRegisters"]),
+            ("behaviour-notes", o["behaviourNotes"]),
+            ("sheets", o["sheets"]), ("registers", o["myRegisters"]),
         ]
         self.init(
             tabs: Dictionary(uniqueKeysWithValues: figures.compactMap { id, value in (value as? Int).map { (id, $0) } }),

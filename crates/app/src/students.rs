@@ -490,6 +490,7 @@ pub async fn enrol(req: &Request<'_>, input: &EnrolInput, now_ms: u64, student_i
             if students::check_date_of_birth(date_of_birth, today, adult) == Ok(Some(students::DateOfBirthWarning::Implausible)) {
                 warnings.push("dob_implausible");
             }
+            crate::obs::biz(crate::obs::BizEvent::StudentEnrolled, None, 1);
             Ok(EnrolOutcome::Created { enrolled, warnings })
         }
         Err(db::students::EnrolError::Conflict(mut findings)) => {

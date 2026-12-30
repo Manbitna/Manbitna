@@ -1,4 +1,4 @@
--- 0143: sheet photo reading provenance (060; data-model.md). Records whether an entry came from an
+-- 0147: sheet photo reading provenance (060; data-model.md). Records whether an entry came from an
 -- on-device photo reading confirmed by the office. No new tables or app.* callable functions.
 
 ALTER TABLE registers

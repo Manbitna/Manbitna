@@ -710,6 +710,12 @@ pub(crate) async fn submit_nojs(
             let tail = if to_review { "?review=1" } else { "?notice=register-submitted-toast" };
             let to = register_path(&auth, &req.actor, session_id, tail);
             req.commit().await.map_err(|e| auth.internal(e))?;
+            let event = if do_submit {
+                crate::obs::BizEvent::RegisterSubmitted
+            } else {
+                crate::obs::BizEvent::RegisterSynced
+            };
+            crate::obs::biz(event, Some(crate::obs::BizMode::Online), 1);
             Ok(private_no_store(see_other(&to)))
         }
         Err(Refusal::RosterIncomplete { missing, roster }) => {
@@ -877,6 +883,12 @@ async fn sync_island(
         recheck_replay(&req, &auth, session_id, now).await?;
     }
     req.commit().await.map_err(|e| auth.internal(e))?;
+    let event = if res.register.status == "submitted" {
+        crate::obs::BizEvent::RegisterSubmitted
+    } else {
+        crate::obs::BizEvent::RegisterSynced
+    };
+    crate::obs::biz(event, None, 1);
     let mut result = sync_result_json(&res);
     let key = if res.register.status == "submitted" { "register-final-received-at" } else { "register-draft-received-at" };
     result["receipt_text"] = receipt_text(tr, &fmt, key, res.received_at).into();

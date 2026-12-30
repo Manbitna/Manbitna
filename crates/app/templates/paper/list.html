@@ -14,7 +14,7 @@
 {% if paper.is_empty() %}
 <p>{{ tr.t("paper-none-on-paper") }}</p>
 {% else %}
-<form class="card stack" method="post" action="{{ base }}/print" target="_blank">
+<form id="print" class="card stack" method="post" action="{{ base }}/print" target="_blank">
   <h2 class="t-title">{{ tr.t("paper-print-week") }}</h2>
   {% call inputs::field("week", tr.t("paper-week-of"), "date", week) %}{% endcall %}
   {% for t in paper %}
@@ -33,7 +33,7 @@
   <div>{% call actions::button(tr.t("paper-print"), "primary", "submit") %}{% endcall %}</div>
 </form>
 {% endif %}
-<h2 class="t-title">{{ tr.t("paper-sheets") }}</h2>
+<h2 id="sheets" class="t-title">{{ tr.t("paper-sheets") }}</h2>
 <div><a class="btn" data-variant="secondary" href="{{ base }}/form">{{ tr.t("paper-enter-form") }}</a></div>
 <div><a class="btn" data-variant="secondary" href="{{ check_in }}">{{ tr.t("paper-check-in") }}</a></div>
 <div><a class="btn" data-variant="secondary" href="{{ base }}/choices">{{ tr.t("paper-choices-title") }}</a></div>

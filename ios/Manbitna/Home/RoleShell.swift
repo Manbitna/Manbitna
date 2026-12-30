@@ -260,8 +260,16 @@ private struct ShellContent: View {
         #if !DEMO
         .task(id: "\(app.context?.membershipId ?? "")/\(app.inbox?.push != nil)/\(app.isOffline)") {
             app.inbox?.sessionChanged()
-            guard let membershipId = app.context?.membershipId, let push = app.inbox?.push,
-                  PushOnboarding.shouldOffer(answered: pushOnboardingAnswered, offline: app.isOffline,
+            guard let membershipId = app.context?.membershipId, let push = app.inbox?.push else { return }
+            // 037 (2026-12-30): auto-enroll newly visited roles/schools once the user opted in and permission is on.
+            if !app.isOffline, !push.isEnrolled(membershipId), !push.enrolledMembershipIds.isEmpty {
+                await push.refreshPermissionState()
+                if push.permissionState == .allowed {
+                    _ = try? await push.enable(membershipId: membershipId)
+                    return
+                }
+            }
+            guard PushOnboarding.shouldOffer(answered: pushOnboardingAnswered, offline: app.isOffline,
                                              enrolled: push.isEnrolled(membershipId)) else { return }
             showPushOnboarding = true
         }
@@ -541,7 +549,7 @@ private struct ShellContent: View {
                 }
             case .School:
                 SchoolHubView(
-                    access: access, person: personLine, counts: counts, open: open,
+                    access: listed, person: personLine, counts: counts, open: open,
                     go: { go(to: $0, overSchool: true) }, onSwitchSchool: { showingSwitcher = true }
                 )
             case .Admin:
@@ -581,6 +589,13 @@ private struct ShellContent: View {
         } else {
             PendingPageView(page: entry.route.page, role: access.role)
         }
+    }
+
+    /// `access` with what the counts say about «المتابعة الورقية» (061 FR-004).
+    private var listed: SchoolAccess {
+        var out = access
+        out.paperTeachers = counts.tabs["sheets"] != nil
+        return out
     }
 
     // MARK: - Bottom bar

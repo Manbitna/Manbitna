@@ -48,7 +48,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .list])
+        completionHandler([.banner, .list, .sound])
     }
 
     nonisolated func userNotificationCenter(
@@ -63,7 +63,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
             route = router.route(notification: userInfo)
         case PresenceNotifications.comingAction, PresenceNotifications.callMeAction:
             // 038 FR-031: a quick reply; the system asked for the unlock first (authentication required).
-            if case .inboxOpen(let locator, _) = router.route(notification: userInfo) {
+            if case .inboxOpen(let locator, _, _) = router.route(notification: userInfo) {
                 route = .presenceReply(locator: locator, action: response.actionIdentifier)
             } else {
                 route = .external

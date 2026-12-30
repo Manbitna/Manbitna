@@ -45,8 +45,9 @@ class ChildItemsApiTest {
     fun aLinkNamesItsChildItemOnlyForAChildSpecificNotice() = runBlocking {
         val plain = inbox("""{"membershipId":"m1","noticeId":"n1","childItem":null}""").resolveLink("x")
         assertNull(plain.childItem)
-        val item = inbox("""{"membershipId":"m1","noticeId":"n1","childItem":{"studentId":"s1","itemType":"test_item"}}""").resolveLink("x")
+        val item = inbox("""{"membershipId":"m1","noticeId":"n1","childItem":{"studentId":"s1","itemType":"test_item"}}""").resolveLink("x", "01940000-0000-7000-8000-000000000042")
         assertEquals("s1", item.childItem?.studentId)
+        assertEquals("https://manbitna.com/api/v1/inbox/links/x?d=01940000-0000-7000-8000-000000000042", requests.last())
     }
 
     @Test

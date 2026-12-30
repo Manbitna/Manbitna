@@ -60,7 +60,7 @@ struct InboxModelsTests {
 
     struct Resolver: InboxLinkResolving {
         var result: Result<InboxSchemas.LinkTarget, APIError>
-        func resolve(locator: String) async throws(APIError) -> InboxSchemas.LinkTarget { try result.get() }
+        func resolve(locator: String, dispatchId: String?) async throws(APIError) -> InboxSchemas.LinkTarget { try result.get() }
     }
 
     private static func target(_ membership: String, childItem: Bool = false) -> Result<InboxSchemas.LinkTarget, APIError> {
@@ -77,6 +77,14 @@ struct InboxModelsTests {
             (.init(membershipId: "m", destination: .handover), SchoolRoute(.Inbox, relatedId: "handover")),
             (.init(membershipId: "m", destination: .suggestions), SchoolRoute(.Suggestions)),
             (.init(membershipId: "m", destination: .progress, destinationId: "pupil"), SchoolRoute(.StudentProgress, id: "pupil")),
+            (.init(membershipId: "m", destination: .activity, destinationId: "act-1"), SchoolRoute(.Supervision, id: "act-1")),
+            (.init(membershipId: "m", destination: .activityOffice, destinationId: "act-2"), SchoolRoute(.Activities, id: "act-2")),
+            (.init(membershipId: "m", destination: .statement), SchoolRoute(.Statement)),
+            (.init(membershipId: "m", destination: .register, destinationId: "sess-1"), SchoolRoute(.Register, id: "sess-1")),
+            (.init(membershipId: "m", destination: .coverDesk, destinationDate: "2026-12-30"), SchoolRoute(.CoverDesk, date: "2026-12-30")),
+            (.init(membershipId: "m", destination: .officeAbsence, destinationId: "abs-1"), SchoolRoute(.OfficeAbsence, id: "abs-1")),
+            (.init(membershipId: "m", destination: .myAbsence, destinationId: "abs-2"), SchoolRoute(.MyAbsence, id: "abs-2")),
+            (.init(membershipId: "m", destination: .familyAttendance, destinationId: "pupil-2"), SchoolRoute(.FamilyAttendance, id: "pupil-2")),
         ]
         for (link, route) in cases { #expect(link.schoolRoute == route) }
         #expect(InboxSchemas.LinkTarget(membershipId: "m", destination: .thread).schoolRoute == nil)

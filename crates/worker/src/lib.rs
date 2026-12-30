@@ -146,6 +146,14 @@ async fn fetch(
     let failed = result
         .as_ref()
         .is_ok_and(|response| response.status().is_server_error());
+    // Emit real-time domain events only on successful (2xx/3xx) responses (feature 062 FR-002).
+    if result.as_ref().is_ok_and(|response| {
+        response.status().is_success() || response.status().is_redirection()
+    }) {
+        for entry in app::obs::biz_entries(id.0, &facts, &path, &counters.biz_events()) {
+            log.emit(&entry);
+        }
+    }
     log.emit(&summary.db_failure(if failed { trace.failure() } else { None }));
     result
 }
@@ -379,6 +387,11 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     });
     let usage = runtime::usage_source(&env);
     let notices = runtime::notice_sender(&env).ok();
+    let metrics = runtime::metrics_exporter(&env);
+    let environment = runtime::setting(&env, "ENVIRONMENT")
+        .map(|v| app::obs::Environment::parse(&v).as_str())
+        .unwrap_or("dev");
+    let revision = runtime::setting(&env, "GIT_REVISION").unwrap_or_default();
     for job in schedule::due(&schedule::JOBS, scheduled_ms) {
         // Fresh lazy Hyperdrive handle per job so a closed socket in one job cannot poison the rest.
         let db = match runtime::db(&env) {
@@ -397,6 +410,9 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
             events: events.clone(),
             usage: usage.clone(),
             notices: notices.clone(),
+            metrics: metrics.clone(),
+            environment,
+            revision: revision.clone(),
         };
         let started = runtime::now_ms();
         match (job.run)(&ctx).await {

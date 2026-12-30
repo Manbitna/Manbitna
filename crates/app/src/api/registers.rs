@@ -503,6 +503,12 @@ async fn sync_one(
         .await
         .map_err(|r| map_register_refusal(r, &auth))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    let event = if res.register.status == "submitted" {
+        crate::obs::BizEvent::RegisterSubmitted
+    } else {
+        crate::obs::BizEvent::RegisterSynced
+    };
+    crate::obs::biz(event, None, 1);
     Ok(reply(StatusCode::OK, &sync_result_json(&res)))
 }
 

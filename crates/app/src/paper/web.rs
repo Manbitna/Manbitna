@@ -104,7 +104,6 @@ pub(crate) fn state_label(tr: Translator, state: Sheet) -> String {
         Sheet::NotReturned => "paper-state-not-returned",
         Sheet::Returned => "paper-state-returned",
         Sheet::Entered => "paper-state-entered",
-        Sheet::Replaced => "paper-state-replaced",
     })
 }
 
@@ -159,7 +158,9 @@ async fn list(
     if listing::wants_list(&headers) {
         return listing::fragment(list, &headers);
     }
-    let (on, off): (Vec<_>, Vec<_>) = teachers.into_iter().partition(|t| t.on_paper);
+    // From a teacher's page the print choices hold that teacher alone, on paper or not (FR-003, FR-009).
+    let only = query.get("teacher").and_then(|t| t.parse::<Uuid>().ok());
+    let (on, off): (Vec<_>, Vec<_>) = teachers.into_iter().partition(|t| only.map_or(t.on_paper, |id| t.staff_id == id));
     let staff: Vec<Uuid> = on.iter().map(|t| t.staff_id).collect();
     let classes = paper::classes(&req.tx, &staff, today).await.map_err(|e| auth.internal(e))?;
     let row = |t: paper::Teacher| TeacherRow { person: t.person_id, staff: t.staff_id, name: t.name, on_paper: t.on_paper };
@@ -193,7 +194,10 @@ async fn work(auth: Auth, State(config): State<Config>, Extension(db): Extension
         return Err(auth.problem(ProblemCode::NotFound));
     }
     paper::set_work(&req, uuid_v7((config.now_ms)()), person, on).await.map_err(|e| auth.internal(e))?;
-    let to = base(&req);
+    let to = match Uuid::parse_str(&form.text("staff")) {
+        Ok(staff) if form.text("back") == "staff" => school_path(&req.actor.school.slug, format_args!("/{}/office/staff/{staff}", req.actor.role.as_str())),
+        _ => base(&req),
+    };
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(see_other(&to))
 }
@@ -443,7 +447,7 @@ async fn sheet_view(
             tr.t("paper-day-sent")
         } else if session.date > today {
             tr.t("paper-error-upcoming")
-        } else if session.staff_id != found.sheet.staff_id || found.sheet.replaced_by.is_some() {
+        } else if session.staff_id != found.sheet.staff_id {
             tr.t("paper-error-not-allowed")
         } else {
             String::new()

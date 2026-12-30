@@ -132,7 +132,21 @@ private fun NotificationPreferencesContent(
             if (permissionDenied || actions.error is PushUnavailable) {
                 InboxText(stringResource(R.string.inbox_push_unavailable))
             }
-            if (!enrolled) {
+            if (enrolled) {
+                val optional = categories?.categories.orEmpty().filter { !it.mandatory }
+                if (optional.isNotEmpty()) {
+                    val allOff = optional.all { !it.enabled }
+                    val turnOn = allOff
+                    InboxButton(if (allOff) R.string.inbox_push_optional_on else R.string.inbox_push_optional_off, !actions.busy) {
+                        actions.write { _ ->
+                            for (cat in optional.filter { it.enabled != turnOn }) {
+                                categories = membership.setNotificationCategory(cat.category, turnOn, "push", inboxCommandKey())
+                            }
+                        }
+                    }
+                    if (!allOff) InboxText(stringResource(R.string.inbox_push_optional_off_hint))
+                }
+            } else {
                 InboxButton(R.string.inbox_push_enable, !actions.busy) {
                     when {
                         BuildConfig.INBOX_DEMO || inboxRegistrationAllowed(context) -> enable()
@@ -235,6 +249,8 @@ internal fun notificationCategoryLabel(code: String): Int? = when (code) {
     "urgent_presence_requests" -> R.string.notification_category_urgent_presence_requests
     "teacher_notes" -> R.string.notification_category_teacher_notes
     "extra_sessions" -> R.string.notification_category_extra_sessions
+    "voice_lessons" -> R.string.notification_category_voice_lessons
+    "tuition" -> R.string.notification_category_tuition
     else -> null
 }
 

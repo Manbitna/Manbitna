@@ -45,11 +45,6 @@ pub struct Sheet {
     pub starts_on: NaiveDate,
     pub ends_on: NaiveDate,
     pub content: Value,
-    pub replaces_id: Option<Uuid>,
-    /// The sheet that replaced this one.
-    pub replaced_by: Option<Uuid>,
-    pub replaced_by_number: Option<i32>,
-    pub replaced_on: Option<NaiveDate>,
     pub events: Vec<Event>,
 }
 
@@ -63,7 +58,6 @@ pub struct NewSheet<'a> {
     pub starts_on: NaiveDate,
     pub ends_on: NaiveDate,
     pub content: &'a Value,
-    pub replaces_id: Option<Uuid>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -164,24 +158,29 @@ pub async fn set_work(req: &Request<'_>, id: Uuid, person: Uuid, paper: bool) ->
     Ok(())
 }
 
+/// Two sheets that are copies of one piece of work: `o` against `h` (FR-052).
+const SAME: &str = "o.kind = h.kind AND o.staff_id = h.staff_id AND o.starts_on = h.starts_on AND o.group_id IS NOT DISTINCT FROM h.group_id \
+                    AND o.session_id IS NOT DISTINCT FROM h.session_id AND o.term_id IS NOT DISTINCT FROM h.term_id";
+
+/// Without an id or a number, only the newest copy of each.
 pub async fn sheets(tx: &impl GenericClient, filter: Filter) -> Result<Vec<Sheet>> {
     let rows = tx
         .query_typed(
             &format!(
                 "SELECT h.id, h.number, h.kind, h.layout, h.staff_id, s.person_id, {NAME}, h.group_id, coalesce(g.label, ''), \
-                        h.session_id, h.term_id, h.starts_on, h.ends_on, h.content, h.replaces_id, n.id, \
+                        h.session_id, h.term_id, h.starts_on, h.ends_on, h.content, \
                         coalesce((SELECT jsonb_agg(jsonb_build_array(e.kind, e.page) ORDER BY e.at, e.id) FROM paper_sheet_events e \
-                                   WHERE e.school_id = h.school_id AND e.sheet_id = h.id), '[]'::jsonb), \
-                        n.number, (n.created_at AT TIME ZONE sc.timezone)::date \
+                                    JOIN paper_sheets o ON o.school_id = e.school_id AND o.id = e.sheet_id \
+                                   WHERE o.school_id = h.school_id AND {SAME} AND (o.content->'students') @> (h.content->'students')), '[]'::jsonb) \
                    FROM paper_sheets h \
-                   JOIN schools sc ON sc.id = h.school_id \
                    JOIN staff s ON s.school_id = h.school_id AND s.id = h.staff_id \
                    JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
                    LEFT JOIN groups g ON g.school_id = h.school_id AND g.id = h.group_id \
-                   LEFT JOIN paper_sheets n ON n.school_id = h.school_id AND n.replaces_id = h.id \
                   WHERE ($1::uuid IS NULL OR h.id = $1) AND ($2::int IS NULL OR h.number = $2) \
                     AND ($3::uuid IS NULL OR h.staff_id = $3) AND ($4::date IS NULL OR h.ends_on >= $4) \
                     AND ($5::date IS NULL OR h.starts_on = $5) \
+                    AND ($1::uuid IS NOT NULL OR $2::int IS NOT NULL OR NOT EXISTS (SELECT FROM paper_sheets o \
+                          WHERE o.school_id = h.school_id AND {SAME} AND o.number > h.number)) \
                   ORDER BY h.number DESC LIMIT 500"
             ),
             &[
@@ -197,7 +196,7 @@ pub async fn sheets(tx: &impl GenericClient, filter: Filter) -> Result<Vec<Sheet
 }
 
 fn sheet_of(r: &Row) -> Result<Sheet> {
-    let events: Value = r.try_get(16)?;
+    let events: Value = r.try_get(14)?;
     let events = events
         .as_array()
         .into_iter()
@@ -229,10 +228,6 @@ fn sheet_of(r: &Row) -> Result<Sheet> {
         starts_on: r.try_get(11)?,
         ends_on: r.try_get(12)?,
         content: r.try_get(13)?,
-        replaces_id: r.try_get(14)?,
-        replaced_by: r.try_get(15)?,
-        replaced_by_number: r.try_get(17)?,
-        replaced_on: r.try_get(18)?,
         events,
     })
 }
@@ -246,8 +241,8 @@ pub async fn create(req: &Request<'_>, new: &NewSheet<'_>) -> Result<i32> {
         .tx
         .query_typed(
             "INSERT INTO paper_sheets (id, school_id, number, kind, layout, staff_id, group_id, session_id, term_id, \
-                                       starts_on, ends_on, content, replaces_id, created_by) \
-             SELECT $1, (SELECT app.current_school_id()), coalesce(max(number), 0) + 1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12 \
+                                       starts_on, ends_on, content, created_by) \
+             SELECT $1, (SELECT app.current_school_id()), coalesce(max(number), 0) + 1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 \
                FROM paper_sheets \
              RETURNING number",
             &[
@@ -261,7 +256,6 @@ pub async fn create(req: &Request<'_>, new: &NewSheet<'_>) -> Result<i32> {
                 (&new.starts_on, Type::DATE),
                 (&new.ends_on, Type::DATE),
                 (new.content, Type::JSONB),
-                (&new.replaces_id, Type::UUID),
                 (&req.actor.membership_id, Type::UUID),
             ],
         )

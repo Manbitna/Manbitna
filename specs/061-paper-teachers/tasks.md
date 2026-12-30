@@ -88,3 +88,13 @@ run in parallel once its API exists.
 
 The printer check of SC-011, the staging CPU measures of research R4 and R9, and the school's review of the
 sheets and of the three marks.
+
+## Phase 7: Quick access
+
+- [x] T043 Spotlight actions for printing the week and entering a sheet, web, Android and iPhone (FR-051)
+
+## Phase 8: Quick access, round 2 (FR-004, FR-006, FR-001, FR-009, FR-053)
+
+- [x] T044 Own menu entry with the number to enter: web, menu counts API, Android, iPhone
+- [x] T045 Teacher page: way of working and print (web, Android, iPhone)
+- [x] T046 «مسح» on the scan button; the web scanner opens sheet codes

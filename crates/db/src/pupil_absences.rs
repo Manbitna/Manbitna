@@ -284,6 +284,68 @@ async fn write(req: &Request<'_>, row: Row<'_>, before: Option<Span>, event: Eve
             crate::inbox::Refusal::Db(e) => Refusal::Db(e),
             _ => Refusal::Db(Error::Data("the direction is not active staff".into())),
         })?;
+        // 037 (2026-12-30): also alert active teacher(s) of record / assigned teachers for this pupil across the span.
+        let teacher_rows = req
+            .tx
+            .query_typed(
+                "WITH span AS (SELECT daterange($2::date, $3::date, '[]') AS r),
+                      enrol AS (
+                          SELECT e.group_id FROM group_enrolments e, span
+                          WHERE e.school_id = app.current_school_id() AND e.student_id = $1
+                            AND daterange(e.starts_on, e.ends_on) && span.r
+                      ),
+                      upcoming AS (
+                          SELECT s.id AS session_id, coalesce(tor.staff_id, s.teacher_id) AS staff_id,
+                                 s.session_date, s.start_time
+                          FROM sessions s
+                          JOIN enrol e ON e.group_id = s.group_id
+                          LEFT JOIN app.session_teacher_of_record tor ON tor.school_id = s.school_id AND tor.session_id = s.id
+                          WHERE s.school_id = app.current_school_id() AND s.status <> 'cancelled' AND s.status <> 'withdrawn'
+                            AND s.session_date BETWEEN $2::date AND $3::date
+                            AND coalesce(tor.staff_id, s.teacher_id) IS NOT NULL
+                      ),
+                      assigned AS (
+                          SELECT DISTINCT t.staff_id FROM teaching_assignments t
+                          JOIN enrol e ON e.group_id = t.group_id, span
+                          WHERE t.school_id = app.current_school_id()
+                            AND daterange(t.starts_on, t.ends_on) && span.r
+                      ),
+                      teacher_staff AS (
+                          SELECT staff_id FROM assigned
+                          UNION
+                          SELECT staff_id FROM upcoming
+                      )
+                 SELECT DISTINCT ON (m.id) m.id AS membership_id,
+                        (SELECT u.session_id FROM upcoming u WHERE u.staff_id = st.id
+                         ORDER BY u.session_date, u.start_time, u.session_id LIMIT 1) AS session_id
+                 FROM teacher_staff ts
+                 JOIN staff st ON st.school_id = app.current_school_id() AND st.id = ts.staff_id
+                 JOIN memberships m ON m.school_id = st.school_id AND m.person_id = st.person_id
+                   AND m.role = 'teacher' AND m.status = 'active'
+                   AND daterange(m.starts_on, m.ends_on) @> $4::date
+                 WHERE m.id <> app.current_membership_id()
+                 ORDER BY m.id",
+                &[
+                    (&row.student, Type::UUID),
+                    (&row.span.first, Type::DATE),
+                    (&row.span.last, Type::DATE),
+                    (&req.actor.school.today, Type::DATE),
+                ],
+            )
+            .await?;
+        for tr in teacher_rows {
+            let member: Uuid = tr.get(0);
+            let session: Option<Uuid> = tr.get(1);
+            let target = match session {
+                Some(session_id) => staff_alerts::StaffAlertTarget { route: crate::session_cancel::ROUTE, id: session_id },
+                None => staff_alerts::StaffAlertTarget { route: "student", id: row.student },
+            };
+            let added = staff_alerts::enqueue_staff_alert(req, &[member], alert, target).await.map_err(|e| match e {
+                crate::inbox::Refusal::Db(e) => Refusal::Db(e),
+                _ => Refusal::Db(Error::Data("affected teacher is not active staff".into())),
+            })?;
+            alerts.extend(added);
+        }
     }
     let notice = get(&req.tx, row.notice).await?.ok_or(Refusal::NotFound)?;
     Ok(Written { notice, new: true, alerts })

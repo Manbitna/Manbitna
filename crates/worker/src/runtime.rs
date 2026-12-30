@@ -276,6 +276,36 @@ pub fn review_sign_in(env: &Env) -> Option<app::code::ReviewSignIn> {
     setting(env, "REVIEW_SIGN_IN").ok().and_then(|raw| app::code::ReviewSignIn::parse(&raw))
 }
 
+/// Feature 062: demo builds never export metrics to any external service.
+#[cfg(feature = "demo")]
+pub fn metrics_exporter(_env: &Env) -> Arc<dyn app::business_metrics::MetricsExporter> {
+    Arc::new(app::business_metrics::NoopMetricsExporter)
+}
+
+/// Feature 062: only production with configured credentials exports OTLP metrics.
+#[cfg(not(feature = "demo"))]
+pub fn metrics_exporter(env: &Env) -> Arc<dyn app::business_metrics::MetricsExporter> {
+    let is_prod = setting(env, "ENVIRONMENT").is_ok_and(|v| v.trim().eq_ignore_ascii_case("production"));
+    if !is_prod {
+        return Arc::new(app::business_metrics::NoopMetricsExporter);
+    }
+    match (
+        setting(env, "GRAFANA_OTLP_ENDPOINT"),
+        setting(env, "GRAFANA_OTLP_AUTHORIZATION"),
+    ) {
+        (Ok(endpoint), Ok(authorization))
+            if !endpoint.trim().is_empty() && !authorization.trim().is_empty() =>
+        {
+            Arc::new(app::business_metrics::OtlpHttpMetricsExporter::new(
+                Arc::new(FetchClient),
+                endpoint,
+                authorization,
+            ))
+        }
+        _ => Arc::new(app::business_metrics::NoopMetricsExporter),
+    }
+}
+
 /// Daily usage source (`CLOUDFLARE_ANALYTICS_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`). Returns a no-op
 /// source when those credentials are not provisioned yet (feature 001 T084).
 pub fn usage_source(env: &Env) -> Arc<dyn UsageSource> {
@@ -463,6 +493,7 @@ fn logged_outbound(
         )),
         email: inner.email,
         releases: inner.releases,
+        log: Some(log.clone()),
     }
 }
 
@@ -489,6 +520,7 @@ pub fn inbox_outbound(env: &Env) -> worker::Result<app::inbox::delivery::Outboun
             releases: releases(env),
             push: Arc::new(crate::push::Providers::from_env(env)),
             email: Arc::new(app::inbox::delivery::MailTransport(mailer(env)?)),
+            log: Some(log.clone()),
         },
         &log,
     ))

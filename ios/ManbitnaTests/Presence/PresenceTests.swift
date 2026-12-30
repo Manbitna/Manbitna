@@ -320,7 +320,7 @@ import Testing
 
     struct Resolver: InboxLinkResolving {
         var target: InboxSchemas.LinkTarget
-        func resolve(locator: String) async throws(APIError) -> InboxSchemas.LinkTarget { target }
+        func resolve(locator: String, dispatchId: String?) async throws(APIError) -> InboxSchemas.LinkTarget { target }
     }
 
     final class Host: LinkGateHost {

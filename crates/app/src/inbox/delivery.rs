@@ -34,6 +34,9 @@ pub struct PushAlert<'a> {
     pub category: &'a str,
     /// 038: the 037 inventory row (`domain::notifications::Event` code), when the alert names one.
     pub event: Option<&'a str>,
+    /// 032 FR-045: recipient role code and dispatch queue lag for telemetry only (never sent in payload).
+    pub role: &'a str,
+    pub lag_ms: u64,
 }
 
 /// FCM data and APNs custom keys besides the alert: the category always, and the Android channel
@@ -87,6 +90,8 @@ pub struct Outbound {
     pub email: Arc<dyn InboxEmail>,
     /// 055: lesson alerts stop when the lesson's release is explicitly off.
     pub releases: &'static crate::release::Releases,
+    /// 032 FR-045: optional logger for `ev=push_skip` entries.
+    pub log: Option<crate::obs::Logger>,
 }
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -427,12 +432,13 @@ async fn deliver(
     let mut conn = db.lease().await.map_err(|_| database_unavailable())?;
     let job = begin_job(&mut conn, school_id, job_id(now_ms)).await?;
     let claimed = if staff {
-        dispatch::Claim {
-            target: db::inbox::staff_dispatch::claim(&job, id, uuid_v7(now_ms)).await?,
-        }
+        db::inbox::staff_dispatch::claim(&job, id, uuid_v7(now_ms)).await?
     } else {
         dispatch::claim(&job, id, uuid_v7(now_ms)).await?
     };
+    if let Some(skipped) = claimed.skipped {
+        emit_skip(&ports.log, school_id, skipped.dispatch_id, &skipped.category, skipped.event.as_deref(), &skipped.role, skipped.reason);
+    }
     let Some(target) = claimed.target else {
         job.commit().await?;
         return Ok(None);
@@ -459,11 +465,13 @@ async fn deliver(
     let (mut line, details) = message.map_or_else(Default::default, |m| (Some(m.line), m.details));
     if target.category == "voice_lessons" {
         let Some(words) = dispatch::voice_alert_words(&job, id).await? else {
+            emit_skip(&ports.log, school_id, id, &target.category, target.event.as_deref(), &target.role, "ineligible");
             finish(&job, &target, staff, Completion::Skipped("ineligible")).await?;
             job.commit().await?;
             return Ok(None);
         };
         if ports.releases.lesson(school_id, words.host_membership).await == crate::release::Release::Off {
+            emit_skip(&ports.log, school_id, id, &target.category, target.event.as_deref(), &target.role, "release_off");
             finish(&job, &target, staff, Completion::Skipped("ineligible")).await?;
             job.commit().await?;
             return Ok(None);
@@ -588,10 +596,15 @@ async fn deliver(
                         path: &path,
                         category: &target.category,
                         event: target.event.as_deref(),
+                        role: &target.role,
+                        lag_ms: target.lag_ms,
                     })
                     .await
             }
-            None => Err(MailError::Permanent("unsupported inbox destination".into())),
+            None => {
+                emit_skip(&ports.log, school_id, id, &target.category, target.event.as_deref(), &target.role, "unsupported_destination");
+                Err(MailError::Permanent("unsupported inbox destination".into()))
+            }
         }
     };
     let mut conn = db.lease().await.map_err(|_| database_unavailable())?;
@@ -616,7 +629,8 @@ async fn deliver(
             if let Some(registration) = target.registration_id {
                 dispatch::retire(&job, registration).await?;
             }
-            (Completion::Retry(0), Some(id))
+            emit_skip(&ports.log, school_id, id, &target.category, target.event.as_deref(), &target.role, DESTINATION_EXPIRED);
+            (Completion::Skipped(DESTINATION_EXPIRED), None)
         }
         Err(MailError::Transient {
             retry_after_secs, ..
@@ -637,6 +651,89 @@ async fn deliver(
     finish(&job, &target, staff, completion).await?;
     job.commit().await?;
     Ok(next)
+}
+
+fn emit_skip(
+    log: &Option<crate::obs::Logger>,
+    school_id: Uuid,
+    dispatch_id: Uuid,
+    category: &str,
+    event: Option<&str>,
+    role: &str,
+    reason: &'static str,
+) {
+    if let Some(log) = log {
+        log.emit(
+            &crate::obs::Entry::push_skip(school_id)
+                .dispatch(dispatch_id)
+                .category(category)
+                .event(event)
+                .role(role)
+                .reason(reason),
+        );
+    }
+}
+
+/// Parses the optional `?d=<uuid>` push dispatch ID from a link query string (037 FR-033).
+pub fn parse_dispatch_query(query: Option<&str>) -> Option<Uuid> {
+    let query = query?;
+    for pair in query.split('&') {
+        if let Some(value) = pair.strip_prefix("d=") {
+            return Uuid::parse_str(value).ok();
+        }
+    }
+    None
+}
+
+/// Stamps `opened_at` for an accepted push dispatch belonging to the caller and emits `ev=push_open`.
+pub async fn record_and_log_open(
+    req: &db::context::Request<'_>,
+    parts: &axum::http::request::Parts,
+    dispatch_id: Option<Uuid>,
+    recipient_id: Uuid,
+    resolve_outcome: &'static str,
+) {
+    let Some(dispatch_id) = dispatch_id else {
+        return;
+    };
+    let opened = db::inbox::dispatch::record_push_open(req, dispatch_id, recipient_id)
+        .await
+        .ok()
+        .flatten();
+    let Some(log) = parts.extensions.get::<crate::obs::Logger>() else {
+        return;
+    };
+    let req_id = parts
+        .extensions
+        .get::<crate::http::RequestId>()
+        .map_or_else(Uuid::nil, |r| r.0);
+    if let Some(info) = opened {
+        let mut entry = crate::obs::Entry::push_open(req_id, req.actor.school_id)
+            .dispatch(dispatch_id)
+            .channel_code(&info.channel)
+            .category(&info.category)
+            .event((!info.event.is_empty()).then_some(info.event.as_str()))
+            .role(&info.role)
+            .resolve_outcome(resolve_outcome)
+            .first_open(info.first_open);
+        if let Some(sent_at) = info.sent_at {
+            let now_ms = i64::try_from(log.now_ms()).unwrap_or(i64::MAX);
+            let sent_ms = sent_at.timestamp_millis();
+            if now_ms >= sent_ms {
+                entry = entry.time_to_open_ms(u64::try_from(now_ms - sent_ms).unwrap_or(0));
+            }
+        }
+        log.emit(&entry);
+    } else if resolve_outcome != "ok" {
+        log.emit(
+            &crate::obs::Entry::push_open(req_id, req.actor.school_id)
+                .dispatch(dispatch_id)
+                .channel_code("unknown")
+                .role(req.actor.role.as_str())
+                .resolve_outcome(resolve_outcome)
+                .first_open(false),
+        );
+    }
 }
 
 async fn finish(
@@ -758,6 +855,8 @@ mod payload_tests {
             path: "/inbox/open/x",
             category,
             event: None,
+            role: "guardian",
+            lag_ms: 0,
         };
         let urgent = push_payload(&alert("urgent_presence_requests"));
         assert_eq!(urgent["channel"], "presence_urgent");
@@ -783,6 +882,8 @@ mod payload_tests {
             path: "/inbox/open/x",
             category: "urgent_presence_requests",
             event: Some(event),
+            role: "guardian",
+            lag_ms: 0,
         };
         for event in ["urgent_request_sent", "urgent_request_reminded"] {
             let payload = push_payload(&alert(event));

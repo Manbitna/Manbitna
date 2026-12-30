@@ -93,6 +93,8 @@ struct SchoolAccess: Sendable, Equatable {
     var permissions: Set<String>
     var verifiedCoverCoordinator = false
     var suggestionBox = false
+    /// 061 FR-004: the school has a teacher on paper, as the menu counts say; decides the menu entry only.
+    var paperTeachers = false
 
     var office: Bool { role == "director" || role == "administrator" }
     var canInvite: Bool { office && permissions.contains("manage_roles") }
@@ -112,8 +114,9 @@ struct SchoolAccess: Sendable, Equatable {
         case .Home, .Account, .DemoMailbox: true
         case .School, .Admin: office
         case .Inbox: role != "operator"
-        // 030 FR-001: the school decides per person; never a student.
-        case .Suggestions: suggestionBox && role != "student" && role != "operator"
+        // 030 FR-001: the school decides per person; never a student. Keep tab visibility on `suggestionBox`,
+        // matching Android, so a cold-launch suggestion push does not fail before `SuggestionAccessCheck` returns.
+        case .Suggestions: role != "student" && role != "operator"
         // 027: the school decides who may scan (`/me/scan-capabilities`); a family membership never does.
         case .Scan: office || role == "teacher"
         // 031 FR-004: adults only; students keep 005 private enquiries.

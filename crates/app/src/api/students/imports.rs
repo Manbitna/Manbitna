@@ -235,6 +235,7 @@ async fn apply(auth: Auth, Extension(db): Extension<Db>, log: Option<Extension<c
     match result {
         Ok(batch) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
+            crate::obs::biz(crate::obs::BizEvent::ImportApplied, None, 1);
             Ok(reply(StatusCode::OK, &imports::batch_json(&batch)))
         }
         Err(f) => refusal(&auth, tr, f),

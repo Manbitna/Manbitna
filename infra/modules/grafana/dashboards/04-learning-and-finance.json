@@ -1,0 +1,99 @@
+{
+  "uid": "manbitna-learning-finance",
+  "title": "Manbitna - Learning & Finance",
+  "tags": ["manbitna", "business", "finance", "learning"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "15m",
+  "time": { "from": "now-30d", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "school",
+        "label": "School",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+        "query": "label_values(manbitna_school_info, school)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": { "text": ["All"], "value": ["$__all"] }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Progress Lessons Recorded (7d)",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_progress_lessons_7d{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Students with Progress (7d)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_progress_students_7d{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Homework Hand-ins (7d)",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_progress_handins_7d{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Receipts Issued (30d)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_tuition_receipts_30d{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Tuition Ledger Totals (Minor Units by Currency)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        { "expr": "sum by (currency) (manbitna_tuition_billed_minor{school=~\"$school\"})", "legendFormat": "billed ({{currency}})", "refId": "A" },
+        { "expr": "sum by (currency) (manbitna_tuition_collected_minor{school=~\"$school\"})", "legendFormat": "collected ({{currency}})", "refId": "B" },
+        { "expr": "sum by (currency) (manbitna_tuition_allocated_minor{school=~\"$school\"})", "legendFormat": "allocated ({{currency}})", "refId": "C" },
+        { "expr": "sum by (currency) (manbitna_tuition_unapplied_credit_minor{school=~\"$school\"})", "legendFormat": "unapplied credit ({{currency}})", "refId": "D" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Tuition 30d Flows (Minor Units by Currency)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [
+        { "expr": "sum by (currency) (manbitna_tuition_billed_30d_minor{school=~\"$school\"})", "legendFormat": "billed 30d ({{currency}})", "refId": "A" },
+        { "expr": "sum by (currency) (manbitna_tuition_collected_30d_minor{school=~\"$school\"})", "legendFormat": "collected 30d ({{currency}})", "refId": "B" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "bargauge",
+      "title": "Payments / Reversals / Refunds (30d Count)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum by (dimension) (manbitna_tuition_payments_30d{school=~\"$school\"})", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Live Voice Lessons (7d)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum by (dimension) (manbitna_voice_lessons_7d{school=~\"$school\"})", "legendFormat": "{{dimension}}", "refId": "A" }]
+    }
+  ]
+}

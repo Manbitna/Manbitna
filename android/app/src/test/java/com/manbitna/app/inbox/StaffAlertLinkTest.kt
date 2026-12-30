@@ -61,4 +61,29 @@ class StaffAlertLinkTest {
         gate("""{"membershipId":"m1","noticeId":"n1","childItem":{"studentId":"s1","itemType":"test_item"}}""")
         assertEquals(listOf("notice:m1:n1:ChildItem"), opened.toList())
     }
+
+    @Test
+    fun anotherMembershipWaitsForConfirmationBeforeSwitching() {
+        val api = KtorManbitnaApi(
+            "https://manbitna.com/api/v1",
+            MockEngine {
+                respond(
+                    """{"membershipId":"m2","noticeId":"n1","childItem":null}""",
+                    HttpStatusCode.OK,
+                    headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            },
+            { "fictional-test-token" },
+        ).inbox.withSession("t")
+        rule.setContent {
+            MbTheme(layoutDirection = LayoutDirection.Rtl) {
+                InboxLinkGate(
+                    api, "locator", { m, route -> opened += "notice:$m:${route.id}:${route.page}" }, {}, {},
+                    activeMembershipId = "m1",
+                )
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), opened.toList())
+    }
 }

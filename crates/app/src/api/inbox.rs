@@ -764,6 +764,9 @@ async fn receipt(
     };
     let school = req.actor.school_id;
     req.commit().await.map_err(|e| auth.internal(e))?;
+    if event == ReceiptEvent::Acknowledged {
+        crate::obs::biz(crate::obs::BizEvent::NoticeAcknowledged, None, 1);
+    }
     delivery::announce_staff(queue.as_ref().map(|q| &q.0), school, alerts).await;
     Ok(reply(
         StatusCode::OK,
@@ -1337,6 +1340,7 @@ async fn link(
     request: axum::extract::Request,
 ) -> Result<Response, Problem> {
     let (parts, _) = request.into_parts();
+    let dispatch_id = delivery::parse_dispatch_query(parts.uri.query());
     let (auth, recipient) = delivery::link_auth(&parts, &locator)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -1344,26 +1348,54 @@ async fn link(
     let target = if let Some(notice) = inbox::dispatch::linked_notice(&req, recipient)
         .await.map_err(|e| auth.internal(e))?
     {
-        let item = inbox::child_item_ref(&req, notice)
-            .await
-            .map_err(|e| problem(&auth, e))?;
-        json!({"membershipId": membership, "noticeId": notice,
-            "childItem": item.map(|(student, kind)| json!({"studentId": student, "itemType": kind}))})
+        if let Some(att) = inbox::dispatch::linked_attendance_target(&req, notice)
+            .await.map_err(|e| auth.internal(e))?
+        {
+            let mut target = json!({
+                "membershipId": membership,
+                "destination": att.destination,
+                "destinationId": att.id,
+            });
+            if let Some(date) = att.date {
+                target["destinationDate"] = json!(date.to_string());
+            }
+            target
+        } else {
+            let item = inbox::child_item_ref(&req, notice)
+                .await
+                .map_err(|e| problem(&auth, e))?;
+            json!({"membershipId": membership, "noticeId": notice,
+                "childItem": item.map(|(student, kind)| json!({"studentId": student, "itemType": kind}))})
+        }
     } else if let Some((kind, id)) = inbox::dispatch::linked_feature(&req, recipient)
         .await.map_err(|e| auth.internal(e))?
     {
         let mut target = json!({"membershipId": membership, "destination": kind});
         if let Some(id) = id {
             target["destinationId"] = json!(id);
+            if kind == "voice_lesson"
+                && let Some(child) = inbox::dispatch::linked_feature_pupil(&req, recipient)
+                    .await.map_err(|e| auth.internal(e))?
+            {
+                let path = crate::school_host::school_path(
+                    &req.actor.school.slug,
+                    format_args!("/{}/voice-lessons/{id}?child={child}", req.actor.role.as_str()),
+                );
+                target["webPath"] = json!(path);
+            }
         }
         target
     } else {
-        let (route, target) = db::staff_alerts::linked_staff_alert(&req, recipient)
+        let Some((route, target)) = db::staff_alerts::linked_staff_alert(&req, recipient)
             .await
             .map_err(|e| problem(&auth, e))?
-            .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+        else {
+            delivery::record_and_log_open(&req, &parts, dispatch_id, recipient, "not_found").await;
+            return Err(auth.problem(ProblemCode::NotFound));
+        };
         json!({"membershipId": membership, "staffAlert": {"route": route, "id": target}})
     };
+    delivery::record_and_log_open(&req, &parts, dispatch_id, recipient, "ok").await;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &target))
 }

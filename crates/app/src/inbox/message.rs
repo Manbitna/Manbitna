@@ -92,6 +92,9 @@ fn slug(kind: Kind) -> &'static str {
         Kind::NoteDirection => "note-direction",
         Kind::NewSuggestion => "new-suggestion",
         Kind::Enquiry => "enquiry",
+        Kind::PresenceAnswered => "presence-answered",
+        Kind::ActivityReply => "activity-reply",
+        Kind::TuitionPayment => "tuition-payment",
     }
 }
 
@@ -142,6 +145,9 @@ fn fields(kind: Kind) -> &'static [Field] {
         Kind::Escalation => &[Child, SentAt],
         Kind::ExtraDirection => &[Teacher, Group, Date, Hours],
         Kind::NewSuggestion => &[Count],
+        Kind::PresenceAnswered => &[Child],
+        Kind::ActivityReply => &[Activity, Count],
+        Kind::TuitionPayment => &[],
     }
 }
 

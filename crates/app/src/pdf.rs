@@ -153,6 +153,7 @@ pub async fn render(req: &Request<'_>, services: &Services, html: &str) -> Resul
     db::usage::record_pdf_usage(&req.tx, i64::from(done.browser_ms), false)
         .await
         .map_err(|e| PdfError::Failed(e.to_string()))?;
+    crate::obs::biz(crate::obs::BizEvent::PdfPrinted, None, 1);
     Ok(done.bytes)
 }
 

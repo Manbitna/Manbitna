@@ -17,6 +17,9 @@ pub fn classify(error: &MailError) -> (SendOutcome, ErrorClass) {
             ..
         } => (SendOutcome::Retry, ErrorClass::Quota),
         MailError::Transient { .. } => (SendOutcome::Retry, ErrorClass::Transport),
+        MailError::Permanent(reason) if reason == crate::inbox::delivery::DESTINATION_EXPIRED => {
+            (SendOutcome::Refused, ErrorClass::DestinationExpired)
+        }
         MailError::Permanent(_) => (SendOutcome::Refused, ErrorClass::ProviderRefused),
     }
 }
@@ -26,7 +29,7 @@ fn entry(channel: Channel, result: &Result<(), MailError>) -> Entry {
         Ok(()) => Entry::send(channel).send_outcome(SendOutcome::Sent),
         Err(error) => {
             let (outcome, class) = classify(error);
-            let level = if outcome == SendOutcome::Retry {
+            let level = if outcome == SendOutcome::Retry || class == ErrorClass::DestinationExpired {
                 Level::Warn
             } else {
                 Level::Error
@@ -95,9 +98,19 @@ impl Push for LoggedPush {
                 PushDestination::WebPush { .. } => Channel::WebPush,
                 PushDestination::Demo { .. } => Channel::Demo,
             };
+            let started = self.log.now_ms();
             let result = self.inner.send(alert).await;
-            self.log
-                .emit(&entry(channel, &result).school(alert.school_id));
+            let elapsed = self.log.now_ms().saturating_sub(started);
+            self.log.emit(
+                &entry(channel, &result)
+                    .school(alert.school_id)
+                    .dispatch(alert.dispatch_id)
+                    .category(alert.category)
+                    .event(alert.event)
+                    .role(alert.role)
+                    .provider_ms(elapsed)
+                    .lag_ms(alert.lag_ms),
+            );
             result
         })
     }

@@ -4,7 +4,7 @@ import Testing
 /// 051: the entries, tabs and rows of contracts/navigation.md; a page has one place and nothing is refused.
 /// Same rows as Android `home/SchoolSectionsTest.kt`.
 @Suite struct SchoolSectionsTests {
-    private let director = SchoolAccess(role: "director", permissions: ["manage_roles", "tuition", "contact_visibility"], suggestionBox: true)
+    private let director = SchoolAccess(role: "director", permissions: ["manage_roles", "tuition", "contact_visibility"], suggestionBox: true, paperTeachers: true)
     private let administrator = SchoolAccess(role: "administrator", permissions: [])
     private let teacher = SchoolAccess(role: "teacher", permissions: [])
     private let finance = SchoolAccess(role: "finance_officer", permissions: ["tuition"])
@@ -15,8 +15,11 @@ import Testing
     }
 
     @Test func theDirectorsEntriesAndTabsAreTheContracts() {
-        #expect(ids(director) == ["notification-center", "today", "week", "students", "groups", "staff", "employees", "tuition"])
-        #expect(tabs(director, "today") == ["today", "late-registers", "absent", "cover", "release", "sheets"])
+        #expect(ids(director) == ["notification-center", "today", "week", "students", "groups", "staff", "paper", "employees", "tuition"])
+        #expect(tabs(director, "today") == ["today", "late-registers", "absent", "cover", "release"])
+        #expect(tabs(director, "paper") == ["sheets"])
+        // 061 FR-004: no entry in a school without a teacher on paper.
+        #expect(!ids(administrator).contains("paper"))
         #expect(tabs(director, "week") == ["timetable", "activities", "closures", "changes"])
         #expect(tabs(director, "students") == ["students", "guardians", "behaviour-notes"])
         #expect(tabs(administrator, "students") == ["students", "guardians"])
@@ -42,7 +45,7 @@ import Testing
     }
 
     @Test func theSchoolListIsWhatTheBarHasNoRoomForThenTheAdministration() {
-        #expect(SchoolSections.schoolList(director).map(\.place.id) == ["week", "students", "groups", "staff", "employees", "tuition", "admin"])
+        #expect(SchoolSections.schoolList(director).map(\.place.id) == ["week", "students", "groups", "staff", "paper", "employees", "tuition", "admin"])
         #expect(SchoolSections.schoolList(teacher).isEmpty)
     }
 

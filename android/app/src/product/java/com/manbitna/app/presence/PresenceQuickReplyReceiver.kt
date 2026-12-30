@@ -31,7 +31,7 @@ class PresenceQuickReplyReceiver : BroadcastReceiver() {
                     val token = AndroidSessionStore(context.applicationContext).readToken() ?: return@withTimeoutOrNull
                     val api = KtorManbitnaApi(BuildConfig.API_BASE_URL, OkHttp.create(), { token })
                     try {
-                        val target = api.inbox.withSession(token).resolveLink(locator)
+                        val target = api.inbox.withSession(token).resolveLink(locator, tag)
                         // Quick replies are only on guardians' request pushes, which always name the item's notice.
                         val notice = target.noticeId ?: return@withTimeoutOrNull
                         HttpPresenceApi(BuildConfig.API_BASE_URL, target.membershipId, token).answer(notice, answer)

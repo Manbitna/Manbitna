@@ -74,6 +74,8 @@ pub struct Actor {
     // 040 behaviour notes
     /// Notes this director has not opened (the «ملاحظات السلوك» badge, 040 FR-019); 0 for other roles.
     pub behaviour_unread: i64,
+    /// The school has a teacher on paper: the menu then shows «المتابعة الورقية» (061 FR-004).
+    pub paper_teachers: bool,
     /// Set when an operator is behind the request (053): `membership_id` is then the member they act
     /// as, or the school's "Manbitna support".
     pub operator: Option<OperatorBehind>,
@@ -123,6 +125,7 @@ impl Actor {
             suggestion_box: false,
             group_chat: false,
             behaviour_unread: 0,
+            paper_teachers: false,
             operator: operator_behind(row)?,
             school: SchoolContext {
                 slug: row.try_get("school_slug")?,
@@ -211,11 +214,12 @@ async fn read_actor(
     // Each LATERAL fact reads the context begin_request sets, so it refers to `b`: an uncorrelated
     // function in FROM may otherwise be planned before begin_request and see no context (040 T045).
     let sql = format!(
-        "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {}, c AS chat_enabled \
+        "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {}, c AS chat_enabled, pt AS paper_teachers \
            FROM app.begin_request($1, $2, $3, $4) b, \
                 LATERAL (SELECT * FROM app.suggestion_facts() WHERE b.membership_id IS NOT NULL OFFSET 0) f, \
                 LATERAL app.behaviour_unread(b.membership_id) u, \
-                LATERAL app.chat_enabled(b.membership_id) c",
+                LATERAL app.chat_enabled(b.membership_id) c, \
+                LATERAL app.paper_teachers(b.membership_id) pt",
         crate::suggestions::FACTS,
         crate::behaviour::read::UNREAD_FACT
     );
@@ -245,6 +249,7 @@ async fn read_actor(
     actor.behaviour_unread = row.try_get("behaviour_unread")?;
     // 033 FR-025: the school's chat opt-in, for the phone bar's segments.
     actor.group_chat = row.try_get("chat_enabled")?;
+    actor.paper_teachers = row.try_get("paper_teachers")?;
     Ok(Some(actor))
 }
 

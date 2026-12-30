@@ -6,7 +6,7 @@
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
-use super::dispatch::{Completion, Target};
+use super::dispatch::{Claim, Completion, SkippedPush, Target};
 use crate::Result;
 use crate::context::Job;
 
@@ -47,7 +47,7 @@ pub async fn expand(job: &Job<'_>, alert: Uuid) -> Result<Vec<Uuid>> {
 
 /// Leases a due dispatch. `None` when it is not due, already taken, or no longer allowed (ended
 /// membership, optional category switched off, lost device, expired): then it is finished as skipped.
-pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<Target>> {
+pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> {
     let scope = SCOPE.replace("DISPATCH_INTENT_ID", "NULL::uuid"); // a staff alert has no intent
     let sql = format!("{scope},
         pending AS MATERIALIZED (
@@ -88,6 +88,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<
                 lease_id = CASE WHEN p.can_send THEN $2::uuid END,
                 leased_until = CASE WHEN p.can_send THEN now() + interval '2 minutes' END,
                 attempts = d.attempts + CASE WHEN p.can_send THEN 1 ELSE 0 END,
+                device_kind = coalesce(p.kind, d.device_kind),
                 finished_at = CASE WHEN NOT p.can_send THEN now() END,
                 outcome = CASE WHEN NOT p.can_send THEN 'ineligible' END
             FROM assessed p WHERE d.school_id = p.school_id AND d.id = p.id
@@ -97,43 +98,60 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Option<
                CASE WHEN p.language = 'ar' THEN p.name_ar ELSE coalesce(p.name_latin, p.name_ar) END AS school_name,
                p.demo_label, p.kind, p.destination, p.p256dh, p.auth_key, p.registration_id,
                floor(extract(epoch FROM (p.deadline - now())))::integer AS ttl,
-               p.slug, p.name_ar, p.name_latin, p.palette_id, p.logo_object_key, p.category, p.event, p.email, p.role
+               p.slug, p.name_ar, p.name_latin, p.palette_id, p.logo_object_key, p.category, p.event, p.email, p.role,
+               GREATEST(0, floor(extract(epoch FROM (now() - p.due_at)) * 1000))::bigint AS lag_ms,
+               p.channel
         FROM assessed p JOIN updated u ON u.id = p.id");
     let rows = job
         .tx
         .query_typed(&sql, &[(&dispatch, Type::UUID), (&lease, Type::UUID)])
         .await?;
-    let Some(r) = rows.first().filter(|r| r.get::<_, bool>(0)) else {
-        return Ok(None);
+    let Some(r) = rows.first() else {
+        return Ok(Claim { target: None, skipped: None });
     };
-    Ok(Some(Target {
-        dispatch_id: dispatch,
-        lease_id: lease,
-        membership_id: r.get(1),
-        // The push locator names the alert (staff-alert-carrier.md "Deep link").
-        recipient_id: r.get(2),
-        feature: false,
-        attempts: r.get(3),
-        ttl_seconds: u32::try_from(r.get::<_, i32>(13)).unwrap_or(0),
-        language: r.get(4),
-        digit_system: r.get(5),
-        school: r.get(6),
-        school_slug: r.get(14),
-        role: r.get::<_, Option<String>>("role").unwrap_or_default(),
-        school_name_ar: r.get(15),
-        school_name_latin: r.get(16),
-        palette_id: r.get(17),
-        logo_object_key: r.get(18),
-        email: r.get(21),
-        demo_label: r.get::<_, Option<String>>(7).unwrap_or_default(),
-        kind: r.get(8),
-        destination: r.get(9),
-        p256dh: r.get(10),
-        auth: r.get(11),
-        registration_id: r.get(12),
-        category: r.get(19),
-        event: r.get(20),
-    }))
+    if !r.get::<_, bool>(0) {
+        let is_push = r.get::<_, String>("channel") == "push";
+        let skipped = is_push.then(|| SkippedPush {
+            dispatch_id: dispatch,
+            category: r.get(19),
+            event: r.get(20),
+            role: r.get::<_, Option<String>>("role").unwrap_or_default(),
+            reason: "ineligible",
+        });
+        return Ok(Claim { target: None, skipped });
+    }
+    Ok(Claim {
+        target: Some(Target {
+            dispatch_id: dispatch,
+            lease_id: lease,
+            membership_id: r.get(1),
+            // The push locator names the alert (staff-alert-carrier.md "Deep link").
+            recipient_id: r.get(2),
+            feature: false,
+            attempts: r.get(3),
+            ttl_seconds: u32::try_from(r.get::<_, i32>(13)).unwrap_or(0),
+            lag_ms: u64::try_from(r.get::<_, i64>("lag_ms")).unwrap_or(0),
+            language: r.get(4),
+            digit_system: r.get(5),
+            school: r.get(6),
+            school_slug: r.get(14),
+            role: r.get::<_, Option<String>>("role").unwrap_or_default(),
+            school_name_ar: r.get(15),
+            school_name_latin: r.get(16),
+            palette_id: r.get(17),
+            logo_object_key: r.get(18),
+            email: r.get(21),
+            demo_label: r.get::<_, Option<String>>(7).unwrap_or_default(),
+            kind: r.get(8),
+            destination: r.get(9),
+            p256dh: r.get(10),
+            auth: r.get(11),
+            registration_id: r.get(12),
+            category: r.get(19),
+            event: r.get(20),
+        }),
+        skipped: None,
+    })
 }
 
 pub async fn finish(job: &Job<'_>, target: &Target, result: Completion) -> Result<()> {

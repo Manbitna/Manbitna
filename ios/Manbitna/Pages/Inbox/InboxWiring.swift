@@ -78,7 +78,7 @@ struct PendingNotice: Equatable {
             return access.allows(.ChildItem) ? SchoolNavigation(scope: navigation.scope).push(route) : nil
         }
         let route = resolvedRoute ?? SchoolRoute(.Inbox, id: noticeId)
-        return access.allows(route.page) ? navigation.push(route) : nil
+        return (access.allows(route.page) || access.awaitsCoordinator(route.page)) ? navigation.push(route) : nil
     }
 }
 
@@ -120,7 +120,7 @@ final class InboxCoordinator {
     @ObservationIgnored private var sessionToken: String?
     @ObservationIgnored private var renewedFor: String?
     /// An alert that came while nobody was signed in, or the app was still reading the school's answer.
-    @ObservationIgnored private var waiting: String?
+    @ObservationIgnored private var waiting: (locator: String, dispatchId: String?)?
     @ObservationIgnored private var lastLink: (url: URL, at: Date)?
     @ObservationIgnored private var linkTask: Task<Void, Never>?
 
@@ -186,9 +186,9 @@ final class InboxCoordinator {
             renewedFor = sessionToken
             renew()
         }
-        if let locator = waiting {
+        if let pendingLink = waiting {
             waiting = nil
-            open(locator: locator)
+            open(locator: pendingLink.locator, dispatchId: pendingLink.dispatchId)
         }
     }
 
@@ -223,11 +223,11 @@ final class InboxCoordinator {
         switch route {
         case .invitation(let token, _):
             app.pendingInvitationToken = token
-        case .inboxOpen(let locator, _):
+        case .inboxOpen(let locator, _, let dispatchId):
             if authenticated {
-                open(locator: locator)
+                open(locator: locator, dispatchId: dispatchId)
             } else {
-                waiting = locator
+                waiting = (locator, dispatchId)
             }
         case .presence(let requestId):
             // 038: in the membership open now; the school answers 404 when it is not this person's request.
@@ -263,11 +263,11 @@ final class InboxCoordinator {
     }
 
     /// Resolves the alert for the signed-in account; each new link or tap replaces the one before.
-    private func open(locator: String) {
+    private func open(locator: String, dispatchId: String? = nil) {
         linkTask?.cancel()
         pending = nil
         pendingStaffAlert = nil
-        let model = LinkGateModel(locator: locator, resolver: LiveInboxLinkResolver(api: app.api), host: app)
+        let model = LinkGateModel(locator: locator, dispatchId: dispatchId, resolver: LiveInboxLinkResolver(api: app.api), host: app)
         model.onOpened = { [weak self, weak model] membershipId, noticeId, childItem in
             guard let self, let model, link === model else { return }
             link = nil
@@ -277,6 +277,16 @@ final class InboxCoordinator {
             guard let self, let model, link === model else { return }
             link = nil
             pendingStaffAlert = PendingStaffAlert(membershipId: membershipId, route: route, id: id)
+        }
+        model.onWebPath = { [weak self, weak model] path in
+            guard let self, let model, link === model else { return }
+            link = nil
+            var parts = URLComponents(url: API.configuredBaseURL, resolvingAgainstBaseURL: false)
+            parts?.path = ""
+            parts?.query = nil
+            if let origin = parts?.url, let url = URL(string: path, relativeTo: origin)?.absoluteURL {
+                openExternally(url)
+            }
         }
         link = model
         linkTask = Task { await model.resolve() }

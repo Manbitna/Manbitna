@@ -861,6 +861,8 @@ pub struct ContactForm {
 #[allow(dead_code)]
 struct DetailPage {
     invite: crate::web::invite::Offer,
+    /// How a teacher works and their sheets (061 FR-001, FR-009); `None` for anyone else.
+    paper: Option<PaperWay>,
     /// Says who can invite, to a viewer who cannot, about a person without an account.
     invite_ask: bool,
     layout: Layout,
@@ -917,6 +919,15 @@ struct View {
 
 const SPARE_WINDOW_ROWS: usize = 3;
 const MAX_WINDOW_ROWS: usize = 40;
+
+struct PaperWay {
+    on_paper: bool,
+    person: Uuid,
+    staff: Uuid,
+    /// The sheets page with the print choices for this teacher alone.
+    print: String,
+    action: String,
+}
 
 async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> Result<DetailPage, Problem> {
     let actor = &req.actor;
@@ -1024,8 +1035,21 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         let role = row.teaching.then_some(domain::Role::Teacher);
         crate::web::invite::offer_for(req, tr, row.person_id, role, &format!("{base}/{id}")).await.map_err(|e| auth.internal(e))?
     };
+    let paper = if row.teaching && !ended && may(actor, Action::ManagePaper) {
+        let base = school_path(&actor.school.slug, format_args!("/{}/office/sheets", actor.role.as_str()));
+        Some(PaperWay {
+            on_paper: db::paper::on_paper(&req.tx, row.person_id).await.map_err(|e| auth.internal(e))?,
+            person: row.person_id,
+            staff: id,
+            print: format!("{base}?teacher={id}#print"),
+            action: format!("{base}/work"),
+        })
+    } else {
+        None
+    };
     Ok(DetailPage {
         invite,
+        paper,
         invite_ask,
         insurance,
         layout,

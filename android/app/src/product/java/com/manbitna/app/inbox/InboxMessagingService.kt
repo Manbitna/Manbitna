@@ -109,9 +109,14 @@ class InboxMessagingService : FirebaseMessagingService() {
         }
         if (isCurrentRecipient != true) return
         val origin = BuildConfig.API_BASE_URL.removeSuffix("/api/v1").trimEnd('/')
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(origin + rawPath), this, MainActivity::class.java)
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$origin$rawPath?d=$dispatch"), this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pending = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        val pending = PendingIntent.getActivity(
+            this,
+            dispatch.hashCode(),
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val builder = NotificationCompat.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_inbox_notification)
             .setContentTitle(title)

@@ -1,0 +1,100 @@
+{
+  "uid": "manbitna-exec",
+  "title": "Manbitna - Executive Overview",
+  "tags": ["manbitna", "business", "executive"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "5m",
+  "time": { "from": "now-7d", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "school",
+        "label": "School",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+        "query": "label_values(manbitna_school_info, school)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": { "text": ["All"], "value": ["$__all"] }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Schools by Status",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "manbitna_schools_by_status", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Active Schools (1d / 7d / 30d)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "manbitna_schools_active", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Active Enrolled Students",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_students_by_status{school=~\"$school\", dimension=\"enrolled\"})", "legendFormat": "enrolled", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Tuition Collection Rate (%)",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 }, "overrides": [] },
+      "targets": [{ "expr": "100 * sum by (currency) (manbitna_tuition_collected_minor{school=~\"$school\"}) / clamp_min(sum by (currency) (manbitna_tuition_billed_minor{school=~\"$school\"}), 1)", "legendFormat": "{{currency}}", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Active Accounts (DAU / WAU / MAU by Role)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum by (dimension) (manbitna_active_accounts{school=~\"$school\", dimension=~\".*:role:.*\"})", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Active Accounts (by Client Surface)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum by (dimension) (manbitna_active_accounts{school=~\"$school\", dimension=~\".*:client:.*\"})", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "School Onboarding Milestones",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "manbitna_onboarding_milestone{school=~\"$school\"} * on(school) group_left(slug) manbitna_school_info", "format": "table", "instant": true, "refId": "A" }]
+    },
+    {
+      "id": 8,
+      "type": "bargauge",
+      "title": "Invitations by Role and Status",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum by (dimension) (manbitna_invitations_by_role_status{school=~\"$school\"})", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Real-time Domain Events (ev=biz)",
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 19 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "targets": [{ "expr": "sum by (event) (count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"biz\" | school=~\"$school\" [1h]))", "legendFormat": "{{event}}", "refId": "A" }]
+    }
+  ]
+}

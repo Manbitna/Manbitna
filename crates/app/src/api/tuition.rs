@@ -564,7 +564,13 @@ fn method(auth: &Auth, value: &str) -> Result<(), Problem> {
     if matches!(value, "cash" | "transfer") { Ok(()) } else { Err(invalid(auth, "method")) }
 }
 
-async fn pay(auth: Auth, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+async fn pay(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    queue: Option<Extension<crate::jobs::EventsQueue>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::RecordTuition);
     let b: PaymentBody = read_json(&headers, &body)?;
     method(&auth, &b.method)?;
@@ -582,8 +588,15 @@ async fn pay(auth: Auth, Extension(db): Extension<Db>, headers: axum::http::Head
         request_id: b.request_id,
     };
     let created = writes::record_payment(&req, &new).await.map_err(|e| refused(&auth, e))?;
+    let intent = db::inbox::dispatch::feature_intent_for_source(&req, "payments", created)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let school = req.actor.school_id;
     let body = one_payment(&req, &auth, created).await?;
-    done(&auth, req, StatusCode::CREATED, body).await
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    crate::obs::biz(crate::obs::BizEvent::PaymentRecorded, Some(crate::obs::BizMode::Payment), 1);
+    crate::inbox::delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
+    Ok(reply(StatusCode::CREATED, &body))
 }
 
 async fn allocate(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap<String, String>>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
@@ -609,6 +622,7 @@ async fn reverse(auth: Auth, Extension(db): Extension<Db>, Path(p): Path<HashMap
     let b: ReasonBody = read_json(&headers, &body)?;
     let created = writes::reverse_payment(&req, payment, &b.reason).await.map_err(|e| refused(&auth, e))?;
     let body = one_payment(&req, &auth, created).await?;
+    crate::obs::biz(crate::obs::BizEvent::PaymentReversed, Some(crate::obs::BizMode::Reversal), 1);
     done(&auth, req, StatusCode::CREATED, body).await
 }
 

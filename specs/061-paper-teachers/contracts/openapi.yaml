@@ -201,9 +201,8 @@ components:
         when: { type: string }
         day: { type: string, description: The oldest day still to enter }
         chip: { type: object, properties: { kind: { type: string, enum: [waiting, missing, with_teacher, done] }, label: { type: string } } }
-        state: { type: string, enum: [unprinted, with_teacher, not_returned, returned, entered, replaced] }
+        state: { type: string, enum: [unprinted, with_teacher, not_returned, returned, entered] }
         missing: { type: string, description: 'Worded by the server, e.g. «بقي يوم الثلاثاء»' }
-        replaced_by: { type: string, format: uuid }
     Resolved:
       type: object
       description: A sheet with where to land, or a teacher's form.

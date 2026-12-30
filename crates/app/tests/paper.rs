@@ -188,6 +188,17 @@ async fn a_printed_sheet_is_typed_in_the_teachers_name_and_alerts_only_on_the_da
     let on = site.form(&format!("{base}/work"), &director, &[("person", &person.to_string()), ("paper", "1")]).await;
     assert_eq!(on.status, StatusCode::SEE_OTHER, "{}", on.body);
 
+    // 061 FR-004: a school with a teacher on paper has the menu entry; FR-001, FR-009: the teacher's page has
+    // the way of working and their sheets, and comes back to itself.
+    let home = site.get("/s/sidr/director/", &director).await;
+    assert!(home.body.contains(&format!("href=\"{base}\"")), "{}", home.body);
+    let teacher_page = format!("/s/sidr/director/office/staff/{}", staff::STAFF_SIDR_AMINA);
+    let record = site.get(&teacher_page, &director).await;
+    assert!(record.body.contains(&format!("{base}?teacher={}#print", staff::STAFF_SIDR_AMINA)), "{}", record.body);
+    let fields = [("person", person.to_string()), ("paper", "1".into()), ("back", "staff".into()), ("staff", staff::STAFF_SIDR_AMINA.to_string())];
+    let fields: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    assert_eq!(site.form(&format!("{base}/work"), &director, &fields).await.header("location"), teacher_page);
+
     let staff_id = staff::STAFF_SIDR_AMINA.to_string();
     let week = today.to_string();
     let fields = [("week", week.as_str()), ("teacher", staff_id.as_str())];
@@ -379,7 +390,8 @@ async fn memorisation_sheets_set_units_and_record_recitations() {
     assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
     assert_eq!(count("SELECT count(*) FROM progress_preferences WHERE sheet_id IS NOT NULL").await, 25);
 
-    // Printed again, the sheet nobody typed yet is replaced and now proposes where the pupil starts.
+    // Printed again: a new copy that proposes where the pupil starts. The first copy is not retired (FR-052).
+    let first_copy = recitation;
     assert_eq!(site.form(&format!("{base}/print"), &director, &print).await.status, StatusCode::OK);
     let recitation = newest("recitation").await;
     let page = site.get(&format!("{base}/{recitation}"), &director).await;
@@ -422,6 +434,15 @@ async fn memorisation_sheets_set_units_and_record_recitations() {
         (row.get::<_, i64>(0), row.get::<_, i32>(1), row.get::<_, i32>(2), row.get::<_, &str>(3), row.get::<_, bool>(4)),
         (1, 20, 10, "mastered", true)
     );
+
+    // What was entered from one copy counts for the other: the lesson is not recorded twice.
+    assert_ne!(first_copy, recitation);
+    let other = site.get(&format!("{base}/{first_copy}"), &director).await;
+    assert_eq!(other.status, StatusCode::OK, "{}", other.body);
+    let batch = new_id().to_string();
+    let again = site.form(&format!("{base}/{first_copy}/enter"), &director, &[("batch", batch.as_str()), (new.as_str(), "mastered")]).await;
+    assert_ne!(again.status, StatusCode::SEE_OTHER, "{}", again.body);
+    assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 1);
 }
 
 /// US6: a slip typed by the director is the teacher's note; nobody else may name a writer.
@@ -573,32 +594,13 @@ async fn photo_reading_resolve_provenance_and_negative_access() {
     assert_eq!(adm_req.status, StatusCode::OK, "{}", adm_req.body);
     assert_eq!(parsed(&adm_req)["form"]["kind"].as_str(), Some("request"));
 
-    // Replaced sheet returns replaced_by, replaced_by_number, and replaced_on.
-    let replacement = new_id();
-    o.execute(
-        "INSERT INTO paper_sheets (id, school_id, number, kind, layout, staff_id, group_id, starts_on, ends_on, content, replaces_id, created_by) \
-         VALUES ($1, $2, 2, 'attendance', 1, $3, $4, $5, $5, '{}'::jsonb, $6, $7)",
-        &[&replacement, &ids::SIDR, &staff::STAFF_SIDR_AMINA, &gid::SIDR_FIRST_A, &today, &sheet, &ids::MEMBERSHIP_SIDR_DIRECTOR],
-    )
-    .await
-    .unwrap();
-    let old_res = site.send(json(Method::POST, format!("{api}/paper/sheets/resolve"), &director, serde_json::json!({ "code": sheet_link }))).await;
-    let old_b = parsed(&old_res);
-    assert_eq!(old_b["sheet"]["state"].as_str(), Some("replaced"));
-    assert_eq!(old_b["sheet"]["replaced_by"].as_str(), Some(replacement.to_string().as_str()));
-    assert_eq!(old_b["sheet"]["replaced_by_number"].as_i64(), Some(2));
-    assert_eq!(old_b["sheet"]["replaced_on"].as_str(), Some(today.to_string().as_str()));
-
-    // Submit the replacement sheet with from_photo = true, check DB, audit, and office web source line.
-    let repl_code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Sheet { id: replacement, layout: 1, page: 1 });
-    let _ = o.execute("UPDATE paper_sheets SET content = (SELECT content FROM paper_sheets WHERE id = $1) WHERE id = $2", &[&sheet, &replacement]).await.unwrap();
-    let entry_res = site.send(json(Method::GET, format!("{api}/paper/sheets/{replacement}"), &director, serde_json::Value::Null)).await;
+    // Submit the sheet with from_photo = true, check DB, audit, and office web source line.
+    let entry_res = site.send(json(Method::GET, format!("{api}/paper/sheets/{sheet}"), &director, serde_json::Value::Null)).await;
     let pupil = parsed(&entry_res)["sessions"][0]["students"][0].as_str().unwrap().to_string();
-    let _ = repl_code;
     let send = site
         .send(json(
             Method::POST,
-            format!("{api}/paper/sheets/{replacement}/attendance"),
+            format!("{api}/paper/sheets/{sheet}/attendance"),
             &director,
             serde_json::json!({ "batch_id": new_id(), "session_id": session, "taken": true, "from_photo": true, "exceptions": [{ "student_id": pupil, "mark": "absent" }] }),
         ))
@@ -609,10 +611,10 @@ async fn photo_reading_resolve_provenance_and_negative_access() {
     assert!(!sb["source_label"].as_str().unwrap_or_default().is_empty());
 
     let reg_row = o.query_one("SELECT sheet_id, from_photo FROM registers WHERE session_id = $1", &[&session]).await.unwrap();
-    assert_eq!((reg_row.get::<_, Option<Uuid>>(0), reg_row.get::<_, bool>(1)), (Some(replacement), true));
-    let ev_photo: bool = o.query_one("SELECT from_photo FROM paper_sheet_events WHERE sheet_id = $1 AND kind = 'entered' LIMIT 1", &[&replacement]).await.unwrap().get(0);
+    assert_eq!((reg_row.get::<_, Option<Uuid>>(0), reg_row.get::<_, bool>(1)), (Some(sheet), true));
+    let ev_photo: bool = o.query_one("SELECT from_photo FROM paper_sheet_events WHERE sheet_id = $1 AND kind = 'entered' LIMIT 1", &[&sheet]).await.unwrap().get(0);
     assert!(ev_photo);
-    let audit_val: serde_json::Value = o.query_one("SELECT changes FROM audit_events WHERE action = 'paper_entered' AND entity_id = $1 ORDER BY occurred_at DESC LIMIT 1", &[&replacement]).await.unwrap().get(0);
+    let audit_val: serde_json::Value = o.query_one("SELECT changes FROM audit_events WHERE action = 'paper_entered' AND entity_id = $1 ORDER BY occurred_at DESC LIMIT 1", &[&sheet]).await.unwrap().get(0);
     assert_eq!(audit_val["from_photo"][1], serde_json::json!(true));
 
     // Office web register page shows the photo source line.

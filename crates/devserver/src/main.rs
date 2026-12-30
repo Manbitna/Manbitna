@@ -668,6 +668,7 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
             push: Arc::new(DevPush),
             email: Arc::new(app::inbox::delivery::MailTransport(Arc::new(mailer.clone()))),
             releases: releases(),
+            log: None,
         }),
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer)), Quota::default()),
         profile_photos: Some(Arc::new(DirLogoStore(logos.join("profile-photos")))),

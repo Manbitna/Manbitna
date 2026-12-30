@@ -4,6 +4,7 @@ target/
 node_modules/
 .git/
 .claude/
+.agents/
 android/
 docs/
 demo/

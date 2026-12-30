@@ -1,0 +1,149 @@
+{
+  "uid": "manbitna-push",
+  "title": "Manbitna - Push Notifications",
+  "tags": ["manbitna", "push", "notifications"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "5m",
+  "time": { "from": "now-24h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "school",
+        "label": "School",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+        "query": "label_values(manbitna_school_info, school)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "refresh": 2,
+        "current": { "text": ["All"], "value": ["$__all"] }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Pushes Sent (24h)",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_delivery_24h{school=~\"$school\", dimension=\"push:sent\"})", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Push Click-Through Rate (24h, %)",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 }, "overrides": [] },
+      "targets": [{ "expr": "100 * sum(manbitna_push_opened_24h{school=~\"$school\"}) / clamp_min(sum(manbitna_delivery_24h{school=~\"$school\", dimension=\"push:sent\"}), 1)", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Pushes Failed (24h)",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_delivery_24h{school=~\"$school\", dimension=\"push:failed\"})", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Expired Tokens (24h)",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_push_expired_24h{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Stuck Push Dispatches (>5m)",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum(manbitna_push_stuck{school=~\"$school\"})", "refId": "A" }]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Device Reachability (%)",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 }, "overrides": [] },
+      "targets": [{ "expr": "100 * sum(manbitna_push_reachable_members{school=~\"$school\"}) / clamp_min(sum(manbitna_push_active_members{school=~\"$school\"}), 1)", "refId": "A" }]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Pushes Sent by Event (Loki ev=send)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "targets": [{ "expr": "sum by (event) (count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | outcome=\"sent\" | school=~\"$school\" [1h]))", "legendFormat": "{{event}}", "refId": "A" }]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Pushes Sent by Platform (Loki ev=send)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "targets": [{ "expr": "sum by (channel) (count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | outcome=\"sent\" | school=~\"$school\" [1h]))", "legendFormat": "{{channel}}", "refId": "A" }]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Push Opens by Event (Loki ev=push_open, First Open)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "targets": [{ "expr": "sum by (event) (count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"push_open\" | resolve_outcome=\"ok\" | first_open=\"true\" | school=~\"$school\" [1h]))", "legendFormat": "{{event}}", "refId": "A" }]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Median Time-to-Open by Category (ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "targets": [{ "expr": "quantile_over_time(0.5, {service_name=~\"manbitna-production|manbitna\"} | json | ev=\"push_open\" | resolve_outcome=\"ok\" | first_open=\"true\" | school=~\"$school\" | unwrap time_to_open_ms [1h]) by (category)", "legendFormat": "{{category}}", "refId": "A" }]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Queue-to-Send Lag p95 by Category (ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "fieldConfig": { "defaults": { "unit": "ms" }, "overrides": [] },
+      "targets": [{ "expr": "quantile_over_time(0.95, {service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | school=~\"$school\" | unwrap lag_ms [15m]) by (category)", "legendFormat": "{{category}}", "refId": "A" }]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Failures, Expired Tokens, Skips & Broken Deeplinks",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "loki", "uid": "__LOKI_UID__" },
+      "targets": [
+        { "expr": "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | class=\"provider_refused\" | school=~\"$school\" [1h]))", "legendFormat": "provider_refused", "refId": "A" },
+        { "expr": "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | class=\"destination_expired\" | school=~\"$school\" [1h]))", "legendFormat": "destination_expired", "refId": "B" },
+        { "expr": "sum by (reason) (count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"push_skip\" | school=~\"$school\" [1h]))", "legendFormat": "skip: {{reason}}", "refId": "C" },
+        { "expr": "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"push_open\" | resolve_outcome!=\"ok\" | school=~\"$school\" [1h]))", "legendFormat": "broken_deeplink", "refId": "D" }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Device Reachability by Role (%)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1, "min": 0, "max": 100 }, "overrides": [] },
+      "targets": [{ "expr": "100 * sum by (dimension) (manbitna_push_reachable_members{school=~\"$school\"}) / clamp_min(sum by (dimension) (manbitna_push_active_members{school=~\"$school\"}), 1)", "legendFormat": "{{dimension}}", "refId": "A" }]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Live Push Devices by Platform",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 28 },
+      "datasource": { "type": "prometheus", "uid": "__PROM_UID__" },
+      "targets": [{ "expr": "sum by (dimension) (manbitna_push_devices_active{school=~\"$school\"})", "legendFormat": "{{dimension}}", "refId": "A" }]
+    }
+  ]
+}

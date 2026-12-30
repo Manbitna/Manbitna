@@ -153,7 +153,8 @@ pub(crate) async fn out_on_activity(
     Ok(out)
 }
 
-/// Puts one reply in the direction's notification centre (FR-027). The same `occurrence` adds nothing.
+/// Puts one reply in the direction's notification centre (FR-027) and coalesces a 15-minute UTC
+/// `activity_reply` push alert (037, 2026-12-30). The same `occurrence` adds nothing.
 pub(crate) async fn tell_direction(req: &Request<'_>, activity: Uuid, occurrence: Uuid) -> Result<()> {
     let rows = req
         .tx
@@ -164,7 +165,40 @@ pub(crate) async fn tell_direction(req: &Request<'_>, activity: Uuid, occurrence
         )
         .await?;
     let direction = rows.iter().map(|r| r.try_get(0)).collect::<std::result::Result<Vec<Uuid>, _>>()?;
-    crate::notification_center::project(&req.tx, &direction, crate::notification_center::Kind::ActivityReply, occurrence, &[activity]).await
+    crate::notification_center::project(&req.tx, &direction, crate::notification_center::Kind::ActivityReply, occurrence, &[activity]).await?;
+    if !direction.is_empty() {
+        let event = domain::notifications::Event::ActivityReply;
+        req.tx
+            .query_typed(
+                "WITH lock AS (
+                     SELECT pg_advisory_xact_lock(hashtextextended(app.current_school_id()::text || 'activity_reply', 37084))
+                 ), bucket AS (
+                     SELECT date_bin(interval '15 minutes', clock_timestamp(), '2000-01-01 UTC'::timestamptz) + interval '15 minutes' AS ready
+                     FROM lock
+                 ), existing AS (
+                     SELECT i.id FROM inbox_alert_intents i, bucket b
+                     WHERE i.school_id = app.current_school_id() AND i.feature_kind = 'activity_reply' AND i.feature_ready_at = b.ready
+                 ), inserted AS (
+                     INSERT INTO inbox_alert_intents (id, school_id, revision, kind, feature_kind, feature_ready_at, event, category, actor_id)
+                     SELECT app.uuid_v7(), app.current_school_id(), 1, 'publication', 'activity_reply', b.ready, $2, $3, app.current_membership_id()
+                     FROM bucket b WHERE NOT EXISTS (SELECT FROM existing)
+                     RETURNING id
+                 ), target AS (
+                     SELECT id FROM existing UNION ALL SELECT id FROM inserted LIMIT 1
+                 )
+                 INSERT INTO inbox_feature_sources (school_id, intent_id, source_table, source_id, source_version)
+                 SELECT app.current_school_id(), t.id, 'activities', $1, (extract(epoch FROM b.ready)::bigint / 900)::integer
+                 FROM target t, bucket b
+                 ON CONFLICT DO NOTHING",
+                &[
+                    (&activity, Type::UUID),
+                    (&event.code(), Type::TEXT),
+                    (&event.category().code(), Type::TEXT),
+                ],
+            )
+            .await?;
+    }
+    Ok(())
 }
 
 /// The answer that stands: the newest of the current round.

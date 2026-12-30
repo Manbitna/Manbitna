@@ -39,6 +39,12 @@ pub enum Kind {
     NoteDirection,
     NewSuggestion,
     Enquiry,
+    /// 038 (2026-12-30): guardian answered an urgent presence request.
+    PresenceAnswered,
+    /// 047 (2026-12-30): guardian or supervisor replied to an activity.
+    ActivityReply,
+    /// 006 (2026-12-30): tuition payment recorded (never names the amount).
+    TuitionPayment,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

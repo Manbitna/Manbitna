@@ -43,7 +43,11 @@ enum MessagesSegments {
     /// The permitted inbox, conversations and suggestion segments, in order (033 FR-015).
     static func segments(_ access: SchoolAccess, summary: MessagesSummary = MessagesSummary()) -> [SchoolPage] {
         // Conversations stay when group chat is off: private conversations live there (054 FR-012).
-        return [SchoolPage.Conversations, .Inbox, .Suggestions].filter { access.allows($0) }
+        // Suggestions segment visibility stays gated on the school's answer (`suggestionBox`), while
+        // `allows(.Suggestions)` remains open for cold-launch push deeplinks (matching Android).
+        return [SchoolPage.Conversations, .Inbox, .Suggestions].filter { page in
+            access.allows(page) && (page != .Suggestions || access.suggestionBox)
+        }
     }
 
     /// The bar tab a page belongs to: its entry's, or «المدرسة» for what the office's bar has no room for.

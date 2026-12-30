@@ -55,7 +55,6 @@ pub enum State {
     NotReturned,
     Returned,
     Entered,
-    Replaced,
 }
 
 impl State {
@@ -66,7 +65,6 @@ impl State {
             State::NotReturned => "not_returned",
             State::Returned => "returned",
             State::Entered => "entered",
-            State::Replaced => "replaced",
         }
     }
 
@@ -116,10 +114,7 @@ pub fn landing(sessions: &[(chrono::NaiveDate, bool)], today: chrono::NaiveDate)
 }
 
 /// `left`: what could still be entered; `due`: how much of that the teacher should already have filled.
-pub fn state(events: &[Event], pages: u8, replaced: bool, left: usize, due: usize) -> State {
-    if replaced {
-        return State::Replaced;
-    }
+pub fn state(events: &[Event], pages: u8, left: usize, due: usize) -> State {
     let printed = events.contains(&Event::Printed);
     let entered = events.iter().any(|e| matches!(e, Event::Entered | Event::Finished));
     if events.contains(&Event::Finished) || left == 0 {
@@ -251,16 +246,15 @@ mod tests {
     #[test]
     fn a_returned_sheet_goes_back_out_after_an_entry() {
         use Event::*;
-        assert_eq!(state(&[], 1, false, 5, 0), State::Unprinted);
-        assert_eq!(state(&[Printed], 1, false, 5, 0), State::WithTeacher);
-        assert_eq!(state(&[Printed], 1, false, 5, 1), State::NotReturned);
-        assert_eq!(state(&[Printed, Returned(1)], 1, false, 5, 1), State::Returned);
-        assert_eq!(state(&[Printed, Returned(1), Entered], 1, false, 4, 0), State::WithTeacher);
-        assert_eq!(state(&[Printed, Returned(1), ReturnUndone], 1, false, 5, 1), State::NotReturned);
-        assert_eq!(state(&[Printed, Returned(1)], 2, false, 5, 1), State::NotReturned, "a page is missing");
-        assert_eq!(state(&[Printed, Returned(2), Returned(1)], 2, false, 5, 1), State::Returned);
-        assert_eq!(state(&[Printed, Finished], 1, false, 5, 1), State::Entered);
-        assert_eq!(state(&[Printed], 1, true, 5, 1), State::Replaced);
+        assert_eq!(state(&[], 1, 5, 0), State::Unprinted);
+        assert_eq!(state(&[Printed], 1, 5, 0), State::WithTeacher);
+        assert_eq!(state(&[Printed], 1, 5, 1), State::NotReturned);
+        assert_eq!(state(&[Printed, Returned(1)], 1, 5, 1), State::Returned);
+        assert_eq!(state(&[Printed, Returned(1), Entered], 1, 4, 0), State::WithTeacher);
+        assert_eq!(state(&[Printed, Returned(1), ReturnUndone], 1, 5, 1), State::NotReturned);
+        assert_eq!(state(&[Printed, Returned(1)], 2, 5, 1), State::NotReturned, "a page is missing");
+        assert_eq!(state(&[Printed, Returned(2), Returned(1)], 2, 5, 1), State::Returned);
+        assert_eq!(state(&[Printed, Finished], 1, 5, 1), State::Entered);
     }
 
     #[test]

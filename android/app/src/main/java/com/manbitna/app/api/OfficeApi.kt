@@ -198,6 +198,7 @@ internal fun parseMenuCounts(o: JSONObject): MenuCounts {
     put("absent", today, "absentToCall")
     put("cover", today, "uncovered")
     put("behaviour-notes", o, "behaviourNotes")
+    put("sheets", o, "sheets")
     put("registers", o, "myRegisters")
     return MenuCounts(tabs, o.optInt("messages"))
 }

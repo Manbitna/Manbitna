@@ -655,7 +655,13 @@ async fn payment_form(auth: Auth, State(config): State<Config>, Extension(db): E
     respond_payment(&req, &auth, payer, &Form::parse(query(&q).as_bytes()), fill, FieldErrors::default(), StatusCode::OK).await
 }
 
-async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): Ids, body: Bytes) -> Result<Response, Problem> {
+async fn record(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    queue: Option<Extension<crate::jobs::EventsQueue>>,
+    Path((_, _, payer)): Ids,
+    body: Bytes,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     guard(&auth, &req.actor, Action::RecordTuition)?;
@@ -698,6 +704,10 @@ async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
     let payment = NewPayment { payer_id: payer, received_on, method: &method, reference: reference.as_deref(), amount, allocations, replaces_id, request_id };
     match writes::record_payment(&req, &payment).await {
         Ok(id) => {
+            let intent = db::inbox::dispatch::feature_intent_for_source(&req, "payments", id)
+                .await
+                .map_err(|e| auth.internal(e))?;
+            let school = req.actor.school_id;
             let receipt_id = receipts::for_payment(&req.tx, id).await.map_err(|e| auth.internal(e))?.map(|(r, _)| r);
             let to = match (form.optional("after").as_deref(), receipt_id) {
                 (Some("receipt"), Some(r)) => format!("{}/receipts/{r}?all=1", base(&req.actor)),
@@ -707,6 +717,11 @@ async fn record(auth: Auth, Extension(db): Extension<Db>, Path((_, _, payer)): I
                 }
             };
             req.commit().await.map_err(|e| auth.internal(e))?;
+            crate::obs::biz(crate::obs::BizEvent::PaymentRecorded, Some(crate::obs::BizMode::Payment), 1);
+            if receipt_id.is_some() {
+                crate::obs::biz(crate::obs::BizEvent::ReceiptIssued, None, 1);
+            }
+            crate::inbox::delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
             Ok(see_other(&to))
         }
         Err(e) => {
@@ -800,6 +815,7 @@ async fn reverse(auth: Auth, Extension(db): Extension<Db>, Path((_, _, id)): Ids
                 format!("{b}/payers/{}?notice=reversed", p.payer_guardian_id)
             };
             req.commit().await.map_err(|e| auth.internal(e))?;
+            crate::obs::biz(crate::obs::BizEvent::PaymentReversed, Some(crate::obs::BizMode::Reversal), 1);
             Ok(see_other(&to))
         }
         Err(e) => {

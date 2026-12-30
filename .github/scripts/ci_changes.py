@@ -9,7 +9,7 @@ APP = re.compile(r"^(ios/|specs/[^/]+/contracts/|\.github/workflows/ci\.yml$|\.g
 SERVER = re.compile(r"^(crates/|migrations/|tools/seed/|Cargo\.(toml|lock)$)")
 ANDROID = re.compile(r"^(android/|specs/[^/]+/contracts/|design/|brand/|locales/|tools/(tokens|i18n-export)/|\.github/workflows/ci\.yml$|\.github/scripts/ci_changes\.py$)")
 # Text nothing builds or tests. Code reads specs only under `contracts/`, which is not matched here.
-INERT = re.compile(r"^(docs/|demo/|spikes/|\.specify/|\.claude/|\.impeccable/|specs/(?![^/]+/contracts/)|[^/]+\.md$|\.gitignore$|\.gitattributes$)")
+INERT = re.compile(r"^(docs/|demo/|spikes/|\.specify/|\.claude/|\.agents/|\.impeccable/|specs/(?![^/]+/contracts/)|[^/]+\.md$|\.gitignore$|\.gitattributes$)")
 NON_BACKEND = re.compile(r"^(android/|ios/|infra/|\.github/actions/ios-setup/)")
 
 
@@ -46,6 +46,7 @@ class SelectionTests(unittest.TestCase):
             "specs/001-a/spec.md": (False, False, False, False, False),
             "specs/README.md": (False, False, False, False, False),
             ".claude/skills/x/SKILL.md": (False, False, False, False, False),
+            ".agents/skills/x/SKILL.md": (False, False, False, False, False),
             "ios/App.swift": (True, True, False, False, True),
             "android/app/build.gradle.kts": (False, False, True, False, True),
             "infra/envs/demo/main.tf": (False, False, False, False, True),

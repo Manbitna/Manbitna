@@ -52,6 +52,9 @@ jobs:
       TF_VAR_sentry_token: ${{ secrets.TOFU_SENTRY_TOKEN }}
       TF_VAR_grafana_otlp_endpoint: ${{ secrets.GRAFANA_OTLP_ENDPOINT }}
       TF_VAR_grafana_otlp_authorization: ${{ secrets.GRAFANA_OTLP_AUTHORIZATION }}
+      TF_VAR_grafana_stack_url: ${{ vars.GRAFANA_STACK_URL }}
+      TF_VAR_grafana_token: ${{ secrets.TOFU_GRAFANA_TOKEN }}
+      TF_VAR_grafana_alert_email: ${{ secrets.GRAFANA_ALERT_EMAIL }}
       GOOGLE_BOOTSTRAP_ACCESS_TOKEN: ${{ secrets.GOOGLE_BOOTSTRAP_ACCESS_TOKEN }}
       GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CI_CREDENTIALS }}
     defaults:

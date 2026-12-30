@@ -117,9 +117,8 @@ class SessionCancelTest {
 
     @Test fun theCardAndTheAlertOpenTheSession() {
         val teacher = SchoolAccess("teacher", emptyList())
-        for (route in listOf("session", "session_cancellation")) {
-            assertEquals(SchoolRoute(SchoolPage.SessionCancellation, "s1"), staffAlertRoute(route, "s1", attentionRoutes, teacher::allows))
-        }
+        assertEquals(SchoolRoute(SchoolPage.Register, "s1"), staffAlertRoute("session", "s1", attentionRoutes, teacher::allows))
+        assertEquals(SchoolRoute(SchoolPage.SessionCancellation, "s1"), staffAlertRoute("session_cancellation", "s1", attentionRoutes, teacher::allows))
         assertFalse(SchoolAccess("guardian", emptyList()).allows(SchoolPage.SessionCancellation))
     }
 

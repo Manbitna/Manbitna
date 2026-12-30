@@ -122,3 +122,25 @@ Convergence pass for the 2026-12-20 amendment (FR-015 to FR-022, SC-007, new inv
 - [x] T063 Enable the production events consumer in `infra/envs/production/main.tf` (FR-025).
 - [x] T064 Fail `.github/workflows/android-release.yml` when a Firebase client value is missing and amend `specs/034-play-store-release/contracts/release-build.md` (FR-026).
 - [ ] T065 After the owner's production apply, release an Android patch and verify registration, delivery and authorised tap on a device with fictional data; record the result in `specs/037-mobile-push-notifications/checklists/validation.md` (FR-024, FR-025).
+
+
+## 2026-12-30 Amendment: Timely Pushes, Direct Deeplinks & Cross-Platform Parity
+
+- [x] Amend `037` spec, cross-reference `005`, `006`, `038`, `047`, `052`, `059`, and update `Inbox005` / `Notifications037` OpenAPI contracts.
+- [x] Add migration `0143_push_notifications_timely_deeplinks.sql` (category `tuition`, feature kinds `activity_reply` and `tuition_payment`, 15-min `inbox_feature_window` index, event `presence_answered`, behaviour-note reply trigger fix, `payments` trigger, `staff_web_alert_allowed` fixes including director-authored `note_answered_to_author`).
+- [x] Update `crates/domain`, `crates/db`, and `crates/app` (categories, events, direct attendance deeplinks, 5 new timely pushes, `voice_lesson` mobile delivery + `webPath`, `session` vs `session_cancellation`; kept `linked_staff_alert` on recipient ownership for mobile while web keeps `linked_staff_web_alert`).
+- [x] Add translations in `locales/{ar,fr,en}.ftl` and run `i18n-export`.
+- [x] Polish `static/sw/push.js` (icon, badge, `requireInteraction`, focus existing window).
+- [x] Update Android (4 channels, onboarding channels, `PendingIntent` requestCode, multi-role auto-enrollment, wildcard `*.manbitna.com` App Links, cross-school confirmation, staff-alert over Home, `LinkTarget` routes, `voice_lessons`/`tuition` labels, bulk optional toggle, guardian thread child-item link).
+- [x] Update iOS (`suggestions` race fix, `session` vs `session_cancellation`, `LinkTarget` routes, `CoverDesk` coordinator cold-launch allowance, foreground `.sound`, multi-role auto-enrollment, `voice_lessons`/`tuition` labels, guardian thread child-item link).
+- [x] Update & verify unit tests across domain, i18n, worker JS, `db::staff_alerts`, `app --lib`, Android (8 test classes), iOS (73 tests / 8 suites), and `tokens parity`.
+- [ ] Run DB-backed integration tests (`demo_mailbox`, `access-tests`) in CI or with Postgres started and `DATABASE_URL_OWNER` + `MANBITNA_REQUIRE_DB=1`.
+
+## 2026-12-30 Follow-up: Push Monitoring, Click Attribution & `/ops/push`
+
+- [x] Amend `032` (FR-045, FR-046, `log-fields.md`), `037` (FR-033, FR-034), and `Inbox005` OpenAPI contracts (`?d` query param on `/inbox/links/{locator}`).
+- [x] Add migration `0145_push_monitoring.sql` (`device_kind`, `opened_at`, `push_daily_stats`, `app.record_push_open`, `app.rollup_push_daily_stats`, `app.operator_push_summary`, `app.operator_push_reachability`, plus 5 push gauges in `app.business_metrics_hourly`) and update access allowlists.
+- [x] Enrich `ev=send` and emit `ev=push_skip` and `ev=push_open` in `crates/app`, `crates/db`, and `crates/worker`.
+- [x] Attach `?d={dispatch_id}` on push taps across Web SW, Android, and iOS.
+- [x] Add `push_stats_daily` cron job, `/ops/push` dashboard, Grafana Cloud dashboard `06-push-notifications.json` and `manbitna-push-alerts` rule group in `infra/modules/grafana/`, translations, and runbook in `infra/README.md`.
+- [x] Add unit and DB access tests and verify across Rust, JS, Android, and iOS (live DB execution left to CI with `DATABASE_URL_OWNER` + `MANBITNA_REQUIRE_DB=1`).

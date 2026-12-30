@@ -31,7 +31,6 @@ private val OFFICE_PLACES = listOf(
         tab("absent", SchoolPage.AbsentPupils, R.string.place_absent),
         tab("cover", SchoolPage.CoverDesk, R.string.place_cover),
         tab("release", SchoolPage.ReleaseQueue, R.string.place_release),
-        tab("sheets", SchoolPage.Paper, R.string.paper_title),
     ),
     place(
         "week", R.string.nav_timetable, R.drawable.ic_calendar_days,
@@ -53,6 +52,10 @@ private val OFFICE_PLACES = listOf(
     place(
         "staff", R.string.teachers_directory_title, R.drawable.ic_user,
         tab("staff", SchoolPage.Staff, R.string.teachers_directory_title),
+    ),
+    place(
+        "paper", R.string.paper_title, R.drawable.ic_printer,
+        tab("sheets", SchoolPage.Paper, R.string.paper_title),
     ),
     place(
         "employees", R.string.employees_directory_title, R.drawable.ic_id_card,
@@ -145,7 +148,8 @@ internal fun places(access: SchoolAccess): List<Place> = when (access.role) {
     "teacher" -> TEACHER_PLACES
     "finance_officer" -> FINANCE_PLACES
     else -> emptyList()
-}.map { p -> p.copy(tabs = p.tabs.filter { visible(access, it.page) }) }.filter { it.tabs.isNotEmpty() }
+}.map { p -> p.copy(tabs = p.tabs.filter { visible(access, it.page) }) }
+    .filter { it.tabs.isNotEmpty() && (it.id != "paper" || access.paperTeachers) }
 
 /** A view of a tab counts as the tab's page. */
 internal fun viewOwner(page: SchoolPage): SchoolPage = when (page) {
@@ -185,6 +189,7 @@ internal fun schoolList(access: SchoolAccess): List<Pair<Place, Int>> {
             "students" -> if (access.role == "director") R.string.school_line_students else R.string.school_line_students_admin
             "groups" -> R.string.school_line_groups
             "staff" -> R.string.school_line_staff
+            "paper" -> R.string.school_line_paper
             "employees" -> R.string.school_line_employees
             "tuition" -> R.string.school_line_tuition
             "admin" -> R.string.school_line_admin

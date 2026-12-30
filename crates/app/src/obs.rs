@@ -53,12 +53,16 @@ pub enum Kind {
     Request,
     Job,
     Send,
+    PushSkip,
+    PushOpen,
     DbWait,
     Error,
     /// A business step inside a request, at debug level (FR-029).
     Step,
     /// What a refused request held (FR-040): the one entry with text from the request.
     Invalid,
+    /// A real-time domain event emitted on a successful request (feature 062).
+    Biz,
 }
 
 impl Kind {
@@ -67,12 +71,181 @@ impl Kind {
             Kind::Request => "request",
             Kind::Job => "job",
             Kind::Send => "send",
+            Kind::PushSkip => "push_skip",
+            Kind::PushOpen => "push_open",
             Kind::DbWait => "db_wait",
             Kind::Error => "error",
             Kind::Step => "step",
             Kind::Invalid => "invalid",
+            Kind::Biz => "biz",
         }
     }
+}
+
+/// Closed-enum domain events emitted as `ev=biz` entries (feature 062).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BizEvent {
+    RegisterSubmitted,
+    RegisterSynced,
+    CheckInScanned,
+    TeacherAbsenceReported,
+    CoverDecided,
+    ExtraSessionCreated,
+    SessionCancelled,
+    NoticePublished,
+    NoticeAcknowledged,
+    ConversationPosted,
+    BehaviourNoteCreated,
+    ActivityPublished,
+    ActivityAnswered,
+    SuggestionSubmitted,
+    SuggestionDecided,
+    PresenceRequested,
+    PresenceAnswered,
+    PresenceEscalated,
+    PupilAbsenceAnnounced,
+    StudentEnrolled,
+    ImportApplied,
+    InvitationSent,
+    InvitationAccepted,
+    ProgressRecorded,
+    VoiceLessonStarted,
+    VoiceLessonClosed,
+    PaymentRecorded,
+    PaymentReversed,
+    ReceiptIssued,
+    PaperSheetEntered,
+    OperatorAccessOpened,
+    OperatorAccessEnded,
+    PdfPrinted,
+    McpToolCalled,
+}
+
+impl BizEvent {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            BizEvent::RegisterSubmitted => "register_submitted",
+            BizEvent::RegisterSynced => "register_synced",
+            BizEvent::CheckInScanned => "check_in_scanned",
+            BizEvent::TeacherAbsenceReported => "teacher_absence_reported",
+            BizEvent::CoverDecided => "cover_decided",
+            BizEvent::ExtraSessionCreated => "extra_session_created",
+            BizEvent::SessionCancelled => "session_cancelled",
+            BizEvent::NoticePublished => "notice_published",
+            BizEvent::NoticeAcknowledged => "notice_acknowledged",
+            BizEvent::ConversationPosted => "conversation_posted",
+            BizEvent::BehaviourNoteCreated => "behaviour_note_created",
+            BizEvent::ActivityPublished => "activity_published",
+            BizEvent::ActivityAnswered => "activity_answered",
+            BizEvent::SuggestionSubmitted => "suggestion_submitted",
+            BizEvent::SuggestionDecided => "suggestion_decided",
+            BizEvent::PresenceRequested => "presence_requested",
+            BizEvent::PresenceAnswered => "presence_answered",
+            BizEvent::PresenceEscalated => "presence_escalated",
+            BizEvent::PupilAbsenceAnnounced => "pupil_absence_announced",
+            BizEvent::StudentEnrolled => "student_enrolled",
+            BizEvent::ImportApplied => "import_applied",
+            BizEvent::InvitationSent => "invitation_sent",
+            BizEvent::InvitationAccepted => "invitation_accepted",
+            BizEvent::ProgressRecorded => "progress_recorded",
+            BizEvent::VoiceLessonStarted => "voice_lesson_started",
+            BizEvent::VoiceLessonClosed => "voice_lesson_closed",
+            BizEvent::PaymentRecorded => "payment_recorded",
+            BizEvent::PaymentReversed => "payment_reversed",
+            BizEvent::ReceiptIssued => "receipt_issued",
+            BizEvent::PaperSheetEntered => "paper_sheet_entered",
+            BizEvent::OperatorAccessOpened => "operator_access_opened",
+            BizEvent::OperatorAccessEnded => "operator_access_ended",
+            BizEvent::PdfPrinted => "pdf_printed",
+            BizEvent::McpToolCalled => "mcp_tool_called",
+        }
+    }
+}
+
+/// Entry surface for an `ev=biz` event (feature 062).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BizSurface {
+    Web,
+    Api,
+    Mcp,
+    System,
+}
+
+impl BizSurface {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            BizSurface::Web => "web",
+            BizSurface::Api => "api",
+            BizSurface::Mcp => "mcp",
+            BizSurface::System => "system",
+        }
+    }
+
+    pub fn of_path(path: &str) -> BizSurface {
+        if path == "/mcp" || path.starts_with("/mcp/") {
+            BizSurface::Mcp
+        } else if crate::http::Surface::of_path(path) == crate::http::Surface::Api {
+            BizSurface::Api
+        } else {
+            BizSurface::Web
+        }
+    }
+}
+
+/// Optional closed-enum qualifier for an `ev=biz` event (feature 062).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BizMode {
+    Online,
+    Offline,
+    Qr,
+    Paper,
+    Urgent,
+    Routine,
+    Group,
+    Direct,
+    Praise,
+    Concern,
+    Incident,
+    Payment,
+    Reversal,
+    Refund,
+    Read,
+    Act,
+    Manual,
+    Auto,
+}
+
+impl BizMode {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            BizMode::Online => "online",
+            BizMode::Offline => "offline",
+            BizMode::Qr => "qr",
+            BizMode::Paper => "paper",
+            BizMode::Urgent => "urgent",
+            BizMode::Routine => "routine",
+            BizMode::Group => "group",
+            BizMode::Direct => "direct",
+            BizMode::Praise => "praise",
+            BizMode::Concern => "concern",
+            BizMode::Incident => "incident",
+            BizMode::Payment => "payment",
+            BizMode::Reversal => "reversal",
+            BizMode::Refund => "refund",
+            BizMode::Read => "read",
+            BizMode::Act => "act",
+            BizMode::Manual => "manual",
+            BizMode::Auto => "auto",
+        }
+    }
+}
+
+/// A recorded business event queued in the request's [`Counters`] until the response succeeds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BizRecord {
+    pub event: BizEvent,
+    pub mode: Option<BizMode>,
+    pub count: u64,
 }
 
 /// How a request ended.
@@ -117,6 +290,7 @@ pub enum ErrorClass {
     Timeout,
     Transport,
     ProviderRefused,
+    DestinationExpired,
     Quota,
     Unreadable,
     Internal,
@@ -130,6 +304,7 @@ impl ErrorClass {
             ErrorClass::Timeout => "timeout",
             ErrorClass::Transport => "transport",
             ErrorClass::ProviderRefused => "provider_refused",
+            ErrorClass::DestinationExpired => "destination_expired",
             ErrorClass::Quota => "quota",
             ErrorClass::Unreadable => "unreadable",
             ErrorClass::Internal => "internal",
@@ -370,6 +545,27 @@ impl Entry {
         Entry::new(Level::Info, Kind::Send).text("channel", channel.as_str())
     }
 
+    /// A real-time domain event (feature 062): closed-enum fields and integer counts only.
+    pub fn biz(event: BizEvent) -> Entry {
+        Entry::new(Level::Info, Kind::Biz).text("event", event.as_str())
+    }
+
+    pub fn biz_role(self, role: &'static str) -> Entry {
+        self.text("role", role)
+    }
+
+    pub fn biz_surface(self, surface: BizSurface) -> Entry {
+        self.text("surface", surface.as_str())
+    }
+
+    pub fn biz_mode(self, mode: BizMode) -> Entry {
+        self.text("mode", mode.as_str())
+    }
+
+    pub fn count(self, count: u64) -> Entry {
+        self.number("count", count.max(1))
+    }
+
     /// The detail of a 422 (FR-040), filled with [`Entry::detail`] by `invalid_log` alone.
     pub fn invalid(request_id: Uuid) -> Entry {
         Entry::new(Level::Warn, Kind::Invalid).uuid("req", request_id)
@@ -408,6 +604,16 @@ impl Entry {
 
     pub fn error(class: ErrorClass) -> Entry {
         Entry::new(Level::Error, Kind::Error).text("class", class.as_str())
+    }
+
+    /// A push dispatch skipped before or after calling the provider (032 FR-045).
+    pub fn push_skip(school: Uuid) -> Entry {
+        Entry::new(Level::Info, Kind::PushSkip).school(school)
+    }
+
+    /// A push tap resolved via `/api/v1/inbox/links/{locator}` or `/inbox/open/{locator}` (032 FR-046).
+    pub fn push_open(req: Uuid, school: Uuid) -> Entry {
+        Entry::new(Level::Info, Kind::PushOpen).req(req).school(school)
     }
 
     pub fn level(mut self, level: Level) -> Entry {
@@ -518,6 +724,72 @@ impl Entry {
 
     pub fn attempt(self, attempt: u32) -> Entry {
         self.number("attempt", u64::from(attempt))
+    }
+
+    pub fn dispatch(self, id: Uuid) -> Entry {
+        self.uuid("dispatch_id", id)
+    }
+
+    /// Validates against `domain::notifications::Category::ALL`; unknown strings are dropped.
+    pub fn category(self, code: &str) -> Entry {
+        match domain::notifications::Category::ALL.iter().find(|c| c.code() == code) {
+            Some(c) => self.text("category", c.code()),
+            None => self,
+        }
+    }
+
+    /// Validates against `domain::notifications::Event::ALL`; unknown strings are dropped.
+    pub fn event(self, code: Option<&str>) -> Entry {
+        let Some(code) = code else { return self };
+        match domain::notifications::Event::ALL.iter().find(|e| e.code() == code) {
+            Some(e) => self.text("event", e.code()),
+            None => self,
+        }
+    }
+
+    /// Validates via `domain::Role::parse`; unknown strings are dropped.
+    pub fn role(self, role: &str) -> Entry {
+        match domain::Role::parse(role) {
+            Some(r) => self.text("role", r.as_str()),
+            None => self,
+        }
+    }
+
+    pub fn channel_code(self, code: &str) -> Entry {
+        let name = match code {
+            "fcm" => "fcm",
+            "apns" => "apns",
+            "web_push" => "web_push",
+            "demo" => "demo",
+            "email" => "email",
+            _ => "unknown",
+        };
+        self.text("channel", name)
+    }
+
+    pub fn reason(self, reason: &'static str) -> Entry {
+        self.text("reason", reason)
+    }
+
+    pub fn resolve_outcome(self, outcome: &'static str) -> Entry {
+        self.text("resolve_outcome", outcome)
+    }
+
+    pub fn first_open(mut self, first: bool) -> Entry {
+        self.fields.insert("first_open", Value::Bool(first));
+        self
+    }
+
+    pub fn provider_ms(self, ms: u64) -> Entry {
+        self.number("provider_ms", ms)
+    }
+
+    pub fn lag_ms(self, ms: u64) -> Entry {
+        self.number("lag_ms", ms)
+    }
+
+    pub fn time_to_open_ms(self, ms: u64) -> Entry {
+        self.number("time_to_open_ms", ms)
     }
 
     /// A fixed name for the thing a failure or step concerns (`timetable_queue`, `services`, a phase).
@@ -673,6 +945,35 @@ pub fn request_summary_denied<B>(
     }
 }
 
+/// Builds `ev=biz` entries enriched with the request's verified school, actor role, and surface.
+pub fn biz_entries(
+    request_id: Uuid,
+    facts: &RequestFacts,
+    path: &str,
+    records: &[BizRecord],
+) -> Vec<Entry> {
+    let school = facts.school();
+    let role = facts.actor().map(|(_, _, r)| r);
+    let surface = BizSurface::of_path(path);
+    records
+        .iter()
+        .map(|record| {
+            let mut entry = Entry::biz(record.event)
+                .req(request_id)
+                .maybe_school(school)
+                .biz_surface(surface)
+                .count(record.count);
+            if let Some(role) = role {
+                entry = entry.biz_role(role);
+            }
+            if let Some(mode) = record.mode {
+                entry = entry.biz_mode(mode);
+            }
+            entry
+        })
+        .collect()
+}
+
 /// Where lines go. The Worker's sink calls the console; the demo's keeps a ring; tests collect.
 pub trait LogSink: Send + Sync {
     fn write(&self, level: Level, line: &str);
@@ -792,10 +1093,14 @@ struct CounterCells {
     subrequests: AtomicU32,
     denied: Mutex<Option<Refusal>>,
     access: Mutex<Vec<AccessStep>>,
+    biz: Mutex<Vec<BizRecord>>,
 }
 
 /// How many distinct policy questions one request records; further ones are not counted.
 const ACCESS_STEPS_PER_REQUEST: usize = 32;
+
+/// Maximum `ev=biz` entries kept per request (feature 062 FR-003).
+const BIZ_EVENTS_PER_REQUEST: usize = 32;
 
 /// One policy question a request asked and the answer it got (FR-030).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -839,6 +1144,19 @@ impl Counters {
     /// Every distinct policy question of the request and its answer, in first-asked order (FR-030).
     pub fn access_steps(&self) -> Vec<AccessStep> {
         self.0.access.lock().map(|a| a.clone()).unwrap_or_default()
+    }
+
+    /// Recorded real-time domain events for this request (feature 062).
+    pub fn biz_events(&self) -> Vec<BizRecord> {
+        self.0.biz.lock().map(|b| b.clone()).unwrap_or_default()
+    }
+
+    fn record_biz(&self, event: BizEvent, mode: Option<BizMode>, count: u64) {
+        if let Ok(mut events) = self.0.biz.lock()
+            && events.len() < BIZ_EVENTS_PER_REQUEST
+        {
+            events.push(BizRecord { event, mode, count: count.max(1) });
+        }
     }
 
     fn access(&self, check: &'static str, allow: bool, reason: &'static str) {
@@ -947,6 +1265,16 @@ pub fn subrequest() {
     CURRENT.with(|c| {
         if let Some(counters) = c.borrow().as_ref() {
             counters.subrequest();
+        }
+    });
+}
+
+/// Records one domain event for the current request (feature 062). Emitted only when the request
+/// returns a 2xx or 3xx status. Outside a request it does nothing.
+pub fn biz(event: BizEvent, mode: Option<BizMode>, count: u64) {
+    CURRENT.with(|c| {
+        if let Some(counters) = c.borrow().as_ref() {
+            counters.record_biz(event, mode, count);
         }
     });
 }
@@ -1232,5 +1560,88 @@ mod tests {
             ),
             (2, 1, 5)
         );
+    }
+
+    #[tokio::test]
+    async fn biz_events_isolate_cap_and_enrich() {
+        let (one, two) = (Counters::default(), Counters::default());
+        let a = WithCounters::new(one.clone(), async {
+            for _ in 0..40 {
+                biz(BizEvent::RegisterSubmitted, Some(BizMode::Offline), 1);
+            }
+        });
+        let b = WithCounters::new(two.clone(), async {
+            biz(BizEvent::PaymentRecorded, Some(BizMode::Payment), 2);
+        });
+        tokio::join!(a, b);
+        biz(BizEvent::PdfPrinted, None, 1); // outside any request: ignored
+        assert_eq!(one.biz_events().len(), BIZ_EVENTS_PER_REQUEST);
+        assert_eq!(two.biz_events().len(), 1);
+
+        let facts = RequestFacts::default();
+        facts.set_school(Uuid::from_u128(11));
+        facts.set_actor(Uuid::from_u128(12), Uuid::from_u128(13), "finance_officer");
+        let (log, sink) = logger(Level::Info);
+        for entry in biz_entries(Uuid::from_u128(14), &facts, "/api/v1/m/x/tuition/payments", &two.biz_events()) {
+            log.emit(&entry);
+        }
+        let line = parse(&sink.lines()[0]);
+        assert_eq!(line["ev"], "biz");
+        assert_eq!(line["lvl"], "info");
+        assert_eq!(line["event"], "payment_recorded");
+        assert_eq!(line["mode"], "payment");
+        assert_eq!(line["surface"], "api");
+        assert_eq!(line["role"], "finance_officer");
+        assert_eq!(line["count"], 2);
+        assert_eq!(line["school"], Uuid::from_u128(11).to_string());
+        assert_eq!(line["req"], Uuid::from_u128(14).to_string());
+        let mut keys: Vec<&str> = line.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            ["count", "env", "ev", "event", "lvl", "mode", "req", "rev", "role", "school", "surface"]
+        );
+    }
+
+    #[test]
+    fn push_telemetry_drops_unknown_values_and_keeps_valid_enums() {
+        let (log, sink) = logger(Level::Info);
+        let school = Uuid::from_u128(10);
+        let req = Uuid::from_u128(11);
+        let dispatch = Uuid::from_u128(12);
+        log.emit(
+            &Entry::push_skip(school)
+                .dispatch(dispatch)
+                .category("private-secret-category")
+                .event(Some("private-secret-event"))
+                .role("private-secret-role")
+                .reason("ineligible"),
+        );
+        log.emit(
+            &Entry::push_open(req, school)
+                .dispatch(dispatch)
+                .channel_code("fcm")
+                .category("urgent_presence_requests")
+                .event(Some("urgent_request_sent"))
+                .role("guardian")
+                .resolve_outcome("ok")
+                .first_open(true)
+                .time_to_open_ms(4500),
+        );
+        let lines = sink.lines();
+        assert_eq!(lines.len(), 2);
+        assert!(!lines[0].contains("private-secret"));
+        let skip = parse(&lines[0]);
+        assert_eq!(skip["ev"], "push_skip");
+        assert!(skip.get("category").is_none() && skip.get("event").is_none() && skip.get("role").is_none());
+        let open = parse(&lines[1]);
+        assert_eq!(open["ev"], "push_open");
+        assert_eq!(open["channel"], "fcm");
+        assert_eq!(open["category"], "urgent_presence_requests");
+        assert_eq!(open["event"], "urgent_request_sent");
+        assert_eq!(open["role"], "guardian");
+        assert_eq!(open["resolve_outcome"], "ok");
+        assert_eq!(open["first_open"], true);
+        assert_eq!(open["time_to_open_ms"], 4500);
     }
 }

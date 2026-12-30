@@ -26,7 +26,6 @@ async fn printed(db: &TestDb) -> Uuid {
         starts_on: today,
         ends_on: today,
         content: &content,
-        replaces_id: None,
     };
     assert_eq!(paper::create(&req, &sheet).await.unwrap(), 1);
     paper::record(&req, &[(new_id(), id, Event::Printed)]).await.unwrap();

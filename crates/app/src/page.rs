@@ -252,6 +252,7 @@ pub struct Shell {
     member: Member,
     slug: String,
     suggestions: bool,
+    paper: bool,
     /// The tab row of the page (051 FR-014): empty without a second tab. `layouts/_place_tabs.html` prints it.
     pub tabs: Vec<PlaceTab>,
     /// The accessible name of that row.
@@ -316,7 +317,7 @@ impl Shell {
         // 054 FR-012: direct messages ignore the school's chat switches, so the page is always there.
         let chat = true;
         let scan = crate::web::office::scan::entrance_capable(actor);
-        let facts = places::Facts { chat, suggestions: actor.suggestion_box };
+        let facts = places::Facts { chat, suggestions: actor.suggestion_box, paper: actor.paper_teachers };
         let bar = places::bar(&member(actor), &actor.school.slug, facts, scan, "");
         Shell {
             nav: nav::view(&places::menu(&member(actor), &actor.school.slug, facts, "", None), &bar, tr),
@@ -331,6 +332,7 @@ impl Shell {
             row_back: String::new(),
             back_label: tr.t("action-back"),
             suggestions: actor.suggestion_box,
+            paper: actor.paper_teachers,
             tr,
             school,
             logo_url: logo_path(actor.school.logo_object_key.as_deref()),
@@ -422,7 +424,7 @@ impl Shell {
     }
 
     fn facts(&self) -> places::Facts {
-        places::Facts { chat: self.chat, suggestions: self.suggestions }
+        places::Facts { chat: self.chat, suggestions: self.suggestions, paper: self.paper }
     }
 
     fn rebuild(&mut self, within: Option<&str>) {

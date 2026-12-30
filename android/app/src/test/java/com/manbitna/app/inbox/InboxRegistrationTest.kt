@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -19,11 +20,13 @@ import org.robolectric.annotation.Config
 class InboxRegistrationTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
 
-    private fun channels(general: Int, urgent: Int) {
+    private fun channels(general: Int, urgent: Int, cover: Int = general, messages: Int = general) {
         shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(inboxAlertChannel, "general", general))
         manager.createNotificationChannel(NotificationChannel(inboxUrgentChannel, "urgent", urgent))
+        manager.createNotificationChannel(NotificationChannel(inboxCoverChannel, "cover", cover))
+        manager.createNotificationChannel(NotificationChannel(inboxMessagesChannel, "messages", messages))
     }
 
     @Test
@@ -35,9 +38,20 @@ class InboxRegistrationTest {
     }
 
     @Test
-    fun bothChannelsMutedRevokesTheRegistration() {
+    fun allChannelsMutedRevokesTheRegistration() {
         channels(NotificationManager.IMPORTANCE_NONE, NotificationManager.IMPORTANCE_NONE)
         assertFalse(inboxRegistrationAllowed(context))
+    }
+
+    @Test
+    fun categoriesRouteToTheirDedicatedChannels() {
+        assertEquals(inboxUrgentChannel, inboxChannelFor(mapOf("category" to "urgent_presence_requests")))
+        assertEquals(inboxCoverChannel, inboxChannelFor(mapOf("category" to "cover_action")))
+        assertEquals(inboxCoverChannel, inboxChannelFor(mapOf("category" to "voice_lessons")))
+        assertEquals(inboxMessagesChannel, inboxChannelFor(mapOf("category" to "private_messages")))
+        assertEquals(inboxMessagesChannel, inboxChannelFor(mapOf("category" to "teacher_notes")))
+        assertEquals(inboxAlertChannel, inboxChannelFor(mapOf("category" to "tuition")))
+        assertEquals(inboxAlertChannel, inboxChannelFor(emptyMap()))
     }
 
     @Test
