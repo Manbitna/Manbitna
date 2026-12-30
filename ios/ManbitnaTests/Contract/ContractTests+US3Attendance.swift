@@ -149,14 +149,19 @@ extension ContractTests {
         _ = try await read("listOutstandingRegisters(page)") {
             try await director.api.attendance.listOutstandingRegisters(path: .init(membershipId: membershipId), query: .init()).ok.body.json
         }
-        let untouched = try #require(
-            try await Self.untouchedRegisters(of: director, limit: 1).first, "a register nobody has taken yet"
-        )
-        _ = try await read("remindRegisterTeacher") {
-            try await director.api.attendance.remindRegisterTeacher(
-                path: .init(membershipId: membershipId, sessionId: untouched)
-            ).accepted
+        let untouched = try await Self.untouchedRegisters(of: director, limit: 10)
+        var reminded = false
+        for sessionId in untouched where !reminded {
+            do {
+                _ = try await director.api.attendance.remindRegisterTeacher(
+                    path: .init(membershipId: membershipId, sessionId: sessionId)
+                ).accepted
+                reminded = true
+            } catch let failure as ClientError where (failure.underlyingError as? APIProblem)?.code == "forbidden" {
+                continue // 061: a teacher on paper has no app to remind.
+            }
         }
+        #expect(reminded, "a register whose teacher can be reminded")
     }
 
     /// With office review on, a submitted register waits for the office; releasing it makes it visible to

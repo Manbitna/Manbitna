@@ -7,7 +7,7 @@ use db::paper;
 use db::progress;
 use domain::paper::Kind;
 use domain::progress::{self as rules, Unit, warsh};
-use i18n::{Args, Translator};
+use i18n::Translator;
 use uuid::Uuid;
 
 use super::{base, state_label};

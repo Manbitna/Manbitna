@@ -45,8 +45,6 @@ struct FormView {
     staff: String,
     teachers: Vec<Choice>,
     pupils: Vec<Choice>,
-    /// The slip is the director's alone (FR-035).
-    director: bool,
     requests: Vec<Link>,
 }
 
@@ -101,7 +99,6 @@ pub(super) async fn page(
             .map(|t| Choice { value: t.staff_id, label: t.name.clone(), selected: Some(t.staff_id) == asked })
             .collect(),
         pupils,
-        director,
         requests,
         layout,
         tr,
