@@ -102,7 +102,8 @@ test.describe('027: group roster, messages and calendar', () => {
     await page.getByTestId('row').first().getByRole('button', { name: /إجراءات أخرى/ }).click();
     await page.locator(':popover-open').getByRole('link', { name: 'نقل', exact: true }).click();
     const sheet = page.getByTestId('transfer');
-    const to = await sheet.locator('[name$="to_group_id"] option').nth(1).getAttribute('value');
+    // A full group asks for a reason before the review (002 FR-024); which one comes first depends on the sort order.
+    const to = await sheet.locator('[name$="to_group_id"] option:not([value=""])').filter({ hasNotText: 'ممتلئة' }).first().getAttribute('value');
     await sheet.locator('[name$="to_group_id"]').selectOption(to!);
     await sheet.locator('[name="reason"]').fill('مراجعة قبل النقل');
     await page.getByRole('button', { name: 'نقل الطالب' }).click();

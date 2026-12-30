@@ -101,10 +101,14 @@ async fn each_entry_names_what_it_is_about() {
     let (sidr, _) = access_tests::attendance::seed_both_schools(&db.owner).await;
     let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
     let (presence, note, extra, activity, suggestion, access) = (new_id(), new_id(), sidr.rows.session, new_id(), new_id(), new_id());
-    // The rows alone, without the flows that write them: only what an entry points at matters here.
+    // The rows alone, without the flows that write them: only what an entry points at matters here. This
+    // database is the test's own, and its owner is no superuser, so it drops the three links left empty.
     db.owner
         .batch_execute(&format!(
-            "SET session_replication_role = replica;
+            "ALTER TABLE presence_requests DROP CONSTRAINT presence_requests_school_id_id_fkey;
+             ALTER TABLE extra_sessions DROP CONSTRAINT extra_sessions_school_id_type_id_fkey,
+                 DROP CONSTRAINT extra_sessions_school_id_add_change_id_fkey, DISABLE TRIGGER USER;
+             ALTER TABLE suggestions DISABLE TRIGGER USER;
              INSERT INTO presence_requests (id, school_id, student_id, urgent, reason, sent_by)
                  VALUES ('{presence}', '{school}', '{pupil}', true, 'medical_emergency', '{director}');
              INSERT INTO behaviour_notes (id, school_id, client_note_id, student_id, author_membership_id, author_role, audience)
@@ -116,8 +120,7 @@ async fn each_entry_names_what_it_is_about() {
              INSERT INTO suggestions (id, school_id, author_person_id, author_role, body)
                  SELECT '{suggestion}', school_id, person_id, role, 'اقتراح سري' FROM memberships WHERE id = '{teacher}';
              INSERT INTO operator_accesses (id, school_id, operator_account_id, membership_id, level, reason)
-                 SELECT '{access}', school_id, account_id, id, 'read', 'debug' FROM memberships WHERE id = '{director}';
-             SET session_replication_role = DEFAULT;",
+                 SELECT '{access}', school_id, account_id, id, 'read', 'debug' FROM memberships WHERE id = '{director}';",
             school = ids::SIDR,
             pupil = sidr.rows.student,
             teacher = ids::MEMBERSHIP_SIDR_AMINA_TEACHER,

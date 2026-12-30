@@ -70,6 +70,9 @@ test.describe('004 US1: teacher absences and attendance settings', () => {
       await dir.getByRole('button', { name: 'تسجيل غياب', exact: true }).click();
       await expect(dir.locator('.banner, .fmsg[data-kind=error]').first()).toContainText('بعد أن بدأت');
       await expect(dir.locator('#late_reason')).toHaveAttribute('required', '');
+      // The refused form now requires a late reason, so the next entry starts from a new form.
+      await dir.goto('/s/sidr/director/absences/new');
+      await dir.selectOption('#staff_id', { label: 'أمينة بوزيد' });
     }
     // A past window that touches no lesson needs none (FR-011): it is recorded and confirmed on saving (FR-041).
     await setWindow(dir, testInfo.project.name === 'phone' ? -3 : -1, '08:00', '10:00');
