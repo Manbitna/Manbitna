@@ -33,7 +33,7 @@ impl std::fmt::Display for Hit {
 
 /// Directories never scanned: build output, installed dependencies, version control and the
 /// worktrees of other agents.
-const SKIPPED_DIRS: [&str; 6] = ["target", "node_modules", ".git", ".claude", ".wrangler", "test-results"];
+const SKIPPED_DIRS: [&str; 7] = ["target", "node_modules", ".git", ".claude", ".agents", ".wrangler", "test-results"];
 
 /// The root of this repository (two levels above this crate).
 pub fn repo_root() -> PathBuf {
