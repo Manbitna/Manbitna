@@ -16,6 +16,7 @@ private struct NotificationCenterView: View {
     let membership: String
     @Environment(\.l10n) private var l10n
     @State private var failed = false
+    @State private var busy = false
     @State private var bulkKey: String?
     /// Bumped after a change, to read the list again.
     @State private var version = 0
@@ -34,7 +35,7 @@ private struct NotificationCenterView: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                MbIconButton(icon: "circle-check", label: l10n.t("notification-center-read-all"), action: readAll)
+                MbIconButton(icon: "circle-check", label: l10n.t("notification-center-read-all"), enabled: !busy, action: readAll)
                 MbIconButton(icon: "settings", label: l10n.t("inbox-alert-preferences")) {
                     context.open(SchoolRoute(.Account, id: "notifications"))
                 }
@@ -64,8 +65,11 @@ private struct NotificationCenterView: View {
     }
 
     private func run(_ change: @escaping @MainActor () async throws -> Void) {
+        guard !busy else { return }
+        busy = true
         failed = false
         Task {
+            defer { busy = false }
             do {
                 try await change()
                 version += 1

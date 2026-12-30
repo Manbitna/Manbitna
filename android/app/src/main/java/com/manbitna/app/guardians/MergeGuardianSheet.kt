@@ -39,6 +39,7 @@ import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbRadioGroup
 import com.manbitna.app.ui.components.MbSearchField
+import androidx.compose.ui.unit.dp
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSheetButtons
 import com.manbitna.app.ui.components.MbTextArea
@@ -182,13 +183,13 @@ fun MergeGuardianSheet(
                 }
                 return@Column
             }
-            MbSectionHeader(stringResource(R.string.guardians_merge_keep))
+            MbSectionHeader(stringResource(R.string.guardians_merge_keep), horizontalPadding = 0.dp)
             MbListRow(
                 primary = review.keep.name.ifBlank { state.keep?.displayName.orEmpty() },
                 secondary = state.keep?.let { childrenLine(it.childrenNames, it.childrenCount) },
                 trailing = { MbButton(stringResource(R.string.guardians_merge_other), state::chooseAnother, variant = MbButtonVariant.Quiet) },
             )
-            MbSectionHeader(stringResource(R.string.guardians_merge_children))
+            MbSectionHeader(stringResource(R.string.guardians_merge_children), horizontalPadding = 0.dp)
             if (review.children.isEmpty()) BasicText(stringResource(R.string.guardians_merge_no_children), style = type.body.copy(color = colors.fg))
             review.children.forEach { c ->
                 MbListRow(primary = "${c.name} · ${stringResource(StudentLabels.relationship(c.relationship))}", secondary = movingNote(c))

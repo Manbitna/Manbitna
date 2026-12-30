@@ -5752,6 +5752,7 @@ school-line-tuition = Frais et paiements
 school-line-admin = Année, salles, droits et inventaire
 
 # 050 email channel
+notification-category-col = Catégorie
 notification-channel-push = Notification
 notification-channel-email = E-mail
 notification-email-address = Les e-mails arrivent à { $email }

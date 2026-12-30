@@ -5740,6 +5740,7 @@ school-line-tuition = Fees and payments
 school-line-admin = Year, rooms, permissions and inventory
 
 # 050 email channel
+notification-category-col = Category
 notification-channel-push = Push
 notification-channel-email = Email
 notification-email-address = Emails go to { $email }

@@ -83,22 +83,7 @@ fun AbsenceDetailScreen(
 
     val absence = vm.detail
     val problem: @Composable () -> Unit = { vm.problem?.let { MbBanner(MbBannerKind.Error, problemText(it)) } }
-    val summary: @Composable (AbsenceDto) -> Unit = { a ->
-        problem()
-        BasicText(a.staff.name, style = type.bodyStrong.copy(color = colors.fg))
-        BasicText(absenceRange().write(a.startsAt, a.endsAt), style = type.body.copy(color = colors.fg))
-        MbStatusChip(kind = statusKind(a.status), label = stringResource(statusLabel(a.status)))
-        if (canConfirm && a.status == "reported") {
-            MbButton(stringResource(R.string.absence_action_confirm), { scope.launch { vm.confirm(a.id) } }, Modifier.fillMaxWidth(), loading = vm.loading)
-        }
-        if (!canConfirm && a.status == "reported" && onEdit != null) {
-            MbButton(stringResource(R.string.action_edit), onEdit, Modifier.fillMaxWidth(), MbButtonVariant.Secondary, icon = R.drawable.ic_pencil)
-        }
-    }
-    val withdraw: @Composable (AbsenceDto) -> Unit = { a ->
-        if (a.status != "withdrawn" && (canConfirm || a.status == "reported")) {
-            MbButton(stringResource(R.string.absence_action_withdraw), { withdrawing = true }, Modifier.fillMaxWidth(), MbButtonVariant.Danger, loading = vm.loading)
-        }
+    val withdrawDialog: @Composable (AbsenceDto) -> Unit = { a ->
         if (withdrawing) MbDialog(
             title = stringResource(R.string.absence_action_withdraw), body = "${a.staff.name} · ${absenceRange().write(a.startsAt, a.endsAt)}",
             confirmLabel = stringResource(R.string.absence_action_withdraw), destructive = true, reasonRequired = true,
@@ -115,11 +100,41 @@ fun AbsenceDetailScreen(
             },
         )
     }
+    val summary: @Composable (AbsenceDto) -> Unit = { a ->
+        problem()
+        BasicText(a.staff.name, style = type.bodyStrong.copy(color = colors.fg))
+        BasicText(absenceRange().write(a.startsAt, a.endsAt), style = type.body.copy(color = colors.fg))
+        MbStatusChip(kind = statusKind(a.status), label = stringResource(statusLabel(a.status)))
+        if (sessions == null && canConfirm && a.status == "reported") {
+            MbButton(stringResource(R.string.absence_action_confirm), { scope.launch { vm.confirm(a.id) } }, Modifier.fillMaxWidth(), loading = vm.loading)
+        }
+        if (!canConfirm && a.status == "reported" && onEdit != null) {
+            MbButton(stringResource(R.string.action_edit), onEdit, Modifier.fillMaxWidth(), MbButtonVariant.Secondary, icon = R.drawable.ic_pencil)
+        }
+    }
+    val withdraw: @Composable (AbsenceDto) -> Unit = { a ->
+        if (a.status != "withdrawn" && (canConfirm || a.status == "reported")) {
+            MbButton(stringResource(R.string.absence_action_withdraw), { withdrawing = true }, Modifier.fillMaxWidth(), MbButtonVariant.Danger, loading = vm.loading)
+        }
+        withdrawDialog(a)
+    }
     if (sessions != null && absence != null) {
         sessions(absence) {
             Column(Modifier.fillMaxWidth().padding(vertical = space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
                 summary(absence)
-                withdraw(absence)
+                val showConfirm = canConfirm && absence.status == "reported"
+                val showWithdraw = absence.status != "withdrawn" && (canConfirm || absence.status == "reported")
+                if (showConfirm || showWithdraw) {
+                    com.manbitna.app.ui.components.MbButtonRow { button ->
+                        if (showWithdraw) {
+                            MbButton(stringResource(R.string.absence_action_withdraw), { withdrawing = true }, button, MbButtonVariant.Danger, loading = vm.loading)
+                        }
+                        if (showConfirm) {
+                            MbButton(stringResource(R.string.absence_action_confirm), { scope.launch { vm.confirm(absence.id) } }, button, loading = vm.loading)
+                        }
+                    }
+                }
+                withdrawDialog(absence)
                 BasicText(stringResource(R.string.absence_affected_title), style = type.bodyStrong.copy(color = colors.fg))
             }
         }

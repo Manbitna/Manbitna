@@ -137,3 +137,12 @@ No new data. The staff record, its phone contact and its weekly availability (00
 - "End work" is the only way to set an end date; it also ends teaching assignments, as today.
 - The web keeps its current page header style, except the pupil page on a phone (FR-024); the green header is otherwise for the apps.
 - Photo, attendance, timetable, memorisation and guardian-presence behaviour is unchanged; only where they are reached from moves.
+
+## Amendment (2026-12-30): unified record cards and applicant overview
+
+Approved in [mockups](../../design/mockups/062-mobile-screen-fixes/) (iOS and Android parity):
+
+- On the student overview tab, replace the bare empty-guardian state with a compact card matching the populated first-guardian row. Section headers align flush with card edges (no double horizontal padding).
+- Embed insurance status and account/invite controls inside the `البيانات` card as hairline-separated labeled rows on Student, Guardian, and Staff records (instead of floating uncarded controls).
+- While a student's status is `applicant`, hide both `الرسوم` and the student's `دعوة للدخول` on the overview tab until enrolled.
+- On Family, Guardian, and Staff cards, keep at most one equal-width `MbButtonRow` (two actions max) and place overflow actions (`مراسلة`, `دعوة للدخول` when the row is full, reorder, edit, end) under `⋮`. The Family tab's `+ إضافة وليّ أمر` button uses the `.tinted` variant on both platforms.

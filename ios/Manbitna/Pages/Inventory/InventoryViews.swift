@@ -276,17 +276,23 @@ struct InventoryItemView: View {
                     ])
                     if item.retired {
                         MbBanner(kind: .info, text: l10n.t("inventory-retired-note"))
-                    } else {
-                        MbButton(l10n.t("inventory-save"), variant: .secondary, size: .wide) { editing = true }
                     }
                     if askingReason {
                         MbTextField(label: l10n.t("inventory-reason"), text: $reason)
-                        MbButton(l10n.t(item.retired ? "inventory-restore" : "inventory-retire"), variant: item.retired ? .primary : .danger, size: .wide, enabled: InventoryForm.validReason(reason)) { Task { await toggle(item) } }
+                        MbButtonRow {
+                            MbButton(l10n.t("action-cancel"), variant: .secondary, size: .wide) { askingReason = false; reason = "" }
+                            MbButton(l10n.t(item.retired ? "inventory-restore" : "inventory-retire"), variant: item.retired ? .primary : .danger, size: .wide, enabled: InventoryForm.validReason(reason)) { Task { await toggle(item) } }
+                        }
                     } else {
-                        MbButton(l10n.t(item.retired ? "inventory-restore" : "inventory-retire"), variant: item.retired ? .primary : .danger, size: .wide) { askingReason = true }
+                        MbButtonRow {
+                            if !item.retired {
+                                MbButton(l10n.t("inventory-save"), variant: .secondary, size: .wide) { editing = true }
+                            }
+                            MbButton(l10n.t(item.retired ? "inventory-restore" : "inventory-retire"), variant: item.retired ? .primary : .danger, size: .wide) { askingReason = true }
+                        }
                         if !item.retired { Text(verbatim: l10n.t("inventory-retire-effect")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2) }
                     }
-                    MbSectionHeader(text: l10n.t("inventory-history"))
+                    MbSectionHeader(text: l10n.t("inventory-history")).padding(.horizontal, -Tokens.Space.s4)
                     ForEach(Array(loaded.history.enumerated()), id: \.offset) { _, entry in
                         MbListRow(primary: "\(entry.action.rawValue) · \(entry.actorName ?? "")", secondary: entry.reason)
                     }

@@ -352,7 +352,7 @@ fun MbDataView(
                     imeAction = ImeAction.Done,
                     keyboardActions = KeyboardActions(onDone = { print() }),
                 )
-                MbButton(stringResource(R.string.progress_print_action), print, Modifier.fillMaxWidth())
+                MbSheetButtons(stringResource(R.string.progress_print_action), print, { naming = null })
             }
         }
     }
@@ -464,12 +464,12 @@ private fun BoxScope.MoreViews(atStart: Boolean, @DrawableRes icon: Int, onClick
         Modifier
             .matchParentSize()
             .wrapContentWidth(if (atStart) Alignment.Start else Alignment.End)
-            .width(64.dp)
+            .width(36.dp)
             .fillMaxHeight()
             .background(Brush.horizontalGradient(if (fromLeft) fade else fade.reversed()))
             .clickable(onClick = onClick)
             .clearAndSetSemantics {}
-            .padding(horizontal = space.s1),
+            .padding(horizontal = 2.dp),
         contentAlignment = if (atStart) Alignment.CenterStart else Alignment.CenterEnd,
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = colors.mainText, modifier = Modifier.size(MbTokens.Size.iconMd))
@@ -489,19 +489,6 @@ private fun DataBar(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    val search: @Composable (Modifier) -> Unit = { modifier ->
-        Box(modifier) {
-            if (searchLabel != null) {
-                MbSearchField(
-                    query = state.q,
-                    onQueryChange = { onStateChange(state.withQuery(it)) },
-                    label = searchLabel,
-                    clearLabel = stringResource(R.string.mobile_data_view_clear),
-                    showsLabel = false,
-                )
-            }
-        }
-    }
     val icons: @Composable RowScope.() -> Unit = {
         if (hasSheet) {
             val on = state.filters.size
@@ -527,17 +514,31 @@ private fun DataBar(
             { onStateChange(state.startSelecting()) },
         )
     }
-    val padding = Modifier.fillMaxWidth().padding(horizontal = space.s3, vertical = space.s2)
-    // Beside three icons, or at large text sizes, the search words are cut: the field takes its own line (009 FR-040).
     val crowded = 2 + (if (hasSheet) 1 else 0) + (if (onColumns != null) 1 else 0) >= 3
-    if ((crowded || LocalDensity.current.fontScale > 1.3f) && searchLabel != null) {
+    val shortLabel = stringResource(R.string.action_search)
+    val search: @Composable (Modifier, Boolean) -> Unit = { modifier, useShort ->
+        Box(modifier) {
+            if (searchLabel != null) {
+                MbSearchField(
+                    query = state.q,
+                    onQueryChange = { onStateChange(state.withQuery(it)) },
+                    label = if (useShort) shortLabel else searchLabel,
+                    clearLabel = stringResource(R.string.mobile_data_view_clear),
+                    showsLabel = false,
+                )
+            }
+        }
+    }
+    val padding = Modifier.fillMaxWidth().padding(horizontal = space.s3, vertical = space.s2)
+    // Keep search and icons on one row at normal text sizes using the short placeholder when crowded (046 amendment 2026-12-30).
+    if (LocalDensity.current.fontScale > 1.3f && searchLabel != null) {
         Column(padding) {
-            search(Modifier.fillMaxWidth())
+            search(Modifier.fillMaxWidth(), false)
             Row(Modifier.align(Alignment.End), content = icons)
         }
     } else {
         Row(padding, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s1)) {
-            search(Modifier.weight(1f))
+            search(Modifier.weight(1f), crowded)
             icons()
         }
     }
@@ -701,7 +702,7 @@ private fun DataRow(
         secondary = row.second,
         dataRow = true,
         selected = selecting && selected,
-        onClick = if (selecting) onToggle else onOpen ?: {},
+        onClick = if (selecting) onToggle else onOpen,
         onLongClick = if (selecting) null else onSelect,
         accessibilityActions = actions,
         leading = if (selecting) {
@@ -725,9 +726,14 @@ private fun DataRow(
 
 @Composable
 private fun Answers(answers: List<MbDataAction>) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LocalMbSpacing.current.s2)) {
+    MbButtonRow { button ->
         answers.forEachIndexed { i, it ->
-            MbButton(it.label, it.onClick, Modifier.weight(1f), if (i == 0) MbButtonVariant.Tinted else MbButtonVariant.Secondary, icon = it.icon)
+            val variant = when {
+                it.danger -> MbButtonVariant.Danger
+                i == 0 -> MbButtonVariant.Tinted
+                else -> MbButtonVariant.Secondary
+            }
+            MbButton(it.label, it.onClick, button, variant, icon = it.icon)
         }
     }
 }
@@ -884,9 +890,9 @@ internal fun FilterFields(
 
 @Composable
 internal fun FilterFooter(resultCount: Int?, onApply: () -> Unit, onClear: () -> Unit) {
-    val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+    MbButtonRow { button ->
+        MbButton(stringResource(R.string.mobile_data_view_clear), onClear, button, variant = MbButtonVariant.Secondary)
         MbButton(
             if (resultCount == null) {
                 stringResource(R.string.mobile_data_view_results_plain)
@@ -894,8 +900,7 @@ internal fun FilterFooter(resultCount: Int?, onApply: () -> Unit, onClear: () ->
                 stringResource(R.string.mobile_data_view_results, digits.format(resultCount))
             },
             onApply,
-            modifier = Modifier.weight(1f),
+            modifier = button,
         )
-        MbButton(stringResource(R.string.mobile_data_view_clear), onClear, variant = MbButtonVariant.Secondary)
     }
 }

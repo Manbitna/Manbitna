@@ -348,11 +348,12 @@ struct InboxButton: View {
 struct InboxFeedback: View {
     let actions: InboxActions
     var fallback: (() -> Void)?
+    var showsSpinner = true
 
     @Environment(\.l10n) private var l10n
 
     var body: some View {
-        if actions.busy { MbSpinner().frame(maxWidth: .infinity).padding(.vertical, Tokens.Space.s2) }
+        if showsSpinner && actions.busy { MbSpinner().frame(maxWidth: .infinity).padding(.vertical, Tokens.Space.s2) }
         if let error = actions.error {
             MbBanner(
                 kind: .error, text: error.inboxMessage(l10n),

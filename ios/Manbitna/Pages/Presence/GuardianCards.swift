@@ -66,11 +66,8 @@ struct PresenceHomeCards: View {
                     Text(verbatim: status).mbText(theme.type.small).foregroundStyle(theme.colors.fg2).mbLineLimit(1)
                         .accessibilityIdentifier("presence.card.status")
                 }
-                HStack {
-                    Spacer(minLength: 0)
-                    MbButton(l10n.t(answered ? "presence-ios-change-answer" : "child-items-open"), variant: .tinted) {
-                        open(SchoolRoute(.PresenceRequest, id: item.noticeId))
-                    }
+                MbButton(l10n.t(answered ? "presence-ios-change-answer" : "child-items-open"), variant: .tinted, size: .wide) {
+                    open(SchoolRoute(.PresenceRequest, id: item.noticeId))
                 }
                 .padding(.top, 10)
             }

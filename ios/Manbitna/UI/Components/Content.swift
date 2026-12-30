@@ -234,17 +234,24 @@ struct MbListRow<Leading: View, Trailing: View>: View {
     }
 
     @ViewBuilder private var row: some View {
-        if let onTap, trailingIsAction {
-            HStack(spacing: 0) {
-                tappable(onTap) { content(includeTrailing: false) }
-                trailing.padding(.trailing, Tokens.Space.s4)
+        VStack(alignment: .leading, spacing: 0) {
+            if let onTap, trailingIsAction {
+                HStack(spacing: Tokens.Space.s3) {
+                    tappable(onTap) { content(includeTrailing: false) }
+                    trailing.padding(.trailing, Tokens.Space.s4)
+                }
+            } else if let onTap {
+                tappable(onTap) { content(includeTrailing: true) }
+            } else {
+                content(includeTrailing: true)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
             }
-        } else if let onTap {
-            tappable(onTap) { content(includeTrailing: true) }
-        } else {
-            content(includeTrailing: true)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(selected ? .isSelected : [])
+            if let below {
+                below
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.bottom, dataRow ? Tokens.Space.s3 : Tokens.Space.s2)
+            }
         }
     }
 
@@ -252,11 +259,8 @@ struct MbListRow<Leading: View, Trailing: View>: View {
         _ action: @escaping () -> Void, @ViewBuilder label: () -> Label
     ) -> some View {
         if dataRow {
-            // Not a Button: a Button also fires on the release that ends a press and hold.
-            label()
-                .contentShape(Rectangle())
-                .onTapGesture(perform: action)
-                .onLongPressGesture { onLongPress?() }
+            // Press feedback without firing on long-press release.
+            MbDataRowPressSurface(pressedFill: colors.surface, active: enabled, action: action, onLongPress: onLongPress, label: label())
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction(.default, action)
@@ -285,22 +289,43 @@ struct MbListRow<Leading: View, Trailing: View>: View {
         HStack(spacing: Tokens.Space.s3) {
             leading
             VStack(alignment: .leading, spacing: 2) {
-                if dataRow { title.lineLimit(2) } else { title.mbLineLimit(2) }
+                if dataRow { title.lineLimit(typeSize.isAccessibilitySize ? nil : 2) } else { title.mbLineLimit(2) }
                 if let secondary, hasSecondary {
                     Text(verbatim: secondary)
                         .mbText(theme.type.small)
                         .foregroundStyle(enabled ? colors.fg2 : colors.stone)
-                        .lineLimit(dataRow ? 2 : (wraps || typeSize.isAccessibilitySize ? nil : 2))
+                        .lineLimit(wraps || typeSize.isAccessibilitySize ? nil : 2)
                 }
-                below
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             if includeTrailing { trailing }
         }
-        .padding(.horizontal, Tokens.Space.s4)
-        .padding(.vertical, dataRow ? Tokens.Space.s2 : Tokens.Space.s3)
-        .frame(minHeight: dataRow ? twoLines - (showDivider ? Tokens.Size.hair : 0) : (hasSecondary ? twoLines : oneLine))
+        .padding(.leading, Tokens.Space.s4)
+        .padding(.trailing, includeTrailing ? Tokens.Space.s4 : 0)
+        .padding(.top, dataRow ? Tokens.Space.s2 : Tokens.Space.s3)
+        .padding(.bottom, below != nil ? Tokens.Space.s2 : (dataRow ? Tokens.Space.s2 : Tokens.Space.s3))
+        .frame(minHeight: below != nil ? 48 : (dataRow ? twoLines - (showDivider ? Tokens.Size.hair : 0) : (hasSecondary ? twoLines : oneLine)))
+    }
+}
+
+/// Gives `dataRow` a subtle press highlight while separating tap from long-press.
+private struct MbDataRowPressSurface<Label: View>: View {
+    let pressedFill: Color
+    let active: Bool
+    let action: () -> Void
+    let onLongPress: (() -> Void)?
+    let label: Label
+    @State private var pressing = false
+
+    var body: some View {
+        label
+            .background(pressing && active ? pressedFill : .clear)
+            .contentShape(Rectangle())
+            .onTapGesture { if active { action() } }
+            .onLongPressGesture(minimumDuration: 0.45, pressing: { pressing = $0 }) {
+                if active { onLongPress?() }
+            }
     }
 }
 

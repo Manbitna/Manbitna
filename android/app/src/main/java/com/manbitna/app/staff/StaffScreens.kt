@@ -458,17 +458,19 @@ fun StaffDetailScreen(
                         Box(Modifier.fillMaxWidth().height(space.hair).background(colors.line))
                         StaffFact(datesLabel, it, Modifier.fillMaxWidth())
                     }
-                }
-                write[detail.id]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth()) }
-                if (!selfView && detail.endedReason == null) {
-                    com.manbitna.app.ui.InviteRecordAction(detail.personId, detail.name, detail.invite, null, Modifier.fillMaxWidth())
-                    // The office without the right to invite learns who has it (057 FR-018: no invitation state).
-                    if (detail.invite == null && !detail.hasAccount) {
-                        BasicText(stringResource(R.string.guardians_invitation_ask), style = LocalMbType.current.small.copy(color = colors.fg2))
+                    detail.insured?.takeIf { !selfView }?.let { insured ->
+                        Box(Modifier.fillMaxWidth().height(space.hair).background(colors.line))
+                        com.manbitna.app.home.InsuranceRow(insured, { mark(com.manbitna.app.home.oneForInsurance(detail.id), it) })
+                    }
+                    if (!selfView && detail.endedReason == null && detail.invite != null && detail.invite?.state != "account") {
+                        Box(Modifier.fillMaxWidth().height(space.hair).background(colors.line))
+                        com.manbitna.app.ui.InviteRecordAction(detail.personId, detail.name, detail.invite, null)
                     }
                 }
-                detail.insured?.takeIf { !selfView }?.let { insured ->
-                    com.manbitna.app.home.InsuranceRow(insured, { mark(com.manbitna.app.home.oneForInsurance(detail.id), it) })
+                write[detail.id]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth()) }
+                if (!selfView && detail.endedReason == null && detail.invite == null && !detail.hasAccount) {
+                    // The office without the right to invite learns who has it (057 FR-018: no invitation state).
+                    BasicText(stringResource(R.string.guardians_invitation_ask), style = LocalMbType.current.small.copy(color = colors.fg2))
                 }
                 onPaper?.let { on ->
                     com.manbitna.app.ui.components.MbSwitch(
@@ -484,13 +486,13 @@ fun StaffDetailScreen(
                         com.manbitna.app.ui.components.MbButton(stringResource(R.string.paper_print_title), it, Modifier.fillMaxWidth(), com.manbitna.app.ui.components.MbButtonVariant.Secondary, icon = R.drawable.ic_printer)
                     }
                 }
-                MbSectionHeader(text = stringResource(R.string.staff_availability))
+                MbSectionHeader(text = stringResource(R.string.staff_availability), horizontalPadding = 0.dp)
                 MbWeekAvailability(vm.draftAvailability, editable = !selfView, onChange = vm::setAvailability)
                 if (unsaved) {
                     BasicText(stringResource(R.string.staff_availability_unsaved), style = LocalMbType.current.small.copy(color = colors.fg2))
-                    Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-                        MbButton(stringResource(R.string.staff_availability_discard), vm::discardAvailability, variant = MbButtonVariant.Secondary)
-                        MbButton(stringResource(R.string.staff_availability_save), { scope.launch { vm.saveAvailability() } }, Modifier.weight(1f), loading = vm.loading)
+                    com.manbitna.app.ui.components.MbButtonRow { button ->
+                        MbButton(stringResource(R.string.staff_availability_discard), vm::discardAvailability, button, variant = MbButtonVariant.Secondary)
+                        MbButton(stringResource(R.string.staff_availability_save), { scope.launch { vm.saveAvailability() } }, button, loading = vm.loading)
                     }
                 }
             }
@@ -539,13 +541,14 @@ fun StaffDetailScreen(
                     label = stringResource(R.string.field_reason_required),
                 )
                 vm.problem?.let { MbBanner(kind = MbBannerKind.Error, text = it.title.ifBlank { stringResource(R.string.server_error_title) }) }
-                MbButton(
-                    text = stringResource(R.string.staff_end),
-                    variant = MbButtonVariant.Danger,
+                com.manbitna.app.ui.components.MbSheetButtons(
+                    confirm = stringResource(R.string.staff_end),
+                    danger = true,
                     enabled = parsedEndDate != null && endReason.trim().length >= 3,
                     loading = vm.loading,
-                    onClick = {
-                        val selectedEnd = parsedEndDate ?: return@MbButton
+                    onCancel = { endDialogOpen = false },
+                    onConfirm = {
+                        val selectedEnd = parsedEndDate ?: return@MbSheetButtons
                         scope.launch {
                             if (vm.endStint(selectedEnd.toString(), endReason.trim())) {
                                 endDialogOpen = false
@@ -616,12 +619,13 @@ private fun StaffEditSheet(vm: StaffViewModel, detail: StaffDetail, today: Local
                 MbListRow(primary = stringResource(R.string.staff_starts_label), secondary = schoolDates().date(detail.startsOn), icon = R.drawable.ic_lock, showDivider = false)
             }
             vm.problem?.let { MbBanner(kind = MbBannerKind.Error, text = it.title.ifBlank { stringResource(R.string.server_error_title) }) }
-            MbButton(
-                text = stringResource(R.string.action_save),
+            com.manbitna.app.ui.components.MbSheetButtons(
+                confirm = stringResource(R.string.action_save),
                 loading = vm.loading,
                 // A number is replaced, never cleared.
                 enabled = (number.isEmpty() || phone.isNotBlank()) && (!replaced || number.isEmpty() || reason.trim().length >= 3),
-                onClick = {
+                onCancel = onDismiss,
+                onConfirm = {
                     scope.launch {
                         val saved = vm.updateRecord(kind, title.trim(), startsOn.takeIf { it != detail.startsOn }, phone.trim().takeIf { replaced }, reason.trim())
                         if (saved) onDismiss()

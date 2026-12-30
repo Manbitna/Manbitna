@@ -150,7 +150,15 @@ struct DirectReportsSheet: View {
         if let posts = model.reviewed {
             MbSectionHeader(text: l10n.t("conversations-direct-review-upto"))
             ForEach(posts, id: \.id) { post in
-                MbListRow(primary: post.authorLabel, secondary: post.body, leading: { EmptyView() }, trailing: { EmptyView() })
+                MbListRow(
+                    primary: post.authorLabel,
+                    below: AnyView(
+                        Text(verbatim: post.body).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    ),
+                    leading: { EmptyView() },
+                    trailing: { EmptyView() }
+                )
             }
         } else {
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
@@ -166,11 +174,11 @@ struct DirectReportsSheet: View {
             }
             .padding(Tokens.Space.s4)
         }
-        HStack(spacing: Tokens.Space.s2) {
-            MbButton(l10n.t("conversations-direct-report-reviewed")) { close(report, reviewed: true) }
-            MbButton(l10n.t("conversations-direct-report-dismissed"), variant: .secondary) {
+        MbButtonRow {
+            MbButton(l10n.t("conversations-direct-report-dismissed"), variant: .secondary, size: .wide) {
                 close(report, reviewed: false)
             }
+            MbButton(l10n.t("conversations-direct-report-reviewed"), size: .wide) { close(report, reviewed: true) }
         }
         .padding(Tokens.Space.s4)
     }

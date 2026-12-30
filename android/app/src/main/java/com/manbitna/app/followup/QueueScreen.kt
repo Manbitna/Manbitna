@@ -138,6 +138,7 @@ internal fun QueueScreen(
     var state by rememberSaveable(path, initialFilters, initialView) { mutableStateOf(MbDataViewState(view = initialView, filters = initialFilters)) }
     var loaded by remember(path) { mutableStateOf(preview?.let(::parse)) }
     var failed by remember(path) { mutableStateOf(false) }
+    var actionFailed by remember(path) { mutableStateOf(false) }
     var more by remember(path) { mutableStateOf(false) }
     var attempt by remember(path) { mutableIntStateOf(0) }
     val first = views?.let { it.firstOrNull()?.first.orEmpty() }
@@ -145,12 +146,13 @@ internal fun QueueScreen(
     val query = queueQuery(asking, first)
     val reload = { attempt++; Unit }
     val run: (suspend () -> Unit) -> Unit = { block ->
+        actionFailed = false
         scope.launch {
             try {
                 block()
                 reload()
             } catch (_: ProblemException) {
-                failed = true
+                actionFailed = true
             }
         }
     }
@@ -170,6 +172,13 @@ internal fun QueueScreen(
 
     val items = loaded?.rows.orEmpty()
     val rows = items.map { row(it, reload, run) }
+    val actionError = stringResource(R.string.mobile_data_view_failed)
+    androidx.compose.runtime.LaunchedEffect(actionFailed) {
+        if (actionFailed) {
+            android.widget.Toast.makeText(context, actionError, android.widget.Toast.LENGTH_LONG).show()
+            actionFailed = false
+        }
+    }
     MbDataView(
         state = state,
         onStateChange = { state = it },

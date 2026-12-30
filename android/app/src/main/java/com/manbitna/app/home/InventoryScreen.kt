@@ -49,6 +49,8 @@ import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSegmented
 import com.manbitna.app.ui.components.MbSelect
@@ -315,35 +317,39 @@ internal fun InventoryItemBody(
                     if (item.retired) MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.inventory_retired_note))
                 }
             }
-            if (!item.retired) item { MbButton(stringResource(R.string.action_edit), onEdit, Modifier.fillMaxWidth(), variant = MbButtonVariant.Secondary) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
                     if (!item.retired) BasicText(stringResource(R.string.inventory_retire_effect), style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg2))
                     MbTextField(reason, { reason = it.take(200) }, stringResource(R.string.inventory_reason))
                     failure?.let { MbBanner(MbBannerKind.Error, failureText(it)) }
-                    MbButton(
-                        text = stringResource(if (item.retired) R.string.inventory_restore else R.string.inventory_retire),
-                        onClick = {
-                            saving = true; failure = null
-                            scope.launch {
-                                try {
-                                    if (item.retired) api.restore(id, reason.trim()) else api.retire(id, reason.trim())
-                                    onChanged(if (item.retired) R.string.inventory_notice_restored else R.string.inventory_notice_retired)
-                                    onReload()
-                                } catch (c: CancellationException) {
-                                    throw c
-                                } catch (e: Exception) {
-                                    failure = e
+                    MbButtonRow { button ->
+                        if (!item.retired) {
+                            MbButton(stringResource(R.string.action_edit), onEdit, button, variant = MbButtonVariant.Secondary, enabled = !saving)
+                        }
+                        MbButton(
+                            text = stringResource(if (item.retired) R.string.inventory_restore else R.string.inventory_retire),
+                            onClick = {
+                                saving = true; failure = null
+                                scope.launch {
+                                    try {
+                                        if (item.retired) api.restore(id, reason.trim()) else api.retire(id, reason.trim())
+                                        onChanged(if (item.retired) R.string.inventory_notice_restored else R.string.inventory_notice_retired)
+                                        onReload()
+                                    } catch (c: CancellationException) {
+                                        throw c
+                                    } catch (e: Exception) {
+                                        failure = e
+                                    }
+                                    saving = false
                                 }
-                                saving = false
-                            }
-                        },
-                        variant = if (item.retired) MbButtonVariant.Secondary else MbButtonVariant.Danger,
-                        enabled = reason.trim().length >= 3 && !saving, loading = saving, modifier = Modifier.fillMaxWidth(),
-                    )
+                            },
+                            variant = if (item.retired) MbButtonVariant.Secondary else MbButtonVariant.Danger,
+                            enabled = reason.trim().length >= 3 && !saving, loading = saving, modifier = button,
+                        )
+                    }
                 }
             }
-            item { MbSectionHeader(stringResource(R.string.inventory_history)) }
+            item { MbSectionHeader(stringResource(R.string.inventory_history), horizontalPadding = 0.dp) }
             items(detail.history.size, key = { "h$it" }) { i ->
                 val h = detail.history[i]
                 MbListRow(

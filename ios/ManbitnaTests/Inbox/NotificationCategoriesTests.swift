@@ -31,12 +31,45 @@ import Testing
         func sessionRejected() async {}
     }
 
-    /// 037 FR-002: a mandatory switch is locked and still reads as on.
+    /// 009 / 037 FR-002: 4-state switch track tokens (locked-on muted main, locked-off sunken, on main, off lineStrong).
     @Test func aLockedSwitchThatIsOnKeepsTheSchoolsColour() {
         let colors = MbTheme.fallback.colors
         #expect(mbSwitchTrack(on: true, enabled: false, colors) == colors.main.opacity(0.5))
-        #expect(mbSwitchTrack(on: false, enabled: false, colors) == colors.line)
+        #expect(mbSwitchTrack(on: false, enabled: false, colors) == colors.neutrals.sunken)
         #expect(mbSwitchTrack(on: true, enabled: true, colors) == colors.main.opacity(1))
+        #expect(mbSwitchTrack(on: false, enabled: true, colors) == colors.neutrals.lineStrong)
+    }
+
+    /// 050 amendment: optimistic toggle updates immediately and rolls back only the failed switch.
+    @Test @MainActor func optimisticToggleUpdatesImmediatelyAndRevertsOnFailure() async {
+        final class StubService: NotificationCategoryService, @unchecked Sendable {
+            func categories() async throws(APIError) -> NotificationCategories {
+                NotificationCategories(
+                    categories: [
+                        NotificationCategory(id: "school_notices", mandatory: false, enabled: false, emailEnabled: false),
+                        NotificationCategory(id: "messages", mandatory: false, enabled: true, emailEnabled: false),
+                    ],
+                    emailAvailable: true
+                )
+            }
+            func set(category: String, channel: NotificationChannel, enabled: Bool, key: String) async throws(APIError) {
+                if category == "school_notices" { throw .transport(.unrecognized) }
+            }
+        }
+        let model = OptionalAlertsModel(service: StubService())
+        try? await model.load()
+        var failures = 0
+        model.optimisticSet(category: "school_notices", channel: .push, enabled: true, key: "k1") { _ in failures += 1 }
+        model.optimisticSet(category: "messages", channel: .email, enabled: true, key: "k2") { _ in failures += 1 }
+        #expect(model.categories?.first { $0.id == "school_notices" }?.enabled == true)
+        #expect(model.categories?.first { $0.id == "messages" }?.emailEnabled == true)
+        for _ in 0..<100 where failures == 0 {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(model.categories?.first { $0.id == "school_notices" }?.enabled == false)
+        #expect(model.categories?.first { $0.id == "messages" }?.emailEnabled == true)
+        #expect(failures == 1)
     }
 
     @Test func categoriesUseAuthenticatedMembershipAndRetryKey() async throws {

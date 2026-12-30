@@ -309,11 +309,10 @@ struct MbDialog: View {
             if reasonRequired, let reason {
                 MbTextArea(label: reasonLabel ?? l10n.t("field-reason-required"), text: reason, required: true)
             }
-            HStack(spacing: Tokens.Space.s2) {
-                Spacer(minLength: 0)
-                MbButton(cancelLabel ?? l10n.t("action-cancel"), variant: .secondary, action: onDismiss)
+            MbButtonRow {
+                MbButton(cancelLabel ?? l10n.t("action-cancel"), variant: .secondary, size: .wide, action: onDismiss)
                 MbButton(
-                    confirmLabel, variant: destructive ? .dangerFill : .primary, enabled: canConfirm,
+                    confirmLabel, variant: destructive ? .dangerFill : .primary, size: .wide, enabled: canConfirm,
                     action: onConfirm
                 )
             }

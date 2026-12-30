@@ -119,23 +119,54 @@ fun GuardianRecordScreen(
                 val email = if (!hasContactVisibility) null else {
                     stringResource(R.string.guardians_detail_email) to (current.contact?.email?.let(::mbLtr) ?: stringResource(R.string.guardians_detail_none))
                 }
-                MbFacts(listOfNotNull(language, latin), listOfNotNull(email), Modifier.padding(horizontal = space.s4))
+                val factsList = listOfNotNull(language, latin)
+                val longList = listOfNotNull(email)
+                val hasFacts = factsList.isNotEmpty() || longList.isNotEmpty()
+                val showInvite = current.invite != null && current.invite?.state != "account"
+                if (hasFacts || showInvite) {
+                    com.manbitna.app.ui.components.MbListCard(Modifier.padding(horizontal = space.s4)) {
+                        if (hasFacts) {
+                            Column(Modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+                                val type = com.manbitna.app.ui.theme.LocalMbType.current
+                                factsList.chunked(2).forEach { pair ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(space.s3)) {
+                                        pair.forEach { (k, v) ->
+                                            Column(Modifier.weight(1f)) {
+                                                androidx.compose.foundation.text.BasicText(k, style = type.small.copy(color = colors.fg2))
+                                                androidx.compose.foundation.text.BasicText(v, style = type.bodyStrong.copy(color = colors.fg))
+                                            }
+                                        }
+                                        if (pair.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                                longList.forEach { (k, v) ->
+                                    Column(Modifier.fillMaxWidth()) {
+                                        androidx.compose.foundation.text.BasicText(k, style = type.small.copy(color = colors.fg2))
+                                        androidx.compose.foundation.text.BasicText(v, style = type.bodyStrong.copy(color = colors.fg))
+                                    }
+                                }
+                            }
+                        }
+                        if (showInvite) {
+                            if (hasFacts) androidx.compose.material3.HorizontalDivider(color = colors.line)
+                            com.manbitna.app.ui.InviteRecordAction(current.personId, current.displayName, current.invite, "guardian")
+                        }
+                    }
+                }
                 write[guardianId]?.let { com.manbitna.app.conversations.WriteButton(it, Modifier.fillMaxWidth().padding(horizontal = space.s4)) }
-                com.manbitna.app.ui.InviteRecordAction(current.personId, current.displayName, current.invite, "guardian", Modifier.fillMaxWidth().padding(horizontal = space.s4))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = space.s4),
-                    horizontalArrangement = Arrangement.spacedBy(space.s2),
-                ) {
+                com.manbitna.app.ui.components.MbButtonRow(modifier = Modifier.padding(horizontal = space.s4)) { button ->
                     MbButton(
                         text = stringResource(R.string.guardians_verify_open),
                         variant = MbButtonVariant.Secondary,
+                        modifier = button,
                         onClick = { showVerifySheet = true },
                     )
                     if (hasContactVisibility) {
                         MbButton(
                             text = stringResource(R.string.guardians_number_change),
                             variant = MbButtonVariant.Secondary,
+                            modifier = button,
                             onClick = { showNumberSheet = true },
                         )
                     }
@@ -145,18 +176,21 @@ fun GuardianRecordScreen(
                     MbSectionHeader(text = stringResource(R.string.guardians_section_number))
                     val contact = current.contact
                     if (contact?.phoneE164 != null) {
-                        MbListRow(
-                            primary = "\u2066${contact.phoneDisplay ?: contact.phoneE164}\u2069",
-                            trailing = {
-                                MbStatusChip(
-                                    kind = MbStatusKind.Neutral,
-                                    label = stringResource(
-                                        if (contact.phoneVerified) R.string.number_verified else R.string.number_unverified,
-                                    ),
-                                )
-                            },
-                            onClick = { showCallSheet = true },
-                        )
+                        com.manbitna.app.ui.components.MbListCard(Modifier.padding(horizontal = space.s4)) {
+                            MbListRow(
+                                primary = "\u2066${contact.phoneDisplay ?: contact.phoneE164}\u2069",
+                                trailing = {
+                                    MbStatusChip(
+                                        kind = MbStatusKind.Neutral,
+                                        label = stringResource(
+                                            if (contact.phoneVerified) R.string.number_verified else R.string.number_unverified,
+                                        ),
+                                    )
+                                },
+                                showDivider = false,
+                                onClick = { showCallSheet = true },
+                            )
+                        }
                     } else {
                         MbEmptyState(text = stringResource(R.string.call_no_number))
                     }
@@ -171,13 +205,15 @@ fun GuardianRecordScreen(
                     if (current.numberHistory.isNotEmpty()) {
                         MbSectionHeader(text = stringResource(R.string.guardians_number_history))
                         val dates = schoolDates()
-                        current.numberHistory.forEach { n ->
-                            val line = when {
-                                n.endsOn == null -> stringResource(R.string.guardians_number_open, n.phoneMasked, dates.date(n.startsOn))
-                                n.endsOn == n.startsOn -> stringResource(R.string.guardians_number_empty, n.phoneMasked, dates.date(n.startsOn))
-                                else -> stringResource(R.string.guardians_number_range, n.phoneMasked, dates.date(n.startsOn), dates.date(n.endsOn!!))
+                        com.manbitna.app.ui.components.MbListCard(Modifier.padding(horizontal = space.s4)) {
+                            current.numberHistory.forEachIndexed { idx, n ->
+                                val line = when {
+                                    n.endsOn == null -> stringResource(R.string.guardians_number_open, n.phoneMasked, dates.date(n.startsOn))
+                                    n.endsOn == n.startsOn -> stringResource(R.string.guardians_number_empty, n.phoneMasked, dates.date(n.startsOn))
+                                    else -> stringResource(R.string.guardians_number_range, n.phoneMasked, dates.date(n.startsOn), dates.date(n.endsOn!!))
+                                }
+                                MbListRow(primary = line, secondary = n.endedReason, showDivider = idx < current.numberHistory.lastIndex)
                             }
-                            MbListRow(primary = line, secondary = n.endedReason)
                         }
                     }
                 }
@@ -186,16 +222,19 @@ fun GuardianRecordScreen(
                 if (current.children.isEmpty()) {
                     MbEmptyState(text = stringResource(R.string.guardians_no_children))
                 } else {
-                    current.children.forEach { c ->
-                        val rel = stringResource(StudentLabels.relationship(c.relationship))
-                        MbListRow(
-                            primary = c.student.displayName,
-                            secondary = listOfNotNull(
-                                rel, c.verification?.let { stringResource(if (it.verified) R.string.link_verified else R.string.link_unverified) },
-                                "\u2066${c.student.schoolNumber}\u2069",
-                            ).joinToString(" · "),
-                            onClick = { onOpenStudent(c.student.studentId) },
-                        )
+                    com.manbitna.app.ui.components.MbListCard(Modifier.padding(horizontal = space.s4)) {
+                        current.children.forEachIndexed { idx, c ->
+                            val rel = stringResource(StudentLabels.relationship(c.relationship))
+                            MbListRow(
+                                primary = c.student.displayName,
+                                secondary = listOfNotNull(
+                                    rel, c.verification?.let { stringResource(if (it.verified) R.string.link_verified else R.string.link_unverified) },
+                                    "\u2066${c.student.schoolNumber}\u2069",
+                                ).joinToString(" · "),
+                                showDivider = idx < current.children.lastIndex,
+                                onClick = { onOpenStudent(c.student.studentId) },
+                            )
+                        }
                     }
                 }
                 if (current.mergedInto == null) {

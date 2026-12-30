@@ -77,20 +77,22 @@ fun MbRecordPage(
     var bandHeight by remember { mutableIntStateOf(0) }
     var barHeight by remember { mutableIntStateOf(0) }
     // The tabs in the page have reached the bar, so the bar carries them: never both at once.
-    val tabsPinned by remember { derivedStateOf { bandHeight > 0 && scroll.value >= bandHeight - barHeight } }
+    val tabsPinned by remember { derivedStateOf { bandHeight > 0 && scroll.value >= bandHeight - (if (barHeight > 0) barHeight else takeover * 2) } }
 
     Box(modifier.fillMaxSize().background(colors.bg)) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            MbHeaderBand(Modifier.onSizeChanged { bandHeight = it.height }, bottomPadding = space.s4) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.defaultMinSize(minWidth = 104.dp)) { back?.let { MbBandButton(R.drawable.ic_arrow_left, androidx.compose.ui.res.stringResource(R.string.action_back), it) } }
-                    Box(Modifier.weight(1f).padding(top = space.s3), contentAlignment = Alignment.TopCenter) { portrait?.invoke() }
-                    Row(Modifier.defaultMinSize(minWidth = 104.dp), horizontalArrangement = Arrangement.spacedBy(space.s2, Alignment.End), content = actions)
+        MbNoStretch {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                MbHeaderBand(Modifier.onSizeChanged { bandHeight = it.height }, bottomPadding = space.s4) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Box(Modifier.defaultMinSize(minWidth = 104.dp)) { back?.let { MbBandButton(R.drawable.ic_arrow_left, androidx.compose.ui.res.stringResource(R.string.action_back), it) } }
+                        Box(Modifier.weight(1f).padding(top = space.s3), contentAlignment = Alignment.TopCenter) { portrait?.invoke() }
+                        Row(Modifier.defaultMinSize(minWidth = 104.dp), horizontalArrangement = Arrangement.spacedBy(space.s2, Alignment.End), content = actions)
+                    }
+                    header()
                 }
-                header()
+                tabs?.invoke()
+                content()
             }
-            tabs?.invoke()
-            content()
         }
         if (collapsed) {
             Column(Modifier.fillMaxWidth()) {

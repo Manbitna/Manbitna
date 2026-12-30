@@ -5197,6 +5197,7 @@
     <string name="school_line_employees">الإدارة والخدمات</string>
     <string name="school_line_tuition">الرسوم والدفعات</string>
     <string name="school_line_admin">السنة والقاعات والصلاحيات والجرد</string>
+    <string name="notification_category_col">الفئة</string>
     <string name="notification_channel_push">إشعار</string>
     <string name="notification_channel_email">بريد</string>
     <string name="notification_email_address">يصل البريد إلى %1$s</string>
@@ -5356,6 +5357,7 @@
     <string name="paper_state_entered">أُدخلت</string>
     <string name="paper_way_of_working">طريقة العمل</string>
     <string name="paper_on_paper">على الورق</string>
+    <string name="paper_on_app">على التطبيق</string>
     <string name="paper_use_app">يعمل بالتطبيق</string>
     <string name="paper_use_paper">يعمل على الورق</string>
     <string name="paper_sheet">ورقة رقم</string>

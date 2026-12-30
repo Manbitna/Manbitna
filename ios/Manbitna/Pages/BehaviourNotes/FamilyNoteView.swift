@@ -111,7 +111,7 @@ struct FamilyNoteView: View {
                 FamilyCopyCard(copy: copy, date: BehaviourWords.day(copy.sentAt, zone: env.timezone, monthNames: monthNames, l10n: l10n, digits: digits))
                     .accessibilityIdentifier("behaviour.family.copy")
                 if copy.withdrawnReason == nil, let detail = notice.detail {
-                    InboxFeedback(actions: notice.actions)
+                    InboxFeedback(actions: notice.actions, showsSpinner: !detail.canAcknowledge)
                     if detail.canAcknowledge {
                         MbButton(l10n.t("behaviour-family-acknowledge"), size: .wide, loading: notice.actions.busy) {
                             Task { await notice.acknowledge() }

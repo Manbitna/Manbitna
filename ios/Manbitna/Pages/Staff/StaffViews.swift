@@ -436,16 +436,12 @@ struct StaffDetailView: View {
                     NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
                     if case .ended(let count) = model.notice, count > 0 { leftSessions(count, format) }
                     if let detail = model.detail {
-                        if let insured = detail.insured, !selfView {
-                            InsuranceRow(insured: insured) { value in Task { await mark(detail.id, value) } }
-                        }
-                        if !selfView { WriteButton(id: detail.id, audience: .staff) }
-                        if !selfView && detail.endsOn == nil {
-                            InviteRecordAction(personId: detail.personId, name: detail.name, account: detail.account)
-                            // The office without the right to invite learns who has it (057 FR-018: no invitation state).
-                            if detail.account == nil && !detail.hasAccount { MbFieldMessage(text: l10n.t("guardians-invitation-ask")) }
-                        }
                         facts(format)
+                        if !selfView { WriteButton(id: detail.id, audience: .staff) }
+                        if !selfView && detail.endsOn == nil && detail.account == nil && !detail.hasAccount {
+                            // The office without the right to invite learns who has it (057 FR-018: no invitation state).
+                            MbFieldMessage(text: l10n.t("guardians-invitation-ask"))
+                        }
                         availability(format)
                     } else if model.failure == nil {
                         MbSkeleton(rows: 4)
@@ -457,7 +453,7 @@ struct StaffDetailView: View {
             .onChange(of: inviter?.revision) { Task { await load() } }
             // An unsaved week is unsent input: a pull would replace it with the school's (028 FR-037).
             .task(id: staffId) { onPaper = try? await paperState() }
-            .mbLoad(owner: model, name: "detail") {
+            .mbLoad(id: staffId ?? "me", owner: model, name: "detail") {
                 if model.hasUnsavedAvailability { return true }
                 await load()
                 return model.failure == nil
@@ -572,6 +568,14 @@ struct StaffDetailView: View {
                         from: detail.startsOn, to: detail.endsOn, openKey: "staff-dates-open", rangeKey: "staff-dates-range"
                     ))
                 }
+                if let insured = detail.insured, !selfView {
+                    MbHairline()
+                    InsuranceRow(insured: insured) { value in Task { await mark(detail.id, value) } }
+                }
+                if !selfView && detail.endsOn == nil, let account = detail.account, account.state != "account" {
+                    MbHairline()
+                    InviteRecordAction(personId: detail.personId, name: detail.name, account: account)
+                }
             }
             .background(theme.colors.surface, in: shape)
             .overlay(shape.strokeBorder(theme.colors.line, lineWidth: Tokens.Size.hair))
@@ -612,8 +616,8 @@ struct StaffDetailView: View {
         }
         if model.hasUnsavedAvailability {
             MbFieldMessage(text: l10n.t("staff-availability-unsaved"))
-            HStack(spacing: Tokens.Space.s2) {
-                MbButton(l10n.t("staff-availability-discard"), variant: .secondary) { model.discardAvailability() }
+            MbButtonRow {
+                MbButton(l10n.t("staff-availability-discard"), variant: .secondary, size: .wide) { model.discardAvailability() }
                 MbButton(l10n.t("staff-availability-save"), size: .wide, loading: model.loading) {
                     Task { await model.saveAvailability() }
                 }
@@ -671,8 +675,8 @@ private struct StaffEditSheet: View {
                 MbDetails(rows: [MbDetailRow(label: l10n.t("staff-starts-label"), value: format.date(detail.startsOn))])
             }
             FailureBanner(failure: model.failure) { model.failure = nil }
-            MbButton(
-                l10n.t("action-save"), size: .wide, loading: model.loading,
+            MbSheetButtons(
+                confirm: l10n.t("action-save"), loading: model.loading,
                 // A number is replaced, never cleared.
                 enabled: (detail.phone == nil || !phone.schedTrimmed.isEmpty)
                     && (!replaced || reason.schedTrimmed.count >= MbDialog.minimumReasonLength)
@@ -706,9 +710,10 @@ private struct EndStaffSheet: View {
             SchedDateField(label: l10n.t("staff-end-date"), value: $date, format: format)
             MbTextArea(label: l10n.t("field-reason-required"), text: $reason)
             FailureBanner(failure: model.failure) { model.failure = nil }
-            MbButton(
-                l10n.t("staff-end"), variant: .danger, loading: model.loading,
-                enabled: date != nil && reason.schedTrimmed.count >= MbDialog.minimumReasonLength
+            MbSheetButtons(
+                confirm: l10n.t("staff-end"), loading: model.loading,
+                enabled: date != nil && reason.schedTrimmed.count >= MbDialog.minimumReasonLength,
+                danger: true
             ) {
                 guard let date else { return }
                 Task {

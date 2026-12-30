@@ -52,6 +52,8 @@ import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbCheckbox
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbOption
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.ui.components.MbButtonRow
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSegmented
 import com.manbitna.app.ui.components.MbStatusChip
@@ -324,7 +326,7 @@ private fun SuggestionDetailView(state: SuggestionDetail, identity: SuggestionId
                 BasicText(item.text, Modifier.fillMaxWidth(), style = textStyle())
             }
         }
-        if (item.events.isNotEmpty()) item(key = "replies") { MbSectionHeader(stringResource(R.string.suggestions_reply)) }
+        if (item.events.isNotEmpty()) item(key = "replies") { MbSectionHeader(stringResource(R.string.suggestions_reply), horizontalPadding = 0.dp) }
         items(item.events.size, key = { "event-$it" }) { index ->
             val event = item.events[index]
             Column(verticalArrangement = Arrangement.spacedBy(space.s1)) {
@@ -348,10 +350,10 @@ private fun SuggestionDetailView(state: SuggestionDetail, identity: SuggestionId
         item(key = "decide") {
             var sheet by rememberSaveable { mutableStateOf(false) }
             Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
-                MbSectionHeader(stringResource(if (item.decided) R.string.suggestions_correct else R.string.suggestions_decide))
-                Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-                    MbButton(stateLabel("adopted"), { state.choice = "adopted"; sheet = true }, Modifier.weight(1f), enabled = !state.busy)
-                    MbButton(stateLabel("deferred"), { state.choice = "deferred"; sheet = true }, Modifier.weight(1f),
+                MbSectionHeader(stringResource(if (item.decided) R.string.suggestions_correct else R.string.suggestions_decide), horizontalPadding = 0.dp)
+                MbButtonRow { button ->
+                    MbButton(stateLabel("adopted"), { state.choice = "adopted"; sheet = true }, button, enabled = !state.busy)
+                    MbButton(stateLabel("deferred"), { state.choice = "deferred"; sheet = true }, button,
                         variant = MbButtonVariant.Secondary, enabled = !state.busy)
                 }
                 if (state.saved) MbBanner(MbBannerKind.Success, stringResource(R.string.suggestions_decision_saved))
@@ -371,12 +373,13 @@ private fun SuggestionDetailView(state: SuggestionDetail, identity: SuggestionId
                             enabled = !state.busy, error = state.errors["correctionReason"],
                         )
                     }
-                    MbButton(
-                        stringResource(R.string.suggestions_save), { scope.launch { state.decide(); if (state.saved) sheet = false } },
-                        Modifier.fillMaxWidth(),
+                    com.manbitna.app.ui.components.MbSheetButtons(
+                        confirm = stringResource(R.string.suggestions_save),
                         enabled = state.choice.isNotEmpty() && state.explanation.isNotBlank() && !state.busy &&
                             (!item.decided || state.reason.isNotBlank()) && lengthOf(state.explanation) <= MAX_SUGGESTION_CHARS,
                         loading = state.busy,
+                        onCancel = { sheet = false },
+                        onConfirm = { scope.launch { state.decide(); if (state.saved) sheet = false } },
                     )
                 }
             }

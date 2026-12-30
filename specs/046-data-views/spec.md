@@ -167,3 +167,12 @@ A guardian opens attendance or the statement, and a teacher opens registers or a
 - The list of duplicates stays a pair of cards per row; it takes the views, bar and footer only.
 - Selections are not kept between visits, and filters are not saved per person.
 - Dependencies: 038 (cancel a session), 041 (notification center), 045 (PDF).
+
+## Amendment (2026-12-30): mobile row actions, toolbar, and tab fade
+
+Approved in [mockups](../../design/mockups/062-mobile-screen-fixes/) (iOS and Android parity):
+
+- Row `answers` and crowded `chip + button` blocks render in `MbListRow.below` across the full row width below the name and `⋮`, keeping `⋮` aligned with the title.
+- On the pending-enrolment (`applicant`) view, `رفض` uses the danger outline variant (`.danger`), paired equally with `.tinted` `قبول`.
+- At normal text sizes, the data bar keeps search and icons on one row using the short `بحث` placeholder when crowded (the full `searchLabel` remains the accessibility label); it wraps only at accessibility text sizes.
+- `MbViewTabs` uses a narrower 36pt/dp overflow fade so adjacent tab labels stay legible beside the scroll chevron.

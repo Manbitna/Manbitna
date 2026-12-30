@@ -108,22 +108,23 @@ fun MbCallSheetContent(
             kind = MbStatusKind.Neutral,
             label = stringResource(if (phoneVerified) R.string.number_verified else R.string.number_unverified),
         )
-        MbButton(
-            text = stringResource(R.string.call_action),
-            icon = R.drawable.ic_phone,
-            size = MbButtonSize.Wide,
-            modifier = Modifier.semantics { contentDescription = callAria },
-            onClick = {
-                onBeforeDial?.invoke()
-                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneE164"))
-                onDial(intent)
-            },
-        )
-        MbButton(
-            text = stringResource(R.string.call_sheet_close),
-            variant = MbButtonVariant.Secondary,
-            size = MbButtonSize.Wide,
-            onClick = onDismiss,
-        )
+        com.manbitna.app.ui.components.MbButtonRow { button ->
+            MbButton(
+                text = stringResource(R.string.call_sheet_close),
+                variant = MbButtonVariant.Secondary,
+                modifier = button,
+                onClick = onDismiss,
+            )
+            MbButton(
+                text = stringResource(R.string.call_action),
+                icon = R.drawable.ic_phone,
+                modifier = button.semantics { contentDescription = callAria },
+                onClick = {
+                    onBeforeDial?.invoke()
+                    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phoneE164"))
+                    onDial(intent)
+                },
+            )
+        }
     }
 }

@@ -102,14 +102,11 @@ struct ChildItemCards: View {
                     .mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg).mbLineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 2)
-                HStack {
-                    Spacer(minLength: 0)
-                    // 040 FR-014: «قراءة الملاحظة», or the calmer «قراءة الإشادة».
-                    let praise = item.praise == true
-                    let read = praise ? "behaviour-family-read-praise" : BehaviourFamily.isNote(item) ? "behaviour-family-read" : "child-items-open"
-                    MbButton(l10n.t(read), variant: praise ? .secondary : .tinted) { open(childItemRoute(item)) }
-                }
-                .padding(.top, 10)
+                // 040 FR-014: «قراءة الملاحظة», or the calmer «قراءة الإشادة».
+                let praise = item.praise == true
+                let read = praise ? "behaviour-family-read-praise" : BehaviourFamily.isNote(item) ? "behaviour-family-read" : "child-items-open"
+                MbButton(l10n.t(read), variant: praise ? .secondary : .tinted, size: .wide) { open(childItemRoute(item)) }
+                    .padding(.top, 10)
             }
             .padding(.horizontal, Tokens.Space.s4)
             .padding(.vertical, 14)

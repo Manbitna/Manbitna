@@ -52,6 +52,7 @@ import com.manbitna.app.ui.components.MbListCard
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbRadioGroup
+import androidx.compose.ui.unit.dp
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbTextArea
@@ -434,7 +435,7 @@ private fun CorrectSheet(
             verticalArrangement = Arrangement.spacedBy(space.s3),
         ) {
             detail.current?.let { v ->
-                MbSectionHeader(stringResource(R.string.behaviour_correct_original))
+                MbSectionHeader(stringResource(R.string.behaviour_correct_original), horizontalPadding = 0.dp)
                 FamilyCopyCard(
                     com.manbitna.app.api.BehaviourFamilyCopy(
                         note.studentName, v.kind, stringResource(kindWord(v.kind)), v.motiveLabels, v.text,

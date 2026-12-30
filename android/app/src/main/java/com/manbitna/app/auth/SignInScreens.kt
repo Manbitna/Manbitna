@@ -92,18 +92,6 @@ fun SignInFlow(viewModel: SignInViewModel) {
                     SignInStep.Code -> CodeStep(state, viewModel)
                     SignInStep.Invitation -> InvitationStep(state, viewModel)
                 }
-                if (state.loading) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MbSpinner(size = 24.dp)
-                        BasicText(
-                            text = stringResource(R.string.loading),
-                            style = LocalMbType.current.small.copy(color = colors.fg2),
-                        )
-                    }
-                }
             }
         }
     }
@@ -146,11 +134,6 @@ private fun ColumnScope.CodeStep(state: SignInUiState, viewModel: SignInViewMode
         style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg, textAlign = TextAlign.Center, textDirection = TextDirection.Ltr),
         modifier = Modifier.fillMaxWidth(),
     )
-    MbLink(
-        text = stringResource(R.string.sign_in_change_email),
-        onClick = viewModel::backToEmail,
-        modifier = Modifier.align(Alignment.CenterHorizontally),
-    )
     if (state.resent && state.errorTitle == null && state.failure == null) MbBanner(MbBannerKind.Info, stringResource(R.string.sign_in_code_requested))
     ErrorBanner(state)
     MbCodeInput(
@@ -177,14 +160,22 @@ private fun ColumnScope.CodeStep(state: SignInUiState, viewModel: SignInViewMode
         enabled = !state.loading && state.code.isNotBlank(),
         modifier = Modifier.fillMaxWidth(),
     )
-    MbButton(
-        text = stringResource(R.string.sign_in_code_resend),
-        onClick = viewModel::requestCode,
-        variant = MbButtonVariant.Secondary,
-        size = MbButtonSize.Wide,
-        enabled = !state.loading,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    com.manbitna.app.ui.components.MbButtonRow { button ->
+        MbButton(
+            text = stringResource(R.string.sign_in_code_resend),
+            onClick = viewModel::requestCode,
+            variant = MbButtonVariant.Quiet,
+            enabled = !state.loading,
+            modifier = button,
+        )
+        MbButton(
+            text = stringResource(R.string.sign_in_change_email),
+            onClick = viewModel::backToEmail,
+            variant = MbButtonVariant.Quiet,
+            enabled = !state.loading,
+            modifier = button,
+        )
+    }
 }
 
 @Composable

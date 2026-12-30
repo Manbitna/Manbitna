@@ -6,9 +6,6 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import com.manbitna.api.KtorManbitnaApi
 import com.manbitna.app.BuildConfig
 import com.manbitna.app.R
+import com.manbitna.app.ui.components.MbDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -81,30 +79,29 @@ internal fun FirstLoginPushPrompt(api: KtorManbitnaApi, membershipId: String, se
         }
     }
     if (!BuildConfig.INBOX_DEMO && !offline && pending && !registrations.registered(membershipId)) {
-        AlertDialog(
-            onDismissRequest = { finish(false) },
-            title = { Text(stringResource(R.string.inbox_push_enable)) },
-            text = { Text(stringResource(R.string.inbox_first_login_explanation)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    ensureInboxChannels(context)
-                    when {
-                        inboxRegistrationAllowed(context) -> {
-                            finish(true)
-                            enable()
-                        }
-                        Build.VERSION.SDK_INT >= 33 -> {
-                            finish(false)
-                            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        else -> {
-                            finish(false)
-                            Toast.makeText(context, unavailable, Toast.LENGTH_LONG).show()
-                        }
+        MbDialog(
+            title = stringResource(R.string.inbox_push_enable),
+            body = stringResource(R.string.inbox_first_login_explanation),
+            confirmLabel = stringResource(R.string.inbox_push_enable),
+            cancelLabel = stringResource(R.string.school_install_later),
+            onDismiss = { finish(false) },
+            onConfirm = {
+                ensureInboxChannels(context)
+                when {
+                    inboxRegistrationAllowed(context) -> {
+                        finish(true)
+                        enable()
                     }
-                }) { Text(stringResource(R.string.inbox_push_enable)) }
+                    Build.VERSION.SDK_INT >= 33 -> {
+                        finish(false)
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    else -> {
+                        finish(false)
+                        Toast.makeText(context, unavailable, Toast.LENGTH_LONG).show()
+                    }
+                }
             },
-            dismissButton = { TextButton(onClick = { finish(false) }) { Text(stringResource(R.string.school_install_later)) } },
         )
     }
 }

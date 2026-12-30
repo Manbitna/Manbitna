@@ -105,9 +105,29 @@ struct AbsenceDetailView: View {
     private func officeHeader(_ absence: AbsenceRecord) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             summary(absence)
-            if absence.status == "reported" { confirmAction(absence) }
             if let problem = model.problem { AbsenceProblemBanner(error: problem) }
-            if absence.status != "withdrawn" { withdraw(absence) }
+            if absence.status != "withdrawn" {
+                MbButtonRow {
+                    MbButton(l10n.t("absence-action-withdraw"), variant: .danger, size: .wide, loading: model.loading) { withdrawing = true }
+                        .accessibilityIdentifier("absence.withdraw")
+                    if absence.status == "reported" {
+                        MbButton(l10n.t("absence-action-confirm"), size: .wide, loading: model.loading) { Task { await model.confirm(absence.id) } }
+                    }
+                }
+                .padding(.horizontal, Tokens.Space.s4)
+                .mbDialog(
+                    isPresented: $withdrawing, title: l10n.t("absence-action-withdraw"),
+                    message: "\(absence.staff.name) · \(AbsenceFormat.range(absence.startsAt, absence.endsAt, kit.setting, l10n: l10n, digits: digits))",
+                    confirmLabel: l10n.t("absence-action-withdraw"), cancelLabel: l10n.t("action-cancel"), destructive: true,
+                    reasonRequired: true, reason: $withdrawReason, reasonLabel: l10n.t("absence-field-withdraw-reason"),
+                    onConfirm: {
+                        Task { if await model.withdraw(absence.id, reason: withdrawReason) {
+                            withdrawReason = ""
+                            inviter?.toast.show(l10n.t("absence-withdrawn-toast"))
+                        } }
+                    }
+                )
+            }
             MbSectionHeader(text: l10n.t("absence-affected-title"), count: digits.format(absence.affectedSessions.count))
         }
         .frame(maxWidth: .infinity, alignment: .leading)

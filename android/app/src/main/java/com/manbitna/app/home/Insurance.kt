@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -73,11 +74,27 @@ fun insuranceBulk(mark: (JSONObject, Boolean) -> Unit, body: () -> JSONObject): 
     MbDataAction(stringResource(R.string.insurance_unmark), R.drawable.ic_circle_minus) { mark(body(), false) },
 )
 
-/** A record's status and the button that flips it. */
+/** A record's status and the button that flips it, framed as a card footer row. */
 @Composable
 fun InsuranceRow(insured: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        MbStatusChip(if (insured) MbStatusKind.Present else MbStatusKind.Neutral, insuranceLabel(insured))
+    val space = com.manbitna.app.ui.theme.LocalMbSpacing.current
+    val colors = com.manbitna.app.ui.theme.LocalMbColors.current
+    val type = com.manbitna.app.ui.theme.LocalMbType.current
+    androidx.compose.foundation.layout.Row(
+        modifier.fillMaxWidth().padding(horizontal = space.s4, vertical = space.s3),
+        Arrangement.SpaceBetween,
+        Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Row(
+            horizontalArrangement = Arrangement.spacedBy(space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.foundation.text.BasicText(
+                stringResource(R.string.insurance_col),
+                style = type.small.copy(color = colors.fg2, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+            )
+            MbStatusChip(if (insured) MbStatusKind.Present else MbStatusKind.Neutral, insuranceLabel(insured))
+        }
         MbButton(
             stringResource(if (insured) R.string.insurance_unmark else R.string.insurance_mark),
             { onChange(!insured) },

@@ -79,7 +79,7 @@ internal fun ReportAbsenceButton(model: AbsenceNoticesModel, modifier: Modifier 
     if (model.list?.canReport == true) {
         MbButton(
             stringResource(if (model.office) R.string.absence_notice_office_record else R.string.absence_notice_action), model::report,
-            modifier.fillMaxWidth(), icon = R.drawable.ic_calendar, size = MbButtonSize.Wide,
+            modifier.fillMaxWidth(), variant = com.manbitna.app.ui.components.MbButtonVariant.Tinted, icon = R.drawable.ic_calendar, size = MbButtonSize.Wide,
         )
     }
     AbsenceSheet(model, childName)

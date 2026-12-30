@@ -161,7 +161,7 @@ struct SupervisionPage: View {
             }
         }
         if let pupils = s.students {
-            MbSectionHeader(text: l10n.t("activities-tab-students"))
+            MbSectionHeader(text: l10n.t("activities-tab-students")).padding(.horizontal, -Tokens.Space.s4)
             if pupils.isEmpty { MbEmptyState(text: l10n.t("activities-no-students")) }
             ForEach(Array(pupils.enumerated()), id: \.offset) { _, pupil in
                 let answer: MbDataChip = switch pupil.answer {

@@ -447,11 +447,8 @@ struct FamilyHomeView: View {
                 .mbLineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 6)
-            HStack {
-                Spacer(minLength: 0)
-                MbButton(l10n.t("family-notice-open"), variant: .tinted) { open(SchoolRoute(.Inbox, id: notice.id)) }
-            }
-            .padding(.top, 10)
+            MbButton(l10n.t("family-notice-open"), variant: .tinted, size: .wide) { open(SchoolRoute(.Inbox, id: notice.id)) }
+                .padding(.top, 10)
         }
         .padding(.horizontal, Tokens.Space.s4)
         .padding(.vertical, 14)

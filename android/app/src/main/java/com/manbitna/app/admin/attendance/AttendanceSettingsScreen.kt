@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import com.manbitna.app.ui.components.MbSkeleton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -91,7 +91,7 @@ fun AttendanceSettingsScreen(
         val s = vm.settings
         if (s == null) {
             vm.problem?.let { MbBanner(MbBannerKind.Error, problemText(it), actionLabel = stringResource(R.string.sync_retry), onAction = { scope.launch { vm.load() } }) }
-                ?: CircularProgressIndicator()
+                ?: MbSkeleton(rows = 4)
             return@Column
         }
         var windowDays by rememberSaveable { mutableStateOf(s.correctionWindowTeachingDays.toString()) }

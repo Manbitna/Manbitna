@@ -158,9 +158,17 @@ struct MbSwitch: View {
     }
 }
 
-/// A locked switch that is on still reads as on (037 FR-002).
+/// Four distinct token states (009 amendment 2026-12-30; 037 FR-002):
+/// ON enabled = main/onMain, ON disabled = main@50%/onMain,
+/// OFF enabled = lineStrong/raised, OFF disabled = sunken+lineStrong border/surface.
 func mbSwitchTrack(on: Bool, enabled: Bool, _ colors: MbColors) -> Color {
-    on ? colors.main.opacity(enabled ? 1 : 0.5) : enabled ? colors.stone : colors.line
+    if on { return colors.main.opacity(enabled ? 1 : 0.5) }
+    return enabled ? colors.neutrals.lineStrong : colors.neutrals.sunken
+}
+
+func mbSwitchThumb(on: Bool, enabled: Bool, _ colors: MbColors) -> Color {
+    if on { return colors.onMain }
+    return enabled ? colors.raised : colors.surface
 }
 
 private struct MbSwitchStyle: ToggleStyle {
@@ -174,6 +182,8 @@ private struct MbSwitchStyle: ToggleStyle {
         let colors = theme.colors
         let on = configuration.isOn
         let track = mbSwitchTrack(on: on, enabled: isEnabled, colors)
+        let thumb = mbSwitchThumb(on: on, enabled: isEnabled, colors)
+        let border: Color = on ? .clear : colors.neutrals.lineStrong
         return Button { configuration.isOn.toggle() } label: {
             HStack(spacing: Tokens.Space.s3) {
                 if showsLabel {
@@ -183,14 +193,20 @@ private struct MbSwitchStyle: ToggleStyle {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ZStack(alignment: on ? .trailing : .leading) {
-                    Capsule().fill(track)
-                    Circle().fill(on ? colors.onMain : colors.bg).frame(width: 20, height: 20).padding(2)
+                    Capsule()
+                        .fill(track)
+                        .overlay(Capsule().strokeBorder(border, lineWidth: on ? 0 : Tokens.Size.hair))
+                    Circle()
+                        .fill(thumb)
+                        .shadow(color: colors.fg.opacity(on || !isEnabled ? 0 : 0.14), radius: 1, y: 1)
+                        .frame(width: 18, height: 18)
+                        .padding(3)
                 }
                 .frame(width: 44, height: 24)
                 .animation(reduceMotion ? nil : Tokens.Motion.ease.animation(duration: Double(Tokens.Motion.fastMs) / 1000), value: on)
             }
             .padding(.vertical, Tokens.Space.s2)
-            .frame(minHeight: target)
+            .frame(minWidth: showsLabel ? nil : target, minHeight: target)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

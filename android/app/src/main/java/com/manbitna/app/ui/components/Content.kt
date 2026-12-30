@@ -131,7 +131,7 @@ fun MbListRow(
                 .semantics {
                     if (selected) this.selected = true
                 }
-                .padding(horizontal = space.s4, vertical = if (dataRow) space.s2 else space.s3),
+                .padding(start = space.s4, end = space.s4, top = if (dataRow) space.s2 else space.s3, bottom = if (below != null) space.s2 else if (dataRow) space.s2 else space.s3),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(space.s3),
         ) {
@@ -157,7 +157,6 @@ fun MbListRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                below?.invoke()
             }
             if (trailing != null) {
                 trailing()
@@ -165,6 +164,11 @@ fun MbListRow(
             if (chevron) {
                 // ic_chevron_right mirrors in RTL, so it points onward in both directions.
                 Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = colors.fg2, modifier = Modifier.size(MbTokens.Size.iconMd))
+            }
+        }
+        if (below != null) {
+            Box(Modifier.fillMaxWidth().padding(start = space.s4, end = space.s4, bottom = if (dataRow) space.s3 else space.s2)) {
+                below()
             }
         }
         if (showDivider) {
@@ -219,6 +223,7 @@ fun MbSectionHeader(
     count: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    horizontalPadding: Dp? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -229,7 +234,7 @@ fun MbSectionHeader(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = space.touchTarget)
-            .padding(horizontal = space.s4),
+            .padding(horizontal = horizontalPadding ?: space.s4),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(space.s2),
     ) {

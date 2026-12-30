@@ -260,23 +260,29 @@ struct PresenceCallSheet: View {
             if let failure = model.failure { MbBanner(kind: .error, text: failure.api.userMessage(l10n)) }
             switch model.phase {
             case .ready, .starting, .dialing:
-                MbButton(l10n.t("call-action"), icon: "phone", size: .wide, loading: model.phase == .starting, enabled: model.phase != .starting) {
-                    Task { if let url = await model.startCall(fallbackNumber: "") { openURL(url) } }
+                MbButtonRow {
+                    MbButton(l10n.t("call-sheet-close"), variant: .secondary, size: .wide, action: onClose)
+                    MbButton(l10n.t("call-action"), icon: "phone", size: .wide, loading: model.phase == .starting, enabled: model.phase != .starting) {
+                        Task { if let url = await model.startCall(fallbackNumber: "") { openURL(url) } }
+                    }
+                    .accessibilityLabel(l10n.t("call-action-aria", guardian.name))
                 }
-                .accessibilityLabel(l10n.t("call-action-aria", guardian.name))
             case .asking, .saving:
                 MbRadioGroup(
                     legend: l10n.t("contact-outcome-label"),
                     options: StudentCallModel.outcomes.map { MbOption(id: $0, label: l10n.t("contact-outcome-\($0)")) },
                     selectedId: model.outcome
                 ) { model.outcome = $0 }
-                MbButton(l10n.t("contact-outcome-save"), size: .wide, loading: model.phase == .saving, enabled: model.outcome != nil) {
-                    Task { await model.saveOutcome() }
+                MbButtonRow {
+                    MbButton(l10n.t("call-sheet-close"), variant: .secondary, size: .wide, action: onClose)
+                    MbButton(l10n.t("contact-outcome-save"), size: .wide, loading: model.phase == .saving, enabled: model.outcome != nil) {
+                        Task { await model.saveOutcome() }
+                    }
                 }
             case .saved:
                 MbBanner(kind: .success, text: l10n.t("contact-saved-toast"))
+                MbButton(l10n.t("call-sheet-close"), variant: .secondary, size: .wide, action: onClose)
             }
-            MbButton(l10n.t("call-sheet-close"), variant: .secondary, size: .wide, action: onClose)
         }
         .padding(Tokens.Space.s4)
         .frame(maxHeight: .infinity, alignment: .top)

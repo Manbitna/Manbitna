@@ -605,7 +605,7 @@ internal fun StudentBalanceCard(balance: StudentBalance, currency: String, onAcc
     val type = LocalMbType.current
     val colors = LocalMbColors.current
     Column(Modifier.padding(start = space.s4, end = space.s4, bottom = space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
-        MbSectionHeader(stringResource(R.string.tuition_home_title))
+        MbSectionHeader(stringResource(R.string.tuition_home_title), horizontalPadding = 0.dp)
         Column(Modifier.fillMaxWidth().mbCard().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s2)) {
             if (balance.outstanding == 0L) {
                 BasicText(stringResource(R.string.tuition_nothing_due), style = type.body.copy(color = colors.fg2))

@@ -209,7 +209,7 @@ internal fun DirectReportsSheet(vm: ConversationsViewModel, onDismiss: () -> Uni
                     }
                 }
                 item {
-                    Row(Modifier.padding(sp.s4), horizontalArrangement = Arrangement.spacedBy(sp.s2)) {
+                    com.manbitna.app.ui.components.MbButtonRow(modifier = Modifier.padding(sp.s4)) { button ->
                         fun close(status: String) {
                             scope.launch {
                                 if (vm.closeReport(report.id, status)) {
@@ -219,13 +219,15 @@ internal fun DirectReportsSheet(vm: ConversationsViewModel, onDismiss: () -> Uni
                             }
                         }
                         MbButton(
-                            text = stringResource(R.string.conversations_direct_report_reviewed),
-                            onClick = { close("reviewed") },
-                        )
-                        MbButton(
                             text = stringResource(R.string.conversations_direct_report_dismissed),
                             variant = MbButtonVariant.Secondary,
+                            modifier = button,
                             onClick = { close("dismissed") },
+                        )
+                        MbButton(
+                            text = stringResource(R.string.conversations_direct_report_reviewed),
+                            modifier = button,
+                            onClick = { close("reviewed") },
                         )
                     }
                 }

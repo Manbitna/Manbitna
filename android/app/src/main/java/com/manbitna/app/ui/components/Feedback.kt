@@ -295,18 +295,17 @@ internal fun MbDialogContent(
                 required = true,
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(space.s2, Alignment.End),
-        ) {
+        MbButtonRow { button ->
             MbButton(
                 text = cancelLabel,
                 onClick = onDismiss,
+                modifier = button,
                 variant = MbButtonVariant.Secondary,
             )
             MbButton(
                 text = confirmLabel,
                 onClick = onConfirm,
+                modifier = button,
                 variant = if (destructive) MbButtonVariant.DangerFill else MbButtonVariant.Primary,
                 enabled = canConfirm,
             )

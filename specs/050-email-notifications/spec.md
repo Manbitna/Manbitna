@@ -197,3 +197,11 @@ Recipients, categories, triggers and access rules of those features do not chang
 - A paid email plan before release, recorded as a decision in this feature's plan (constitution, Cost and vendors) and set up through infrastructure as code.
 - 030 for suggestions.
 - 005, 037 to 041 and 047 for events, recipients and delivery.
+
+## Amendment (2026-12-30): mobile preferences UX
+
+Approved in [mockups](../../design/mockups/062-mobile-screen-fixes/) (iOS and Android parity):
+
+- Toggling a push or email switch updates optimistically with no top spinner, no layout jump, and no freezing of other switches. Writes run quietly; if one fails, only that switch reverts and a floating error toast appears above the bottom bar.
+- When push is unavailable on the current device, show `inbox-push-unavailable` in an info banner above the category card and keep push switches editable so preferences still apply on other devices.
+- Group mandatory categories first, render the `الفئة | إشعار | بريد` table header with hairline dividers between rows, show the account email line when available, and omit the redundant 037 "turn off optional alerts" button on iPhone (matching Android).

@@ -44,6 +44,7 @@ import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbRadioGroup
 import com.manbitna.app.ui.components.MbSearchField
+import androidx.compose.ui.unit.dp
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbSwitch
@@ -123,7 +124,7 @@ fun EnrolStudentScreen(
                 return@Column
             }
             // 2. Student details
-            MbSectionHeader(text = stringResource(R.string.students_section_student))
+            MbSectionHeader(text = stringResource(R.string.students_section_student), horizontalPadding = 0.dp)
             MbProfilePhotoPicker(photo)
             MbTextField(
                 value = state.nameAr,
@@ -195,9 +196,9 @@ fun EnrolStudentScreen(
             )
 
             // 3. Guardian sections
-            MbSectionHeader(text = stringResource(R.string.students_section_guardians))
+            MbSectionHeader(text = stringResource(R.string.students_section_guardians), horizontalPadding = 0.dp)
             // 1. Search before adding (US5-3, FR-018)
-            MbSectionHeader(text = stringResource(R.string.students_search_people))
+            MbSectionHeader(text = stringResource(R.string.students_search_people), horizontalPadding = 0.dp)
             MbSearchField(
                 query = state.searchQuery,
                 onQueryChange = viewModel::setSearchQuery,
@@ -307,7 +308,7 @@ private fun GuardianDraftSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(space.s2),
     ) {
-        MbSectionHeader(text = stringResource(R.string.guardians_section_n, (index + 1).toString()))
+        MbSectionHeader(text = stringResource(R.string.guardians_section_n, (index + 1).toString()), horizontalPadding = 0.dp)
         if (draft.existingLabel != null) {
             MbBanner(
                 kind = MbBannerKind.Info,

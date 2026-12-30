@@ -28,7 +28,7 @@ struct EditStudentPage: View {
         }
         .background(theme.colors.bg)
         // A form: no pull, which would replace what is being typed (028 FR-037).
-        .mbLoad(id: studentId, refreshable: false) { await load() }
+        .mbLoad(id: studentId, refreshable: false) { await load(); return failure == nil }
     }
 
     private func load() async {

@@ -180,14 +180,13 @@ struct MbNotice: View {
                 }
                 .accessibilityElement(children: .combine)
             } else {
-                HStack(spacing: Tokens.Space.s2) {
-                    if let onAcknowledge {
-                        MbButton(l10n.t("inbox-acknowledge"), action: onAcknowledge)
-                    }
+                MbButtonRow {
                     if let onPrivateReply {
-                        MbButton(l10n.t("inbox-private-reply"), variant: .secondary, action: onPrivateReply)
+                        MbButton(l10n.t("inbox-private-reply"), variant: .secondary, size: .wide, action: onPrivateReply)
                     }
-                    Spacer(minLength: 0)
+                    if let onAcknowledge {
+                        MbButton(l10n.t("inbox-acknowledge"), size: .wide, action: onAcknowledge)
+                    }
                 }
             }
         }

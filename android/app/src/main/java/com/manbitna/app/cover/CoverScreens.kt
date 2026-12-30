@@ -32,6 +32,7 @@ import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbCheckbox
 import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbOption
+import androidx.compose.ui.unit.dp
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbSkeleton
@@ -120,7 +121,7 @@ fun CoverOptionsSheet(
             )
         }
 
-        MbSectionHeader(stringResource(R.string.cover_section_assign))
+        MbSectionHeader(stringResource(R.string.cover_section_assign), horizontalPadding = 0.dp)
         if (opts.free.isEmpty()) BasicText(stringResource(R.string.cover_options_none_free), style = muted)
         MbSelect(
             options = substituteOptions(opts), selectedId = selected?.staffId, onSelect = { selectedId = it },
@@ -153,7 +154,7 @@ fun CoverOptionsSheet(
             Modifier.fillMaxWidth(), loading = vm.loading, enabled = selected != null,
         )
 
-        MbSectionHeader(stringResource(R.string.cover_section_uncovered))
+        MbSectionHeader(stringResource(R.string.cover_section_uncovered), horizontalPadding = 0.dp)
         BasicText(stringResource(R.string.cover_section_uncovered_hint), style = muted)
         MbTextArea(note, { note = it }, stringResource(R.string.cover_options_uncovered_note), maxChars = 280, required = true)
         MbButton(
@@ -163,7 +164,7 @@ fun CoverOptionsSheet(
         )
 
         if (opts.canCancel) {
-            MbSectionHeader(stringResource(R.string.cover_section_cancel))
+            MbSectionHeader(stringResource(R.string.cover_section_cancel), horizontalPadding = 0.dp)
             BasicText(stringResource(R.string.cover_section_cancel_hint), style = muted)
             MbButton(stringResource(R.string.cover_action_cancel), onCancelSession, Modifier.fillMaxWidth(), MbButtonVariant.Danger)
         }

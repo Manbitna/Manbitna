@@ -43,6 +43,7 @@ fun HistoryTab(
     var events by rememberKept("history", studentId) { mutableStateOf<List<HistoryEvent>>(emptyList()) }
     var nextCursor by rememberKept("history-next", studentId) { mutableStateOf<String?>(null) }
     var error by rememberKept("history-error", studentId) { mutableStateOf<String?>(null) }
+    var loaded by rememberKept("history-loaded", studentId) { mutableStateOf(false) }
 
     suspend fun load(cursor: String? = null) {
         when (val r = studentRequest { api.getStudentHistory(membershipId, studentId, cursor = cursor, limit = 25) }) {
@@ -50,27 +51,41 @@ fun HistoryTab(
                 events = if (cursor == null) r.value.items else events + r.value.items
                 nextCursor = r.value.nextCursor
                 error = null
+                loaded = true
             }
-            is ApiResult.Err -> error = r.problem.title
+            is ApiResult.Err -> {
+                error = r.problem.title
+                loaded = true
+            }
         }
     }
 
     LoadEffect("history", studentId, failed = { error != null }) { load() }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (error != null) MbBanner(kind = MbBannerKind.Error, text = error!!, modifier = Modifier.padding(space.s4))
-        if (events.isEmpty()) {
+    Column(modifier = modifier.fillMaxWidth().padding(space.s4)) {
+        if (error != null) MbBanner(kind = MbBannerKind.Error, text = error!!, modifier = Modifier.padding(bottom = space.s3))
+        if (!loaded && error == null) {
+            com.manbitna.app.ui.components.MbSkeleton(rows = 3)
+            return
+        }
+        if (events.isEmpty() && loaded && error == null) {
             MbEmptyState(text = stringResource(R.string.history_empty))
             return
         }
         val dates = schoolDates()
-        events.forEach { e ->
-            val meta = buildList {
-                e.effectiveOn?.let { add(dates.date(it)) }
-                e.actorName?.let { add(it) }
-                e.reason?.let { add("${stringResource(R.string.history_reason)}: $it") }
-            }.joinToString(" · ")
-            MbListRow(primary = e.summary, secondary = meta.ifEmpty { dates.moment(e.occurredAt) })
+        com.manbitna.app.ui.components.MbListCard {
+            events.forEachIndexed { index, e ->
+                val meta = buildList {
+                    e.effectiveOn?.let { add(dates.date(it)) }
+                    e.actorName?.let { add(it) }
+                    e.reason?.let { add("${stringResource(R.string.history_reason)}: $it") }
+                }.joinToString(" · ")
+                MbListRow(
+                    primary = e.summary,
+                    secondary = meta.ifEmpty { dates.moment(e.occurredAt) },
+                    showDivider = index < events.lastIndex,
+                )
+            }
         }
         if (nextCursor != null) {
             MbButton(
@@ -78,7 +93,7 @@ fun HistoryTab(
                 variant = MbButtonVariant.Secondary,
                 size = MbButtonSize.Wide,
                 onClick = { scope.launch { load(nextCursor) } },
-                modifier = Modifier.padding(space.s4),
+                modifier = Modifier.fillMaxWidth().padding(top = space.s3),
             )
         }
     }

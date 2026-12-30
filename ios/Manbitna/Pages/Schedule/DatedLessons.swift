@@ -84,6 +84,7 @@ struct LessonBlocks: View {
         let detail = [lesson.teacher ?? l10n.t("schedule-no-teacher"), lesson.room, lesson.extra?.type].compactMap { $0 } + lesson.notes
         return MbListRow(
             primary: lesson.group, secondary: detail.joined(separator: " · "), showDivider: !last,
+            trailingIsAction: remind(lesson) != nil,
             onTap: { open(lesson) },
             trailing: {
                 HStack(spacing: Tokens.Space.s2) {

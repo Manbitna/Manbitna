@@ -218,22 +218,21 @@ fun MbNotice(
                         )
                     }
                 } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(space.s2),
-                    ) {
-                        if (onAcknowledge != null) {
-                            MbButton(
-                                text = stringResource(R.string.inbox_acknowledge),
-                                onClick = onAcknowledge,
-                                variant = MbButtonVariant.Primary,
-                            )
-                        }
+                    MbButtonRow { button ->
                         if (onPrivateReply != null) {
                             MbButton(
                                 text = stringResource(R.string.inbox_private_reply),
                                 onClick = onPrivateReply,
+                                modifier = button,
                                 variant = MbButtonVariant.Secondary,
+                            )
+                        }
+                        if (onAcknowledge != null) {
+                            MbButton(
+                                text = stringResource(R.string.inbox_acknowledge),
+                                onClick = onAcknowledge,
+                                modifier = button,
+                                variant = MbButtonVariant.Primary,
                             )
                         }
                     }

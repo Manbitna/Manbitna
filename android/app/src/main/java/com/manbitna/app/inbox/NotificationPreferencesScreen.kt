@@ -46,6 +46,7 @@ import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
@@ -73,9 +74,12 @@ private fun NotificationPreferencesContent(
     val context = LocalContext.current
     val registrations = remember(context, token) { PushRegistrations(context, token) }
     val actions = rememberInboxActions()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val writeMutex = remember { kotlinx.coroutines.sync.Mutex() }
     var updated by remember { mutableStateOf<NotificationPreferences?>(null) }
     var permissionDenied by remember { mutableStateOf(false) }
     var categories by rememberKept("categories", membershipId) { mutableStateOf<NotificationCategories?>(null) }
+    val saveFailed = stringResource(R.string.inbox_request_failed)
     LifecycleResumeEffect(context) {
         if (inboxPushAllowed(context)) permissionDenied = false
         onPauseOrDispose { }
@@ -93,6 +97,42 @@ private fun NotificationPreferencesContent(
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && inboxRegistrationAllowed(context)) enable() else permissionDenied = true
     }
+    fun toggleOptimistic(code: String, channel: String, next: Boolean) {
+        val current = categories ?: return
+        val previous = current.categories.firstOrNull { it.category == code } ?: return
+        val was = if (channel == "push") previous.enabled else previous.emailEnabled
+        if (was == next) return
+        // Flip immediately without setting actions.busy (050 amendment 2026-12-30).
+        categories = current.copy(
+            categories = current.categories.map { item ->
+                if (item.category != code) item
+                else if (channel == "push") item.copy(enabled = next)
+                else item.copy(emailEnabled = next)
+            },
+        )
+        val key = inboxCommandKey()
+        scope.launch {
+            writeMutex.lock()
+            try {
+                membership.setNotificationCategory(code, next, channel, key)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                categories = categories?.let { latest ->
+                    latest.copy(
+                        categories = latest.categories.map { item ->
+                            if (item.category != code) item
+                            else if (channel == "push") item.copy(enabled = was)
+                            else item.copy(emailEnabled = was)
+                        },
+                    )
+                }
+                android.widget.Toast.makeText(context, error.message?.takeIf { it.isNotBlank() } ?: saveFailed, android.widget.Toast.LENGTH_LONG).show()
+            } finally {
+                writeMutex.unlock()
+            }
+        }
+    }
     InboxPage(R.string.inbox_alert_preferences, modifier, back) {
         InboxLoad("preferences", actions, {
             val preferences = membership.preferences()
@@ -100,80 +140,78 @@ private fun NotificationPreferencesContent(
             preferences
         }) { first, _ ->
             val preferences = updated ?: first
+            val wrongEnv = preferences.demo != BuildConfig.INBOX_DEMO
+            if (wrongEnv || permissionDenied || actions.error is PushUnavailable) {
+                com.manbitna.app.ui.components.MbBanner(
+                    kind = com.manbitna.app.ui.components.MbBannerKind.Info,
+                    text = stringResource(R.string.inbox_push_unavailable),
+                )
+            }
             categories?.let { loaded ->
-                // Show only categories already enforced by the current dispatch pipeline.
-                val shown = loaded.categories.mapNotNull { category ->
+                if (!loaded.emailAvailable) {
+                    com.manbitna.app.ui.components.MbBanner(
+                        kind = com.manbitna.app.ui.components.MbBannerKind.Info,
+                        text = stringResource(R.string.notification_email_unavailable),
+                    )
+                }
+                // Group mandatory rows first (050 amendment 2026-12-30).
+                val known = loaded.categories.mapNotNull { category ->
                     notificationCategoryLabel(category.category)?.let { category to it }
                 }
-                if (!loaded.emailAvailable) InboxText(stringResource(R.string.notification_email_unavailable))
+                val shown = known.filter { it.first.mandatory } + known.filter { !it.first.mandatory }
                 if (shown.isNotEmpty()) {
                     MbListCard {
                         NotificationChannelHeader()
                         shown.forEach { (category, label) ->
-                            fun set(channel: String, enabled: Boolean) = actions.write { key ->
-                                categories = membership.setNotificationCategory(category.category, enabled, channel, key)
-                            }
                             HorizontalDivider(color = LocalMbColors.current.line)
                             NotificationCategoryRow(
                                 stringResource(label), category.mandatory, category.enabled, category.emailEnabled,
-                                !actions.busy, loaded.emailAvailable,
-                                onPush = { set("push", it) }, onEmail = { set("email", it) },
+                                true, loaded.emailAvailable,
+                                onPush = { toggleOptimistic(category.category, "push", it) },
+                                onEmail = { toggleOptimistic(category.category, "email", it) },
                             )
                         }
                     }
                 }
             }
-            if (preferences.demo != BuildConfig.INBOX_DEMO) {
-                InboxText(stringResource(R.string.inbox_push_unavailable))
-                return@InboxLoad
-            }
-            val enrolled = preferences.pushRegistered &&
-                (BuildConfig.INBOX_DEMO || registrations.registered(membershipId))
-            if (permissionDenied || actions.error is PushUnavailable) {
-                InboxText(stringResource(R.string.inbox_push_unavailable))
-            }
-            if (enrolled) {
-                val optional = categories?.categories.orEmpty().filter { !it.mandatory }
-                if (optional.isNotEmpty()) {
-                    val allOff = optional.all { !it.enabled }
-                    val turnOn = allOff
-                    InboxButton(if (allOff) R.string.inbox_push_optional_on else R.string.inbox_push_optional_off, !actions.busy) {
-                        actions.write { _ ->
-                            for (cat in optional.filter { it.enabled != turnOn }) {
-                                categories = membership.setNotificationCategory(cat.category, turnOn, "push", inboxCommandKey())
-                            }
+            if (!wrongEnv) {
+                val enrolled = preferences.pushRegistered &&
+                    (BuildConfig.INBOX_DEMO || registrations.registered(membershipId))
+                if (!enrolled) {
+                    InboxButton(R.string.inbox_push_enable, !actions.busy) {
+                        when {
+                            BuildConfig.INBOX_DEMO || inboxRegistrationAllowed(context) -> enable()
+                            Build.VERSION.SDK_INT >= 33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            else -> permissionDenied = true
                         }
                     }
-                    if (!allOff) InboxText(stringResource(R.string.inbox_push_optional_off_hint))
                 }
-            } else {
-                InboxButton(R.string.inbox_push_enable, !actions.busy) {
-                    when {
-                        BuildConfig.INBOX_DEMO || inboxRegistrationAllowed(context) -> enable()
-                        Build.VERSION.SDK_INT >= 33 -> permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        else -> permissionDenied = true
+                // System permission is independent of category switches and can always be managed here.
+                if (!BuildConfig.INBOX_DEMO) {
+                    MbListCard {
+                        MbListRow(
+                            stringResource(R.string.android_notification_settings), chevron = true, showDivider = false,
+                            onClick = { openNotificationSettings(context) },
+                        )
                     }
-                }
-            }
-            // System permission is independent of category switches and can always be managed here. A row, not a second button.
-            if (!BuildConfig.INBOX_DEMO) {
-                MbListCard {
-                    MbListRow(
-                        stringResource(R.string.android_notification_settings), chevron = true, showDivider = false,
-                        onClick = { openNotificationSettings(context) },
-                    )
                 }
             }
         }
     }
 }
 
-private val ChannelColumn = 64.dp
+private val ChannelColumn = 56.dp
 
 @Composable
 private fun NotificationChannelHeader() {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Spacer(Modifier.weight(1f))
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.notification_category_col), Modifier.weight(1f),
+            style = LocalMbType.current.caption, color = LocalMbColors.current.fg2,
+        )
         listOf(R.string.notification_channel_push, R.string.notification_channel_email).forEach {
             Text(
                 stringResource(it), Modifier.width(ChannelColumn), textAlign = TextAlign.Center,
@@ -183,7 +221,7 @@ private fun NotificationChannelHeader() {
     }
 }
 
-/** One category with its push and email switches (050). Mandatory locks push only. */
+/** One category with its push and email switches (050 amendment 2026-12-30). Mandatory locks push only. */
 @Composable
 internal fun NotificationCategoryRow(
     label: String,
@@ -195,28 +233,37 @@ internal fun NotificationCategoryRow(
     onPush: (Boolean) -> Unit,
     onEmail: (Boolean) -> Unit,
 ) {
+    val colors = LocalMbColors.current
     val required = stringResource(R.string.notification_category_required)
     val pushDescription = "${stringResource(R.string.notification_channel_push)}, $label" +
         if (mandatory) ", $required" else ""
     val emailDescription = "${stringResource(R.string.notification_channel_email)}, $label"
+    val switchColors = SwitchDefaults.colors(
+        checkedTrackColor = colors.main,
+        checkedThumbColor = colors.onMain,
+        uncheckedTrackColor = colors.neutrals.lineStrong,
+        uncheckedBorderColor = colors.neutrals.lineStrong,
+        uncheckedThumbColor = colors.raised,
+        disabledCheckedTrackColor = colors.main.copy(alpha = 0.5f),
+        disabledCheckedThumbColor = colors.onMain,
+        disabledUncheckedTrackColor = colors.neutrals.sunken,
+        disabledUncheckedBorderColor = colors.neutrals.lineStrong,
+        disabledUncheckedThumbColor = colors.surface,
+    )
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(label, style = LocalMbType.current.body, color = LocalMbColors.current.fg)
-            if (mandatory) Text(required, style = LocalMbType.current.caption, color = LocalMbColors.current.fg2)
+            Text(label, style = LocalMbType.current.body, color = colors.fg)
+            if (mandatory) Text(required, style = LocalMbType.current.caption, color = colors.fg2)
         }
         Box(Modifier.width(ChannelColumn), contentAlignment = Alignment.Center) {
             Switch(
                 modifier = Modifier.semantics { contentDescription = pushDescription },
                 checked = mandatory || push,
                 enabled = enabled && !mandatory,
-                // On and locked still reads as on (037 FR-002).
-                colors = SwitchDefaults.colors(
-                    disabledCheckedTrackColor = LocalMbColors.current.main.copy(alpha = 0.5f),
-                    disabledCheckedThumbColor = LocalMbColors.current.onMain,
-                ),
+                colors = switchColors,
                 onCheckedChange = onPush,
             )
         }
@@ -225,6 +272,7 @@ internal fun NotificationCategoryRow(
                 modifier = Modifier.semantics { contentDescription = emailDescription },
                 checked = email,
                 enabled = enabled && emailAvailable,
+                colors = switchColors,
                 onCheckedChange = onEmail,
             )
         }

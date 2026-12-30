@@ -202,7 +202,7 @@ struct ActivityFormView: View {
                 MbTextArea(label: l10n.t("activities-description"), text: $draft.summary, maxChars: 2000, error: errors["description"])
                 MbTextArea(label: l10n.t("activities-bring"), text: $draft.bring, maxChars: 280, error: errors["bring"])
                 if let options { people(options) } else { MbSkeleton(rows: 3) }
-                MbSectionHeader(text: l10n.t("activities-section-replies"))
+                MbSectionHeader(text: l10n.t("activities-section-replies")).padding(.horizontal, -Tokens.Space.s4)
                 MbCheckbox(label: l10n.t("activities-consent-required"), isOn: $draft.consent)
                 Text(verbatim: l10n.t("activities-consent-help")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                 if draft.consent {
@@ -231,7 +231,7 @@ struct ActivityFormView: View {
     }
 
     @ViewBuilder private func people(_ options: ActWire.ActivityOptions) -> some View {
-        MbSectionHeader(text: l10n.t("activities-section-students"), count: draft.students.isEmpty ? nil : digits.format(draft.students.count))
+        MbSectionHeader(text: l10n.t("activities-section-students"), count: draft.students.isEmpty ? nil : digits.format(draft.students.count)).padding(.horizontal, -Tokens.Space.s4)
         if let error = errors["students"] { MbBanner(kind: .error, text: error) }
         ForEach(options.groups, id: \.id) { group in
             MbCheckbox(label: "\(group.label) · \(isolate(digits.format(group.students)))", isOn: chosen($draft.groups, group.id))
@@ -241,7 +241,7 @@ struct ActivityFormView: View {
         ForEach(options.students.filter { listed($0.id, $0.name, draft.students, studentQuery) }, id: \.id) { student in
             MbCheckbox(label: [student.name, student.group].filter { !$0.isEmpty }.joined(separator: " · "), isOn: chosen($draft.students, student.id))
         }
-        MbSectionHeader(text: l10n.t("activities-section-supervisors"), count: draft.supervisors.isEmpty ? nil : digits.format(draft.supervisors.count))
+        MbSectionHeader(text: l10n.t("activities-section-supervisors"), count: draft.supervisors.isEmpty ? nil : digits.format(draft.supervisors.count)).padding(.horizontal, -Tokens.Space.s4)
         if let error = errors["supervisors"] { MbBanner(kind: .error, text: error) }
         MbSearchField(label: l10n.t("activities-search-supervisors"), query: $supervisorQuery)
         ForEach(options.supervisors.filter { listed($0.personId, $0.name, draft.supervisors, supervisorQuery) }, id: \.personId) { person in
@@ -687,7 +687,6 @@ private struct NextStepsView: View {
                 Text(verbatim: l10n.t("activities-next-title")).mbText(theme.type.heading).foregroundStyle(theme.colors.fg)
                 if let failure { MbBanner(kind: .error, text: failure) }
                 if let steps { choices(steps) } else if failure == nil { MbSkeleton(rows: 3) }
-                MbButton(l10n.t("activities-next-later"), variant: .secondary, size: .wide, action: close)
             }
             .padding(Tokens.Space.s4)
         }
@@ -700,6 +699,7 @@ private struct NextStepsView: View {
     @ViewBuilder private func choices(_ found: ActWire.NextSteps) -> some View {
         if found.invite == 0 && found.ask == 0 && !found.supervisorsGroup && !found.familiesGroup {
             MbEmptyState(text: l10n.t("activities-next-nothing"))
+            MbButton(l10n.t("activities-next-later"), variant: .secondary, size: .wide, action: close)
         } else {
             if found.invite > 0 {
                 MbCheckbox(label: digits.format(l10n.t("activities-next-invite", found.invite)), isOn: $invite)
@@ -714,7 +714,10 @@ private struct NextStepsView: View {
                 MbCheckbox(label: l10n.t("activities-next-group-families"), isOn: $families)
                 Text(verbatim: l10n.t("activities-next-group-families-help")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
             }
-            MbButton(l10n.t("activities-next-send"), size: .wide, loading: sending) { Task { await send(found) } }
+            MbButtonRow {
+                MbButton(l10n.t("activities-next-later"), variant: .secondary, size: .wide, enabled: !sending, action: close)
+                MbButton(l10n.t("activities-next-send"), size: .wide, loading: sending) { Task { await send(found) } }
+            }
         }
     }
 

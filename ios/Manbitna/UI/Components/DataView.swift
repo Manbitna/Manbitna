@@ -264,7 +264,7 @@ struct MbDataView<Header: View>: View {
                 )
                 .submitLabel(.done)
                 .onSubmit(printNamed)
-                MbButton(l10n.t("progress-print-action"), size: .wide, action: printNamed)
+                MbSheetButtons(confirm: l10n.t("progress-print-action"), onConfirm: printNamed)
             }
             .padding(Tokens.Space.s4)
         }
@@ -378,23 +378,25 @@ struct MbDataView<Header: View>: View {
     // MARK: Bar
 
     @ViewBuilder private var dataBar: some View {
-        // Beside three icons, or at large text sizes, the search words are cut: the field takes its own line (009 FR-040).
+        // Keep search and icons on one row at normal text sizes using the short placeholder when crowded (046 amendment 2026-12-30).
         let crowded = searchLabel != nil && (!filters.isEmpty || !sorts.isEmpty || !fields.isEmpty)
-        let layout = crowded || typeSize.isAccessibilitySize
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Tokens.Space.s1))
             : AnyLayout(HStackLayout(spacing: Tokens.Space.s1))
         layout {
             if let searchLabel {
                 MbSearchField(
-                    label: searchLabel,
+                    label: crowded && !stacked ? l10n.t("action-search") : searchLabel,
                     query: Binding(get: { state.q }, set: { state = state.withQuery($0) }),
                     clearLabel: l10n.t("mobile-data-view-clear"), showsLabel: false
                 )
+                .accessibilityLabel(searchLabel)
                 .frame(maxWidth: .infinity)
             } else {
                 Spacer(minLength: 0)
             }
-            HStack(spacing: Tokens.Space.s1) {
+            HStack(spacing: 0) {
                 if !filters.isEmpty || !sorts.isEmpty { filterButton }
                 if !fields.isEmpty {
                     MbIconButton(icon: "columns", label: l10n.t("dv-columns")) { choosing = true }
@@ -538,14 +540,13 @@ struct MbDataView<Header: View>: View {
             actions += row.answers.map { MbRowAction(name: $0.label, run: $0.action) }
             actions += row.menu.map { MbRowAction(name: $0.label, run: $0.action) }
         }
-        let open: () -> Void = { onOpen?(row) }
         let answering = !row.answers.isEmpty && !selecting
         let under: AnyView? = answering ? AnyView(answers(row)) : stacked && hasExtra ? AnyView(
             // A long chip (who comes, and when) sends the button to the next line.
             MbChipFlowLayout { extra(row, button: button) }
         ) : nil
         let beside = (!stacked || answering) && hasExtra
-        let onTap: () -> Void = selecting ? tick : open
+        let onTap: (() -> Void)? = selecting ? tick : onOpen.map { fn in { fn(row) } }
         let hold: (() -> Void)? = selecting ? nil : select
         return MbListRow(
             primary: row.title, secondary: row.second, selected: selected, trailingIsAction: true,
@@ -583,9 +584,10 @@ struct MbDataView<Header: View>: View {
     }
 
     private func answers(_ row: MbDataRow) -> some View {
-        HStack(spacing: Tokens.Space.s2) {
+        MbButtonRow {
             ForEach(Array(row.answers.enumerated()), id: \.offset) { index, answer in
-                MbButton(answer.label, variant: index == 0 ? .tinted : .secondary, icon: answer.icon, size: .wide, action: answer.action)
+                let variant: MbButtonVariant = answer.danger ? .danger : (index == 0 ? .tinted : .secondary)
+                MbButton(answer.label, variant: variant, icon: answer.icon, size: .wide, action: answer.action)
             }
         }
     }
@@ -766,10 +768,10 @@ struct MbViewTabs: View {
         return Button(action: action) {
             MbIconImage(name: start ? "chevron-left" : "chevron-right", size: Tokens.Size.iconMd, color: theme.colors.mainText)
                 .padding(.horizontal, Tokens.Space.s1)
-                .frame(width: 64, alignment: start ? .leading : .trailing)
+                .frame(width: 36, alignment: start ? .leading : .trailing)
                 .frame(maxHeight: .infinity)
                 .background(LinearGradient(
-                    stops: [.init(color: raised, location: 0.45), .init(color: raised.opacity(0), location: 1)],
+                    stops: [.init(color: raised, location: 0.30), .init(color: raised.opacity(0), location: 1)],
                     startPoint: fromLeft ? .leading : .trailing, endPoint: fromLeft ? .trailing : .leading
                 ))
         }
@@ -899,13 +901,13 @@ struct MbFilterFooter: View {
     @Environment(\.schoolDigits) private var digits
 
     var body: some View {
-        HStack(spacing: Tokens.Space.s2) {
+        MbButtonRow {
+            MbButton(l10n.t("mobile-data-view-clear"), variant: .secondary, size: .wide, action: onClear)
             MbButton(
                 resultCount.map { l10n.t("mobile-data-view-results", digits.format($0)) }
                     ?? l10n.t("mobile-data-view-results-plain"),
                 size: .wide, action: onApply
             )
-            MbButton(l10n.t("mobile-data-view-clear"), variant: .secondary, action: onClear)
         }
     }
 }

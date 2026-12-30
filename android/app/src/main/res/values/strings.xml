@@ -5069,6 +5069,7 @@
     <string name="school_line_employees">Office and services</string>
     <string name="school_line_tuition">Fees and payments</string>
     <string name="school_line_admin">Year, rooms, permissions and inventory</string>
+    <string name="notification_category_col">Category</string>
     <string name="notification_channel_push">Push</string>
     <string name="notification_channel_email">Email</string>
     <string name="notification_email_address">Emails go to %1$s</string>
@@ -5228,6 +5229,7 @@
     <string name="paper_state_entered">Entered</string>
     <string name="paper_way_of_working">Way of working</string>
     <string name="paper_on_paper">On paper</string>
+    <string name="paper_on_app">On the app</string>
     <string name="paper_use_app">Uses the app</string>
     <string name="paper_use_paper">Works on paper</string>
     <string name="paper_sheet">Sheet</string>

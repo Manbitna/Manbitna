@@ -631,6 +631,7 @@ struct StudentBalanceBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             MbSectionHeader(text: l10n.t("tuition-home-title"))
+                .padding(.horizontal, -Tokens.Space.s4)
             if let balance {
                 card(balance)
             } else if let problem {
@@ -639,7 +640,7 @@ struct StudentBalanceBlock: View {
                 MbSkeleton()
             }
         }
-        .mbLoad(id: TuitionChanges.shared.count) { await load(); return problem == nil }
+        .mbLoad(id: "\(studentId)-\(TuitionChanges.shared.count)") { await load(); return problem == nil }
     }
 
     private func load() async {

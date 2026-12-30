@@ -197,8 +197,8 @@ struct SuggestionDetailView: View {
         .mbBottomSheet(isPresented: $deciding, title: l10n.t(sheetTitle), detents: [.fraction(0.9)]) {
             decisionForm
         } footer: {
-            MbButton(
-                l10n.t("suggestions-save"), size: .wide, loading: model.acting,
+            MbSheetButtons(
+                confirm: l10n.t("suggestions-save"), loading: model.acting,
                 enabled: SuggestionText.valid(model.explanation) && (!model.decided || SuggestionText.valid(model.reason))
             ) { Task { await model.decide() } }
             .accessibilityIdentifier("suggestions.confirm")
@@ -229,7 +229,7 @@ struct SuggestionDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading).padding(Tokens.Space.s4)
         }
         if let events = item.events, !events.isEmpty {
-            MbSectionHeader(text: l10n.t("suggestions-reply"))
+            MbSectionHeader(text: l10n.t("suggestions-reply")).padding(.horizontal, -Tokens.Space.s4)
             ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                 VStack(alignment: .leading, spacing: Tokens.Space.s1) {
                     small("\(l10n.t("suggestions-state-\(event.state)")) · \(suggestionMoment(event.at, app: app, l10n: l10n, digits: digits))")
@@ -244,7 +244,7 @@ struct SuggestionDetailView: View {
     }
 
     @ViewBuilder private func actions(_ item: SugWire.Suggestion) -> some View {
-        MbSectionHeader(text: l10n.t("suggestions-follow-up"))
+        MbSectionHeader(text: l10n.t("suggestions-follow-up")).padding(.horizontal, -Tokens.Space.s4)
         small(l10n.t("suggestions-private-reply"))
         if item.state == .received {
             MbButton(l10n.t("suggestions-start-review"), variant: .secondary, size: .wide, enabled: !model.acting) { Task { await model.startReview() } }
@@ -252,7 +252,7 @@ struct SuggestionDetailView: View {
         if model.decided {
             MbButton(l10n.t("suggestions-correct"), variant: .secondary, size: .wide) { deciding = true }
         } else {
-            HStack(spacing: Tokens.Space.s2) {
+            MbButtonRow {
                 MbButton(l10n.t("suggestions-action-defer"), variant: .secondary, size: .wide) { choose("deferred") }
                     .accessibilityIdentifier("suggestions.defer")
                 MbButton(l10n.t("suggestions-action-adopt"), size: .wide) { choose("adopted") }

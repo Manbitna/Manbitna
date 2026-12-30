@@ -383,3 +383,14 @@ and check identity, digits and legibility.
 - **FR-034**: All scrollable product and demo surfaces MUST hide visible scrollbars and scroll
   indicators while retaining scrolling by touch, wheel, trackpad and keyboard where supported.
   Content and actions remain reachable at narrow widths and enlarged text.
+
+## Amendment (2026-12-30): Switch, row, sheet footer, and loading rules
+
+Approved in [mockups](../../design/mockups/062-mobile-screen-fixes/) (iOS and Android parity):
+
+- **`MbSwitch`**: four distinct token states: ON enabled (`main` / `onMain`), ON disabled (`main` at 50% / `onMain`), OFF enabled (`lineStrong` / `raised`), OFF disabled (`sunken` with 1px `lineStrong` border / `surface`). When `showsLabel` is false, the tap target keeps at least 48pt width on iPhone.
+- **`MbListRow`**: when `below` is present, the top row holds `(leading, primary + secondary, trailing)` and `below` spans the full row width underneath. On iPhone, `trailingIsAction` must not add a second `s4` gap before `trailing`. Only attach tap/clickable gestures and `.isButton` traits when a row is selecting or has an `onOpen` handler.
+- **`MbSegmented` (Android)**: allow up to two lines, stack vertically at accessibility text sizes (`fontScale >= 1.3`), and use `surface` for unselected segments.
+- **Sheet and dialog footers**: `MbDialog`, `MbFilterFooter`, `MbColumnsPicker`, `MbNotice`, and print-naming sheets use `MbButtonRow` / `MbSheetButtons` so actions share one equal row (Cancel beside primary) and stack only at accessibility text sizes.
+- **Inline loading**: forms and action buttons show loading inside the tapped button instead of inserting a separate spinner row that shifts layout or freezes unrelated controls.
+- **`MbRecordPage` (Android)**: wrap the scroll container in `MbNoStretch` and fall back to a sensible bar height before first collapse measurement.

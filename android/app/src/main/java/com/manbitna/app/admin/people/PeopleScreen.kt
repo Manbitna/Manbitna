@@ -105,7 +105,8 @@ fun PeopleAdminScreen(
         val current = person.memberships.firstOrNull { it.status == "active" } ?: person.memberships.firstOrNull { it.status == "invited" }
         val open = person.memberships.filter { it.status == "active" || it.status == "invited" }
         val ends = open.map { m -> roleLabel(m.role).let { role -> (if (open.size > 1) "$endRole · $role" else endRole) to m } }
-        val parts = invites(person.personId, person.displayName, person.account, null, person.email)
+        val onlyEnded = person.memberships.isNotEmpty() && person.memberships.all { it.status == "ended" }
+        val parts = if (onlyEnded) com.manbitna.app.ui.InviteParts() else invites(person.personId, person.displayName, person.account, null, person.email)
         val birth = person.dateOfBirth?.let { dates.date(it) }.orEmpty()
         MbDataRow(
             id = person.personId,
