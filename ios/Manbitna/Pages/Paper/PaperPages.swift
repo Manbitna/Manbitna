@@ -10,7 +10,8 @@ enum PaperPages: PageArea {
             calls: PaperCalls(source: LiveQueueSource(api: context.app.api, membershipId: school.membershipId)),
             scanned: context.route.prefill["sheet"],
             opened: context.route.prefill["open"],
-            printNow: context.route.prefill["print"] != nil
+            printNow: context.route.prefill["print"] != nil,
+            printTeacher: context.route.prefill["teacher"]
         ))
     }
 }
@@ -194,6 +195,7 @@ private struct PaperView: View {
     let scanned: String?
     let opened: String?
     let printNow: Bool
+    let printTeacher: String?
 
     @State private var work = PaperWork()
     @State private var list: PaperSheetList?
@@ -233,7 +235,7 @@ private struct PaperView: View {
         .task {
             if let opened { open = SheetID(id: opened) }
             // The task runs again on every return to the list: open the print choices once.
-            if printNow, !askedPrint { askedPrint = true; printing = true }
+            if printNow, !askedPrint { askedPrint = true; print.who = printTeacher ?? ""; printing = true }
             if let scanned { work.run(l10n.t("paper-error-unknown")) { open = SheetID(id: try await calls.resolve(scanned).id) } }
         }
         .task(id: view) { await load() }
@@ -244,7 +246,7 @@ private struct PaperView: View {
             PaperCheckInView(calls: calls).onDisappear { Task { await load() } }
         }
         .mbBottomSheet(isPresented: $printing, title: l10n.t("paper-print-title")) {
-            PaperPrintFields(calls: calls, teachers: list?.teachers.filter(\.on_paper) ?? [], model: print)
+            PaperPrintFields(calls: calls, teachers: list?.teachers.filter { $0.on_paper || $0.staff_id == printTeacher } ?? [], model: print)
         } footer: {
             PaperPrintFooter(calls: calls, model: print) {
                 printing = false
@@ -324,7 +326,7 @@ private struct PaperPrintFields: View {
                 ) { model.week = $0 }
                 MbSelect(
                     label: l10n.t("paper-teachers"),
-                    options: [MbOption(id: "", label: l10n.t("paper-all-teachers", teachers.count))]
+                    options: [MbOption(id: "", label: l10n.t("paper-all-teachers", teachers.filter(\.on_paper).count))]
                         + teachers.map { MbOption(id: $0.staff_id, label: $0.name) },
                     selectedId: model.who
                 ) { model.who = $0 }

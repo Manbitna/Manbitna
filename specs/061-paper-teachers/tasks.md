@@ -95,6 +95,6 @@ sheets and of the three marks.
 
 ## Phase 8: Quick access, round 2 (FR-004, FR-006, FR-001, FR-009, FR-053)
 
-- [ ] T044 Own menu entry with the number to enter: web, menu counts API, Android, iPhone
-- [ ] T045 Teacher page: way of working and print (web, Android, iPhone)
-- [ ] T046 «مسح» on the scan button; the web scanner opens sheet codes
+- [x] T044 Own menu entry with the number to enter: web, menu counts API, Android, iPhone
+- [x] T045 Teacher page: way of working and print (web, Android, iPhone)
+- [x] T046 «مسح» on the scan button; the web scanner opens sheet codes

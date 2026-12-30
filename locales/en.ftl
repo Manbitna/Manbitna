@@ -5916,6 +5916,7 @@ paper-state-returned = Returned
 paper-state-entered = Entered
 paper-way-of-working = Way of working
 paper-on-paper = On paper
+paper-on-app = On the app
 paper-use-app = Uses the app
 paper-use-paper = Works on paper
 paper-sheet = Sheet

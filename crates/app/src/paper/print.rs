@@ -114,7 +114,7 @@ fn pages_of(planned: &Planned) -> usize {
 
 pub async fn count(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid], memorise: &[Uuid], forms: Forms) -> db::Result<usize> {
     let teachers = paper::teachers(&req.tx, req.actor.school.today).await?;
-    let formed = teachers.iter().filter(|t| t.on_paper && (wanted.is_empty() || wanted.contains(&t.staff_id))).count();
+    let formed = teachers.iter().filter(|t| if wanted.is_empty() { t.on_paper } else { wanted.contains(&t.staff_id) }).count();
     let sheets: usize = plans(req, config, day, wanted, memorise).await?.iter().map(|(_, p)| pages_of(p)).sum();
     Ok(sheets + formed * (usize::from(forms.slips) + usize::from(forms.requests)))
 }
@@ -135,7 +135,7 @@ pub async fn week(
     let planned = plans(&req, config, day, wanted, memorise).await.map_err(|e| auth.internal(e))?;
     let total: usize = planned.iter().map(|(_, p)| pages_of(p)).sum();
     let teachers = paper::teachers(&req.tx, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
-    let formed: Vec<&paper::Teacher> = teachers.iter().filter(|t| t.on_paper && (wanted.is_empty() || wanted.contains(&t.staff_id))).collect();
+    let formed: Vec<&paper::Teacher> = teachers.iter().filter(|t| if wanted.is_empty() { t.on_paper } else { wanted.contains(&t.staff_id) }).collect();
     let form_pages = formed.len() * (usize::from(forms.slips) + usize::from(forms.requests));
     let total = total + form_pages;
     if secret.is_empty() || total == 0 || total > MAX_PAGES {

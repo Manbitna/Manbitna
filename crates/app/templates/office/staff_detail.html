@@ -132,6 +132,20 @@
   {% endif %}
 </section>
 
+{% if let Some(p) = paper %}
+<section class="stack" aria-labelledby="paper-h" data-testid="staff-paper">
+  <h2 class="t-heading" id="paper-h">{{ tr.t("paper-way-of-working") }}</h2>
+  <form method="post" action="{{ p.action }}">
+    <input type="hidden" name="person" value="{{ p.person }}">
+    <input type="hidden" name="back" value="staff">
+    <input type="hidden" name="staff" value="{{ p.staff }}">
+    <input type="hidden" name="paper" value="{% if p.on_paper %}0{% else %}1{% endif %}">
+    <span>{% if p.on_paper %}{{ tr.t("paper-on-paper") }}{% else %}{{ tr.t("paper-on-app") }}{% endif %}</span>
+    <button class="btn" data-variant="secondary" type="submit">{% if p.on_paper %}{{ tr.t("paper-use-app") }}{% else %}{{ tr.t("paper-use-paper") }}{% endif %}</button>
+  </form>
+  <div><a class="btn" data-variant="tinted" href="{{ p.print }}" data-testid="staff-print-sheets"><svg class="icon icon-md" aria-hidden="true"><use href="#i-printer"/></svg><span class="btn-label">{{ tr.t("paper-print-title") }}</span></a></div>
+</section>
+{% endif %}
 <section class="stack" aria-labelledby="availability-h" data-testid="staff-availability">
   <h2 class="t-heading" id="availability-h">{{ tr.t("staff-availability") }}</h2>
   <p class="t-small">{{ tr.t("staff-availability-help") }}</p>

@@ -188,6 +188,17 @@ async fn a_printed_sheet_is_typed_in_the_teachers_name_and_alerts_only_on_the_da
     let on = site.form(&format!("{base}/work"), &director, &[("person", &person.to_string()), ("paper", "1")]).await;
     assert_eq!(on.status, StatusCode::SEE_OTHER, "{}", on.body);
 
+    // 061 FR-004: a school with a teacher on paper has the menu entry; FR-001, FR-009: the teacher's page has
+    // the way of working and their sheets, and comes back to itself.
+    let home = site.get("/s/sidr/director/", &director).await;
+    assert!(home.body.contains(&format!("href=\"{base}\"")), "{}", home.body);
+    let teacher_page = format!("/s/sidr/director/office/staff/{}", staff::STAFF_SIDR_AMINA);
+    let record = site.get(&teacher_page, &director).await;
+    assert!(record.body.contains(&format!("{base}?teacher={}#print", staff::STAFF_SIDR_AMINA)), "{}", record.body);
+    let fields = [("person", person.to_string()), ("paper", "1".into()), ("back", "staff".into()), ("staff", staff::STAFF_SIDR_AMINA.to_string())];
+    let fields: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    assert_eq!(site.form(&format!("{base}/work"), &director, &fields).await.header("location"), teacher_page);
+
     let staff_id = staff::STAFF_SIDR_AMINA.to_string();
     let week = today.to_string();
     let fields = [("week", week.as_str()), ("teacher", staff_id.as_str())];

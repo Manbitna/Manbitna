@@ -214,15 +214,12 @@ async fn read_actor(
     // Each LATERAL fact reads the context begin_request sets, so it refers to `b`: an uncorrelated
     // function in FROM may otherwise be planned before begin_request and see no context (040 T045).
     let sql = format!(
-        "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {}, c AS chat_enabled, pt.paper_teachers \
+        "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today, {}, {}, c AS chat_enabled, pt AS paper_teachers \
            FROM app.begin_request($1, $2, $3, $4) b, \
                 LATERAL (SELECT * FROM app.suggestion_facts() WHERE b.membership_id IS NOT NULL OFFSET 0) f, \
                 LATERAL app.behaviour_unread(b.membership_id) u, \
                 LATERAL app.chat_enabled(b.membership_id) c, \
-                LATERAL (SELECT EXISTS (SELECT FROM staff s \
-                          WHERE s.school_id = b.school_id AND (s.ends_on IS NULL OR s.ends_on > (now() AT TIME ZONE b.timezone)::date) \
-                            AND (SELECT w.on_paper FROM staff_work_marks w WHERE w.school_id = s.school_id AND w.person_id = s.person_id \
-                                  ORDER BY w.set_at DESC, w.id DESC LIMIT 1)) AS paper_teachers OFFSET 0) pt",
+                LATERAL app.paper_teachers(b.membership_id) pt",
         crate::suggestions::FACTS,
         crate::behaviour::read::UNREAD_FACT
     );

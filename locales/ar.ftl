@@ -6120,6 +6120,7 @@ paper-state-returned = أُعيدت
 paper-state-entered = أُدخلت
 paper-way-of-working = طريقة العمل
 paper-on-paper = على الورق
+paper-on-app = على التطبيق
 paper-use-app = يعمل بالتطبيق
 paper-use-paper = يعمل على الورق
 paper-sheet = ورقة رقم

@@ -5928,6 +5928,7 @@ paper-state-returned = Rendue
 paper-state-entered = Saisie
 paper-way-of-working = Mode de travail
 paper-on-paper = Sur papier
+paper-on-app = Sur l’application
 paper-use-app = Passer à l’application
 paper-use-paper = Passer au papier
 paper-sheet = Feuille n°

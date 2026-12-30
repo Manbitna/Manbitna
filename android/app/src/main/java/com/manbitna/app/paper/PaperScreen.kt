@@ -190,6 +190,7 @@ fun PaperScreen(
     scanned: String? = null,
     opened: String? = null,
     printNow: Boolean = false,
+    printTeacher: String? = null,
 ) {
     var step by rememberSaveable { mutableStateOf(Step.List) }
     var openId by rememberSaveable { mutableStateOf(opened) }
@@ -261,20 +262,21 @@ fun PaperScreen(
             }
         }
     }
-    if (printing) list?.let { PaperPrintSheet(api, today, it, onDismiss = { printing = false }, onPrinted = { printing = false; reload++ }) }
+    if (printing) list?.let { PaperPrintSheet(api, today, it, only = printTeacher, onDismiss = { printing = false }, onPrinted = { printing = false; reload++ }) }
 }
 
 /** The week's sheets: which week, whose, what, and how many pages before printing. */
 @Composable
-private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, onDismiss: () -> Unit, onPrinted: () -> Unit) {
+private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, only: String?, onDismiss: () -> Unit, onPrinted: () -> Unit) {
     val context = LocalContext.current
     val space = LocalMbSpacing.current
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val calls = rememberCalls()
-    val onPaper = list.teachers.filter { it.onPaper }
     var week by rememberSaveable { mutableStateOf("this") }
-    var who by rememberSaveable { mutableStateOf("") }
+    var who by rememberSaveable { mutableStateOf(only.orEmpty()) }
+    // The teacher it was opened for is offered even when they work on the app (061 FR-003).
+    val onPaper = list.teachers.filter { it.onPaper || it.staffId == only }
     var attendance by rememberSaveable { mutableStateOf(true) }
     var memorise by rememberSaveable { mutableStateOf(false) }
     var pages by remember { mutableStateOf<Int?>(null) }
@@ -307,7 +309,7 @@ private fun PaperPrintSheet(api: PaperApi, today: LocalDate, list: PaperList, on
                     week, { week = it }, stringResource(R.string.paper_week), Modifier.weight(1f),
                 )
                 MbSelect(
-                    listOf(MbOption("", stringResource(R.string.paper_all_teachers, onPaper.size))) + onPaper.map { MbOption(it.staffId, it.name) },
+                    listOf(MbOption("", stringResource(R.string.paper_all_teachers, list.teachers.count { it.onPaper }))) + onPaper.map { MbOption(it.staffId, it.name) },
                     who, { who = it }, stringResource(R.string.paper_teachers), Modifier.weight(1f),
                 )
             }
