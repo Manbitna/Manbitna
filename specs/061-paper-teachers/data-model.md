@@ -31,7 +31,7 @@ The latest row counts; no row means the app. Same shape as `insurance_marks`.
 | `term_id` | `term` and `availability` |
 | `starts_on`, `ends_on` | period, inclusive |
 | `content` | jsonb, frozen at creation, ids only (below) |
-| `replaces_id` | the sheet this one replaces, unique |
+| `replaces_id` | unused since FR-052 |
 | `created_by`, `created_at` | membership, time |
 
 `pages` is derived from the number of pupils and the layout version.
@@ -86,7 +86,6 @@ Changed: the read policy of `behaviour_notes` adds `written_by = app.current_per
 | not returned | something is due, not entered, and the sheet is not returned |
 | returned | every page checked in since the last print or entry (research R18), something left to enter |
 | entered | nothing left |
-| replaced | another sheet has it as `replaces_id` |
 
 Due and left, by kind:
 
@@ -104,12 +103,12 @@ sheet open for rows not yet returned.
 
 ## Rules
 
-- `Sheet.can_enter`: the actor is office, the sheet is not replaced, and the teacher held the relationship on the
+- `Sheet.can_enter`: the actor is office, the teacher held the relationship on the
   date of the work: teacher of record for a session, assignment for progress (research R10).
-- `Sheet.reprint`: same number while `content` rebuilt today is equal; otherwise a new sheet replaces it. A sheet
-  with anything entered is not replaced: what is missing gets its own sheet.
+- `Sheet.reprint`: the newest copy's number while `content` rebuilt today is equal; otherwise a new sheet. Nothing is
+  retired (FR-052).
 - `Sheet.landing`: today's unsent session, else the first unsent one that is over, else the first empty row.
-- `Sheet.warnings`: replaced, already entered, period not begun, pages missing.
+- `Sheet.warnings`: already entered, period not begun, pages missing.
 - `Code.sheet`, `Code.teacher`: type, id, layout or form, page, MAC over school and all of them.
 - `Attendance.taken`: required to send a column. Without it nothing is written.
 - `Attendance.quiet`: entered after the session's date, school time.

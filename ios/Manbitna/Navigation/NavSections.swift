@@ -61,8 +61,7 @@ enum SchoolSections {
             tab("late-registers", .Outstanding, "ops-tab-outstanding"),
             tab("absent", .AbsentPupils, "place-absent"),
             tab("cover", .CoverDesk, "place-cover"),
-            tab("release", .ReleaseQueue, "place-release"),
-            tab("sheets", .Paper, "paper-title")
+            tab("release", .ReleaseQueue, "place-release")
         ),
         place(
             "week", "nav-timetable", "calendar-days",
@@ -84,6 +83,10 @@ enum SchoolSections {
         place(
             "staff", "teachers-directory-title", "user",
             tab("staff", .Staff, "teachers-directory-title")
+        ),
+        place(
+            "paper", "paper-title", "printer",
+            tab("sheets", .Paper, "paper-title")
         ),
         place(
             "employees", "employees-directory-title", "users",
@@ -160,7 +163,7 @@ enum SchoolSections {
         return all.compactMap { place in
             var place = place
             place.tabs = place.tabs.filter { visible(access, $0.page) }
-            return place.tabs.isEmpty ? nil : place
+            return place.tabs.isEmpty || place.id == "paper" && !access.paperTeachers ? nil : place
         }
     }
 
@@ -198,7 +201,7 @@ enum SchoolSections {
         let lines = [
             "week": "school-line-week",
             "students": access.role == "director" ? "school-line-students" : "school-line-students-admin",
-            "groups": "school-line-groups", "staff": "school-line-staff", "employees": "school-line-employees",
+            "groups": "school-line-groups", "staff": "school-line-staff", "paper": "school-line-paper", "employees": "school-line-employees",
             "tuition": "school-line-tuition", "admin": "school-line-admin",
         ]
         return (places(access) + [adminEntry]).compactMap { place in lines[place.id].map { Listed(place: place, lineKey: $0) } }

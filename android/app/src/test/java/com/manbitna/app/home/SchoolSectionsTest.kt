@@ -7,7 +7,7 @@ import org.junit.Test
 
 /** 051: the entries, tabs and rows of contracts/navigation.md; a page has one place and nothing is refused. */
 class SchoolSectionsTest {
-    private val director = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"), scanEntrance = true, suggestionBox = true)
+    private val director = SchoolAccess("director", listOf("manage_roles", "tuition", "contact_visibility"), scanEntrance = true, suggestionBox = true, paperTeachers = true)
     private val administrator = SchoolAccess("administrator", emptyList())
     private val teacher = SchoolAccess("teacher", emptyList(), scanEntrance = true)
     private val finance = SchoolAccess("finance_officer", listOf("tuition"))
@@ -18,11 +18,12 @@ class SchoolSectionsTest {
         assertEquals(
             listOf(
                 "notification-center" to listOf("notification-center"),
-                "today" to listOf("today", "late-registers", "absent", "cover", "release", "sheets"),
+                "today" to listOf("today", "late-registers", "absent", "cover", "release"),
                 "week" to listOf("timetable", "activities", "closures", "changes"),
                 "students" to listOf("students", "guardians", "behaviour-notes"),
                 "groups" to listOf("groups"),
                 "staff" to listOf("staff"),
+                "paper" to listOf("sheets"),
                 "employees" to listOf("employees"),
                 "tuition" to listOf("tuition"),
             ),
@@ -38,6 +39,8 @@ class SchoolSectionsTest {
         )
         assertEquals(listOf("tuition", "students"), ids(finance).map { it.first })
         assertTrue(places(SchoolAccess("guardian", emptyList())).isEmpty())
+        // 061 FR-004: no entry in a school without a teacher on paper.
+        assertTrue(places(administrator).none { it.id == "paper" })
         assertEquals("cover", ids(teacher.copy(verifiedCoverCoordinator = true)).first().second.last())
     }
 
@@ -59,7 +62,7 @@ class SchoolSectionsTest {
     }
 
     @Test fun theSchoolListIsWhatTheBarHasNoRoomForThenTheAdministration() {
-        assertEquals(listOf("week", "students", "groups", "staff", "employees", "tuition", "admin"), schoolList(director).map { it.first.id })
+        assertEquals(listOf("week", "students", "groups", "staff", "paper", "employees", "tuition", "admin"), schoolList(director).map { it.first.id })
         assertTrue(schoolList(teacher).isEmpty())
     }
 

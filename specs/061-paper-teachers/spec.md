@@ -228,7 +228,7 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 4. **Given** a sheet of three pages, **When** two are scanned, **Then** it says which page is missing.
 5. **Given** a phone without the app, **When** its camera reads the code, **Then** the sheet opens in the browser
    after sign-in; with the app, it opens in the app.
-6. **Given** a sheet that was replaced or is already entered, **When** it is scanned, **Then** the screen says so
+6. **Given** a sheet that is already entered, **When** it is scanned, **Then** the screen says so
    first, and offers the new sheet or what was entered.
 7. **Given** a behaviour slip or a request form, **When** it is scanned, **Then** its form opens with the teacher
    already chosen.
@@ -249,8 +249,9 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 - **Same page scanned twice**: said once, counted once.
 - **Code torn or badly printed**: the number under it opens the sheet.
 - **Slip printed for a teacher who has left**: the form opens without a teacher chosen and says why.
-- **Sheet lost**: it can be printed again with the same number. When its content has changed, a new number
-  replaces it, and the old one says so and leads to the new one.
+- **Sheet lost, or printed several times**: the office prints as often as it likes. An unchanged sheet keeps its
+  number; a changed one gets a new number and the older copies stay valid. Each copy is entered as it was printed,
+  and what is entered from one counts for all (FR-052).
 - **Two crosses for one answer**: the sheet tells the teacher to underline the right one. The office decides.
 - **Long group**: the sheet continues on numbered pages, each with the headings, code and corner marks.
 - **Repetitions above what was asked**: refused, naming the pupil (029 FR-016).
@@ -274,12 +275,14 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 
 **Place and name**
 
-- **FR-004**: «المتابعة الورقية» MUST be a tab of «اليوم» for the director and administrators, on the web,
-  Android and iPhone. One printed page is called «ورقة».
+- **FR-004** *(amended 2026-12-30, founder review of quick access)*: «المتابعة الورقية» MUST be its own entry of the
+  menu, after «المعلّمون», for the director and administrators of a school with at least one teacher on paper, on the
+  web, Android and iPhone (on phones a row of «المدرسة»). It carries the number of sheets to enter: those due back or
+  returned and not entered. In other schools the entry is absent; the page stays reachable from search.
 - **FR-005**: The list MUST show sheets not entered, not returned, not printed and entered, with search by number, teacher or
   group, filters by teacher and kind, and for each sheet what is still missing (for example «بقي يوم الثلاثاء»).
-- **FR-006**: The office home MUST show one card while at least one sheet is due back and not entered, with
-  their number. It disappears when none is left.
+- **FR-006** *(amended 2026-12-30)*: The number on the menu entry (FR-004) is what tells the office that sheets wait.
+  The office home shows no paper card.
 - **FR-007**: «إدخال ورقة» MUST open a numbered sheet from its number or code, and offer the unnumbered slips with the
   teacher to choose.
 
@@ -387,7 +390,7 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
   or until the mistake is undone. Checking in is optional: entering never requires it.
 - **FR-047**: Opening a sheet from its code MUST land on what is left to do: today's session if it is on the sheet
   and not sent, else the first one missing, else the first empty row.
-- **FR-048**: Opening or checking in a sheet MUST say first when it was replaced, is already entered, belongs to a
+- **FR-048**: Opening or checking in a sheet MUST say first when it is already entered, belongs to a
   week to come, or misses a page.
 - **FR-049**: Behaviour slips and requests MUST be printed for a teacher, with their name and a code. The code opens
   the matching form with that teacher chosen, for those allowed to enter it (FR-035).
@@ -395,11 +398,23 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 - **FR-050**: The product MUST keep, for each numbered sheet, which pupils, sessions, passages and choices it showed
   and in what order, without keeping the document itself. Entry follows it (FR-017), and 060 needs it.
 
+- **FR-051** *(added 2026-12-30, 044 FR-006)*: Spotlight MUST offer the director and administrators «طباعة أوراق
+  الأسبوع», which opens the print choices, and «إدخال ورقة», which opens the sheets to enter, on web, Android and
+  iPhone. Neither prints, saves nor sends by itself (044 FR-014).
+
+- **FR-052** *(added 2026-12-31, replaces the reprint rule)*: Printing MUST NOT retire or block a sheet. The list
+  shows the newest copy of a teacher's sheet for a group and period; every copy opens from its number or code.
+  Return and entry recorded on a copy count for any copy that shows no pupil the recorded one lacked. Limits apply
+  at entry only: a lesson already sent is refused, as is a memorisation sheet already finished.
+- **FR-053** *(added 2026-12-30)*: The camera button of the office's home and phone bar MUST be called «مسح», not
+  after cards alone: the same camera reads a pupil's card and a sheet's code, and a sheet's code opens the sheet as
+  FR-047 says.
+
 ### Key Entities
 
 - **Way of working**: a teacher's choice of app or paper, dated.
 - **Sheet**: kind, number, layout version, teacher, group, period, pages, who printed it and when, whether it was
-  replaced, when it was returned, and what is still to enter.
+  when it was returned, and what is still to enter.
 - **Entry**: links a register, recitation, exercise, hand-in, note or behaviour note to the teacher it belongs
   to, the person who entered it, the time and the sheet.
 - **Learning unit**: as in 029, now with "not set" as a real state.

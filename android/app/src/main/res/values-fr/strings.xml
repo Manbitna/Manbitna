@@ -4492,6 +4492,10 @@
     <string name="spotlight_alias_statement">frais reçu paiement solde كشف رسوم</string>
     <string name="spotlight_task_enrol">Inscrire un élève</string>
     <string name="spotlight_alias_enrol">inscription ajouter تسجيل</string>
+    <string name="spotlight_task_paper_print">Imprimer les feuilles de la semaine</string>
+    <string name="spotlight_alias_paper_print">imprimer feuilles papier présence طباعة أوراق</string>
+    <string name="spotlight_task_paper_enter">Saisir une feuille</string>
+    <string name="spotlight_alias_paper_enter">saisir entrer feuille papier إدخال ورقة</string>
     <string name="spotlight_task_presence">Demander la présence du parent</string>
     <string name="spotlight_alias_presence">convocation استدعاء</string>
     <string name="spotlight_task_guardians">Contacter le parent</string>
@@ -5061,6 +5065,7 @@
     <string name="school_line_students_admin">Tuteurs, demandes de présence</string>
     <string name="school_line_groups">Listes et emploi du temps de chaque groupe</string>
     <string name="school_line_staff">Groupes, créneaux libres et contrats</string>
+    <string name="school_line_paper">Imprimer et saisir les feuilles</string>
     <string name="school_line_employees">Administration et services</string>
     <string name="school_line_tuition">Frais et paiements</string>
     <string name="school_line_admin">Année, salles, droits et inventaire</string>
@@ -5221,7 +5226,6 @@
     <string name="paper_state_not_returned">Non rendue</string>
     <string name="paper_state_returned">Rendue</string>
     <string name="paper_state_entered">Saisie</string>
-    <string name="paper_state_replaced">Remplacée</string>
     <string name="paper_way_of_working">Mode de travail</string>
     <string name="paper_on_paper">Sur papier</string>
     <string name="paper_use_app">Passer à l’application</string>
@@ -5318,7 +5322,6 @@
     <string name="paper_check_in_undo">Annuler</string>
     <string name="paper_check_in_expected">Pas encore rendues</string>
     <string name="paper_check_in_count">%1$s rendues sur %2$s</string>
-    <string name="paper_warning_replaced">Cette feuille a été remplacée.</string>
     <string name="paper_warning_entered">Cette feuille est déjà saisie.</string>
     <string name="paper_warning_next_week">Cette feuille est pour une semaine à venir.</string>
     <string name="paper_warning_page_missing">Il manque une page à cette feuille.</string>

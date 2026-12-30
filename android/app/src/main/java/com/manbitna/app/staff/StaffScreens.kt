@@ -341,6 +341,8 @@ fun StaffDetailScreen(
     onOpenWeek: (() -> Unit)? = null,
     /** 061: how a teacher works, for the office. */
     paper: com.manbitna.app.api.PaperApi? = null,
+    /** This teacher's sheets alone (061 FR-009). */
+    onPrintSheets: (() -> Unit)? = null,
     /** «تسجيل غياب» of a teacher at work (004 FR-041). */
     onRecordAbsence: (() -> Unit)? = null,
     /** The lessons a departed teacher leaves, from a day on (003 FR-027). */
@@ -478,6 +480,9 @@ fun StaffDetailScreen(
                         },
                         stringResource(R.string.paper_on_paper),
                     )
+                    onPrintSheets?.let {
+                        com.manbitna.app.ui.components.MbButton(stringResource(R.string.paper_print_title), it, Modifier.fillMaxWidth(), com.manbitna.app.ui.components.MbButtonVariant.Secondary, icon = R.drawable.ic_printer)
+                    }
                 }
                 MbSectionHeader(text = stringResource(R.string.staff_availability))
                 MbWeekAvailability(vm.draftAvailability, editable = !selfView, onChange = vm::setAvailability)

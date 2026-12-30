@@ -96,9 +96,6 @@ fn summary(req: &Request<'_>, s: &Standing) -> Value {
         (state, _) => ("with_teacher", crate::paper::web::state_label(tr, state)),
     };
     out["chip"] = json!({ "kind": chip, "label": label });
-    if let Some(next) = s.sheet.replaced_by {
-        out["replaced_by"] = json!(next);
-    }
     out
 }
 
@@ -160,7 +157,7 @@ async fn sheet(auth: Auth, State(config): State<Config>, Extension(db): Extensio
         .sessions
         .iter()
         .map(|s| {
-            let state = if !s.held || s.staff_id != found.sheet.staff_id || found.sheet.replaced_by.is_some() {
+            let state = if !s.held || s.staff_id != found.sheet.staff_id {
                 "cancelled"
             } else if s.submitted {
                 "sent"

@@ -754,8 +754,21 @@ private fun SignedInSchool(
         } else null
         onPauseOrDispose { verify?.cancel(); box?.cancel(); caps?.cancel() }
     }
+    // 051 FR-015: what waits behind each entry, asked again as the page changes.
+    val counts by androidx.compose.runtime.produceState(MenuCounts(), stateKey, navigation.current.route.page) {
+        if (context.role != "guardian" && context.role != "student") {
+            value = try {
+                clients.office.menuCounts()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                value // The last answer stays; a count is never worth an error.
+            }
+        }
+    }
     val access = SchoolAccess(context.role, context.permissions, coordinator == true && !state.offline, suggestionBox,
-        scanEntrance = scanCaps?.entrance == true, scanSession = scanCaps?.sessionScope == true)
+        scanEntrance = scanCaps?.entrance == true, scanSession = scanCaps?.sessionScope == true,
+        paperTeachers = "sheets" in counts.tabs)
     val draftScope = "$stateKey/${context.permissions.sorted().joinToString(",")}"
     SideEffect { drafts.entries.selectScope(draftScope) }
     val registerVm = if (access.allows(SchoolPage.Register)) {
@@ -783,18 +796,6 @@ private fun SignedInSchool(
     val kept = remember(stateKey) { KeptScreens() }
     val identity = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}"
     val hasDrawer = context.role in DRAWER_ROLES
-    // 051 FR-015: what waits behind each entry, asked again as the page changes.
-    val counts by androidx.compose.runtime.produceState(MenuCounts(), stateKey, route.page) {
-        if (context.role != "guardian" && context.role != "student") {
-            value = try {
-                clients.office.menuCounts()
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                value // The last answer stays; a count is never worth an error.
-            }
-        }
-    }
     // Tablets, unfolded foldables and landscape tablets: the drawer stays open beside the page (022 FR-014).
     val twoPane = hasDrawer && LocalConfiguration.current.screenWidthDp >= TWO_PANE_DP
     // Phones have the bottom bar and المزيد (028 M01); a wide screen keeps the menu beside the page (022 FR-014).
@@ -1092,7 +1093,7 @@ private fun SignedInSchool(
                                 initialAmount = route.prefill["amount"], // 044 FR-016
                                 onUnanswered = { tuitionVersion++ },
                             )
-                            SchoolPage.Paper -> com.manbitna.app.paper.PaperScreen(clients.paper, today, modifier, backAction, scanned = route.prefill["sheet"], opened = route.prefill["open"])
+                            SchoolPage.Paper -> com.manbitna.app.paper.PaperScreen(clients.paper, today, modifier, backAction, scanned = route.prefill["sheet"], opened = route.prefill["open"], printNow = route.prefill["print"] != null, printTeacher = route.prefill["teacher"])
                             SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier, print = clients.directories::list)
                             SchoolPage.Activities -> com.manbitna.app.home.ActivitiesScreen(clients.activities, access.contacts, today, context.settings.monthNames, backAction, modifier, onOpenConversation = { open(SchoolRoute(SchoolPage.ConversationDetail, id = it)) }, openId = route.id, onManageGuardians = { open(SchoolRoute(SchoolPage.StudentRecord, it, "guardians")) })
                             SchoolPage.PresenceRequest, SchoolPage.PresenceGroup, SchoolPage.PresenceCompose ->

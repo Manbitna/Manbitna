@@ -281,6 +281,9 @@ internal fun SchedulingDestination(
             StaffDetailScreen(
                 vm, route.id, route.page == SchoolPage.OwnStaff, back, modifier, today = today,
                 paper = paper.takeIf { route.page == SchoolPage.StaffDetail && access.allows(SchoolPage.Paper) },
+                onPrintSheets = route.id?.takeIf { route.page == SchoolPage.StaffDetail && access.allows(SchoolPage.Paper) }?.let { id ->
+                    { open(SchoolRoute(SchoolPage.Paper, prefill = mapOf("print" to "1", "teacher" to id))) }
+                },
                 onOpenWeek = route.id?.takeIf { route.page == SchoolPage.StaffDetail }?.let { id ->
                     { open(subjectWeek(SubjectKind.Teacher, id)) }
                 },

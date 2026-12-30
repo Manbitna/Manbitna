@@ -53,6 +53,7 @@ enum StaffPages: PageArea {
             )
             if route.page == .StaffDetail, context.app.access?.allows(.Paper) == true {
                 detail.paper = LiveQueueSource(api: context.app.api, membershipId: school.membershipId)
+                detail.onPrintSheets = route.id.map { id in { open(SchoolRoute(.Paper, prefill: ["print": "1", "teacher": id])) } }
             }
             return AnyView(detail)
         case .Groups:

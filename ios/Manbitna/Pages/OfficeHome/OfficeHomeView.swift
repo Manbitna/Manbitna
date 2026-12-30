@@ -98,7 +98,7 @@ struct OfficeHomeView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("home.lesson")
                     if let scanEntrance {
-                        MbBandButton(icon: "camera", label: l10n.t("scan-attendance"), action: scanEntrance)
+                        MbBandButton(icon: "camera", label: l10n.t("nav-scan"), action: scanEntrance)
                             .accessibilityIdentifier("home.scan")
                     }
                     if let count = model.summary?.notificationUnreadBadge {

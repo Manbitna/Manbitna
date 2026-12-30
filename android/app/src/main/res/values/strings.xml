@@ -4492,6 +4492,10 @@
     <string name="spotlight_alias_statement">fees receipt payment balance كشف رسوم</string>
     <string name="spotlight_task_enrol">Enrol a new pupil</string>
     <string name="spotlight_alias_enrol">enrol add تسجيل</string>
+    <string name="spotlight_task_paper_print">Print the week\'s sheets</string>
+    <string name="spotlight_alias_paper_print">print paper sheets attendance طباعة أوراق</string>
+    <string name="spotlight_task_paper_enter">Enter a sheet</string>
+    <string name="spotlight_alias_paper_enter">enter type paper sheet إدخال ورقة</string>
     <string name="spotlight_task_presence">Ask a guardian to come in</string>
     <string name="spotlight_alias_presence">summon استدعاء</string>
     <string name="spotlight_task_guardians">Contact the guardian</string>
@@ -5061,6 +5065,7 @@
     <string name="school_line_students_admin">Guardians, presence requests</string>
     <string name="school_line_groups">Rosters and each group\'s timetable</string>
     <string name="school_line_staff">Groups, free time and contracts</string>
+    <string name="school_line_paper">Print and enter teachers\' sheets</string>
     <string name="school_line_employees">Office and services</string>
     <string name="school_line_tuition">Fees and payments</string>
     <string name="school_line_admin">Year, rooms, permissions and inventory</string>
@@ -5221,7 +5226,6 @@
     <string name="paper_state_not_returned">Not returned</string>
     <string name="paper_state_returned">Returned</string>
     <string name="paper_state_entered">Entered</string>
-    <string name="paper_state_replaced">Replaced</string>
     <string name="paper_way_of_working">Way of working</string>
     <string name="paper_on_paper">On paper</string>
     <string name="paper_use_app">Uses the app</string>
@@ -5318,7 +5322,6 @@
     <string name="paper_check_in_undo">Undo</string>
     <string name="paper_check_in_expected">Still expected</string>
     <string name="paper_check_in_count">%1$s of %2$s returned</string>
-    <string name="paper_warning_replaced">This sheet was replaced by a newer one.</string>
     <string name="paper_warning_entered">This sheet is already entered.</string>
     <string name="paper_warning_next_week">This sheet is for a week to come.</string>
     <string name="paper_warning_page_missing">A page of this sheet is missing.</string>

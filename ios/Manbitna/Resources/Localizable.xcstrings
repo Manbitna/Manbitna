@@ -78376,29 +78376,6 @@
         }
       }
     },
-    "paper-state-replaced" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عُوّضت"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replaced"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remplacée"
-          }
-        }
-      }
-    },
     "paper-state-returned" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -78763,29 +78740,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il manque une page à cette feuille."
-          }
-        }
-      }
-    },
-    "paper-warning-replaced" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عُوّضت هذه الورقة بأخرى."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This sheet was replaced by a newer one."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette feuille a été remplacée."
           }
         }
       }
@@ -103248,6 +103202,29 @@
         }
       }
     },
+    "school-line-paper" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طباعة أوراق المعلّمين وإدخالها"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Print and enter teachers' sheets"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimer et saisir les feuilles"
+          }
+        }
+      }
+    },
     "school-line-staff" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -110181,6 +110158,52 @@
         }
       }
     },
+    "spotlight-alias-paper-enter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدخال تسجيل ورقة ورقية سجل معلم saisir enter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "enter type paper sheet إدخال ورقة"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saisir entrer feuille papier إدخال ورقة"
+          }
+        }
+      }
+    },
+    "spotlight-alias-paper-print" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طباعة أوراق المعلمين حضور حفظ ورقية imprimer print"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "print paper sheets attendance طباعة أوراق"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "imprimer feuilles papier présence طباعة أوراق"
+          }
+        }
+      }
+    },
     "spotlight-alias-pay" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -112569,6 +112592,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter une observation"
+          }
+        }
+      }
+    },
+    "spotlight-task-paper-enter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدخال ورقة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a sheet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisir une feuille"
+          }
+        }
+      }
+    },
+    "spotlight-task-paper-print" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طباعة أوراق الأسبوع"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Print the week's sheets"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimer les feuilles de la semaine"
           }
         }
       }

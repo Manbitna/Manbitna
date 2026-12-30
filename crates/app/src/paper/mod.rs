@@ -80,7 +80,7 @@ pub async fn standings(req: &Request<'_>, filter: Filter, now: DateTime<Utc>) ->
                 Kind::Recitation => (1, usize::from(sessions.iter().any(|s| s.over))),
                 _ => (1, 1),
             };
-            let state = state(&sheet.events, pages, sheet.replaced_by.is_some(), left, due);
+            let state = state(&sheet.events, pages, left, due);
             Standing { sheet, state, sessions, pages }
         })
         .collect())
@@ -153,9 +153,15 @@ pub async fn plan_attendance(req: &Request<'_>, staff: Uuid, week: (NaiveDate, N
     Ok(planned)
 }
 
-/// The sheet to print for a plan: the one already made while it still shows the same thing, else a
-/// new one that replaces it (data-model.md `Sheet.reprint`). A sheet with something entered is kept,
-/// and only what it does not show gets a new sheet.
+/// How many sheets are due back, or back, and not entered: the figure of the menu entry (061 FR-004).
+pub async fn to_enter(req: &Request<'_>, now: DateTime<Utc>) -> db::Result<i64> {
+    let from = Some(week_of(req.actor.school.today).0 - chrono::Days::new(56));
+    let found = standings(req, Filter { from, ..Filter::default() }, now).await?;
+    Ok(found.iter().filter(|s| matches!(s.state, State::NotReturned | State::Returned)).count() as i64)
+}
+
+/// The sheet to print for a plan: the newest copy while it still shows the same thing, else a new one. Nothing is
+/// retired: every copy stays enterable (FR-052). `existing` holds only the newest copies.
 pub async fn sheet_for(
     req: &Request<'_>,
     planned: &Planned,
@@ -163,21 +169,11 @@ pub async fn sheet_for(
     existing: &[Sheet],
     new_id: Uuid,
 ) -> db::Result<(Uuid, i32)> {
-    let same = |h: &&Sheet| {
-        h.kind == planned.kind && h.staff_id == planned.staff_id && h.group_id == Some(planned.group_id) && h.session_id == planned.session_id && h.replaced_by.is_none()
-    };
     let content = planned.content();
-    let previous: Vec<&Sheet> = existing.iter().filter(same).collect();
-    if let Some(h) = previous.iter().find(|h| h.content == content) {
-        return Ok((h.id, h.number));
-    }
-    let entered = |h: &Sheet| h.events.iter().any(|e| matches!(e, Event::Entered | Event::Finished));
-    let covered: HashSet<Uuid> = previous.iter().flat_map(|h| sessions_of(h)).collect();
-    let shown: HashSet<Uuid> = previous.iter().flat_map(|h| students_of(h)).collect();
-    if let Some(h) = previous.iter().find(|h| entered(h))
-        && planned.sessions.iter().all(|s| covered.contains(&s.id))
-        && (planned.kind != Kind::Start || planned.students.iter().all(|s| shown.contains(&s.student_id)))
-    {
+    let same = |h: &&Sheet| {
+        h.kind == planned.kind && h.staff_id == planned.staff_id && h.group_id == Some(planned.group_id) && h.session_id == planned.session_id && h.content == content
+    };
+    if let Some(h) = existing.iter().find(same) {
         return Ok((h.id, h.number));
     }
     let number = paper::create(
@@ -192,7 +188,6 @@ pub async fn sheet_for(
             starts_on: week.0,
             ends_on: week.1,
             content: &content,
-            replaces_id: previous.iter().find(|h| !entered(h)).map(|h| h.id),
         },
     )
     .await?;
@@ -242,7 +237,7 @@ pub struct Review {
 /// Checks a typed column against the sheet and the day's roster; writes nothing.
 pub async fn review(req: &Request<'_>, standing: &Standing, column: &Column) -> Result<(Review, Vec<Enrolment>), Refused> {
     let session = standing.sessions.iter().find(|s| s.id == column.session_id).ok_or(Refused::NotAllowed)?;
-    if standing.sheet.replaced_by.is_some() || session.staff_id != standing.sheet.staff_id {
+    if session.staff_id != standing.sheet.staff_id {
         return Err(Refused::NotAllowed);
     }
     let today = req.actor.school.today;
@@ -330,9 +325,6 @@ pub async fn resolve(req: &Request<'_>, secret: &str, typed: &str, now: DateTime
 /// What to say first when a sheet is opened or checked in (FR-048), as message keys.
 pub fn warnings(standing: &Standing, today: NaiveDate) -> Vec<&'static str> {
     let mut out = Vec::new();
-    if standing.state == State::Replaced {
-        out.push("paper-warning-replaced");
-    }
     if standing.state == State::Entered {
         out.push("paper-warning-entered");
     }
@@ -352,9 +344,9 @@ pub fn landing_session(standing: &Standing, today: NaiveDate) -> Option<Uuid> {
 }
 
 /// Marks a page returned, or every page when only the number is known. A page already in, or a sheet
-/// that is replaced or entered, changes nothing.
+/// that is entered, changes nothing.
 pub async fn check_in(req: &Request<'_>, standing: &Standing, page: Option<u8>, uuid: impl Fn() -> Uuid) -> db::Result<bool> {
-    if matches!(standing.state, State::Replaced | State::Entered) {
+    if standing.state == State::Entered {
         return Ok(false);
     }
     let missing = missing_pages(&standing.sheet.events, standing.pages);

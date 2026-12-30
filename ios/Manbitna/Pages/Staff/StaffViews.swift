@@ -359,6 +359,8 @@ struct StaffDetailView: View {
     var onSavePhoto: ((String, String?) async throws(APIError) -> Void)?
     /// 061: how a teacher works, for the office.
     var paper: (any QueueSource)?
+    /// This teacher's sheets alone (061 FR-009).
+    var onPrintSheets: (() -> Void)?
     @State private var onPaper: Bool?
     /// «تسجيل غياب» of a teacher at work (004 FR-041).
     var onRecordAbsence: (() -> Void)?
@@ -599,6 +601,10 @@ struct StaffDetailView: View {
                     self.onPaper = next
                 }
             }))
+            if let onPrintSheets {
+                MbButton(l10n.t("paper-print-title"), variant: .secondary, icon: "printer", size: .wide, action: onPrintSheets)
+                    .accessibilityIdentifier("staff.print-sheets")
+            }
         }
         MbSectionHeader(text: l10n.t("staff-availability")).padding(.horizontal, -Tokens.Space.s4)
         MbWeekAvailability(windows: model.draftAvailability, editable: !selfView, format: format) {

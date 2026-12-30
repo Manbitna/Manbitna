@@ -25,6 +25,7 @@ Ids are stable. A page that has an id today keeps it, because installed apps ope
 | | presence | `presence` | web only |
 | groups | | `office/groups` | Groups |
 | staff (المعلّمون) | | `office/staff` | Staff |
+| paper (المتابعة الورقية, 061 FR-004: schools with a teacher on paper) | sheets | `office/sheets` | Paper |
 | employees (الموظفون) | | `admin/employees` | Employees |
 | messages | inbox | `inbox` | Inbox |
 | | conversations | `conversations`, with the school's opt-in | Conversations |
@@ -73,7 +74,7 @@ Under the person: `me` (teacher), `profile` (student), `/account`, the switcher,
 | finance_officer | home, tuition?, students?, messages |
 | guardian, student, anything else | home, attendance, week, messages |
 
-`?` only when the person may open it. School list, office only: search, then week, students, groups, staff, employees, tuition, then admin.
+`?` only when the person may open it. School list, office only: search, then week, students, groups, staff, paper, employees, tuition, then admin.
 
 ## Kept answers
 

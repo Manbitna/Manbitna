@@ -18,6 +18,8 @@ pub struct Facts {
     pub chat: bool,
     /// The person may use the suggestion box.
     pub suggestions: bool,
+    /// The school has a teacher on paper (061 FR-004).
+    pub paper: bool,
 }
 
 pub struct Tab {
@@ -81,7 +83,6 @@ pub const PLACES: &[Place] = &[
         tab("absent", "place-absent", "attendance/absent", &[], Action::ViewSchedule),
         tab("cover", "place-cover", "cover", &["absences"], Action::CoverDesk),
         tab("release", "place-release", "registers/release", &["office/attendance"], Action::ViewSchedule),
-        tab("sheets", "paper-title", "office/sheets", &[], Action::ManagePaper),
     ] },
     Place { id: "week", label: "nav-timetable", icon: "calendar-days", roles: OFFICE, tabs: &[
         tab("timetable", "nav-week", "office/timetables", &[], Action::ViewDraftTimetable),
@@ -100,6 +101,9 @@ pub const PLACES: &[Place] = &[
     ] },
     Place { id: "staff", label: "teachers-directory-title", icon: "user", roles: OFFICE, tabs: &[
         tab("staff", "teachers-directory-title", "office/staff", &[], Action::ViewStaffDirectory),
+    ] },
+    Place { id: "paper", label: "paper-title", icon: "printer", roles: OFFICE, tabs: &[
+        tab("sheets", "paper-title", "office/sheets", &[], Action::ManagePaper),
     ] },
     Place { id: "employees", label: "employees-directory-title", icon: "id-card", roles: OFFICE, tabs: &[
         tab("employees", "employees-directory-title", "admin/employees", &[], Action::ViewStaffDirectory),
@@ -254,6 +258,7 @@ pub fn school(member: &Member, slug: &str, facts: Facts) -> Vec<(Entry, &'static
                 "students" => "school-line-students-admin",
                 "groups" => "school-line-groups",
                 "staff" => "school-line-staff",
+                "paper" => "school-line-paper",
                 "employees" => "school-line-employees",
                 "tuition" => "school-line-tuition",
                 "admin" => "school-line-admin",
@@ -287,6 +292,7 @@ fn shown(t: &Tab, member: &Member, facts: Facts, here: Option<&str>) -> bool {
     match t.id {
         "conversations" if !facts.chat => false,
         "suggestions" if !facts.suggestions => false,
+        "sheets" if !facts.paper => false,
         // Reached only by a coordinator, whom the page has already checked.
         "cover" if member.role == Role::Teacher => here == Some("cover"),
         _ => allowed(member, t.action),
@@ -371,7 +377,7 @@ mod tests {
         Member { school_id: Uuid::nil(), membership_id: Uuid::nil(), person_id: Uuid::nil(), role, grants: grants.to_vec() }
     }
 
-    const ALL: Facts = Facts { chat: true, suggestions: true };
+    const ALL: Facts = Facts { chat: true, suggestions: true, paper: true };
 
     /// `entry: tab tab …` for each entry with a tab the person may open.
     fn map(role: Role, grants: &[Permission], facts: Facts) -> Vec<String> {
@@ -391,11 +397,11 @@ mod tests {
         // 051 FR-001, FR-002, FR-007, FR-013.
         let director = [
             "notification-center: notification-center",
-            "today: today late-registers absent cover release sheets",
+            "today: today late-registers absent cover release",
             "week: timetable activities closures changes",
             "students: students guardians behaviour-notes presence",
             "groups: groups",
-            "staff: staff",
+            "staff: staff", "paper: sheets",
             "employees: employees",
             "messages: conversations inbox suggestions",
             "tuition: tuition tuition-reconciliation tuition-schedules",
@@ -480,7 +486,7 @@ mod tests {
         let ids = |role: Role, grants: &[Permission]| menu(&member(role, grants), "sidr", ALL, "", None).into_iter().map(|e| e.id).collect::<Vec<_>>();
         assert_eq!(
             ids(Role::Director, &Permission::ALL),
-            ["home", "notification-center", "today", "week", "students", "groups", "staff", "employees", "messages", "tuition", "admin"]
+            ["home", "notification-center", "today", "week", "students", "groups", "staff", "paper", "employees", "messages", "tuition", "admin"]
         );
         assert!(!ids(Role::Administrator, &[]).contains(&"tuition"), "no fee entry without the grant");
         assert_eq!(ids(Role::Teacher, &Permission::ALL), ["home", "week", "groups", "messages"]);
@@ -526,7 +532,7 @@ mod tests {
             tabs(&member(role, grants), "sidr", facts, &format!("/s/sidr/{}/{path}", role.as_str()), None).into_iter().map(|(t, _)| t.id).collect()
         };
         assert_eq!(ids(Role::Administrator, &[], "students", ALL), ["students", "guardians", "presence"]);
-        assert_eq!(ids(Role::Director, &[], "inbox", Facts { chat: false, suggestions: true }), ["inbox", "suggestions"]);
+        assert_eq!(ids(Role::Director, &[], "inbox", Facts { chat: false, suggestions: true, paper: false }), ["inbox", "suggestions"]);
         assert!(ids(Role::Director, &[], "inbox", Facts::default()).is_empty(), "a single tab is no row");
         assert!(ids(Role::Director, &[], "office/groups", ALL).is_empty());
         // One group has its own row.
