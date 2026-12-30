@@ -393,6 +393,25 @@ async fn memorisation_sheets_set_units_and_record_recitations() {
     assert!(refused.body.contains("value=\"25\""), "what was typed stays");
     assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 0);
 
+    // The apps read the same rows and are refused the same way.
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let api = format!("/api/v1/m/{}/paper/sheets/{recitation}", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let call = |method: Method, body: serde_json::Value| {
+        Request::builder()
+            .method(method)
+            .uri(&api)
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let entry = site.send(call(Method::GET, serde_json::Value::Null)).await;
+    assert!(entry.body.contains("\"suggested\"") && entry.body.contains("\"mastered\""), "{}", entry.body);
+    let wrong = serde_json::json!({ "batch_id": new_id(), "rows": [{ "student_id": pupil, "new": { "mark": 25 } }] });
+    let refused = site.send(call(Method::PUT, wrong)).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+    assert_eq!(count("SELECT count(*) FROM progress_lessons").await, 0);
+
     let typed = [("batch", batch.as_str()), (new.as_str(), "mastered"), (repeat.as_str(), "10"), ("keep", "1")];
     for _ in 0..2 {
         let saved = site.form(&enter, &director, &typed).await;

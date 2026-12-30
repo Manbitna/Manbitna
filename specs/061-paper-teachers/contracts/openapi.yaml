@@ -277,9 +277,10 @@ components:
               row: { $ref: '#/components/schemas/Row' }
               suggested:
                 type: object
+                description: What the sheet printed for this pupil, worded by the server.
                 properties:
-                  new: { $ref: '#/components/schemas/Passage' }
-                  review: { $ref: '#/components/schemas/Passage' }
+                  new: { type: string }
+                  review: { type: string }
                   owed: { type: integer }
         sessions:
           type: array
@@ -298,6 +299,11 @@ components:
           type: array
           items: { type: object, required: [id, title, due], properties: { id: { type: string, format: uuid }, title: { type: string }, due: { type: string, format: date } } }
         labels: { type: array, items: { type: string } }
+        note: { type: string, description: Why nothing can be entered }
+        words: { type: array, items: { $ref: '#/components/schemas/Choice' } }
+        units: { type: array, items: { $ref: '#/components/schemas/Choice' } }
+        surahs: { type: array, items: { $ref: '#/components/schemas/Choice' } }
+    Choice: { type: object, required: [value, label], properties: { value: { type: string }, label: { type: string } } }
     Row:
       type: object
       required: [student_id]
@@ -310,7 +316,7 @@ components:
         repeat: { type: integer, minimum: 0, maximum: 999 }
         others:
           type: array
-          maxItems: 5
+          maxItems: 1
           items:
             type: object
             required: [passage, kind]
@@ -341,6 +347,7 @@ components:
       type: object
       required: [errors]
       properties:
+        title: { type: string, description: The first fault, with whose line it is }
         errors:
           type: array
           items: { type: object, required: [field, message], properties: { student_id: { type: string, format: uuid }, field: { type: string }, message: { type: string } } }

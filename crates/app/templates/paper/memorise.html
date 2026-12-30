@@ -36,7 +36,7 @@
     </label>
     <label>{{ tr.t("paper-col-verse") }} <input name="verse_{{ l.id }}" inputmode="numeric" value="{{ l.value("verse") }}"></label>
   {% else %}
-    {% if !l.owed.is_empty() %}<label>{{ tr.t("paper-done") }} <small><bdi>/ {{ l.owed }}</bdi></small> <input name="done_{{ l.id }}" inputmode="numeric" value="{{ l.value("done") }}"></label>{% endif %}
+    {% if !l.owed.is_empty() %}<label>{{ tr.t("paper-done-count") }} <small><bdi>/ {{ l.owed }}</bdi></small> <input name="done_{{ l.id }}" inputmode="numeric" value="{{ l.value("done") }}"></label>{% endif %}
     {% if !l.new.is_empty() %}
     <label>{{ tr.t("progress-kind-new") }}: <bdi>{{ l.new }}</bdi>
       <select name="new_{{ l.id }}"><option value=""></option>{% for w in words %}<option value="{{ w.value }}"{% if w.value == l.value("new") %} selected{% endif %}>{{ w.label }}</option>{% endfor %}</select>

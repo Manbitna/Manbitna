@@ -63,8 +63,8 @@ group; a pupil with a unit keeps it.
 - [x] T031 [US3] Three words (`data-model.md` Grade.word, Repeat.done) in `crates/domain/src/paper.rs`
 - [x] T032 [US3] Set-based `record_many`, `practise_many` in `crates/db/src/progress/` (research R9)
 - [x] T033 [US3] Recitation and start sheets: print, entry web and API
-- [ ] T034 [P] [US7] Android and iPhone recitation and start entry
-- [ ] T035 [US3] Tests, including substitute and ended assignment
+- [x] T034 [P] [US7] Android and iPhone recitation and start entry
+- [x] T035 [US3] Tests, including substitute and ended assignment
 
 ## Phase 5: Exercises, end of term, availability (US5)
 

@@ -97,8 +97,8 @@ fn pages_of(planned: &Planned) -> usize {
     planned.students.len().max(1).div_ceil(rows_per_page(planned.kind))
 }
 
-pub async fn count(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid]) -> db::Result<usize> {
-    Ok(plans(req, config, day, wanted, &[]).await?.iter().map(|(_, p)| pages_of(p)).sum())
+pub async fn count(req: &Request<'_>, config: &Config, day: NaiveDate, wanted: &[Uuid], memorise: &[Uuid]) -> db::Result<usize> {
+    Ok(plans(req, config, day, wanted, memorise).await?.iter().map(|(_, p)| pages_of(p)).sum())
 }
 
 /// Makes the sheets and renders them; the request is committed only when the document exists.

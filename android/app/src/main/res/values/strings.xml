@@ -5215,6 +5215,10 @@
     <string name="paper_error_repeat">Repeating next time needs a passage and a number from 1 to 999.</string>
     <string name="paper_error_mark">The mark is from 0 to 20.</string>
     <string name="paper_error_unit">Choose the unit, and the number of verses when it counts them.</string>
+    <string name="paper_next_pupil">Next pupil</string>
+    <string name="paper_previous_pupil">Previous</string>
+    <string name="paper_pupil_of">Pupil %1$s of %2$s</string>
+    <string name="paper_done_count">Repetitions done</string>
     <string name="paper_sheet_attendance">Attendance sheet</string>
     <string name="paper_how_attendance">Cross the circle. Leave a present pupil empty. After each session, cross the last line.</string>
     <string name="paper_pupil">Pupil</string>

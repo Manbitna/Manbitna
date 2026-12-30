@@ -75303,6 +75303,29 @@
         }
       }
     },
+    "paper-done-count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كم كرّر؟"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetitions done"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répétitions faites"
+          }
+        }
+      }
+    },
     "paper-enter" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -75947,6 +75970,29 @@
         }
       }
     },
+    "paper-next-pupil" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التلميذ التالي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next pupil"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élève suivant"
+          }
+        }
+      }
+    },
     "paper-next-week" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -76104,6 +76150,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une feuille par groupe"
+          }
+        }
+      }
+    },
+    "paper-previous-pupil" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السابق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Précédent"
           }
         }
       }
@@ -76302,6 +76371,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Élève"
+          }
+        }
+      }
+    },
+    "paper-pupil-of" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التلميذ %1$@ من %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pupil %1$@ of %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élève %1$@ sur %2$@"
           }
         }
       }

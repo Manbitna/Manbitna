@@ -5343,6 +5343,10 @@
     <string name="paper_error_repeat">التكرار القادم يحتاج إلى مقطع، وعدد من 1 إلى 999.</string>
     <string name="paper_error_mark">العلامة من 0 إلى 20.</string>
     <string name="paper_error_unit">اختر وحدة التعلّم، وعدد الآيات إن لزم.</string>
+    <string name="paper_next_pupil">التلميذ التالي</string>
+    <string name="paper_previous_pupil">السابق</string>
+    <string name="paper_pupil_of">التلميذ %1$s من %2$s</string>
+    <string name="paper_done_count">كم كرّر؟</string>
     <string name="paper_sheet_attendance">ورقة الحضور</string>
     <string name="paper_how_attendance">ضع علامة على الدائرة. لا تضع شيئًا للتلميذ الحاضر. بعد كل حصة، ضع العلامة في آخر سطر.</string>
     <string name="paper_pupil">التلميذ</string>

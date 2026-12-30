@@ -28,6 +28,7 @@ struct PaperSheetRow: Decodable, Sendable, Identifiable {
     let state: String
     let chip: Chip
     let day: String?
+    let kind: String?
 }
 
 struct PaperTeacher: Decodable, Sendable, Identifiable {
@@ -73,7 +74,7 @@ private struct PaperReview: Decodable, Sendable {
 struct PaperCalls: Sendable {
     let source: any QueueSource
 
-    private func body(_ value: [String: Any]) -> Data? { try? JSONSerialization.data(withJSONObject: value) }
+    func body(_ value: [String: Any]) -> Data? { try? JSONSerialization.data(withJSONObject: value) }
 
     func list(_ view: String = "waiting") async throws -> PaperSheetList {
         try JSONDecoder().decode(PaperSheetList.self, from: await source.page("/paper/sheets", query: [("view", view)]))
@@ -110,22 +111,22 @@ struct PaperCalls: Sendable {
         try await source.put("/staff/\(staffId)/work", json: body(["on_paper": on]))
     }
 
-    private func printBody(_ week: String, _ staffIds: [String]) -> Data? {
-        body(["week": week, "parts": ["attendance"], "staff_ids": staffIds])
+    private func printBody(_ week: String, _ staffIds: [String], _ memorise: Bool) -> Data? {
+        body(["week": week, "parts": memorise ? ["attendance", "recitation"] : ["attendance"], "staff_ids": staffIds])
     }
 
-    func pages(week: String, staffIds: [String]) async throws -> Int {
+    func pages(week: String, staffIds: [String], memorise: Bool = false) async throws -> Int {
         struct Preview: Decodable { let pages: Int }
-        let data = try await source.post("/paper/print/preview", json: printBody(week, staffIds))
+        let data = try await source.post("/paper/print/preview", json: printBody(week, staffIds, memorise))
         return try JSONDecoder().decode(Preview.self, from: data).pages
     }
 
-    func pdf(week: String, staffIds: [String]) async throws -> Data {
-        try await source.post("/paper/print", json: printBody(week, staffIds))
+    func pdf(week: String, staffIds: [String], memorise: Bool = false) async throws -> Data {
+        try await source.post("/paper/print", json: printBody(week, staffIds, memorise))
     }
 }
 
-private func sheetName(_ number: Int, _ l10n: L10n, _ digits: SchoolDigits) -> String {
+func sheetName(_ number: Int, _ l10n: L10n, _ digits: SchoolDigits) -> String {
     "\(l10n.t("paper-sheet")) \(digits.format(String(format: "%04d", number)))"
 }
 
@@ -169,7 +170,7 @@ struct PaperFoundCard: View {
 /// One call at a time, with a refusal shown in words.
 @MainActor
 @Observable
-private final class PaperWork {
+final class PaperWork {
     var problem: String?
     var busy = false
 
@@ -232,7 +233,7 @@ private struct PaperView: View {
         }
         .task(id: view) { await load() }
         .navigationDestination(item: $open) { sheet in
-            PaperEntryView(calls: calls, sheetId: sheet.id).onDisappear { Task { await load() } }
+            PaperOpenView(calls: calls, sheetId: sheet.id, kind: list?.items.first { $0.id == sheet.id }?.kind).onDisappear { Task { await load() } }
         }
         .navigationDestination(isPresented: $checking) {
             PaperCheckInView(calls: calls).onDisappear { Task { await load() } }
@@ -283,6 +284,7 @@ private final class PaperPrint {
     var week = "this"
     var who = ""
     var attendance = true
+    var memorise = false
     var pages: Int?
     let work = PaperWork()
 
@@ -325,12 +327,13 @@ private struct PaperPrintFields: View {
             VStack(alignment: .leading, spacing: 0) {
                 MbCheckbox(label: l10n.t("paper-kind-attendance"), isOn: $model.attendance)
                 Text(verbatim: l10n.t("paper-part-attendance-hint")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                MbCheckbox(label: l10n.t("paper-print-memorise"), isOn: $model.memorise)
             }
         }
         .padding(Tokens.Space.s3)
-        .task(id: model.week + model.who) {
+        .task(id: model.week + model.who + String(model.memorise)) {
             model.pages = nil
-            model.pages = try? await calls.pages(week: model.day, staffIds: model.staff)
+            model.pages = try? await calls.pages(week: model.day, staffIds: model.staff, memorise: model.memorise)
         }
     }
 }
@@ -351,7 +354,7 @@ private struct PaperPrintFooter: View {
             ) {
                 model.work.run(l10n.t("paper-error-register")) {
                     let controller = UIPrintInteractionController.shared
-                    controller.printingItem = try await calls.pdf(week: model.day, staffIds: model.staff)
+                    controller.printingItem = try await calls.pdf(week: model.day, staffIds: model.staff, memorise: model.memorise)
                     controller.present(animated: true)
                     onPrinted()
                 }
@@ -362,7 +365,7 @@ private struct PaperPrintFooter: View {
 }
 
 /// The one action held at the foot of a page.
-private struct PaperFoot<Content: View>: View {
+struct PaperFoot<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.mbTheme) private var theme
 
@@ -473,6 +476,28 @@ private struct PaperCheckInView: View {
 
     private func load() async throws {
         pile = try await calls.list().items.filter { $0.state == "returned" || $0.state == "not_returned" }
+    }
+}
+
+/// The entry a sheet's kind calls for. A scanned sheet the list has not named yet is asked what it is.
+private struct PaperOpenView: View {
+    let calls: PaperCalls
+    let sheetId: String
+    @State var kind: String?
+    @State private var work = PaperWork()
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        switch kind {
+        case "recitation", "start": PaperMemoView(calls: calls, sheetId: sheetId)
+        case nil:
+            VStack {
+                if let problem = work.problem { MbBanner(kind: .error, text: problem) }
+            }
+            .padding(Tokens.Space.s3)
+            .task { work.run(l10n.t("paper-error-register")) { kind = try await calls.memo(sheetId).sheet.kind ?? "attendance" } }
+        default: PaperEntryView(calls: calls, sheetId: sheetId)
+        }
     }
 }
 
