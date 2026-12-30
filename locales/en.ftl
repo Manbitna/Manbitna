@@ -1539,6 +1539,8 @@ links-last-guardian-confirm = I confirm: the link ends and the student is left w
 links-last-guardian-banner = This is the student’s last current guardian. Confirm to end the link.
 links-order-mismatch = List every current guardian exactly once.
 links-priority-today = A new place in the contact order applies from today only.
+links-order-stale = The contact order has changed. Return to the current list and review it before saving.
+links-order-edit = Edit contact order
 links-move-up = Move up in the contact order
 links-move-down = Move down in the contact order
 links-changed = The link was changed.
@@ -5269,6 +5271,7 @@ guardians-view-unverified = Number not verified
 guardians-col-children = Children
 guardians-col-identity = Identity
 guardians-col-number = Phone
+guardians-col-phone-verification = Phone verification
 guardians-action-verify = Verify the number
 people-view-all = Everyone
 people-view-without-email = No email
@@ -6465,3 +6468,8 @@ audit-field-merged-into = Record kept
 audit-field-flags-united = Permissions combined
 audit-field-on = Date
 
+
+links-order-current = Current order
+links-order-proposed = Your proposed order
+links-order-no-longer-linked = No longer linked
+links-order-review-current = Review current order

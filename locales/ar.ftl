@@ -1592,6 +1592,8 @@ links-last-guardian-confirm = أؤكد إنهاء الارتباط وبقاء ا
 links-last-guardian-banner = هذا آخر وليّ أمر حالي للطالب. أكّد المتابعة لإنهاء الارتباط.
 links-order-mismatch = يجب ذكر كل أولياء الأمور الحاليين مرة واحدة.
 links-priority-today = يسري تغيير ترتيب الاتصال من اليوم فقط.
+links-order-stale = تغيّر ترتيب أولياء الأمور. عُد إلى القائمة الحالية وراجع الترتيب قبل الحفظ.
+links-order-edit = تعديل ترتيب الاتصال
 links-move-up = تقديم في ترتيب الاتصال
 links-move-down = تأخير في ترتيب الاتصال
 links-changed = تم تعديل الارتباط.
@@ -5409,6 +5411,7 @@ guardians-view-unverified = رقم غير مؤكَّد
 guardians-col-children = الأبناء
 guardians-col-identity = الهوية
 guardians-col-number = الهاتف
+guardians-col-phone-verification = تأكيد الرقم
 guardians-action-verify = تأكيد الرقم
 people-view-all = الجميع
 people-view-without-email = بلا بريد
@@ -6705,3 +6708,8 @@ audit-field-merged-into = السجل المحتفظ به
 audit-field-flags-united = جُمعت الصلاحيات
 audit-field-on = التاريخ
 
+
+links-order-current = الترتيب الحالي
+links-order-proposed = الترتيب الذي اقترحته
+links-order-no-longer-linked = لم يعد مرتبطًا
+links-order-review-current = مراجعة الترتيب الحالي

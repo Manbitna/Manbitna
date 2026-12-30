@@ -1,0 +1,10 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ fb::banner("error", tr.t("links-order-stale")) }}
+<section class="stack"><h2 class="t-heading">{{ tr.t("links-order-current") }}</h2><ol>{% for name in current %}<li>{{ name }}</li>{% endfor %}</ol></section>
+<section class="stack"><h2 class="t-heading">{{ tr.t("links-order-proposed") }}</h2><ol>{% for name in proposed %}<li>{{ name }}</li>{% endfor %}</ol><p>{{ tr.t("field-reason") }}: {{ reason }}</p></section>
+<a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("links-order-review-current") }}</a>
+{% endblock %}

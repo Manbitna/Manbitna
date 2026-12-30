@@ -8,6 +8,16 @@ fn ar(digits: DigitSystem) -> Translator {
     Translator::new(Lang::Ar, digits)
 }
 
+#[test]
+fn office_contact_order_messages_are_available_in_each_language() {
+    for lang in Lang::ALL {
+        let tr = Translator::new(lang, DigitSystem::Latn);
+        for key in ["links-order-edit", "links-order-stale", "links-order-current", "links-order-proposed", "links-order-review-current"] {
+            assert_ne!(tr.t(key), key, "missing {key} in {}", lang.code());
+        }
+    }
+}
+
 fn count(n: i64) -> String {
     ar(DigitSystem::Latn).t_args("account-sessions-count", &Args::new().num("count", n))
 }

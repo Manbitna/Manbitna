@@ -1428,6 +1428,8 @@
     <string name="links_last_guardian_banner">هذا آخر وليّ أمر حالي للطالب. أكّد المتابعة لإنهاء الارتباط.</string>
     <string name="links_order_mismatch">يجب ذكر كل أولياء الأمور الحاليين مرة واحدة.</string>
     <string name="links_priority_today">يسري تغيير ترتيب الاتصال من اليوم فقط.</string>
+    <string name="links_order_stale">تغيّر ترتيب أولياء الأمور. عُد إلى القائمة الحالية وراجع الترتيب قبل الحفظ.</string>
+    <string name="links_order_edit">تعديل ترتيب الاتصال</string>
     <string name="links_move_up">تقديم في ترتيب الاتصال</string>
     <string name="links_move_down">تأخير في ترتيب الاتصال</string>
     <string name="links_changed">تم تعديل الارتباط.</string>
@@ -4862,6 +4864,7 @@
     <string name="guardians_col_children">الأبناء</string>
     <string name="guardians_col_identity">الهوية</string>
     <string name="guardians_col_number">الهاتف</string>
+    <string name="guardians_col_phone_verification">تأكيد الرقم</string>
     <string name="guardians_action_verify">تأكيد الرقم</string>
     <string name="people_view_all">الجميع</string>
     <string name="people_view_without_email">بلا بريد</string>
@@ -5927,4 +5930,8 @@
     <string name="audit_field_merged_into">السجل المحتفظ به</string>
     <string name="audit_field_flags_united">جُمعت الصلاحيات</string>
     <string name="audit_field_on">التاريخ</string>
+    <string name="links_order_current">الترتيب الحالي</string>
+    <string name="links_order_proposed">الترتيب الذي اقترحته</string>
+    <string name="links_order_no_longer_linked">لم يعد مرتبطًا</string>
+    <string name="links_order_review_current">مراجعة الترتيب الحالي</string>
 </resources>

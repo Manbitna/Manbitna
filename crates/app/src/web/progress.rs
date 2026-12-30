@@ -380,6 +380,8 @@ struct ReportPage {
     period: Nav,
     notice: Option<String>,
     stats: Vec<Stat>,
+    office_desktop: bool,
+    absence_counts: Vec<(String, String)>,
     /// The three results with the page each one opens.
     hero: Vec<Tile>,
     /// `(label, this period, the one before)`.
@@ -549,6 +551,12 @@ async fn report(
     let shown = periods.range();
     let current = results(shown);
     let stats = current.stats(tr, &fmt, subject.attendance);
+    let absence_counts = if subject.attendance {
+        [("progress-unexcused", current.unexcused), ("progress-excused", current.excused), ("progress-deducted", current.deducted)]
+            .into_iter().map(|(key, value)| (tr.t(key), digits(value))).collect()
+    } else {
+        Vec::new()
+    };
     let (previous_label, previous_stats) = periods.previous.as_ref().map_or_else(Default::default, |p| {
         (tr.t_args("progress-period-before", &Args::new().str("period", p.label.clone())), results(p.range).stats(tr, &fmt, subject.attendance))
     });
@@ -630,6 +638,8 @@ async fn report(
     let compare = stats.iter().zip(&previous_stats).map(|(s, p)| (s.label.clone(), s.value.clone(), p.value.clone())).collect();
     let lessons_count = digits(u32::try_from(rows.len()).unwrap_or(0));
     let page = ReportPage {
+        office_desktop: matches!(actor.role, Role::Director | Role::Administrator),
+        absence_counts,
         hero,
         compare,
         lessons_count,

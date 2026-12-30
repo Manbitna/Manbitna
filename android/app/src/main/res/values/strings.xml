@@ -1383,6 +1383,8 @@
     <string name="links_last_guardian_banner">This is the student’s last current guardian. Confirm to end the link.</string>
     <string name="links_order_mismatch">List every current guardian exactly once.</string>
     <string name="links_priority_today">A new place in the contact order applies from today only.</string>
+    <string name="links_order_stale">The contact order has changed. Return to the current list and review it before saving.</string>
+    <string name="links_order_edit">Edit contact order</string>
     <string name="links_move_up">Move up in the contact order</string>
     <string name="links_move_down">Move down in the contact order</string>
     <string name="links_changed">The link was changed.</string>
@@ -4738,6 +4740,7 @@
     <string name="guardians_col_children">Children</string>
     <string name="guardians_col_identity">Identity</string>
     <string name="guardians_col_number">Phone</string>
+    <string name="guardians_col_phone_verification">Phone verification</string>
     <string name="guardians_action_verify">Verify the number</string>
     <string name="people_view_all">Everyone</string>
     <string name="people_view_without_email">No email</string>
@@ -5759,4 +5762,8 @@
     <string name="audit_field_merged_into">Record kept</string>
     <string name="audit_field_flags_united">Permissions combined</string>
     <string name="audit_field_on">Date</string>
+    <string name="links_order_current">Current order</string>
+    <string name="links_order_proposed">Your proposed order</string>
+    <string name="links_order_no_longer_linked">No longer linked</string>
+    <string name="links_order_review_current">Review current order</string>
 </resources>

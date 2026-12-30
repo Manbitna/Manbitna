@@ -106,7 +106,7 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
         .collect();
     let may_invite = crate::page::may(actor, Action::ManageInvitations);
     let invite_href = format!("{base}/invite-many");
-    let mut shown: Vec<&GuardianHit> = hits.iter().filter(|h| in_view(h, &state.view)).collect();
+    let shown: Vec<&GuardianHit> = hits.iter().filter(|h| in_view(h, &state.view)).collect();
     let people: Vec<uuid::Uuid> = shown.iter().map(|hit| hit.person_id).collect();
     // A failure here only hides the invitation: the list itself is read already.
     let accounts = crate::web::invite::accounts(req, &people).await.unwrap_or_default();
@@ -156,7 +156,7 @@ async fn listing(req: &db::context::Request<'_>, tr: Translator, state: &ListSta
     columns[1].column.numeric = true;
     if contact {
         columns.push(listing::column(tr, "number", "guardians-col-number", 21));
-        columns.push(DvColumn { trail: true, ..listing::column(tr, "verified", "ui-col-status", 20) });
+        columns.push(DvColumn { trail: true, ..listing::column(tr, "verified", "guardians-col-phone-verification", 20) });
     }
     if !accounts.is_empty() {
         columns[2].optional = true;
@@ -290,6 +290,7 @@ pub struct ChildRowView {
     pub verified: bool,
     pub verified_label: String,
     pub scheduled: String,
+    pub permissions: Option<super::links::ChangeFormView>,
 }
 
 /// A past or present number, masked.
@@ -302,6 +303,7 @@ pub struct NumberRowView {
 pub struct NumberView {
     /// The current number in the school's style; empty when there is none.
     pub number: String,
+    pub tel: String,
     pub verified: bool,
     pub verified_label: String,
     pub history: Vec<NumberRowView>,
@@ -360,6 +362,7 @@ struct GuardianRecordPage {
     identity_verified: bool,
     identity_by: String,
     details: Vec<crate::ui::Detail>,
+    language_label: String,
     invite: crate::web::invite::Offer,
     children: Vec<ChildRowView>,
     contact: bool,
@@ -384,6 +387,7 @@ struct GuardianRecordPage {
     correct_action: String,
     correction: CorrectionForm,
     correction_open: bool,
+    inline_correction: bool,
     languages: Vec<Choice>,
 }
 
@@ -395,6 +399,7 @@ struct Carry {
     number: Option<NumberForm>,
     verify: Option<VerifyForm>,
     correction: Option<CorrectionForm>,
+    inline_correction: bool,
 }
 
 fn guardian_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
@@ -465,6 +470,7 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
         ltr: false,
     });
 
+    let today = crate::students::today(req).await.map_err(|e| auth.internal(e))?;
     let children: Vec<ChildRowView> = loaded
         .children
         .iter()
@@ -493,12 +499,33 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
                 verified: c.link_verification.is_some(),
                 verified_label: tr.t(if c.link_verification.is_some() { "link-verified" } else { "link-unverified" }),
                 scheduled,
+                permissions: (crate::page::may(actor, Action::WriteStudents)
+                    && domain::students::StudentStatus::parse(&c.status).is_some_and(|s| !s.is_archived()))
+                    .then(|| super::links::ChangeFormView {
+                        uid: format!("gp-{}-", c.student_id.simple()),
+                        dialog_id: format!("guardian-permissions-{}", c.student_id.simple()),
+                        action: format!("{base}/students/{}/guardians/{guardian_id}/change", c.student_id),
+                        title: tr.t("guardians-flags-label"),
+                        guardian_page: true,
+                        relationships: Vec::new(),
+                        relationship: c.relationship.clone(),
+                        attendance: c.receives_attendance,
+                        charges: c.can_see_charges,
+                        payer: c.is_payer,
+                        payers: Vec::new(),
+                        new_payer: String::new(),
+                        effective_on: today.to_string(),
+                        reason: String::new(),
+                        errors: FormErrors::default(),
+                        date_cfg: super::common::date_cfg(actor, tr),
+                    }),
             }
         })
         .collect();
 
     let number = NumberView {
         number: loaded.number.as_ref().map(|n| arabic::digits::localise_digits(&domain::phone::display(&n.number_e164, region), tr.digits)).unwrap_or_default(),
+        tel: loaded.number.as_ref().map(|n| n.number_e164.clone()).unwrap_or_default(),
         verified: loaded.number.as_ref().is_some_and(|n| n.verified_at.is_some()),
         verified_label: tr.t(if loaded.number.as_ref().is_some_and(|n| n.verified_at.is_some()) { "number-verified" } else { "number-unverified" }),
         history: loaded
@@ -562,6 +589,7 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
         identity_label: tr.t(if loaded.row.identity.is_some() { "guardians-identity-verified" } else { "guardians-identity-unverified" }),
         identity_by,
         details,
+        language_label: tr.t(&format!("contact-language-{}", loaded.row.contact_language.as_str())),
         invite: crate::web::invite::offer_for(req, tr, loaded.row.person_id, Some(domain::Role::Guardian), &format!("{base}/guardians/{guardian_id}")).await.map_err(|e| auth.internal(e))?,
         children,
         contact: loaded.contact,
@@ -583,6 +611,7 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
         correct_action: root,
         correction,
         correction_open,
+        inline_correction: carry.inline_correction,
         languages: super::common::language_choices(tr),
     })
 }
@@ -590,6 +619,8 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
 fn notice_key(name: &str) -> Option<&'static str> {
     match name {
         "guardians-saved" => Some("guardians-saved"),
+        "links-changed" => Some("links-changed"),
+        "links-changed-scheduled" => Some("links-changed-scheduled"),
         "guardians-number-changed" => Some("guardians-number-changed"),
         "guardians-number-unchanged" => Some("guardians-number-unchanged"),
         "guardians-verified" => Some("guardians-verified"),
@@ -628,10 +659,14 @@ async fn record_save(
     allow(&auth, &req.actor, Action::WriteStudents)?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let f = Form::parse(&body);
+    let inline = f.get("inline") == Some("1");
+    if inline && f.get("email").is_some() && !crate::page::may(&req.actor, Action::ChangeContactNumber) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
     let with_email = f.get("email").is_some() && crate::page::may(&req.actor, Action::ChangeContactNumber);
     let input = crate::links::GuardianInput {
-        name_ar: Some(f.text("name_ar")),
-        name_latin: Some(f.text("name_latin")),
+        name_ar: f.get("name_ar").map(|_| f.text("name_ar")),
+        name_latin: if inline { None } else { Some(f.text("name_latin")) },
         email: with_email.then(|| f.text("email")),
         contact_language: f.optional("language"),
     };
@@ -648,7 +683,7 @@ async fn record_save(
         crate::links::GuardianUpdateOutcome::Invalid(errors) => (FormErrors::from_errors(&errors, tr), None, StatusCode::UNPROCESSABLE_ENTITY),
         crate::links::GuardianUpdateOutcome::Problem(code) => (FormErrors::default(), Some(code_text(code, tr)), code.status()),
     };
-    let carry = Carry { problem, correction: Some(CorrectionForm { errors, ..form }), ..Carry::default() };
+    let carry = Carry { problem, correction: Some(CorrectionForm { errors, ..form }), inline_correction: inline, ..Carry::default() };
     let page = build_record(&req, &auth, guardian_id, carry).await?;
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }

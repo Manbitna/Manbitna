@@ -1,0 +1,26 @@
+.guardian-order {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+.guardian-order form {
+  display: grid;
+  gap: var(--mb-space-3);
+  max-inline-size: 40rem;
+  padding: var(--mb-space-4);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
+  background: var(--mb-surface);
+}
+.guardian-order ol {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding-inline-start: var(--mb-space-6);
+}
+.guardian-order li {
+  padding-block: var(--mb-space-1);
+}
+.guardian-order .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}

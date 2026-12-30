@@ -173,7 +173,7 @@ test('V15: change a number and correct it, verify at the desk, and no field take
   ]) {
     await page.locator('[data-testid="number-form"] summary').click();
     await page.fill('#phone', phone);
-    await page.fill('textarea[name="reason"]', reason);
+    await page.locator('[data-testid="number-form"] textarea[name="reason"]').fill(reason);
     await page.getByRole('button', { name: 'حفظ الرقم الجديد' }).click();
     await expect(page.locator('.banner')).toContainText('تم تغيير الرقم');
   }

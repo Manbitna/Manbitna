@@ -39,11 +39,33 @@
   </div>
   {% endif %}
   <section class="stack" aria-labelledby="record-data-h">
+    {% if let Some(inline) = overview.inline %}
+    <div class="student-inline" data-student-inline data-editing="{{ inline.editing }}">
+      <div class="guardian-inline-head"><h2 class="t-heading" id="record-data-h">{{ tr.t("students-record-data") }}</h2>
+        <a class="btn" data-variant="quiet" href="{{ overview.edit_href }}" data-inline-edit hidden>{{ tr.t("students-edit-action") }}</a>
+        <form method="post" action="{{ overview.edit_href }}" id="student-inline-form" class="guardian-inline-actions" data-inline-actions hidden>
+          <input type="hidden" name="inline" value="1">
+          <button type="submit" class="btn" data-variant="primary">{{ tr.t("action-save") }}</button>
+          <button type="button" class="btn" data-variant="quiet" data-inline-cancel>{{ tr.t("action-cancel") }}</button>
+        </form>
+      </div>
+      {% if let Some(problem) = inline.problem %}<p role="alert">{{ problem }}</p>{% endif %}
+      {% for key in ["name_latin", "sex", "date_of_birth", "reason"] %}{% if !inline.errors.get(key).is_empty() %}<p class="fmsg" data-kind="error" role="alert">{{ inline.errors.get(key) }}</p>{% endif %}{% endfor %}
+      <dl class="guardian-inline-details student-inline-details">
+        <div><dt>{{ tr.t("students-detail-dob") }}</dt><dd><span data-inline-value>{{ inline.birth_label }}</span><span class="field-wrap" data-inline-field hidden><input class="field-input" type="date" name="date_of_birth" value="{{ inline.birth }}" form="student-inline-form" aria-label="{{ tr.t("students-detail-dob") }}" required></span></dd></div>
+        <div><dt>{{ tr.t("students-detail-sex") }}</dt><dd><span data-inline-value>{{ inline.sex_label }}</span><span class="field-wrap select-wrap" data-inline-field hidden><select class="field-input" name="sex" form="student-inline-form" aria-label="{{ tr.t("students-detail-sex") }}"><option value="male"{% if inline.sex == "male" %} selected{% endif %}>{{ tr.t("sex-male") }}</option><option value="female"{% if inline.sex == "female" %} selected{% endif %}>{{ tr.t("sex-female") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span></dd></div>
+        {% if inline.insurance_edit %}
+        <div><dt>{{ tr.t("insurance-col") }}</dt><dd><span{% if inline.insurance_edit %} data-inline-value{% endif %}>{{ inline.insurance_label }}</span>{% if inline.insurance_edit %}<span class="field-wrap select-wrap" data-inline-field hidden><select class="field-input" name="insurance" form="student-inline-form" aria-label="{{ tr.t("insurance-col") }}"><option value="insured"{% if inline.insured %} selected{% endif %}>{{ tr.t("insurance-yes") }}</option><option value="not-insured"{% if !inline.insured %} selected{% endif %}>{{ tr.t("insurance-no") }}</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></span>{% endif %}</dd></div>
+        {% endif %}
+        <div><dt>{{ tr.t("students-detail-latin") }}</dt><dd><span data-inline-value><bdi dir="ltr">{{ inline.latin }}</bdi></span><span class="field-wrap" data-inline-field hidden><input class="field-input" type="text" name="name_latin" value="{{ inline.latin }}" form="student-inline-form" aria-label="{{ tr.t("students-detail-latin") }}" dir="ltr"></span></dd></div>
+      </dl>
+      <dialog class="dialog" id="student-inline-reason" aria-labelledby="student-inline-reason-title"><div class="dialog-form"><h2 class="dialog-title t-title" id="student-inline-reason-title">{{ tr.t("field-reason-required") }}</h2><label class="field-label" for="student-inline-reason-value">{{ tr.t("field-reason") }}</label><textarea class="field-input" id="student-inline-reason-value" name="reason" form="student-inline-form" maxlength="500">{{ inline.reason }}</textarea><div class="guardian-inline-actions"><button class="btn" data-variant="primary" type="submit" form="student-inline-form">{{ tr.t("action-save") }}</button><button class="btn" data-variant="quiet" type="button" data-reason-cancel>{{ tr.t("action-cancel") }}</button></div></div></dialog>
+    </div>
+    <div class="student-inline-fallback"><h2 class="t-heading">{{ tr.t("students-record-data") }}</h2><p><a class="btn" data-variant="secondary" href="{{ overview.edit_href }}">{{ tr.t("students-edit-action") }}</a></p>{{ content::details(overview.details) }}</div>
+    {% else %}
     <h2 class="t-heading" id="record-data-h">{{ tr.t("students-record-data") }}</h2>
-    {% if !overview.edit_href.is_empty() %}
-    <p><a class="btn" data-variant="secondary" href="{{ overview.edit_href }}">{{ tr.t("students-edit-action") }}</a></p>
-    {% endif %}
     {{ content::details(overview.details) }}
+    {% endif %}
     {{ inviting::record(overview.invite) }}
   </section>
 </div>

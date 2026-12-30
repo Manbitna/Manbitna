@@ -59,6 +59,21 @@ pub fn routes() -> Router<Config> {
 // ---------------------------------------------------------------------------------------------
 // Views
 
+pub struct InlineStudent {
+    pub sex: String,
+    pub sex_label: String,
+    pub birth: String,
+    pub birth_label: String,
+    pub latin: String,
+    pub insured: bool,
+    pub insurance_edit: bool,
+    pub insurance_label: String,
+    pub editing: bool,
+    pub errors: FormErrors,
+    pub problem: Option<String>,
+    pub reason: String,
+}
+
 /// The guardian to call first, at the top of the overview (FR-030).
 pub struct FirstGuardian {
     pub name: String,
@@ -76,6 +91,7 @@ pub struct OverviewView {
     pub first: Option<FirstGuardian>,
     /// Said, with the way to add one, when the pupil has no guardian; the office only.
     pub no_guardian: Option<String>,
+    pub inline: Option<InlineStudent>,
     pub details: Vec<Detail>,
     /// 057 FR-005: the pupil's own account, under the details.
     pub invite: crate::web::invite::Offer,
@@ -163,6 +179,8 @@ pub struct ReorderForm {
 
 pub struct GuardiansView {
     pub rows: Vec<GuardianRow>,
+    pub reorder_action: String,
+    pub reorder_snapshot: Vec<Uuid>,
     /// Flags and the desk verification are for the office (a finance officer sees the payer and
     /// charge flags only).
     pub show_flags: bool,
@@ -373,7 +391,21 @@ fn overview_view(tr: Translator, fmt: &SchoolFormat, loaded: &Loaded, edit_href:
         };
         details.push(Detail { label: tr.t("students-detail-account"), value: account, ltr: false });
     }
-    OverviewView { first: None, no_guardian: None, details, invite: Default::default(), edit_href, links: Vec::new(), money: None }
+    let inline = (!edit_href.is_empty() && loaded.perms.birth_sex).then(|| InlineStudent {
+        sex: r.sex.as_str().to_string(),
+        sex_label: tr.t(&format!("sex-{}", r.sex.as_str())),
+        birth: r.date_of_birth.to_string(),
+        birth_label: fmt.date(r.date_of_birth),
+        latin: r.name_latin.clone().unwrap_or_default(),
+        insured: r.insured,
+        insurance_edit: false,
+        insurance_label: tr.t(if r.insured { "insurance-yes" } else { "insurance-no" }),
+        editing: false,
+        errors: FormErrors::default(),
+        problem: None,
+        reason: String::new(),
+    });
+    OverviewView { inline, first: None, no_guardian: None, details, invite: Default::default(), edit_href, links: Vec::new(), money: None }
 }
 
 /// The first guardian in call order, or what the office is told when there is none.
@@ -472,7 +504,7 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &st
             }
         })
         .collect();
-    GuardiansView { rows, show_flags: perms.flags, show_verified: perms.flags && perms.write, add_href, presence: None }
+    GuardiansView { rows, reorder_action: if perms.write && !loaded.record.status.is_archived() && order.len() > 1 { reorder_action } else { String::new() }, reorder_snapshot: loaded.guardians.iter().map(|g| g.link_id).collect(), show_flags: perms.flags, show_verified: perms.flags && perms.write, add_href, presence: None }
 }
 
 fn tab_of(query: &HashMap<String, String>) -> &'static str {
@@ -527,7 +559,7 @@ async fn show(
 ) -> Result<Response, Problem> {
     let student_id = student_id_of(&auth, &params)?;
     let tab = tab_of(&query);
-    record(auth, headers, db, student_id, tab, query).await
+    record(auth, headers, db, student_id, tab, query, None).await
 }
 
 /// `GET …/students/{studentId}/history`: the record on its history tab (T099).
@@ -539,7 +571,7 @@ async fn history_page(
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
     let student_id = student_id_of(&auth, &params)?;
-    record(auth, headers, db, student_id, "history", query).await
+    record(auth, headers, db, student_id, "history", query, None).await
 }
 
 /// The button and the dialog of the move from the student's status to `to`. `groups` are the choices of
@@ -741,7 +773,7 @@ fn localised_reason(tr: Translator, reason: &str) -> String {
     }
 }
 
-async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &'static str, query: HashMap<String, String>) -> Result<Response, Problem> {
+async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &'static str, query: HashMap<String, String>, failure: Option<InlineFailure>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
@@ -752,6 +784,20 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     let edit_href = if loaded.perms.write { format!("{record_href}/edit") } else { String::new() };
     let add_href = if loaded.perms.write { format!("{record_href}/guardians/add") } else { String::new() };
     let mut overview = overview_view(tr, &fmt, &loaded, edit_href);
+    let status = failure.as_ref().map_or(StatusCode::OK, |f| f.status);
+    if let Some(inline) = &mut overview.inline {
+        inline.insurance_edit = crate::page::may(actor, Action::ManageInsurance);
+        if let Some(f) = failure {
+            inline.editing = true;
+            inline.sex = f.values.sex;
+            inline.birth = f.values.date_of_birth;
+            inline.latin = f.values.name_latin;
+            if let Some(insured) = f.insured { inline.insured = insured; }
+            inline.reason = f.values.reason;
+            inline.errors = f.errors;
+            inline.problem = f.problem;
+        }
+    }
     // 049: the record states it; the edit page changes it.
     if let Some(i) = insurance_of(actor, tr, &loaded) {
         overview.details.push(Detail { label: tr.t("insurance-col"), value: i.status, ltr: false });
@@ -811,6 +857,9 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         domain::Role::Teacher => (!panel_only || tab == "overview") && crate::web::attendance_ui::allow_action(&req, Action::ViewProgress, &domain::Resource::Student { school_id: actor.school_id, student_id }, actor.school.today).await,
         _ => false,
     };
+    if can_groups {
+        overview.links.push((tr.t("students-tab-groups"), "users", format!("{record_href}?tab=groups")));
+    }
     // 019 FR-001: the student's week; a teacher on this page already reaches the student.
     if matches!(actor.role, domain::Role::Director | domain::Role::Administrator | domain::Role::Teacher) {
         overview.links.push((tr.t("subject-timetable-action"), "calendar", format!("{record_href}/timetable")));
@@ -907,7 +956,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         history,
         behaviour,
     };
-    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+    Ok(no_store(render(status, &page, &headers)?))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1085,6 +1134,14 @@ struct EditForm {
     reason: String,
 }
 
+struct InlineFailure {
+    values: EditForm,
+    errors: FormErrors,
+    problem: Option<String>,
+    insured: Option<bool>,
+    status: StatusCode,
+}
+
 #[derive(Template)]
 #[template(path = "students/edit.html")]
 #[allow(dead_code)]
@@ -1178,26 +1235,35 @@ async fn edit_save(
     allow(&auth, &req.actor, Action::WriteStudents)?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let f = Form::parse(&body);
+    let inline = f.get("inline") == Some("1");
     let input = CorrectionInput {
-        name_ar: Some(f.text("name_ar")),
-        name_latin: Some(f.text("name_latin")),
-        sex: Some(f.text("sex")),
-        date_of_birth: Some(f.text("date_of_birth")),
-        school_number: Some(f.text("school_number")),
-        adult_learner: Some(f.get("adult_learner").is_some()),
+        name_ar: (!inline).then(|| f.text("name_ar")),
+        name_latin: f.get("name_latin").map(|_| f.text("name_latin")),
+        sex: f.get("sex").map(|_| f.text("sex")),
+        date_of_birth: f.get("date_of_birth").map(|_| f.text("date_of_birth")),
+        school_number: (!inline).then(|| f.text("school_number")),
+        adult_learner: (!inline).then(|| f.get("adult_learner").is_some()),
         reason: f.text("reason"),
     };
+    // The full edit page is the non-JavaScript and validation fallback. A partial
+    // inline submission must not clear fields that were absent from the card.
+    let existing = if inline { db::students::get(&req.tx, student_id).await.map_err(|e| auth.internal(e))? } else { None };
     let values = EditForm {
-        name_ar: input.name_ar.clone().unwrap_or_default(),
-        name_latin: input.name_latin.clone().unwrap_or_default(),
-        sex: input.sex.clone().unwrap_or_default(),
-        date_of_birth: input.date_of_birth.clone().unwrap_or_default(),
-        school_number: input.school_number.clone().unwrap_or_default(),
-        adult_learner: input.adult_learner.unwrap_or(false),
+        name_ar: input.name_ar.clone().or_else(|| existing.as_ref().and_then(|r| r.name_ar.clone())).unwrap_or_default(),
+        name_latin: input.name_latin.clone().or_else(|| existing.as_ref().and_then(|r| r.name_latin.clone())).unwrap_or_default(),
+        sex: input.sex.clone().or_else(|| existing.as_ref().map(|r| r.sex.as_str().to_string())).unwrap_or_default(),
+        date_of_birth: input.date_of_birth.clone().or_else(|| existing.as_ref().map(|r| r.date_of_birth.to_string())).unwrap_or_default(),
+        school_number: input.school_number.clone().or_else(|| existing.as_ref().map(|r| r.school_number.clone())).unwrap_or_default(),
+        adult_learner: input.adult_learner.or_else(|| existing.as_ref().map(|r| r.adult_learner)).unwrap_or(false),
         reason: input.reason.clone(),
     };
     match crate::students::correct(&req, student_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
         CorrectOutcome::Saved { warnings, .. } => {
+            if inline && let Some(value) = f.get("insurance") {
+                allow(&auth, &req.actor, Action::ManageInsurance)?;
+                let insured = crate::web::listing::insured_value(value).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+                crate::web::listing::mark_insured(&req, db::insurance::Rows::Students, &[student_id], insured).await.map_err(|e| auth.internal(e))?;
+            }
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
             let mut to = format!("{}?notice=saved-notice", record_path(&actor, student_id));
@@ -1208,7 +1274,15 @@ async fn edit_save(
         }
         CorrectOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
         CorrectOutcome::Invalid(errors) => {
-            let page = edit_page(&req, &auth, student_id, values, FormErrors::from_errors(&errors, tr), None).await?;
+            let errors = FormErrors::from_errors(&errors, tr);
+            if inline {
+                let insured = f.get("insurance").and_then(crate::web::listing::insured_value);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
+                drop(conn);
+                return record(auth, HeaderMap::new(), db, student_id, "overview", HashMap::new(),
+                    Some(InlineFailure { values, errors, problem: None, insured, status: StatusCode::UNPROCESSABLE_ENTITY })).await;
+            }
+            let page = edit_page(&req, &auth, student_id, values, errors, None).await?;
             Ok(no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?))
         }
         CorrectOutcome::Problem(code) => {
@@ -1219,6 +1293,13 @@ async fn edit_save(
             } else {
                 Some(code_text(code, tr))
             };
+            if inline {
+                let insured = f.get("insurance").and_then(crate::web::listing::insured_value);
+                req.rollback().await.map_err(|e| auth.internal(e))?;
+                drop(conn);
+                return record(auth, HeaderMap::new(), db, student_id, "overview", HashMap::new(),
+                    Some(InlineFailure { values, errors, problem, insured, status: code.status() })).await;
+            }
             let page = edit_page(&req, &auth, student_id, values, errors, problem).await?;
             Ok(no_store(render(code.status(), &page, &HeaderMap::new())?))
         }

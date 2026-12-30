@@ -18,7 +18,7 @@
   </div>
   {% if !header.actions.is_empty() || !header.more.is_empty() %}
   {# From 600 px this is a plain row of buttons; on a phone, the sheet «المزيد» opens. #}
-  <div id="record-more" popover class="student-header-actions record-more"{% if !header.actions.is_empty() %} data-testid="status-actions"{% endif %}>
+  <div id="record-more" popover class="student-header-actions record-more dv-menu"{% if !header.actions.is_empty() %} data-testid="status-actions"{% endif %}>
     {% for m in header.more %}<a class="btn record-phone" data-variant="secondary" href="{{ m.0 }}">{{ m.1 }}</a>{% endfor %}
     {% for a in header.actions %}{{ fb::dialog_open(a.dialog_id, a.label, a.variant) }}{% endfor %}
   </div>

@@ -388,6 +388,45 @@ async fn each_change_end_and_reorder_writes_its_event_with_actor_time_and_reason
     assert!(changes.contains("is_payer") && changes.contains("effective_on"), "{changes}");
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reorder_remains_in_effect_after_a_scheduled_permission_change() {
+    let Some(db) = TestDb::start().await else { return };
+    let today = db_today(&db.owner).await;
+    let future = plus(today, 30);
+    change(
+        &db, sids::STUDENT_AMINE, sids::GUARDIAN_KARIM, future,
+        "تعديل الإشعارات", LinkEdit { receives_attendance: Some(true), ..LinkEdit::default() }, today,
+    ).await.unwrap();
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    let original = db::links::current_links(&request.tx, sids::STUDENT_AMINE, today).await.unwrap();
+    let expected: Vec<_> = original.iter().map(|link| link.id).collect();
+    db::links::reorder_guarded(
+        &request.tx, &request.actor, request.request_id, sids::STUDENT_AMINE,
+        &[sids::GUARDIAN_KARIM, sids::GUARDIAN_FATIMA], Some(&expected),
+        "تصحيح ترتيب الاتصال", today, &mut new_id,
+    ).await.unwrap();
+    request.commit().await.unwrap();
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, DIRECTOR).await;
+    let stale = db::links::reorder_guarded(
+        &request.tx, &request.actor, request.request_id, sids::STUDENT_AMINE,
+        &[sids::GUARDIAN_FATIMA, sids::GUARDIAN_KARIM], Some(&expected),
+        "ترتيب قديم", today, &mut new_id,
+    ).await;
+    assert!(matches!(stale, Err(LinkOpError::OrderMismatch)));
+    drop(request);
+    let audit: i64 = db.owner.query_one(
+        "SELECT count(*) FROM audit_events WHERE action = $1 AND reason = $2",
+        &[&actions::GUARDIAN_LINK_REORDERED, &"تصحيح ترتيب الاتصال"],
+    ).await.unwrap().get(0);
+    assert!(audit >= 2, "each moved link has the staff reason");
+    assert_eq!(
+        order_on(&db, sids::STUDENT_AMINE, future).await,
+        [(sids::GUARDIAN_KARIM, 1), (sids::GUARDIAN_FATIMA, 2)]
+    );
+}
+
 // ---------------------------------------------------------------------------------------------
 // The only payer (FR-028) and the merge of a duplicate (FR-026)
 

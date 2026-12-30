@@ -71,7 +71,7 @@ test('the office opens a group, a teacher, a room and a pupil week from their pa
   await page.goto(`${GROUPS}/${ARABIC}`);
   await page.getByTestId('group-roster').locator('a.dv-id').first().click();
   // The overview lists the timetable too (048 FR-015); this one is the header's.
-  await page.getByRole('main').locator('a.header-action', { hasText: 'الجدول' }).click();
+  await page.getByRole('main').locator('a[href$="/timetable"]:visible').filter({ hasText: 'الجدول' }).first().click();
   await expect(page).toHaveURL(/\/students\/[^/]+\/timetable/);
   await expectWeek(page);
   await page.goto(`${page.url().split('?')[0]}?week=${week}`);
@@ -101,7 +101,7 @@ test('a pupil whose two groups meet at the same time sees an overlap mark on tha
   await page.goto(`${GROUPS}/${ARABIC}`);
   await page.getByTestId('group-roster').locator('a.dv-id').first().click();
   // The overview lists the timetable too (048 FR-015); this one is the header's.
-  await page.getByRole('main').locator('a.header-action', { hasText: 'الجدول' }).click();
+  await page.getByRole('main').locator('a[href$="/timetable"]:visible').filter({ hasText: 'الجدول' }).first().click();
   await page.goto(`${page.url().split('?')[0]}?week=${monday}&day=1`);
   await expectWeek(page);
   const day = page.locator('.wg-col[data-weekday="1"]');

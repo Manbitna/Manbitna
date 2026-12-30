@@ -1537,6 +1537,8 @@ links-last-guardian-confirm = Je confirme : le lien se termine et l’élève re
 links-last-guardian-banner = C’est le dernier responsable actuel de l’élève. Confirmez pour terminer le lien.
 links-order-mismatch = Indiquez chaque responsable actuel une seule fois.
 links-priority-today = Un changement d’ordre d’appel ne prend effet qu’à partir d’aujourd’hui.
+links-order-stale = L’ordre des contacts a changé. Revenez à la liste actuelle et vérifiez-le avant d’enregistrer.
+links-order-edit = Modifier l’ordre des contacts
 links-move-up = Monter dans l’ordre d’appel
 links-move-down = Descendre dans l’ordre d’appel
 links-changed = Le lien a été modifié.
@@ -5269,6 +5271,7 @@ guardians-view-unverified = Numéro non vérifié
 guardians-col-children = Enfants
 guardians-col-identity = Identité
 guardians-col-number = Téléphone
+guardians-col-phone-verification = Vérification du numéro
 guardians-action-verify = Vérifier le numéro
 people-view-all = Tous
 people-view-without-email = Sans e-mail
@@ -6477,3 +6480,8 @@ audit-field-merged-into = Fiche conservée
 audit-field-flags-united = Droits réunis
 audit-field-on = Date
 
+
+links-order-current = Ordre actuel
+links-order-proposed = Ordre proposé
+links-order-no-longer-linked = Lien terminé
+links-order-review-current = Revoir l’ordre actuel

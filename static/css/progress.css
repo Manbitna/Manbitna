@@ -215,6 +215,18 @@ dialog.sheet:is(#add-lesson, #edit-goals, #edit-note, #add-exercise) .sheet-hand
 dialog.sheet:is(#add-lesson, #edit-goals, #edit-note, #add-exercise) .sheet-actions { inset-block-end: calc(-1 * var(--mb-space-4)); }
 .progress-results li:first-child:nth-last-child(3) { flex-grow: 2; }
 
+.progress-office-results, .progress-office-unit { display: none; }
+@media (min-width: 860px) {
+  [data-office-summary] .progress-office-unit { display: block; margin-inline-end: auto; }
+  [data-office-summary] .progress-office-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--mb-space-4); }
+  [data-office-summary] .progress-office-results > div + div { border-inline-start: var(--mb-hair) solid var(--mb-line); padding-inline-start: var(--mb-space-4); }
+  [data-office-summary] .progress-office-results h2 { margin-block-end: var(--mb-space-3); }
+  [data-office-summary] .progress-office-results h2 a { color: inherit; }
+  [data-office-summary] .progress-office-count { display: flex; justify-content: space-between; gap: var(--mb-space-3); }
+  [data-office-summary] .progress-hero, [data-office-summary] .progress-compare, [data-office-summary] .progress-card:has(> .progress-compare) { display: none; }
+  [data-office-summary] .progress-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-office-summary] .progress-grid .empty { padding-block: var(--mb-space-2); }
+}
 /* The class recitation sheet: a card per pupil, one line of fields where there is room. */
 .recitation { display: grid; gap: var(--mb-space-3); }
 .recitation-row { padding: var(--mb-space-4); background-color: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-panel); scroll-margin-block-start: var(--mb-space-16); }
