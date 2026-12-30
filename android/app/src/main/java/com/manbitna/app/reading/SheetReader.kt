@@ -174,6 +174,217 @@ object SheetReader {
         )
     }
 
+    private val MEMO_VALUE_MAP = mapOf(
+        "owed_all" to "all", "owed_half" to "half",
+        "new_mastered" to "mastered", "new_memorized" to "memorized", "new_revision" to "revision",
+        "review_mastered" to "mastered", "review_memorized" to "memorized", "review_revision" to "revision",
+        "next_5" to "5", "next_10" to "10", "next_20" to "20",
+        "unit_surah" to "surah", "unit_verses" to "verses", "unit_page" to "page",
+        "unit_eighth" to "eighth", "unit_quarter" to "quarter", "unit_half" to "half", "unit_hizb" to "hizb",
+    )
+
+    /** Reads a landscape recitation sheet: circles proposed, handwritten `other_passage` cropped only (FR-008). */
+    fun readRecitation(
+        frame: LumaFrame,
+        qrCorners: List<Point2D>,
+        spec: LayoutSpec,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: List<String> = emptyList(),
+        extractCrops: Boolean = true,
+    ): ReadOutcome = readGridSheet(frame, qrCorners, spec, spec.recitation, pupilCount, pageNumber, printedStudents, extractCrops)
+
+    /** Reads a landscape start sheet: `unit` circles proposed, handwritten boxes cropped only (FR-008). */
+    fun readStart(
+        frame: LumaFrame,
+        qrCorners: List<Point2D>,
+        spec: LayoutSpec,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: List<String> = emptyList(),
+        extractCrops: Boolean = true,
+    ): ReadOutcome = readGridSheet(frame, qrCorners, spec, spec.start, pupilCount, pageNumber, printedStudents, extractCrops)
+
+    private fun readGridSheet(
+        frame: LumaFrame,
+        qrCorners: List<Point2D>,
+        spec: LayoutSpec,
+        grid: GridLayout,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: List<String>,
+        extractCrops: Boolean,
+    ): ReadOutcome {
+        if (centralMeanBrightness(frame) < 55.0) return ReadOutcome.Failure(ReadingError.TooDark)
+        if (centralLaplacianVariance(frame) < 80.0) return ReadOutcome.Failure(ReadingError.Blurry)
+
+        val scale = 640.0 / max(frame.width, frame.height).toDouble()
+        val dw = max(1, (frame.width * scale).roundToInt())
+        val dh = max(1, (frame.height * scale).roundToInt())
+        val small = downsampleBilinear(frame, dw, dh)
+        val binary = adaptiveThreshold(small, dw, dh)
+
+        val qrPts = if (qrCorners.isNotEmpty()) qrCorners else listOf(Point2D(0.0, 0.0))
+        val qrCx = qrPts.sumOf { it.x } / qrPts.size
+        val qrCy = qrPts.sumOf { it.y } / qrPts.size
+        val qrMinX = qrPts.minOf { it.x } * scale - 6.0
+        val qrMaxX = qrPts.maxOf { it.x } * scale + 6.0
+        val qrMinY = qrPts.minOf { it.y } * scale - 6.0
+        val qrMaxY = qrPts.maxOf { it.y } * scale + 6.0
+
+        val filtered = findSquareBlobs(binary, dw, dh).filterNot { it.cx in qrMinX..qrMaxX && it.cy in qrMinY..qrMaxY }
+        val quads = findValidQuads(filtered, dw, dh)
+        if (quads.isEmpty()) return ReadOutcome.Failure(ReadingError.MissingCorners)
+        if (hasTwoDisjointQuads(quads)) return ReadOutcome.Failure(ReadingError.TwoSheetsInView)
+
+        val qrCxSmall = qrCx * scale
+        val qrCySmall = qrCy * scale
+        val best = quads.firstOrNull { pointInConvexQuad(qrCxSmall, qrCySmall, it.corners) } ?: quads.maxBy { it.area }
+
+        val fullCorners = best.corners.map { Point2D(it.x / scale, it.y / scale) }
+        val ordered = orientCorners(fullCorners, Point2D(qrCx, qrCy), spec.qrCornerRtl == "top_left")
+
+        val cw = grid.canonicalWidthPx
+        val ch = grid.canonicalHeightPx
+        val dstCorners = grid.canonicalCornerCenters(spec.cornerMarks, spec.pxPerMm)
+        val hInv = solveHomography(dstCorners, ordered) ?: return ReadOutcome.Failure(ReadingError.MissingCorners)
+        val warped = warpBilinear(frame, cw, ch, hInv)
+
+        // Group circle columns in RTL appearance order.
+        val groupOrder = ArrayList<String>()
+        val groupCols = LinkedHashMap<String, MutableList<Int>>()
+        val handwritingCols = ArrayList<Pair<Int, String>>()
+        grid.columnsRtl.forEachIndexed { idx, col ->
+            if (col.kind == "circle" && col.group != null) {
+                if (col.group !in groupCols) {
+                    groupOrder.add(col.group)
+                    groupCols[col.group] = ArrayList()
+                }
+                groupCols.getValue(col.group).add(idx)
+            } else if (col.kind == "handwriting") {
+                handwritingCols.add(idx to col.key)
+            }
+        }
+
+        val r = grid.circleRadiusPx(spec.pxPerMm)
+        val rowH = grid.rowHeightPx(spec.pxPerMm)
+        val pageOffset = (pageNumber - 1) * grid.rowsPerPage
+        val answers = ArrayList<AnswerReading>()
+        val handwritingCrops = LinkedHashMap<String, ImageCrop>()
+        var unresolved = 0
+
+        for (row in 0 until pupilCount) {
+            val rowTop = grid.rowTopPx(row, spec.pxPerMm)
+            val studentId = printedStudents.getOrNull(pageOffset + row)
+            val rowCtx = if (extractCrops) extractGridRowContextCrop(warped, cw, ch, grid, spec.pxPerMm, row) else null
+
+            for (group in groupOrder) {
+                val colIndices = groupCols.getValue(group)
+                val centers = colIndices.map { grid.cellCenterPx(it, row, spec.pxPerMm) }
+                val states = centers.map { classifyCircle(warped, cw, ch, it.x, it.y, r) }
+                val marked = states.indices.filter { states[it] == CircleState.Marked }
+                val faint = states.indices.filter { states[it] == CircleState.Faint }
+
+                val (status, reason, proposed) = when {
+                    marked.isEmpty() && faint.isEmpty() -> Triple(AnswerStatus.Clear, null, "")
+                    marked.size == 1 && faint.isEmpty() -> {
+                        val key = grid.columnsRtl[colIndices[marked[0]]].key
+                        Triple(AnswerStatus.Clear, null, MEMO_VALUE_MAP[key].orEmpty())
+                    }
+                    marked.size >= 2 -> {
+                        val underlined = marked.filter { idx ->
+                            val pt = centers[idx]
+                            isUnderlined(warped, cw, ch, pt.x, pt.y, r, rowTop + rowH)
+                        }
+                        if (underlined.size == 1) {
+                            val key = grid.columnsRtl[colIndices[underlined[0]]].key
+                            Triple(AnswerStatus.Doubtful, DoubtReason.MultipleUnderlined, MEMO_VALUE_MAP[key])
+                        } else {
+                            Triple(AnswerStatus.Doubtful, DoubtReason.Multiple, null)
+                        }
+                    }
+                    else -> Triple(AnswerStatus.Doubtful, DoubtReason.Faint, null)
+                }
+
+                val isClear = status == AnswerStatus.Clear
+                if (!isClear) unresolved++
+                val crops = if (extractCrops && !isClear) centers.map { extractCrop(warped, cw, ch, it.x, it.y, 40, 40) } else emptyList()
+                answers.add(
+                    AnswerReading(
+                        row = row, day = 0, studentId = studentId, field = group,
+                        status = status, proposedValue = proposed,
+                        settledValue = if (isClear) proposed else null,
+                        confirmed = isClear, doubtReason = reason,
+                        circleCrops = crops, rowContextCrop = if (!isClear) rowCtx else null,
+                    ),
+                )
+            }
+
+            if (extractCrops) {
+                for ((colIdx, colKey) in handwritingCols) {
+                    val rect = grid.cellRectPx(colIdx, row, spec.pxPerMm)
+                    if (hasHandwritingInk(warped, cw, ch, rect)) {
+                        handwritingCrops["$row:$colKey"] = extractRectCrop(warped, cw, ch, rect)
+                    }
+                }
+            }
+        }
+
+        val total = answers.size
+        val ratio = if (total == 0) 0.0 else unresolved.toDouble() / total.toDouble()
+        val cornersNorm = ordered.map { Point2D(it.x / frame.width.toDouble(), it.y / frame.height.toDouble()) }
+        return ReadOutcome.Success(
+            PageReading(
+                pageNumber = pageNumber,
+                answers = answers,
+                takenProposed = emptyMap(),
+                handwritingCrops = handwritingCrops,
+                doubtfulRatio = ratio,
+                exceedsDoubtCutoff = unresolved * 4 > total,
+            ),
+            cornersNorm,
+        )
+    }
+
+    private fun hasHandwritingInk(img: ByteArray, cw: Int, ch: Int, rect: PixelRect): Boolean {
+        val x0 = (rect.x0 + 6).coerceIn(0, cw - 1)
+        val x1 = (rect.x1 - 6).coerceIn(x0 + 1, cw)
+        val y0 = (rect.y0 + 5).coerceIn(0, ch - 1)
+        val y1 = (rect.y1 - 5).coerceIn(y0 + 1, ch)
+        var dark = 0
+        var total = 0
+        for (y in y0 until y1) {
+            val rowOff = y * cw
+            for (x in x0 until x1) {
+                if ((img[rowOff + x].toInt() and 0xFF) < 165) dark++
+                total++
+            }
+        }
+        return total > 0 && dark.toDouble() / total.toDouble() >= 0.015
+    }
+
+    private fun extractRectCrop(img: ByteArray, cw: Int, ch: Int, rect: PixelRect): ImageCrop {
+        val x0 = rect.x0.coerceIn(0, cw - 1)
+        val x1 = rect.x1.coerceIn(x0 + 1, cw)
+        val y0 = rect.y0.coerceIn(0, ch - 1)
+        val y1 = rect.y1.coerceIn(y0 + 1, ch)
+        val w = x1 - x0
+        val h = y1 - y0
+        val out = ByteArray(w * h)
+        for (y in 0 until h) {
+            System.arraycopy(img, (y0 + y) * cw + x0, out, y * w, w)
+        }
+        return ImageCrop(w, h, out)
+    }
+
+    private fun extractGridRowContextCrop(img: ByteArray, cw: Int, ch: Int, grid: GridLayout, pxPerMm: Double, row: Int): ImageCrop {
+        val x0 = (grid.leftMm * pxPerMm).roundToInt().coerceIn(0, cw - 1)
+        val x1 = (grid.rightMm * pxPerMm).roundToInt().coerceIn(x0 + 1, cw)
+        val top = grid.rowTopPx(max(0, row - 1), pxPerMm).roundToInt().coerceIn(0, ch - 1)
+        val bottom = grid.rowTopPx(min(grid.rowsPerPage, row + 2), pxPerMm).roundToInt().coerceIn(top + 1, ch)
+        return extractRectCrop(img, cw, ch, PixelRect(x0, top, x1, bottom))
+    }
+
     private fun centralMeanBrightness(frame: LumaFrame): Double {
         val x0 = (frame.width * 0.2).toInt()
         val x1 = (frame.width * 0.8).toInt()

@@ -267,8 +267,33 @@ mod tests {
             ".n{width:8mm}",
             ".nm{width:42mm",
             "width:6mm;height:6mm",
+            ".land .g.rec{position:absolute;top:60mm;left:13mm;width:271mm;table-layout:fixed}",
+            ".land .g.rec tbody td{height:9.6mm;padding:0}",
+            ".land .g.st{position:absolute;top:60mm;left:13mm;width:271mm;table-layout:fixed}",
+            ".land .g.st tbody td{height:6mm;padding:0}",
+            ".land .g.st .o{width:5.2mm;height:5.2mm}",
         ] {
             assert!(template.contains(needle), "attendance.html missing locked layout rule: {needle}");
+        }
+
+        for (key, kind, row_h, circle_d, cols) in [
+            ("recitation", Kind::Recitation, 9.6, 6.0, 17usize),
+            ("start", Kind::Start, 6.0, 5.2, 12usize),
+        ] {
+            let s = &json["sheets"][key];
+            assert_eq!(s["page_width_mm"].as_f64(), Some(297.0), "{key} page_width_mm");
+            assert_eq!(s["page_height_mm"].as_f64(), Some(210.0), "{key} page_height_mm");
+            let t = &s["table"];
+            assert_eq!(t["top_mm"].as_f64(), Some(60.0), "{key} top_mm");
+            assert_eq!(t["width_mm"].as_f64(), Some(271.0), "{key} width_mm");
+            assert_eq!(t["header_height_mm"].as_f64(), Some(18.0), "{key} header_height_mm");
+            assert_eq!(t["row_height_mm"].as_f64(), Some(row_h), "{key} row_height_mm");
+            assert_eq!(t["rows_per_page"].as_u64(), Some(rows_per_page(kind) as u64), "{key} rows_per_page");
+            assert_eq!(t["circle_diameter_mm"].as_f64(), Some(circle_d), "{key} circle_diameter_mm");
+            let arr = t["columns_rtl"].as_array().expect("columns_rtl");
+            assert_eq!(arr.len(), cols, "{key} columns_rtl len");
+            let sum: f64 = arr.iter().map(|c| c["width_mm"].as_f64().unwrap()).sum();
+            assert!((sum - 271.0).abs() < 1e-6, "{key} column widths sum {sum}");
         }
     }
 }

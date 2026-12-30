@@ -28,6 +28,58 @@ data class AttendanceLayout(
     val table: AttendanceTableSpec,
 )
 
+data class ColumnSpec(val key: String, val kind: String, val group: String?, val widthMm: Double)
+
+data class PixelRect(val x0: Int, val y0: Int, val x1: Int, val y1: Int)
+
+/** Parsed geometry for a fixed-column landscape sheet (`recitation`, `start`). */
+data class GridLayout(
+    val pageWidthMm: Double,
+    val pageHeightMm: Double,
+    val canonicalWidthPx: Int,
+    val canonicalHeightPx: Int,
+    val topMm: Double,
+    val rightMm: Double,
+    val leftMm: Double,
+    val widthMm: Double,
+    val headerHeightMm: Double,
+    val rowHeightMm: Double,
+    val rowsPerPage: Int,
+    val circleDiameterMm: Double,
+    val columnsRtl: List<ColumnSpec>,
+) {
+    fun columnSpanPx(colIndex: Int, pxPerMm: Double): Pair<Double, Double> {
+        var right = rightMm
+        for (i in 0 until colIndex) right -= columnsRtl[i].widthMm
+        val left = right - columnsRtl[colIndex].widthMm
+        return (left * pxPerMm) to (right * pxPerMm)
+    }
+
+    fun cellCenterPx(colIndex: Int, rowIndex: Int, pxPerMm: Double): Point2D {
+        val (l, r) = columnSpanPx(colIndex, pxPerMm)
+        val cyMm = topMm + headerHeightMm + (rowIndex + 0.5) * rowHeightMm
+        return Point2D((l + r) * 0.5, cyMm * pxPerMm)
+    }
+
+    fun cellRectPx(colIndex: Int, rowIndex: Int, pxPerMm: Double): PixelRect {
+        val (l, r) = columnSpanPx(colIndex, pxPerMm)
+        val y0 = (topMm + headerHeightMm + rowIndex * rowHeightMm) * pxPerMm
+        val y1 = y0 + rowHeightMm * pxPerMm
+        return PixelRect(l.toInt(), y0.toInt(), r.toInt(), y1.toInt())
+    }
+
+    fun rowTopPx(rowIndex: Int, pxPerMm: Double): Double = (topMm + headerHeightMm + rowIndex * rowHeightMm) * pxPerMm
+    fun rowHeightPx(pxPerMm: Double): Double = rowHeightMm * pxPerMm
+    fun circleRadiusPx(pxPerMm: Double): Double = (circleDiameterMm / 2.0) * pxPerMm
+
+    fun canonicalCornerCenters(cornerMarks: CornerMarkSpec, pxPerMm: Double): List<Point2D> {
+        val c = cornerMarks.centerFromEdgeMm * pxPerMm
+        val w = canonicalWidthPx.toDouble()
+        val h = canonicalHeightPx.toDouble()
+        return listOf(Point2D(c, c), Point2D(w - c, c), Point2D(w - c, h - c), Point2D(c, h - c))
+    }
+}
+
 /** Parsed geometry from bundled `layout_v1.json` (060 R3). */
 class LayoutSpec(
     val version: Int,
@@ -35,6 +87,8 @@ class LayoutSpec(
     val qrCornerRtl: String,
     val cornerMarks: CornerMarkSpec,
     val attendance: AttendanceLayout,
+    val recitation: GridLayout,
+    val start: GridLayout,
 ) {
     fun circleCenterPx(dayIndex: Int, subIndex: Int, rowIndex: Int, dayCount: Int): Point2D {
         val t = attendance.table
@@ -65,10 +119,40 @@ class LayoutSpec(
     }
 
     companion object {
+        private fun parseGrid(obj: JSONObject): GridLayout {
+            val t = obj.getJSONObject("table")
+            val cols = t.getJSONArray("columns_rtl")
+            val list = (0 until cols.length()).map { i ->
+                val c = cols.getJSONObject(i)
+                ColumnSpec(
+                    key = c.getString("key"),
+                    kind = c.getString("kind"),
+                    group = if (c.has("group") && !c.isNull("group")) c.getString("group") else null,
+                    widthMm = c.getDouble("width_mm"),
+                )
+            }
+            return GridLayout(
+                pageWidthMm = obj.getDouble("page_width_mm"),
+                pageHeightMm = obj.getDouble("page_height_mm"),
+                canonicalWidthPx = obj.getInt("canonical_width_px"),
+                canonicalHeightPx = obj.getInt("canonical_height_px"),
+                topMm = t.getDouble("top_mm"),
+                rightMm = t.getDouble("right_mm"),
+                leftMm = t.getDouble("left_mm"),
+                widthMm = t.getDouble("width_mm"),
+                headerHeightMm = t.getDouble("header_height_mm"),
+                rowHeightMm = t.getDouble("row_height_mm"),
+                rowsPerPage = t.getInt("rows_per_page"),
+                circleDiameterMm = t.getDouble("circle_diameter_mm"),
+                columnsRtl = list,
+            )
+        }
+
         fun fromJson(raw: String): LayoutSpec {
             val root = JSONObject(raw)
             val cm = root.getJSONObject("corner_marks")
-            val att = root.getJSONObject("sheets").getJSONObject("attendance")
+            val sheets = root.getJSONObject("sheets")
+            val att = sheets.getJSONObject("attendance")
             val t = att.getJSONObject("table")
             val subs = t.getJSONArray("subcolumns_rtl")
             return LayoutSpec(
@@ -96,6 +180,8 @@ class LayoutSpec(
                         circleDiameterMm = t.getDouble("circle_diameter_mm"),
                     ),
                 ),
+                recitation = parseGrid(sheets.getJSONObject("recitation")),
+                start = parseGrid(sheets.getJSONObject("start")),
             )
         }
 

@@ -20,6 +20,7 @@ data class PaperList(val sheets: List<PaperSheet>, val counts: Map<String, Int>,
 data class PaperResolved(
     val sheet: PaperSheet?, val warnings: List<String> = emptyList(),
     val page: Int? = null, val sessionId: String? = null, val entry: PaperEntry? = null, val form: PaperForm? = null,
+    val memo: PaperMemo? = null,
 )
 
 /** What a scan or a typed number answered: the sheet, the pile and what to say first. */
@@ -51,6 +52,7 @@ data class PaperMemoPupil(
 data class PaperMemo(
     val sheet: PaperSheet, val pupils: List<PaperMemoPupil>, val note: String?,
     val words: List<PaperChoice>, val units: List<PaperChoice>, val surahs: List<PaperChoice>,
+    val pageSize: Int = 12, val printedStudents: List<String> = emptyList(),
 )
 
 /** What was typed for one pupil; empty fields are not sent. */
@@ -96,10 +98,13 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         val body = JSONObject().put("code", code).apply { if (includeEntry) put("include_entry", true) }
         val o = JSONObject(http.request("POST", "/paper/sheets/resolve", body))
         val sheet = o.optJSONObject("sheet")?.let(::parseSheet)
-        val entry = o.optJSONObject("entry")?.let(::parseEntry)
+        val rawEntry = o.optJSONObject("entry")
+        val isMemo = sheet?.kind == "recitation" || sheet?.kind == "start"
+        val entry = if (!isMemo) rawEntry?.let(::parseEntry) else null
+        val memo = if (isMemo) rawEntry?.let(::parseMemo) else null
         val form = o.optJSONObject("form")?.let { PaperForm(it.getString("kind"), it.str("staff_id"), it.str("teacher")) }
         val page = o.takeIf { it.has("page") && !it.isNull("page") }?.getInt("page")
-        return PaperResolved(sheet, o.list("warnings").strings(), page, o.str("session_id"), entry, form)
+        return PaperResolved(sheet, o.list("warnings").strings(), page, o.str("session_id"), entry, form, memo)
     }
 
     override suspend fun pages(week: String, staffIds: List<String>, memorise: Boolean): Int =
@@ -139,23 +144,7 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         return PaperReview(o.getInt("present"), o.getInt("exceptions"), o.getBoolean("alerts"), o.getBoolean("sent"), o.optBoolean("from_photo"), o.optString("source_label"))
     }
 
-    override suspend fun memo(sheetId: String): PaperMemo {
-        val o = http.get("/paper/sheets/$sheetId")
-        fun choices(key: String) = o.list(key).mapJson { PaperChoice(it.getString("value"), it.getString("label")) }
-        return PaperMemo(
-            parseSheet(o.getJSONObject("sheet")),
-            o.list("students").mapJson {
-                val shown = it.optJSONObject("suggested")
-                val unit = it.optJSONObject("row")?.optJSONObject("unit")
-                PaperMemoPupil(
-                    it.getString("id"), it.getString("name"), it.getBoolean("open"), it.str("note"),
-                    shown?.str("new"), shown?.str("review"), shown?.takeIf { s -> s.has("owed") }?.getInt("owed"),
-                    unit?.str("unit"), unit?.takeIf { u -> u.optString("unit") == "verses" }?.getInt("size"),
-                )
-            },
-            o.str("note"), choices("words"), choices("units"), choices("surahs"),
-        )
-    }
+    override suspend fun memo(sheetId: String): PaperMemo = parseMemo(http.get("/paper/sheets/$sheetId"))
 
     override suspend fun saveMemo(sheetId: String, batchId: String, keepOpen: Boolean, start: Boolean, rows: Map<String, PaperMemoRow>, fromPhoto: Boolean) {
         val typed = JSONArray()
@@ -179,6 +168,25 @@ private fun memoRowJson(student: String, row: PaperMemoRow, start: Boolean): JSO
         if (row.review.isNotEmpty()) o.put("review", JSONObject().put("word", row.review))
     }
     return o
+}
+
+private fun parseMemo(o: JSONObject): PaperMemo {
+    fun choices(key: String) = o.list(key).mapJson { PaperChoice(it.getString("value"), it.getString("label")) }
+    return PaperMemo(
+        parseSheet(o.getJSONObject("sheet")),
+        o.list("students").mapJson {
+            val shown = it.optJSONObject("suggested")
+            val unit = it.optJSONObject("row")?.optJSONObject("unit")
+            PaperMemoPupil(
+                it.getString("id"), it.getString("name"), it.getBoolean("open"), it.str("note"),
+                shown?.str("new"), shown?.str("review"), shown?.takeIf { s -> s.has("owed") }?.getInt("owed"),
+                unit?.str("unit"), unit?.takeIf { u -> u.optString("unit") == "verses" }?.getInt("size"),
+            )
+        },
+        o.str("note"), choices("words"), choices("units"), choices("surahs"),
+        o.optInt("page_size", 12),
+        o.list("printed_students").strings(),
+    )
 }
 
 private fun parseEntry(o: JSONObject): PaperEntry = PaperEntry(

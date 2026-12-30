@@ -175,6 +175,225 @@ enum SheetReader {
         )
     }
 
+    private static let memoValueMap: [String: String] = [
+        "owed_all": "all", "owed_half": "half",
+        "new_mastered": "mastered", "new_memorized": "memorized", "new_revision": "revision",
+        "review_mastered": "mastered", "review_memorized": "memorized", "review_revision": "revision",
+        "next_5": "5", "next_10": "10", "next_20": "20",
+        "unit_surah": "surah", "unit_verses": "verses", "unit_page": "page",
+        "unit_eighth": "eighth", "unit_quarter": "quarter", "unit_half": "half", "unit_hizb": "hizb",
+    ]
+
+    /// Reads a landscape recitation sheet: circles proposed, handwritten `other_passage` cropped only (FR-008).
+    static func readRecitation(
+        frame: LumaFrame,
+        qrCorners: [Point2D],
+        spec: LayoutSpec,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: [String] = [],
+        extractCrops: Bool = true
+    ) -> ReadOutcome {
+        readGridSheet(frame: frame, qrCorners: qrCorners, spec: spec, grid: spec.recitation, pupilCount: pupilCount, pageNumber: pageNumber, printedStudents: printedStudents, extractCrops: extractCrops)
+    }
+
+    /// Reads a landscape start sheet: `unit` circles proposed, handwritten boxes cropped only (FR-008).
+    static func readStart(
+        frame: LumaFrame,
+        qrCorners: [Point2D],
+        spec: LayoutSpec,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: [String] = [],
+        extractCrops: Bool = true
+    ) -> ReadOutcome {
+        readGridSheet(frame: frame, qrCorners: qrCorners, spec: spec, grid: spec.start, pupilCount: pupilCount, pageNumber: pageNumber, printedStudents: printedStudents, extractCrops: extractCrops)
+    }
+
+    private static func readGridSheet(
+        frame: LumaFrame,
+        qrCorners: [Point2D],
+        spec: LayoutSpec,
+        grid: LayoutSpec.GridSheet,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: [String],
+        extractCrops: Bool
+    ) -> ReadOutcome {
+        if centralMeanBrightness(frame) < 55.0 { return .failure(.tooDark) }
+        if centralLaplacianVariance(frame) < 80.0 { return .failure(.blurry) }
+
+        let scale = 640.0 / Double(max(frame.width, frame.height))
+        let dw = max(1, Int((Double(frame.width) * scale).rounded()))
+        let dh = max(1, Int((Double(frame.height) * scale).rounded()))
+        let small = downsampleBilinear(frame, dw: dw, dh: dh)
+        let binary = adaptiveThreshold(small, w: dw, h: dh)
+
+        let qrPts = qrCorners.isEmpty ? [Point2D(x: 0, y: 0)] : qrCorners
+        let qrCx = qrPts.reduce(0.0) { $0 + $1.x } / Double(qrPts.count)
+        let qrCy = qrPts.reduce(0.0) { $0 + $1.y } / Double(qrPts.count)
+        let qrMinX = (qrPts.map(\.x).min() ?? 0) * scale - 6.0
+        let qrMaxX = (qrPts.map(\.x).max() ?? 0) * scale + 6.0
+        let qrMinY = (qrPts.map(\.y).min() ?? 0) * scale - 6.0
+        let qrMaxY = (qrPts.map(\.y).max() ?? 0) * scale + 6.0
+
+        let filtered = findSquareBlobs(binary, w: dw, h: dh).filter {
+            !($0.cx >= qrMinX && $0.cx <= qrMaxX && $0.cy >= qrMinY && $0.cy <= qrMaxY)
+        }
+        let quads = findValidQuads(filtered, dw: dw, dh: dh)
+        guard !quads.isEmpty else { return .failure(.missingCorners) }
+        if hasTwoDisjointQuads(quads) { return .failure(.twoSheetsInView) }
+
+        let qrCxSmall = qrCx * scale
+        let qrCySmall = qrCy * scale
+        let best = quads.first { pointInConvexQuad(qrCxSmall, qrCySmall, $0.corners) } ?? quads[0]
+
+        let fullCorners = best.corners.map { Point2D(x: $0.x / scale, y: $0.y / scale) }
+        let ordered = orientCorners(fullCorners, qrCenter: Point2D(x: qrCx, y: qrCy), qrIsTopLeft: spec.qr_corner_rtl == "top_left")
+
+        let cw = grid.canonical_width_px
+        let ch = grid.canonical_height_px
+        let dstCorners = grid.canonicalCornerCenters(cornerMarks: spec.corner_marks, pxPerMm: spec.canonical_px_per_mm)
+        guard let hInv = solveHomography(src: dstCorners, dst: ordered) else { return .failure(.missingCorners) }
+        let warped = warpBilinear(frame, cw: cw, ch: ch, hInv: hInv)
+
+        var groupOrder: [String] = []
+        var groupCols: [String: [Int]] = [:]
+        var handwritingCols: [(Int, String)] = []
+        for (idx, col) in grid.table.columns_rtl.enumerated() {
+            if col.kind == "circle", let group = col.group {
+                if groupCols[group] == nil {
+                    groupOrder.append(group)
+                    groupCols[group] = []
+                }
+                groupCols[group]?.append(idx)
+            } else if col.kind == "handwriting" {
+                handwritingCols.append((idx, col.key))
+            }
+        }
+
+        let pxPerMm = spec.canonical_px_per_mm
+        let r = grid.circleRadiusPx(pxPerMm: pxPerMm)
+        let rowH = grid.rowHeightPx(pxPerMm: pxPerMm)
+        let pageOffset = (pageNumber - 1) * grid.table.rows_per_page
+        var answers: [AnswerReading] = []
+        var handwritingCrops: [String: ImageCrop] = [:]
+        var unresolved = 0
+
+        for row in 0..<pupilCount {
+            let rowTop = grid.rowTopPx(rowIndex: row, pxPerMm: pxPerMm)
+            let studentIdx = pageOffset + row
+            let studentId = studentIdx < printedStudents.count ? printedStudents[studentIdx] : nil
+            let rowCtx = extractCrops ? extractGridRowContextCrop(warped, cw: cw, ch: ch, grid: grid, pxPerMm: pxPerMm, row: row) : nil
+
+            for group in groupOrder {
+                let colIndices = groupCols[group] ?? []
+                let centers = colIndices.map { grid.cellCenterPx(colIndex: $0, rowIndex: row, pxPerMm: pxPerMm) }
+                let states = centers.map { classifyCircle(warped, cw: cw, ch: ch, cx: $0.x, cy: $0.y, r: r) }
+                let marked = states.indices.filter { states[$0] == .marked }
+                let faint = states.indices.filter { states[$0] == .faint }
+
+                let status: AnswerStatus
+                let reason: DoubtReason?
+                let proposed: String?
+                if marked.isEmpty && faint.isEmpty {
+                    status = .clear; reason = nil; proposed = ""
+                } else if marked.count == 1 && faint.isEmpty {
+                    let key = grid.table.columns_rtl[colIndices[marked[0]]].key
+                    status = .clear; reason = nil; proposed = memoValueMap[key] ?? ""
+                } else if marked.count >= 2 {
+                    let underlined = marked.filter {
+                        isUnderlined(warped, cw: cw, ch: ch, cx: centers[$0].x, cy: centers[$0].y, r: r, rowBottom: rowTop + rowH)
+                    }
+                    if underlined.count == 1 {
+                        let key = grid.table.columns_rtl[colIndices[underlined[0]]].key
+                        status = .doubtful; reason = .multipleUnderlined; proposed = memoValueMap[key]
+                    } else {
+                        status = .doubtful; reason = .multiple; proposed = nil
+                    }
+                } else {
+                    status = .doubtful; reason = .faint; proposed = nil
+                }
+
+                let isClear = status == .clear
+                if !isClear { unresolved += 1 }
+                let crops = (extractCrops && !isClear) ? centers.map { extractCrop(warped, cw: cw, ch: ch, cx: $0.x, cy: $0.y, w: 40, h: 40) } : []
+                answers.append(AnswerReading(
+                    row: row, day: 0, studentId: studentId, field: group,
+                    status: status, proposedValue: proposed,
+                    settledValue: isClear ? proposed : nil,
+                    confirmed: isClear, doubtReason: reason,
+                    circleCrops: crops, rowContextCrop: isClear ? nil : rowCtx
+                ))
+            }
+
+            if extractCrops {
+                for (colIdx, colKey) in handwritingCols {
+                    let rect = grid.cellRectPx(colIndex: colIdx, rowIndex: row, pxPerMm: pxPerMm)
+                    if hasHandwritingInk(warped, cw: cw, ch: ch, rect: rect) {
+                        handwritingCrops["\(row):\(colKey)"] = extractRectCrop(warped, cw: cw, ch: ch, rect: rect)
+                    }
+                }
+            }
+        }
+
+        let total = answers.count
+        let ratio = total == 0 ? 0.0 : Double(unresolved) / Double(total)
+        let cornersNorm = ordered.map { Point2D(x: $0.x / Double(frame.width), y: $0.y / Double(frame.height)) }
+        return .success(
+            PageReading(
+                pageNumber: pageNumber,
+                answers: answers,
+                takenProposed: [:],
+                handwritingCrops: handwritingCrops,
+                doubtfulRatio: ratio,
+                exceedsDoubtCutoff: unresolved * 4 > total
+            ),
+            cornersNormalized: cornersNorm
+        )
+    }
+
+    private static func hasHandwritingInk(_ img: [UInt8], cw: Int, ch: Int, rect: LayoutSpec.PixelRect) -> Bool {
+        let x0 = max(0, min(cw - 1, rect.x0 + 6))
+        let x1 = max(x0 + 1, min(cw, rect.x1 - 6))
+        let y0 = max(0, min(ch - 1, rect.y0 + 5))
+        let y1 = max(y0 + 1, min(ch, rect.y1 - 5))
+        var dark = 0
+        var total = 0
+        for y in y0..<y1 {
+            let rowOff = y * cw
+            for x in x0..<x1 {
+                if img[rowOff + x] < 165 { dark += 1 }
+                total += 1
+            }
+        }
+        return total > 0 && Double(dark) / Double(total) >= 0.015
+    }
+
+    private static func extractRectCrop(_ img: [UInt8], cw: Int, ch: Int, rect: LayoutSpec.PixelRect) -> ImageCrop {
+        let x0 = max(0, min(cw - 1, rect.x0))
+        let x1 = max(x0 + 1, min(cw, rect.x1))
+        let y0 = max(0, min(ch - 1, rect.y0))
+        let y1 = max(y0 + 1, min(ch, rect.y1))
+        let w = x1 - x0
+        let h = y1 - y0
+        var out = [UInt8](repeating: 242, count: w * h)
+        for y in 0..<h {
+            let srcStart = (y0 + y) * cw + x0
+            let dstStart = y * w
+            out[dstStart..<(dstStart + w)] = img[srcStart..<(srcStart + w)]
+        }
+        return ImageCrop(width: w, height: h, pixels: out)
+    }
+
+    private static func extractGridRowContextCrop(_ img: [UInt8], cw: Int, ch: Int, grid: LayoutSpec.GridSheet, pxPerMm: Double, row: Int) -> ImageCrop {
+        let x0 = max(0, min(cw - 1, Int((grid.table.left_mm * pxPerMm).rounded())))
+        let x1 = max(x0 + 1, min(cw, Int((grid.table.right_mm * pxPerMm).rounded())))
+        let top = max(0, min(ch - 1, Int(grid.rowTopPx(rowIndex: max(0, row - 1), pxPerMm: pxPerMm).rounded())))
+        let bottom = max(top + 1, min(ch, Int(grid.rowTopPx(rowIndex: min(grid.table.rows_per_page, row + 2), pxPerMm: pxPerMm).rounded())))
+        return extractRectCrop(img, cw: cw, ch: ch, rect: LayoutSpec.PixelRect(x0: x0, y0: top, x1: x1, y1: bottom))
+    }
+
     private static func centralMeanBrightness(_ frame: LumaFrame) -> Double {
         let x0 = Int(Double(frame.width) * 0.2)
         let x1 = Int(Double(frame.width) * 0.8)

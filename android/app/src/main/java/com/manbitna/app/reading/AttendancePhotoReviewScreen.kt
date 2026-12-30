@@ -72,7 +72,7 @@ import com.manbitna.app.ui.theme.LocalMbType
 import java.util.UUID
 
 /** Converts an in-memory grayscale crop to a Compose bitmap without touching disk (FR-021, FR-022). */
-private fun ImageCrop.toImageBitmap(): ImageBitmap {
+internal fun ImageCrop.toImageBitmap(): ImageBitmap {
     val total = width * height
     val argb = IntArray(total) { idx ->
         val v = pixels[idx].toInt() and 0xFF

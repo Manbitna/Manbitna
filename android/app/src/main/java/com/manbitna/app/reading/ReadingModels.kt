@@ -267,6 +267,74 @@ object ReadingRules {
         return reading.copy(pages = reading.pages + (pageNumber to updatedPage))
     }
 
+    /** Settles one recitation/start circle group unambiguously by page, row, and field. */
+    fun settleMemoAnswer(reading: SheetReading, pageNumber: Int, row: Int, field: String, value: String): SheetReading {
+        val page = reading.pages[pageNumber] ?: return reading
+        val updatedAnswers = page.answers.map { answer ->
+            if (answer.row == row && answer.field == field) {
+                answer.copy(settledValue = value, confirmed = true)
+            } else {
+                answer
+            }
+        }
+        val unresolved = updatedAnswers.count { it.status != AnswerStatus.Clear && !it.confirmed }
+        val total = updatedAnswers.size.coerceAtLeast(1)
+        val updatedPage = page.copy(
+            answers = updatedAnswers,
+            doubtfulRatio = unresolved.toDouble() / total,
+            exceedsDoubtCutoff = unresolved * 4 > updatedAnswers.size,
+        )
+        return reading.copy(pages = reading.pages + (pageNumber to updatedPage))
+    }
+
+    /** Unresolved doubtful/unread circle groups across all pages of a recitation/start reading. */
+    fun unresolvedMemoAnswers(reading: SheetReading): List<Pair<Int, AnswerReading>> =
+        reading.pages.values
+            .sortedBy { it.pageNumber }
+            .flatMap { page ->
+                page.answers
+                    .filter { it.status != AnswerStatus.Clear && !it.confirmed }
+                    .map { page.pageNumber to it }
+            }
+
+    /**
+     * Converts confirmed circle answers on a recitation/start reading into prefilled row values.
+     * Handwritten fields (`size`, `surah`, `verse`, other passage) are ALWAYS left empty (FR-008).
+     */
+    fun buildMemoPrefill(
+        reading: SheetReading,
+        owedByStudentId: Map<String, Int>,
+        isStart: Boolean,
+    ): Map<String, Map<String, String>> {
+        val out = LinkedHashMap<String, MutableMap<String, String>>()
+        reading.pages.values
+            .sortedBy { it.pageNumber }
+            .forEach { page ->
+                page.answers.forEach { answer ->
+                    val studentId = answer.studentId ?: return@forEach
+                    if (!answer.confirmed) return@forEach
+                    val value = answer.settledValue?.takeIf { it.isNotEmpty() } ?: return@forEach
+                    val fields = out.getOrPut(studentId) { LinkedHashMap() }
+                    if (isStart) {
+                        if (answer.field == "unit") fields["unit"] = value
+                    } else {
+                        when (answer.field) {
+                            "owed" -> {
+                                val asked = owedByStudentId[studentId]
+                                if (asked != null) {
+                                    fields["done"] = (if (value == "all") asked else asked / 2).toString()
+                                }
+                            }
+                            "new_grade" -> fields["new"] = value
+                            "review_grade" -> fields["review"] = value
+                            "next_repeat" -> fields["repeat"] = value
+                        }
+                    }
+                }
+            }
+        return out
+    }
+
     /** True only when [dayIndex] is open, every active/joined pupil is settled, and taken is confirmed. */
     fun canSendDay(
         entry: PaperEntry,

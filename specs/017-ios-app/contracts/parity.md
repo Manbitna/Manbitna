@@ -163,6 +163,7 @@ suggestion box.
 | A05 | Change or cancel a published activity (047 FR-022, FR-023) | `047:cancelActivity`, `047:updateActivity` | `ActivitiesScreen` | `ActivityPageView` | built |
 | R01 | Unified sheet reading, stop states, attendance photo review, zoom and fold recovery (060 FR-001 to FR-018) | `060:paperSheetResolve`, `060:paperSheetGet`, `060:paperAttendanceSend` | `AttendancePhotoReviewScreen`, `ReadingStopCard`, `ReadingDoneOverlay` | `AttendancePhotoReviewView`, `ReadingStopCard`, `ReadingDoneOverlay` | built |
 | R02 | Check-in pile reading, confirmation queue and sequential save (060 FR-019, FR-020) | `060:paperSheetResolve`, `060:paperAttendanceSend` | `PileQueueScreen`, `PileSentScreen` | `PileQueueView`, `PileSentView` | built |
+| R03 | Recitation and start sheet photo reading with handwriting crops beside empty fields (060 US3, FR-008) | `060:paperSheetResolve`, `060:paperSheetSave` | `MemoPhotoReviewScreen` | `MemoPhotoReviewView` | built |
 
 ## Shared building blocks
 

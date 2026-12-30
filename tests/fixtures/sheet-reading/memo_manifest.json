@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "name": "recitation_clean",
+      "image": "recitation_clean.png",
+      "expected": "recitation_clean.expected.json"
+    },
+    {
+      "name": "recitation_doubtful",
+      "image": "recitation_doubtful.png",
+      "expected": "recitation_doubtful.expected.json"
+    },
+    {
+      "name": "start_clean",
+      "image": "start_clean.png",
+      "expected": "start_clean.expected.json"
+    }
+  ]
+}

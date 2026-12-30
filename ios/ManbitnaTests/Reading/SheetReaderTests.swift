@@ -179,4 +179,54 @@ final class SheetReaderTests: XCTestCase {
         let doubt = circleTotal == 0 ? 0.0 : Double(doubtfulTotal) * 100.0 / Double(circleTotal)
         print(String(format: "FR-027 iOS trial: sheets=%d circles=%d clear=%d acc=%.2f%% doubtful=%.2f%%", entries.count, circleTotal, clearTotal, acc, doubt))
     }
+
+    private struct MemoExpected: Decodable {
+        struct Answer: Decodable {
+            let row: Int; let field: String; let status: String
+            let doubt_reason: String?; let proposed_value: String?
+        }
+        let kind: String; let pupil_count: Int; let page: Int
+        let answers: [Answer]; let handwriting_keys: [String]; let qr_corners: [[Double]]
+    }
+
+    func testReadsRecitationAndStartFixturesWithHandwritingCropsAndEmptyHandwrittenFields() throws {
+        let fixturesDir = repoRoot().appendingPathComponent("tests/fixtures/sheet-reading")
+        let spec = try loadSpec()
+        let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: fixturesDir.appendingPathComponent("memo_manifest.json")))
+        XCTAssertEqual(manifest.fixtures.count, 3)
+
+        for item in manifest.fixtures {
+            let exp = try JSONDecoder().decode(MemoExpected.self, from: Data(contentsOf: fixturesDir.appendingPathComponent(item.expected)))
+            let frame = try loadLuma(url: fixturesDir.appendingPathComponent(item.image))
+            let qr = exp.qr_corners.map { Point2D(x: $0[0], y: $0[1]) }
+            let studentIds = (0..<exp.pupil_count).map { "p\($0)" }
+            let outcome = exp.kind == "start"
+                ? SheetReader.readStart(frame: frame, qrCorners: qr, spec: spec, pupilCount: exp.pupil_count, pageNumber: exp.page, printedStudents: studentIds)
+                : SheetReader.readRecitation(frame: frame, qrCorners: qr, spec: spec, pupilCount: exp.pupil_count, pageNumber: exp.page, printedStudents: studentIds)
+            guard case .success(let page, _) = outcome else {
+                XCTFail("fixture \(item.name) expected success, got \(outcome)")
+                continue
+            }
+            var byKey: [String: AnswerReading] = [:]
+            for a in page.answers { byKey["\(a.row):\(a.field)"] = a }
+            for ae in exp.answers {
+                guard let got = byKey["\(ae.row):\(ae.field)"] else {
+                    XCTFail("missing (\(ae.row),\(ae.field)) in \(item.name)"); continue
+                }
+                XCTAssertEqual(got.status.rawValue, ae.status, "\(item.name) status")
+                XCTAssertEqual(got.doubtReason?.rawValue, ae.doubt_reason, "\(item.name) reason")
+                XCTAssertEqual(got.proposedValue, ae.proposed_value, "\(item.name) proposed")
+            }
+            XCTAssertEqual(Set(page.handwritingCrops.keys).sorted(), exp.handwriting_keys.sorted(), "\(item.name) handwriting crops")
+
+            let reading = SheetReading(sheetId: "s1", number: 415, kind: exp.kind, layout: 1, totalPages: 1, pages: [1: page], createdAtMs: 1000)
+            let prefill = ReadingRules.buildMemoPrefill(reading: reading, owedByStudentId: ["p0": 10, "p1": 10], isStart: exp.kind == "start")
+            for fields in prefill.values {
+                XCTAssertNil(fields["size"])
+                XCTAssertNil(fields["surah"])
+                XCTAssertNil(fields["verse"])
+                XCTAssertNil(fields["other_passage"])
+            }
+        }
+    }
 }

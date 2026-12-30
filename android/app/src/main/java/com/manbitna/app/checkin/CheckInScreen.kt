@@ -51,6 +51,7 @@ import com.manbitna.app.reading.AnswerStatus
 import com.manbitna.app.reading.AttendancePhotoReviewScreen
 import com.manbitna.app.reading.CornerDotsOverlay
 import com.manbitna.app.reading.LayoutSpec
+import com.manbitna.app.reading.MemoPhotoReviewScreen
 import com.manbitna.app.reading.MultiPageStrip
 import com.manbitna.app.reading.Point2D
 import com.manbitna.app.reading.ReadOutcome
@@ -162,8 +163,9 @@ fun CheckInScreen(
         onPauseOrDispose { }
     }
     val activeEntry = resolvedSheet?.entry
+    val activeMemo = resolvedSheet?.memo
     val activeReading = readingSession.current
-    if (reviewingPhoto && paper != null && activeEntry != null && activeReading != null) {
+    if (reviewingPhoto && paper != null && activeReading != null && activeEntry != null) {
         BackHandler { resetReading() }
         AttendancePhotoReviewScreen(
             api = paper,
@@ -179,6 +181,19 @@ fun CheckInScreen(
                 cornersNorm = emptyList()
                 steadiness.reset()
             },
+            onSaved = { resetReading() },
+            onBack = { resetReading() },
+            modifier = modifier,
+        )
+        return
+    }
+    if (reviewingPhoto && paper != null && activeReading != null && activeMemo != null) {
+        BackHandler { resetReading() }
+        MemoPhotoReviewScreen(
+            api = paper,
+            memo = activeMemo,
+            reading = activeReading,
+            onUpdateReading = { readingSession.replace(it) },
             onSaved = { resetReading() },
             onBack = { resetReading() },
             modifier = modifier,
@@ -237,12 +252,21 @@ fun CheckInScreen(
             val entry = resolvedSheet?.entry
             val sheetMeta = resolvedSheet?.sheet ?: found
             if (sheetMeta != null && readComplete && currentReading != null) {
-                val initialDay = entry?.let { ReadingRules.pickInitialDayIndex(it.sessions, currentReading) } ?: 0
-                val dayAnswers = currentReading.pages.values.flatMap { it.answers }.filter { it.day == initialDay }
-                val absent = dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "absent" }
-                val late = dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "late" }
-                val excused = dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "excused" }
-                val present = dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "present" }
+                val isMemo = resolvedSheet?.memo != null
+                val dayAnswers = if (isMemo) {
+                    currentReading.pages.values.flatMap { it.answers }
+                } else {
+                    val initialDay = entry?.let { ReadingRules.pickInitialDayIndex(it.sessions, currentReading) } ?: 0
+                    currentReading.pages.values.flatMap { it.answers }.filter { it.day == initialDay }
+                }
+                val absent = if (isMemo) 0 else dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "absent" }
+                val late = if (isMemo) 0 else dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "late" }
+                val excused = if (isMemo) 0 else dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "excused" }
+                val present = if (isMemo) {
+                    dayAnswers.count { it.status == AnswerStatus.Clear && !it.proposedValue.isNullOrEmpty() }
+                } else {
+                    dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "present" }
+                }
                 val toConfirm = dayAnswers.count { it.status != AnswerStatus.Clear }
                 ReadingDoneOverlay(
                     sheetName = sheetMeta.name,
@@ -250,7 +274,7 @@ fun CheckInScreen(
                     absent = absent, late = late, excused = excused, present = present, toConfirm = toConfirm,
                     onAnother = { resetReading() },
                     onReview = {
-                        if (entry != null) reviewingPhoto = true
+                        if (entry != null || isMemo) reviewingPhoto = true
                         else { val id = sheetMeta.id; resetReading(); onSheet(id) }
                     },
                 )
@@ -317,27 +341,44 @@ fun CheckInScreen(
                     }
                     val res = resolvedSheet ?: return@CameraPreview
                     val s = res.sheet ?: return@CameraPreview
-                    val entry: PaperEntry = res.entry ?: return@CameraPreview
-                    if (s.kind != "attendance") return@CameraPreview
                     val pageNo = res.page ?: 1
                     if (!rescanUnreadOnly && readingSession.current?.pages?.containsKey(pageNo) == true) {
                         duplicatePage = pageNo
                         return@CameraPreview
                     }
-                    duplicatePage = null
-                    analyzing = true
+                    val outcome: ReadOutcome
                     val started = System.currentTimeMillis()
-                    val pageOffset = (pageNo - 1) * entry.pageSize
-                    val totalPrinted = if (entry.printedStudents.isNotEmpty()) entry.printedStudents.size else entry.students.size
-                    val pagePupils = (totalPrinted - pageOffset).coerceIn(1, entry.pageSize)
-                    val outcome = SheetReader.readAttendance(
-                        frame = frame, qrCorners = qrCorners, spec = layoutSpec,
-                        dayCount = entry.sessions.size.coerceIn(1, 7),
-                        pupilCount = pagePupils,
-                        pageNumber = pageNo,
-                        printedStudents = entry.printedStudents,
-                        sessionIds = entry.sessions.map { it.id },
-                    )
+                    if (s.kind == "attendance") {
+                        val entry: PaperEntry = res.entry ?: return@CameraPreview
+                        duplicatePage = null
+                        analyzing = true
+                        val pageOffset = (pageNo - 1) * entry.pageSize
+                        val totalPrinted = if (entry.printedStudents.isNotEmpty()) entry.printedStudents.size else entry.students.size
+                        val pagePupils = (totalPrinted - pageOffset).coerceIn(1, entry.pageSize)
+                        outcome = SheetReader.readAttendance(
+                            frame = frame, qrCorners = qrCorners, spec = layoutSpec,
+                            dayCount = entry.sessions.size.coerceIn(1, 7),
+                            pupilCount = pagePupils,
+                            pageNumber = pageNo,
+                            printedStudents = entry.printedStudents,
+                            sessionIds = entry.sessions.map { it.id },
+                        )
+                    } else if (s.kind == "recitation" || s.kind == "start") {
+                        val memo = res.memo ?: return@CameraPreview
+                        duplicatePage = null
+                        analyzing = true
+                        val pageOffset = (pageNo - 1) * memo.pageSize
+                        val totalPrinted = if (memo.printedStudents.isNotEmpty()) memo.printedStudents.size else memo.pupils.size
+                        val pagePupils = (totalPrinted - pageOffset).coerceIn(1, memo.pageSize)
+                        val printed = if (memo.printedStudents.isNotEmpty()) memo.printedStudents else memo.pupils.map { it.id }
+                        outcome = if (s.kind == "start") {
+                            SheetReader.readStart(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
+                        } else {
+                            SheetReader.readRecitation(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
+                        }
+                    } else {
+                        return@CameraPreview
+                    }
                     val elapsed = System.currentTimeMillis() - started
                     ContextCompat.getMainExecutor(app).execute {
                         analyzing = false

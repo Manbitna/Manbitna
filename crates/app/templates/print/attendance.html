@@ -17,6 +17,10 @@
 .foot{margin-top:auto;display:flex;gap:8mm;padding-top:3mm;font-size:10pt}.foot>div{flex:1}
 .land{page:land;width:297mm;height:210mm}@page land{size:A4 landscape;margin:0}
 .land .g td{height:9.6mm;font-size:9.5pt}.land .g th{font-size:9pt}.land .g .nm{width:35mm;font-size:12pt}.g .ps{min-width:26mm}
+.land .g.rec{position:absolute;top:60mm;left:13mm;width:271mm;table-layout:fixed}
+.land .g.rec thead{height:18mm}.land .g.rec tbody td{height:9.6mm;padding:0}
+.land .g.st{position:absolute;top:60mm;left:13mm;width:271mm;table-layout:fixed}
+.land .g.st thead{height:18mm}.land .g.st tbody td{height:6mm;padding:0}.land .g.st .o{width:5.2mm;height:5.2mm}
 .sl{height:148.5mm;padding:9mm 13mm 5mm;display:flex;flex-direction:column;font-size:11pt}.sl+.sl{border-top:.3mm dashed #777}
 .req{height:297mm}.sl img,.req img.qr{width:20mm;height:20mm}.fl{display:flex;gap:3mm;align-items:flex-end;margin:3mm 0}.fl i{flex:1;border-bottom:.3mm dotted #555}
 .ops{display:flex;gap:4.5mm;margin:2mm 0;flex-wrap:wrap}.bx{display:inline-block;width:4.4mm;height:4.4mm;border:.35mm solid #1d1b17;vertical-align:middle;margin-inline-end:1.5mm}
@@ -34,7 +38,8 @@
   <div class="title"><h1>{{ p.title }}</h1><span class="chip"><bdi>{{ p.teacher }}</bdi></span><span class="chip"><bdi>{{ p.group }}</bdi></span><span class="chip">{{ p.dates }}</span></div>
   <div class="how">{{ p.how }}</div>
   {% if p.kind == "recitation" %}
-  <table class="g">
+  <table class="g rec">
+    <colgroup><col style="width:8mm"><col style="width:35mm"><col style="width:12mm"><col style="width:11mm"><col style="width:11mm"><col style="width:26mm"><col style="width:12mm"><col style="width:12mm"><col style="width:14mm"><col style="width:26mm"><col style="width:12mm"><col style="width:12mm"><col style="width:14mm"><col style="width:10mm"><col style="width:10mm"><col style="width:10mm"><col style="width:36mm"></colgroup>
     <thead>
       <tr><th class="n" rowspan="2">#</th><th class="nm" rowspan="2">{{ tr.t("paper-pupil") }}</th><th colspan="3">{{ tr.t("paper-col-owed") }}</th><th colspan="4">{{ tr.t("progress-kind-new") }}</th><th colspan="4">{{ tr.t("paper-col-review") }}</th><th colspan="3">{{ tr.t("paper-col-next") }}</th><th rowspan="2">{{ tr.t("paper-col-other") }}</th></tr>
       <tr><th>{{ tr.t("paper-col-asked") }}</th><th>{{ tr.t("paper-col-all") }}</th><th>{{ tr.t("paper-col-half") }}</th><th>{{ tr.t("paper-col-passage") }}</th><th>{{ tr.t("paper-word-mastered") }}</th><th>{{ tr.t("paper-word-memorized") }}</th><th>{{ tr.t("paper-word-revision") }}</th><th>{{ tr.t("paper-col-passage") }}</th><th>{{ tr.t("paper-word-mastered") }}</th><th>{{ tr.t("paper-word-memorized") }}</th><th>{{ tr.t("paper-word-revision") }}</th><th><bdi>5</bdi></th><th><bdi>10</bdi></th><th><bdi>20</bdi></th></tr>
@@ -48,7 +53,8 @@
     </tbody>
   </table>
   {% elif p.kind == "start" %}
-  <table class="g">
+  <table class="g st">
+    <colgroup><col style="width:8mm"><col style="width:40mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:20mm"><col style="width:44mm"><col style="width:26mm"></colgroup>
     <thead>
       <tr><th class="n" rowspan="2">#</th><th class="nm" rowspan="2">{{ tr.t("paper-pupil") }}</th><th colspan="7">{{ tr.t("paper-col-how-much") }}</th><th rowspan="2">{{ tr.t("progress-unit-size") }}</th><th colspan="2">{{ tr.t("paper-col-start") }}</th></tr>
       <tr>{% for u in units %}<th>{{ u }}</th>{% endfor %}<th class="ps">{{ tr.t("progress-surah") }}</th><th>{{ tr.t("paper-col-verse") }}</th></tr>

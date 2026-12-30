@@ -86,10 +86,10 @@ sheet, and verify closing the app clears unconfirmed readings while keeping shee
 **Goal**: read circles on recitation and start sheets while displaying handwritten passage/surah/verse crops
 beside empty input fields (`FR-008`, `FR-011`–`FR-018`, `FR-024`, `FR-025`).
 
-- [ ] T026 Pin `recitation` and `start` CSS geometry in `crates/app/templates/print/attendance.html` to match `contracts/layout_v1.json` (confirming `start` row height/circle size before printing begins; bump `LAYOUT` only if already printed) and add synthetic recitation/start fixtures in `tests/fixtures/sheet-reading/`
-- [ ] T027 [P] [US3] Implement Android recitation and start sheet readers, handwriting cell crop extraction (`PageReading.handwritingCrops`), review screens (`p_read_rec`, `p_read_start`), and `from_photo = true` on `PUT /paper/sheets/{id}` in `android/app/src/main/java/com/manbitna/app/reading/` and `paper/PaperMemoScreen.kt`
-- [ ] T028 [P] [US3] Implement iPhone recitation and start sheet readers, handwriting cell crop extraction (`PageReading.handwritingCrops`), review screens (`p_read_rec`, `p_read_start`), and `from_photo = true` on `PUT /paper/sheets/{id}` in `ios/Manbitna/Pages/Reading/` and `Paper/PaperMemo.swift`
-- [ ] T029 [US3] Add recitation/start fixture tests (Android JUnit + iOS XCTest) verifying word/unit circles are read accurately and handwritten fields are always empty with crops attached (`FR-008`)
+- [x] T026 Pin `recitation` and `start` CSS geometry in `crates/app/templates/print/attendance.html` to match `contracts/layout_v1.json` (confirming `start` row height/circle size before printing begins; bump `LAYOUT` only if already printed) and add synthetic recitation/start fixtures in `tests/fixtures/sheet-reading/`
+- [x] T027 [P] [US3] Implement Android recitation and start sheet readers, handwriting cell crop extraction (`PageReading.handwritingCrops`), review screens (`p_read_rec`, `p_read_start`), and `from_photo = true` on `PUT /paper/sheets/{id}` in `android/app/src/main/java/com/manbitna/app/reading/` and `paper/PaperMemoScreen.kt`
+- [x] T028 [P] [US3] Implement iPhone recitation and start sheet readers, handwriting cell crop extraction (`PageReading.handwritingCrops`), review screens (`p_read_rec`, `p_read_start`), and `from_photo = true` on `PUT /paper/sheets/{id}` in `ios/Manbitna/Pages/Reading/` and `Paper/PaperMemo.swift`
+- [x] T029 [US3] Add recitation/start fixture tests (Android JUnit + iOS XCTest) verifying word/unit circles are read accurately and handwritten fields are always empty with crops attached (`FR-008`)
 
 ## Phase 8: Exercises, End-of-Term & Availability (Slice 3 — US3 Part 2, Blocked on 061 Phase 5)
 

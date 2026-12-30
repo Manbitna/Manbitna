@@ -48,7 +48,29 @@ struct PaperResolved: Decodable, Sendable {
     let warnings: [String]?
     let session_id: String?
     let entry: PaperEntry?
+    let memo: PaperMemoSheet?
     let form: PaperForm?
+
+    private enum CodingKeys: String, CodingKey {
+        case sheet, page, warnings, session_id, entry, form
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sheet = try c.decodeIfPresent(PaperSheetRow.self, forKey: .sheet)
+        page = try c.decodeIfPresent(Int.self, forKey: .page)
+        warnings = try c.decodeIfPresent([String].self, forKey: .warnings)
+        session_id = try c.decodeIfPresent(String.self, forKey: .session_id)
+        form = try c.decodeIfPresent(PaperForm.self, forKey: .form)
+        let isMemo = sheet?.kind == "recitation" || sheet?.kind == "start"
+        if isMemo {
+            entry = nil
+            memo = try c.decodeIfPresent(PaperMemoSheet.self, forKey: .entry)
+        } else {
+            entry = try c.decodeIfPresent(PaperEntry.self, forKey: .entry)
+            memo = nil
+        }
+    }
 }
 
 struct PaperTeacher: Decodable, Sendable, Identifiable {

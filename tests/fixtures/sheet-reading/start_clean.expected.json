@@ -1,0 +1,92 @@
+{
+  "name": "start_clean",
+  "image": "start_clean.png",
+  "width": 1348,
+  "height": 1012,
+  "kind": "start",
+  "layout": 1,
+  "qr_corners": [
+    [
+      132,
+      130
+    ],
+    [
+      220,
+      130
+    ],
+    [
+      220,
+      218
+    ],
+    [
+      132,
+      218
+    ]
+  ],
+  "pupil_count": 8,
+  "page": 1,
+  "answers": [
+    {
+      "row": 0,
+      "field": "unit",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "surah"
+    },
+    {
+      "row": 1,
+      "field": "unit",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "verses"
+    },
+    {
+      "row": 2,
+      "field": "unit",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "page"
+    },
+    {
+      "row": 3,
+      "field": "unit",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "eighth"
+    },
+    {
+      "row": 4,
+      "field": "unit",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "quarter"
+    },
+    {
+      "row": 5,
+      "field": "unit",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "half"
+    },
+    {
+      "row": 6,
+      "field": "unit",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "hizb"
+    },
+    {
+      "row": 7,
+      "field": "unit",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    }
+  ],
+  "handwriting_keys": [
+    "1:unit_size",
+    "0:start_surah",
+    "0:start_verse",
+    "1:start_surah"
+  ]
+}

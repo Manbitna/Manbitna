@@ -75,6 +75,15 @@ struct CheckInView: View {
                     onSaved: { _ in resetReading() },
                     onBack: { resetReading() }
                 )
+            } else if reviewingPhoto, let paper, let memo = resolvedSheet?.memo, let reading = readingSession.current {
+                MemoPhotoReviewView(
+                    calls: PaperCalls(source: paper),
+                    memo: memo,
+                    reading: reading,
+                    onUpdateReading: { readingSession.replace($0) },
+                    onSaved: { resetReading() },
+                    onBack: { resetReading() }
+                )
             } else {
                 scannerBody
             }
@@ -212,19 +221,26 @@ struct CheckInView: View {
             ))
         } else if let sheetMeta = resolvedSheet?.sheet ?? found, readComplete, let reading = readingSession.current {
             let entry = resolvedSheet?.entry
-            let initialDay = entry.map { ReadingRules.pickInitialDayIndex(sessions: $0.reviewSessions, reading: reading) } ?? 0
-            let dayAnswers = reading.pages.values.flatMap(\.answers).filter { $0.day == initialDay }
+            let isMemo = resolvedSheet?.memo != nil
+            let dayAnswers: [AnswerReading] = isMemo
+                ? reading.pages.values.flatMap(\.answers)
+                : {
+                    let initialDay = entry.map { ReadingRules.pickInitialDayIndex(sessions: $0.reviewSessions, reading: reading) } ?? 0
+                    return reading.pages.values.flatMap(\.answers).filter { $0.day == initialDay }
+                }()
             ReadingDoneOverlay(
                 sheetName: sheetMeta.name,
                 subtitle: "\(sheetMeta.teacher) · \(sheetMeta.when)",
-                absent: dayAnswers.filter { $0.status == .clear && $0.proposedValue == "absent" }.count,
-                late: dayAnswers.filter { $0.status == .clear && $0.proposedValue == "late" }.count,
-                excused: dayAnswers.filter { $0.status == .clear && $0.proposedValue == "excused" }.count,
-                present: dayAnswers.filter { $0.status == .clear && $0.proposedValue == "present" }.count,
+                absent: isMemo ? 0 : dayAnswers.filter { $0.status == .clear && $0.proposedValue == "absent" }.count,
+                late: isMemo ? 0 : dayAnswers.filter { $0.status == .clear && $0.proposedValue == "late" }.count,
+                excused: isMemo ? 0 : dayAnswers.filter { $0.status == .clear && $0.proposedValue == "excused" }.count,
+                present: isMemo
+                    ? dayAnswers.filter { $0.status == .clear && !($0.proposedValue ?? "").isEmpty }.count
+                    : dayAnswers.filter { $0.status == .clear && $0.proposedValue == "present" }.count,
                 toConfirm: dayAnswers.filter { $0.status != .clear }.count,
                 onAnother: { resetReading() },
                 onReview: {
-                    if entry != nil { reviewingPhoto = true }
+                    if entry != nil || isMemo { reviewingPhoto = true }
                     else { let id = sheetMeta.id; resetReading(); onSheet?(id) }
                 }
             )
@@ -314,27 +330,44 @@ struct CheckInView: View {
             }
             return
         }
-        guard let res = resolvedSheet, let s = res.sheet, let entry = res.entry, (s.kind ?? "attendance") == "attendance" else { return }
+        guard let res = resolvedSheet, let s = res.sheet else { return }
+        let kind = s.kind ?? "attendance"
         let pageNo = res.page ?? 1
         if !rescanUnreadOnly, readingSession.current?.pages[pageNo] != nil {
             duplicatePage = pageNo
             return
         }
-        duplicatePage = nil
-        analyzing = true
         let started = ProcessInfo.processInfo.systemUptime
-        let pageSize = entry.page_size ?? 20
-        let pageOffset = (pageNo - 1) * pageSize
-        let totalPrinted = (entry.printed_students?.isEmpty == false) ? entry.printed_students!.count : entry.students.count
-        let pagePupils = max(1, min(pageSize, totalPrinted - pageOffset))
-        let outcome = SheetReader.readAttendance(
-            frame: frame, qrCorners: qrCorners, spec: spec,
-            dayCount: max(1, min(7, entry.sessions.count)),
-            pupilCount: pagePupils,
-            pageNumber: pageNo,
-            printedStudents: entry.printed_students ?? [],
-            sessionIds: entry.sessions.map(\.id)
-        )
+        let outcome: ReadOutcome
+        if kind == "attendance", let entry = res.entry {
+            duplicatePage = nil
+            analyzing = true
+            let pageSize = entry.page_size ?? 20
+            let pageOffset = (pageNo - 1) * pageSize
+            let totalPrinted = (entry.printed_students?.isEmpty == false) ? entry.printed_students!.count : entry.students.count
+            let pagePupils = max(1, min(pageSize, totalPrinted - pageOffset))
+            outcome = SheetReader.readAttendance(
+                frame: frame, qrCorners: qrCorners, spec: spec,
+                dayCount: max(1, min(7, entry.sessions.count)),
+                pupilCount: pagePupils,
+                pageNumber: pageNo,
+                printedStudents: entry.printed_students ?? [],
+                sessionIds: entry.sessions.map(\.id)
+            )
+        } else if (kind == "recitation" || kind == "start"), let memo = res.memo {
+            duplicatePage = nil
+            analyzing = true
+            let pageSize = memo.page_size ?? (kind == "start" ? 20 : 12)
+            let pageOffset = (pageNo - 1) * pageSize
+            let totalPrinted = (memo.printed_students?.isEmpty == false) ? memo.printed_students!.count : memo.students.count
+            let pagePupils = max(1, min(pageSize, totalPrinted - pageOffset))
+            let printed = (memo.printed_students?.isEmpty == false) ? memo.printed_students! : memo.students.map(\.id)
+            outcome = kind == "start"
+                ? SheetReader.readStart(frame: frame, qrCorners: qrCorners, spec: spec, pupilCount: pagePupils, pageNumber: pageNo, printedStudents: printed)
+                : SheetReader.readRecitation(frame: frame, qrCorners: qrCorners, spec: spec, pupilCount: pagePupils, pageNumber: pageNo, printedStudents: printed)
+        } else {
+            return
+        }
         let elapsedMs = Int64((ProcessInfo.processInfo.systemUptime - started) * 1000)
         analyzing = false
         switch outcome {

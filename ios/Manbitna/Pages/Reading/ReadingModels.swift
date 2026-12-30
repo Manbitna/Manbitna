@@ -325,6 +325,70 @@ enum ReadingRules {
         return updated
     }
 
+    /// Settles one recitation/start circle group unambiguously by page, row, and field.
+    static func settleMemoAnswer(_ reading: SheetReading, pageNumber: Int, row: Int, field: String, value: String) -> SheetReading {
+        guard var page = reading.pages[pageNumber] else { return reading }
+        page.answers = page.answers.map { answer in
+            guard answer.row == row && answer.field == field else { return answer }
+            var copy = answer
+            copy.settledValue = value
+            copy.confirmed = true
+            return copy
+        }
+        let unresolved = page.answers.filter { $0.status != .clear && !$0.confirmed }.count
+        let total = max(1, page.answers.count)
+        page.doubtfulRatio = Double(unresolved) / Double(total)
+        page.exceedsDoubtCutoff = unresolved * 4 > page.answers.count
+        var updated = reading
+        updated.pages[pageNumber] = page
+        return updated
+    }
+
+    /// Unresolved doubtful/unread circle groups across all pages of a recitation/start reading.
+    static func unresolvedMemoAnswers(_ reading: SheetReading) -> [(Int, AnswerReading)] {
+        reading.pages.values
+            .sorted { $0.pageNumber < $1.pageNumber }
+            .flatMap { page in
+                page.answers
+                    .filter { $0.status != .clear && !$0.confirmed }
+                    .map { (page.pageNumber, $0) }
+            }
+    }
+
+    /// Converts confirmed circle answers on a recitation/start reading into prefilled row values.
+    /// Handwritten fields (`size`, `surah`, `verse`, other passage) are ALWAYS left empty (FR-008).
+    static func buildMemoPrefill(
+        reading: SheetReading,
+        owedByStudentId: [String: Int],
+        isStart: Bool
+    ) -> [String: [String: String]] {
+        var out: [String: [String: String]] = [:]
+        for page in reading.pages.values.sorted(by: { $0.pageNumber < $1.pageNumber }) {
+            for answer in page.answers {
+                guard let studentId = answer.studentId, answer.confirmed,
+                      let value = answer.settledValue, !value.isEmpty
+                else { continue }
+                var fields = out[studentId] ?? [:]
+                if isStart {
+                    if answer.field == "unit" { fields["unit"] = value }
+                } else {
+                    switch answer.field {
+                    case "owed":
+                        if let asked = owedByStudentId[studentId] {
+                            fields["done"] = String(value == "all" ? asked : asked / 2)
+                        }
+                    case "new_grade": fields["new"] = value
+                    case "review_grade": fields["review"] = value
+                    case "next_repeat": fields["repeat"] = value
+                    default: break
+                    }
+                }
+                out[studentId] = fields
+            }
+        }
+        return out
+    }
+
     /// True only when `dayIndex` is open, every active/joined pupil is settled, and taken is confirmed.
     static func canSendDay(
         sessions: [ReviewSession],

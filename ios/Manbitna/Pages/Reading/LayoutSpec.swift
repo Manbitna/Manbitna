@@ -31,8 +31,78 @@ struct LayoutSpec: Decodable, Sendable {
         let table: AttendanceTable
     }
 
+    struct ColumnSpec: Decodable, Sendable {
+        let key: String
+        let kind: String
+        let group: String?
+        let width_mm: Double
+    }
+
+    struct PixelRect: Equatable, Sendable {
+        let x0: Int
+        let y0: Int
+        let x1: Int
+        let y1: Int
+    }
+
+    struct GridTable: Decodable, Sendable {
+        let top_mm: Double
+        let right_mm: Double
+        let left_mm: Double
+        let width_mm: Double
+        let header_height_mm: Double
+        let row_height_mm: Double
+        let rows_per_page: Int
+        let circle_diameter_mm: Double
+        let columns_rtl: [ColumnSpec]
+    }
+
+    struct GridSheet: Decodable, Sendable {
+        let page_width_mm: Double
+        let page_height_mm: Double
+        let canonical_width_px: Int
+        let canonical_height_px: Int
+        let table: GridTable
+
+        func columnSpanPx(colIndex: Int, pxPerMm: Double) -> (Double, Double) {
+            var right = table.right_mm
+            for i in 0..<colIndex { right -= table.columns_rtl[i].width_mm }
+            let left = right - table.columns_rtl[colIndex].width_mm
+            return (left * pxPerMm, right * pxPerMm)
+        }
+
+        func cellCenterPx(colIndex: Int, rowIndex: Int, pxPerMm: Double) -> Point2D {
+            let (l, r) = columnSpanPx(colIndex: colIndex, pxPerMm: pxPerMm)
+            let cyMm = table.top_mm + table.header_height_mm + (Double(rowIndex) + 0.5) * table.row_height_mm
+            return Point2D(x: (l + r) * 0.5, y: cyMm * pxPerMm)
+        }
+
+        func cellRectPx(colIndex: Int, rowIndex: Int, pxPerMm: Double) -> PixelRect {
+            let (l, r) = columnSpanPx(colIndex: colIndex, pxPerMm: pxPerMm)
+            let y0 = (table.top_mm + table.header_height_mm + Double(rowIndex) * table.row_height_mm) * pxPerMm
+            let y1 = y0 + table.row_height_mm * pxPerMm
+            return PixelRect(x0: Int(l), y0: Int(y0), x1: Int(r), y1: Int(y1))
+        }
+
+        func rowTopPx(rowIndex: Int, pxPerMm: Double) -> Double {
+            (table.top_mm + table.header_height_mm + Double(rowIndex) * table.row_height_mm) * pxPerMm
+        }
+
+        func rowHeightPx(pxPerMm: Double) -> Double { table.row_height_mm * pxPerMm }
+        func circleRadiusPx(pxPerMm: Double) -> Double { (table.circle_diameter_mm / 2.0) * pxPerMm }
+
+        func canonicalCornerCenters(cornerMarks: CornerMarks, pxPerMm: Double) -> [Point2D] {
+            let c = cornerMarks.center_from_edge_mm * pxPerMm
+            let w = Double(canonical_width_px)
+            let h = Double(canonical_height_px)
+            return [Point2D(x: c, y: c), Point2D(x: w - c, y: c), Point2D(x: w - c, y: h - c), Point2D(x: c, y: h - c)]
+        }
+    }
+
     struct Sheets: Decodable, Sendable {
         let attendance: AttendanceSheet
+        let recitation: GridSheet
+        let start: GridSheet
     }
 
     let version: Int
@@ -42,6 +112,8 @@ struct LayoutSpec: Decodable, Sendable {
     let sheets: Sheets
 
     var attendance: AttendanceSheet { sheets.attendance }
+    var recitation: GridSheet { sheets.recitation }
+    var start: GridSheet { sheets.start }
 
     func circleCenterPx(dayIndex: Int, subIndex: Int, rowIndex: Int, dayCount: Int) -> Point2D {
         let t = attendance.table

@@ -495,7 +495,198 @@ def main() -> None:
     manifest.append(write_fixture("frame_two_sheets", two, two_qr, {"day_count": 5, "pupil_count": 16, "expected_error": "two_sheets"}))
 
     (HERE / "manifest.json").write_text(json.dumps({"version": 1, "fixtures": manifest}, indent=2) + "\n")
-    print(f"Generated {len(manifest)} fixtures in {HERE}")
+    print(f"Generated {len(manifest)} attendance fixtures in {HERE}")
+
+    memo_manifest = generate_memo_fixtures()
+    (HERE / "memo_manifest.json").write_text(json.dumps({"version": 1, "fixtures": memo_manifest}, indent=2) + "\n")
+    print(f"Generated {len(memo_manifest)} recitation/start fixtures in {HERE}")
+
+
+def render_landscape_grid(sheet_key: str, pupil_count: int, marks: dict[tuple[int, str], list[tuple[str, bool, bool]]], ink_cells: list[tuple[int, str]]) -> tuple[Canvas, list[list[float]]]:
+    spec = LAYOUT["sheets"][sheet_key]
+    pw = int(round(spec["page_width_mm"] * PX_PER_MM))   # 1188
+    ph = int(round(spec["page_height_mm"] * PX_PER_MM))  # 840
+    tbl = spec["table"]
+    c = Canvas(pw, ph, PAPER_LUMA)
+
+    # 4 black corner marks (5 mm square, 5 mm inset).
+    cm = LAYOUT["corner_marks"]
+    cm_s = mm(cm["size_mm"])
+    cm_i = mm(cm["inset_mm"])
+    for x, y in [(cm_i, cm_i), (pw - cm_i - cm_s, cm_i), (pw - cm_i - cm_s, ph - cm_i - cm_s), (cm_i, ph - cm_i - cm_s)]:
+        c.fill_rect(x, y, x + cm_s, y + cm_s, 10)
+
+    # Top-left RTL QR placeholder.
+    qr_x0, qr_y0, qr_s = mm(13), mm(11), mm(22)
+    c.fill_rect(qr_x0, qr_y0, qr_x0 + qr_s, qr_y0 + qr_s, 30)
+    c.fill_rect(qr_x0 + 8, qr_y0 + 8, qr_x0 + qr_s - 8, qr_y0 + qr_s - 8, PAPER_LUMA)
+    c.fill_rect(qr_x0 + 18, qr_y0 + 18, qr_x0 + qr_s - 18, qr_y0 + qr_s - 18, 25)
+    qr_corners = [[qr_x0, qr_y0], [qr_x0 + qr_s, qr_y0], [qr_x0 + qr_s, qr_y0 + qr_s], [qr_x0, qr_y0 + qr_s]]
+
+    # Outer table borders and column dividers.
+    left = mm(tbl["left_mm"])
+    right = mm(tbl["right_mm"])
+    top = mm(tbl["top_mm"])
+    head_h = mm(tbl["header_height_mm"])
+    row_h = mm(tbl["row_height_mm"])
+    rows_total = tbl["rows_per_page"]
+    bottom = top + head_h + rows_total * row_h
+
+    c.fill_rect(left, top, right, top + 2, 70)
+    c.fill_rect(left, top + head_h, right, top + head_h + 2, 70)
+    c.fill_rect(left, bottom, right, bottom + 2, 70)
+    for r in range(rows_total + 1):
+        ry = top + head_h + r * row_h
+        c.fill_rect(left, ry, right, ry + 1, 140)
+
+    cols = tbl["columns_rtl"]
+    col_rects: dict[str, tuple[float, float]] = {}
+    cursor = right
+    for col in cols:
+        w_px = mm(col["width_mm"])
+        col_rects[col["key"]] = (cursor - w_px, cursor)
+        c.fill_rect(cursor - 1, top, cursor + 1, bottom, 140)
+        cursor -= w_px
+    c.fill_rect(left, top, left + 2, bottom, 70)
+    c.fill_rect(right - 2, top, right, bottom, 70)
+
+    # Circles and marks.
+    rad = mm(tbl["circle_diameter_mm"] / 2.0)
+    for r in range(pupil_count):
+        cy = top + head_h + (r + 0.5) * row_h
+        for col in cols:
+            if col["kind"] != "circle":
+                continue
+            x0, x1 = col_rects[col["key"]]
+            cx = (x0 + x1) * 0.5
+            c.draw_circle_ring(cx, cy, rad, 1.8, 35)
+            for mk_key, faint, underlined in marks.get((r, col["group"]), []):
+                if mk_key == col["key"]:
+                    c.draw_cross(cx, cy, rad, faint=faint)
+                    if underlined:
+                        c.draw_underline(cx, cy, rad)
+
+    # Simulated handwriting strokes inside handwriting cells.
+    for r, col_key in ink_cells:
+        if col_key not in col_rects:
+            continue
+        x0, x1 = col_rects[col_key]
+        y0 = top + head_h + r * row_h
+        y1 = y0 + row_h
+        mid_y = (y0 + y1) * 0.5
+        span_x0 = x0 + 8
+        span_x1 = x1 - 8
+        if span_x1 > span_x0 + 4:
+            c.draw_line(span_x0, mid_y + 2, span_x1, mid_y - 3, 2.4, 30)
+            c.draw_line(span_x0 + 6, mid_y - 4, span_x1 - 4, mid_y + 4, 2.2, 35)
+
+    return c, qr_corners
+
+
+def expected_memo_groups(sheet_key: str, pupil_count: int, marks: dict[tuple[int, str], list[tuple[str, bool, bool]]]) -> list[dict]:
+    cols = LAYOUT["sheets"][sheet_key]["table"]["columns_rtl"]
+    groups: list[str] = []
+    for col in cols:
+        if col["kind"] == "circle" and col["group"] not in groups:
+            groups.append(col["group"])
+    val_map = {
+        "owed_all": "all", "owed_half": "half",
+        "new_mastered": "mastered", "new_memorized": "memorized", "new_revision": "revision",
+        "review_mastered": "mastered", "review_memorized": "memorized", "review_revision": "revision",
+        "next_5": "5", "next_10": "10", "next_20": "20",
+        "unit_surah": "surah", "unit_verses": "verses", "unit_page": "page",
+        "unit_eighth": "eighth", "unit_quarter": "quarter", "unit_half": "half", "unit_hizb": "hizb",
+    }
+    out = []
+    for r in range(pupil_count):
+        for g in groups:
+            chosen = marks.get((r, g), [])
+            marked = [(k, ul) for k, f, ul in chosen if not f]
+            faint = [k for k, f, _ in chosen if f]
+            if not marked and not faint:
+                status, reason, prop = "clear", None, ""
+            elif len(marked) == 1 and not faint:
+                status, reason, prop = "clear", None, val_map[marked[0][0]]
+            elif len(marked) >= 2:
+                ul = [k for k, is_ul in marked if is_ul]
+                if len(ul) == 1:
+                    status, reason, prop = "doubtful", "multiple_underlined", val_map[ul[0]]
+                else:
+                    status, reason, prop = "doubtful", "multiple", None
+            else:
+                status, reason, prop = "doubtful", "faint", None
+            out.append({"row": r, "field": g, "status": status, "doubt_reason": reason, "proposed_value": prop})
+    return out
+
+
+def generate_memo_fixtures() -> list[dict]:
+    items = []
+    specs = [
+        (
+            "recitation_clean",
+            "recitation",
+            6,
+            {
+                (0, "owed"): [("owed_all", False, False)],
+                (0, "new_grade"): [("new_mastered", False, False)],
+                (0, "review_grade"): [("review_memorized", False, False)],
+                (0, "next_repeat"): [("next_10", False, False)],
+                (1, "owed"): [("owed_half", False, False)],
+                (1, "new_grade"): [("new_revision", False, False)],
+                (1, "next_repeat"): [("next_20", False, False)],
+                (2, "new_grade"): [("new_memorized", False, False)],
+                (2, "next_repeat"): [("next_5", False, False)],
+            },
+            [(2, "other_passage")],
+        ),
+        (
+            "recitation_doubtful",
+            "recitation",
+            6,
+            {
+                (0, "new_grade"): [("new_mastered", True, False)],
+                (1, "review_grade"): [("review_mastered", False, False), ("review_memorized", False, False)],
+                (2, "next_repeat"): [("next_5", False, False), ("next_10", False, True)],
+                (3, "owed"): [("owed_all", False, False)],
+            },
+            [(0, "other_passage")],
+        ),
+        (
+            "start_clean",
+            "start",
+            8,
+            {
+                (0, "unit"): [("unit_surah", False, False)],
+                (1, "unit"): [("unit_verses", False, False)],
+                (2, "unit"): [("unit_page", False, False)],
+                (3, "unit"): [("unit_eighth", False, False)],
+                (4, "unit"): [("unit_quarter", False, False)],
+                (5, "unit"): [("unit_half", False, False)],
+                (6, "unit"): [("unit_hizb", False, False)],
+            },
+            [(1, "unit_size"), (0, "start_surah"), (0, "start_verse"), (1, "start_surah")],
+        ),
+    ]
+    for name, kind, pupil_count, marks, ink_cells in specs:
+        paper, qr = render_landscape_grid(kind, pupil_count, marks, ink_cells)
+        desk, dqr = place_on_desk(paper, qr)
+        ans = expected_memo_groups(kind, pupil_count, marks)
+        handwriting_keys = [f"{r}:{k}" for r, k in ink_cells]
+        items.append(
+            write_fixture(
+                name,
+                desk,
+                dqr,
+                {
+                    "kind": kind,
+                    "pupil_count": pupil_count,
+                    "page": 1,
+                    "answers": ans,
+                    "handwriting_keys": handwriting_keys,
+                },
+            )
+        )
+    return items
 
 
 if __name__ == "__main__":

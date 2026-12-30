@@ -206,4 +206,65 @@ class SheetReaderTest {
         val doubt = if (circleTotal == 0) 0.0 else doubtfulTotal * 100.0 / circleTotal
         println("FR-027 Android trial: sheets=${items.size} circles=$circleTotal clear=$clearTotal acc=${"%.2f".format(acc)}% doubtful=${"%.2f".format(doubt)}%")
     }
+
+    @Test
+    fun readsRecitationAndStartFixturesWithHandwritingCropsAndEmptyHandwrittenFields() {
+        val root = repoRoot()
+        val fixturesDir = File(root, "tests/fixtures/sheet-reading")
+        val spec = loadSpec()
+        val manifest = JSONObject(File(fixturesDir, "memo_manifest.json").readText()).getJSONArray("fixtures")
+        assertEquals(3, manifest.length())
+
+        for (i in 0 until manifest.length()) {
+            val item = manifest.getJSONObject(i)
+            val name = item.getString("name")
+            val exp = JSONObject(File(fixturesDir, item.getString("expected")).readText())
+            val frame = loadLuma(File(fixturesDir, item.getString("image")))
+            val qrArr = exp.getJSONArray("qr_corners")
+            val qrCorners = (0 until qrArr.length()).map { idx ->
+                val p = qrArr.getJSONArray(idx)
+                Point2D(p.getDouble(0), p.getDouble(1))
+            }
+            val kind = exp.getString("kind")
+            val pupilCount = exp.getInt("pupil_count")
+            val studentIds = (0 until pupilCount).map { "p$it" }
+            val outcome = if (kind == "start") {
+                SheetReader.readStart(frame, qrCorners, spec, pupilCount, exp.getInt("page"), studentIds)
+            } else {
+                SheetReader.readRecitation(frame, qrCorners, spec, pupilCount, exp.getInt("page"), studentIds)
+            }
+            assertTrue("fixture $name expected success, got $outcome", outcome is ReadOutcome.Success)
+            val page = (outcome as ReadOutcome.Success).page
+            val byKey = page.answers.associateBy { it.row to it.field }
+            val ansExp = exp.getJSONArray("answers")
+            for (j in 0 until ansExp.length()) {
+                val ae = ansExp.getJSONObject(j)
+                val got = byKey[ae.getInt("row") to ae.getString("field")] ?: error("missing answer in $name")
+                val wantStatus = if (ae.getString("status") == "clear") AnswerStatus.Clear else AnswerStatus.Doubtful
+                val wantReason = if (ae.isNull("doubt_reason")) null else when (ae.getString("doubt_reason")) {
+                    "faint" -> DoubtReason.Faint
+                    "multiple" -> DoubtReason.Multiple
+                    "multiple_underlined" -> DoubtReason.MultipleUnderlined
+                    else -> DoubtReason.Unread
+                }
+                val wantProposed = if (ae.isNull("proposed_value")) null else ae.getString("proposed_value")
+                assertEquals("$name status", wantStatus, got.status)
+                assertEquals("$name reason", wantReason, got.doubtReason)
+                assertEquals("$name proposed", wantProposed, got.proposedValue)
+            }
+            val hwExp = exp.getJSONArray("handwriting_keys")
+            val wantHw = (0 until hwExp.length()).map(hwExp::getString).sorted()
+            assertEquals("$name handwriting crops", wantHw, page.handwritingCrops.keys.sorted())
+
+            // Prefill leaves every handwritten field empty (FR-008).
+            val reading = SheetReading("s1", 415, kind, 1, 1, mapOf(1 to page), 1000L)
+            val prefill = ReadingRules.buildMemoPrefill(reading, mapOf("p0" to 10, "p1" to 10), isStart = kind == "start")
+            prefill.values.forEach { fields ->
+                assertFalse("size never guessed", fields.containsKey("size"))
+                assertFalse("surah never guessed", fields.containsKey("surah"))
+                assertFalse("verse never guessed", fields.containsKey("verse"))
+                assertFalse("other passage never guessed", fields.containsKey("other_passage"))
+            }
+        }
+    }
 }
