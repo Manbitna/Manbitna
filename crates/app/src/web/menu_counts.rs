@@ -33,6 +33,8 @@ pub struct Figures {
     pub chat: i64,
     /// Own registers to submit (teacher).
     pub my_registers: Option<i64>,
+    /// Sheets to enter, in a school with a teacher on paper (061 FR-004).
+    pub sheets: Option<i64>,
 }
 
 pub async fn figures(req: &Request<'_>, config: &Config) -> Result<Figures, String> {
@@ -43,6 +45,9 @@ pub async fn figures(req: &Request<'_>, config: &Config) -> Result<Figures, Stri
     if actor.role.is_office() {
         out.notifications = Some(db::notification_center::badge(req).await.map_err(|e| e.to_string())?);
         out.today = Some(db::menu::today(req, today, now).await.map_err(|e| e.to_string())?);
+        if actor.paper_teachers {
+            out.sheets = Some(crate::paper::to_enter(req, now).await.map_err(|e| e.to_string())?);
+        }
     }
     if actor.role == Role::Director {
         out.behaviour_notes = Some(actor.behaviour_unread);
@@ -72,6 +77,9 @@ fn slots(f: &Figures) -> Vec<(&'static str, i64)> {
     }
     if let Some(n) = f.behaviour_notes {
         out.extend([("students", n), ("tab-behaviour-notes", n)]);
+    }
+    if let Some(n) = f.sheets {
+        out.extend([("paper", n), ("tab-sheets", n)]);
     }
     if let Some(n) = f.my_registers {
         out.extend([("week", n), ("tab-registers", n)]);

@@ -549,7 +549,7 @@ private struct ShellContent: View {
                 }
             case .School:
                 SchoolHubView(
-                    access: access, person: personLine, counts: counts, open: open,
+                    access: listed, person: personLine, counts: counts, open: open,
                     go: { go(to: $0, overSchool: true) }, onSwitchSchool: { showingSwitcher = true }
                 )
             case .Admin:
@@ -589,6 +589,13 @@ private struct ShellContent: View {
         } else {
             PendingPageView(page: entry.route.page, role: access.role)
         }
+    }
+
+    /// `access` with what the counts say about «المتابعة الورقية» (061 FR-004).
+    private var listed: SchoolAccess {
+        var out = access
+        out.paperTeachers = counts.tabs["sheets"] != nil
+        return out
     }
 
     // MARK: - Bottom bar

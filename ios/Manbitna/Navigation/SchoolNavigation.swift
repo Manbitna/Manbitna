@@ -93,6 +93,8 @@ struct SchoolAccess: Sendable, Equatable {
     var permissions: Set<String>
     var verifiedCoverCoordinator = false
     var suggestionBox = false
+    /// 061 FR-004: the school has a teacher on paper, as the menu counts say; decides the menu entry only.
+    var paperTeachers = false
 
     var office: Bool { role == "director" || role == "administrator" }
     var canInvite: Bool { office && permissions.contains("manage_roles") }

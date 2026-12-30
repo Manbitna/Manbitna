@@ -40,4 +40,5 @@ components:
         behaviourNotes: { type: integer, minimum: 0, description: Unread behaviour notes. Director. }
         messages: { type: integer, minimum: 0, description: Unread announcements and chat. Never suggestions. }
         myRegisters: { type: integer, minimum: 0, description: Own registers to submit. Teacher. }
+        sheets: { type: integer, minimum: 0, description: "Sheets to enter (061 FR-004). Office, only in a school with a teacher on paper: its presence shows the menu entry." }
 # The web twin, GET /s/{slug}/{role}/menu/counts, answers the same figures as HTML badges for htmx.

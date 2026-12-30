@@ -20,6 +20,6 @@
     </li>
     {% endfor %}
   </ul>
-  {% if !counts_src.is_empty() %}<span class="counts-ask" hx-get="{{ counts_src }}?place=school:students" hx-trigger="intersect once" hx-swap="none"></span>{% endif %}
+  {% if !counts_src.is_empty() %}<span class="counts-ask" hx-get="{{ counts_src }}?place=school:students,school:paper" hx-trigger="intersect once" hx-swap="none"></span>{% endif %}
 </div>
 {% endblock %}

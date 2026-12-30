@@ -413,7 +413,7 @@ internal fun OfficeHomeContent(
                     Row(horizontalArrangement = Arrangement.spacedBy(space.s2), verticalAlignment = Alignment.Bottom) {
                         Column(Modifier.weight(1f)) { day?.let { HeroStatus(it) } }
                         if (allows(SchoolPage.Scan)) {
-                            MbBandButton(R.drawable.ic_camera, stringResource(R.string.scan_entrance_title), { onOpen(SchoolRoute(SchoolPage.Scan)) })
+                            MbBandButton(R.drawable.ic_camera, stringResource(R.string.nav_scan), { onOpen(SchoolRoute(SchoolPage.Scan)) })
                         }
                         summary?.notificationUnreadBadge?.let { badge ->
                             MbBandButton(

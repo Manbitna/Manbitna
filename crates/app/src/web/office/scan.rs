@@ -58,7 +58,7 @@ pub fn entrance_href(actor: &Actor) -> String {
 
 /// The header action that opens the entrance scanner, when the actor may use it.
 pub fn entrance_action(actor: &Actor, tr: Translator) -> Option<HeaderAction> {
-    entrance_capable(actor).then(|| HeaderAction { icon: "camera".into(), label: tr.t("scan-open-action"), href: entrance_href(actor) })
+    entrance_capable(actor).then(|| HeaderAction { icon: "camera".into(), label: tr.t("nav-scan"), href: entrance_href(actor) })
 }
 
 /// The address of the class scanner of a session.

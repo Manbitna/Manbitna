@@ -5746,6 +5746,7 @@ school-line-students = Tuteurs, comportement, demandes de présence
 school-line-students-admin = Tuteurs, demandes de présence
 school-line-groups = Listes et emploi du temps de chaque groupe
 school-line-staff = Groupes, créneaux libres et contrats
+school-line-paper = Imprimer et saisir les feuilles
 school-line-employees = Administration et services
 school-line-tuition = Frais et paiements
 school-line-admin = Année, salles, droits et inventaire

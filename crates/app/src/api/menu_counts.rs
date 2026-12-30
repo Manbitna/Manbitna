@@ -34,6 +34,9 @@ async fn show(auth: Auth, State(config): State<Config>, Extension(db): Extension
     if let Some(n) = f.behaviour_notes {
         out.insert("behaviourNotes".into(), json!(n));
     }
+    if let Some(n) = f.sheets {
+        out.insert("sheets".into(), json!(n));
+    }
     if let Some(n) = f.my_registers {
         out.insert("myRegisters".into(), json!(n));
     }

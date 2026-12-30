@@ -5734,6 +5734,7 @@ school-line-students = Guardians, behaviour, presence requests
 school-line-students-admin = Guardians, presence requests
 school-line-groups = Rosters and each group's timetable
 school-line-staff = Groups, free time and contracts
+school-line-paper = Print and enter teachers' sheets
 school-line-employees = Office and services
 school-line-tuition = Fees and payments
 school-line-admin = Year, rooms, permissions and inventory

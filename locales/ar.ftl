@@ -5934,6 +5934,7 @@ school-line-students = أولياء الأمور، السلوك، طلبات ا�
 school-line-students-admin = أولياء الأمور، طلبات الحضور
 school-line-groups = القوائم وجدول كل مجموعة
 school-line-staff = المجموعات وأوقات الفراغ والعقود
+school-line-paper = طباعة أوراق المعلّمين وإدخالها
 school-line-employees = الإدارة والخدمات
 school-line-tuition = الرسوم والدفعات
 school-line-admin = السنة والقاعات والصلاحيات والجرد

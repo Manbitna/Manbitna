@@ -5065,6 +5065,7 @@
     <string name="school_line_students_admin">Guardians, presence requests</string>
     <string name="school_line_groups">Rosters and each group\'s timetable</string>
     <string name="school_line_staff">Groups, free time and contracts</string>
+    <string name="school_line_paper">Print and enter teachers\' sheets</string>
     <string name="school_line_employees">Office and services</string>
     <string name="school_line_tuition">Fees and payments</string>
     <string name="school_line_admin">Year, rooms, permissions and inventory</string>

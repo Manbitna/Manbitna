@@ -296,7 +296,7 @@ fn pages(actor: &db::context::Actor, places: bool) -> Vec<Page> {
         return old.map(as_page).collect();
     }
     let chat = actor.group_chat || (actor.role.is_office() && actor.has_permission(domain::Permission::ManageRoles));
-    let facts = crate::places::Facts { chat, suggestions: actor.suggestion_box };
+    let facts = crate::places::Facts { chat, suggestions: actor.suggestion_box, paper: actor.paper_teachers };
     let mut out: Vec<Page> = crate::places::openable(&who, &actor.school.slug, facts)
         .into_iter()
         .map(|(id, label, icon, href)| Page { id: id.to_string(), label, icon, href })

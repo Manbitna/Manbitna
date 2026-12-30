@@ -5193,6 +5193,7 @@
     <string name="school_line_students_admin">أولياء الأمور، طلبات الحضور</string>
     <string name="school_line_groups">القوائم وجدول كل مجموعة</string>
     <string name="school_line_staff">المجموعات وأوقات الفراغ والعقود</string>
+    <string name="school_line_paper">طباعة أوراق المعلّمين وإدخالها</string>
     <string name="school_line_employees">الإدارة والخدمات</string>
     <string name="school_line_tuition">الرسوم والدفعات</string>
     <string name="school_line_admin">السنة والقاعات والصلاحيات والجرد</string>

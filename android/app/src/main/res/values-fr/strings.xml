@@ -5065,6 +5065,7 @@
     <string name="school_line_students_admin">Tuteurs, demandes de présence</string>
     <string name="school_line_groups">Listes et emploi du temps de chaque groupe</string>
     <string name="school_line_staff">Groupes, créneaux libres et contrats</string>
+    <string name="school_line_paper">Imprimer et saisir les feuilles</string>
     <string name="school_line_employees">Administration et services</string>
     <string name="school_line_tuition">Frais et paiements</string>
     <string name="school_line_admin">Année, salles, droits et inventaire</string>

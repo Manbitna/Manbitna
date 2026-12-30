@@ -275,12 +275,14 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
 
 **Place and name**
 
-- **FR-004**: «المتابعة الورقية» MUST be a tab of «اليوم» for the director and administrators, on the web,
-  Android and iPhone. One printed page is called «ورقة».
+- **FR-004** *(amended 2026-12-30, founder review of quick access)*: «المتابعة الورقية» MUST be its own entry of the
+  menu, after «المعلّمون», for the director and administrators of a school with at least one teacher on paper, on the
+  web, Android and iPhone (on phones a row of «المدرسة»). It carries the number of sheets to enter: those due back or
+  returned and not entered. In other schools the entry is absent; the page stays reachable from search.
 - **FR-005**: The list MUST show sheets not entered, not returned, not printed and entered, with search by number, teacher or
   group, filters by teacher and kind, and for each sheet what is still missing (for example «بقي يوم الثلاثاء»).
-- **FR-006**: The office home MUST show one card while at least one sheet is due back and not entered, with
-  their number. It disappears when none is left.
+- **FR-006** *(amended 2026-12-30)*: The number on the menu entry (FR-004) is what tells the office that sheets wait.
+  The office home shows no paper card.
 - **FR-007**: «إدخال ورقة» MUST open a numbered sheet from its number or code, and offer the unnumbered slips with the
   teacher to choose.
 
@@ -404,6 +406,9 @@ with its teacher, as not returned. Then scan one with the phone's own camera: it
   shows the newest copy of a teacher's sheet for a group and period; every copy opens from its number or code.
   Return and entry recorded on a copy count for any copy that shows no pupil the recorded one lacked. Limits apply
   at entry only: a lesson already sent is refused, as is a memorisation sheet already finished.
+- **FR-053** *(added 2026-12-30)*: The camera button of the office's home and phone bar MUST be called «مسح», not
+  after cards alone: the same camera reads a pupil's card and a sheet's code, and a sheet's code opens the sheet as
+  FR-047 says.
 
 ### Key Entities
 

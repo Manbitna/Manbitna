@@ -153,6 +153,13 @@ pub async fn plan_attendance(req: &Request<'_>, staff: Uuid, week: (NaiveDate, N
     Ok(planned)
 }
 
+/// How many sheets are due back, or back, and not entered: the figure of the menu entry (061 FR-004).
+pub async fn to_enter(req: &Request<'_>, now: DateTime<Utc>) -> db::Result<i64> {
+    let from = Some(week_of(req.actor.school.today).0 - chrono::Days::new(56));
+    let found = standings(req, Filter { from, ..Filter::default() }, now).await?;
+    Ok(found.iter().filter(|s| matches!(s.state, State::NotReturned | State::Returned)).count() as i64)
+}
+
 /// The sheet to print for a plan: the newest copy while it still shows the same thing, else a new one. Nothing is
 /// retired: every copy stays enterable (FR-052). `existing` holds only the newest copies.
 pub async fn sheet_for(

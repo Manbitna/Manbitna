@@ -87,6 +87,8 @@ internal data class SchoolAccess(
     val scanEntrance: Boolean = false,
     /** 028: and may scan inside a register. */
     val scanSession: Boolean = false,
+    /** 061 FR-004: the school has a teacher on paper, as the menu counts say; decides the menu entry only. */
+    val paperTeachers: Boolean = false,
 ) {
     val office: Boolean get() = role == "director" || role == "administrator"
     val canInvite: Boolean get() = office && "manage_roles" in permissions

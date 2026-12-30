@@ -103202,6 +103202,29 @@
         }
       }
     },
+    "school-line-paper" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طباعة أوراق المعلّمين وإدخالها"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Print and enter teachers' sheets"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimer et saisir les feuilles"
+          }
+        }
+      }
+    },
     "school-line-staff" : {
       "extractionState" : "manual",
       "localizations" : {
