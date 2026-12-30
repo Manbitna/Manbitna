@@ -233,7 +233,7 @@ internal fun SchedulingDestination(
     monthNames: String? = null,
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null, // 040 behaviour notes
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) }, // 046
-    paper: com.manbitna.app.api.PaperApi? = null, // 059
+    paper: com.manbitna.app.api.PaperApi? = null, // 061
     campuses: suspend () -> List<NamedRef> = { emptyList() },
     /** Opens the groups page of the web: the app has no form for a new group. */
     onNewGroup: () -> Unit = {},

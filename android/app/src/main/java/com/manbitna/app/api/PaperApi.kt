@@ -27,7 +27,7 @@ data class PaperEntry(val sheet: PaperSheet, val students: List<PaperPupil>, val
 
 data class PaperReview(val present: Int, val exceptions: Int, val alerts: Boolean, val sent: Boolean)
 
-/** Teachers on paper (059 contracts/openapi.yaml), director and administrator only. */
+/** Teachers on paper (061 contracts/openapi.yaml), director and administrator only. */
 interface PaperApi {
     /** [view] is waiting, not_returned, unprinted or entered. */
     suspend fun list(view: String = "waiting"): PaperList

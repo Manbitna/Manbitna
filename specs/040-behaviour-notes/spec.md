@@ -490,7 +490,7 @@ show the right states and counts, and nothing else.
 
 ## Amendment (2026-12-29): teachers on paper
 
-Takes effect when [059](../059-paper-teachers/spec.md) is built.
+Takes effect when [061](../061-paper-teachers/spec.md) is built.
 
 - **FR-001**: a director may enter a note in the name of a teacher who could have written it. The teacher is the
-  author; the record keeps the director who entered it (059 FR-018, FR-036). Administrators still cannot.
+  author; the record keeps the director who entered it (061 FR-018, FR-036). Administrators still cannot.

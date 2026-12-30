@@ -84,7 +84,7 @@ fun CheckInScreen(
     context: ScanContext? = null,
     /** After a result the register or Home refreshes from the school; called on every accepted scan. */
     onAccepted: () -> Unit = {},
-    /** 059: the office's paper sheets, read by the same camera; null when the person may not. */
+    /** 061: the office's paper sheets, read by the same camera; null when the person may not. */
     paper: com.manbitna.app.api.PaperApi? = null,
     onSheet: (String) -> Unit = {},
     /** The way on without a camera: the day's registers at the entrance, the register itself in a class. */
@@ -174,7 +174,7 @@ fun ScanContent(
     onReconcile: () -> Unit,
     modifier: Modifier = Modifier,
     hint: Int = R.string.scan_frame_hint,
-    /** 059: what a sheet's code found, under the camera. */
+    /** 061: what a sheet's code found, under the camera. */
     sheet: @Composable () -> Unit = {},
     camera: @Composable () -> Unit,
 ) {

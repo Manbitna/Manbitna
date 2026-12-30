@@ -6,14 +6,14 @@
 
 **Status**: Specified. Mockups approved. Planning waits for the trial of FR-027.
 
-**Input**: Founder question on 059: "can the iPhone neural engine do the OCR to try to automatically pick up the
+**Input**: Founder question on 061: "can the iPhone neural engine do the OCR to try to automatically pick up the
 input?", then "skip the written parts, but rearrange the rest with a format that only needs ticking". Split from
-[059](../059-paper-teachers/spec.md) on 2026-12-29 so it can be drawn and tested on its own.
+[061](../061-paper-teachers/spec.md) on 2026-12-29 so it can be drawn and tested on its own.
 
 **Approved screens**: [mockup](../../design/mockups/060-sheet-photo-reading/index.html) and its
 [notes](../../design/mockups/060-sheet-photo-reading/NOTES.md) (founder, round 3, 2026-12-30).
 
-Words are those of 059: office, sheet, numbered sheet, code, check in, enter. In addition:
+Words are those of 061: office, sheet, numbered sheet, code, check in, enter. In addition:
 
 - **Reading**: the answers the phone proposes from what the camera sees, before a person confirms them.
 - **Clear** answer: the phone found exactly what the sheet allows. **Doubtful** answer: anything else.
@@ -38,7 +38,7 @@ slip. Each does its own thing.
 3. **Given** a sheet whose code is in view but not the whole page, **Then** its name appears, the screen says to move
    back, and entering by hand is offered.
 4. **Given** a behaviour slip or a request, **Then** the screen says it is not read and opens its form with the
-   teacher chosen, for those allowed (059 FR-035).
+   teacher chosen, for those allowed (061 FR-035).
 5. **Given** a teacher who may scan student cards (020) but not enter sheets, **When** they show a sheet, **Then** they
    learn nothing about it.
 
@@ -68,9 +68,9 @@ comes up over the camera. The office settles what is doubtful, looks over the re
    confirmed.
 7. **Given** a reason beside a doubtful pupil, **When** it is tapped, **Then** the photo opens at that row with the rows
    around it.
-8. **Given** the last row of a day not crossed, **Then** that day is not proposed as taken (059 FR-019).
+8. **Given** the last row of a day not crossed, **Then** that day is not proposed as taken (061 FR-019).
 9. **Given** days already sent on the sheet, **Then** they are ignored.
-10. **Given** everything settled, **When** the office goes on, **Then** the review of 059 is shown before anything is
+10. **Given** everything settled, **When** the office goes on, **Then** the review of 061 is shown before anything is
     sent, families' alerts included.
 
 ---
@@ -127,7 +127,7 @@ its own message and a way to finish.
 
 ### User Story 5 - A pile in one go (Priority: P3)
 
-While checking the pile in («استلام الأوراق», 059), the office shows each sheet once. It is checked in and read. The
+While checking the pile in («استلام الأوراق», 061), the office shows each sheet once. It is checked in and read. The
 sheets are then confirmed one after the other.
 
 **Why this priority**: It joins two steps, once each works alone.
@@ -151,7 +151,7 @@ sheets are then confirmed one after the other.
 - Two sheets in view at once: the one whose four corners are visible is read; with two, neither, and it says so.
 - A sheet upside down, or on a desk among other papers.
 - The phone is moved to another sheet before the first is finished: the first is dropped without a trace.
-- The register is sent by the teacher or a colleague between reading and sending: the sent one stands (059).
+- The register is sent by the teacher or a colleague between reading and sending: the sent one stands (061).
 - The roster changed after printing: pupils who left are ignored, those who joined are asked for by hand.
 - The connection is lost: a sheet cannot be named or saved without it. What was read stays on screen until the app
   closes.
@@ -187,7 +187,7 @@ sheets are then confirmed one after the other.
 
 **Confirming**
 
-- **FR-011**: Reading MUST only propose. Nothing is saved or sent before a person confirms, under the rules of 059 for
+- **FR-011**: Reading MUST only propose. Nothing is saved or sent before a person confirms, under the rules of 061 for
   entry by hand, its review included.
 - **FR-012**: An answer MUST be doubtful when its mark is faint or incomplete, when there is more than one mark where one
   is allowed, or when its circle could not be seen. Doubtful answers come first and block sending until settled.
@@ -215,17 +215,17 @@ sheets are then confirmed one after the other.
   storage, or appear in a crash report.
 - **FR-022**: Pictures and readings MUST be gone once the sheet is saved, dropped, or the app is closed. Readings are not
   kept for later.
-- **FR-023**: Only those who may enter a sheet (059 FR-035, FR-036) can have it named or read. To anyone else a sheet
+- **FR-023**: Only those who may enter a sheet (061 FR-035, FR-036) can have it named or read. To anyone else a sheet
   answers like an unknown code. It is checked again when saving.
 
 **Record and platforms**
 
 - **FR-024**: A record entered from a reading MUST say so to the office, beside who confirmed it. Families see only the
-  teacher's name (059 FR-018).
+  teacher's name (061 FR-018).
 - **FR-025**: Android and iPhone MUST have the same screens, words and rules in the same change, and agree on the trial
   sheets of FR-027 within the limit of SC-007. The web has no reading: it shows the source line, and entry by hand is
   there.
-- **FR-026**: Families MUST be notified exactly as for entry by hand (059 FR-021, FR-041). Reading sends no notification
+- **FR-026**: Families MUST be notified exactly as for entry by hand (061 FR-021, FR-041). Reading sends no notification
   of its own. The demo school MUST have sheets that can be printed and read, and assistant tools (026) get nothing
   new.
 - **FR-027**: Before this feature is planned, reading MUST be tried on at least 100 sheets filled by real teachers, with
@@ -235,8 +235,8 @@ sheets are then confirmed one after the other.
 
 - **Reading**: the proposed answers of a sheet's pages, each clear or doubtful, with its piece of the picture. On the
   phone only, in memory only.
-- **Entry** (059): gains how it was made, by hand or from a reading.
-- **Sheet**, **layout version** (059): unchanged.
+- **Entry** (061): gains how it was made, by hand or from a reading.
+- **Sheet**, **layout version** (061): unchanged.
 
 ## Success Criteria *(mandatory)*
 
@@ -246,7 +246,7 @@ sheets are then confirmed one after the other.
 - **SC-002**: No absence reaches a family without a person having confirmed it.
 - **SC-003**: At most 1 answer in 20 on an attendance sheet is doubtful, in ordinary classroom light.
 - **SC-004**: One day of attendance for a class of 16, from opening the scanner to sending, takes under 30 seconds when
-  nothing is doubtful, half the time allowed by hand (059 SC-002).
+  nothing is doubtful, half the time allowed by hand (061 SC-002).
 - **SC-005**: A sheet held still in ordinary light is named and read within 3 seconds, on the oldest phones the apps
   support.
 - **SC-006**: After a sheet is saved or dropped, and after the app is closed, no picture of it is found on the phone or
@@ -257,7 +257,7 @@ sheets are then confirmed one after the other.
 
 ## Assumptions
 
-- 059 is in use, so real sheets exist for the trial, with the agreement of the teachers and the school. The Law 18-07
+- 061 is in use, so real sheets exist for the trial, with the agreement of the teachers and the school. The Law 18-07
   gate applies to them.
 - No text recognition is needed: the code says which sheet it is, and the layout says where each circle is.
 - The limits of SC-001, SC-003, SC-005, SC-007 and the quarter of FR-016 are targets. The trial confirms or changes
@@ -268,5 +268,5 @@ sheets are then confirmed one after the other.
 
 ## Dependencies
 
-017, 020 (the scanner and its permission), 033 and 051 (the bottom bar) and 059: corner marks (FR-012), page and layout
+017, 020 (the scanner and its permission), 033 and 051 (the bottom bar) and 061: corner marks (FR-012), page and layout
 version in the code (FR-013), check-in (FR-046), and the record of what each sheet showed (FR-050).

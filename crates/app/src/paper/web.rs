@@ -1,4 +1,4 @@
-//! The office's paper sheets (059): who works on paper, printing, entry with a review step, and the
+//! The office's paper sheets (061): who works on paper, printing, entry with a review step, and the
 //! link a sheet's square code opens. Every page asks `ManagePaper`.
 
 use std::collections::HashMap;
@@ -564,7 +564,7 @@ async fn link(
         let target = code::read(&services.settings.check_in_secret, m.school_id?, &payload)?;
         Some((m.school_slug.clone()?, role, target))
     });
-    // 059 stage 1: a teacher's own forms are entered from their page.
+    // 061 stage 1: a teacher's own forms are entered from their page.
     let Some((slug, role, code::Target::Sheet { id, .. })) = office else { return Err(missing()) };
     Ok(no_store(see_other(&school_path(&slug, format_args!("/{}/office/sheets/{id}", role.as_str())))))
 }

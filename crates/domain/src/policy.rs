@@ -286,7 +286,7 @@ pub enum Action {
     /// The school's deduction per unexcused day (resource: School): the director and the administrator.
     ManageProgressSettings,
 
-    // 059 teachers on paper
+    // 061 teachers on paper
     /// The sheets: listing, printing, checking in, the way of working (resource: School): the office.
     ManagePaper,
     /// Record in the name of this teacher, named by their person (resource: Student or Group): the office,
@@ -978,7 +978,7 @@ mod tests {
             let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
             assert_eq!(on(&group, Action::ViewProgress), office, "{role:?}");
             assert_eq!(on(&Resource::School(SCHOOL_A), Action::ManagePaper), office, "{role:?}");
-            // In a teacher's name: the office only, and only where that teacher teaches (059 FR-036).
+            // In a teacher's name: the office only, and only where that teacher teaches (061 FR-036).
             let entry = Action::EnterForTeacher(PERSON);
             let pupil = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
             assert_eq!(block_on(can_with(&member(role, &Permission::ALL), entry, &pupil, &all, today())).is_allowed(), office, "{role:?}");

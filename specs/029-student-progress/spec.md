@@ -289,12 +289,12 @@ a web page. Where this spec describes a printable web page or HTML document, 045
 
 ## Amendment (2026-12-29): teachers on paper
 
-Takes effect when [059](../059-paper-teachers/spec.md) is built.
+Takes effect when [061](../061-paper-teachers/spec.md) is built.
 
 - **FR-017**: a pupil with no setting no longer uses صفحة. The unit is shown as not set and no passage is
-  suggested until someone chooses one (059 FR-031 to FR-034).
+  suggested until someone chooses one (061 FR-031 to FR-034).
 - **FR-022**: directors and administrators may also record and correct teaching records in the name of a teacher
-  assigned on that date, from a paper sheet or otherwise (059 FR-022, FR-036). On the phone apps this
+  assigned on that date, from a paper sheet or otherwise (061 FR-022, FR-036). On the phone apps this
   recording is for the office only.
-- **FR-028**: the term note may be made of ready-made choices (059 FR-028, FR-029).
-- **FR-012** is unchanged in the app. A word crossed on paper is saved as a mark (059 FR-024).
+- **FR-028**: the term note may be made of ready-made choices (061 FR-028, FR-029).
+- **FR-012** is unchanged in the app. A word crossed on paper is saved as a mark (061 FR-024).

@@ -11,7 +11,7 @@ internal enum class SchoolPage {
     ReportMyAbsence, MyAbsences, MyAbsence, OfficeAbsences, OfficeAbsence,
     PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory,
     AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian,
-    // 059: teachers on paper.
+    // 061: teachers on paper.
     Paper,
     Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek,
     // 022: global search, tuition desk (006), guardian statement, inventory (021).

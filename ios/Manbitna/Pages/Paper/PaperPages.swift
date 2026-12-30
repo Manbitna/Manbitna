@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Teachers on paper for the office (059), as the approved mockups draw them. Android: `paper/PaperScreen.kt`.
+/// Teachers on paper for the office (061), as the approved mockups draw them. Android: `paper/PaperScreen.kt`.
 @MainActor
 enum PaperPages: PageArea {
     static func view(_ context: PageContext) -> AnyView? {
@@ -14,7 +14,7 @@ enum PaperPages: PageArea {
     }
 }
 
-/// A scanned sheet link, as printed on every page (059 FR-045).
+/// A scanned sheet link, as printed on every page (061 FR-045).
 func isSheetCode(_ code: String) -> Bool { code.contains("/p/") }
 
 /// One sheet as a row names it; `chip.kind` is waiting, missing, with_teacher or done; `day` the oldest day still to enter.

@@ -55,21 +55,21 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="staging.manbitna.com" android:pathPrefix="/inbox/open/" />
             </intent-filter>
-            <!-- 059: a printed sheet's code. -->
+            <!-- 061: a printed sheet's code. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="manbitna.com" android:pathPrefix="/p/" />
             </intent-filter>
-            <!-- 059: a printed sheet's code. -->
+            <!-- 061: a printed sheet's code. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="staging.manbitna.com" android:pathPrefix="/p/" />
             </intent-filter>
-            <!-- 059: a printed sheet's code. -->
+            <!-- 061: a printed sheet's code. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

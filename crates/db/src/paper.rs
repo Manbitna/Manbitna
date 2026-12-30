@@ -1,4 +1,4 @@
-//! Teachers on paper (059; data-model.md): sheets, what happened to them and who works on paper.
+//! Teachers on paper (061; data-model.md): sheets, what happened to them and who works on paper.
 //! Insert-only. The caller has already asked the policy.
 
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};

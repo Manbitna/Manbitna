@@ -306,7 +306,7 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("unreachable", "3")
         // 054 direct messages
         .str("actor", "3")
-        // 059 paper sheets
+        // 061 paper sheets
         .str("present", "3")
         .str("others", "3")
         .str("returned", "3")

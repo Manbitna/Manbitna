@@ -339,7 +339,7 @@ fun StaffDetailScreen(
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(),
     onOpenWeek: (() -> Unit)? = null,
-    /** 059: how a teacher works, for the office. */
+    /** 061: how a teacher works, for the office. */
     paper: com.manbitna.app.api.PaperApi? = null,
     /** «تسجيل غياب» of a teacher at work (004 FR-041). */
     onRecordAbsence: (() -> Unit)? = null,

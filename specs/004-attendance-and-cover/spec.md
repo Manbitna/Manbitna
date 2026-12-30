@@ -362,8 +362,8 @@ counts for the same timetable shape.
 
 ## Amendment (2026-12-29): teachers on paper
 
-Takes effect when [059](../059-paper-teachers/spec.md) is built.
+Takes effect when [061](../061-paper-teachers/spec.md) is built.
 
-- **FR-018**: a teacher who works on paper gets no reminder of an outstanding register (059 FR-002).
+- **FR-018**: a teacher who works on paper gets no reminder of an outstanding register (061 FR-002).
 - **FR-023**: an absence the office enters from a sheet on a later day appears on the child's page without an
-  alert (059 FR-021).
+  alert (061 FR-021).

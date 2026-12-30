@@ -1,6 +1,6 @@
 # Implementation Plan: Teachers on paper
 
-**Branch**: `059-paper-teachers` | **Date**: 2026-12-29 | **Spec**: [spec.md](spec.md)
+**Branch**: `061-paper-teachers` | **Date**: 2026-12-29 | **Spec**: [spec.md](spec.md)
 
 **Scope**: the whole spec. Reading a sheet from a photo is [060](../060-sheet-photo-reading/spec.md) and is not planned here; the corner marks (FR-012),
 the layout version (FR-013) and `paper_sheets.content` (FR-050) prepare it.
@@ -56,7 +56,7 @@ taken; a forged or altered code; a slip's code opened by an administrator; a cod
 ## Project Structure
 
 ```text
-specs/059-paper-teachers/   plan.md research.md data-model.md quickstart.md contracts/
+specs/061-paper-teachers/   plan.md research.md data-model.md quickstart.md contracts/
 
 migrations/0121_paper_sheets.sql             tables, columns, register guard, push function, note policy
 crates/domain/src/paper.rs                   new: sheet states, due rules, words, note composition

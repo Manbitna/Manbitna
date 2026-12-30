@@ -6,7 +6,7 @@ Needs Postgres 17 and Chrome. Fictional demo school only. `DATABASE_URL_OWNER` p
 MANBITNA_DEMO=1 MANBITNA_FRESH_DATABASE=1 cargo run -p devserver --features demo
 ```
 
-Compare each screen with the [mockups](../../design/mockups/059-paper-teachers/index.html). As the director:
+Compare each screen with the [mockups](../../design/mockups/061-paper-teachers/index.html). As the director:
 
 1. **Way of working**: open خالد بن صالح, choose «المتابعة الورقية». He appears in the print dialog.
 2. **Print**: اليوم, المتابعة الورقية, print the week. One PDF, one file per teacher; circles are empty, corner

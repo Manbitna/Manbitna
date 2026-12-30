@@ -14,7 +14,7 @@ enum LinkRoute: Equatable, Sendable {
     case presence(requestId: String)
     /// A lock-screen quick reply to an urgent presence request (038 FR-031): the alert's locator and the action id.
     case presenceReply(locator: String, action: String)
-    /// `/p/{code}` (059): a printed sheet; `code` is the whole link, which the school reads.
+    /// `/p/{code}` (061): a printed sheet; `code` is the whole link, which the school reads.
     case sheet(code: String)
     /// Not for the app: hand a link to Safari, ignore a notification.
     case external

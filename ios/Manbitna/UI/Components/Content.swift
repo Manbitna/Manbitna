@@ -431,7 +431,7 @@ struct MbStatusChip: View {
     let label: String
     /// Off for a plain tag (a count, "now"), whose words alone carry the meaning.
     var showsIcon = true
-    /// A mark of its own when `kind` only gives the colour (059 «عند المعلّم»).
+    /// A mark of its own when `kind` only gives the colour (061 «عند المعلّم»).
     var icon: String?
 
     @Environment(\.mbTheme) private var theme

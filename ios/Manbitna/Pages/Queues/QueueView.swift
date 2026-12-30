@@ -9,7 +9,7 @@ protocol QueueSource: Sendable {
     func page(_ path: String, query: [(String, String)]) async throws(APIError) -> Data
     @discardableResult
     func post(_ path: String, json: Data?) async throws(APIError) -> Data
-    /// 059: the one setting the apps replace rather than post.
+    /// 061: the one setting the apps replace rather than post.
     func put(_ path: String, json: Data?) async throws(APIError)
 }
 

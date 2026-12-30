@@ -1,4 +1,4 @@
-//! Feature 059: the paper tables belong to one school and are append-only, a register keeps its
+//! Feature 061: the paper tables belong to one school and are append-only, a register keeps its
 //! sheet, and a teacher on paper gets no late-register reminder.
 
 use access_tests::{TestDb, new_id, sqlstate};

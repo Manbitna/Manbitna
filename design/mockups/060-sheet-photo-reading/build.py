@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Builds index.html: the photo screens, on the phone frame and sheets of 059.
+"""Builds index.html: the photo screens, on the phone frame and sheets of 061.
 
-Usage: python3 build.py <the captures of 059's build.py>. Fictional demo data only.
+Usage: python3 build.py <the captures of 061's build.py>. Fictional demo data only.
 """
 import json
 import pathlib
 import sys
 
 here = pathlib.Path(__file__).parent
-sys.path.insert(0, str(here.parent / "059-paper-teachers"))
-import build as P  # noqa: E402  the pieces of 059, which reads the captures
+sys.path.insert(0, str(here.parent / "061-paper-teachers"))
+import build as P  # noqa: E402  the pieces of 061, which reads the captures
 from build import I, KEY, S, btn, chip, phone  # noqa: E402
 
 

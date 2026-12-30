@@ -456,7 +456,7 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
     let periods = Periods::load(req, tr, &fmt, query).await.map_err(|e| auth.internal(e))?;
 
     let chosen = progress::preference(&req.tx, subject.id).await.map_err(|e| auth.internal(e))?;
-    // Without a choice the map still needs a cut to draw: pages, and nothing is suggested (059 FR-031).
+    // Without a choice the map still needs a cut to draw: pages, and nothing is suggested (061 FR-031).
     let stored = chosen.map(|c| c.preference).unwrap_or_default();
     let asked = Asked::read(query, stored, chosen.is_some());
     let unset = chosen.is_none() && asked.preview.is_none();

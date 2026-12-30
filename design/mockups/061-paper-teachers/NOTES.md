@@ -1,7 +1,7 @@
-# 059 · Teachers on paper: mockup notes
+# 061 · Teachers on paper: mockup notes
 
 Status: **approved, founder, round 3 (2026-12-29)**. Specified in
-[059](../../../specs/059-paper-teachers/spec.md); where the two differ, the spec wins.
+[061](../../../specs/061-paper-teachers/spec.md); where the two differ, the spec wins.
 
 ## Decided, founder, after round 3 (2026-12-29): the code
 
@@ -29,7 +29,7 @@ nine blank sheets in A4, to print and try with a real teacher. `build.py` adds t
 captured from the demo school (director); `sheets.py` draws the sheets in the shipped document style.
 All people are fictional: سعيد قدّور (الثالثة أ) and رشيد زيتوني (حلقة القرآن), who have no account in the demo.
 
-058 is taken by office records on another branch, so this is 059.
+058 is taken by office records on another branch, so this is 061.
 
 ## Decided, founder, round 2 (2026-12-29)
 

@@ -101,7 +101,7 @@ struct SchoolNavigationTests {
         // + BehaviourNotes, MyBehaviourNotes (040 behaviour notes).
         // + NotificationCenter (041).
         // + SessionCancellation (038).
-        // + Paper (059), Recitation (029 FR-032).
+        // + Paper (061), Recitation (029 FR-032).
         #expect(SchoolPage.allCases.count == 90)
     }
 

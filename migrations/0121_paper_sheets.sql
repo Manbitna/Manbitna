@@ -1,4 +1,4 @@
--- 0121: teachers on paper (059; data-model.md). Sheets, their events, the way of working and the
+-- 0121: teachers on paper (061; data-model.md). Sheets, their events, the way of working and the
 -- ready-made choices are insert-only. Who may read or write is Rust (domain): no new app.* function.
 
 CREATE TABLE staff_work_marks (
@@ -192,7 +192,7 @@ BEGIN
             IF NEW.state NOT IN ('adopted', 'deferred') THEN RETURN NEW; END IF;
             feature := 'suggestion_decision'; source := NEW.suggestion_id; version_num := NEW.version;
         ELSE
-            -- An office entry from a teacher's sheet tells families as the teacher's own would (059 research R6).
+            -- An office entry from a teacher's sheet tells families as the teacher's own would (061 research R6).
             IF app.current_actor_role() IS DISTINCT FROM 'teacher' AND NEW.sheet_id IS NULL THEN RETURN NEW; END IF;
             feature := 'progress'; source := NEW.id;
             IF TG_TABLE_NAME = 'progress_lessons' THEN

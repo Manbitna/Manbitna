@@ -357,7 +357,7 @@ struct StaffDetailView: View {
     let monthNames: String?
     var onOpenWeek: (() -> Void)?
     var onSavePhoto: ((String, String?) async throws(APIError) -> Void)?
-    /// 059: how a teacher works, for the office.
+    /// 061: how a teacher works, for the office.
     var paper: (any QueueSource)?
     @State private var onPaper: Bool?
     /// «تسجيل غياب» of a teacher at work (004 FR-041).

@@ -452,7 +452,7 @@ private fun ManbitnaAppRoot(
             presenceLinks.value = null
         }
     }
-    // 059: a sheet scanned by the phone's own camera opens in the office's current school.
+    // 061: a sheet scanned by the phone's own camera opens in the office's current school.
     val sheetLink by sheetLinks.collectAsState()
     LaunchedEffect(sheetLink, navigation != null, state.loading) {
         val code = sheetLink ?: return@LaunchedEffect

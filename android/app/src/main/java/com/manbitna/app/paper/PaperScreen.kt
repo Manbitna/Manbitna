@@ -80,7 +80,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
 
-/** A scanned sheet link, as printed on every page (059 FR-045). */
+/** A scanned sheet link, as printed on every page (061 FR-045). */
 fun isSheetCode(code: String): Boolean = code.contains("/p/")
 
 @Composable
@@ -177,7 +177,7 @@ private fun Inner(content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalMbShell provides LocalMbShell.current.copy(tabs = null), content = content)
 
 /**
- * Teachers on paper for the office (059), as the approved mockups draw them: the sheets, the week's print, the
+ * Teachers on paper for the office (061), as the approved mockups draw them: the sheets, the week's print, the
  * pile checked in with the camera, and one day entered. [scanned] is a link the phone's camera read and
  * [opened] a sheet the entrance scanner found; both land on the entry.
  */

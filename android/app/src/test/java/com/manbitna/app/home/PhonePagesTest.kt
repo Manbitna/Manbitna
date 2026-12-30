@@ -110,7 +110,7 @@ class PhonePagesTest {
         for (tab in listOf(R.string.nav_week, R.string.nav_registers, R.string.absence_my_title, R.string.register_my_title)) text(tab).assertIsDisplayed()
     }
 
-    /** 051 FR-014: «اليوم» is titled and its tabs are there, «المتابعة الورقية» (059) among them. */
+    /** 051 FR-014: «اليوم» is titled and its tabs are there, «المتابعة الورقية» (061) among them. */
     @Test fun theOfficesTodayKeepsTheTabsOfItsEntry() {
         val access = SchoolAccess("director", emptyList())
         val api = object : FakeAttendanceApi() {

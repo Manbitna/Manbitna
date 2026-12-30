@@ -1,6 +1,6 @@
 # Feature Specification: Teachers on paper («المتابعة الورقية»)
 
-**Feature Branch**: `059-paper-teachers`
+**Feature Branch**: `061-paper-teachers`
 
 **Created**: 2026-12-29
 
@@ -8,9 +8,9 @@
 
 **Input**: User description: "For the teachers who can't use the app (no means, too old for technology), the direction should be able to print absence sheets, student progress sheets and so on. The teacher fills them in and the direction inputs them. Do a full inventory of teacher actions that need to be printed, filled and input by the direction."
 
-**Approved screens**: [mockup](../../design/mockups/059-paper-teachers/index.html),
-[printable sheets](../../design/mockups/059-paper-teachers/sheets.pdf) and
-[notes](../../design/mockups/059-paper-teachers/NOTES.md) (founder, round 3, 2026-12-29).
+**Approved screens**: [mockup](../../design/mockups/061-paper-teachers/index.html),
+[printable sheets](../../design/mockups/061-paper-teachers/sheets.pdf) and
+[notes](../../design/mockups/061-paper-teachers/NOTES.md) (founder, round 3, 2026-12-29).
 
 Words used below:
 

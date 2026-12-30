@@ -1,9 +1,9 @@
 # 060 · Read a sheet from a photo: mockup notes
 
 Status: **approved, founder, round 3 (2026-12-30)**. Started from four screens of
-[059](../059-paper-teachers/NOTES.md) (founder, 2026-12-29: draw this feature on its own). [Spec](../../../specs/060-sheet-photo-reading/spec.md).
+[061](../061-paper-teachers/NOTES.md) (founder, 2026-12-29: draw this feature on its own). [Spec](../../../specs/060-sheet-photo-reading/spec.md).
 
-Open `index.html` over HTTP from the repo root. `build.py` reuses the phone frame, sheets and captured pages of 059.
+Open `index.html` over HTTP from the repo root. `build.py` reuses the phone frame, sheets and captured pages of 061.
 Android and iPhone, plus one web page.
 
 ## Screens drawn
@@ -35,9 +35,9 @@ as the slip), dark mode, large text.
 - Round 2: the idle camera shows nothing but the camera; it cannot know yet that a sheet is coming.
 - Round 2: no lining up. The four corner marks only tell the phone where the paper is.
 - Round 2: doubtful pupils take less room, and the clear ones use the same row, closed.
-- The sheets of 059 only need crosses and carry corner marks, so none has to be printed again for this feature.
+- The sheets of 061 only need crosses and carry corner marks, so none has to be printed again for this feature.
 
-## What 059 gives
+## What 061 gives
 
 - The code gives the sheet, page and layout version, so the phone knows where each circle is.
 - The entry screens and their rules, and the check-in of returned sheets.
@@ -56,7 +56,7 @@ as the slip), dark mode, large text.
 1. Read without a button? **Recommended:** yes. A button after five seconds for a difficult sheet, not drawn.
 2. When to stop asking and offer to type? **Recommended:** above a quarter of the answers doubtful.
 3. Confirm clear answers one by one? **Recommended:** no. Absences are listed with their piece of the photo, the rest
-   is counted, then the review of 059.
+   is counted, then the review of 061.
 4. Two crosses, one underlined? **Recommended:** propose the underlined one and still ask.
 5. Keep unconfirmed readings if the app closes? **Recommended:** no.
 6. Show that a record was read? **Recommended:** yes, to the office only.
@@ -64,5 +64,5 @@ as the slip), dark mode, large text.
 
 ## Before planning
 
-Try the reading on real sheets from 059: pens, cheap printers, folds, photocopies. Accuracy is unproven. Real sheets
+Try the reading on real sheets from 061: pens, cheap printers, folds, photocopies. Accuracy is unproven. Real sheets
 never enter the repository. Where these notes and the spec differ, the spec wins.

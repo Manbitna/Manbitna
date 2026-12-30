@@ -1,4 +1,4 @@
-//! Teachers on paper (059; data-model.md "Rules"): what a sheet is waiting for and what its marks mean.
+//! Teachers on paper (061; data-model.md "Rules"): what a sheet is waiting for and what its marks mean.
 
 use std::collections::BTreeSet;
 

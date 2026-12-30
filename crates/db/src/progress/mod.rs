@@ -377,14 +377,14 @@ pub async fn practise(
     Ok(true)
 }
 
-/// What a pupil's learning was set to: the unit, and where they start if someone said (059 FR-033).
+/// What a pupil's learning was set to: the unit, and where they start if someone said (061 FR-033).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chosen {
     pub preference: Preference,
     pub start: Option<u32>,
 }
 
-/// The pupil's learning unit; `None` when nobody ever chose one (059 FR-031).
+/// The pupil's learning unit; `None` when nobody ever chose one (061 FR-031).
 pub async fn preference(tx: &impl GenericClient, student: Uuid) -> Result<Option<Chosen>> {
     let rows = tx
         .query_typed(
@@ -409,7 +409,7 @@ pub async fn without_unit(tx: &impl GenericClient, students: &[Uuid]) -> Result<
     Ok(rows.iter().map(|r| r.try_get(0)).collect::<std::result::Result<_, _>>()?)
 }
 
-/// Sets one unit for the pupils who have none, leaving the others as they are (059 FR-032).
+/// Sets one unit for the pupils who have none, leaving the others as they are (061 FR-032).
 pub async fn set_missing_preference(req: &Request<'_>, students: &[Uuid], new: Preference, id: impl Fn() -> Uuid) -> Result<usize> {
     let missing = without_unit(&req.tx, students).await?;
     for student in &missing {

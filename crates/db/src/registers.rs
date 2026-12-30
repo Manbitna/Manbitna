@@ -92,7 +92,7 @@ pub async fn purge_register_syncs(tx: &impl GenericClient) -> Result<i32> {
 pub enum Refusal {
     NotFound,
     Forbidden,
-    /// A teacher who works on paper gets no late-register reminder (059 FR-002).
+    /// A teacher who works on paper gets no late-register reminder (061 FR-002).
     PaperTeacher,
     CoverAccessEnded,
     SessionCancelled,
@@ -743,12 +743,12 @@ pub struct SyncBatchInput {
     pub ops: Vec<MarkOpInput>,
     pub submit: Option<SubmitInput>,
     pub now: DateTime<Utc>,
-    /// Entered from a paper sheet (059); `None` for everything else.
+    /// Entered from a paper sheet (061); `None` for everything else.
     pub sheet: Option<SheetSource>,
 }
 
 /// The sheet a submission is typed from. `quiet`: entered after the day itself, so families are not
-/// alerted, then or on release (059 FR-021).
+/// alerted, then or on release (061 FR-021).
 #[derive(Clone, Copy, Debug)]
 pub struct SheetSource {
     pub id: Uuid,

@@ -134,7 +134,7 @@ struct RosterPage {
     /// Empty for a reader who does not record.
     recitation_href: String,
     exercises_href: String,
-    /// The pupils nobody chose a unit for, as a sentence; empty when all have one (059 FR-031).
+    /// The pupils nobody chose a unit for, as a sentence; empty when all have one (061 FR-031).
     missing: String,
     unit_action: String,
     units: Vec<crate::ui_forms::Choice>,
@@ -232,7 +232,7 @@ async fn group_pupils(req: &Request<'_>, auth: &Auth, group: Uuid) -> Result<Vec
     Ok(pupils.iter().map(|p| p.student_id).collect())
 }
 
-/// One unit for the group's pupils who have none (059 FR-032): the office or an assigned teacher.
+/// One unit for the group's pupils who have none (061 FR-032): the office or an assigned teacher.
 async fn save_group_unit(
     auth: Auth,
     State(config): State<Config>,

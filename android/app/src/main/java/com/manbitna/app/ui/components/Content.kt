@@ -277,7 +277,7 @@ fun MbStatusChip(
     label: String,
     modifier: Modifier = Modifier,
     showIcon: Boolean = true,
-    /** A mark of its own when [kind] only gives the colour (059 «عند المعلّم»). */
+    /** A mark of its own when [kind] only gives the colour (061 «عند المعلّم»). */
     @DrawableRes icon: Int? = null,
 ) {
     val colors = LocalMbColors.current

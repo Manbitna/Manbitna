@@ -1,4 +1,4 @@
-//! Teachers on paper for the apps (059, contracts/openapi.yaml): director and administrator only;
+//! Teachers on paper for the apps (061, contracts/openapi.yaml): director and administrator only;
 //! an unknown, foreign or forbidden sheet answers 404. The rules are those of [`crate::paper`].
 
 use std::collections::HashMap;

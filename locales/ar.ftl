@@ -6043,7 +6043,7 @@ problem-support-grants-removed = لم تعد المدارس تمنح دخولا�
 support-col-impersonated = باسم
 ops-access-app-empty = لا يوجد وصول مفتوح. افتح وصولاً من لوحة التحكم على الويب.
 
-## 059 paper teachers
+## 061 paper teachers
 paper-title = المتابعة الورقية
 paper-none-on-paper = لا يوجد معلّم يعمل على الورق.
 paper-print-week = طباعة أوراق الأسبوع

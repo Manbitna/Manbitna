@@ -155,7 +155,7 @@ pub const CONVERSATION_TABLES: [(&str, &str); 14] = [
 ];
 
 /// Feature 029's tenant data. The progress suite supplies its own rows.
-/// Feature 059: the paper sheets and their records.
+/// Feature 061: the paper sheets and their records.
 pub const PAPER_TABLES: [(&str, &str); 4] = [
     ("staff_work_marks", "school_id"),
     ("paper_sheets", "school_id"),

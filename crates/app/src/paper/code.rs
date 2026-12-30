@@ -1,4 +1,4 @@
-//! The square code on a sheet or form (059 research R3, R19): a link to the school's own address.
+//! The square code on a sheet or form (061 research R3, R19): a link to the school's own address.
 //! The payload is 35 bytes: type, id, layout or form, page, and a MAC over the school and all of them.
 //! It holds no name, mark, date or group, and gives no access by itself (FR-013).
 

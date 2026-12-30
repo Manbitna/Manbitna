@@ -1,4 +1,4 @@
-//! Feature 059 over HTTP: the office puts a teacher on paper, prints the week's attendance sheet,
+//! Feature 061 over HTTP: the office puts a teacher on paper, prints the week's attendance sheet,
 //! types it in the teacher's name after a review, and opens it from its code. Nobody else does.
 //!
 //! The database suite skips without `DATABASE_URL_OWNER` unless `MANBITNA_REQUIRE_DB=1`.

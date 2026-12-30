@@ -44,7 +44,7 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case NotificationCenter
     // 051: «إدارة المدرسة».
     case Admin
-    // 059: teachers on paper.
+    // 061: teachers on paper.
     case Paper
     // 059: a pupil's announced absences, for a verified guardian and the office (id = pupil).
     case PupilAbsences

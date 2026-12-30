@@ -1,4 +1,4 @@
-/* New in 059: the entry grid. Everything else is the product's own CSS. */
+/* New in 061: the entry grid. Everything else is the product's own CSS. */
 .pe-dlg{inline-size:min(560px,calc(100vw - 32px));max-inline-size:none}.pe-dlg.is-wide{inline-size:min(680px,calc(100vw - 32px))}.pe-dlg p{margin:0}
 .pe-2,.pe-3{display:grid;grid-template-columns:1fr 1fr;gap:16px}.pe-3{grid-template-columns:2fr 1fr 1fr}
 .pe-pick{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.pe-pick legend{font-weight:600;margin-block-end:4px}

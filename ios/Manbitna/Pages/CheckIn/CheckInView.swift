@@ -21,7 +21,7 @@ struct CheckInView: View {
     var zone: String?
     /// The register's own close; nil on a pushed page, which the navigation bar closes.
     var onBack: (() -> Void)?
-    /// 059: the office's paper sheets, read by the same camera; nil when the person may not.
+    /// 061: the office's paper sheets, read by the same camera; nil when the person may not.
     var paper: (any QueueSource)?
     var onSheet: ((String) -> Void)?
 

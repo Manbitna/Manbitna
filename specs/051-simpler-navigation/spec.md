@@ -263,4 +263,4 @@ No new school data.
 
 ## Amendment (2026-12-29): teachers on paper
 
-When [059](../059-paper-teachers/spec.md) is built, «اليوم» gets the tab «المتابعة الورقية» for the director and administrators.
+When [061](../061-paper-teachers/spec.md) is built, «اليوم» gets the tab «المتابعة الورقية» for the director and administrators.
