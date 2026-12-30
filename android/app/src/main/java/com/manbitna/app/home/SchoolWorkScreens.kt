@@ -1,5 +1,6 @@
 package com.manbitna.app.home
 
+import androidx.compose.foundation.layout.fillMaxSize
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -237,12 +238,16 @@ internal fun SchedulingDestination(
         requireNotNull(attendance).listOutstandingRegisters(from, to).items
     }
     when (route.page) {
-        SchoolPage.Today -> com.manbitna.app.schedule.OfficeTodayList(
-            requireNotNull(attendance),
-            onOpenSession = { open(sessionRoute(it)) },
-            onCancelSession = { open(SchoolRoute(SchoolPage.SessionCancellation, it)) },
-            modifier = modifier,
-        )
+        // The header carries the section tabs of «اليوم» (051), «المتابعة الورقية» among them.
+        SchoolPage.Today -> Column(modifier.fillMaxSize()) {
+            MbTopBar(title = stringResource(R.string.today_sessions_title), onBack = back)
+            com.manbitna.app.schedule.OfficeTodayList(
+                requireNotNull(attendance),
+                onOpenSession = { open(sessionRoute(it)) },
+                onCancelSession = { open(SchoolRoute(SchoolPage.SessionCancellation, it)) },
+                modifier = Modifier.weight(1f),
+            )
+        }
         SchoolPage.Week -> if (!access.office) {
             val vm = rememberKept("teacher-week", api) { com.manbitna.app.schedule.ScheduleViewModel(api) }
             com.manbitna.app.schedule.TeacherWeekScreen(
