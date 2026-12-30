@@ -18,14 +18,17 @@
 {% include "progress/_stepper.html" %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if !missing.is_empty() %}
-<form class="card stack" method="post" action="{{ unit_action }}">
-  <p><b>{{ missing }}</b></p>
+{# Closed, so the first row stays on a phone's screen (046 SC-003). #}
+<details class="disclosure-card">
+<summary><b>{{ missing }}</b></summary>
+<form class="disclosure-body stack" method="post" action="{{ unit_action }}">
   <label>{{ tr.t("progress-unit") }}
     <select name="unit">{% for c in units %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}</select>
   </label>
   {% call inputs::field("size", tr.t("progress-unit-size"), "number", "3", tr.t("progress-unit-size-help")) %}{% endcall %}
   {% call actions::button(tr.t("progress-group-apply"), "primary", "submit") %}{% endcall %}
 </form>
+</details>
 {% endif %}
 {{ dv::data_view(list) }}
 </div>
