@@ -249,3 +249,92 @@ pub async fn school_health(client: &impl GenericClient, school_id: Uuid) -> Resu
         stuck: row.try_get("stuck")?,
     })
 }
+
+/// One grouped row of the operator push funnel (`app.operator_push_summary`, 037 FR-034).
+#[derive(Clone, Debug)]
+pub struct PushSummaryRow {
+    pub channel: String,
+    pub category: String,
+    pub event: String,
+    pub accepted: i64,
+    pub failed: i64,
+    pub expired: i64,
+    pub skipped: i64,
+    pub opened: i64,
+}
+
+/// Live push reachability for one role (`app.operator_push_reachability`, 037 FR-034).
+#[derive(Clone, Debug)]
+pub struct PushReachabilityRow {
+    pub role: String,
+    pub active_members: i64,
+    pub members_with_push: i64,
+    pub fcm_devices: i64,
+    pub apns_devices: i64,
+    pub web_push_devices: i64,
+    pub stuck_dispatches: i64,
+}
+
+/// Count-only push funnel for the operator console. Inside a console transaction.
+pub async fn push_summary(
+    client: &impl GenericClient,
+    school_id: Option<Uuid>,
+    days: i32,
+) -> Result<Vec<PushSummaryRow>> {
+    let rows = client
+        .query_typed(
+            "SELECT channel, category, event, accepted, failed, expired, skipped, opened \
+               FROM app.operator_push_summary($1, $2)",
+            &[(&school_id, Type::UUID), (&days, Type::INT4)],
+        )
+        .await?;
+    rows.iter()
+        .map(|r| {
+            Ok(PushSummaryRow {
+                channel: r.try_get("channel")?,
+                category: r.try_get("category")?,
+                event: r.try_get("event")?,
+                accepted: r.try_get("accepted")?,
+                failed: r.try_get("failed")?,
+                expired: r.try_get("expired")?,
+                skipped: r.try_get("skipped")?,
+                opened: r.try_get("opened")?,
+            })
+        })
+        .collect()
+}
+
+/// Live push device reachability by role and platform. Inside a console transaction.
+pub async fn push_reachability(
+    client: &impl GenericClient,
+    school_id: Option<Uuid>,
+) -> Result<Vec<PushReachabilityRow>> {
+    let rows = client
+        .query_typed(
+            "SELECT role, active_members, members_with_push, fcm_devices, apns_devices, web_push_devices, stuck_dispatches \
+               FROM app.operator_push_reachability($1)",
+            &[(&school_id, Type::UUID)],
+        )
+        .await?;
+    rows.iter()
+        .map(|r| {
+            Ok(PushReachabilityRow {
+                role: r.try_get("role")?,
+                active_members: r.try_get("active_members")?,
+                members_with_push: r.try_get("members_with_push")?,
+                fcm_devices: r.try_get("fcm_devices")?,
+                apns_devices: r.try_get("apns_devices")?,
+                web_push_devices: r.try_get("web_push_devices")?,
+                stuck_dispatches: r.try_get("stuck_dispatches")?,
+            })
+        })
+        .collect()
+}
+
+/// Rolls one UTC day into `push_daily_stats`. Inside a system job transaction.
+pub async fn rollup_push_daily_stats(client: &impl GenericClient, day: chrono::NaiveDate) -> Result<i64> {
+    let row = client
+        .query_one("SELECT app.rollup_push_daily_stats($1)", &[&day])
+        .await?;
+    Ok(row.try_get(0)?)
+}

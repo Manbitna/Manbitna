@@ -49,11 +49,13 @@ internal fun InboxLinkGate(
     activeMembershipId: String? = null,
     /** Browser handoff for web-only destinations such as `voice_lesson`. */
     onOpenWebPath: (membershipId: String, webPath: String) -> Unit = { _, _ -> },
+    /** Optional push dispatch ID carried from a notification tap for click attribution (037 FR-033). */
+    dispatchId: String? = null,
 ) {
     val actions = rememberInboxActions()
     InboxPage(R.string.inbox_title, Modifier.safeDrawingPadding()) {
         InboxText(stringResource(R.string.inbox_link_account))
-        InboxLoad("link/$locator", actions, { api.resolveLink(locator) }) { target, _ ->
+        InboxLoad("link/$locator/${dispatchId ?: ""}", actions, { api.resolveLink(locator, dispatchId) }) { target, _ ->
             val alert = target.staffAlert
             val webPath = target.webPath?.takeIf { target.destination?.value == "voice_lesson" }
             val route = target.schoolRoute()

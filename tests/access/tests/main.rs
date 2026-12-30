@@ -169,5 +169,6 @@ mod presence;
 mod behaviour_notes;
 
 mod notification_center;
+mod push_monitoring;
 mod releases;
 mod voice_lessons;

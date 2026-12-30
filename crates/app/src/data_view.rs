@@ -658,6 +658,7 @@ mod tests {
         ("finance/generate.html", "the preview of a run"),
         ("office/changes.html", "what to publish together"),
         ("office/timetables.html", "a week"),
+        ("ops/push.html", "operator console push reachability and funnel aggregates"),
         ("ops/usage.html", "the days of one school"),
         ("paper/sheet.html", "a form"),
         ("progress/exercises.html", "a form"),

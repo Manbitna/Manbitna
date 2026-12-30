@@ -60,6 +60,7 @@ pub fn routes() -> Router<Config> {
         .route("/ops/print", post(print_schools))
         .route("/ops/usage", get(usage_page))
         .route("/ops/usage/print", post(print_usage))
+        .route("/ops/push", get(push_page))
         .route("/ops/schools/new", get(new_school).post(create_school))
         .route("/ops/schools/{school_id}", get(school_page))
         .route("/ops/schools/{school_id}/invite", post(resend_first))
@@ -119,6 +120,7 @@ pub(crate) fn shell(session: &Session, current: &str, title: String) -> Shell {
     let items = vec![
         item("schools", "ops-nav-schools", "school", "/ops/"),
         item("usage", "ops-nav-usage", "chart-bar", "/ops/usage"),
+        item("push", "ops-nav-push", "bell", "/ops/push"),
     ];
     // Phones hide the rail, so the account and its sign-out sit on the bar.
     let mut bar = items.clone();
@@ -172,6 +174,21 @@ ops_page!(ProvisionPage, "ops/provision.html", {
     values: ProvisionValues, errors: SetupErrors, timezones: Vec<crate::ui_forms::Choice>,
 });
 ops_page!(UsagePage, "ops/usage.html", { intro: String, alerts: Vec<String>, list: DataView, demo: Option<DemoUsage> });
+ops_page!(PushPage, "ops/push.html", {
+    intro: String,
+    days: i32,
+    school_selected: String,
+    schools: Vec<(String, String)>,
+    kpis: Vec<Detail>,
+    reach_title: String,
+    reach_columns: Vec<Column>,
+    reach_rows: Vec<TableRow>,
+    reach_empty: String,
+    funnel_title: String,
+    funnel_columns: Vec<Column>,
+    funnel_rows: Vec<TableRow>,
+    funnel_empty: String,
+});
 
 /// The anonymous counts of a demo deployment (feature 010 FR-016): live copies, and copies created,
 /// erased and refused per day. `None` in every build without the demo.
@@ -891,6 +908,149 @@ fn demo_usage(tr: Translator, counts: &[db::demo::DailyCount]) -> DemoUsage {
         rows,
         empty_text: tr.t("ops-demo-none"),
     }
+}
+
+/// Count-only push delivery dashboard (037 FR-034): KPIs, live device reachability and event funnel.
+async fn push_page(
+    session: Session,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Box<Problem>> {
+    let days: i32 = match query.get("days").map(String::as_str) {
+        Some("1") => 1,
+        Some("30") => 30,
+        _ => 7,
+    };
+    let school_filter = query
+        .get("school")
+        .filter(|s| !s.is_empty())
+        .and_then(|s| Uuid::parse_str(s).ok());
+    let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
+    else {
+        return Err(refused(&session, &conn).await.into());
+    };
+    let all_schools = schools(&console.tx, None).await.map_err(|e| session.internal(e))?;
+    let summary = db::operator::push_summary(&console.tx, school_filter, days)
+        .await
+        .map_err(|e| session.internal(e))?;
+    let reach = db::operator::push_reachability(&console.tx, school_filter)
+        .await
+        .map_err(|e| session.internal(e))?;
+    console.commit().await.map_err(|e| session.internal(e))?;
+
+    let tr = session.translator;
+    let num = |n: i64| localise_digits(&n.to_string(), tr.digits);
+    let pct = |part: i64, total: i64| {
+        if total <= 0 {
+            "—".to_string()
+        } else {
+            let tenths = (part.saturating_mul(1000)) / total;
+            format!("{}%", localise_digits(&format!("{}.{}", tenths / 10, tenths % 10), tr.digits))
+        }
+    };
+
+    let accepted: i64 = summary.iter().map(|r| r.accepted).sum();
+    let failed: i64 = summary.iter().map(|r| r.failed).sum();
+    let expired: i64 = summary.iter().map(|r| r.expired).sum();
+    let skipped: i64 = summary.iter().map(|r| r.skipped).sum();
+    let opened: i64 = summary.iter().map(|r| r.opened).sum();
+    let stuck: i64 = reach.first().map_or(0, |r| r.stuck_dispatches);
+
+    let detail = |label: &str, value: String| Detail { label: tr.t(label), value, ltr: true };
+    let kpis = vec![
+        detail("ops-push-kpi-sent", num(accepted)),
+        detail("ops-push-kpi-opened", format!("{} ({})", num(opened), pct(opened, accepted))),
+        detail("ops-push-kpi-failed", num(failed)),
+        detail("ops-push-kpi-expired", num(expired)),
+        detail("ops-push-kpi-skipped", num(skipped)),
+        detail("ops-push-kpi-stuck", num(stuck)),
+    ];
+
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
+    let reach_rows = reach
+        .into_iter()
+        .map(|r| {
+            let role_label = match r.role.as_str() {
+                "director" => tr.t("role-director"),
+                "administrator" => tr.t("role-administrator"),
+                "teacher" => tr.t("role-teacher"),
+                "guardian" => tr.t("role-guardian"),
+                "finance_officer" => tr.t("role-finance-officer"),
+                other => other.to_string(),
+            };
+            TableRow {
+                cells: vec![
+                    Cell::plain(role_label),
+                    Cell::ltr_text(num(r.active_members)),
+                    Cell::ltr_text(format!("{} ({})", num(r.members_with_push), pct(r.members_with_push, r.active_members))),
+                    Cell::ltr_text(num(r.fcm_devices)),
+                    Cell::ltr_text(num(r.apns_devices)),
+                    Cell::ltr_text(num(r.web_push_devices)),
+                ],
+                ..TableRow::default()
+            }
+        })
+        .collect();
+
+    let funnel_rows = summary
+        .into_iter()
+        .map(|r| {
+            let ev_label = if r.event.is_empty() { "—".to_string() } else { r.event };
+            TableRow {
+                cells: vec![
+                    Cell::ltr_text(ev_label),
+                    Cell::ltr_text(r.category),
+                    Cell::ltr_text(r.channel),
+                    Cell::ltr_text(num(r.accepted)),
+                    Cell::ltr_text(format!("{} ({})", num(r.opened), pct(r.opened, r.accepted))),
+                    Cell::ltr_text(num(r.failed)),
+                    Cell::ltr_text(num(r.expired)),
+                    Cell::ltr_text(num(r.skipped)),
+                ],
+                ..TableRow::default()
+            }
+        })
+        .collect();
+
+    let school_options = all_schools
+        .into_iter()
+        .map(|s| (s.school_id.to_string(), school_name(&s)))
+        .collect();
+
+    let page = build!(PushPage, shell(&session, "push", tr.t("ops-push-title")), {
+        intro: tr.t("ops-push-intro"),
+        days: days,
+        school_selected: school_filter.map(|id| id.to_string()).unwrap_or_default(),
+        schools: school_options,
+        kpis: kpis,
+        reach_title: tr.t("ops-push-reach-title"),
+        reach_columns: vec![
+            column("ops-push-col-role"),
+            column("ops-push-col-members"),
+            column("ops-push-col-reachable"),
+            column("ops-push-col-fcm"),
+            column("ops-push-col-apns"),
+            column("ops-push-col-web"),
+        ],
+        reach_rows: reach_rows,
+        reach_empty: tr.t("ops-push-empty"),
+        funnel_title: tr.t("ops-push-funnel-title"),
+        funnel_columns: vec![
+            column("ops-push-col-event"),
+            column("ops-push-col-category"),
+            column("ops-push-col-channel"),
+            column("ops-push-col-sent"),
+            column("ops-push-col-opened"),
+            column("ops-push-col-failed"),
+            column("ops-push-col-expired"),
+            column("ops-push-col-skipped"),
+        ],
+        funnel_rows: funnel_rows,
+        funnel_empty: tr.t("ops-push-empty"),
+    });
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
 /// Ends this session; the cookie is cleared whether or not it was still live.

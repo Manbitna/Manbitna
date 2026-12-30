@@ -7,7 +7,7 @@ templates. A key not in this list MUST NOT be added without changing this file a
 
 | Key | Type | Meaning |
 |---|---|---|
-| `ev` | `request`, `job`, `send`, `db_wait`, `error`, `step`, `invalid`, `biz` | entry kind |
+| `ev` | `request`, `job`, `send`, `push_skip`, `push_open`, `db_wait`, `error`, `step`, `invalid`, `biz` | entry kind |
 | `lvl` | `error`, `warn`, `info`, `debug` | level; `debug` is off by default |
 | `env` | `production`, `staging`, `demo`, `dev` | deployment |
 | `rev` | text | deployed revision (short commit) |
@@ -42,8 +42,15 @@ templates. A key not in this list MUST NOT be added without changing this file a
 
 ## `ev=send`
 
-`channel` (`email`, `web_push`, `fcm`, `apns`, `demo`), `school` when the send has one, `outcome` (`sent`, `retry`, `refused`, `failed`), `class` (`provider_refused`, `timeout`,
-`transport`, `quota`, `internal`).
+`channel` (`email`, `web_push`, `fcm`, `apns`, `demo`), `school` when the send has one, `outcome` (`sent`, `retry`, `refused`, `failed`), `class` (`provider_refused`, `destination_expired`, `timeout`, `transport`, `quota`, `internal`). Push sends also carry `dispatch_id` (UUID), `category`, `event` (when present), `role`, `provider_ms` and `lag_ms`. Expired push tokens (`destination_expired`) log at `warn`, not `error`.
+
+## `ev=push_skip`
+
+Logged when a push dispatch is skipped before or after calling the provider: `school`, `dispatch_id`, `category`, `event` (when present), `role` and `reason` (`ineligible`, `release_off`, `unsupported_destination`, `destination_expired`).
+
+## `ev=push_open`
+
+Logged when a push tap carrying `?d={dispatch_id}` resolves on `/api/v1/inbox/links/{locator}` or `/inbox/open/{locator}`: `req`, `school`, `dispatch_id`, `channel` (`fcm`, `apns`, `web_push`, `demo`, `unknown`), `category`, `event` (when present), `role`, `resolve_outcome` (`ok`, `not_found`, `forbidden`), `first_open` (boolean) and `time_to_open_ms` (when `sent_at` is known).
 
 ## `ev=error`
 

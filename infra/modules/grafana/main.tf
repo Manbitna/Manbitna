@@ -370,3 +370,224 @@ resource "grafana_rule_group" "business_monitoring" {
     }
   }
 }
+
+resource "grafana_rule_group" "push_monitoring" {
+  name             = "manbitna-push-alerts"
+  folder_uid       = grafana_folder.manbitna.uid
+  interval_seconds = 300
+
+  # 1. Push provider auth/config refusal spike
+  rule {
+    name      = "Push provider auth or config failure"
+    condition = "B"
+    for       = "0s"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 300
+        to   = 0
+      }
+      datasource_uid = var.loki_datasource_uid
+      model = jsonencode({
+        expr  = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | class=\"provider_refused\" [5m]))"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 300
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [5], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "OK"
+    labels         = { alert_team = "manbitna", severity = "critical" }
+    annotations = {
+      summary     = "More than 5 push sends failed with provider_refused in 5 minutes"
+      description = "Check APNs .p8 key, FCM service account, or VAPID credentials on the Push Notifications dashboard."
+    }
+  }
+
+  # 2. Urgent presence request push lag above 2 minutes
+  rule {
+    name      = "Urgent presence push delivery lag above 2 minutes"
+    condition = "B"
+    for       = "0s"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 300
+        to   = 0
+      }
+      datasource_uid = var.loki_datasource_uid
+      model = jsonencode({
+        expr  = "max_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | category=\"urgent_presence_requests\" | unwrap lag_ms [5m])"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 300
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [120000], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "OK"
+    labels         = { alert_team = "manbitna", severity = "critical" }
+    annotations = {
+      summary     = "An urgent presence request push waited more than 2 minutes from due_at to send"
+      description = "Inspect queue consumer health and outbox_sweep logs on the Push Notifications dashboard."
+    }
+  }
+
+  # 3. Broken push deeplinks after deploy
+  rule {
+    name      = "Broken push deeplinks detected"
+    condition = "B"
+    for       = "0s"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 900
+        to   = 0
+      }
+      datasource_uid = var.loki_datasource_uid
+      model = jsonencode({
+        expr  = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"push_open\" | resolve_outcome!=\"ok\" [15m]))"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 300
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [3], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "OK"
+    labels         = { alert_team = "manbitna", severity = "warning" }
+    annotations = {
+      summary     = "More than 3 push taps failed to resolve in 15 minutes"
+      description = "Inspect ev=push_open resolve_outcome!=ok in Loki for broken locators or routing regressions."
+    }
+  }
+
+  # 4. Push dispatches stuck in queue (>5m overdue)
+  rule {
+    name      = "Push dispatches stuck in queue"
+    condition = "B"
+    for       = "15m"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+      datasource_uid = var.prometheus_datasource_uid
+      model = jsonencode({
+        expr  = "sum(manbitna_push_stuck)"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 300
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [0], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "Alerting"
+    labels         = { alert_team = "manbitna", severity = "critical" }
+    annotations = {
+      summary     = "Push dispatches remained pending or leased more than 5 minutes past due_at"
+      description = "Check EVENTS_QUEUE consumer and outbox_sweep logs."
+    }
+  }
+
+  # 5. Push expired token spike
+  rule {
+    name      = "Push expired token spike"
+    condition = "B"
+    for       = "0s"
+
+    data {
+      ref_id = "A"
+      relative_time_range {
+        from = 3600
+        to   = 0
+      }
+      datasource_uid = var.loki_datasource_uid
+      model = jsonencode({
+        expr  = "sum(count_over_time({service_name=~\"manbitna-production|manbitna\"} | json | ev=\"send\" | channel=~\"fcm|apns|web_push\" | class=\"destination_expired\" [1h]))"
+        refId = "A"
+      })
+    }
+
+    data {
+      ref_id = "B"
+      relative_time_range {
+        from = 300
+        to   = 0
+      }
+      datasource_uid = "__expr__"
+      model = jsonencode({
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { params = [20], type = "gt" } }]
+        refId      = "B"
+      })
+    }
+
+    no_data_state  = "OK"
+    exec_err_state = "OK"
+    labels         = { alert_team = "manbitna", severity = "warning" }
+    annotations = {
+      summary     = "More than 20 push tokens reported destination_expired in 1 hour"
+      description = "Verify APNs sandbox vs production environment or Android FCM token registration."
+    }
+  }
+}

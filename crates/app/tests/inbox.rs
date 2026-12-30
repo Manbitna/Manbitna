@@ -789,6 +789,7 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
         push: push.clone(),
         email: Arc::new(MailTransport(mailer.clone())),
         releases: &app::release::NONE,
+        log: None,
     };
     let source = Db::new(FromTestDb(db.clone()));
     let settings = Settings {
@@ -1100,7 +1101,7 @@ async fn ended_access_shows_nothing_and_a_quota_drop_is_counted() {
         &[&day],
     ).await.unwrap();
     let mailer = Arc::new(DevMailer::new(|_| {}));
-    let ports = Outbound { push: Arc::new(NoPush), email: Arc::new(MailTransport(mailer.clone())), releases: &app::release::NONE };
+    let ports = Outbound { push: Arc::new(NoPush), email: Arc::new(MailTransport(mailer.clone())), releases: &app::release::NONE, log: None };
     let source = Db::new(FromTestDb(db.clone()));
     let settings = Settings {
         app_origin: "http://localhost:8787".into(),
@@ -1179,7 +1180,7 @@ mod email_delivery {
             let mail = Arc::new(Mail { down, ..Mail::default() });
             Delivery {
                 source: Db::new(FromTestDb(db.clone())),
-                ports: Outbound { push: Arc::new(NoPush), email: mail.clone(), releases: &app::release::NONE },
+                ports: Outbound { push: Arc::new(NoPush), email: mail.clone(), releases: &app::release::NONE, log: None },
                 mail,
             }
         }

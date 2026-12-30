@@ -60,7 +60,7 @@ struct InboxModelsTests {
 
     struct Resolver: InboxLinkResolving {
         var result: Result<InboxSchemas.LinkTarget, APIError>
-        func resolve(locator: String) async throws(APIError) -> InboxSchemas.LinkTarget { try result.get() }
+        func resolve(locator: String, dispatchId: String?) async throws(APIError) -> InboxSchemas.LinkTarget { try result.get() }
     }
 
     private static func target(_ membership: String, childItem: Bool = false) -> Result<InboxSchemas.LinkTarget, APIError> {

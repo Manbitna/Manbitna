@@ -286,10 +286,10 @@ async fn a_staff_alert_has_an_email_row_until_the_switch_goes_off() {
     }
 
     let job = begin_job(&mut conn, ids::NOUR, new_id()).await.unwrap();
-    assert!(staff_dispatch::claim(&job, rows[0].1, new_id()).await.unwrap().is_none());
+    assert!(staff_dispatch::claim(&job, rows[0].1, new_id()).await.unwrap().target.is_none());
     job.commit().await.unwrap();
     let job = begin_job(&mut conn, ids::SIDR, new_id()).await.unwrap();
-    let claimed = staff_dispatch::claim(&job, rows[0].1, new_id()).await.unwrap().unwrap();
+    let claimed = staff_dispatch::claim(&job, rows[0].1, new_id()).await.unwrap().target.unwrap();
     assert_eq!((claimed.membership_id, claimed.recipient_id), (teacher, rows[0].0));
     assert!(claimed.kind.is_none() && !claimed.email.is_empty());
     job.commit().await.unwrap();
@@ -298,7 +298,7 @@ async fn a_staff_alert_has_an_email_row_until_the_switch_goes_off() {
     notifications::set_email_preference(&req, Category::TeacherNotes, false).await.unwrap();
     req.commit().await.unwrap();
     let job = begin_job(&mut conn, ids::SIDR, new_id()).await.unwrap();
-    assert!(staff_dispatch::claim(&job, rows[1].1, new_id()).await.unwrap().is_none());
+    assert!(staff_dispatch::claim(&job, rows[1].1, new_id()).await.unwrap().target.is_none());
     job.commit().await.unwrap();
 }
 

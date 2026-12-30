@@ -9,7 +9,7 @@ enum LinkRoute: Equatable, Sendable {
     case invitation(token: String, host: String)
     /// `/inbox/open/{locator}`: an inbox alert. `schoolSlug` is set when the link came from a school
     /// address (014); the locator names the membership either way (`InboxLocator.membershipId`).
-    case inboxOpen(locator: String, schoolSlug: String?)
+    case inboxOpen(locator: String, schoolSlug: String?, dispatchId: String? = nil)
     /// `/presence/{requestId}` (038): a presence request, opened in the membership open now.
     case presence(requestId: String)
     /// A lock-screen quick reply to an urgent presence request (038 FR-031): the alert's locator and the action id.
@@ -80,16 +80,18 @@ struct LinkRouter: Sendable {
         else { return .external }
         let path = parts.percentEncodedPath
         let plainInbox = parts.query == nil && parts.fragment == nil
+        let dispatchId = parts.fragment == nil ? Self.dispatchQuery(in: parts.queryItems) : nil
+        let inboxQueryAllowed = parts.query == nil || dispatchId != nil
 
         if isApiOrigin(parts) {
-            guard plainInbox, let locator = Self.locator(inPath: path) else { return .external }
-            return .inboxOpen(locator: locator, schoolSlug: nil)
+            guard inboxQueryAllowed, parts.fragment == nil, let locator = Self.locator(inPath: path) else { return .external }
+            return .inboxOpen(locator: locator, schoolSlug: nil, dispatchId: dispatchId)
         }
         guard parts.scheme?.lowercased() == "https", parts.port == nil || parts.port == 443 else { return .external }
         let slug = Self.schoolSlug(forHost: host)
         guard host == Self.apexHost || host == Self.stagingHost || slug != nil else { return .external }
-        if plainInbox, let locator = Self.locator(inPath: path) {
-            return .inboxOpen(locator: locator, schoolSlug: slug)
+        if inboxQueryAllowed, parts.fragment == nil, let locator = Self.locator(inPath: path) {
+            return .inboxOpen(locator: locator, schoolSlug: slug, dispatchId: dispatchId)
         }
         if plainInbox, path.hasPrefix("/p/") {
             return .sheet(code: url.absoluteString)
@@ -107,7 +109,17 @@ struct LinkRouter: Sendable {
     /// `/inbox/open/{locator}` path as the link. Invitations are never sent as alerts.
     func route(notification userInfo: [AnyHashable: Any]) -> LinkRoute {
         guard let path = userInfo["path"] as? String, let locator = Self.locator(inPath: path) else { return .external }
-        return .inboxOpen(locator: locator, schoolSlug: nil)
+        let dispatchId = (userInfo["id"] as? String).flatMap { Self.validDispatchId($0) }
+        return .inboxOpen(locator: locator, schoolSlug: nil, dispatchId: dispatchId)
+    }
+
+    private static func dispatchQuery(in items: [URLQueryItem]?) -> String? {
+        guard let items, items.count == 1, items[0].name == "d", let value = items[0].value else { return nil }
+        return validDispatchId(value)
+    }
+
+    private static func validDispatchId(_ value: String) -> String? {
+        UUID(uuidString: value) != nil ? value : nil
     }
 
     private func isApiOrigin(_ parts: URLComponents) -> Bool {

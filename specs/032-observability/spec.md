@@ -212,3 +212,8 @@ A web report said `request_failed` and nothing else, so neither the person nor t
 - Out of scope: product analytics, session replay other than FR-045, screenshots, user feedback widgets, a status page, uptime probes, and tracing across the database. The server failure view covers retained Worker telemetry. Browser reporting covers application code and requests observed by the loaded browser reporter. Delivery depends on connectivity and the existing Sentry quota.
 - Under Law 18-07, crash data, with the signed-in person's email address (FR-042), sent to a vendor abroad needs the same recorded review as other transfers, before any real school installs the apps.
 - Depends on 001 (request context, tenant), 017 (app parity), 010 (demo build) and the infrastructure rules in the constitution.
+
+### Push notification delivery and click telemetry (added 2026-12-30)
+
+- **FR-045** Push `ev=send` entries MUST carry `category`, `event` (when present), `dispatch_id`, `role`, `provider_ms` and `lag_ms` (wall time between `due_at` and claim), and MUST distinguish `destination_expired` (at `warn` level) from `provider_refused`. Skipped push dispatches MUST emit `ev=push_skip` with `school`, `dispatch_id`, `category`, `event` (when present), `role` and `reason`.
+- **FR-046** Opening a push locator carrying `?d={dispatch_id}` on `/api/v1/inbox/links/{locator}` or `/inbox/open/{locator}` MUST emit `ev=push_open` with `req`, `school`, `dispatch_id`, `channel`, `category`, `event` (when present), `role`, `resolve_outcome`, `first_open` and `time_to_open_ms` (when `sent_at` is known). No names, tokens, endpoints or message text may appear in any push telemetry entry.

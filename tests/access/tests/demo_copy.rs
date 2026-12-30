@@ -245,6 +245,8 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
                 "session_cancellation_seen",
                 // 047: keyed by activity and pupil.
                 "activity_students",
+                // 037: platform daily rollup table keyed by (day, school_id, channel, category, event), no id column.
+                "push_daily_stats",
             ]
             .contains(&table.as_str())
             {

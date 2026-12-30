@@ -1340,6 +1340,7 @@ async fn link(
     request: axum::extract::Request,
 ) -> Result<Response, Problem> {
     let (parts, _) = request.into_parts();
+    let dispatch_id = delivery::parse_dispatch_query(parts.uri.query());
     let (auth, recipient) = delivery::link_auth(&parts, &locator)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -1385,12 +1386,16 @@ async fn link(
         }
         target
     } else {
-        let (route, target) = db::staff_alerts::linked_staff_alert(&req, recipient)
+        let Some((route, target)) = db::staff_alerts::linked_staff_alert(&req, recipient)
             .await
             .map_err(|e| problem(&auth, e))?
-            .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+        else {
+            delivery::record_and_log_open(&req, &parts, dispatch_id, recipient, "not_found").await;
+            return Err(auth.problem(ProblemCode::NotFound));
+        };
         json!({"membershipId": membership, "staffAlert": {"route": route, "id": target}})
     };
+    delivery::record_and_log_open(&req, &parts, dispatch_id, recipient, "ok").await;
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &target))
 }

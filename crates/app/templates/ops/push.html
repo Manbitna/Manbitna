@@ -1,0 +1,43 @@
+{% extends "ops/base.html" %}
+{# Push delivery monitoring (037 FR-034): count-only KPIs, live reachability and event funnel. #}
+{% import "components/actions.html" as actions %}
+{% import "components/content.html" as content %}
+{% block ops_page %}
+<div class="of-page">
+  <p class="t-body">{{ intro }}</p>
+  <form method="get" action="/ops/push" class="of-pad ops-access-actions" data-testid="push-filters">
+    <label class="t-small">{{ tr.t("ops-push-period") }}
+      <select name="days">
+        <option value="1"{% if days == 1 %} selected{% endif %}>{{ tr.t("ops-push-days-1") }}</option>
+        <option value="7"{% if days == 7 %} selected{% endif %}>{{ tr.t("ops-push-days-7") }}</option>
+        <option value="30"{% if days == 30 %} selected{% endif %}>{{ tr.t("ops-push-days-30") }}</option>
+      </select>
+    </label>
+    <label class="t-small">{{ tr.t("ops-push-school") }}
+      <select name="school">
+        <option value="">{{ tr.t("ops-push-all-schools") }}</option>
+        {% for (id, name) in schools %}
+        <option value="{{ id }}"{% if id.as_str() == school_selected.as_str() %} selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% call actions::button(tr.t("ops-push-apply"), "secondary", "submit") %}{% endcall %}
+  </form>
+  <section class="of-panel" aria-labelledby="push-kpis">
+    <div class="of-panel-head"><h2 class="of-title" id="push-kpis">{{ tr.t("ops-push-kpis-title") }}</h2></div>
+    <dl class="of-facts" data-testid="push-kpis">{% for d in kpis %}<div><dt>{{ d.label }}</dt><dd><bdi dir="ltr">{{ d.value }}</bdi></dd></div>{% endfor %}</dl>
+  </section>
+  <section class="of-panel" aria-labelledby="push-reach">
+    <div class="of-panel-head"><h2 class="of-title" id="push-reach">{{ reach_title }}</h2></div>
+    <div class="of-pad" data-testid="push-reachability">
+      {{ content::table(reach_title, &reach_columns, &reach_rows, reach_empty) }}
+    </div>
+  </section>
+  <section class="of-panel" aria-labelledby="push-funnel">
+    <div class="of-panel-head"><h2 class="of-title" id="push-funnel">{{ funnel_title }}</h2></div>
+    <div class="of-pad" data-testid="push-funnel">
+      {{ content::table(funnel_title, &funnel_columns, &funnel_rows, funnel_empty) }}
+    </div>
+  </section>
+</div>
+{% endblock %}

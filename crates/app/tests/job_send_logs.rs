@@ -102,3 +102,65 @@ async fn jobs_and_sends_log_fixed_fields_and_never_the_message() {
         assert!(!line.contains("marker"), "{line}");
     }
 }
+
+#[tokio::test]
+async fn push_send_skip_and_open_logs_carry_telemetry_fields_without_leaking_text() {
+    use app::inbox::delivery::{DESTINATION_EXPIRED, Push, PushAlert, PushDestination};
+    use app::obs::decorators::LoggedPush;
+
+    struct ScriptedPush(Mutex<Vec<Result<(), MailError>>>);
+    impl Push for ScriptedPush {
+        fn send<'a>(&'a self, _: &'a PushAlert<'_>) -> BoxFuture<'a, Result<(), MailError>> {
+            let next = self.0.lock().unwrap().pop().unwrap_or(Ok(()));
+            Box::pin(async move { next })
+        }
+    }
+
+    let (log, sink) = logger();
+    let school = Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0002);
+    let dispatch = Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0003);
+    let push = LoggedPush::new(
+        Arc::new(ScriptedPush(Mutex::new(vec![
+            Err(MailError::Permanent(DESTINATION_EXPIRED.into())),
+            Ok(()),
+        ]))),
+        log.clone(),
+    );
+    let alert = PushAlert {
+        school_id: school,
+        dispatch_id: dispatch,
+        ttl_seconds: 300,
+        destination: PushDestination::Fcm("marker-fcm-token"),
+        title: "marker-school-name",
+        prompt: "marker-private-prompt",
+        path: "/inbox/open/marker-locator",
+        category: "urgent_presence_requests",
+        event: Some("urgent_request_sent"),
+        role: "guardian",
+        lag_ms: 1250,
+    };
+    assert!(push.send(&alert).await.is_ok());
+    assert!(push.send(&alert).await.is_err());
+
+    let lines = sink.lines();
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    let ok = parse(&lines[0]);
+    assert_eq!(ok["ev"], "send");
+    assert_eq!(ok["channel"], "fcm");
+    assert_eq!(ok["outcome"], "sent");
+    assert_eq!(ok["category"], "urgent_presence_requests");
+    assert_eq!(ok["event"], "urgent_request_sent");
+    assert_eq!(ok["role"], "guardian");
+    assert_eq!(ok["dispatch_id"], dispatch.to_string());
+    assert_eq!(ok["lag_ms"], 1250);
+    assert!(ok["provider_ms"].is_u64());
+
+    let expired = parse(&lines[1]);
+    assert_eq!(expired["lvl"], "warn");
+    assert_eq!(expired["outcome"], "refused");
+    assert_eq!(expired["class"], "destination_expired");
+
+    for line in &lines {
+        assert!(!line.contains("marker"), "{line}");
+    }
+}

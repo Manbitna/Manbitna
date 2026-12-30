@@ -104,7 +104,7 @@ async fn optional_alerts_honour_the_preference_mandatory_ones_do_not_and_none_re
         let dispatches = staff_dispatch::expand(&job, alert).await.unwrap();
         assert_eq!(dispatches.len(), 1, "push only, one per device, never e-mail");
         assert!(staff_dispatch::expand(&job, alert).await.unwrap().is_empty(), "fanned out once");
-        let target = staff_dispatch::claim(&job, dispatches[0], new_id()).await.unwrap();
+        let target = staff_dispatch::claim(&job, dispatches[0], new_id()).await.unwrap().target;
         assert_eq!(target.is_some(), delivered, "{event:?}");
         if let Some(target) = target {
             assert_eq!(target.category, "urgent_presence_requests");

@@ -83,6 +83,7 @@ final class LinkGateModel {
     /// notice is a child-specific item, which opens outside الرسائل (005 FR-033, 037 FR-021).
     @ObservationIgnored var onOpened: (@MainActor (_ membershipId: String, _ noticeId: String, _ childItem: Bool) -> Void)?
     @ObservationIgnored private let locator: String
+    @ObservationIgnored private let dispatchId: String?
     @ObservationIgnored private let resolver: any InboxLinkResolving
     @ObservationIgnored private let host: any LinkGateHost
     @ObservationIgnored private var target: (membershipId: String, destination: LinkDestination)?
@@ -93,8 +94,9 @@ final class LinkGateModel {
     /// The child-specific item's type (038 `presence_request` opens its own page), once resolved.
     @ObservationIgnored private(set) var itemType: String?
 
-    init(locator: String, resolver: any InboxLinkResolving, host: any LinkGateHost, state: State = .resolving) {
+    init(locator: String, dispatchId: String? = nil, resolver: any InboxLinkResolving, host: any LinkGateHost, state: State = .resolving) {
         self.locator = locator
+        self.dispatchId = dispatchId
         self.resolver = resolver
         self.host = host
         self.state = state
@@ -113,7 +115,7 @@ final class LinkGateModel {
         state = .resolving
         let resolved: InboxSchemas.LinkTarget
         do throws(APIError) {
-            resolved = try await resolver.resolve(locator: locator)
+            resolved = try await resolver.resolve(locator: locator, dispatchId: dispatchId)
         } catch {
             guard !Task.isCancelled else { return }
             if case .problem(let problem) = error, problem.status == 403 || problem.status == 404 {

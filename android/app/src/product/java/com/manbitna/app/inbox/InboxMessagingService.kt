@@ -109,7 +109,7 @@ class InboxMessagingService : FirebaseMessagingService() {
         }
         if (isCurrentRecipient != true) return
         val origin = BuildConfig.API_BASE_URL.removeSuffix("/api/v1").trimEnd('/')
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(origin + rawPath), this, MainActivity::class.java)
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("$origin$rawPath?d=$dispatch"), this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val pending = PendingIntent.getActivity(
             this,

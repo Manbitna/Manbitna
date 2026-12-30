@@ -98,15 +98,21 @@ protocol InboxService: Sendable {
 
 /// Resolves the account's own alert locator (005 `resolveInboxLink`): no grant, no content, no receipt.
 protocol InboxLinkResolving: Sendable {
-    func resolve(locator: String) async throws(APIError) -> InboxSchemas.LinkTarget
+    func resolve(locator: String, dispatchId: String?) async throws(APIError) -> InboxSchemas.LinkTarget
+}
+
+extension InboxLinkResolving {
+    func resolve(locator: String) async throws(APIError) -> InboxSchemas.LinkTarget {
+        try await resolve(locator: locator, dispatchId: nil)
+    }
 }
 
 struct LiveInboxLinkResolver: InboxLinkResolving {
     let api: API
 
-    func resolve(locator: String) async throws(APIError) -> InboxSchemas.LinkTarget {
+    func resolve(locator: String, dispatchId: String? = nil) async throws(APIError) -> InboxSchemas.LinkTarget {
         try await API.run {
-            try await api.inbox.resolveInboxLink(path: .init(locator: locator)).ok.body.json
+            try await api.inbox.resolveInboxLink(path: .init(locator: locator), query: .init(d: dispatchId)).ok.body.json
         }
     }
 }
