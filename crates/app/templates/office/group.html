@@ -23,6 +23,11 @@
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <div class="of-group-page">
 <div class="of-group-main stack">
+<div class="of-group-summary t-small">
+  <span>{{ tr.t("groups-current-teacher") }}: {% if let Some(t) = current_teacher %}<bdi>{{ t.text }}</bdi>{% else %}{{ tr.t("groups-no-teacher") }}{% endif %}</span>
+  <span>{{ tr.t("subject-timetable-action") }}: {{ weekly_days }}</span>
+  <span>{{ tr.t("groups-fact-capacity") }}: <bdi>{{ capacity_summary }}</bdi></span>
+</div>
 <section class="stack" id="roster" data-testid="group-roster">
   <h2 class="t-heading">{{ tr.t("groups-roster-title") }}</h2>
   {% if manage_enrolments && !archived %}<p><a class="btn" data-variant="primary" href="#add-pupil" data-sheet-open><svg class="icon icon-md" aria-hidden="true"><use href="#i-user-plus"/></svg><span class="btn-label">{{ tr.t("groups-add-student-title") }}</span></a></p>{% endif %}

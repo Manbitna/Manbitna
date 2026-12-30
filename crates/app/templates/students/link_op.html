@@ -14,6 +14,7 @@
 {% if kind == "change" %}
 {% if let Some(f) = change %}
 <form method="post" action="{{ f.action }}" class="stack student-form" novalidate>
+  {% if f.guardian_page %}<input type="hidden" name="guardian_page" value="1">{% endif %}
   {% include "students/_link_change_fields.html" %}
   {% call actions::button(tr.t("links-change-confirm"), "primary", "submit") %}{% endcall %}
 </form>

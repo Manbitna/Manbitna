@@ -9,7 +9,7 @@
 {% import "components/date.html" as dates %}
 {% block page_head %}<link rel="stylesheet" href="/css/progress.css"><link rel="stylesheet" href="/css/progress-art.css"><script src="/js/data-view.js" defer></script>{% if can_record %}<script src="/js/date-picker.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
-<div class="progress-page stack">
+<div class="progress-page stack"{% if office_desktop %} data-office-summary{% endif %}>
 {{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
 {% if selected.is_none() %}{{ nav::tabs(tr.t("progress-destinations"), tabs) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
@@ -38,10 +38,23 @@
 </section>
 {% else %}
 <div class="progress-controls">
+  {% if office_desktop %}<span class="progress-office-unit t-small">{{ unit_label }}</span>{% endif %}
   {{ nav::tabs(tr.t("progress-period-label"), period.tabs) }}
   {% if !period.label.is_empty() %}<a class="btn" data-variant="secondary" href="{{ print_href }}" target="_blank">{% call actions::sym("printer") %}{% endcall %} {{ tr.t("progress-print") }}</a>{% endif %}
 </div>
 {% include "progress/_stepper.html" %}
+{% if office_desktop && !period.label.is_empty() %}
+<section class="progress-office-results progress-card" aria-label="{{ tr.t("progress-result") }}">
+  {% if !absence_counts.is_empty() %}
+  <div><h2 class="t-heading">{{ tr.t("progress-absence") }}</h2><dl>
+    {% for count in absence_counts %}<div class="progress-office-count"><dt>{{ count.0 }}</dt><dd><bdi>{{ count.1 }}</bdi></dd></div>{% endfor %}
+  </dl></div>
+  {% endif %}
+  {% for result in hero %}{% if !loop.first || absence_counts.is_empty() %}
+  <div><h2 class="t-heading"><a href="{{ result.2 }}">{{ result.0 }}</a></h2><p><bdi>{{ result.1 }}</bdi></p></div>
+  {% endif %}{% endfor %}
+</section>
+{% endif %}
 <section class="progress-hero" aria-labelledby="results-h">
   {% include "progress/_hero_art.html" %}
   <div class="progress-who">

@@ -23,6 +23,7 @@ use std::time::Duration;
 
 use access_tests::reach::{clear_fixture_reach, give_reach, today};
 use access_tests::seed::ids;
+use access_tests::seed::scheduling::groups::ids as gids;
 use access_tests::seed::students::ids as sids;
 use access_tests::{TestDb, new_id};
 use app::auth::Token;
@@ -341,6 +342,32 @@ fn fifty_import_rows() -> Value {
         })
         .collect();
     json!({ "rows": rows })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_office_roster_batches_guardian_invitation_lookups() {
+    let Some(h) = BudgetHarness::start().await else { return };
+    let token = Token::generate();
+    h.db.owner.execute(
+        "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+         SELECT app.uuid_v7(), account_id, $2, 'web', now() + interval '1 day' FROM memberships WHERE id = $1",
+        &[&ids::MEMBERSHIP_SIDR_DIRECTOR, &token.hash().to_vec()],
+    ).await.unwrap();
+    let roster_count: i64 = h.db.owner.query_one(
+        "SELECT count(*) FROM group_enrolments WHERE group_id = $1 AND starts_on <= CURRENT_DATE AND (ends_on IS NULL OR ends_on > CURRENT_DATE)",
+        &[&gids::SIDR_FIRST_A],
+    ).await.unwrap().get(0);
+    assert_eq!(roster_count, 25);
+    let request = Request::builder()
+        .uri(format!("/s/sidr/director/office/groups/{}", gids::SIDR_FIRST_A))
+        .header("cookie", format!("__Host-mb_session={}", token.encode()))
+        .body(Body::empty()).unwrap();
+    let response = h.app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let html = response.into_body().collect().await.unwrap().to_bytes();
+    assert!(std::str::from_utf8(&html).unwrap().contains("data-testid=\"group-roster\""));
+    let statements = h.proxy.take_statements().await;
+    assert!(statements <= 20, "25-student office roster used {statements} statements (budget <= 20)");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

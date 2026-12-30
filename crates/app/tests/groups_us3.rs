@@ -349,6 +349,8 @@ async fn the_office_runs_a_group_through_the_api_with_the_capacity_override_a_tr
     let bad = site.api(Method::GET, &api(m, &format!("/groups/{gid_new}/roster?on=soon")), &token, None).await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
 
+    assert!(screen.body.contains("الصلة"), "the roster separates the relationship");
+
     // Transfer the first student to the Qur'an circle from next week: past roster unchanged, one row each.
     let transfer = |student: Uuid, from: &str, to: Uuid, on: String, reason: &str| {
         json!({"student_id": student, "from_group_id": from, "to_group_id": to, "effective_on": on, "reason": reason})

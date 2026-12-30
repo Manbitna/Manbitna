@@ -121,26 +121,27 @@ pub async fn current_links(tx: &impl GenericClient, student_id: Uuid, on: NaiveD
             &[(&student_id, Type::UUID), (&on, Type::DATE)],
         )
         .await?;
-    rows.iter()
-        .map(|r| {
-            Ok(CurrentLink {
-                id: r.try_get(0)?,
-                guardian_id: r.try_get(1)?,
-                relationship: r.try_get(2)?,
-                priority: r.try_get(3)?,
-                receives_attendance: r.try_get(4)?,
-                can_see_charges: r.try_get(5)?,
-                is_payer: r.try_get(6)?,
-                starts_on: r.try_get(7)?,
-                verified_at: r.try_get(8)?,
-                verified_by: r.try_get(9)?,
-                verification_document: r.try_get(10)?,
-                ends_on: r.try_get(11)?,
-                ended_reason: r.try_get(12)?,
-                ended_by: r.try_get(13)?,
-            })
-        })
-        .collect()
+    rows.iter().map(current_link_from_row).collect()
+}
+
+fn current_link_from_row(r: &tokio_postgres::Row) -> Result<CurrentLink> {
+    Ok(CurrentLink {
+        id: r.try_get(0)?,
+        guardian_id: r.try_get(1)?,
+        relationship: r.try_get(2)?,
+        priority: r.try_get(3)?,
+        receives_attendance: r.try_get(4)?,
+        can_see_charges: r.try_get(5)?,
+        is_payer: r.try_get(6)?,
+        starts_on: r.try_get(7)?,
+        verified_at: r.try_get(8)?,
+        verified_by: r.try_get(9)?,
+        verification_document: r.try_get(10)?,
+        ends_on: r.try_get(11)?,
+        ended_reason: r.try_get(12)?,
+        ended_by: r.try_get(13)?,
+    })
+
 }
 
 /// Replaces a current link by a copy with another priority, from today: the old period is closed
@@ -902,8 +903,42 @@ pub async fn reorder(
     today: NaiveDate,
     new_id: &mut impl FnMut() -> Uuid,
 ) -> std::result::Result<Reordered, LinkOpError> {
+    reorder_guarded(
+        tx,
+        actor,
+        request_id,
+        student_id,
+        guardian_ids,
+        None,
+        REASON_REORDER,
+        today,
+        new_id,
+    )
+    .await
+}
+
+/// Reorders after comparing the ordered link snapshot while holding the student lock.
+pub async fn reorder_guarded(
+    tx: &impl GenericClient,
+    actor: &Actor,
+    request_id: Uuid,
+    student_id: Uuid,
+    guardian_ids: &[Uuid],
+    expected_link_ids: Option<&[Uuid]>,
+    audit_reason: &str,
+    today: NaiveDate,
+    new_id: &mut impl FnMut() -> Uuid,
+) -> std::result::Result<Reordered, LinkOpError> {
     lock_student(tx, student_id).await?;
     let current = current_links(tx, student_id, today).await?;
+    if expected_link_ids.is_some_and(|expected| {
+        !matches_ordered_snapshot(
+            &current.iter().map(|link| link.id).collect::<Vec<_>>(),
+            expected,
+        )
+    }) {
+        return Err(LinkOpError::OrderMismatch);
+    }
     let mut wanted_guardians = guardian_ids.to_vec();
     wanted_guardians.sort();
     wanted_guardians.dedup();
@@ -912,29 +947,92 @@ pub async fn reorder(
     if wanted_guardians.len() != guardian_ids.len() || wanted_guardians != have {
         return Err(LinkOpError::OrderMismatch);
     }
-    let wanted: Vec<Uuid> = guardian_ids.iter().filter_map(|g| current.iter().find(|l| l.guardian_id == *g).map(|l| l.id)).collect();
-    let ranked: Vec<Ranked> = current.iter().map(|l| Ranked { id: l.id, priority: l.priority, starts_on: l.starts_on }).collect();
+    let wanted: Vec<Uuid> = guardian_ids
+        .iter()
+        .filter_map(|g| current.iter().find(|l| l.guardian_id == *g).map(|l| l.id))
+        .collect();
+    let ranked: Vec<Ranked> = current
+        .iter()
+        .map(|l| Ranked {
+            id: l.id,
+            priority: l.priority,
+            starts_on: l.starts_on,
+        })
+        .collect();
     let moves = students::renumber(&ranked, &wanted);
+    // Keep an already-scheduled continuation in the new order without changing its flags or dates.
+    let future = if moves.is_empty() {
+        Vec::new()
+    } else {
+        tx.query_typed(
+            "SELECT l.id, l.guardian_id, l.relationship::text, l.priority, l.receives_attendance, l.can_see_charges, l.is_payer, \
+                    l.starts_on, l.verified_at, l.verified_by, l.verification_document::text, l.ends_on, l.ended_reason, l.ended_by \
+               FROM public.guardian_links l \
+              WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = $1 AND l.starts_on > $2 \
+                AND (l.ends_on IS NULL OR l.ends_on > l.starts_on) \
+              ORDER BY l.starts_on, l.id FOR UPDATE",
+            &[(&student_id, Type::UUID), (&today, Type::DATE)],
+        ).await?.iter().map(current_link_from_row).collect::<Result<Vec<_>>>()?
+    };
     let mut events = Vec::new();
     for (id, number) in &moves {
-        let Some(link) = current.iter().find(|l| l.id == *id) else { continue };
+        let Some(link) = current.iter().find(|l| l.id == *id) else {
+            continue;
+        };
         let replacement = new_id();
         replace_for_priority(tx, actor, student_id, link, *number, today, replacement).await?;
         events.push(
-            AuditEvent::new(actions::GUARDIAN_LINK_REORDERED, "guardian_link", replacement)
-                .reason(REASON_REORDER)
-                .change("priority", json!(link.priority), json!(number))
-                .change("student_id", Value::Null, json!(student_id.to_string()))
-                .change("previous_id", Value::Null, json!(link.id.to_string())),
+            AuditEvent::new(
+                actions::GUARDIAN_LINK_REORDERED,
+                "guardian_link",
+                replacement,
+            )
+            .reason(audit_reason)
+            .change("priority", json!(link.priority), json!(number))
+            .change("student_id", Value::Null, json!(student_id.to_string()))
+            .change("previous_id", Value::Null, json!(link.id.to_string())),
         );
+        let mut boundary = link.ends_on;
+        for scheduled in future.iter().filter(|f| f.guardian_id == link.guardian_id) {
+            if boundary != Some(scheduled.starts_on) {
+                break;
+            }
+            boundary = scheduled.ends_on;
+            if scheduled.priority == *number {
+                continue;
+            }
+            let next_id = new_id();
+            replace_for_priority(tx, actor, student_id, scheduled, *number, scheduled.starts_on, next_id).await?;
+            events.push(
+                AuditEvent::new(actions::GUARDIAN_LINK_REORDERED, "guardian_link", next_id)
+                    .reason(audit_reason)
+                    .change("priority", json!(scheduled.priority), json!(number))
+                    .change("student_id", Value::Null, json!(student_id.to_string()))
+                    .change("previous_id", Value::Null, json!(scheduled.id.to_string()))
+                    .change("effective_on", Value::Null, json!(scheduled.starts_on.to_string())),
+            );
+        }
     }
     audit_many(tx, actor, request_id, &events).await?;
     Ok(Reordered { moved: moves.len() })
 }
 
+fn matches_ordered_snapshot(current: &[Uuid], expected: &[Uuid]) -> bool {
+    current == expected
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ordered_snapshot_detects_a_concurrent_reorder() {
+        let first = uuid::Uuid::from_u128(1);
+        let second = uuid::Uuid::from_u128(2);
+        assert!(super::matches_ordered_snapshot(&[first, second], &[first, second]));
+        assert!(!super::matches_ordered_snapshot(&[second, first], &[first, second]));
+        assert!(!super::matches_ordered_snapshot(&[first], &[first, second]));
+    }
 
     #[test]
     fn the_reasons_are_long_enough_for_the_database_check() {

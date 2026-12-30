@@ -1248,3 +1248,26 @@ async fn one_step_web_directory_actions_and_forms() {
     assert_eq!(result.status, StatusCode::SEE_OTHER, "{}", result.body);
     assert!(result.header("location").contains("invite-submitted"));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inline_record_refusal_keeps_draft_and_preserves_unedited_fields() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let student = sids::STUDENT_AMINE;
+    let before = site.db.owner.query_one(
+        "SELECT name_ar, name_latin FROM persons WHERE id = $1", &[&sids::PERSON_AMINE],
+    ).await.unwrap();
+    let result = site.form(
+        &format!("/s/sidr/director/students/{student}/edit"), &director,
+        &[("inline", "1"), ("name_latin", "Draft Name"), ("sex", "female"),
+          ("date_of_birth", "2015-03-02"), ("reason", "")],
+    ).await;
+    assert_eq!(result.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", result.body);
+    assert!(result.body.contains(r#"data-student-inline data-editing="true""#));
+    assert!(result.body.contains("Draft Name"));
+    let after = site.db.owner.query_one(
+        "SELECT name_ar, name_latin FROM persons WHERE id = $1", &[&sids::PERSON_AMINE],
+    ).await.unwrap();
+    assert_eq!(before.get::<_, Option<String>>(0), after.get::<_, Option<String>>(0));
+    assert_eq!(before.get::<_, Option<String>>(1), after.get::<_, Option<String>>(1));
+}

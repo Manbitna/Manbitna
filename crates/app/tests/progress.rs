@@ -200,6 +200,14 @@ async fn a_teacher_records_and_the_family_and_office_read_the_same_page() {
         assert!(page.body.contains("المُلك") && !page.body.contains("<form method=\"post\" action=\"/s/sidr/guardian/students"), "{}", page.body);
         assert!(!page.body.contains("id=\"add-lesson\""));
     }
+    let office_summary = site.get(&office, &director).await;
+    assert!(office_summary.body.contains("data-office-summary"));
+    assert!(office_summary.body.contains("progress-office-results"));
+    assert!(office_summary.body.contains("progress-office-count"));
+    let family_summary = site.get(&family, &guardian).await;
+    assert!(!family_summary.body.contains("data-office-summary"));
+    assert!(!family_summary.body.contains("progress-office-results"));
+
     let office_write = site.form(&format!("{office}/lessons"), &director, &lesson).await;
     assert_eq!(office_write.status, StatusCode::FORBIDDEN);
     let family_write = site.form(&format!("/s/sidr/guardian/students/{PUPIL}/progress/practice"), &guardian, &[("lesson", &root), ("count", "1"), ("date", &today)]).await;

@@ -297,20 +297,32 @@ async fn reordering_ending_and_the_last_guardian_warning_work_through_the_pages(
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let amine = record(sids::STUDENT_AMINE);
 
-    // The reorder buttons post the whole order.
+    // The guarded reorder compares the exact link snapshot before saving.
     let tab = site.get(&format!("{amine}?tab=guardians"), &director).await;
-    let first_form = tab.body.split(r#"data-testid="move-down""#).next().unwrap();
-    assert!(first_form.contains(&sids::GUARDIAN_KARIM.to_string()) && first_form.contains(&sids::GUARDIAN_FATIMA.to_string()));
+    assert!(tab.body.contains("data-guardian-order"));
+    let links = site.db.owner.query(
+        "SELECT id FROM guardian_links WHERE student_id = $1 AND starts_on <= CURRENT_DATE AND (ends_on IS NULL OR ends_on > CURRENT_DATE) ORDER BY priority, starts_on, id",
+        &[&sids::STUDENT_AMINE],
+    ).await.unwrap();
+    let expected: Vec<String> = links.iter().map(|row| row.get::<_, uuid::Uuid>(0).to_string()).collect();
+    assert_eq!(expected.len(), 2);
+    let karim = sids::GUARDIAN_KARIM.to_string();
+    let fatima = sids::GUARDIAN_FATIMA.to_string();
+    let fields = [("guardian_id", karim.as_str()), ("guardian_id", fatima.as_str()),
+        ("expected_link_id", expected[0].as_str()), ("expected_link_id", expected[1].as_str()), ("reason", "تصحيح ترتيب الاتصال")];
     let moved = site
-        .form(&format!("{amine}/guardians/reorder"), &director, &[("guardian_id", &sids::GUARDIAN_KARIM.to_string()), ("guardian_id", &sids::GUARDIAN_FATIMA.to_string())])
+        .form(&format!("{amine}/guardians/reorder"), &director, &fields)
         .await;
     assert_eq!(moved.status, StatusCode::SEE_OTHER, "{}", moved.body);
     let tab = site.get(&format!("{amine}?tab=guardians"), &director).await;
     let karim_at = tab.body.find(&format!(r#"id="guardian-{}""#, sids::GUARDIAN_KARIM)).unwrap();
     let fatima_at = tab.body.find(&format!(r#"id="guardian-{}""#, sids::GUARDIAN_FATIMA)).unwrap();
     assert!(karim_at < fatima_at, "the new order is on the record");
-    // A list that misses a guardian is refused.
-    let bad = site.form(&format!("{amine}/guardians/reorder"), &director, &[("guardian_id", &sids::GUARDIAN_KARIM.to_string())]).await;
+    let stale = site.form(&format!("{amine}/guardians/reorder"), &director, &fields).await;
+    assert_eq!(stale.status, StatusCode::CONFLICT);
+    assert!(stale.body.contains("الترتيب الحالي") && stale.body.contains("الترتيب الذي اقترحته"), "{}", stale.body);
+    assert!(stale.body.contains("تصحيح ترتيب الاتصال"));
+    let bad = site.form(&format!("{amine}/guardians/reorder"), &director, &[("guardian_id", "bad"), ("expected_link_id", expected[0].as_str()), ("reason", "تصحيح")]).await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
 
     // The last guardian of ليلى: a warning and a confirmation box, nothing written before it.
@@ -858,4 +870,37 @@ async fn the_api_changes_status_and_the_duplicates_page_and_api_review_pairs() {
     let bad = site.api(Method::POST, &url("/student-duplicates/resolve"), &token, Some(serde_json::json!({ "student_a_id": x, "student_b_id": y, "resolution": "merge", "reason": "دمج" }))).await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY, "there is no merge");
     assert_eq!(site.api(Method::GET, &api(ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "/student-duplicates"), &teacher, None).await.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inline_permissions_require_all_flags_and_preserve_relationship() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let student = sids::STUDENT_AMINE;
+    let guardian = sids::GUARDIAN_KARIM;
+    let path = format!("{}/guardians/{guardian}/change", record(student));
+    let date = iso(today(&site).await, 30);
+
+    let page = site.get(&format!("{}?tab=guardians", record(student)), &director).await;
+    assert!(page.body.contains("data-inline-permissions"));
+    let guardian_page = site.get(&format!("{DIRECTOR}/guardians/{guardian}"), &director).await;
+    assert!(guardian_page.body.contains("data-inline-permissions"));
+
+    let invalid = site.form(&path, &director, &[("inline_permissions", "1"), ("attendance", "true"), ("charges", "false"), ("effective_on", &date), ("reason", "تصحيح")]).await;
+    assert_eq!(invalid.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let short = site.form(&path, &director, &[
+        ("inline_permissions", "1"), ("guardian_page", "1"), ("attendance", "false"),
+        ("charges", "true"), ("payer", "false"), ("effective_on", &date), ("reason", "ab"),
+    ]).await;
+    assert_eq!(short.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", short.body);
+    assert!(short.body.contains(r#"name="guardian_page" value="1""#));
+    assert!(short.body.contains("ab"));
+    let response = site.form(&path, &director, &[
+        ("inline_permissions", "1"), ("guardian_page", "1"), ("attendance", "false"),
+        ("charges", "false"), ("payer", "false"), ("effective_on", &date), ("reason", "تصحيح الصلاحيات"),
+    ]).await;
+    assert_eq!(response.status, StatusCode::SEE_OTHER, "{}", response.body);
+    assert!(response.header("location").contains(&format!("/guardians/{guardian}?notice=links-changed-scheduled")));
+    let updated = site.get(&format!("{DIRECTOR}/guardians/{guardian}"), &director).await;
+    assert!(updated.body.contains("scheduled-change"), "{}", updated.body);
 }

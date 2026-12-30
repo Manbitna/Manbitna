@@ -197,3 +197,18 @@
 }
 :is(.dv-menu, .dv-fields)::backdrop { background: var(--mb-scrim); }
 @media (min-width: 600px) { .dv-menu::backdrop { background: transparent; } }
+
+/* Office guardian and group lists keep views beside search on desktop. */
+@media (min-width: 800px) {
+  :is(#dv-guardians, #dv-roster):has(> .dv-vw) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  :is(#dv-guardians, #dv-roster):has(> .dv-vw) > :not(.dv-vw, .dv-bar) {
+    grid-column: 1 / -1;
+  }
+  :is(#dv-guardians, #dv-roster) > .dv-vw { min-inline-size: 0; }
+  :is(#dv-guardians, #dv-roster) .dv-views { padding: 10px 12px 12px 0; }
+  :is(#dv-guardians, #dv-roster) > .dv-bar { min-inline-size: 0; }
+}

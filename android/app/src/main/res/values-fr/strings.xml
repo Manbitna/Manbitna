@@ -1366,6 +1366,8 @@
     <string name="links_last_guardian_banner">C’est le dernier responsable actuel de l’élève. Confirmez pour terminer le lien.</string>
     <string name="links_order_mismatch">Indiquez chaque responsable actuel une seule fois.</string>
     <string name="links_priority_today">Un changement d’ordre d’appel ne prend effet qu’à partir d’aujourd’hui.</string>
+    <string name="links_order_stale">L’ordre des contacts a changé. Revenez à la liste actuelle et vérifiez-le avant d’enregistrer.</string>
+    <string name="links_order_edit">Modifier l’ordre des contacts</string>
     <string name="links_move_up">Monter dans l’ordre d’appel</string>
     <string name="links_move_down">Descendre dans l’ordre d’appel</string>
     <string name="links_changed">Le lien a été modifié.</string>
@@ -4597,6 +4599,7 @@
     <string name="guardians_col_children">Enfants</string>
     <string name="guardians_col_identity">Identité</string>
     <string name="guardians_col_number">Téléphone</string>
+    <string name="guardians_col_phone_verification">Vérification du numéro</string>
     <string name="guardians_action_verify">Vérifier le numéro</string>
     <string name="people_view_all">Tous</string>
     <string name="people_view_without_email">Sans e-mail</string>
@@ -5017,4 +5020,8 @@
     <string name="problem_support_grants_removed">Les écoles n’accordent plus d’accès au support</string>
     <string name="support_col_impersonated">Au nom de</string>
     <string name="ops_access_app_empty">Aucun accès ouvert. Ouvrez-en un depuis la console sur le web.</string>
+    <string name="links_order_current">Ordre actuel</string>
+    <string name="links_order_proposed">Ordre proposé</string>
+    <string name="links_order_no_longer_linked">Lien terminé</string>
+    <string name="links_order_review_current">Revoir l’ordre actuel</string>
 </resources>

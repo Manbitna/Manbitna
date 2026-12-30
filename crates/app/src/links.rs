@@ -192,16 +192,58 @@ pub enum ReorderOutcome {
 
 /// Sets the contact-priority order (US1-4): `guardian_ids` lists every current guardian, the first
 /// to be called first. The caller has checked `WriteStudents`.
-pub async fn reorder_links(req: &Request<'_>, student_id: Uuid, guardian_ids: &[Uuid], now_ms: u64) -> db::Result<ReorderOutcome> {
+pub async fn reorder_links(
+    req: &Request<'_>,
+    student_id: Uuid,
+    guardian_ids: &[Uuid],
+    now_ms: u64,
+) -> db::Result<ReorderOutcome> {
+    reorder_links_guarded(
+        req,
+        student_id,
+        guardian_ids,
+        None,
+        db::links::REASON_REORDER,
+        now_ms,
+    )
+    .await
+}
+
+pub async fn reorder_links_guarded(
+    req: &Request<'_>,
+    student_id: Uuid,
+    guardian_ids: &[Uuid],
+    expected: Option<&[Uuid]>,
+    reason: &str,
+    now_ms: u64,
+) -> db::Result<ReorderOutcome> {
     let today = today(req).await?;
     let mut new_id = || uuid_v7(now_ms);
     use db::links::LinkOpError as E;
-    match db::links::reorder(&req.tx, &req.actor, req.request_id, student_id, guardian_ids, today, &mut new_id).await {
+    match db::links::reorder_guarded(
+        &req.tx,
+        &req.actor,
+        req.request_id,
+        student_id,
+        guardian_ids,
+        expected,
+        reason,
+        today,
+        &mut new_id,
+    )
+    .await
+    {
         Ok(r) => Ok(ReorderOutcome::Reordered { moved: r.moved }),
         Err(E::StudentNotFound | E::LinkNotFound) => Ok(ReorderOutcome::NotFound),
-        Err(E::OrderMismatch) => Ok(ReorderOutcome::Invalid(vec![("guardian_ids".into(), "links-order-mismatch")])),
+        Err(E::OrderMismatch) => Ok(ReorderOutcome::Invalid(vec![(
+            "guardian_ids".into(),
+            "links-order-mismatch",
+        )])),
         Err(E::Db(e)) => Err(e),
-        Err(_) => Ok(ReorderOutcome::Invalid(vec![("guardian_ids".into(), "validation-choice-invalid")])),
+        Err(_) => Ok(ReorderOutcome::Invalid(vec![(
+            "guardian_ids".into(),
+            "validation-choice-invalid",
+        )])),
     }
 }
 

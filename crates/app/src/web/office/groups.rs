@@ -470,6 +470,7 @@ struct GroupPage {
     timetable_href: String,
     progress_href: String,
     weekly_days: String,
+    capacity_summary: String,
     notice: Option<String>,
     problem: Option<String>,
     facts: Vec<Fact>,
@@ -513,6 +514,22 @@ async fn roster_listing(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, d
     let hits = directory::hits_of(req, &ids).await?;
     let guardians = if print && office { db::relationships::family::guardian_names(&req.tx, &ids, actor.school.today).await? } else { HashMap::new() };
     let may_open_guardian = may(actor, Action::SearchGuardians);
+    // Batch the guardian-to-person lookup so the roster never invites the student by mistake.
+    let guardian_ids: Vec<Uuid> = if office && !print && may(actor, Action::ManageInvitations) {
+        hits.values().filter_map(|hit| hit.primary.as_ref().map(|g| g.guardian_id)).collect()
+    } else {
+        Vec::new()
+    };
+    let guardian_people: HashMap<Uuid, Uuid> = if guardian_ids.is_empty() {
+        HashMap::new()
+    } else {
+        req.tx.query_typed(
+            "SELECT id, person_id FROM public.guardians WHERE school_id = (SELECT app.current_school_id()) AND id = ANY($1)",
+            &[(&guardian_ids, db::tokio_postgres::types::Type::UUID_ARRAY)],
+        ).await?.iter().map(|r| (r.get(0), r.get(1))).collect()
+    };
+    let person_ids: Vec<Uuid> = guardian_people.values().copied().collect();
+    let accounts = crate::web::invite::accounts(req, &person_ids).await?;
     let writer = crate::web::conversations::Writer::load(req).await?;
     let needle = arabic::normalise(&state.q);
     let current = |e: &&EnrolmentRow| e.starts_on <= d.on && e.ends_on.is_none_or(|end| end > d.on);
@@ -532,30 +549,50 @@ async fn roster_listing(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, d
         {
             items.push(DvAction { label: tr.t("conversations-write-guardian"), ..action });
         }
+        let invite = hits.get(&student).and_then(|hit| hit.primary.as_ref())
+            .and_then(|guardian| guardian_people.get(&guardian.guardian_id))
+            .map(|person| crate::web::invite::offer(actor, tr, accounts.get(person), *person, Some(domain::Role::Guardian), &group_path(actor, group)))
+            .unwrap_or_default();
         let mut cells = vec![Cell::plain(name.to_string())];
         let mut second = Vec::new();
         if let Some(hit) = hits.get(&student) {
             let pupil = directory::row_of(hit, tr, actor, false);
             let born = day(hit.date_of_birth, tr);
-            let (mut guardian, guardian_id) = directory::guardian_cell(tr, hit);
+            let (guardian_detail, guardian_id) = directory::guardian_cell(tr, hit);
+            let primary = hit.primary.as_ref();
+            let mut guardian = primary
+                .map(|g| crate::page::display_name(g.name_ar.as_deref(), g.name_latin.as_deref()))
+                .unwrap_or_else(|| "–".to_string());
+            let relationship = primary.and_then(|g| g.relationship).map(|r| {
+                let gender = if hit.sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
+                tr.t_args(r.message_key(), &Args::new().gender(gender))
+            }).unwrap_or_else(|| "–".to_string());
             second.push(born.clone());
             if guardian_id.is_some() {
-                second.push(guardian.clone());
+                second.push(guardian_detail);
             }
             if print {
                 guardian = guardians.get(&student).map(|n| n.join("، ")).unwrap_or_default();
             }
             let href = guardian_id.filter(|_| may_open_guardian).map(|id| school_path(&actor.school.slug, format_args!("/{}/guardians/{id}", actor.role.as_str()))).unwrap_or_default();
             let kind = if hit.status == StudentStatus::Enrolled { "present" } else { pupil.chip_kind };
-            cells.extend([Cell::plain(born), Cell::link(guardian, href), Cell::ltr_text(pupil.number), Cell::chip(kind, pupil.status)]);
+            cells.extend([Cell::plain(born), Cell::link(guardian, href)]);
+            if !print {
+                cells.push(Cell::plain(relationship));
+            }
+            cells.extend([Cell::ltr_text(pupil.number), Cell::chip(kind, pupil.status)]);
+            if !accounts.is_empty() {
+                cells.push(invite.cell());
+            }
         }
+        items.extend(invite.items);
         Row {
             id: id.to_string(),
             name: name.to_string(),
             href: if office { record_path(actor, student) } else { String::new() },
             second: second.join(" · "),
             cells,
-            actions: RowActions { button: None, items },
+            actions: RowActions { button: invite.button, items },
             day: None,
             selected: false,
             ..Default::default()
@@ -591,10 +628,15 @@ async fn roster_listing(req: &Request<'_>, tr: Translator, fmt: &SchoolFormat, d
         status.trail = true;
         columns.extend([
             listing::column(tr, "born", "students-detail-dob", 16),
-            listing::column(tr, "guardian", if print { "inbox-guardians" } else { "students-col-guardian" }, 28),
-            number,
-            status,
+            listing::column(tr, "guardian", if print { "inbox-guardians" } else { "students-col-guardian" }, 25),
         ]);
+        if !print {
+            columns.push(listing::column(tr, "relationship", "guardians-field-relationship", 15));
+        }
+        columns.extend([number, status]);
+        if !accounts.is_empty() {
+            columns.push(listing::column(tr, "account", "invite-account-column", 16));
+        }
     }
     Ok(listing::Listing {
         id: "roster",
@@ -763,6 +805,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, pq: &str, state: 
         timetable_href: format!("{}/{}/timetable", groups_path(actor), g.id),
         progress_href: progress_href(actor, g.id),
         weekly_days,
+        capacity_summary: g.capacity.map_or_else(|| tr.t("groups-capacity-none"), |c| fmt.digits(&c.to_string())),
         notice: view.notice.clone(),
         problem: view.problem.clone(),
         facts: facts(tr, &fmt, g),

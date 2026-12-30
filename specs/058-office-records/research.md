@@ -1,0 +1,9 @@
+# Research for 058
+
+| Decision | Rationale | Alternative considered |
+| --- | --- | --- |
+| Extend current record forms | `web/students/record.rs` and `guardians.rs` already validate writes. A desktop form can retain the same labels and field positions and reuse the app’s inputs. Keep the standalone forms for full corrections and existing clients. Build the inline update from permitted fields explicitly so hidden fields cannot be cleared or overwritten. | A separate records API would duplicate validation and authorization. |
+| Extend the existing reorder operation | `db/src/links.rs::reorder` locks the student and checks the submitted guardian set. It replaces moved periods and writes audit events. The set check misses a stale tab with the same guardians. Compare ordered active link IDs under that lock and keep the existing `reorder` history marker on replacement rows and write the supplied reason to the audit event. Parse all IDs strictly. | Client-only checking loses races. A new revision column duplicates existing versioned link identities. |
+| Keep permissions on the existing dated link path | `web/students/links.rs` and `app/src/links.rs` already handle change, reauthorization, reason and effective date. Both views can show the same scoped result. | Three independent write endpoints could leave a partial edit. |
+| Keep the shared data view | The guardian index already builds a listing in `web/students/guardians.rs`. Use the same search, sort, printing, selection and column machinery for both lists. | A custom roster table would duplicate state and print semantics. |
+| Scope the report presentation | `web/progress.rs` builds report stats and previous-period data. The print builder is separate. Apply the summary exception only to the six-view rollout’s desktop office surface. Use the existing viewport CSS boundary for phone fallback. | Dropping previous-period calculation globally would change family and phone views. |
