@@ -55,7 +55,8 @@ async fn may_record(req: &Request<'_>, auth: &Auth, group: Uuid) -> Result<(), P
 struct Pupil {
     id: Uuid,
     name: String,
-    preference: Preference,
+    /// `None` until someone chooses one.
+    preference: Option<Preference>,
     /// Recorded absent on the date, whether or not families see it yet.
     absent: bool,
     suggested: Option<Interval>,
@@ -92,13 +93,13 @@ async fn class(req: &Request<'_>, auth: &Auth, tr: Translator, fmt: &SchoolForma
         .into_iter()
         .map(|p| {
             let entries = history.get(&p.student_id).map_or(&[][..], Vec::as_slice);
-            let preference = units.get(&p.student_id).copied().unwrap_or_default();
+            let preference = units.get(&p.student_id).copied();
             Pupil {
                 id: p.student_id,
                 name: p.name,
                 preference,
                 absent: absent.contains(&p.student_id),
-                suggested: rules::next_passage(entries.iter().map(|e| &e.lesson), preference),
+                suggested: preference.and_then(|u| rules::next_passage(entries.iter().map(|e| &e.lesson), u)),
                 recorded: entries
                     .iter()
                     .filter(|e| e.lesson.taught_on == date)
@@ -115,8 +116,11 @@ fn mark_text(tr: Translator, fmt: &SchoolFormat, mark: u32) -> String {
     tr.t_args("progress-mark-value", &Args::new().str("mark", digits(mark)).str("max", digits(rules::MAX_MARK)))
 }
 
-fn unit_label(tr: Translator, fmt: &SchoolFormat, preference: Preference) -> String {
-    tr.t_args("progress-unit-current", &Args::new().str("unit", maps::unit_name(tr, fmt, preference)))
+fn unit_label(tr: Translator, fmt: &SchoolFormat, preference: Option<Preference>) -> String {
+    match preference {
+        Some(p) => tr.t_args("progress-unit-current", &Args::new().str("unit", maps::unit_name(tr, fmt, p))),
+        None => tr.t("progress-unit-missing"),
+    }
 }
 
 /// The date of the sheet: a missing, unreadable or future one is today.
@@ -205,8 +209,8 @@ fn row_view(words: &Words<'_>, p: Pupil, kept: Option<Kept>) -> RowView {
         recorded: p.recorded,
         id: kept.id,
         passage: passage.map(|i| passage_text(tr, fmt, i)).unwrap_or_default(),
-        previous: passage.is_some_and(|i| p.preference.before(i).is_some()),
-        next: passage.is_some_and(|i| p.preference.after(i).is_some()),
+        previous: passage.is_some_and(|i| p.preference.is_some_and(|u| u.before(i).is_some())),
+        next: passage.is_some_and(|i| p.preference.is_some_and(|u| u.after(i).is_some())),
         choosing: kept.choosing,
         touched,
         saved: false,
@@ -338,7 +342,7 @@ async fn save(
     let words = Words { tr, fmt: &fmt, absent: absent_word(&req, &auth, tr).await?, date, now_ms: (config.now_ms)() };
     // The pupil is one of this group's, whatever else the teacher teaches.
     let before = class(&req, &auth, tr, &fmt, group, date, Some(student)).await?;
-    let unit = before.pupils.first().map(|p| p.preference).unwrap_or_default();
+    let unit = before.pupils.first().and_then(|p| p.preference);
 
     let mut values = Values::of(&form);
     // A page or verses typed in the open chooser replace the proposed passage.
@@ -347,8 +351,8 @@ async fn save(
     let mut kept = Kept { id, form: Values::default(), choosing: typed || form.optional("choosing").is_some(), errors: super::Errors::new(), warning: String::new() };
     let mut status = StatusCode::OK;
     let moved = match (step.as_str(), picked(&values.passage)) {
-        ("previous", Some(i)) => unit.before(i),
-        ("next", Some(i)) => unit.after(i),
+        ("previous", Some(i)) => unit.and_then(|u| u.before(i)),
+        ("next", Some(i)) => unit.and_then(|u| u.after(i)),
         _ => None,
     };
     if let Some(passage) = moved {
@@ -413,11 +417,11 @@ fn surahs_json() -> Value {
 }
 
 /// A passage with the units before and after it.
-fn choice_json(tr: Translator, fmt: &SchoolFormat, preference: Preference, passage: Interval) -> Value {
+fn choice_json(tr: Translator, fmt: &SchoolFormat, preference: Option<Preference>, passage: Interval) -> Value {
     let one = |i: Interval| json!({ "passage": positions(i), "label": passage_text(tr, fmt, i) });
     let mut choice = one(passage);
-    choice["previous"] = preference.before(passage).map_or(Value::Null, one);
-    choice["next"] = preference.after(passage).map_or(Value::Null, one);
+    choice["previous"] = preference.and_then(|u| u.before(passage)).map_or(Value::Null, one);
+    choice["next"] = preference.and_then(|u| u.after(passage)).map_or(Value::Null, one);
     choice
 }
 
@@ -463,12 +467,12 @@ pub(crate) async fn options_json(auth: Auth, db: Db, student: Uuid, query: HashM
     recorder(&req, &auth, student).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let preference = progress::preference(&req.tx, student).await.map_err(|e| auth.internal(e))?;
+    let preference = progress::preference(&req.tx, student).await.map_err(|e| auth.internal(e))?.map(|c| c.preference);
     let selected = match query.get("passage") {
         Some(raw) => Some(picked(raw).ok_or_else(|| invalid(&auth, tr, super::Errors::from([("page", "progress-error-passage")])))?),
         None => {
             let lessons = progress::lessons(&req.tx, student).await.map_err(|e| auth.internal(e))?;
-            rules::next_passage(lessons.iter().map(|e| &e.lesson), preference)
+            preference.and_then(|u| rules::next_passage(lessons.iter().map(|e| &e.lesson), u))
         }
     };
     let body = json!({

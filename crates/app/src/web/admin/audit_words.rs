@@ -54,6 +54,7 @@ const FIELDS: &[(&str, &str, As)] = &[
     ("merged_from", "audit-field-merged-from", Name),
     ("merged_into", "audit-field-merged-into", Name),
     ("flags_united", "audit-field-flags-united", Plain),
+    ("on_paper", "audit-field-on-paper", Plain),
     ("payer", "audit-field-payer", Name),
     ("person_id", "audit-field-staff-member", Name),
     ("staff_id", "audit-field-staff-member", Name),

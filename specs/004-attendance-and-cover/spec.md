@@ -359,3 +359,11 @@ counts for the same timetable shape.
 - Teachers use their own phones; intermittent connectivity is expected in classrooms.
 - Cover allowances and pay adjustments are approved and recorded in feature 007.
 - Message notices about cover or room changes are sent through the inbox (feature 005).
+
+## Amendment (2026-12-29): teachers on paper
+
+Takes effect when [061](../061-paper-teachers/spec.md) is built.
+
+- **FR-018**: a teacher who works on paper gets no reminder of an outstanding register (061 FR-002).
+- **FR-023**: an absence the office enters from a sheet on a later day appears on the child's page without an
+  alert (061 FR-021).

@@ -84,6 +84,9 @@ fun CheckInScreen(
     context: ScanContext? = null,
     /** After a result the register or Home refreshes from the school; called on every accepted scan. */
     onAccepted: () -> Unit = {},
+    /** 061: the office's paper sheets, read by the same camera; null when the person may not. */
+    paper: com.manbitna.app.api.PaperApi? = null,
+    onSheet: (String) -> Unit = {},
     /** The way on without a camera: the day's registers at the entrance, the register itself in a class. */
     onManual: () -> Unit = onBack,
 ) {
@@ -95,6 +98,8 @@ fun CheckInScreen(
     var retry by remember { mutableIntStateOf(0) }
     val isRoot = onBack === LocalMbShell.current.rootBack
     if (!isRoot) BackHandler(onBack = onBack)
+    var found by remember { mutableStateOf<com.manbitna.app.api.PaperSheet?>(null) }
+    var unknown by remember { mutableStateOf(false) }
     LaunchedEffect(vm) { vm.loadRecent() }
     // The camera stops with the app; what the last scan showed does not wait for the person's return.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { vm.clear() }
@@ -120,10 +125,26 @@ fun CheckInScreen(
         onDismiss = vm::dismiss,
         onReconcile = { scope.launch { vm.reconcile(); onAccepted() } },
         modifier = modifier,
+        hint = if (paper != null) R.string.paper_scan_hint else R.string.scan_frame_hint,
+        sheet = {
+            if (unknown) MbBanner(MbBannerKind.Error, stringResource(R.string.paper_error_unknown))
+            found?.let { com.manbitna.app.paper.PaperFoundCard(it) { onSheet(it.id) } }
+        },
         camera = {
             CameraPreview(
                 active = vm.capturing && problem != CameraProblem.Missing,
-                onCode = { code -> scope.launch { vm.scanned(code); onAccepted() } },
+                onCode = { code ->
+                    if (paper != null && com.manbitna.app.paper.isSheetCode(code)) {
+                        scope.launch {
+                            found = runCatching { paper.resolve(code).sheet }.getOrNull()
+                            unknown = found == null
+                        }
+                    } else {
+                        found = null
+                        unknown = false
+                        scope.launch { vm.scanned(code); onAccepted() }
+                    }
+                },
                 onProblem = { problem = it },
                 useFront = front,
                 onCameras = { twoCameras = it },
@@ -152,6 +173,9 @@ fun ScanContent(
     onDismiss: () -> Unit,
     onReconcile: () -> Unit,
     modifier: Modifier = Modifier,
+    hint: Int = R.string.scan_frame_hint,
+    /** 061: what a sheet's code found, under the camera. */
+    sheet: @Composable () -> Unit = {},
     camera: @Composable () -> Unit,
 ) {
     val colors = LocalMbColors.current
@@ -189,7 +213,7 @@ fun ScanContent(
                     }
                 }
                 BasicText(
-                    stringResource(R.string.scan_frame_hint),
+                    stringResource(hint),
                     Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(space.s3),
                     style = type.caption.copy(color = colors.onMain),
                 )
@@ -212,6 +236,7 @@ fun ScanContent(
                     MbButton(stringResource(R.string.scan_camera_switch), onSwitchCamera, Modifier.fillMaxWidth(), variant = MbButtonVariant.Quiet, icon = R.drawable.ic_refresh_cw)
                 }
             }
+            sheet()
             // Ready for a card only with a camera to read it.
             if (state != CheckInState.Ready || cameraProblem == null) {
                 Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { ScanResult(state, onReconcile) }
@@ -321,7 +346,9 @@ fun EntranceScanPage(
     onBack: () -> Unit,
     onRegisters: () -> Unit,
     modifier: Modifier = Modifier,
+    paper: com.manbitna.app.api.PaperApi? = null,
+    onSheet: (String) -> Unit = {},
 ) {
     val vm = remember(api, identity) { CheckInViewModel(api, null, onSignInExpired) }
-    CheckInScreen(vm, onBack, modifier, onManual = onRegisters)
+    CheckInScreen(vm, onBack, modifier, onManual = onRegisters, paper = paper, onSheet = onSheet)
 }

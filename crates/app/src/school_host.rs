@@ -289,7 +289,7 @@ pub(crate) async fn route(
                 | "/mcp"
                 | "/.well-known/apple-app-site-association"
         ) || (read && matches!(path, "/school.webmanifest" | "/school-touch.png" | "/school-icon.svg"))
-            || ["/account/mcp-tokens/", "/i/", "/inbox/open/", "/logos/"]
+            || ["/account/mcp-tokens/", "/i/", "/inbox/open/", "/logos/", "/p/"]
                 .iter()
                 .any(|prefix| path.starts_with(prefix));
         if !public_or_account {

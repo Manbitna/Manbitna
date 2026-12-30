@@ -31,6 +31,7 @@ private val OFFICE_PLACES = listOf(
         tab("absent", SchoolPage.AbsentPupils, R.string.place_absent),
         tab("cover", SchoolPage.CoverDesk, R.string.place_cover),
         tab("release", SchoolPage.ReleaseQueue, R.string.place_release),
+        tab("sheets", SchoolPage.Paper, R.string.paper_title),
     ),
     place(
         "week", R.string.nav_timetable, R.drawable.ic_calendar_days,

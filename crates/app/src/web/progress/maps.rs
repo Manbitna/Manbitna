@@ -80,7 +80,7 @@ struct Asked {
 }
 
 impl Asked {
-    fn read(query: &HashMap<String, String>, stored: Preference) -> Asked {
+    fn read(query: &HashMap<String, String>, stored: Preference, chosen: bool) -> Asked {
         let number = |k: &str| query.get(k).and_then(|v| arabic::digits::fold_digits(v.trim()).parse::<u32>().ok());
         let at = number("p").filter(|p| Interval { from: *p, to: p.saturating_add(1) }.is_valid());
         let preview = number("unit").and_then(Unit::from_number).map(|unit| {
@@ -91,7 +91,7 @@ impl Asked {
             // "Start from the short surahs" is the last hizb.
             hizb: if query.contains_key("jump") { Some(60) } else { number("hizb").filter(|h| (1..=60).contains(h)) },
             at,
-            preview: preview.filter(|p| !same_display(*p, stored)),
+            preview: preview.filter(|p| !chosen || !same_display(*p, stored)),
             picker: query.contains_key("units"),
         }
     }
@@ -322,6 +322,9 @@ struct Picker {
     close_href: String,
     units: Vec<Choice>,
     unit: String,
+    surahs: Vec<Choice>,
+    start_surah: String,
+    start_verse: String,
     size: String,
     /// A unit of the map as the shown setting cuts it.
     example: String,
@@ -452,8 +455,11 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
     let repeated = |t: Totals| repeated_text(tr, &fmt, t);
     let periods = Periods::load(req, tr, &fmt, query).await.map_err(|e| auth.internal(e))?;
 
-    let stored = progress::preference(&req.tx, subject.id).await.map_err(|e| auth.internal(e))?;
-    let asked = Asked::read(query, stored);
+    let chosen = progress::preference(&req.tx, subject.id).await.map_err(|e| auth.internal(e))?;
+    // Without a choice the map still needs a cut to draw: pages, and nothing is suggested (061 FR-031).
+    let stored = chosen.map(|c| c.preference).unwrap_or_default();
+    let asked = Asked::read(query, stored, chosen.is_some());
+    let unset = chosen.is_none() && asked.preview.is_none();
     let shown = asked.preview.unwrap_or(stored);
     let can_set = actor.role != Role::Guardian && actor.role != Role::Student && may(req, Action::SetLearningUnit, subject.id).await;
     // Nothing is recorded in a unit that is only being previewed.
@@ -646,9 +652,12 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
             (at.map(|at| link(shown.containing(*at), tr.t("progress-next"))), Vec::new(), Vec::new())
         }
         Map::Memorization => {
-            let revise = due.iter().take(3).map(|(_, u)| link(*u, memory_mark(tr, coverage.state(*u)).label)).collect();
-            let plan = plan(&all, &coverage, shown, part.from, due.first().map(|(_, u)| *u))
+            let suggest = usize::from(!unset);
+            let revise = due.iter().take(3 * suggest).map(|(_, u)| link(*u, memory_mark(tr, coverage.state(*u)).label)).collect();
+            let from = chosen.and_then(|c| c.start).unwrap_or(part.from);
+            let plan = plan(&all, &coverage, shown, from, due.first().map(|(_, u)| *u))
                 .into_iter()
+                .take(3 * suggest)
                 .map(|(kind, u)| link(u, tr.t(&format!("progress-kind-{kind}"))))
                 .collect();
             (None, revise, plan)
@@ -709,6 +718,11 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
         open_href: format!("{}&units=1", address.to(map, hizb, asked.at)),
         close_href: address.to(map, hizb, asked.at),
         units: Unit::ALL.map(|u| Choice::new(u.number().to_string(), tr.t(&format!("progress-unit-choice-{}", u.as_str())))).to_vec(),
+        surahs: std::iter::once(Choice::new("", tr.t("progress-surah-none")))
+            .chain((1..=rules::SURAHS).zip(warsh::SURAH_NAMES).map(|(n, name)| Choice::new(n.to_string(), format!("{} · {name}", digits(n)))))
+            .collect(),
+        start_surah: chosen.and_then(|c| c.start).map(|s| (s / rules::SCALE).to_string()).unwrap_or_default(),
+        start_verse: chosen.and_then(|c| c.start).map(|s| (s % rules::SCALE).to_string()).unwrap_or_default(),
         unit: shown.unit.number().to_string(),
         size: shown.size.to_string(),
         example: {
@@ -827,7 +841,10 @@ pub(super) async fn build(req: &Request<'_>, auth: &Auth, subject: Subject, map:
         period_kind: periods.kind.as_str(),
         period_on: periods.on.to_string(),
         repetition: map == Map::Repetition,
-        unit_label: tr.t_args("progress-unit-current", &Args::new().str("unit", unit_name(tr, &fmt, shown))),
+        unit_label: match unset {
+            true => tr.t("progress-unit-missing-map"),
+            false => tr.t_args("progress-unit-current", &Args::new().str("unit", unit_name(tr, &fmt, shown))),
+        },
         preview,
         picker,
         can_set,
@@ -895,7 +912,14 @@ async fn save_unit(
     let (Some(unit), Some(size)) = (unit, size) else { return Err(auth.problem(ProblemCode::ValidationFailed)) };
     // Another school's pupil is not found.
     db::students::get(&req.tx, student).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    progress::set_preference(&req, uuid_v7((config.now_ms)()), student, Preference { unit, size })
+    let start = match (number("start_surah"), number("start_verse")) {
+        (Some(surah), verse) => {
+            let verse = verse.unwrap_or(1);
+            Some(rules::verses(surah, verse, verse).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?.from)
+        }
+        _ => None,
+    };
+    progress::set_preference(&req, uuid_v7((config.now_ms)()), student, Preference { unit, size }, start)
         .await
         .map_err(|e| auth.internal(e))?;
     let back = if form.text("back") == Map::Repetition.path() { Map::Repetition } else { Map::Memorization };

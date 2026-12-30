@@ -29,6 +29,7 @@ pub mod attendance;
 pub mod auth;
 pub mod calendar;
 pub mod check_in;
+pub mod paper;
 pub mod changes;
 pub mod context;
 pub mod conversations;
@@ -87,6 +88,7 @@ pub fn routes() -> Router<Config> {
         .merge(schedule::routes())
         .merge(registers::routes())
         .merge(check_in::routes())
+        .merge(paper::routes())
         .merge(absences::routes())
         .merge(cover::routes())
         .merge(attendance::routes())

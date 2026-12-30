@@ -487,3 +487,10 @@ show the right states and counts, and nothing else.
   not part of 040.
 - 038's "flag to office" action from the register row is 038's concern; this spec adds only «ملاحظة».
 - Proposed Arabic strings (NOTES.md) need review by an Arabic-speaking school user before release.
+
+## Amendment (2026-12-29): teachers on paper
+
+Takes effect when [061](../061-paper-teachers/spec.md) is built.
+
+- **FR-001**: a director may enter a note in the name of a teacher who could have written it. The teacher is the
+  author; the record keeps the director who entered it (061 FR-018, FR-036). Administrators still cannot.

@@ -40,6 +40,7 @@ extension SchoolPage {
         case .Search: "search"
         case .Scan: "camera"
         case .Guardians, .FamilyProfiles: "users"
+        case .Paper: "file-text"
         case .OwnStaff, .OwnStudentProfile: "user"
         case .ReportMyAbsence, .MyAbsences: "file-text"
         case .Enquiry: "message-circle"
@@ -240,6 +241,11 @@ private struct ShellContent: View {
         )
         .onChange(of: navigation) { _, new in onSave(new.save()) }
         .onChange(of: app.inbox?.pending, initial: true) { _, pending in showPending(pending) }
+        .onChange(of: app.pendingSheet, initial: true) { _, code in
+            guard let code, access.allows(.Paper) else { return }
+            app.pendingSheet = nil
+            navigation.push(SchoolRoute(.Paper, prefill: ["sheet": code]))
+        }
         .onChange(of: app.inbox?.pendingStaffAlert, initial: true) { _, alert in showStaffAlert(alert) }
         .task(id: logoPath) {
             logo = nil

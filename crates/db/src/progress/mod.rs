@@ -377,9 +377,45 @@ pub async fn practise(
     Ok(true)
 }
 
-/// The pupil's learning unit; a page when none was ever set (FR-017).
-pub async fn preference(tx: &impl GenericClient, student: Uuid) -> Result<Preference> {
-    Ok(preferences(tx, &[student]).await?.remove(&student).unwrap_or_default())
+/// What a pupil's learning was set to: the unit, and where they start if someone said (061 FR-033).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Chosen {
+    pub preference: Preference,
+    pub start: Option<u32>,
+}
+
+/// The pupil's learning unit; `None` when nobody ever chose one (061 FR-031).
+pub async fn preference(tx: &impl GenericClient, student: Uuid) -> Result<Option<Chosen>> {
+    let rows = tx
+        .query_typed(
+            "SELECT unit::int, verse_group_size::int, start_pos FROM progress_preferences WHERE student_id = $1 ORDER BY position DESC LIMIT 1",
+            &[(&student, Type::UUID)],
+        )
+        .await?;
+    let Some(row) = rows.first() else { return Ok(None) };
+    let unit = Unit::from_number(number(row.try_get(0)?)).unwrap_or_default();
+    let start: Option<i32> = row.try_get(2)?;
+    Ok(Some(Chosen { preference: Preference { unit, size: number(row.try_get(1)?) }, start: start.map(number) }))
+}
+
+/// Which of these pupils have no unit yet.
+pub async fn without_unit(tx: &impl GenericClient, students: &[Uuid]) -> Result<Vec<Uuid>> {
+    let rows = tx
+        .query_typed(
+            "SELECT s FROM unnest($1) s WHERE NOT EXISTS (SELECT FROM progress_preferences p WHERE p.student_id = s)",
+            &[(&students, Type::UUID_ARRAY)],
+        )
+        .await?;
+    Ok(rows.iter().map(|r| r.try_get(0)).collect::<std::result::Result<_, _>>()?)
+}
+
+/// Sets one unit for the pupils who have none, leaving the others as they are (061 FR-032).
+pub async fn set_missing_preference(req: &Request<'_>, students: &[Uuid], new: Preference, id: impl Fn() -> Uuid) -> Result<usize> {
+    let missing = without_unit(&req.tx, students).await?;
+    for student in &missing {
+        set_preference(req, id(), *student, new, None).await?;
+    }
+    Ok(missing.len())
 }
 
 /// The learning units of several pupils; one with no setting is left out.
@@ -406,16 +442,18 @@ pub async fn sheet_of(tx: &impl GenericClient, students: &[Uuid], on: NaiveDate)
 }
 
 /// Sets the pupil's learning unit and audits the change (FR-025). Nothing recorded moves (FR-019).
-pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Preference) -> Result<()> {
+/// A `start` of `None` keeps the one already set.
+pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Preference, start: Option<u32>) -> Result<()> {
     let old = preference(&req.tx, student).await?;
-    if old == new {
+    let start = start.or(old.and_then(|o| o.start));
+    if old == Some(Chosen { preference: new, start }) {
         return Ok(());
     }
     let small = |n: u32| i16::try_from(n).unwrap_or(i16::MAX);
     req.tx
         .execute_typed(
-            "INSERT INTO progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id) \
-             VALUES ($1, $2, $3, $4, $5, $6)",
+            "INSERT INTO progress_preferences (school_id, id, student_id, unit, verse_group_size, actor_membership_id, start_pos) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
             &[
                 (&req.actor.school_id, Type::UUID),
                 (&id, Type::UUID),
@@ -423,15 +461,20 @@ pub async fn set_preference(req: &Request<'_>, id: Uuid, student: Uuid, new: Pre
                 (&i16::from(new.unit.number()), Type::INT2),
                 (&small(new.size.clamp(1, MAX_GROUP)), Type::INT2),
                 (&req.actor.membership_id, Type::UUID),
+                (&start.and_then(|s| i32::try_from(s).ok()), Type::INT4),
             ],
         )
         .await?;
     let mut event = AuditEvent::new(actions::UNIT_CHANGED, "progress_preference", student);
-    if old.unit != new.unit {
-        event = event.change("learning_unit", json!(old.unit.as_str()), json!(new.unit.as_str()));
+    let before = old.map(|o| o.preference);
+    if before.map(|p| p.unit) != Some(new.unit) {
+        event = event.change("learning_unit", json!(before.map(|p| p.unit.as_str())), json!(new.unit.as_str()));
     }
-    if old.size != new.size {
-        event = event.change("verse_group_size", json!(old.size), json!(new.size));
+    if before.map(|p| p.size) != Some(new.size) {
+        event = event.change("verse_group_size", json!(before.map(|p| p.size)), json!(new.size));
+    }
+    if old.and_then(|o| o.start) != start {
+        event = event.change("start", json!(old.and_then(|o| o.start)), json!(start));
     }
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(())

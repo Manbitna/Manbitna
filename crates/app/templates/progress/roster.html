@@ -3,6 +3,8 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/data-view.html" as dv %}
 {% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/inputs.html" as inputs %}
 {% block page_head %}<link rel="stylesheet" href="/css/progress.css"><link rel="stylesheet" href="/css/progress-art.css"><script src="/js/data-view.js" defer></script>{% endblock %}
 {% block page %}
 <div class="progress-page stack">
@@ -14,6 +16,20 @@
   <a class="btn" data-variant="secondary" href="{{ exercises_href }}">{{ tr.t("progress-exercises") }}</a>
 </div>
 {% include "progress/_stepper.html" %}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if !missing.is_empty() %}
+{# Closed, so the first row stays on a phone's screen (046 SC-003). #}
+<details class="disclosure-card">
+<summary><b>{{ missing }}</b></summary>
+<form class="disclosure-body stack" method="post" action="{{ unit_action }}">
+  <label>{{ tr.t("progress-unit") }}
+    <select name="unit">{% for c in units %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}</select>
+  </label>
+  {% call inputs::field("size", tr.t("progress-unit-size"), "number", "3", tr.t("progress-unit-size-help")) %}{% endcall %}
+  {% call actions::button(tr.t("progress-group-apply"), "primary", "submit") %}{% endcall %}
+</form>
+</details>
+{% endif %}
 {{ dv::data_view(list) }}
 </div>
 {% endblock %}

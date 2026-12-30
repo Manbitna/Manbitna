@@ -174,6 +174,8 @@ final class AppModel {
     private(set) var savingPreferences = false
     /// An invitation opened from a link, waiting for the sign-in screen (P02).
     var pendingInvitationToken: String?
+    /// 061: a sheet scanned by the phone's camera, opened once a school is.
+    var pendingSheet: String?
     /// The teacher is a verified cover coordinator (set by the cover desk once the school confirmed it).
     var verifiedCoverCoordinator = false
     /// A Spotlight row of another role, waiting for the switch to it (044 FR-023).

@@ -286,6 +286,13 @@ pub enum Action {
     /// The school's deduction per unexcused day (resource: School): the director and the administrator.
     ManageProgressSettings,
 
+    // 061 teachers on paper
+    /// The sheets: listing, printing, checking in, the way of working (resource: School): the office.
+    ManagePaper,
+    /// Record in the name of this teacher, named by their person (resource: Student or Group): the office,
+    /// and only what that teacher could record themself on the date (FR-036).
+    EnterForTeacher(Uuid),
+
     // 040 behaviour notes
     /// Write a behaviour note about a pupil (040 FR-001; resource: Student): a teacher who teaches or
     /// covers the pupil, and the director. Never the administrator, finance, guardians or students.
@@ -805,7 +812,14 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             Role::Teacher => Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id: m.person_id, group_id: *group_id }),
             Role::Guardian | Role::Student | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
-        (ManageProgressSettings, Resource::School(_)) => role_only(role.is_office()),
+        (ManageProgressSettings | ManagePaper, Resource::School(_)) => role_only(role.is_office()),
+        (EnterForTeacher(person_id), Resource::Student { student_id, .. }) if role.is_office() => {
+            Decision::Defer(RelationshipCheck::TeacherTeachesStudent { person_id, student_id: *student_id })
+        }
+        (EnterForTeacher(person_id), Resource::Group { group_id, .. }) if role.is_office() => {
+            Decision::Defer(RelationshipCheck::TeacherTeachesGroup { person_id, group_id: *group_id })
+        }
+        (EnterForTeacher(_), _) => Deny(DenyReason::RoleNotAllowed),
         (RecordProgress, Resource::Student { student_id, .. }) => match role {
             Role::Teacher => teaches(m, *student_id),
             _ => Deny(DenyReason::RoleNotAllowed),
@@ -963,6 +977,12 @@ mod tests {
             // A group's roster: the office, or a teaching assignment; nothing else reaches it.
             let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
             assert_eq!(on(&group, Action::ViewProgress), office, "{role:?}");
+            assert_eq!(on(&Resource::School(SCHOOL_A), Action::ManagePaper), office, "{role:?}");
+            // In a teacher's name: the office only, and only where that teacher teaches (061 FR-036).
+            let entry = Action::EnterForTeacher(PERSON);
+            let pupil = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+            assert_eq!(block_on(can_with(&member(role, &Permission::ALL), entry, &pupil, &all, today())).is_allowed(), office, "{role:?}");
+            assert!(!on(&pupil, entry), "{role:?}");
             assert!(!on(&group, Action::RecordProgress), "{role:?}");
         }
         let elsewhere = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };

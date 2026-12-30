@@ -84,6 +84,7 @@ mod no_pay_fields;
 mod operator_school_setup;
 mod overdue_registers;
 mod profile_photos;
+mod paper;
 mod progress;
 mod reconcile;
 mod request_context;

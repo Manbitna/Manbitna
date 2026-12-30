@@ -306,6 +306,12 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("unreachable", "3")
         // 054 direct messages
         .str("actor", "3")
+        // 061 paper sheets
+        .str("present", "3")
+        .str("others", "3")
+        .str("returned", "3")
+        .str("expected", "3")
+        .str("day", "3")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

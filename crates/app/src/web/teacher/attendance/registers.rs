@@ -701,7 +701,8 @@ pub(crate) async fn submit_nojs(
             late_reason: form.get("late_reason").map(str::to_string),
         }),
         now,
-    };
+            sheet: None,
+        };
 
     match registers::sync_batch(&req, &batch).await {
         Ok(done) if !done.conflicts.is_empty() => conflict_page(req, &auth, &config, session_id, &done.conflicts, String::new(), now, &headers).await,
@@ -784,6 +785,7 @@ async fn mark_remaining_nojs(
             ops,
             submit: None,
             now,
+            sheet: None,
         };
         let done = registers::sync_batch(&req, &batch)
             .await
@@ -832,6 +834,7 @@ async fn clear_nojs(
             ops,
             submit: None,
             now,
+            sheet: None,
         };
         let done = registers::sync_batch(&req, &batch)
             .await

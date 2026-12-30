@@ -266,7 +266,7 @@ fn awaiting_item_json(i: &AwaitingReleaseItem) -> Value {
 pub fn map_register_refusal(r: Refusal, auth: &Auth) -> Problem {
     match r {
         Refusal::NotFound => auth.problem(ProblemCode::NotFound),
-        Refusal::Forbidden => auth.problem(ProblemCode::Forbidden),
+        Refusal::Forbidden | Refusal::PaperTeacher => auth.problem(ProblemCode::Forbidden),
         Refusal::CoverAccessEnded => auth.problem(ProblemCode::CoverAccessEnded),
         Refusal::SessionCancelled => auth.problem(ProblemCode::SessionCancelled),
         Refusal::SessionInFuture => auth.problem(ProblemCode::SessionInFuture),
@@ -357,7 +357,8 @@ pub fn parse_sync_request(
         ops,
         submit,
         now,
-    })
+            sheet: None,
+        })
 }
 
 /// Parses a `CorrectionRequest` JSON object into [`CorrectionBatchInput`]. Shared with web island.

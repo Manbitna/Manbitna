@@ -1,5 +1,6 @@
 package com.manbitna.app.home
 
+import androidx.compose.foundation.layout.fillMaxSize
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -232,6 +233,7 @@ internal fun SchedulingDestination(
     monthNames: String? = null,
     behaviour: com.manbitna.app.api.BehaviourNotesApi? = null, // 040 behaviour notes
     print: suspend (path: String, body: org.json.JSONObject) -> ByteArray = { _, _ -> ByteArray(0) }, // 046
+    paper: com.manbitna.app.api.PaperApi? = null, // 061
     campuses: suspend () -> List<NamedRef> = { emptyList() },
     /** Opens the groups page of the web: the app has no form for a new group. */
     onNewGroup: () -> Unit = {},
@@ -278,6 +280,7 @@ internal fun SchedulingDestination(
             val vm = rememberKept("staff-detail", api) { StaffViewModel(api) }
             StaffDetailScreen(
                 vm, route.id, route.page == SchoolPage.OwnStaff, back, modifier, today = today,
+                paper = paper.takeIf { route.page == SchoolPage.StaffDetail && access.allows(SchoolPage.Paper) },
                 onOpenWeek = route.id?.takeIf { route.page == SchoolPage.StaffDetail }?.let { id ->
                     { open(subjectWeek(SubjectKind.Teacher, id)) }
                 },

@@ -157,7 +157,7 @@ async fn the_apple_app_site_association_is_public_on_every_host_and_nothing_else
         .layer(axum::Extension(AppleAppIds::from_csv(" ABCDE12345.com.manbitna.app , ABCDE12345.com.manbitna.app")));
     let expected = serde_json::json!({"applinks": {"details": [{
         "appIDs": ["ABCDE12345.com.manbitna.app"],
-        "components": [{"/": "/i/*"}, {"/": "/inbox/open/*"}],
+        "components": [{"/": "/i/*"}, {"/": "/inbox/open/*"}, {"/": "/p/*"}],
     }]}});
     let (res, text) = send(&configured, get_req(PATH, &[("host", "manbitna.com")])).await;
     assert_eq!((res.status(), body(&text)), (StatusCode::OK, expected.clone()), "apex");

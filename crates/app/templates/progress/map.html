@@ -195,6 +195,14 @@
         {% for c in picker.units %}{% if loop.index0 >= 3 %}{% include "progress/_unit_choice.html" %}{% endif %}{% endfor %}
       </div>
     </fieldset>
+    {% if can_set %}
+    <div class="progress-size">
+      <label>{{ tr.t("progress-start") }}
+        <select name="start_surah">{% for c in picker.surahs %}<option value="{{ c.value }}"{% if c.value == picker.start_surah %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</select>
+      </label>
+      {% call inputs::field("start_verse", tr.t("progress-start-verse"), "number", picker.start_verse, "") %}{% endcall %}
+    </div>
+    {% endif %}
     <div class="progress-example"><b>{{ tr.t("progress-unit-example") }}</b><output id="unit-example">{{ picker.example }}</output></div>
     <div class="sheet-actions">
       {% if can_set %}

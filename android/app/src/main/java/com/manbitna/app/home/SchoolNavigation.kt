@@ -11,6 +11,8 @@ internal enum class SchoolPage {
     ReportMyAbsence, MyAbsences, MyAbsence, OfficeAbsences, OfficeAbsence,
     PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory,
     AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian,
+    // 061: teachers on paper.
+    Paper,
     Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek,
     // 022: global search, tuition desk (006), guardian statement, inventory (021).
     Search, School, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
@@ -107,7 +109,7 @@ internal data class SchoolAccess(
         SchoolPage.Duplicates, SchoolPage.Import, SchoolPage.ImportHistory,
         SchoolPage.Staff, SchoolPage.Employees, SchoolPage.StaffDetail, SchoolPage.Timetables, SchoolPage.Timetable, SchoolPage.Calendar,
         SchoolPage.Changes, SchoolPage.Today, SchoolPage.PickAbsentTeacher,
-        SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils -> office
+        SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils, SchoolPage.Paper -> office
         SchoolPage.Week -> office || role == "teacher"
         SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Register, SchoolPage.Correction,
         SchoolPage.PupilAttendance, SchoolPage.SubjectWeek -> office || role == "teacher"

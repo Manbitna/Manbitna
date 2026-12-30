@@ -28,6 +28,7 @@ enum SchoolPageRouter {
         ActivitiesPages.self,
         SuggestionsPages.self,
         ScanPages.self,
+        PaperPages.self, // 061
         ConversationsPages.self,
         ExtraSessionPages.self,
         PresencePages.self, // 038

@@ -101,8 +101,8 @@ struct SchoolNavigationTests {
         // + BehaviourNotes, MyBehaviourNotes (040 behaviour notes).
         // + NotificationCenter (041).
         // + SessionCancellation (038).
-        // + Recitation (029 FR-032).
-        #expect(SchoolPage.allCases.count == 89)
+        // + Paper (061), Recitation (029 FR-032).
+        #expect(SchoolPage.allCases.count == 90)
     }
 
     /// 028 T015: back from a dated register returns to the screen it came from, after a process restart too.

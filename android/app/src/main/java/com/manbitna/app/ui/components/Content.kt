@@ -277,6 +277,8 @@ fun MbStatusChip(
     label: String,
     modifier: Modifier = Modifier,
     showIcon: Boolean = true,
+    /** A mark of its own when [kind] only gives the colour (061 «عند المعلّم»). */
+    @DrawableRes icon: Int? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -304,7 +306,7 @@ fun MbStatusChip(
         // A plain tag (028) says its meaning in words; the icon is for statuses that need telling apart.
         if (showIcon) {
             Icon(
-                painter = painterResource(statusIconRes(kind)),
+                painter = painterResource(icon ?: statusIconRes(kind)),
                 contentDescription = null,
                 tint = statusColor,
                 modifier = Modifier.size(15.dp),

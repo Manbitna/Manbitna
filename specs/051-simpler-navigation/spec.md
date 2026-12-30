@@ -260,3 +260,7 @@ No new school data.
 
 - 046 (lists, views and tabs), 033 (phone layouts and parity), 044 (search), 041 (notification center) and 018 (directories).
 - 047 is recent; its phone entries must already be in place when this feature moves them.
+
+## Amendment (2026-12-29): teachers on paper
+
+When [061](../061-paper-teachers/spec.md) is built, «اليوم» gets the tab «المتابعة الورقية» for the director and administrators.

@@ -659,6 +659,7 @@ mod tests {
         ("office/changes.html", "what to publish together"),
         ("office/timetables.html", "a week"),
         ("ops/usage.html", "the days of one school"),
+        ("paper/sheet.html", "a form"),
         ("progress/exercises.html", "a form"),
         ("progress/report.html", "a document"),
         ("schedule/subject_week.html", "a week"),
