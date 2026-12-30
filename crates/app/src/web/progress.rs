@@ -311,7 +311,7 @@ fn limited(tr: Translator, key: &str) -> String {
 }
 
 /// The passage in words: «صفحة ٥٦٢ · الملك ١ – ١٢».
-fn passage_text(tr: Translator, fmt: &SchoolFormat, passage: Interval) -> String {
+pub(crate) fn passage_text(tr: Translator, fmt: &SchoolFormat, passage: Interval) -> String {
     let range = verses_text(tr, fmt, passage);
     match rules::as_page(passage) {
         Some(page) => tr.t_args("progress-passage-page", &Args::new().str("page", fmt.digits(&page.to_string())).str("range", range)),

@@ -93,13 +93,14 @@ async fn class(req: &Request<'_>, auth: &Auth, tr: Translator, fmt: &SchoolForma
         .into_iter()
         .map(|p| {
             let entries = history.get(&p.student_id).map_or(&[][..], Vec::as_slice);
-            let preference = units.get(&p.student_id).copied();
+            let chosen = units.get(&p.student_id).copied();
+            let preference = chosen.map(|c| c.preference);
             Pupil {
                 id: p.student_id,
                 name: p.name,
                 preference,
                 absent: absent.contains(&p.student_id),
-                suggested: preference.and_then(|u| rules::next_passage(entries.iter().map(|e| &e.lesson), u)),
+                suggested: chosen.and_then(|c| rules::suggested(entries.iter().map(|e| &e.lesson), c.preference, c.start)),
                 recorded: entries
                     .iter()
                     .filter(|e| e.lesson.taught_on == date)
@@ -475,12 +476,13 @@ pub(crate) async fn options_json(auth: Auth, db: Db, student: Uuid, query: HashM
     recorder(&req, &auth, student).await?;
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let preference = progress::preference(&req.tx, student).await.map_err(|e| auth.internal(e))?.map(|c| c.preference);
+    let chosen = progress::preference(&req.tx, student).await.map_err(|e| auth.internal(e))?;
+    let preference = chosen.map(|c| c.preference);
     let selected = match query.get("passage") {
         Some(raw) => Some(picked(raw).ok_or_else(|| invalid(&auth, tr, super::Errors::from([("page", "progress-error-passage")])))?),
         None => {
             let lessons = progress::lessons(&req.tx, student).await.map_err(|e| auth.internal(e))?;
-            preference.and_then(|u| rules::next_passage(lessons.iter().map(|e| &e.lesson), u))
+            chosen.and_then(|c| rules::suggested(lessons.iter().map(|e| &e.lesson), c.preference, c.start))
         }
     };
     let body = json!({

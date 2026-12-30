@@ -377,7 +377,7 @@ async fn print(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
     let (week, staff) = print_request(&auth, &headers, &body)?;
-    let bytes = crate::paper::print::week(&auth, req, &config, &services, week, &staff).await?;
+    let bytes = crate::paper::print::week(&auth, req, &config, &services, week, &staff, &[]).await?;
     Ok(crate::pdf::file(bytes, "sheets"))
 }
 

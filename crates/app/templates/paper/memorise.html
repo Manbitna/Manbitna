@@ -1,0 +1,79 @@
+{% extends "layouts/app.html" %}
+{# Typing a recitation or a start sheet: the sheet's rows, in the sheet's order (061 FR-017). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+<div class="stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+<p><bdi>{{ subtitle }}</bdi> · {{ state }}</p>
+{% if saved %}{{ fb::banner("success", tr.t("paper-notice-saved"), "", "", tr.t("action-close")) }}{% endif %}
+{% for w in warnings %}{{ fb::banner("warning", w, "", "", tr.t("action-close")) }}{% endfor %}
+{% for e in errors %}{{ fb::banner("danger", e.clone(), "", "", tr.t("action-close")) }}{% endfor %}
+<form class="stack" method="post" action="{{ action }}">
+<input type="hidden" name="batch" value="{{ batch }}">
+{% if start %}
+<fieldset class="card stack">
+  <legend><b>{{ tr.t("progress-group-apply") }}</b></legend>
+  <label>{{ tr.t("progress-unit") }}
+    <select name="all_unit"><option value=""></option>{% for u in units %}<option value="{{ u.value }}"{% if u.value == all_unit %} selected{% endif %}>{{ u.label }}</option>{% endfor %}</select>
+  </label>
+  <label>{{ tr.t("progress-unit-size") }} <input name="all_size" inputmode="numeric" value="{{ all_size }}"></label>
+</fieldset>
+{% endif %}
+{% for l in lines %}
+<fieldset class="card stack">
+  <legend><b><bdi>{{ l.name }}</bdi></b></legend>
+  {% for e in l.errors %}<p role="alert" class="t-small">{{ e }}</p>{% endfor %}
+  {% if !l.closed.is_empty() %}<p>{{ l.closed }}</p>
+  {% elif start %}
+    <label>{{ tr.t("progress-unit") }}
+      <select name="unit_{{ l.id }}"><option value="">{{ tr.t("progress-unit-missing") }}</option>{% for u in units %}<option value="{{ u.value }}"{% if u.value == l.value("unit") %} selected{% endif %}>{{ u.label }}</option>{% endfor %}</select>
+    </label>
+    <label>{{ tr.t("progress-unit-size") }} <input name="size_{{ l.id }}" inputmode="numeric" value="{{ l.value("size") }}"></label>
+    <label>{{ tr.t("progress-surah") }}
+      <select name="surah_{{ l.id }}"><option value=""></option>{% for s in surahs %}<option value="{{ s.value }}"{% if s.value == l.value("surah") %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
+    </label>
+    <label>{{ tr.t("paper-col-verse") }} <input name="verse_{{ l.id }}" inputmode="numeric" value="{{ l.value("verse") }}"></label>
+  {% else %}
+    {% if !l.owed.is_empty() %}<label>{{ tr.t("paper-done") }} <small><bdi>/ {{ l.owed }}</bdi></small> <input name="done_{{ l.id }}" inputmode="numeric" value="{{ l.value("done") }}"></label>{% endif %}
+    {% if !l.new.is_empty() %}
+    <label>{{ tr.t("progress-kind-new") }}: <bdi>{{ l.new }}</bdi>
+      <select name="new_{{ l.id }}"><option value=""></option>{% for w in words %}<option value="{{ w.value }}"{% if w.value == l.value("new") %} selected{% endif %}>{{ w.label }}</option>{% endfor %}</select>
+    </label>
+    <label>{{ tr.t("paper-exact-mark") }} <input name="newmark_{{ l.id }}" inputmode="numeric" value="{{ l.value("newmark") }}"></label>
+    {% endif %}
+    {% if !l.review.is_empty() %}
+    <label>{{ tr.t("paper-col-review") }}: <bdi>{{ l.review }}</bdi>
+      <select name="rev_{{ l.id }}"><option value=""></option>{% for w in words %}<option value="{{ w.value }}"{% if w.value == l.value("rev") %} selected{% endif %}>{{ w.label }}</option>{% endfor %}</select>
+    </label>
+    <label>{{ tr.t("paper-exact-mark") }} <input name="revmark_{{ l.id }}" inputmode="numeric" value="{{ l.value("revmark") }}"></label>
+    {% endif %}
+    <label>{{ tr.t("paper-col-next") }} <input name="repeat_{{ l.id }}" inputmode="numeric" list="repeats" value="{{ l.value("repeat") }}"></label>
+    <details class="disclosure-card"{% if !l.value("osurah").is_empty() %} open{% endif %}>
+      <summary>{{ tr.t("paper-col-other") }}</summary>
+      <div class="disclosure-body stack">
+        <label>{{ tr.t("progress-surah") }}
+          <select name="osurah_{{ l.id }}"><option value=""></option>{% for s in surahs %}<option value="{{ s.value }}"{% if s.value == l.value("osurah") %} selected{% endif %}>{{ s.label }}</option>{% endfor %}</select>
+        </label>
+        <label>{{ tr.t("progress-from") }} <input name="ofrom_{{ l.id }}" inputmode="numeric" value="{{ l.value("ofrom") }}"></label>
+        <label>{{ tr.t("progress-to") }} <input name="oto_{{ l.id }}" inputmode="numeric" value="{{ l.value("oto") }}"></label>
+        <label>{{ tr.t("progress-kind") }}
+          <select name="okind_{{ l.id }}">{% for k in kinds %}<option value="{{ k.value }}"{% if k.value == l.value("okind") %} selected{% endif %}>{{ k.label }}</option>{% endfor %}</select>
+        </label>
+        <label>{{ tr.t("progress-mark-short") }}
+          <select name="oword_{{ l.id }}"><option value=""></option>{% for w in words %}<option value="{{ w.value }}"{% if w.value == l.value("oword") %} selected{% endif %}>{{ w.label }}</option>{% endfor %}</select>
+        </label>
+      </div>
+    </details>
+  {% endif %}
+</fieldset>
+{% endfor %}
+{% if !start %}
+<datalist id="repeats"><option value="5"><option value="10"><option value="20"></datalist>
+<label><input type="checkbox" name="keep" value="1"{% if keep %} checked{% endif %}> {{ tr.t("paper-keep-open") }}</label>
+{% endif %}
+<div>{% call actions::button(tr.t("paper-save"), "primary", "submit") %}{% endcall %}</div>
+</form>
+</div>
+{% endblock %}

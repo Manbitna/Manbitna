@@ -20,6 +20,11 @@
   {% for t in paper %}
   <label><input type="checkbox" name="teacher" value="{{ t.staff }}" checked> <bdi>{{ t.name }}</bdi></label>
   {% endfor %}
+  {% if !classes.is_empty() %}
+  <fieldset class="stack"><legend>{{ tr.t("paper-print-memorise") }}</legend>
+    {% for c in classes %}<label><input type="checkbox" name="memorise" value="{{ c.0 }}"{% if c.2 %} checked{% endif %}> <bdi>{{ c.1 }}</bdi></label>{% endfor %}
+  </fieldset>
+  {% endif %}
   <div>{% call actions::button(tr.t("paper-print"), "primary", "submit") %}{% endcall %}</div>
 </form>
 {% endif %}

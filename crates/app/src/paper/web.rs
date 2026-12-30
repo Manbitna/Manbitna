@@ -19,7 +19,7 @@ use domain::{Action, Resource};
 use i18n::Translator;
 use uuid::Uuid;
 
-use super::{Column, Refused, Standing, code, standing, standings, week_of};
+use super::{Column, Refused, Standing, code, recitation, standing, standings, week_of};
 use crate::Config;
 use crate::auth::{Auth, Token, session_token};
 use crate::data_view::{DataView, DvColumn, ListDef, ListState, Row};
@@ -36,6 +36,8 @@ use crate::services::Services;
 use crate::web::attendance_ui::{allow_action, now_utc};
 use crate::web::students::common::chrome;
 use crate::web::{no_store, render, see_other};
+
+mod memorise;
 
 const SHEETS: ListDef<'static> = ListDef { views: &["all"], filters: &[], aliases: &[] };
 
@@ -72,6 +74,8 @@ struct ListPage {
     week: String,
     paper: Vec<TeacherRow>,
     others: Vec<TeacherRow>,
+    /// `(group, label, ticked)`.
+    classes: Vec<(Uuid, String, bool)>,
     list: DataView,
     check_in: String,
 }
@@ -152,6 +156,8 @@ async fn list(
         return listing::fragment(list, &headers);
     }
     let (on, off): (Vec<_>, Vec<_>) = teachers.into_iter().partition(|t| t.on_paper);
+    let staff: Vec<Uuid> = on.iter().map(|t| t.staff_id).collect();
+    let classes = paper::classes(&req.tx, &staff, today).await.map_err(|e| auth.internal(e))?;
     let row = |t: paper::Teacher| TeacherRow { person: t.person_id, staff: t.staff_id, name: t.name, on_paper: t.on_paper };
     let page = ListPage {
         back_href: home_path(&req.actor.school.slug, req.actor.role),
@@ -160,6 +166,7 @@ async fn list(
         week: day.to_string(),
         paper: on.into_iter().map(row).collect(),
         others: off.into_iter().map(row).collect(),
+        classes,
         list,
         check_in: format!("{base}/check-in"),
         layout,
@@ -198,7 +205,8 @@ async fn print(auth: Auth, State(config): State<Config>, Extension(db): Extensio
     if wanted.is_empty() {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
-    let bytes = super::print::week(&auth, req, &config, &services, day, &wanted).await?;
+    let memorise: Vec<Uuid> = form.all("memorise").into_iter().filter_map(|v| Uuid::parse_str(v).ok()).collect();
+    let bytes = super::print::week(&auth, req, &config, &services, day, &wanted, &memorise).await?;
     Ok(pdf::file(bytes, "sheets"))
 }
 
@@ -481,6 +489,11 @@ async fn sheet(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
     let found = found(&req, &auth, &config, params.get("id").map_or("", String::as_str)).await?;
+    if matches!(found.sheet.kind, Kind::Recitation | Kind::Start) {
+        let page = memorise::view(&req, &auth, &config, &found, &Form::default(), &[], query.contains_key("saved")).await?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        return Ok(no_store(render(axum::http::StatusCode::OK, &page, &HeaderMap::new())?));
+    }
     let notice = match query.contains_key("sent") {
         true => crate::page::translator_for_actor(&req.actor).t("paper-notice-sent"),
         false => String::new(),
@@ -501,10 +514,28 @@ async fn enter(
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = open(&auth, &mut conn).await?;
     let found = found(&req, &auth, &config, params.get("id").map_or("", String::as_str)).await?;
+    let form = Form::parse(&body);
+    if matches!(found.sheet.kind, Kind::Recitation | Kind::Start) {
+        match memorise::save(&req, &found, &form, || uuid_v7((config.now_ms)())).await {
+            Ok(()) => {
+                let to = format!("{}/{}?saved=1", base(&req), found.sheet.id);
+                req.commit().await.map_err(|e| auth.internal(e))?;
+                return Ok(see_other(&to));
+            }
+            Err(recitation::Refused::Db(e)) => return Err(auth.internal(e)),
+            Err(recitation::Refused::Rows(errors)) => {
+                // Nothing of a refused sheet is kept; what was typed stays in the form.
+                req.rollback().await.map_err(|e| auth.internal(e))?;
+                let req = open(&auth, &mut conn).await?;
+                let page = memorise::view(&req, &auth, &config, &found, &form, &errors, false).await?;
+                req.commit().await.map_err(|e| auth.internal(e))?;
+                return Ok(no_store(render(axum::http::StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?));
+            }
+        }
+    }
     if found.sheet.kind != Kind::Attendance {
         return Err(auth.problem(ProblemCode::NotFound));
     }
-    let form = Form::parse(&body);
     let typed = columns(&form);
     let confirm = form.text("confirm") == "1";
     let mut error = if typed.is_empty() { Some("paper-error-nothing") } else { None };
