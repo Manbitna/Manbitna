@@ -543,7 +543,10 @@ async fn a_teacher_records_a_class_and_one_refusal_loses_nothing() {
     assert!(!reused.body.contains(&format!("value=\"{id}\"")), "a fresh id for what comes next");
     assert_eq!(count().await, 2);
 
-    // The next page is proposed, and can be moved without saving (FR-034).
+    // The next page is proposed once a unit is chosen (061 FR-031), and can be moved without saving (FR-034).
+    let unit = domain::progress::Unit::Page.number().to_string();
+    let chosen = site.form(&format!("/s/sidr/teacher/students/{pupil}/progress/unit"), &teacher, &[("unit", &unit), ("size", "1")]).await;
+    assert_eq!(chosen.status, StatusCode::SEE_OTHER, "{}", chosen.body);
     let positions = |n: u32| {
         let p = domain::progress::page(n).unwrap();
         format!("{}-{}", p.from, p.to)
