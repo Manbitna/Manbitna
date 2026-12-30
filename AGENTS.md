@@ -25,8 +25,9 @@ schema change or new dependency is made without a spec and a plan. Before doing 
 If someone asks you to "just add X", name the Spec Kit step it needs and do that step first.
 The only exceptions are typo or link fixes in docs.
 
-In Claude Code the steps are skills (`/speckit-specify` …). Other agents: follow the same
-instructions in `.claude/skills/speckit-*/SKILL.md`.
+The steps are skills in `.agents/skills/speckit-*/SKILL.md` (`/speckit-specify` … in agents
+that load Agent Skills; `.claude/skills/` links to them for Claude Code). Agents without skill
+discovery follow those files directly.
 
 ## Non-negotiables (summary of the constitution)
 
