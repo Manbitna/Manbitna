@@ -262,6 +262,10 @@ async fn the_template_holds_the_content_of_the_data_model() {
     assert!(n("timetables", "AND status::text = 'published'").await >= 1, "a published timetable");
     assert!(n("sessions", "").await > 0, "the term's sessions are materialised");
     assert!(n("contact_numbers", "AND verified_at IS NULL").await >= 1, "unverified numbers");
+    // 060 FR-026: printable layout-1 sheet plus a past submitted register read from a photo.
+    assert!(n("paper_sheets", "AND layout = 1").await >= 2, "two layout-1 paper sheets");
+    assert!(n("registers", "AND status = 'submitted' AND sheet_id IS NOT NULL AND from_photo").await >= 1, "one photo-read submitted register");
+    assert!(n("paper_sheet_events", "AND kind = 'entered' AND from_photo").await >= 1, "one photo-entered sheet event");
 }
 
 /// 019 FR-017: the demo shows every timetable view with something in it.

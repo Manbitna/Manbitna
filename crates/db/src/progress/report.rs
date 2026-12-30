@@ -83,6 +83,37 @@ pub async fn write_note(req: &Request<'_>, id: Uuid, student: Uuid, term: Uuid, 
     Ok(())
 }
 
+/// Writes multiple term notes from a paper sheet in one statement (061 US5). Each item is `(id, student_id, note)`.
+pub async fn write_notes(req: &Request<'_>, sheet_id: Uuid, from_photo: bool, term_id: Uuid, items: &[(Uuid, Uuid, Note)]) -> Result<()> {
+    if items.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<Uuid> = items.iter().map(|(id, _, _)| *id).collect();
+    let students: Vec<Uuid> = items.iter().map(|(_, s, _)| *s).collect();
+    let feedbacks: Vec<&str> = items.iter().map(|(_, _, n)| n.feedback.as_str()).collect();
+    let homes: Vec<&str> = items.iter().map(|(_, _, n)| n.home_activity.as_str()).collect();
+    req.tx
+        .execute_typed(
+            "INSERT INTO progress_notes (school_id, id, student_id, term_id, feedback, home_activity, sheet_id, from_photo, actor_membership_id) \
+             SELECT $1, t.id, t.student_id, $2, t.feedback, t.home_activity, $3, $4, $5 \
+               FROM unnest($6::uuid[], $7::uuid[], $8::text[], $9::text[]) AS t(id, student_id, feedback, home_activity) \
+             ON CONFLICT (id) DO NOTHING",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&term_id, Type::UUID),
+                (&sheet_id, Type::UUID),
+                (&from_photo, Type::BOOL),
+                (&req.actor.membership_id, Type::UUID),
+                (&ids, Type::UUID_ARRAY),
+                (&students, Type::UUID_ARRAY),
+                (&feedbacks, Type::TEXT_ARRAY),
+                (&homes, Type::TEXT_ARRAY),
+            ],
+        )
+        .await?;
+    Ok(())
+}
+
 /// What a report or the roster computes its results from: the pupils' lessons, their missed days and
 /// homework of `[from, to)` and the school's deduction, sent together in one round trip.
 pub async fn results_of(tx: &impl GenericClient, students: &[Uuid], from: NaiveDate, to: NaiveDate) -> Result<Records> {

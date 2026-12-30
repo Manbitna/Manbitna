@@ -1,0 +1,29 @@
+{
+  "name": "frame_blurry",
+  "image": "frame_blurry.png",
+  "width": 1000,
+  "height": 1360,
+  "kind": "attendance",
+  "layout": 1,
+  "qr_corners": [
+    [
+      132.0,
+      130.0
+    ],
+    [
+      220.0,
+      130.0
+    ],
+    [
+      220.0,
+      218.0
+    ],
+    [
+      132.0,
+      218.0
+    ]
+  ],
+  "day_count": 5,
+  "pupil_count": 16,
+  "expected_error": "blurry"
+}

@@ -37,6 +37,7 @@ use crate::web::attendance_ui::{allow_action, now_utc};
 use crate::web::students::common::chrome;
 use crate::web::{no_store, render, see_other};
 
+mod extras;
 mod form;
 mod memorise;
 
@@ -50,6 +51,7 @@ pub fn routes() -> Router<Config> {
         .route(BASE, get(list))
         .route(&format!("{BASE}/work"), post(work))
         .route(&format!("{BASE}/print"), post(print))
+        .route(&format!("{BASE}/choices"), get(extras::choices_page).post(extras::choices_save))
         .route(&format!("{BASE}/check-in"), get(pile).post(take_in))
         .route(&format!("{BASE}/form"), get(form::page))
         .route(&format!("{BASE}/{{id}}"), get(sheet))
@@ -211,8 +213,24 @@ async fn print(auth: Auth, State(config): State<Config>, Extension(db): Extensio
     if wanted.is_empty() {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
-    let forms = super::print::Forms { slips: form.get("slips").is_some(), requests: form.get("requests").is_some() };
     let memorise: Vec<Uuid> = form.all("memorise").into_iter().filter_map(|v| Uuid::parse_str(v).ok()).collect();
+    let exercises = if form.get("exercises").is_some() {
+        paper::classes(&req.tx, &wanted, day).await.map_err(|e| auth.internal(e))?.into_iter().map(|c| c.0).collect()
+    } else {
+        Vec::new()
+    };
+    let term = if form.get("term").is_some() {
+        paper::classes(&req.tx, &wanted, day).await.map_err(|e| auth.internal(e))?.into_iter().map(|c| c.0).collect()
+    } else {
+        Vec::new()
+    };
+    let forms = super::print::Forms {
+        slips: form.get("slips").is_some(),
+        requests: form.get("requests").is_some(),
+        exercises,
+        term,
+        availability: form.get("availability").is_some(),
+    };
     let bytes = super::print::week(&auth, req, &config, &services, day, &wanted, &memorise, forms).await?;
     Ok(pdf::file(bytes, "sheets"))
 }
@@ -383,7 +401,7 @@ fn columns(form: &Form) -> Vec<Column> {
                     MARKS.iter().find(|(k, _)| *k == typed).map(|(_, m)| (student, *m))
                 })
                 .collect::<Vec<_>>();
-            (taken || !exceptions.is_empty()).then_some(Column { session_id: session, batch_id, taken, exceptions })
+            (taken || !exceptions.is_empty()).then_some(Column { session_id: session, batch_id, taken, from_photo: false, exceptions })
         })
         .collect()
 }
@@ -501,6 +519,11 @@ async fn sheet(
         req.commit().await.map_err(|e| auth.internal(e))?;
         return Ok(no_store(render(axum::http::StatusCode::OK, &page, &HeaderMap::new())?));
     }
+    if matches!(found.sheet.kind, Kind::Exercises | Kind::Term | Kind::Availability) {
+        let page = extras::view(&req, &auth, &config, &found, &Form::default(), &[], query.contains_key("saved")).await?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        return Ok(no_store(render(axum::http::StatusCode::OK, &page, &HeaderMap::new())?));
+    }
     let notice = match query.contains_key("sent") {
         true => crate::page::translator_for_actor(&req.actor).t("paper-notice-sent"),
         false => String::new(),
@@ -535,6 +558,23 @@ async fn enter(
                 req.rollback().await.map_err(|e| auth.internal(e))?;
                 let req = open(&auth, &mut conn).await?;
                 let page = memorise::view(&req, &auth, &config, &found, &form, &errors, false).await?;
+                req.commit().await.map_err(|e| auth.internal(e))?;
+                return Ok(no_store(render(axum::http::StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?));
+            }
+        }
+    }
+    if matches!(found.sheet.kind, Kind::Exercises | Kind::Term | Kind::Availability) {
+        match extras::save(&req, &found, &form, || uuid_v7((config.now_ms)())).await {
+            Ok(()) => {
+                let to = format!("{}/{}?saved=1", base(&req), found.sheet.id);
+                req.commit().await.map_err(|e| auth.internal(e))?;
+                return Ok(see_other(&to));
+            }
+            Err(recitation::Refused::Db(e)) => return Err(auth.internal(e)),
+            Err(recitation::Refused::Rows(errors)) => {
+                req.rollback().await.map_err(|e| auth.internal(e))?;
+                let req = open(&auth, &mut conn).await?;
+                let page = extras::view(&req, &auth, &config, &found, &form, &errors, false).await?;
                 req.commit().await.map_err(|e| auth.internal(e))?;
                 return Ok(no_store(render(axum::http::StatusCode::UNPROCESSABLE_ENTITY, &page, &HeaderMap::new())?));
             }

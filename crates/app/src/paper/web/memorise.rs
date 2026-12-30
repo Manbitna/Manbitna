@@ -230,7 +230,7 @@ pub(super) async fn save(req: &Request<'_>, found: &Standing, form: &Form, uuid:
         if !errors.is_empty() {
             return Err(Refused::Rows(errors));
         }
-        return recitation::save_start(req, found, &rows, uuid).await;
+        return recitation::save_start(req, found, &rows, false, uuid).await;
     }
     let mut rows = Vec::new();
     for student in students {
@@ -242,5 +242,5 @@ pub(super) async fn save(req: &Request<'_>, found: &Standing, form: &Form, uuid:
     if !errors.is_empty() {
         return Err(Refused::Rows(errors));
     }
-    recitation::save(req, found, &rows, batch, form.text("keep") == "1", uuid).await
+    recitation::save(req, found, &rows, batch, form.text("keep") == "1", false, uuid).await
 }

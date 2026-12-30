@@ -2,6 +2,7 @@
 //! Every function expects the caller to have asked the policy (`ManagePaper`).
 
 pub mod code;
+pub mod extras;
 pub mod print;
 pub mod recitation;
 pub mod web;
@@ -71,14 +72,16 @@ pub async fn standings(req: &Request<'_>, filter: Filter, now: DateTime<Utc>) ->
             let sessions: Vec<Session> = sessions_of(&sheet).iter().filter_map(|id| by_id.get(id).map(|s| (*s).clone())).collect();
             let pages = pages(sheet.kind, students_of(&sheet).len());
             // A memorisation sheet is left until it is finished: due from the session's end, and at once
-            // for a start sheet (data-model.md, "Due and left").
+            // for a start sheet (data-model.md, "Due and left"). Exercises, term and availability sheets
+            // are due from `ends_on`.
             let (left, due) = match sheet.kind {
                 Kind::Attendance => (
                     sessions.iter().filter(|s| s.held && !s.submitted).count(),
                     sessions.iter().filter(|s| s.held && !s.submitted && s.over).count(),
                 ),
                 Kind::Recitation => (1, usize::from(sessions.iter().any(|s| s.over))),
-                _ => (1, 1),
+                Kind::Start => (1, 1),
+                Kind::Exercises | Kind::Term | Kind::Availability => (1, usize::from(sheet.ends_on <= today)),
             };
             let state = state(&sheet.events, pages, left, due);
             Standing { sheet, state, sessions, pages }
@@ -95,13 +98,19 @@ pub async fn standing(req: &Request<'_>, id: Uuid, now: DateTime<Utc>) -> db::Re
 pub struct Planned {
     pub kind: Kind,
     pub staff_id: Uuid,
-    pub group_id: Uuid,
-    /// Set for the one session a substitute covers (FR-037).
+    /// `None` for availability sheets only.
+    pub group_id: Option<Uuid>,
+    pub group_label: String,
+    /// Set for the one session a substitute covers (FR-037) or a recitation sheet.
     pub session_id: Option<Uuid>,
+    /// Set for term and availability sheets when tied to a term.
+    pub term_id: Option<Uuid>,
     pub sessions: Vec<Session>,
     pub students: Vec<Enrolment>,
     /// What the sheet shows each pupil beyond their name; null for attendance.
     pub rows: Value,
+    /// Additional frozen content keys (e.g. `exercises`, `labels`).
+    pub extra: serde_json::Map<String, Value>,
 }
 
 impl Planned {
@@ -112,6 +121,11 @@ impl Planned {
         });
         if !self.rows.is_null() {
             content["rows"] = self.rows.clone();
+        }
+        if let Some(obj) = content.as_object_mut() {
+            for (k, v) in &self.extra {
+                obj.insert(k.clone(), v.clone());
+            }
         }
         content
     }
@@ -128,16 +142,19 @@ pub async fn plan_attendance(req: &Request<'_>, staff: Uuid, week: (NaiveDate, N
     let mut planned: Vec<Planned> = Vec::new();
     for session in sessions {
         let single = session.cover.then_some(session.id);
-        match planned.iter_mut().find(|p| p.group_id == session.group_id && p.session_id == single) {
+        match planned.iter_mut().find(|p| p.group_id == Some(session.group_id) && p.session_id == single) {
             Some(p) => p.sessions.push(session),
             None => planned.push(Planned {
                 kind: Kind::Attendance,
                 staff_id: staff,
-                group_id: session.group_id,
+                group_id: Some(session.group_id),
+                group_label: session.group_label.clone(),
                 session_id: single,
+                term_id: None,
                 sessions: vec![session],
                 students: Vec::new(),
                 rows: Value::Null,
+                extra: serde_json::Map::new(),
             }),
         }
     }
@@ -145,7 +162,7 @@ pub async fn plan_attendance(req: &Request<'_>, staff: Uuid, week: (NaiveDate, N
         let mut seen = HashSet::new();
         p.students = enrolments
             .iter()
-            .filter(|e| e.group_id == p.group_id && p.sessions.iter().any(|s| e.on(s.date)) && seen.insert(e.student_id))
+            .filter(|e| Some(e.group_id) == p.group_id && p.sessions.iter().any(|s| e.on(s.date)) && seen.insert(e.student_id))
             .cloned()
             .collect();
     }
@@ -171,7 +188,12 @@ pub async fn sheet_for(
 ) -> db::Result<(Uuid, i32)> {
     let content = planned.content();
     let same = |h: &&Sheet| {
-        h.kind == planned.kind && h.staff_id == planned.staff_id && h.group_id == Some(planned.group_id) && h.session_id == planned.session_id && h.content == content
+        h.kind == planned.kind
+            && h.staff_id == planned.staff_id
+            && h.group_id == planned.group_id
+            && h.session_id == planned.session_id
+            && h.term_id == planned.term_id
+            && h.content == content
     };
     if let Some(h) = existing.iter().find(same) {
         return Ok((h.id, h.number));
@@ -182,9 +204,9 @@ pub async fn sheet_for(
             id: new_id,
             kind: planned.kind,
             staff_id: planned.staff_id,
-            group_id: Some(planned.group_id),
+            group_id: planned.group_id,
             session_id: planned.session_id,
-            term_id: None,
+            term_id: planned.term_id,
             starts_on: week.0,
             ends_on: week.1,
             content: &content,
@@ -201,6 +223,8 @@ pub struct Column {
     pub batch_id: Uuid,
     /// The last row of the column was crossed (FR-019).
     pub taken: bool,
+    /// Confirmed from an on-device photo reading (060 FR-024).
+    pub from_photo: bool,
     pub exceptions: Vec<(Uuid, Mark)>,
 }
 
@@ -296,30 +320,61 @@ pub async fn send(req: &Request<'_>, standing: &Standing, column: &Column, now: 
                 late_reason: Some(format!("#{}", standing.sheet.number)),
             }),
             now,
-            sheet: Some(SheetSource { id: sheet, quiet: !review.alerts }),
+            sheet: Some(SheetSource { id: sheet, quiet: !review.alerts, from_photo: column.from_photo }),
         },
     )
     .await
     .map_err(Refused::Register)?;
-    paper::record(req, &[(uuid(), sheet, Event::Entered)]).await?;
-    paper::audit_sheet(req, paper::actions::ENTERED, sheet, standing.sheet.number).await?;
+    paper::record_entered(req, uuid(), sheet, column.from_photo).await?;
+    paper::audit_entered(req, sheet, standing.sheet.number, column.from_photo).await?;
     Ok(review)
 }
 
-/// The sheet a scanned link or a typed number names, with the page when a link says it. A code of
-/// another school, an altered one and a form's all answer `None`.
-pub async fn resolve(req: &Request<'_>, secret: &str, typed: &str, now: DateTime<Utc>) -> db::Result<Option<(Standing, Option<u8>)>> {
+/// What a scanned link or a typed number names (060 R2, 061 FR-049).
+#[derive(Debug)]
+pub enum ResolvedTarget {
+    Sheet(Standing, Option<u8>),
+    /// `form`: 1 = behaviour slip (director only), 2 = request; `staff_id`/`teacher` are `None` if teacher left.
+    Form { form: u8, staff_id: Option<Uuid>, teacher: Option<String> },
+}
+
+/// Resolves a scanned link (sheet or unnumbered form) or typed sheet number. A code of another school,
+/// an altered one, or a behaviour slip scanned by a non-director answers `None`.
+pub async fn resolve_any(req: &Request<'_>, secret: &str, typed: &str, now: DateTime<Utc>) -> db::Result<Option<ResolvedTarget>> {
     let typed = typed.trim();
     if let Some(payload) = code::payload_of(typed) {
         return Ok(match code::read(secret, req.actor.school_id, payload) {
-            Some(code::Target::Sheet { id, page, .. }) => standing(req, id, now).await?.map(|s| (s, Some(page))),
-            _ => None,
+            Some(code::Target::Sheet { id, page, .. }) => standing(req, id, now).await?.map(|s| ResolvedTarget::Sheet(s, Some(page))),
+            Some(code::Target::Form { staff, form }) => {
+                if form == 1 && req.actor.role != domain::Role::Director {
+                    return Ok(None);
+                }
+                if form != 1 && form != 2 {
+                    return Ok(None);
+                }
+                let teacher = paper::teachers(&req.tx, req.actor.school.today).await?.into_iter().find(|t| t.staff_id == staff);
+                Some(ResolvedTarget::Form {
+                    form,
+                    staff_id: teacher.as_ref().map(|t| t.staff_id),
+                    teacher: teacher.map(|t| t.name),
+                })
+            }
+            None => None,
         });
     }
     // A number as a hand types it, in either digits.
     let Ok(number) = arabic::digits::fold_digits(typed).parse::<i32>() else { return Ok(None) };
     let found = standings(req, Filter { number: Some(number), ..Filter::default() }, now).await?;
-    Ok(found.into_iter().next().map(|s| (s, None)))
+    Ok(found.into_iter().next().map(|s| ResolvedTarget::Sheet(s, None)))
+}
+
+/// The sheet a scanned link or a typed number names, with the page when a link says it. A code of
+/// another school, an altered one and a form's all answer `None`.
+pub async fn resolve(req: &Request<'_>, secret: &str, typed: &str, now: DateTime<Utc>) -> db::Result<Option<(Standing, Option<u8>)>> {
+    Ok(match resolve_any(req, secret, typed, now).await? {
+        Some(ResolvedTarget::Sheet(standing, page)) => Some((standing, page)),
+        _ => None,
+    })
 }
 
 /// What to say first when a sheet is opened or checked in (FR-048), as message keys.

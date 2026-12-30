@@ -486,3 +486,325 @@ async fn a_slip_is_the_teachers_note() {
     let note = o.query_one("SELECT written_by, author_role::text FROM behaviour_notes", &[]).await.unwrap();
     assert_eq!((note.get::<_, Option<Uuid>>(0), note.get::<_, &str>(1)), (Some(person), "director"));
 }
+
+/// 060 Phase 1: resolve returns layout/page/entry/replacement/form metadata, enforces access boundaries,
+/// and records `from_photo` for office provenance only.
+#[tokio::test]
+async fn photo_reading_resolve_provenance_and_negative_access() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let director_cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let admin = site.token_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
+    let teacher = site.token_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+    let guardian = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let finance_m = site.member("finance_officer", "finance-060@example.test").await;
+    let finance = site.token_for(finance_m).await;
+    let student_m = site.member("student", "student-060@example.test").await;
+    let student = site.token_for(student_m).await;
+
+    let api = format!("/api/v1/m/{}", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let session = new_id();
+    o.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '00:00', TIME '00:30', $5, 'scheduled', 'one_off')",
+        &[&session, &ids::SIDR, &gid::SIDR_FIRST_A, &today, &staff::STAFF_SIDR_AMINA],
+    )
+    .await
+    .unwrap();
+    let json = |method: Method, uri: String, token: &str, body: serde_json::Value| {
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let parsed = |reply: &Reply| serde_json::from_str::<serde_json::Value>(&reply.body).unwrap_or_default();
+
+    let work = format!("{api}/staff/{}/work", staff::STAFF_SIDR_AMINA);
+    assert_eq!(site.send(json(Method::PUT, work, &director, serde_json::json!({ "on_paper": true }))).await.status, StatusCode::NO_CONTENT);
+    let week = serde_json::json!({ "week": today.to_string(), "parts": ["attendance"] });
+    assert_eq!(site.send(json(Method::POST, format!("{api}/paper/print"), &director, week)).await.status, StatusCode::OK);
+    let listed = site.send(json(Method::GET, format!("{api}/paper/sheets"), &director, serde_json::Value::Null)).await;
+    let sheet: Uuid = parsed(&listed)["items"][0]["id"].as_str().unwrap().parse().unwrap();
+
+    // Resolve with include_entry returns page, layout, pages, page_size, and printed_students.
+    let sheet_code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Sheet { id: sheet, layout: 1, page: 1 });
+    let sheet_link = format!("http://localhost:8787/p/{sheet_code}");
+    let resolved = site
+        .send(json(Method::POST, format!("{api}/paper/sheets/resolve"), &director, serde_json::json!({ "code": sheet_link, "include_entry": true })))
+        .await;
+    assert_eq!(resolved.status, StatusCode::OK, "{}", resolved.body);
+    let rb = parsed(&resolved);
+    assert_eq!(rb["page"].as_i64(), Some(1));
+    assert_eq!(rb["sheet"]["layout"].as_i64(), Some(1));
+    assert_eq!(rb["sheet"]["pages"].as_i64(), Some(2));
+    assert_eq!(rb["entry"]["page_size"].as_i64(), Some(20));
+    let printed_students = rb["entry"]["printed_students"].as_array().unwrap();
+    assert_eq!(printed_students.len(), 25);
+
+    // Foreign-school code answers 404.
+    let foreign_code = app::paper::code::payload("fictional-check-in-secret", ids::NOUR, app::paper::code::Target::Sheet { id: sheet, layout: 1, page: 1 });
+    let foreign = site
+        .send(json(Method::POST, format!("{api}/paper/sheets/resolve"), &director, serde_json::json!({ "code": format!("http://localhost:8787/p/{foreign_code}") })))
+        .await;
+    assert_eq!(foreign.status, StatusCode::NOT_FOUND);
+
+    // Teacher, guardian, finance, and student all get 404.
+    for (m, tok) in [
+        (sids::MEMBERSHIP_SIDR_TEACHER2, &teacher),
+        (ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, &guardian),
+        (finance_m, &finance),
+        (student_m, &student),
+    ] {
+        let base = format!("/api/v1/m/{m}");
+        assert_eq!(
+            site.send(json(Method::POST, format!("{base}/paper/sheets/resolve"), tok, serde_json::json!({ "code": sheet_link }))).await.status,
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            site.send(json(
+                Method::POST,
+                format!("{base}/paper/sheets/{sheet}/attendance"),
+                tok,
+                serde_json::json!({ "batch_id": new_id(), "session_id": session, "taken": true, "from_photo": true, "exceptions": [] }),
+            ))
+            .await
+            .status,
+            StatusCode::NOT_FOUND
+        );
+    }
+
+    // Form codes: behaviour slip is director-only; request is open to admin too.
+    let slip_code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Form { staff: staff::STAFF_SIDR_AMINA, form: 1 });
+    let req_code = app::paper::code::payload("fictional-check-in-secret", ids::SIDR, app::paper::code::Target::Form { staff: staff::STAFF_SIDR_AMINA, form: 2 });
+    let admin_api = format!("/api/v1/m/{}", ids::MEMBERSHIP_SIDR_YUSUF);
+    let dir_slip = site.send(json(Method::POST, format!("{api}/paper/sheets/resolve"), &director, serde_json::json!({ "code": format!("http://localhost:8787/p/{slip_code}") }))).await;
+    assert_eq!(dir_slip.status, StatusCode::OK, "{}", dir_slip.body);
+    assert_eq!(parsed(&dir_slip)["form"]["kind"].as_str(), Some("behaviour_slip"));
+    assert_eq!(parsed(&dir_slip)["form"]["staff_id"].as_str(), Some(staff::STAFF_SIDR_AMINA.to_string().as_str()));
+
+    let adm_slip = site.send(json(Method::POST, format!("{admin_api}/paper/sheets/resolve"), &admin, serde_json::json!({ "code": format!("http://localhost:8787/p/{slip_code}") }))).await;
+    assert_eq!(adm_slip.status, StatusCode::NOT_FOUND, "admin must not resolve behaviour slip");
+
+    let adm_req = site.send(json(Method::POST, format!("{admin_api}/paper/sheets/resolve"), &admin, serde_json::json!({ "code": format!("http://localhost:8787/p/{req_code}") }))).await;
+    assert_eq!(adm_req.status, StatusCode::OK, "{}", adm_req.body);
+    assert_eq!(parsed(&adm_req)["form"]["kind"].as_str(), Some("request"));
+
+    // Submit the sheet with from_photo = true, check DB, audit, and office web source line.
+    let entry_res = site.send(json(Method::GET, format!("{api}/paper/sheets/{sheet}"), &director, serde_json::Value::Null)).await;
+    let pupil = parsed(&entry_res)["sessions"][0]["students"][0].as_str().unwrap().to_string();
+    let send = site
+        .send(json(
+            Method::POST,
+            format!("{api}/paper/sheets/{sheet}/attendance"),
+            &director,
+            serde_json::json!({ "batch_id": new_id(), "session_id": session, "taken": true, "from_photo": true, "exceptions": [{ "student_id": pupil, "mark": "absent" }] }),
+        ))
+        .await;
+    assert_eq!(send.status, StatusCode::OK, "{}", send.body);
+    let sb = parsed(&send);
+    assert_eq!((sb["sent"].as_bool(), sb["from_photo"].as_bool()), (Some(true), Some(true)));
+    assert!(!sb["source_label"].as_str().unwrap_or_default().is_empty());
+
+    let reg_row = o.query_one("SELECT sheet_id, from_photo FROM registers WHERE session_id = $1", &[&session]).await.unwrap();
+    assert_eq!((reg_row.get::<_, Option<Uuid>>(0), reg_row.get::<_, bool>(1)), (Some(sheet), true));
+    let ev_photo: bool = o.query_one("SELECT from_photo FROM paper_sheet_events WHERE sheet_id = $1 AND kind = 'entered' LIMIT 1", &[&sheet]).await.unwrap().get(0);
+    assert!(ev_photo);
+    let audit_val: serde_json::Value = o.query_one("SELECT changes FROM audit_events WHERE action = 'paper_entered' AND entity_id = $1 ORDER BY occurred_at DESC LIMIT 1", &[&sheet]).await.unwrap().get(0);
+    assert_eq!(audit_val["from_photo"][1], serde_json::json!(true));
+
+    // Office web register page shows the photo source line.
+    let reg_page = site.get(&format!("/s/sidr/director/sessions/{session}/register"), &director_cookie).await;
+    assert_eq!(reg_page.status, StatusCode::OK, "{}", reg_page.body);
+    assert!(reg_page.body.contains("data-testid=\"register-source\""), "{}", reg_page.body);
+    assert!(reg_page.body.contains("قُرئت من صورة وأكّدها"), "{}", reg_page.body);
+}
+
+/// 060 Phase 1: PUT /paper/sheets/{id} with from_photo = true writes from_photo on progress tables and events.
+#[tokio::test]
+async fn memorisation_save_records_from_photo() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let api = format!("/api/v1/m/{}", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let session = new_id();
+    o.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '00:00', TIME '00:30', $5, 'scheduled', 'one_off')",
+        &[&session, &ids::SIDR, &gid::SIDR_FIRST_A, &today, &staff::STAFF_SIDR_AMINA],
+    )
+    .await
+    .unwrap();
+    let json = |method: Method, uri: String, body: serde_json::Value| {
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("authorization", format!("Bearer {director}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let parsed = |reply: &Reply| serde_json::from_str::<serde_json::Value>(&reply.body).unwrap_or_default();
+
+    site.send(json(Method::PUT, format!("{api}/staff/{}/work", staff::STAFF_SIDR_AMINA), serde_json::json!({ "on_paper": true }))).await;
+    let director_cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let (staff_id, week, group) = (staff::STAFF_SIDR_AMINA.to_string(), today.to_string(), gid::SIDR_FIRST_A.to_string());
+    let printed = site
+        .form("/s/sidr/director/office/sheets/print", &director_cookie, &[("week", &week), ("teacher", &staff_id), ("memorise", &group)])
+        .await;
+    assert_eq!(printed.status, StatusCode::OK, "{}", printed.body);
+
+    let start_id: Uuid = o.query_one("SELECT id FROM paper_sheets WHERE kind = 'start' ORDER BY number DESC LIMIT 1", &[]).await.unwrap().get(0);
+    let start_entry = parsed(&site.send(json(Method::GET, format!("{api}/paper/sheets/{start_id}"), serde_json::Value::Null)).await);
+    let pupil = start_entry["printed_students"][0].as_str().unwrap().to_string();
+    let saved = site
+        .send(json(
+            Method::PUT,
+            format!("{api}/paper/sheets/{start_id}"),
+            serde_json::json!({
+                "batch_id": new_id(),
+                "from_photo": true,
+                "rows": [{ "student_id": pupil, "unit": { "unit": "page" }, "start": { "surah": 78, "verse": 1 } }],
+            }),
+        ))
+        .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    let pref_photo: bool = o.query_one("SELECT from_photo FROM progress_preferences WHERE sheet_id = $1 LIMIT 1", &[&start_id]).await.unwrap().get(0);
+    assert!(pref_photo);
+    let ev_photo: bool = o.query_one("SELECT from_photo FROM paper_sheet_events WHERE sheet_id = $1 AND kind = 'entered' LIMIT 1", &[&start_id]).await.unwrap().get(0);
+    assert!(ev_photo);
+}
+
+/// 061 Phase 5: choices settings, exercises, end-of-term and availability sheets over API and web.
+#[tokio::test]
+async fn paper_phase5_choices_exercises_term_and_availability() {
+    let Some(site) = site().await else { return };
+    let o = &site.db.owner;
+    let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let teacher = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let api = format!("/api/v1/m/{}", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let today: chrono::NaiveDate = o.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let req_json = |method: Method, uri: String, tok: &str, body: serde_json::Value| {
+        Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("authorization", format!("Bearer {tok}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+    let parsed = |reply: &Reply| serde_json::from_str::<serde_json::Value>(&reply.body).unwrap_or_default();
+
+    // Non-office teacher gets 404 on choices.
+    assert_eq!(site.send(req_json(Method::GET, format!("{api}/paper/choices"), &teacher, serde_json::Value::Null)).await.status, StatusCode::NOT_FOUND);
+
+    // Choices GET/PUT + validation.
+    let initial = parsed(&site.send(req_json(Method::GET, format!("{api}/paper/choices"), &director, serde_json::Value::Null)).await);
+    assert_eq!(initial["labels"].as_array().unwrap().len(), 9);
+    let bad = site.send(req_json(Method::PUT, format!("{api}/paper/choices"), &director, serde_json::json!({ "labels": ["واحد"] }))).await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let labels = ["المثابرة", "المشاركة", "التحسّن", "الانتباه", "المراجعة", "ترتيب الكراس", "مراجعة يومية", "قراءة", "تكرار الحفظ"];
+    let put = site.send(req_json(Method::PUT, format!("{api}/paper/choices"), &director, serde_json::json!({ "labels": labels }))).await;
+    assert_eq!(put.status, StatusCode::NO_CONTENT);
+    let after = parsed(&site.send(req_json(Method::GET, format!("{api}/paper/choices"), &director, serde_json::Value::Null)).await);
+    assert_eq!(after["labels"][0], "المثابرة");
+
+    // Put Amina on paper, ensure a session exists today, and print exercises + term + availability.
+    let session = new_id();
+    o.execute(
+        "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+         VALUES ($1, $2, $3, $4, TIME '08:00', TIME '09:00', $5, 'scheduled', 'one_off')",
+        &[&session, &ids::SIDR, &gid::SIDR_FIRST_A, &today, &staff::STAFF_SIDR_AMINA],
+    )
+    .await
+    .unwrap();
+    site.send(req_json(Method::PUT, format!("{api}/staff/{}/work", staff::STAFF_SIDR_AMINA), &director, serde_json::json!({ "on_paper": true }))).await;
+    let print_res = site
+        .send(req_json(
+            Method::POST,
+            format!("{api}/paper/print"),
+            &director,
+            serde_json::json!({
+                "week": today.to_string(),
+                "staff_ids": [staff::STAFF_SIDR_AMINA],
+                "parts": ["attendance", "exercises", "term", "availability"],
+            }),
+        ))
+        .await;
+    assert_eq!(print_res.status, StatusCode::OK, "{}", print_res.body);
+
+    // Save exercises sheet with one new handwritten exercise.
+    let ex_sheet: Uuid = o.query_one("SELECT id FROM paper_sheets WHERE kind = 'exercises' ORDER BY number DESC LIMIT 1", &[]).await.unwrap().get(0);
+    let ex_entry = parsed(&site.send(req_json(Method::GET, format!("{api}/paper/sheets/{ex_sheet}"), &director, serde_json::Value::Null)).await);
+    assert_eq!(ex_entry["sheet"]["kind"], "exercises");
+    let ex_save = site
+        .send(req_json(
+            Method::PUT,
+            format!("{api}/paper/sheets/{ex_sheet}"),
+            &director,
+            serde_json::json!({
+                "batch_id": new_id(),
+                "from_photo": true,
+                "rows": [],
+                "new_exercises": [{ "title": "حفظ السورة", "subject": "قرآن", "due": today.to_string() }],
+            }),
+        ))
+        .await;
+    assert_eq!(ex_save.status, StatusCode::OK, "{}", ex_save.body);
+    let created_ex: i64 = o.query_one("SELECT count(*) FROM progress_exercises WHERE sheet_id = $1 AND from_photo", &[&ex_sheet]).await.unwrap().get(0);
+    assert_eq!(created_ex, 1);
+
+    // Save end-of-term sheet: overflow refused with 422, valid composed note saved.
+    let tm_sheet: Uuid = o.query_one("SELECT id FROM paper_sheets WHERE kind = 'term' ORDER BY number DESC LIMIT 1", &[]).await.unwrap().get(0);
+    let tm_entry = parsed(&site.send(req_json(Method::GET, format!("{api}/paper/sheets/{tm_sheet}"), &director, serde_json::Value::Null)).await);
+    let pupil = tm_entry["printed_students"][0].as_str().unwrap().to_string();
+    let too_long = site
+        .send(req_json(
+            Method::PUT,
+            format!("{api}/paper/sheets/{tm_sheet}"),
+            &director,
+            serde_json::json!({
+                "batch_id": new_id(),
+                "rows": [{ "student_id": pupil, "choices": [0], "feedback": "م".repeat(280), "home_activity": "" }],
+            }),
+        ))
+        .await;
+    assert_eq!(too_long.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", too_long.body);
+    let tm_save = site
+        .send(req_json(
+            Method::PUT,
+            format!("{api}/paper/sheets/{tm_sheet}"),
+            &director,
+            serde_json::json!({
+                "batch_id": new_id(),
+                "rows": [{ "student_id": pupil, "choices": [0, 3, 7], "feedback": "مستوى جيد", "home_activity": "", "goal_new": 3, "goal_review": 6 }],
+            }),
+        ))
+        .await;
+    assert_eq!(tm_save.status, StatusCode::OK, "{}", tm_save.body);
+    let note_row = o.query_one("SELECT feedback, home_activity FROM progress_notes WHERE sheet_id = $1 LIMIT 1", &[&tm_sheet]).await.unwrap();
+    assert!(note_row.get::<_, String>(0).contains("المثابرة"));
+    assert_eq!(note_row.get::<_, String>(1), "قراءة");
+
+    // Save availability sheet.
+    let av_sheet: Uuid = o.query_one("SELECT id FROM paper_sheets WHERE kind = 'availability' ORDER BY number DESC LIMIT 1", &[]).await.unwrap().get(0);
+    let av_save = site
+        .send(req_json(
+            Method::PUT,
+            format!("{api}/paper/sheets/{av_sheet}"),
+            &director,
+            serde_json::json!({
+                "batch_id": new_id(),
+                "windows": [{ "weekday": 7, "start": "08:00", "end": "10:00" }],
+            }),
+        ))
+        .await;
+    assert_eq!(av_save.status, StatusCode::OK, "{}", av_save.body);
+    let wins: i64 = o.query_one("SELECT count(*) FROM staff_availability WHERE staff_id = $1 AND removed_at IS NULL", &[&staff::STAFF_SIDR_AMINA]).await.unwrap().get(0);
+    assert_eq!(wins, 1);
+}

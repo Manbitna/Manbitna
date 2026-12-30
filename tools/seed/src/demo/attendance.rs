@@ -544,6 +544,9 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     }
 
     // The registers: created in progress, marked, the session locked and taught, then submitted and released.
+    // 060 FR-026: last Monday's FIRST_A register is linked to paper sheet #2 with `from_photo = true`.
+    let photo_date = ANCHOR - Duration::days(6);
+    let photo_sheet_id = r.paper.photo_sheet_id();
     let mut registers = Vec::new();
     for reg in &d.registers {
         let session: Uuid = session_of(tx, r.groups[reg.group].id, reg.date).await?;
@@ -576,12 +579,15 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         .await?;
         tx.execute("SELECT app.lock_session($1, true)", &[&session]).await?;
         let roster = i16::try_from(reg.marks.len()).map_err(|_| "a roster over 32,000 pupils")?;
+        let is_photo = reg.group == FIRST_A && reg.date == photo_date;
+        let linked_sheet: Option<Uuid> = is_photo.then_some(photo_sheet_id);
         tx.execute(
             "UPDATE public.registers SET status = 'submitted', revision = 2, roster_size = $3, submitted_at = $4::text::timestamptz, \
                     submitted_by = $5, submitted_batch_id = $6, released_at = CASE WHEN $7 THEN $4::text::timestamptz END, \
-                    release_kind = CASE WHEN $7 THEN 'automatic'::public.release_kind END \
+                    release_kind = CASE WHEN $7 THEN 'automatic'::public.release_kind END, \
+                    sheet_id = $8, from_photo = $9 \
               WHERE school_id = $1 AND id = $2",
-            &[&SCHOOL, &reg.id, &roster, &reg.submitted_at, &by, &reg.batch, &(d.held != Some(registers.len()))],
+            &[&SCHOOL, &reg.id, &roster, &reg.submitted_at, &by, &reg.batch, &(d.held != Some(registers.len())), &linked_sheet, &is_photo],
         )
         .await?;
         registers.push((session, reg.id));

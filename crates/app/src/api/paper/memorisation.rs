@@ -154,6 +154,7 @@ pub(super) async fn save(
         .iter()
         .map(|r| r["student_id"].as_str().and_then(|s| Uuid::parse_str(s).ok()).map(|id| (id, r)).ok_or_else(invalid))
         .collect::<Result<_, _>>()?;
+    let from_photo = input.get("from_photo").and_then(Value::as_bool).unwrap_or(false);
     let mut errors = Errors::new();
     let done = if found.sheet.kind == Kind::Start {
         let mut typed = Vec::new();
@@ -164,7 +165,7 @@ pub(super) async fn save(
             }
         }
         match errors.is_empty() {
-            true => recitation::save_start(req, found, &typed, uuid).await,
+            true => recitation::save_start(req, found, &typed, from_photo, uuid).await,
             false => Err(Refused::Rows(errors)),
         }
     } else {
@@ -177,7 +178,7 @@ pub(super) async fn save(
         }
         let keep = input.get("keep_open").and_then(Value::as_bool).unwrap_or(false);
         match errors.is_empty() {
-            true => recitation::save(req, found, &typed, batch, keep, uuid).await,
+            true => recitation::save(req, found, &typed, batch, keep, from_photo, uuid).await,
             false => Err(Refused::Rows(errors)),
         }
     };

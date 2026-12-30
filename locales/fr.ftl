@@ -6588,3 +6588,139 @@ links-order-current = Ordre actuel
 links-order-proposed = Ordre proposé
 links-order-no-longer-linked = Lien terminé
 links-order-review-current = Revoir l’ordre actuel
+
+paper-source-label = Source
+paper-source-manual = Feuille { $number } · saisie par { $name }
+paper-source-photo = Feuille { $number } · lue sur photo et confirmée par { $name }
+paper-photo-method-label = Méthode
+paper-photo-method-read = Lecture photo, puis confirmation
+paper-photo-method-manual = Saisie manuelle
+
+paper-photo-idle-hint = Orientez la caméra vers une carte élève ou une feuille
+paper-photo-move-back = Reculez le téléphone pour montrer toute la feuille
+paper-photo-reading-progress = { $done } sur { $total } lus, ne bougez pas
+paper-photo-read-complete = Toute la feuille est lue
+paper-photo-too-dark = Lumière trop faible : rapprochez-vous d’une source lumineuse
+paper-photo-blurry = Image floue : stabilisez le téléphone
+paper-photo-two-sheets = Deux feuilles visibles : montrez une seule feuille
+paper-photo-private-note = La photo est lue sur ce téléphone et n’est pas enregistrée.
+paper-photo-manual-entry = Saisie manuelle
+
+paper-photo-page-title = Page { $page }
+paper-photo-page-range = Élèves { $from } à { $to }
+paper-photo-page-duplicate = Cette page { $shown } est déjà lue. Montrez la page { $next }
+paper-photo-page-manual = Saisir la page { $page } manuellement
+
+paper-photo-count-absent = Absents { $count }
+paper-photo-count-late = En retard { $count }
+paper-photo-count-excused = Excusés { $count }
+paper-photo-count-present = Présents { $count }
+paper-photo-count-confirm = À confirmer { $count }
+paper-photo-another-sheet = Autre feuille
+paper-photo-review = Vérifier
+
+paper-photo-to-confirm-count = À confirmer : { $count }
+paper-photo-clear-count = Lus clairement : { $count }
+paper-photo-unread-count = Non lus : { $count }
+paper-photo-fold-note = La feuille est pliée ici. Dépliez-la et montrez-la à la caméra, ou répondez manuellement.
+paper-photo-reason-double = Deux marques
+paper-photo-reason-double-underlined = Deux marques, dont une soulignée
+paper-photo-reason-faint = Marque légère
+paper-photo-reason-unread = Non lu
+paper-photo-zoom-underline-hint = Si l’enseignant a souligné un cercle, c’est la bonne réponse.
+paper-photo-confirm-choice = Confirmer : { $choice }
+paper-photo-remaining-pupils =
+    { $count ->
+        [zero] Prêt à envoyer
+        [one] 1 élève restant
+       *[other] { $count } élèves restants
+    }
+paper-photo-rescan = Relire
+paper-photo-joined-pupils = Élèves inscrits après l’impression
+
+paper-photo-mostly-doubtful-title = La plupart des marques sont incertaines
+paper-photo-mostly-doubtful-body = Le stylo est peut-être trop clair ou la feuille trop loin. Rapprochez-vous, ou saisissez directement depuis la feuille.
+paper-photo-clear-of-total = { $clear } réponses claires sur { $total }
+paper-photo-replaced-title = Remplacée par une autre feuille
+paper-photo-replaced-body = La feuille { $number } l’a remplacée le { $date }. Rien n’a été lu sur celle-ci.
+paper-photo-open-sheet = Ouvrir la feuille { $number }
+paper-photo-layout-new-title = Cette feuille est plus récente que l’application
+paper-photo-layout-new-body = La mise en page a changé depuis la dernière mise à jour. Mettez l’application à jour pour la lire. La saisie manuelle fonctionne déjà.
+paper-photo-update-app = Mettre à jour
+paper-photo-slip-title = Ce billet est manuscrit et n’est pas lu
+paper-photo-slip-body = Rédigé à la main par { $teacher }. Ouvrez son formulaire pour le saisir ; l’enseignant est déjà choisi.
+paper-photo-request-title = Cette demande est manuscrite et n’est pas lue
+paper-photo-request-body = Rédigée à la main par { $teacher }. Ouvrez son formulaire pour la saisir ; l’enseignant est déjà choisi.
+paper-photo-open-form = Ouvrir le formulaire
+paper-photo-nocam-title = Accès à la caméra refusé
+paper-photo-nocam-ios = Autorisez-le dans Réglages, puis Manbitna, puis Caméra. Sans caméra, utilisez Séances et Suivi papier.
+paper-photo-nocam-android = Autorisez-le dans Paramètres, Applications, Manbitna, Autorisations. Sans caméra, utilisez Séances et Suivi papier.
+paper-photo-open-settings = Ouvrir les réglages
+
+paper-photo-pile-next = Lue. Présentez la feuille suivante
+paper-photo-pile-confirm-count =
+    { $count ->
+        [zero] Confirmer les feuilles
+        [one] Confirmer 1 feuille
+       *[other] Confirmer { $count } feuilles
+    }
+paper-photo-queue-title = Confirmer les feuilles
+paper-photo-queue-ready = Prête
+paper-photo-queue-confirm =
+    { $count ->
+        [zero] Prête
+        [one] 1 case à confirmer
+       *[other] { $count } cases à confirmer
+    }
+paper-photo-queue-handwriting =
+    { $count ->
+        [zero] Aucun texte manuscrit
+        [one] 1 texte manuscrit
+       *[other] { $count } textes manuscrits
+    }
+paper-photo-queue-privacy = Rien n’est enregistré avant confirmation. Si vous fermez l’application, il faudra relire les feuilles.
+paper-photo-queue-start = Commencer la confirmation
+paper-photo-sent-next = Suivante
+paper-photo-next-sheet = Feuille suivante
+paper-photo-handwriting-count = Texte manuscrit : { $count }
+paper-photo-handwriting-other = Autre passage manuscrit
+paper-photo-handwriting-type = Saisir
+
+# 061 phase 5: exercises, end of term, availability and choices
+paper-sheet-exercises = Feuille d’exercices
+paper-sheet-term = Feuille de fin de trimestre
+paper-sheet-availability = Feuille de disponibilités
+paper-kind-recitation = Mémorisation
+paper-kind-start = Départ
+paper-kind-exercises = Exercices
+paper-kind-term = Fin de trimestre
+paper-kind-availability = Disponibilités
+paper-how-exercises = Cochez le cercle pour chaque élève ayant rendu l’exercice. Écrivez les nouveaux exercices en bas.
+paper-how-term = Cochez les phrases adaptées à chaque élève, ou ajoutez une note au verso.
+paper-how-availability = Cochez les heures où vous pouvez enseigner chaque semaine.
+paper-print-exercises = Feuilles d’exercices
+paper-print-term = Feuilles de fin de trimestre
+paper-print-availability = Feuille de disponibilités
+paper-choices-title = Phrases de fin de trimestre
+paper-choices-hint = Neuf phrases en trois groupes, jusqu’à 30 caractères chacune.
+paper-choices-saved = Phrases de fin de trimestre enregistrées.
+paper-choices-error = Saisissez 9 phrases, chacune de 1 à 30 caractères.
+paper-term-group-well = A bien réussi
+paper-term-group-improve = À améliorer
+paper-term-group-home = À la maison
+paper-term-preview = Ce que lira le tuteur
+paper-term-feedback = Note complémentaire
+paper-term-home-activity = Activité à la maison
+paper-term-goal-new = Objectif nouveau
+paper-term-goal-review = Objectif révision
+paper-term-back-note = Note
+paper-exercises-new = Nouveaux exercices
+paper-exercises-title = Titre
+paper-exercises-subject = Matière
+paper-exercises-due = Échéance
+paper-exercises-done = Rendu
+paper-availability-day = Jour
+paper-availability-hint = Sélectionnez les heures disponibles pour chaque jour de la semaine.
+paper-error-note-long = La note dépasse 280 caractères.
+paper-error-exercise = Vérifiez les informations de l’exercice.
+paper-error-availability = Impossible d’enregistrer les disponibilités.

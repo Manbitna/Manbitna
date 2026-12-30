@@ -23,6 +23,8 @@ struct PaperMemoSheet: Decodable, Sendable {
     let words: [PaperChoice]?
     let units: [PaperChoice]?
     let surahs: [PaperChoice]?
+    let page_size: Int?
+    let printed_students: [String]?
 }
 
 /// What was typed for one pupil; empty fields are not sent.
@@ -67,9 +69,9 @@ extension PaperCalls {
     }
 
     /// Saved whole or not at all.
-    func saveMemo(_ id: String, batch: String, keepOpen: Bool, start: Bool, rows: [String: PaperMemoRow]) async throws {
+    func saveMemo(_ id: String, batch: String, keepOpen: Bool, start: Bool, rows: [String: PaperMemoRow], fromPhoto: Bool = false) async throws {
         let typed = rows.filter { $0.value != PaperMemoRow() }.map { $0.value.json($0.key, start: start) }
-        try await source.put("/paper/sheets/\(id)", json: body(["batch_id": batch, "keep_open": keepOpen, "rows": typed]))
+        try await source.put("/paper/sheets/\(id)", json: body(["batch_id": batch, "keep_open": keepOpen, "from_photo": fromPhoto, "rows": typed]))
     }
 }
 

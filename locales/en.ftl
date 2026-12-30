@@ -6576,3 +6576,139 @@ links-order-current = Current order
 links-order-proposed = Your proposed order
 links-order-no-longer-linked = No longer linked
 links-order-review-current = Review current order
+
+paper-source-label = Source
+paper-source-manual = Sheet { $number } · entered by { $name }
+paper-source-photo = Sheet { $number } · read from photo and confirmed by { $name }
+paper-photo-method-label = Method
+paper-photo-method-read = Photo reading, then confirmed
+paper-photo-method-manual = Manual entry
+
+paper-photo-idle-hint = Point the camera at a student card or a sheet
+paper-photo-move-back = Move back so the whole sheet is in view
+paper-photo-reading-progress = Read { $done } of { $total }, hold still
+paper-photo-read-complete = Whole sheet read
+paper-photo-too-dark = Too dark: move closer to a light
+paper-photo-blurry = Blurry image: hold the phone still
+paper-photo-two-sheets = Two sheets in view: show one sheet at a time
+paper-photo-private-note = The photo is read on this phone and never saved.
+paper-photo-manual-entry = Enter manually
+
+paper-photo-page-title = Page { $page }
+paper-photo-page-range = Pupils { $from } to { $to }
+paper-photo-page-duplicate = That is page { $shown } again. Show page { $next }
+paper-photo-page-manual = Enter page { $page } manually
+
+paper-photo-count-absent = Absent { $count }
+paper-photo-count-late = Late { $count }
+paper-photo-count-excused = Excused { $count }
+paper-photo-count-present = Present { $count }
+paper-photo-count-confirm = To confirm { $count }
+paper-photo-another-sheet = Another sheet
+paper-photo-review = Review
+
+paper-photo-to-confirm-count = To confirm: { $count }
+paper-photo-clear-count = Read clearly: { $count }
+paper-photo-unread-count = Unread: { $count }
+paper-photo-fold-note = The sheet is folded here. Flatten it and show it again, or answer manually.
+paper-photo-reason-double = Two marks
+paper-photo-reason-double-underlined = Two marks, one underlined
+paper-photo-reason-faint = Faint mark
+paper-photo-reason-unread = Unread
+paper-photo-zoom-underline-hint = If the teacher underlined a circle, that one is proposed.
+paper-photo-confirm-choice = Confirm: { $choice }
+paper-photo-remaining-pupils =
+    { $count ->
+        [zero] Ready to send
+        [one] 1 pupil left
+       *[other] { $count } pupils left
+    }
+paper-photo-rescan = Read again
+paper-photo-joined-pupils = Pupils who joined after printing
+
+paper-photo-mostly-doubtful-title = Most marks are unclear
+paper-photo-mostly-doubtful-body = The pen may be faint or the sheet too far away. A closer shot often helps, or entering by hand is faster than confirming every box.
+paper-photo-clear-of-total = { $clear } clear answers out of { $total }
+paper-photo-replaced-title = Replaced by another sheet
+paper-photo-replaced-body = Sheet { $number } replaced it on { $date }. Nothing was read from this sheet.
+paper-photo-open-sheet = Open sheet { $number }
+paper-photo-layout-new-title = This sheet is newer than the app
+paper-photo-layout-new-body = The sheet layout changed since this phone was last updated. Update the app to read it. Manual entry works now.
+paper-photo-update-app = Update app
+paper-photo-slip-title = This slip is handwritten and not read
+paper-photo-slip-body = Written by hand by { $teacher }. Open its form to enter it; the teacher is already selected.
+paper-photo-request-title = This request is handwritten and not read
+paper-photo-request-body = Written by hand by { $teacher }. Open its form to enter it; the teacher is already selected.
+paper-photo-open-form = Open form
+paper-photo-nocam-title = Camera access denied
+paper-photo-nocam-ios = Allow it in Settings, then Manbitna, then Camera. Without it, use Sessions and Paper sheets.
+paper-photo-nocam-android = Allow it in Settings, then Apps, then Manbitna, then Permissions. Without it, use Sessions and Paper sheets.
+paper-photo-open-settings = Open settings
+
+paper-photo-pile-next = Read. Show the next sheet
+paper-photo-pile-confirm-count =
+    { $count ->
+        [zero] Confirm sheets
+        [one] Confirm 1 sheet
+       *[other] Confirm { $count } sheets
+    }
+paper-photo-queue-title = Confirm sheets
+paper-photo-queue-ready = Ready
+paper-photo-queue-confirm =
+    { $count ->
+        [zero] Ready
+        [one] 1 box to confirm
+       *[other] { $count } boxes to confirm
+    }
+paper-photo-queue-handwriting =
+    { $count ->
+        [zero] No handwriting
+        [one] 1 handwritten item
+       *[other] { $count } handwritten items
+    }
+paper-photo-queue-privacy = Nothing is saved until you confirm. Closing the app clears unconfirmed readings.
+paper-photo-queue-start = Start confirming
+paper-photo-sent-next = Next
+paper-photo-next-sheet = Next sheet
+paper-photo-handwriting-count = Handwritten: { $count }
+paper-photo-handwriting-other = Other handwritten passage
+paper-photo-handwriting-type = Enter it
+
+# 061 phase 5: exercises, end of term, availability and choices
+paper-sheet-exercises = Exercises sheet
+paper-sheet-term = End-of-term sheet
+paper-sheet-availability = Availability sheet
+paper-kind-recitation = Memorisation
+paper-kind-start = Start
+paper-kind-exercises = Exercises
+paper-kind-term = End of term
+paper-kind-availability = Availability
+paper-how-exercises = Cross the circle for pupils who handed the exercise in. Write new exercises below.
+paper-how-term = Cross the phrases that fit each pupil, or write an extra note on the back.
+paper-how-availability = Cross the hours when you can teach each week.
+paper-print-exercises = Exercises sheets
+paper-print-term = End-of-term sheets
+paper-print-availability = Availability sheet
+paper-choices-title = End-of-term phrases
+paper-choices-hint = Nine phrases in three groups, up to 30 characters each.
+paper-choices-saved = End-of-term phrases saved.
+paper-choices-error = Enter 9 phrases, each between 1 and 30 characters.
+paper-term-group-well = Did well in
+paper-term-group-improve = Needs work on
+paper-term-group-home = At home
+paper-term-preview = What the guardian will read
+paper-term-feedback = Extra note
+paper-term-home-activity = Home activity
+paper-term-goal-new = New goal
+paper-term-goal-review = Review goal
+paper-term-back-note = Note
+paper-exercises-new = New exercises
+paper-exercises-title = Title
+paper-exercises-subject = Subject
+paper-exercises-due = Due date
+paper-exercises-done = Handed in
+paper-availability-day = Day
+paper-availability-hint = Select the hours available for each weekday.
+paper-error-note-long = The note exceeds 280 characters.
+paper-error-exercise = Check the exercise details.
+paper-error-availability = Could not save availability windows.

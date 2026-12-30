@@ -1,0 +1,619 @@
+{
+  "name": "availability_clean",
+  "image": "availability_clean.png",
+  "width": 1000,
+  "height": 1360,
+  "kind": "availability",
+  "layout": 1,
+  "qr_corners": [
+    [
+      132,
+      130
+    ],
+    [
+      220,
+      130
+    ],
+    [
+      220,
+      218
+    ],
+    [
+      132,
+      218
+    ]
+  ],
+  "pupil_count": 7,
+  "page": 1,
+  "answers": [
+    {
+      "row": 0,
+      "field": "h_08",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 0,
+      "field": "h_09",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 0,
+      "field": "h_10",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "h_11",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "h_12",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "h_13",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "h_14",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "h_15",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "h_16",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "h_17",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "h_18",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "h_19",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_08",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_09",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_10",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_11",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_12",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_13",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_14",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 1,
+      "field": "h_15",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 1,
+      "field": "h_16",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_17",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_18",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "h_19",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_08",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_09",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_10",
+      "status": "doubtful",
+      "doubt_reason": "faint",
+      "proposed_value": null
+    },
+    {
+      "row": 2,
+      "field": "h_11",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_12",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_13",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_14",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_15",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_16",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_17",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_18",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "h_19",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_08",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_09",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_10",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_11",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_12",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_13",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_14",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_15",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_16",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_17",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_18",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "h_19",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_08",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_09",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_10",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_11",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_12",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_13",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_14",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_15",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_16",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_17",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "h_18",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 4,
+      "field": "h_19",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 5,
+      "field": "h_08",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_09",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_10",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_11",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_12",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_13",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_14",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_15",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_16",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_17",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_18",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "h_19",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_08",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_09",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_10",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_11",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_12",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_13",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_14",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_15",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_16",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_17",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_18",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 6,
+      "field": "h_19",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    }
+  ],
+  "handwriting_keys": []
+}

@@ -302,6 +302,18 @@ pub async fn record(req: &Request<'_>, events: &[(Uuid, Uuid, Event)]) -> Result
     Ok(())
 }
 
+/// Appends an `entered` event recording whether the entry came from a photo reading (060 FR-024).
+pub async fn record_entered(req: &Request<'_>, id: Uuid, sheet: Uuid, from_photo: bool) -> Result<()> {
+    req.tx
+        .execute_typed(
+            "INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, page, from_photo, actor_membership_id) \
+             VALUES ($1, (SELECT app.current_school_id()), $2, 'entered', NULL, $3, $4)",
+            &[(&id, Type::UUID), (&sheet, Type::UUID), (&from_photo, Type::BOOL), (&req.actor.membership_id, Type::UUID)],
+        )
+        .await?;
+    Ok(())
+}
+
 /// Held until the transaction ends, so a sheet is typed by one request at a time.
 pub async fn lock(req: &Request<'_>, sheet: Uuid) -> Result<()> {
     req.tx.query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 61))", &[(&sheet, Type::UUID)]).await?;
@@ -310,6 +322,14 @@ pub async fn lock(req: &Request<'_>, sheet: Uuid) -> Result<()> {
 
 pub async fn audit_sheet(req: &Request<'_>, action: &'static str, sheet: Uuid, number: i32) -> Result<()> {
     let event = AuditEvent::new(action, "paper_sheet", sheet).change("number", Value::Null, json!(number));
+    audit(&req.tx, req, req.request_id, &event).await?;
+    Ok(())
+}
+
+pub async fn audit_entered(req: &Request<'_>, sheet: Uuid, number: i32, from_photo: bool) -> Result<()> {
+    let event = AuditEvent::new(actions::ENTERED, "paper_sheet", sheet)
+        .change("number", Value::Null, json!(number))
+        .change("from_photo", Value::Null, json!(from_photo));
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(())
 }
@@ -422,4 +442,53 @@ pub async fn enrolments(tx: &impl GenericClient, groups: &[Uuid], from: NaiveDat
             })
         })
         .collect()
+}
+
+/// The school's nine end-of-term choice labels; falls back to the built-in defaults if none saved.
+pub async fn choices(tx: &impl GenericClient) -> Result<[String; 9]> {
+    let rows = tx
+        .query_typed("SELECT labels FROM paper_choices ORDER BY recorded_at DESC, id DESC LIMIT 1", &[])
+        .await?;
+    if let Some(row) = rows.first() {
+        let labels: Vec<String> = row.try_get(0)?;
+        if let Ok(arr) = <[String; 9]>::try_from(labels) {
+            return Ok(arr);
+        }
+    }
+    Ok(domain::paper::DEFAULT_CHOICES.map(String::from))
+}
+
+/// Saves the school's nine end-of-term choice labels and audits the change. Identical labels write nothing.
+pub async fn set_choices(req: &Request<'_>, id: Uuid, labels: &[String; 9]) -> Result<()> {
+    req.tx
+        .execute_typed("SELECT pg_advisory_xact_lock(hashtextextended((SELECT app.current_school_id())::text, 62))", &[])
+        .await?;
+    let old = choices(&req.tx).await?;
+    if &old == labels {
+        return Ok(());
+    }
+    let slice: Vec<String> = labels.iter().cloned().collect();
+    req.tx
+        .execute_typed(
+            "INSERT INTO paper_choices (id, school_id, labels, actor_membership_id) \
+             VALUES ($1, (SELECT app.current_school_id()), $2, $3)",
+            &[(&id, Type::UUID), (&slice, Type::TEXT_ARRAY), (&req.actor.membership_id, Type::UUID)],
+        )
+        .await?;
+    let event = AuditEvent::new(actions::CHOICES_CHANGED, "paper_choices", req.actor.school_id).change("labels", json!(old), json!(labels));
+    audit(&req.tx, req, req.request_id, &event).await?;
+    Ok(())
+}
+
+/// Whether `staff_id` is assigned to `group_id` on `on`.
+pub async fn teacher_assigned_to_group(tx: &impl GenericClient, staff_id: Uuid, group_id: Uuid, on: NaiveDate) -> Result<bool> {
+    let rows = tx
+        .query_typed(
+            "SELECT 1 FROM teaching_assignments \
+              WHERE staff_id = $1 AND group_id = $2 AND starts_on <= $3 AND (ends_on IS NULL OR $3 < ends_on) \
+              LIMIT 1",
+            &[(&staff_id, Type::UUID), (&group_id, Type::UUID), (&on, Type::DATE)],
+        )
+        .await?;
+    Ok(!rows.is_empty())
 }

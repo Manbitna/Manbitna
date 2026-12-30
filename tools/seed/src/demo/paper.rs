@@ -1,6 +1,8 @@
-//! Teachers on paper (061): one teacher on paper, the attendance sheet printed for their group, and
-//! the school's nine end-of-term choices.
+//! Teachers on paper (061) and photo reading (060 FR-026): one teacher on paper, the printable
+//! attendance sheet for their group (layout 1), one past returned attendance sheet linked to a
+//! submitted register with `from_photo = true`, and the school's nine end-of-term choices.
 
+use chrono::Duration;
 use tokio_postgres::Transaction;
 use uuid::Uuid;
 
@@ -10,9 +12,16 @@ use crate::Result;
 
 #[derive(Default)]
 pub struct Data {
-    /// The ids of the way of working, the sheet, its printing and the choices.
-    ids: [Uuid; 4],
+    /// The ids of the way of working, printable sheet, its printing, photo-read sheet, its events, and choices.
+    ids: [Uuid; 8],
     group: Uuid,
+}
+
+impl Data {
+    /// Id of the past returned attendance sheet linked to a `from_photo = true` submitted register (060 FR-026).
+    pub fn photo_sheet_id(&self) -> Uuid {
+        self.ids[3]
+    }
 }
 
 pub fn build(r: &Rows, ids: &mut Ids) -> Data {
@@ -20,7 +29,9 @@ pub fn build(r: &Rows, ids: &mut Ids) -> Data {
 }
 
 pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
-    let [work, sheet, printed, choices] = data.ids;
+    let [work, sheet, printed, photo_sheet, photo_printed, photo_returned, photo_entered, choices] = data.ids;
+    let last_sunday = ANCHOR - Duration::days(7);
+    let last_thursday = ANCHOR - Duration::days(3);
     // A teacher of the class with no sign-in of their own comes first: the personas keep the app.
     tx.execute(
         "WITH taught AS ( \
@@ -47,6 +58,35 @@ pub async fn write(tx: &Transaction<'_>, data: &Data) -> Result<()> {
          INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
          SELECT $5, $1, $4, 'printed', director.id FROM director",
         &[&SCHOOL, &data.group, &work, &sheet, &printed, &ANCHOR],
+    )
+    .await?;
+    // 060 FR-026: a second layout-1 attendance sheet for last week, returned and entered from a photo.
+    tx.execute(
+        "WITH last_taught AS ( \
+             SELECT t.id AS staff_id FROM sessions s \
+               JOIN staff t ON t.school_id = s.school_id AND t.id = s.teacher_id \
+              WHERE s.school_id = $1 AND s.group_id = $2 AND s.session_date = $7 + 1 \
+              ORDER BY s.start_time, s.id LIMIT 1), \
+         director AS (SELECT id FROM memberships WHERE school_id = $1 AND role = 'director' ORDER BY id LIMIT 1), \
+         photo_sheet AS ( \
+             INSERT INTO paper_sheets (id, school_id, number, kind, layout, staff_id, group_id, starts_on, ends_on, content, created_by) \
+             SELECT $3, $1, 2, 'attendance', 1, last_taught.staff_id, $2, $7, $8, \
+                    jsonb_build_object( \
+                        'students', (SELECT coalesce(jsonb_agg(e.student_id ORDER BY e.student_id), '[]') FROM group_enrolments e \
+                                      WHERE e.school_id = $1 AND e.group_id = $2 AND e.ends_on IS NULL), \
+                        'sessions', (SELECT coalesce(jsonb_agg(s.id ORDER BY s.session_date, s.start_time), '[]') FROM sessions s \
+                                      WHERE s.school_id = $1 AND s.group_id = $2 AND s.session_date BETWEEN $7 AND $8)), \
+                    director.id \
+               FROM last_taught, director), \
+         ev_printed AS ( \
+             INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
+             SELECT $4, $1, $3, 'printed', director.id FROM director), \
+         ev_returned AS ( \
+             INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id) \
+             SELECT $5, $1, $3, 'returned', director.id FROM director) \
+         INSERT INTO paper_sheet_events (id, school_id, sheet_id, kind, actor_membership_id, from_photo) \
+         SELECT $6, $1, $3, 'entered', director.id, true FROM director",
+        &[&SCHOOL, &data.group, &photo_sheet, &photo_printed, &photo_returned, &photo_entered, &last_sunday, &last_thursday],
     )
     .await?;
     tx.execute(

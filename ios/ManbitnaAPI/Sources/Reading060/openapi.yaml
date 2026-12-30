@@ -1,0 +1,213 @@
+openapi: 3.0.3
+info:
+  title: Manbitna API, sheet photo reading additions (060)
+  version: 1.0.0
+  description: >
+    Additive extensions to specs/061-paper-teachers/contracts/openapi.yaml under /api/v1/m/{membershipId}.
+    All paths require ManagePaper (director or administrator). Behaviour slip form resolution requires
+    DirectBehaviourNotes (director only; administrator receives 404). Unknown, foreign-school, and forbidden
+    codes all answer 404. No image or photo bytes are ever uploaded to the server (FR-021).
+paths:
+  /paper/sheets/resolve:
+    post:
+      operationId: paperSheetResolve
+      description: >
+        Resolves a scanned QR link (/p/{payload}) or typed sheet number. When include_entry is true and the
+        target is a numbered sheet, returns the SheetEntry payload in the same response to avoid a second
+        round trip during photo reading.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Provide exactly one of code or number.
+              properties:
+                code: { type: string, maxLength: 200, description: The scanned /p/{payload} link }
+                number: { type: integer, minimum: 1 }
+                include_entry: { type: boolean, default: false, description: Include SheetEntry for numbered sheets }
+      responses:
+        '200':
+          description: Resolved sheet or unnumbered teacher form
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Resolved' }
+        '404': { description: Unknown, foreign-school, altered, or forbidden code }
+  /paper/sheets/{sheetId}:
+    parameters: [{ $ref: '#/components/parameters/SheetId' }]
+    get:
+      operationId: paperSheetGet
+      responses:
+        '200':
+          description: Entry rows, columns, and frozen printed geometry metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetEntry' }
+    put:
+      operationId: paperSheetSave
+      description: Saves recitation, start, exercises, or term sheet whole or not at all.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SaveRequest' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetSummary' }
+        '422':
+          description: Validation error; nothing saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RowErrors' }
+  /paper/sheets/{sheetId}/attendance:
+    parameters: [{ $ref: '#/components/parameters/SheetId' }]
+    post:
+      operationId: paperAttendanceSend
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttendanceRequest' }
+      responses:
+        '200':
+          description: Preview counts or submitted register result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceResult' }
+        '409': { description: Already submitted elsewhere or session cancelled }
+        '422': { description: Not confirmed as taken or pupil not on roster }
+components:
+  parameters:
+    SheetId: { name: sheetId, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    SheetKind: { type: string, enum: [attendance, recitation, start, exercises, term, availability] }
+    Mark: { type: string, enum: [absent, late, excused] }
+    SheetSummary:
+      type: object
+      required: [id, number, kind, title, teacher, period, state, layout, pages]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        kind: { $ref: '#/components/schemas/SheetKind' }
+        title: { type: string }
+        teacher: { type: string }
+        period: { type: string }
+        group: { type: string }
+        state_label: { type: string }
+        name: { type: string }
+        when: { type: string }
+        day: { type: string }
+        layout: { type: integer, minimum: 1, description: Printed layout version stored on paper_sheets }
+        pages: { type: integer, minimum: 1, description: Total printed pages for this sheet }
+        chip:
+          type: object
+          properties:
+            kind: { type: string, enum: [waiting, missing, with_teacher, done] }
+            label: { type: string }
+        state: { type: string, enum: [unprinted, with_teacher, not_returned, returned, entered, replaced] }
+        replaced_by: { type: string, format: uuid }
+        replaced_by_number: { type: integer, description: Number of the replacement sheet when state is replaced }
+        replaced_on: { type: string, format: date, description: Date the replacement sheet was created }
+    Resolved:
+      type: object
+      properties:
+        sheet: { $ref: '#/components/schemas/SheetSummary' }
+        page: { type: integer, minimum: 1, description: 1-indexed page decoded from the QR payload }
+        warnings: { type: array, items: { type: string } }
+        session_id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        entry:
+          $ref: '#/components/schemas/SheetEntry'
+          description: Included only when include_entry was true and the target is a numbered sheet
+        form:
+          type: object
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [behaviour_slip, request] }
+            staff_id: { type: string, format: uuid, description: Omitted when the teacher has left }
+            teacher: { type: string }
+    SheetEntry:
+      type: object
+      required: [sheet, students, page_size, printed_students]
+      properties:
+        sheet: { $ref: '#/components/schemas/SheetSummary' }
+        page_size: { type: integer, minimum: 1, description: Rows per page for this sheet kind and layout }
+        printed_students:
+          type: array
+          items: { type: string, format: uuid }
+          description: Frozen student IDs in printed row order (061 FR-050); used to map row coordinates and detect roster drift
+        students:
+          type: array
+          items:
+            type: object
+            required: [id, name, open]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              open: { type: boolean }
+              note: { type: string }
+              suggested: { type: object }
+        sessions:
+          type: array
+          items:
+            type: object
+            required: [id, label, state]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+              state: { type: string, enum: [open, sent, upcoming, cancelled] }
+              alerts: { type: boolean }
+              landing: { type: boolean }
+              students: { type: array, items: { type: string, format: uuid } }
+    AttendanceRequest:
+      type: object
+      required: [batch_id, session_id, taken, exceptions]
+      properties:
+        batch_id: { type: string, format: uuid }
+        session_id: { type: string, format: uuid }
+        taken: { type: boolean }
+        preview: { type: boolean, default: false }
+        from_photo: { type: boolean, default: false, description: True when confirmed from an on-device photo reading (FR-024) }
+        exceptions:
+          type: array
+          items:
+            type: object
+            required: [student_id, mark]
+            properties:
+              student_id: { type: string, format: uuid }
+              mark: { $ref: '#/components/schemas/Mark' }
+    AttendanceResult:
+      type: object
+      required: [present, exceptions, alerts, sent, from_photo]
+      properties:
+        present: { type: integer }
+        exceptions: { type: integer }
+        alerts: { type: boolean }
+        sent: { type: boolean }
+        from_photo: { type: boolean }
+        source_label: { type: string, description: Office-only confirmation label describing entry method }
+    SaveRequest:
+      type: object
+      required: [batch_id, rows]
+      properties:
+        batch_id: { type: string, format: uuid }
+        keep_open: { type: boolean, default: false }
+        from_photo: { type: boolean, default: false }
+        rows: { type: array, maxItems: 100, items: { type: object } }
+    RowErrors:
+      type: object
+      required: [errors]
+      properties:
+        title: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              student_id: { type: string, format: uuid }
+              field: { type: string }
+              message: { type: string }

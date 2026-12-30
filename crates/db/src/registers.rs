@@ -205,6 +205,8 @@ pub struct RegisterView {
     /// An offline upper bound from the caller's non-cover read authority, if any.
     pub offline_until: Option<DateTime<Utc>>,
     pub submitted_by_name: Option<String>,
+    /// Office-only provenance of a register entered from a paper sheet (060 FR-024).
+    pub sheet_source: Option<RegisterSheetInfo>,
     pub can: RegisterCan,
     pub server_time: DateTime<Utc>,
     /// Whether this caller can scan cards now.
@@ -381,6 +383,7 @@ pub(crate) struct SessionContext {
     pub(crate) due_at: DateTime<Utc>,
     submitted_at: Option<DateTime<Utc>>,
     submitted_by_name: Option<String>,
+    sheet_source: Option<RegisterSheetInfo>,
     released_at: Option<DateTime<Utc>>,
     teacher_of_record_id: Option<Uuid>,
     teacher_of_record_name: String,
@@ -483,7 +486,8 @@ pub(crate) async fn load_context(
                         submitter.name_ar, submitter.name_latin, \
                         (SELECT m.ends_on::timestamp AT TIME ZONE sc.timezone FROM m), \
                         att.self_check_in, att.check_in_lead_minutes, \
-                        (s.session_date + s.start_time) AT TIME ZONE sc.timezone, (s.session_date + s.end_time) AT TIME ZONE sc.timezone \
+                        (s.session_date + s.start_time) AT TIME ZONE sc.timezone, (s.session_date + s.end_time) AT TIME ZONE sc.timezone, \
+                        ps.number, coalesce(r.from_photo, false) \
                    FROM sessions s \
                    JOIN schools sc ON sc.id = s.school_id \
                    JOIN attendance_settings att ON att.school_id = s.school_id \
@@ -493,6 +497,7 @@ pub(crate) async fn load_context(
                    LEFT JOIN staff ts ON ts.school_id = s.school_id AND ts.id = sor.staff_id \
                    LEFT JOIN persons tp ON tp.school_id = ts.school_id AND tp.id = ts.person_id \
                    LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id \
+                   LEFT JOIN paper_sheets ps ON ps.school_id = r.school_id AND ps.id = r.sheet_id \
                    LEFT JOIN memberships sm ON sm.school_id = r.school_id AND sm.id = r.submitted_by \
                    LEFT JOIN persons submitter ON submitter.school_id = sm.school_id AND submitter.id = sm.person_id \
                   WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $2 AND s.status <> 'withdrawn'{lock}"
@@ -537,6 +542,11 @@ pub(crate) async fn load_context(
             let ar: Option<String> = r.try_get(30)?;
             let latin: Option<String> = r.try_get(31)?;
             (ar.is_some() || latin.is_some()).then(|| display_name(ar, latin))
+        },
+        sheet_source: {
+            let number: Option<i32> = r.try_get(37)?;
+            let from_photo: bool = r.try_get(38)?;
+            number.map(|number| RegisterSheetInfo { number, from_photo })
         },
         released_at: r.try_get(15)?,
         teacher_of_record_id: r.try_get(16)?,
@@ -700,6 +710,7 @@ pub async fn get_register(
         roster,
         submitted_at: ctx.submitted_at,
         submitted_by_name: ctx.submitted_by_name,
+        sheet_source: if is_office { ctx.sheet_source } else { None },
         released_at: ctx.released_at,
         correction_window_ends_at: ctx.window_end.unwrap_or(now),
         offline_until,
@@ -748,11 +759,19 @@ pub struct SyncBatchInput {
 }
 
 /// The sheet a submission is typed from. `quiet`: entered after the day itself, so families are not
-/// alerted, then or on release (061 FR-021).
+/// alerted, then or on release (061 FR-021). `from_photo`: confirmed from an on-device reading (060 FR-024).
 #[derive(Clone, Copy, Debug)]
 pub struct SheetSource {
     pub id: Uuid,
     pub quiet: bool,
+    pub from_photo: bool,
+}
+
+/// Office-only summary of the paper sheet that produced a submitted register (060 FR-024).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RegisterSheetInfo {
+    pub number: i32,
+    pub from_photo: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -1205,7 +1224,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                  UPDATE registers SET status = 'submitted', revision = $3, roster_size = $4, \
                         submitted_at = $5, submitted_by = $6, submitted_batch_id = $7, \
                         late_reason = $8, released_at = $9, release_kind = $10::text::release_kind, \
-                        sheet_id = $11, quiet = $12 \
+                        sheet_id = $11, quiet = $12, from_photo = $13 \
                   FROM lock \
                  WHERE school_id = (SELECT app.current_school_id()) AND id = $1",
                 &[
@@ -1221,6 +1240,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     (&rel_kind, Type::TEXT),
                     (&inp.sheet.map(|h| h.id), Type::UUID),
                     (&inp.sheet.is_some_and(|h| h.quiet), Type::BOOL),
+                    (&inp.sheet.is_some_and(|h| h.from_photo), Type::BOOL),
                 ],
             )
             .await?;

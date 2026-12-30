@@ -6820,3 +6820,151 @@ links-order-current = الترتيب الحالي
 links-order-proposed = الترتيب الذي اقترحته
 links-order-no-longer-linked = لم يعد مرتبطًا
 links-order-review-current = مراجعة الترتيب الحالي
+
+paper-source-label = المصدر
+paper-source-manual = ورقة { $number } · أدخلها { $name }
+paper-source-photo = ورقة { $number } · قُرئت من صورة وأكّدها { $name }
+paper-photo-method-label = الطريقة
+paper-photo-method-read = قراءة صورة، ثم تأكيد
+paper-photo-method-manual = إدخال يدوي
+
+paper-photo-idle-hint = وجّه الكاميرا إلى بطاقة طالب أو ورقة
+paper-photo-move-back = أبعد الهاتف لتظهر الورقة كلها
+paper-photo-reading-progress = قُرئ { $done } من { $total }، لا تتحرّك
+paper-photo-read-complete = قُرئت الورقة كلها
+paper-photo-too-dark = الإضاءة ضعيفة: اقترب من الضوء
+paper-photo-blurry = الصورة غير واضحة: ثبّت الهاتف
+paper-photo-two-sheets = ظهرت ورقتان معًا: أرِ ورقة واحدة فقط
+paper-photo-private-note = تُقرأ الصورة على هذا الهاتف ولا تُحفظ.
+paper-photo-manual-entry = إدخال يدوي
+
+paper-photo-page-title = الصفحة { $page }
+paper-photo-page-range = التلاميذ { $from } إلى { $to }
+paper-photo-page-duplicate = هذه الصفحة { $shown } من جديد. أرِ الصفحة { $next }
+paper-photo-page-manual = إدخال الصفحة { $page } يدويًا
+
+paper-photo-count-absent = غائب { $count }
+paper-photo-count-late = متأخر { $count }
+paper-photo-count-excused = بعذر { $count }
+paper-photo-count-present = حاضرون { $count }
+paper-photo-count-confirm = للتأكيد { $count }
+paper-photo-another-sheet = ورقة أخرى
+paper-photo-review = مراجعة
+
+paper-photo-to-confirm-count = للتأكيد: { $count }
+paper-photo-clear-count = قُرئ بوضوح: { $count }
+paper-photo-unread-count = لم يُقرؤوا: { $count }
+paper-photo-fold-note = الورقة مطويّة هنا. افتحها وأرِها للكاميرا، أو أجب بنفسك.
+paper-photo-reason-double = علامتان
+paper-photo-reason-double-underlined = علامتان، وإحداهما تحتها خط
+paper-photo-reason-faint = علامة خفيفة
+paper-photo-reason-unread = لم يُقرأ
+paper-photo-zoom-underline-hint = إن وضع المعلّم خطًا تحت دائرة، فهي الصحيحة.
+paper-photo-confirm-choice = تأكيد: { $choice }
+paper-photo-remaining-pupils =
+    { $count ->
+        [zero] جاهز للإرسال
+        [one] بقي تلميذ واحد
+        [two] بقي تلميذان
+        [few] بقي { $count } تلاميذ
+        [many] بقي { $count } تلميذًا
+       *[other] بقي { $count } تلميذ
+    }
+paper-photo-rescan = قراءة جديدة
+paper-photo-joined-pupils = تلاميذ انضمّوا بعد الطباعة
+
+paper-photo-mostly-doubtful-title = أكثر العلامات غير واضحة
+paper-photo-mostly-doubtful-body = قد يكون القلم خفيفًا أو الورقة بعيدة. صورة أقرب تكفي غالبًا، والإدخال من الورقة أسرع من تأكيد كل خانة.
+paper-photo-clear-of-total = { $clear } أجوبة واضحة من { $total }
+paper-photo-replaced-title = حلّت محلّها ورقة أخرى
+paper-photo-replaced-body = طُبعت الورقة { $number } بدلًا منها يوم { $date }. لم يُقرأ شيء من هذه الورقة.
+paper-photo-open-sheet = فتح الورقة { $number }
+paper-photo-layout-new-title = هذه الورقة أحدث من التطبيق
+paper-photo-layout-new-body = تغيّر شكل الأوراق منذ آخر تحديث لهذا الهاتف. حدّث التطبيق لقراءة صورتها. الإدخال اليدوي يعمل الآن.
+paper-photo-update-app = تحديث التطبيق
+paper-photo-slip-title = هذه القسيمة تُكتب ولا تُقرأ
+paper-photo-slip-body = كتبها { $teacher } بخط اليد. افتح نموذجها وأدخل ما فيها؛ المعلّم محدّد مسبقًا.
+paper-photo-request-title = هذا الطلب يُكتب ولا يُقرأ
+paper-photo-request-body = كتبه { $teacher } بخط اليد. افتح نموذجه وأدخل ما فيه؛ المعلّم محدّد مسبقًا.
+paper-photo-open-form = فتح النموذج
+paper-photo-nocam-title = الكاميرا غير مسموح بها
+paper-photo-nocam-ios = اسمح بها من الإعدادات، ثم منبتنا، ثم الكاميرا. دونها، سجّل الوصول من «الحصص» وأدخل الأوراق من «المتابعة الورقية».
+paper-photo-nocam-android = اسمح بها من الإعدادات، ثم التطبيقات، ثم منبتنا، ثم الأذونات. دونها، سجّل الوصول من «الحصص» وأدخل الأوراق من «المتابعة الورقية».
+paper-photo-open-settings = فتح الإعدادات
+
+paper-photo-pile-next = قُرئت. ضع الورقة التالية
+paper-photo-pile-confirm-count =
+    { $count ->
+        [zero] تأكيد الأوراق
+        [one] تأكيد ورقة واحدة
+        [two] تأكيد ورقتين
+        [few] تأكيد { $count } أوراق
+        [many] تأكيد { $count } ورقة
+       *[other] تأكيد { $count } ورقة
+    }
+paper-photo-queue-title = تأكيد الأوراق
+paper-photo-queue-ready = جاهزة
+paper-photo-queue-confirm =
+    { $count ->
+        [zero] جاهزة
+        [one] خانة واحدة للتأكيد
+        [two] خانتان للتأكيد
+        [few] { $count } خانات للتأكيد
+        [many] { $count } خانة للتأكيد
+       *[other] { $count } خانة للتأكيد
+    }
+paper-photo-queue-handwriting =
+    { $count ->
+        [zero] لا كتابة
+        [one] كتابة واحدة
+        [two] كتابتان
+        [few] { $count } كتابات
+        [many] { $count } كتابة
+       *[other] { $count } كتابة
+    }
+paper-photo-queue-privacy = لا يُحفظ شيء قبل تأكيدك. إن أغلقت التطبيق، تُصوَّر الأوراق من جديد.
+paper-photo-queue-start = بدء التأكيد
+paper-photo-sent-next = التالية
+paper-photo-next-sheet = الورقة التالية
+paper-photo-handwriting-count = كتابة بخط اليد: { $count }
+paper-photo-handwriting-other = مقطع آخر بخط اليد
+paper-photo-handwriting-type = كتابته
+
+# 061 phase 5: exercises, end of term, availability and choices
+paper-sheet-exercises = ورقة التمارين
+paper-sheet-term = ورقة نهاية الفصل
+paper-sheet-availability = ورقة أوقات التوفّر
+paper-kind-recitation = الحفظ
+paper-kind-start = البداية
+paper-kind-exercises = التمارين
+paper-kind-term = نهاية الفصل
+paper-kind-availability = التوفّر
+paper-how-exercises = ضع علامة على الدائرة لمن سلّم التمرين. اكتب التمارين الجديدة في الأسفل.
+paper-how-term = اختر العبارات المناسبة لكل تلميذ، أو اكتب ملاحظة إضافية في الخلف.
+paper-how-availability = ضع علامة على الأوقات التي يمكنك فيها التدريس كل أسبوع.
+paper-print-exercises = أوراق التمارين
+paper-print-term = أوراق نهاية الفصل
+paper-print-availability = ورقة أوقات التوفّر
+paper-choices-title = عبارات نهاية الفصل
+paper-choices-hint = تسع عبارات في ثلاث مجموعات، طول كل واحدة حتى 30 حرفًا.
+paper-choices-saved = حُفظت عبارات نهاية الفصل.
+paper-choices-error = أدخل 9 عبارات، طول كل واحدة من حرف إلى 30 حرفًا.
+paper-term-group-well = أحسن في
+paper-term-group-improve = يحتاج إلى تحسين
+paper-term-group-home = في البيت
+paper-term-preview = ما سيقرأه وليّ الأمر
+paper-term-feedback = ملاحظة إضافية
+paper-term-home-activity = نشاط في البيت
+paper-term-goal-new = هدف الحفظ
+paper-term-goal-review = هدف المراجعة
+paper-term-back-note = ملاحظة
+paper-exercises-new = تمارين جديدة
+paper-exercises-title = العنوان
+paper-exercises-subject = المادة
+paper-exercises-due = موعد التسليم
+paper-exercises-done = تمّ التسليم
+paper-availability-day = اليوم
+paper-availability-hint = اختر الساعات المتاحة لكل يوم من أيام الأسبوع.
+paper-error-note-long = تجاوزت الملاحظة 280 حرفًا.
+paper-error-exercise = تحقّق من بيانات التمرين.
+paper-error-availability = تعذّر حفظ أوقات التوفّر.

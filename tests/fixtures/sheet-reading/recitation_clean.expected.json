@@ -1,0 +1,201 @@
+{
+  "name": "recitation_clean",
+  "image": "recitation_clean.png",
+  "width": 1348,
+  "height": 1012,
+  "kind": "recitation",
+  "layout": 1,
+  "qr_corners": [
+    [
+      132,
+      130
+    ],
+    [
+      220,
+      130
+    ],
+    [
+      220,
+      218
+    ],
+    [
+      132,
+      218
+    ]
+  ],
+  "pupil_count": 6,
+  "page": 1,
+  "answers": [
+    {
+      "row": 0,
+      "field": "owed",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "all"
+    },
+    {
+      "row": 0,
+      "field": "new_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "mastered"
+    },
+    {
+      "row": 0,
+      "field": "review_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "memorized"
+    },
+    {
+      "row": 0,
+      "field": "next_repeat",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "10"
+    },
+    {
+      "row": 1,
+      "field": "owed",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "half"
+    },
+    {
+      "row": 1,
+      "field": "new_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "revision"
+    },
+    {
+      "row": 1,
+      "field": "review_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "next_repeat",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "20"
+    },
+    {
+      "row": 2,
+      "field": "owed",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "new_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "memorized"
+    },
+    {
+      "row": 2,
+      "field": "review_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "next_repeat",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "5"
+    },
+    {
+      "row": 3,
+      "field": "owed",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "new_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "review_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "next_repeat",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "owed",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "new_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "review_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "next_repeat",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "owed",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "new_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "review_grade",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "next_repeat",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    }
+  ],
+  "handwriting_keys": [
+    "2:other_passage"
+  ]
+}

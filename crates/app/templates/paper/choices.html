@@ -1,0 +1,28 @@
+{% extends "layouts/app.html" %}
+{# The school's nine end-of-term choices (061 FR-028). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+<div class="stack">
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+<p>{{ tr.t("paper-choices-hint") }}</p>
+{% if saved %}{{ fb::banner("success", tr.t("paper-choices-saved"), "", "", tr.t("action-close")) }}{% endif %}
+{% if !error.is_empty() %}{{ fb::banner("danger", error, "", "", tr.t("action-close")) }}{% endif %}
+<form class="stack" method="post" action="{{ action }}">
+  <fieldset class="card stack">
+    <legend><b>{{ tr.t("paper-term-group-well") }}</b></legend>
+    {% for i in 0..3 %}<input name="label_{{ i }}" maxlength="30" required value="{{ labels[i] }}">{% endfor %}
+  </fieldset>
+  <fieldset class="card stack">
+    <legend><b>{{ tr.t("paper-term-group-improve") }}</b></legend>
+    {% for i in 3..6 %}<input name="label_{{ i }}" maxlength="30" required value="{{ labels[i] }}">{% endfor %}
+  </fieldset>
+  <fieldset class="card stack">
+    <legend><b>{{ tr.t("paper-term-group-home") }}</b></legend>
+    {% for i in 6..9 %}<input name="label_{{ i }}" maxlength="30" required value="{{ labels[i] }}">{% endfor %}
+  </fieldset>
+  <div>{% call actions::button(tr.t("paper-save"), "primary", "submit") %}{% endcall %}</div>
+</form>
+</div>
+{% endblock %}

@@ -25,6 +25,9 @@
     {% for c in classes %}<label><input type="checkbox" name="memorise" value="{{ c.0 }}"{% if c.2 %} checked{% endif %}> <bdi>{{ c.1 }}</bdi></label>{% endfor %}
   </fieldset>
   {% endif %}
+  <label><input type="checkbox" name="exercises" value="1"> {{ tr.t("paper-print-exercises") }}</label>
+  <label><input type="checkbox" name="term" value="1"> {{ tr.t("paper-print-term") }}</label>
+  <label><input type="checkbox" name="availability" value="1"> {{ tr.t("paper-print-availability") }}</label>
   <label><input type="checkbox" name="slips" value="1" checked> {{ tr.t("paper-print-slips") }}</label>
   <label><input type="checkbox" name="requests" value="1" checked> {{ tr.t("paper-print-requests") }}</label>
   <div>{% call actions::button(tr.t("paper-print"), "primary", "submit") %}{% endcall %}</div>
@@ -33,6 +36,7 @@
 <h2 id="sheets" class="t-title">{{ tr.t("paper-sheets") }}</h2>
 <div><a class="btn" data-variant="secondary" href="{{ base }}/form">{{ tr.t("paper-enter-form") }}</a></div>
 <div><a class="btn" data-variant="secondary" href="{{ check_in }}">{{ tr.t("paper-check-in") }}</a></div>
+<div><a class="btn" data-variant="secondary" href="{{ base }}/choices">{{ tr.t("paper-choices-title") }}</a></div>
 {{ dv::data_view(list) }}
 <section class="stack">
   <h2 class="t-title">{{ tr.t("paper-way-of-working") }}</h2>

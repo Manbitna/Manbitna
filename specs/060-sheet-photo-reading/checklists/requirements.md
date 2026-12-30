@@ -32,6 +32,6 @@
 ## Notes
 
 - Written from the mockups the founder approved on 2026-12-30 (round 3).
-- `/speckit-plan` waits for the trial of FR-027. Its results may change SC-001, SC-003, SC-005, SC-007 and FR-016.
+- Planning proceeded on 2026-12-30 (founder decision); FR-027 is now a post-Slice-1 validation gate before real-school rollout. Its results may change SC-001, SC-003, SC-005, SC-007 and FR-016.
 - Set here without a drawing, to review: SC-004, SC-005, SC-007 and the 100 sheets of FR-027; two sheets in view at once;
   a teacher who shows a sheet to the scanner.

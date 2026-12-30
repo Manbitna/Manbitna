@@ -8,10 +8,27 @@
 .how{border:.35mm solid var(--main);border-radius:2.5mm;padding:1.8mm 4mm;margin-bottom:3mm}
 .g{border:.4mm solid #6e6556}.g th,.g td{border:.25mm solid #a59b88;text-align:center;padding:.6mm 1.2mm}
 .g th+th{min-width:0}.g td{height:9.2mm}.g .nm{text-align:start;font-weight:600;white-space:nowrap;width:42mm}.g .n{width:8mm;padding:0}
-.o{display:inline-block;width:5.4mm;height:5.4mm;border:.35mm solid #1d1b17;border-radius:50%;margin:0 .4mm;vertical-align:middle}
+.pg:not(.land) .g{position:absolute;top:64mm;left:13mm;width:184mm;table-layout:fixed}
+.pg:not(.land) .g thead{height:18mm}
+.pg:not(.land) .g tbody td{height:9.2mm;padding:0}
+.pg:not(.land) .g .n{width:8mm}
+.pg:not(.land) .g .nm{width:42mm;padding:0 1.2mm}
+.o{display:inline-block;width:6mm;height:6mm;border:.35mm solid #1d1b17;border-radius:50%;margin:0 .4mm;vertical-align:middle}
 .foot{margin-top:auto;display:flex;gap:8mm;padding-top:3mm;font-size:10pt}.foot>div{flex:1}
 .land{page:land;width:297mm;height:210mm}@page land{size:A4 landscape;margin:0}
 .land .g td{height:9.6mm;font-size:9.5pt}.land .g th{font-size:9pt}.land .g .nm{width:35mm;font-size:12pt}.g .ps{min-width:26mm}
+.land .g.rec{position:absolute;top:60mm;left:13mm;width:271mm;table-layout:fixed}
+.land .g.rec thead{height:18mm}.land .g.rec tbody td{height:9.6mm;padding:0}
+.land .g.st{position:absolute;top:60mm;left:13mm;width:271mm;table-layout:fixed}
+.land .g.st thead{height:18mm}.land .g.st tbody td{height:6mm;padding:0}.land .g.st .o{width:5.2mm;height:5.2mm}
+.land .g.ex{position:absolute;top:60mm;left:13mm;width:271mm;table-layout:fixed}
+.land .g.ex thead{height:18mm}.land .g.ex tbody td{height:8.5mm;padding:0}.land .g.ex .nm{width:43mm;font-size:11pt}
+.ex-new{position:absolute;top:183mm;left:13mm;width:271mm;border:.35mm solid #6e6556;border-collapse:collapse;font-size:9pt}
+.ex-new th,.ex-new td{border:.25mm solid #a59b88;padding:.8mm 1.5mm;height:5.5mm}
+.g.tm{position:absolute;top:64mm;left:13mm;width:184mm;table-layout:fixed}
+.g.tm thead{height:24mm}.g.tm th{font-size:8pt;padding:.4mm .6mm}.g.tm tbody td{height:28mm;padding:0}.g.tm .nm{width:34mm;font-size:11pt}.g.tm .o{width:5.6mm;height:5.6mm}
+.g.av{position:absolute;top:64mm;left:13mm;width:184mm;table-layout:fixed}
+.g.av thead{height:16mm}.g.av th{font-size:9pt}.g.av tbody td{height:16mm;padding:0}.g.av .nm{width:28mm;font-size:11pt}
 .sl{height:148.5mm;padding:9mm 13mm 5mm;display:flex;flex-direction:column;font-size:11pt}.sl+.sl{border-top:.3mm dashed #777}
 .req{height:297mm}.sl img,.req img.qr{width:20mm;height:20mm}.fl{display:flex;gap:3mm;align-items:flex-end;margin:3mm 0}.fl i{flex:1;border-bottom:.3mm dotted #555}
 .ops{display:flex;gap:4.5mm;margin:2mm 0;flex-wrap:wrap}.bx{display:inline-block;width:4.4mm;height:4.4mm;border:.35mm solid #1d1b17;vertical-align:middle;margin-inline-end:1.5mm}
@@ -19,7 +36,7 @@
 .c{position:absolute;width:5mm;height:5mm;background:#000}.c1{top:5mm;left:5mm}.c2{top:5mm;right:5mm}.c3{bottom:5mm;left:5mm}.c4{bottom:5mm;right:5mm}{% endblock %}
 {% block body %}
 {% for p in pages %}
-<section class="pg{% if p.kind != "attendance" %} land{% endif %}">
+<section class="pg{% if p.kind == "recitation" || p.kind == "start" || p.kind == "exercises" %} land{% endif %}">
   <i class="c c1"></i><i class="c c2"></i><i class="c c3"></i><i class="c c4"></i>
   <div class="head">{% if head.logo.is_empty() %}<svg class="mark"><use href="#school"/></svg>{% else %}<img class="mark" src="{{ head.logo }}" alt="">{% endif %}
     <div><div class="school"><bdi>{{ head.school }}</bdi></div></div>
@@ -29,7 +46,8 @@
   <div class="title"><h1>{{ p.title }}</h1><span class="chip"><bdi>{{ p.teacher }}</bdi></span><span class="chip"><bdi>{{ p.group }}</bdi></span><span class="chip">{{ p.dates }}</span></div>
   <div class="how">{{ p.how }}</div>
   {% if p.kind == "recitation" %}
-  <table class="g">
+  <table class="g rec">
+    <colgroup><col style="width:8mm"><col style="width:35mm"><col style="width:12mm"><col style="width:11mm"><col style="width:11mm"><col style="width:26mm"><col style="width:12mm"><col style="width:12mm"><col style="width:14mm"><col style="width:26mm"><col style="width:12mm"><col style="width:12mm"><col style="width:14mm"><col style="width:10mm"><col style="width:10mm"><col style="width:10mm"><col style="width:36mm"></colgroup>
     <thead>
       <tr><th class="n" rowspan="2">#</th><th class="nm" rowspan="2">{{ tr.t("paper-pupil") }}</th><th colspan="3">{{ tr.t("paper-col-owed") }}</th><th colspan="4">{{ tr.t("progress-kind-new") }}</th><th colspan="4">{{ tr.t("paper-col-review") }}</th><th colspan="3">{{ tr.t("paper-col-next") }}</th><th rowspan="2">{{ tr.t("paper-col-other") }}</th></tr>
       <tr><th>{{ tr.t("paper-col-asked") }}</th><th>{{ tr.t("paper-col-all") }}</th><th>{{ tr.t("paper-col-half") }}</th><th>{{ tr.t("paper-col-passage") }}</th><th>{{ tr.t("paper-word-mastered") }}</th><th>{{ tr.t("paper-word-memorized") }}</th><th>{{ tr.t("paper-word-revision") }}</th><th>{{ tr.t("paper-col-passage") }}</th><th>{{ tr.t("paper-word-mastered") }}</th><th>{{ tr.t("paper-word-memorized") }}</th><th>{{ tr.t("paper-word-revision") }}</th><th><bdi>5</bdi></th><th><bdi>10</bdi></th><th><bdi>20</bdi></th></tr>
@@ -43,13 +61,49 @@
     </tbody>
   </table>
   {% elif p.kind == "start" %}
-  <table class="g">
+  <table class="g st">
+    <colgroup><col style="width:8mm"><col style="width:40mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:19mm"><col style="width:20mm"><col style="width:44mm"><col style="width:26mm"></colgroup>
     <thead>
       <tr><th class="n" rowspan="2">#</th><th class="nm" rowspan="2">{{ tr.t("paper-pupil") }}</th><th colspan="7">{{ tr.t("paper-col-how-much") }}</th><th rowspan="2">{{ tr.t("progress-unit-size") }}</th><th colspan="2">{{ tr.t("paper-col-start") }}</th></tr>
       <tr>{% for u in units %}<th>{{ u }}</th>{% endfor %}<th class="ps">{{ tr.t("progress-surah") }}</th><th>{{ tr.t("paper-col-verse") }}</th></tr>
     </thead>
     <tbody>
       {% for r in p.rows %}<tr><td class="n">{{ r.number }}</td><td class="nm"><bdi>{{ r.name }}</bdi></td>{% for u in units %}<td><span class="o"></span></td>{% endfor %}<td></td><td></td><td></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% elif p.kind == "exercises" %}
+  <table class="g ex">
+    <colgroup><col style="width:8mm"><col style="width:43mm"><col style="width:44mm"><col style="width:44mm"><col style="width:44mm"><col style="width:44mm"><col style="width:44mm"></colgroup>
+    <thead>
+      <tr><th class="n">#</th><th class="nm">{{ tr.t("paper-pupil") }}</th>{% for ex in p.exercises %}<th><bdi>{{ ex }}</bdi></th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for r in p.rows %}<tr><td class="n">{{ r.number }}</td><td class="nm"><bdi>{{ r.name }}</bdi></td>{% for done in r.handed_in %}<td>{% if *done %}✓{% else %}<span class="o"></span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table>
+  <table class="ex-new">
+    <thead><tr><th style="width:12mm">{{ tr.t("paper-exercises-new") }}</th><th style="width:140mm">{{ tr.t("paper-exercises-title") }}</th><th style="width:74mm">{{ tr.t("paper-exercises-subject") }}</th><th style="width:45mm">{{ tr.t("paper-exercises-due") }}</th></tr></thead>
+    <tbody><tr><td>١</td><td></td><td></td><td></td></tr><tr><td>٢</td><td></td><td></td><td></td></tr><tr><td>٣</td><td></td><td></td><td></td></tr></tbody>
+  </table>
+  {% elif p.kind == "term" %}
+  <table class="g tm">
+    <colgroup><col style="width:8mm"><col style="width:34mm"><col style="width:11mm"><col style="width:11mm"><col style="width:11mm"><col style="width:11mm"><col style="width:11mm"><col style="width:11mm"><col style="width:11mm"><col style="width:11mm"><col style="width:11mm"><col style="width:14mm"><col style="width:14mm"><col style="width:15mm"></colgroup>
+    <thead>
+      <tr><th class="n" rowspan="2">#</th><th class="nm" rowspan="2">{{ tr.t("paper-pupil") }}</th><th colspan="3">{{ tr.t("paper-term-group-well") }}</th><th colspan="3">{{ tr.t("paper-term-group-improve") }}</th><th colspan="3">{{ tr.t("paper-term-group-home") }}</th><th rowspan="2">{{ tr.t("paper-term-goal-new") }}</th><th rowspan="2">{{ tr.t("paper-term-goal-review") }}</th><th rowspan="2">{{ tr.t("paper-term-back-note") }}</th></tr>
+      <tr>{% for lb in p.labels %}<th><bdi>{{ lb }}</bdi></th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for r in p.rows %}<tr><td class="n">{{ r.number }}</td><td class="nm"><bdi>{{ r.name }}</bdi></td>{% for lb in p.labels %}<td><span class="o"></span></td>{% endfor %}<td></td><td></td><td><span class="o"></span></td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% elif p.kind == "availability" %}
+  <table class="g av">
+    <colgroup><col style="width:28mm">{% for _ in p.avail_hours %}<col style="width:13mm">{% endfor %}</colgroup>
+    <thead>
+      <tr><th class="nm">{{ tr.t("paper-availability-day") }}</th>{% for h in p.avail_hours %}<th><bdi dir="ltr">{{ h }}</bdi></th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for d in p.avail_days %}<tr><td class="nm">{{ d }}</td>{% for _ in p.avail_hours %}<td><span class="o"></span></td>{% endfor %}</tr>{% endfor %}
     </tbody>
   </table>
   {% else %}

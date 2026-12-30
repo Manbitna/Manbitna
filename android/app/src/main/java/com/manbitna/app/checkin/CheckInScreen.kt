@@ -43,8 +43,28 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import com.manbitna.app.R
+import com.manbitna.app.api.PaperEntry
+import com.manbitna.app.api.PaperResolved
 import com.manbitna.app.api.RecentScanDto
 import com.manbitna.app.api.ScanChoiceDto
+import com.manbitna.app.reading.AnswerStatus
+import com.manbitna.app.reading.AttendancePhotoReviewScreen
+import com.manbitna.app.reading.CornerDotsOverlay
+import com.manbitna.app.reading.LayoutSpec
+import com.manbitna.app.reading.ExtrasPhotoReviewScreen
+import com.manbitna.app.reading.MemoPhotoReviewScreen
+import com.manbitna.app.reading.MultiPageStrip
+import com.manbitna.app.reading.Point2D
+import com.manbitna.app.reading.ReadOutcome
+import com.manbitna.app.reading.ReadingDoneOverlay
+import com.manbitna.app.reading.ReadingError
+import com.manbitna.app.reading.ReadingRules
+import com.manbitna.app.reading.ReadingStopCard
+import com.manbitna.app.reading.SUPPORTED_MAX_LAYOUT
+import com.manbitna.app.reading.SheetReader
+import com.manbitna.app.reading.SheetReadingSession
+import com.manbitna.app.reading.SteadinessTracker
+import com.manbitna.app.reading.StopKind
 import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.LocalMbShell
 import com.manbitna.app.ui.components.MbBanner
@@ -100,14 +120,112 @@ fun CheckInScreen(
     if (!isRoot) BackHandler(onBack = onBack)
     var found by remember { mutableStateOf<com.manbitna.app.api.PaperSheet?>(null) }
     var unknown by remember { mutableStateOf(false) }
+    // 060: unified in-memory reading session cleared on exit/background/drop/switch (FR-022).
+    val readingSession = remember { SheetReadingSession() }
+    val steadiness = remember { SteadinessTracker() }
+    val layoutSpec = remember(app, paper) { if (paper != null) runCatching { LayoutSpec.fromAssets(app) }.getOrNull() else null }
+    var resolvedSheet by remember { mutableStateOf<PaperResolved?>(null) }
+    var resolvedCode by remember { mutableStateOf<String?>(null) }
+    var stopCard by remember { mutableStateOf<StopKind?>(null) }
+    var liveHint by remember { mutableStateOf<String?>(null) }
+    var cornersNorm by remember { mutableStateOf<List<Point2D>>(emptyList()) }
+    var duplicatePage by remember { mutableStateOf<Int?>(null) }
+    var readComplete by remember { mutableStateOf(false) }
+    var reviewingPhoto by remember { mutableStateOf(false) }
+    var rescanUnreadOnly by remember { mutableStateOf(false) }
+    var resolving by remember { mutableStateOf(false) }
+    var analyzing by remember { mutableStateOf(false) }
+
+    fun resetReading() {
+        readingSession.clear()
+        steadiness.reset()
+        resolvedSheet = null
+        resolvedCode = null
+        found = null
+        unknown = false
+        stopCard = null
+        liveHint = null
+        cornersNorm = emptyList()
+        duplicatePage = null
+        readComplete = false
+        reviewingPhoto = false
+        rescanUnreadOnly = false
+    }
+
     LaunchedEffect(vm) { vm.loadRecent() }
-    // The camera stops with the app; what the last scan showed does not wait for the person's return.
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { vm.clear() }
+    // The camera stops with the app; what the last scan showed does not wait for the person's return (FR-022).
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        vm.clear()
+        resetReading()
+    }
     // Back from the phone's settings with the camera allowed: it starts (028 FR-010).
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         if (problem == CameraProblem.Denied && ContextCompat.checkSelfPermission(app, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) problem = null
         onPauseOrDispose { }
     }
+    val activeEntry = resolvedSheet?.entry
+    val activeMemo = resolvedSheet?.memo
+    val activeExtras = resolvedSheet?.extras
+    val activeReading = readingSession.current
+    if (reviewingPhoto && paper != null && activeReading != null && activeEntry != null) {
+        BackHandler { resetReading() }
+        AttendancePhotoReviewScreen(
+            api = paper,
+            entry = activeEntry,
+            reading = activeReading,
+            onUpdateReading = { readingSession.replace(it) },
+            onRescanUnread = {
+                rescanUnreadOnly = true
+                reviewingPhoto = false
+                readComplete = false
+                duplicatePage = null
+                liveHint = null
+                cornersNorm = emptyList()
+                steadiness.reset()
+            },
+            onSaved = { resetReading() },
+            onBack = { resetReading() },
+            modifier = modifier,
+        )
+        return
+    }
+    if (reviewingPhoto && paper != null && activeReading != null && activeMemo != null) {
+        BackHandler { resetReading() }
+        MemoPhotoReviewScreen(
+            api = paper,
+            memo = activeMemo,
+            reading = activeReading,
+            onUpdateReading = { readingSession.replace(it) },
+            onSaved = { resetReading() },
+            onBack = { resetReading() },
+            modifier = modifier,
+        )
+        return
+    }
+    if (reviewingPhoto && paper != null && activeReading != null && activeExtras != null) {
+        BackHandler { resetReading() }
+        ExtrasPhotoReviewScreen(
+            api = paper,
+            extras = activeExtras,
+            reading = activeReading,
+            onUpdateReading = { readingSession.replace(it) },
+            onSaved = { resetReading() },
+            onBack = { resetReading() },
+            modifier = modifier,
+        )
+        return
+    }
+    val unifiedOffice = context == null && paper != null
+    val readingHintText = liveHint
+    val activeHint = if (paper != null) R.string.paper_photo_idle_hint else R.string.scan_frame_hint
+    val rescanLabel = stringResource(R.string.paper_photo_move_back)
+    val darkLabel = stringResource(R.string.paper_photo_too_dark)
+    val blurryLabel = stringResource(R.string.paper_photo_blurry)
+    val twoSheetsLabel = stringResource(R.string.paper_photo_two_sheets)
+    val completeLabel = stringResource(R.string.paper_photo_read_complete)
+    val privateNote = stringResource(R.string.paper_photo_private_note)
+    val manualLabel = stringResource(R.string.paper_photo_manual_entry)
+
     ScanContent(
         entrance = context == null,
         context = context,
@@ -116,7 +234,7 @@ fun CheckInScreen(
         recentCount = vm.recentCount,
         cameraProblem = problem,
         twoCameras = twoCameras,
-        onBack = onBack,
+        onBack = { resetReading(); onBack() },
         onSwitchCamera = { front = !front },
         onRetryCamera = { retry++ },
         onOpenSettings = { app.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null))) },
@@ -125,24 +243,216 @@ fun CheckInScreen(
         onDismiss = vm::dismiss,
         onReconcile = { scope.launch { vm.reconcile(); onAccepted() } },
         modifier = modifier,
-        hint = if (paper != null) R.string.paper_scan_hint else R.string.scan_frame_hint,
+        hint = activeHint,
+        hintOverride = readingHintText,
+        showAlignmentFrame = !unifiedOffice,
+        cornerDots = cornersNorm,
         sheet = {
             if (unknown) MbBanner(MbBannerKind.Error, stringResource(R.string.paper_error_unknown))
-            found?.let { com.manbitna.app.paper.PaperFoundCard(it) { onSheet(it.id) } }
+            val activeStop = stopCard
+            if (activeStop != null) {
+                ReadingStopCard(activeStop)
+                return@ScanContent
+            }
+            if (unifiedOffice && problem == CameraProblem.Denied) {
+                ReadingStopCard(
+                    StopKind.CameraDenied(
+                        onOpenSettings = { app.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null))) },
+                        onPaperSheets = onManual,
+                    ),
+                )
+                return@ScanContent
+            }
+            val currentReading = readingSession.current
+            val entry = resolvedSheet?.entry
+            val sheetMeta = resolvedSheet?.sheet ?: found
+            if (sheetMeta != null && readComplete && currentReading != null) {
+                val isMemo = resolvedSheet?.memo != null || resolvedSheet?.extras != null
+                val dayAnswers = if (isMemo) {
+                    currentReading.pages.values.flatMap { it.answers }
+                } else {
+                    val initialDay = entry?.let { ReadingRules.pickInitialDayIndex(it.sessions, currentReading) } ?: 0
+                    currentReading.pages.values.flatMap { it.answers }.filter { it.day == initialDay }
+                }
+                val absent = if (isMemo) 0 else dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "absent" }
+                val late = if (isMemo) 0 else dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "late" }
+                val excused = if (isMemo) 0 else dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "excused" }
+                val present = if (isMemo) {
+                    dayAnswers.count { it.status == AnswerStatus.Clear && !it.proposedValue.isNullOrEmpty() }
+                } else {
+                    dayAnswers.count { it.status == AnswerStatus.Clear && it.proposedValue == "present" }
+                }
+                val toConfirm = dayAnswers.count { it.status != AnswerStatus.Clear }
+                ReadingDoneOverlay(
+                    sheetName = sheetMeta.name,
+                    subtitle = "${sheetMeta.teacher} · ${sheetMeta.whenText}",
+                    absent = absent, late = late, excused = excused, present = present, toConfirm = toConfirm,
+                    onAnother = { resetReading() },
+                    onReview = {
+                        if (entry != null || isMemo) reviewingPhoto = true
+                        else { val id = sheetMeta.id; resetReading(); onSheet(id) }
+                    },
+                )
+            } else if (sheetMeta != null) {
+                com.manbitna.app.paper.PaperFoundCard(sheetMeta) { val id = sheetMeta.id; resetReading(); onSheet(id) }
+            }
+            if (currentReading != null && currentReading.totalPages > 1) {
+                MultiPageStrip(
+                    totalPages = currentReading.totalPages,
+                    readPages = currentReading.pages.keys,
+                    pageSize = entry?.pageSize ?: 20,
+                    duplicatePage = duplicatePage,
+                    onManualPage = { val id = currentReading.sheetId; resetReading(); onSheet(id) },
+                )
+            }
+            if (sheetMeta != null && stopCard == null && !readComplete) {
+                BasicText(privateNote, style = LocalMbType.current.caption.copy(color = LocalMbColors.current.fg2))
+                MbButton(
+                    manualLabel,
+                    { val id = sheetMeta.id; resetReading(); onSheet(id) },
+                    Modifier.fillMaxWidth(), MbButtonVariant.Secondary, size = MbButtonSize.Wide, icon = R.drawable.ic_pencil,
+                )
+            }
         },
         camera = {
             CameraPreview(
-                active = vm.capturing && problem != CameraProblem.Missing,
+                active = vm.capturing && problem != CameraProblem.Missing && stopCard == null && !readComplete,
                 onCode = { code ->
+                    // Teachers without ManagePaper treat /p/ links as unknown codes (FR-023).
                     if (paper != null && com.manbitna.app.paper.isSheetCode(code)) {
                         scope.launch {
-                            found = runCatching { paper.resolve(code).sheet }.getOrNull()
-                            unknown = found == null
+                            val res = runCatching { paper.resolve(code, includeEntry = true) }.getOrNull()
+                            if (res == null) { unknown = true; found = null; return@launch }
+                            unknown = false
+                            found = res.sheet
+                            resolvedSheet = res
+                            resolvedCode = code
+                            handleResolvedStop(res, onOpenSheet = { id -> resetReading(); onSheet(id) }, onClose = { resetReading() }) { stopCard = it }
                         }
                     } else {
-                        found = null
-                        unknown = false
+                        resetReading()
                         scope.launch { vm.scanned(code); onAccepted() }
+                    }
+                },
+                onSheetFrame = if (!unifiedOffice || layoutSpec == null) null else { code, qrCorners, frame ->
+                    if (resolving || analyzing || stopCard != null || readComplete) return@CameraPreview
+                    if (resolvedCode != code) {
+                        resolving = true
+                        scope.launch {
+                            val res = runCatching { paper.resolve(code, includeEntry = true) }.getOrNull()
+                            resolving = false
+                            if (res == null) { unknown = true; return@launch }
+                            unknown = false
+                            resolvedCode = code
+                            resolvedSheet = res
+                            found = res.sheet
+                            if (handleResolvedStop(res, onOpenSheet = { id -> resetReading(); onSheet(id) }, onClose = { resetReading() }) { stopCard = it }) {
+                                return@launch
+                            }
+                            val s = res.sheet ?: return@launch
+                            readingSession.start(s.id, s.number, s.kind, s.layout, s.pages, System.currentTimeMillis())
+                        }
+                        return@CameraPreview
+                    }
+                    val res = resolvedSheet ?: return@CameraPreview
+                    val s = res.sheet ?: return@CameraPreview
+                    val pageNo = res.page ?: 1
+                    if (!rescanUnreadOnly && readingSession.current?.pages?.containsKey(pageNo) == true) {
+                        duplicatePage = pageNo
+                        return@CameraPreview
+                    }
+                    val outcome: ReadOutcome
+                    val started = System.currentTimeMillis()
+                    if (s.kind == "attendance") {
+                        val entry: PaperEntry = res.entry ?: return@CameraPreview
+                        duplicatePage = null
+                        analyzing = true
+                        val pageOffset = (pageNo - 1) * entry.pageSize
+                        val totalPrinted = if (entry.printedStudents.isNotEmpty()) entry.printedStudents.size else entry.students.size
+                        val pagePupils = (totalPrinted - pageOffset).coerceIn(1, entry.pageSize)
+                        outcome = SheetReader.readAttendance(
+                            frame = frame, qrCorners = qrCorners, spec = layoutSpec,
+                            dayCount = entry.sessions.size.coerceIn(1, 7),
+                            pupilCount = pagePupils,
+                            pageNumber = pageNo,
+                            printedStudents = entry.printedStudents,
+                            sessionIds = entry.sessions.map { it.id },
+                        )
+                    } else if (s.kind == "recitation" || s.kind == "start") {
+                        val memo = res.memo ?: return@CameraPreview
+                        duplicatePage = null
+                        analyzing = true
+                        val pageOffset = (pageNo - 1) * memo.pageSize
+                        val totalPrinted = if (memo.printedStudents.isNotEmpty()) memo.printedStudents.size else memo.pupils.size
+                        val pagePupils = (totalPrinted - pageOffset).coerceIn(1, memo.pageSize)
+                        val printed = if (memo.printedStudents.isNotEmpty()) memo.printedStudents else memo.pupils.map { it.id }
+                        outcome = if (s.kind == "start") {
+                            SheetReader.readStart(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
+                        } else {
+                            SheetReader.readRecitation(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
+                        }
+                    } else if (s.kind == "exercises" || s.kind == "term" || s.kind == "availability") {
+                        val extras = res.extras ?: return@CameraPreview
+                        duplicatePage = null
+                        analyzing = true
+                        val printed = extras.pupils.map { it.id }
+                        val pageSize = if (s.kind == "exercises") 12 else 6
+                        val pageOffset = (pageNo - 1) * pageSize
+                        val pagePupils = (printed.size - pageOffset).coerceIn(1, pageSize)
+                        outcome = when (s.kind) {
+                            "exercises" -> SheetReader.readExercises(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
+                            "term" -> SheetReader.readTerm(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
+                            else -> SheetReader.readAvailability(frame, qrCorners, layoutSpec, pageNo)
+                        }
+                    } else {
+                        return@CameraPreview
+                    }
+                    val elapsed = System.currentTimeMillis() - started
+                    ContextCompat.getMainExecutor(app).execute {
+                        analyzing = false
+                        when (outcome) {
+                            is ReadOutcome.Failure -> {
+                                cornersNorm = emptyList()
+                                liveHint = when (outcome.error) {
+                                    ReadingError.TooDark -> darkLabel
+                                    ReadingError.Blurry -> blurryLabel
+                                    ReadingError.TwoSheetsInView -> twoSheetsLabel
+                                    ReadingError.MissingCorners -> rescanLabel
+                                    ReadingError.UnsupportedLayout -> {
+                                        stopCard = StopKind.NewerLayout(onUpdate = {}, onManual = { val id = s.id; resetReading(); onSheet(id) })
+                                        null
+                                    }
+                                }
+                            }
+                            is ReadOutcome.Success -> {
+                                cornersNorm = outcome.cornersNormalized
+                                val steady = steadiness.isSteady(outcome.cornersNormalized.map { Point2D(it.x * 640.0, it.y * 640.0) }, elapsed)
+                                if (!steady) return@execute
+                                val page = outcome.page
+                                if (page.exceedsDoubtCutoff) {
+                                    val clear = page.answers.count { it.status == AnswerStatus.Clear }
+                                    stopCard = StopKind.MostlyDoubtful(
+                                        clear = clear, total = page.answers.size,
+                                        onRetry = { stopCard = null; steadiness.reset() },
+                                        onManual = { val id = s.id; resetReading(); onSheet(id) },
+                                    )
+                                    return@execute
+                                }
+                                readingSession.putPage(page, mergeUnreadOnly = rescanUnreadOnly)
+                                if (rescanUnreadOnly) {
+                                    rescanUnreadOnly = false
+                                    liveHint = completeLabel
+                                    readComplete = true
+                                    reviewingPhoto = true
+                                    return@execute
+                                }
+                                val donePages = readingSession.current?.pages?.size ?: 1
+                                if (donePages >= s.pages) {
+                                    liveHint = completeLabel
+                                    readComplete = true
+                                }
+                            }
+                        }
                     }
                 },
                 onProblem = { problem = it },
@@ -152,6 +462,30 @@ fun CheckInScreen(
             )
         },
     )
+}
+
+private fun handleResolvedStop(
+    res: PaperResolved,
+    onOpenSheet: (String) -> Unit,
+    onClose: () -> Unit,
+    setStop: (StopKind) -> Unit,
+): Boolean {
+    val form = res.form
+    if (form != null) {
+        setStop(StopKind.HandwrittenForm(form.kind == "behaviour_slip", form.teacher.orEmpty(), { form.staffId?.let(onOpenSheet) ?: onClose() }, onClose))
+        return true
+    }
+    val sheet = res.sheet ?: return false
+    if (sheet.state == "replaced") {
+        val nextId = sheet.replacedBy ?: sheet.id
+        setStop(StopKind.Replaced(sheet.replacedByNumber ?: sheet.number, sheet.replacedOn.orEmpty(), { onOpenSheet(nextId) }, onClose))
+        return true
+    }
+    if (sheet.layout > SUPPORTED_MAX_LAYOUT) {
+        setStop(StopKind.NewerLayout(onUpdate = {}, onManual = { onOpenSheet(sheet.id) }))
+        return true
+    }
+    return false
 }
 
 /** The stateless scanner screen: the camera is a slot, so a snapshot shows every state without one. */
@@ -174,6 +508,9 @@ fun ScanContent(
     onReconcile: () -> Unit,
     modifier: Modifier = Modifier,
     hint: Int = R.string.scan_frame_hint,
+    hintOverride: String? = null,
+    showAlignmentFrame: Boolean = true,
+    cornerDots: List<Point2D> = emptyList(),
     /** 061: what a sheet's code found, under the camera. */
     sheet: @Composable () -> Unit = {},
     camera: @Composable () -> Unit,
@@ -200,20 +537,23 @@ fun ScanContent(
             // The frame: the camera inside four corners, nothing recorded. A refused camera has none (FR-010).
             if (cameraProblem != CameraProblem.Denied) Box(Modifier.fillMaxWidth().height(CAMERA_HEIGHT).clip(RoundedCornerShape(space.radiusCard)).background(colors.fg)) {
                 if (cameraProblem == null || cameraProblem == CameraProblem.Failed) camera()
-                val corner = colors.onMain
-                Canvas(Modifier.fillMaxSize().padding(space.s6)) {
-                    val len = size.minDimension / 6
-                    val stroke = Stroke(width = 4.dp.toPx())
-                    for ((x, y, dx, dy) in listOf(
-                        listOf(0f, 0f, 1f, 1f), listOf(size.width, 0f, -1f, 1f),
-                        listOf(0f, size.height, 1f, -1f), listOf(size.width, size.height, -1f, -1f),
-                    )) {
-                        drawLine(corner, Offset(x, y), Offset(x + dx * len, y), stroke.width)
-                        drawLine(corner, Offset(x, y), Offset(x, y + dy * len), stroke.width)
+                if (showAlignmentFrame) {
+                    val corner = colors.onMain
+                    Canvas(Modifier.fillMaxSize().padding(space.s6)) {
+                        val len = size.minDimension / 6
+                        val stroke = Stroke(width = 4.dp.toPx())
+                        for ((x, y, dx, dy) in listOf(
+                            listOf(0f, 0f, 1f, 1f), listOf(size.width, 0f, -1f, 1f),
+                            listOf(0f, size.height, 1f, -1f), listOf(size.width, size.height, -1f, -1f),
+                        )) {
+                            drawLine(corner, Offset(x, y), Offset(x + dx * len, y), stroke.width)
+                            drawLine(corner, Offset(x, y), Offset(x, y + dy * len), stroke.width)
+                        }
                     }
                 }
+                if (cornerDots.isNotEmpty()) CornerDotsOverlay(cornerDots)
                 BasicText(
-                    stringResource(hint),
+                    hintOverride ?: stringResource(hint),
                     Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(space.s3),
                     style = type.caption.copy(color = colors.onMain),
                 )
