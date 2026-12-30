@@ -229,4 +229,60 @@ final class SheetReaderTests: XCTestCase {
             }
         }
     }
+
+    func testReadsExtrasFixturesWithHandwritingCropsAndPrefill() throws {
+        let fixturesDir = repoRoot().appendingPathComponent("tests/fixtures/sheet-reading")
+        let spec = try loadSpec()
+        let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: fixturesDir.appendingPathComponent("extras_manifest.json")))
+        XCTAssertEqual(manifest.fixtures.count, 3)
+
+        for item in manifest.fixtures {
+            let exp = try JSONDecoder().decode(MemoExpected.self, from: Data(contentsOf: fixturesDir.appendingPathComponent(item.expected)))
+            let frame = try loadLuma(url: fixturesDir.appendingPathComponent(item.image))
+            let qr = exp.qr_corners.map { Point2D(x: $0[0], y: $0[1]) }
+            let studentIds = (0..<exp.pupil_count).map { "p\($0)" }
+            let outcome: ReadOutcome
+            switch exp.kind {
+            case "exercises":
+                outcome = SheetReader.readExercises(frame: frame, qrCorners: qr, spec: spec, pupilCount: exp.pupil_count, pageNumber: exp.page, printedStudents: studentIds)
+            case "term":
+                outcome = SheetReader.readTerm(frame: frame, qrCorners: qr, spec: spec, pupilCount: exp.pupil_count, pageNumber: exp.page, printedStudents: studentIds)
+            default:
+                outcome = SheetReader.readAvailability(frame: frame, qrCorners: qr, spec: spec, pageNumber: exp.page)
+            }
+            guard case .success(let page, _) = outcome else {
+                XCTFail("fixture \(item.name) expected success, got \(outcome)")
+                continue
+            }
+            var byKey: [String: AnswerReading] = [:]
+            for a in page.answers { byKey["\(a.row):\(a.field)"] = a }
+            for ae in exp.answers {
+                guard let got = byKey["\(ae.row):\(ae.field)"] else {
+                    XCTFail("missing (\(ae.row),\(ae.field)) in \(item.name)"); continue
+                }
+                XCTAssertEqual(got.status.rawValue, ae.status, "\(item.name) status")
+                XCTAssertEqual(got.doubtReason?.rawValue, ae.doubt_reason, "\(item.name) reason")
+                XCTAssertEqual(got.proposedValue, ae.proposed_value, "\(item.name) proposed")
+            }
+            XCTAssertEqual(Set(page.handwritingCrops.keys).sorted(), exp.handwriting_keys.sorted(), "\(item.name) handwriting crops")
+
+            let reading = SheetReading(sheetId: "s1", number: 416, kind: exp.kind, layout: 1, totalPages: 1, pages: [1: page], createdAtMs: 1000)
+            switch exp.kind {
+            case "exercises":
+                let pre = ReadingRules.buildExercisesPrefill(reading: reading, exerciseIds: ["e0", "e1", "e2", "e3", "e4"])
+                XCTAssertEqual(pre["p0"], Set(["e0", "e2"]))
+                XCTAssertNil(pre["p2"]) // faint mark must not prefill
+            case "term":
+                let (choices, back) = ReadingRules.buildTermPrefill(reading: reading)
+                XCTAssertEqual(choices["p0"], Set([0, 3, 6]))
+                XCTAssertEqual(back, Set(["p1"]))
+            case "availability":
+                let slots = ReadingRules.buildAvailabilityPrefill(reading: reading)
+                XCTAssertTrue(slots.contains { $0.weekday == 7 && $0.hour == 8 })
+                XCTAssertTrue(slots.contains { $0.weekday == 1 && $0.hour == 14 })
+                XCTAssertFalse(slots.contains { $0.weekday == 2 && $0.hour == 10 })
+            default: break
+            }
+        }
+    }
 }

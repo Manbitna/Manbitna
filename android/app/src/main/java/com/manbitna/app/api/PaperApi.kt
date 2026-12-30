@@ -21,6 +21,7 @@ data class PaperResolved(
     val sheet: PaperSheet?, val warnings: List<String> = emptyList(),
     val page: Int? = null, val sessionId: String? = null, val entry: PaperEntry? = null, val form: PaperForm? = null,
     val memo: PaperMemo? = null,
+    val extras: PaperExtrasEntry? = null,
 )
 
 /** What a scan or a typed number answered: the sheet, the pile and what to say first. */
@@ -143,11 +144,13 @@ class HttpPaperApi(baseUrl: String, membershipId: String, token: String, languag
         val sheet = o.optJSONObject("sheet")?.let(::parseSheet)
         val rawEntry = o.optJSONObject("entry")
         val isMemo = sheet?.kind == "recitation" || sheet?.kind == "start"
-        val entry = if (!isMemo) rawEntry?.let(::parseEntry) else null
+        val isExtras = sheet?.kind == "exercises" || sheet?.kind == "term" || sheet?.kind == "availability"
+        val entry = if (!isMemo && !isExtras) rawEntry?.let(::parseEntry) else null
         val memo = if (isMemo) rawEntry?.let(::parseMemo) else null
+        val extras = if (isExtras) rawEntry?.let(::parseExtras) else null
         val form = o.optJSONObject("form")?.let { PaperForm(it.getString("kind"), it.str("staff_id"), it.str("teacher")) }
         val page = o.takeIf { it.has("page") && !it.isNull("page") }?.getInt("page")
-        return PaperResolved(sheet, o.list("warnings").strings(), page, o.str("session_id"), entry, form, memo)
+        return PaperResolved(sheet, o.list("warnings").strings(), page, o.str("session_id"), entry, form, memo, extras)
     }
 
     override suspend fun pages(

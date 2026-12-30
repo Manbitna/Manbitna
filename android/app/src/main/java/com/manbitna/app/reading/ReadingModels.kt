@@ -335,6 +335,62 @@ object ReadingRules {
         return out
     }
 
+    private val AVAIL_DAYS = intArrayOf(7, 1, 2, 3, 4, 5, 6)
+
+    /** Confirmed exercise hand-in circles mapped to `studentId -> set of exerciseId` (FR-008). */
+    fun buildExercisesPrefill(reading: SheetReading, exerciseIds: List<String>): Map<String, Set<String>> {
+        val out = LinkedHashMap<String, MutableSet<String>>()
+        reading.pages.values.sortedBy { it.pageNumber }.forEach { page ->
+            page.answers.forEach { answer ->
+                val studentId = answer.studentId ?: return@forEach
+                if (!answer.confirmed || answer.settledValue != "1") return@forEach
+                if (!answer.field.startsWith("ex_")) return@forEach
+                val idx = answer.field.removePrefix("ex_").toIntOrNull() ?: return@forEach
+                val exId = exerciseIds.getOrNull(idx) ?: return@forEach
+                out.getOrPut(studentId) { LinkedHashSet() }.add(exId)
+            }
+        }
+        return out
+    }
+
+    /**
+     * Confirmed end-of-term circles mapped to `(choicesByStudentId, studentsWithBackNote)`.
+     * Handwritten feedback, home activity, and goal fields are always left empty (FR-008).
+     */
+    fun buildTermPrefill(reading: SheetReading): Pair<Map<String, Set<Int>>, Set<String>> {
+        val choices = LinkedHashMap<String, MutableSet<Int>>()
+        val backNotes = LinkedHashSet<String>()
+        reading.pages.values.sortedBy { it.pageNumber }.forEach { page ->
+            page.answers.forEach { answer ->
+                val studentId = answer.studentId ?: return@forEach
+                if (!answer.confirmed || answer.settledValue != "1") return@forEach
+                when {
+                    answer.field.startsWith("ch_") -> {
+                        val idx = answer.field.removePrefix("ch_").toIntOrNull() ?: return@forEach
+                        if (idx in 0..8) choices.getOrPut(studentId) { LinkedHashSet() }.add(idx)
+                    }
+                    answer.field == "back_note" -> backNotes.add(studentId)
+                }
+            }
+        }
+        return choices to backNotes
+    }
+
+    /** Confirmed availability circles mapped to `(weekday, hour)` pairs. */
+    fun buildAvailabilityPrefill(reading: SheetReading): Set<Pair<Int, Int>> {
+        val out = LinkedHashSet<Pair<Int, Int>>()
+        reading.pages.values.sortedBy { it.pageNumber }.forEach { page ->
+            page.answers.forEach { answer ->
+                if (!answer.confirmed || answer.settledValue != "1") return@forEach
+                if (!answer.field.startsWith("h_")) return@forEach
+                val hour = answer.field.removePrefix("h_").toIntOrNull() ?: return@forEach
+                val day = AVAIL_DAYS.getOrNull(answer.row) ?: return@forEach
+                out.add(day to hour)
+            }
+        }
+        return out
+    }
+
     /** True only when [dayIndex] is open, every active/joined pupil is settled, and taken is confirmed. */
     fun canSendDay(
         entry: PaperEntry,

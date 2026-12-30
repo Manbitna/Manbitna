@@ -97,9 +97,9 @@ class Canvas:
 
     def draw_cross(self, cx: float, cy: float, r: float, faint: bool = False) -> None:
         if faint:
-            # Targets fill ratio around 0.10 (between 0.06 and 0.18).
-            span = r * 0.42
-            self.draw_line(cx - span, cy - span, cx + span, cy + span, 1.4, 150)
+            # Targets fill ratio ~0.12 (centered inside 0.06..0.18) at both integer and fractional centers.
+            span = r * 0.36
+            self.draw_line(cx - span, cy - span, cx + span, cy + span, 1.8, 145)
         else:
             span = r * 0.62
             self.draw_line(cx - span, cy - span, cx + span, cy + span, 2.8, 32)
@@ -501,6 +501,10 @@ def main() -> None:
     (HERE / "memo_manifest.json").write_text(json.dumps({"version": 1, "fixtures": memo_manifest}, indent=2) + "\n")
     print(f"Generated {len(memo_manifest)} recitation/start fixtures in {HERE}")
 
+    extras_manifest = generate_extras_fixtures()
+    (HERE / "extras_manifest.json").write_text(json.dumps({"version": 1, "fixtures": extras_manifest}, indent=2) + "\n")
+    print(f"Generated {len(extras_manifest)} exercises/term/availability fixtures in {HERE}")
+
 
 def render_landscape_grid(sheet_key: str, pupil_count: int, marks: dict[tuple[int, str], list[tuple[str, bool, bool]]], ink_cells: list[tuple[int, str]]) -> tuple[Canvas, list[list[float]]]:
     spec = LAYOUT["sheets"][sheet_key]
@@ -580,6 +584,20 @@ def render_landscape_grid(sheet_key: str, pupil_count: int, marks: dict[tuple[in
             c.draw_line(span_x0, mid_y + 2, span_x1, mid_y - 3, 2.4, 30)
             c.draw_line(span_x0 + 6, mid_y - 4, span_x1 - 4, mid_y + 4, 2.2, 35)
 
+    # Optional bottom handwriting box (exercises new_exercises area).
+    bhb = tbl.get("bottom_handwriting_box")
+    if bhb is not None and any(col_key == bhb["key"] for _, col_key in ink_cells):
+        bx0 = mm(bhb["left_mm"])
+        by0 = mm(bhb["top_mm"])
+        bx1 = bx0 + mm(bhb["width_mm"])
+        by1 = by0 + mm(bhb["height_mm"])
+        c.fill_rect(bx0, by0, bx1, by0 + 1, 140)
+        c.fill_rect(bx0, by1 - 1, bx1, by1, 140)
+        for row_i in range(3):
+            y_mid = by0 + (row_i + 0.5) * (by1 - by0) / 3.0
+            c.draw_line(bx0 + 30, y_mid + 2, bx0 + 260, y_mid - 3, 2.5, 30)
+            c.draw_line(bx0 + 60, y_mid - 4, bx0 + 310, y_mid + 3, 2.2, 35)
+
     return c, qr_corners
 
 
@@ -606,7 +624,7 @@ def expected_memo_groups(sheet_key: str, pupil_count: int, marks: dict[tuple[int
             if not marked and not faint:
                 status, reason, prop = "clear", None, ""
             elif len(marked) == 1 and not faint:
-                status, reason, prop = "clear", None, val_map[marked[0][0]]
+                status, reason, prop = "clear", None, val_map.get(marked[0][0], "1")
             elif len(marked) >= 2:
                 ul = [k for k, is_ul in marked if is_ul]
                 if len(ul) == 1:
@@ -683,6 +701,78 @@ def generate_memo_fixtures() -> list[dict]:
                     "page": 1,
                     "answers": ans,
                     "handwriting_keys": handwriting_keys,
+                },
+            )
+        )
+    return items
+
+
+def generate_extras_fixtures() -> list[dict]:
+    items = []
+    specs = [
+        (
+            "exercises_clean",
+            "exercises",
+            6,
+            {
+                (0, "ex_0"): [("ex_0", False, False)],
+                (0, "ex_2"): [("ex_2", False, False)],
+                (1, "ex_1"): [("ex_1", False, False)],
+                (2, "ex_0"): [("ex_0", True, False)],
+                (3, "ex_4"): [("ex_4", False, False)],
+            },
+            [(-1, "new_exercises")],
+            ["sheet:new_exercises"],
+        ),
+        (
+            "term_clean",
+            "term",
+            4,
+            {
+                (0, "ch_0"): [("ch_0", False, False)],
+                (0, "ch_3"): [("ch_3", False, False)],
+                (0, "ch_6"): [("ch_6", False, False)],
+                (1, "ch_1"): [("ch_1", False, False)],
+                (1, "back_note"): [("back_note", False, False)],
+                (2, "ch_4"): [("ch_4", False, False)],
+                (2, "ch_7"): [("ch_7", False, False)],
+                (3, "ch_2"): [("ch_2", False, False)],
+            },
+            [(0, "goal_new"), (2, "goal_review")],
+            ["0:goal_new", "2:goal_review"],
+        ),
+        (
+            "availability_clean",
+            "availability",
+            7,
+            {
+                (0, "h_08"): [("h_08", False, False)],
+                (0, "h_09"): [("h_09", False, False)],
+                (1, "h_14"): [("h_14", False, False)],
+                (1, "h_15"): [("h_15", False, False)],
+                (2, "h_10"): [("h_10", True, False)],
+                (4, "h_18"): [("h_18", False, False)],
+                (4, "h_19"): [("h_19", False, False)],
+            },
+            [],
+            [],
+        ),
+    ]
+    for name, kind, pupil_count, marks, ink_cells, hw_keys in specs:
+        paper, qr = render_landscape_grid(kind, pupil_count, marks, ink_cells)
+        desk, dqr = place_on_desk(paper, qr)
+        ans = expected_memo_groups(kind, pupil_count, marks)
+        items.append(
+            write_fixture(
+                name,
+                desk,
+                dqr,
+                {
+                    "kind": kind,
+                    "pupil_count": pupil_count,
+                    "page": 1,
+                    "answers": ans,
+                    "handwriting_keys": hw_keys,
                 },
             )
         )

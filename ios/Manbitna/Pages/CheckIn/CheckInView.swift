@@ -84,6 +84,15 @@ struct CheckInView: View {
                     onSaved: { resetReading() },
                     onBack: { resetReading() }
                 )
+            } else if reviewingPhoto, let paper, let extras = resolvedSheet?.extras, let reading = readingSession.current {
+                ExtrasPhotoReviewView(
+                    calls: PaperCalls(source: paper),
+                    extras: extras,
+                    reading: reading,
+                    onUpdateReading: { readingSession.replace($0) },
+                    onSaved: { resetReading() },
+                    onBack: { resetReading() }
+                )
             } else {
                 scannerBody
             }
@@ -221,7 +230,7 @@ struct CheckInView: View {
             ))
         } else if let sheetMeta = resolvedSheet?.sheet ?? found, readComplete, let reading = readingSession.current {
             let entry = resolvedSheet?.entry
-            let isMemo = resolvedSheet?.memo != nil
+            let isMemo = resolvedSheet?.memo != nil || resolvedSheet?.extras != nil
             let dayAnswers: [AnswerReading] = isMemo
                 ? reading.pages.values.flatMap(\.answers)
                 : {
@@ -365,6 +374,20 @@ struct CheckInView: View {
             outcome = kind == "start"
                 ? SheetReader.readStart(frame: frame, qrCorners: qrCorners, spec: spec, pupilCount: pagePupils, pageNumber: pageNo, printedStudents: printed)
                 : SheetReader.readRecitation(frame: frame, qrCorners: qrCorners, spec: spec, pupilCount: pagePupils, pageNumber: pageNo, printedStudents: printed)
+        } else if (kind == "exercises" || kind == "term" || kind == "availability"), let extras = res.extras {
+            duplicatePage = nil
+            analyzing = true
+            let printed = (extras.students ?? []).map(\.id)
+            let pageSize = kind == "exercises" ? 12 : 6
+            let pageOffset = (pageNo - 1) * pageSize
+            let pagePupils = max(1, min(pageSize, printed.count - pageOffset))
+            if kind == "exercises" {
+                outcome = SheetReader.readExercises(frame: frame, qrCorners: qrCorners, spec: spec, pupilCount: pagePupils, pageNumber: pageNo, printedStudents: printed)
+            } else if kind == "term" {
+                outcome = SheetReader.readTerm(frame: frame, qrCorners: qrCorners, spec: spec, pupilCount: pagePupils, pageNumber: pageNo, printedStudents: printed)
+            } else {
+                outcome = SheetReader.readAvailability(frame: frame, qrCorners: qrCorners, spec: spec, pageNumber: pageNo)
+            }
         } else {
             return
         }

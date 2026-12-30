@@ -1,0 +1,243 @@
+{
+  "name": "exercises_clean",
+  "image": "exercises_clean.png",
+  "width": 1348,
+  "height": 1012,
+  "kind": "exercises",
+  "layout": 1,
+  "qr_corners": [
+    [
+      132,
+      130
+    ],
+    [
+      220,
+      130
+    ],
+    [
+      220,
+      218
+    ],
+    [
+      132,
+      218
+    ]
+  ],
+  "pupil_count": 6,
+  "page": 1,
+  "answers": [
+    {
+      "row": 0,
+      "field": "ex_0",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 0,
+      "field": "ex_1",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "ex_2",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 0,
+      "field": "ex_3",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 0,
+      "field": "ex_4",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "ex_0",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "ex_1",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 1,
+      "field": "ex_2",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "ex_3",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 1,
+      "field": "ex_4",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "ex_0",
+      "status": "doubtful",
+      "doubt_reason": "faint",
+      "proposed_value": null
+    },
+    {
+      "row": 2,
+      "field": "ex_1",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "ex_2",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "ex_3",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 2,
+      "field": "ex_4",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "ex_0",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "ex_1",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "ex_2",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "ex_3",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 3,
+      "field": "ex_4",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": "1"
+    },
+    {
+      "row": 4,
+      "field": "ex_0",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "ex_1",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "ex_2",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "ex_3",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 4,
+      "field": "ex_4",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "ex_0",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "ex_1",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "ex_2",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "ex_3",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    },
+    {
+      "row": 5,
+      "field": "ex_4",
+      "status": "clear",
+      "doubt_reason": null,
+      "proposed_value": ""
+    }
+  ],
+  "handwriting_keys": [
+    "sheet:new_exercises"
+  ]
+}

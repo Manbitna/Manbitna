@@ -49,6 +49,7 @@ struct PaperResolved: Decodable, Sendable {
     let session_id: String?
     let entry: PaperEntry?
     let memo: PaperMemoSheet?
+    let extras: PaperExtrasEntry?
     let form: PaperForm?
 
     private enum CodingKeys: String, CodingKey {
@@ -63,12 +64,19 @@ struct PaperResolved: Decodable, Sendable {
         session_id = try c.decodeIfPresent(String.self, forKey: .session_id)
         form = try c.decodeIfPresent(PaperForm.self, forKey: .form)
         let isMemo = sheet?.kind == "recitation" || sheet?.kind == "start"
+        let isExtras = sheet?.kind == "exercises" || sheet?.kind == "term" || sheet?.kind == "availability"
         if isMemo {
             entry = nil
             memo = try c.decodeIfPresent(PaperMemoSheet.self, forKey: .entry)
+            extras = nil
+        } else if isExtras {
+            entry = nil
+            memo = nil
+            extras = try c.decodeIfPresent(PaperExtrasEntry.self, forKey: .entry)
         } else {
             entry = try c.decodeIfPresent(PaperEntry.self, forKey: .entry)
             memo = nil
+            extras = nil
         }
     }
 }

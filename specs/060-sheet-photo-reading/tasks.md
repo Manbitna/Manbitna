@@ -96,10 +96,10 @@ beside empty input fields (`FR-008`, `FR-011`–`FR-018`, `FR-024`, `FR-025`).
 **Goal**: extend reading to the remaining three sheets once 061 Phase 5 ships (`FR-008`, `FR-011`–`FR-018`,
 `FR-024`, `FR-025`).
 
-- [ ] T030 [US3] Add `exercises`, `term`, and `availability` geometry sections to `specs/060-sheet-photo-reading/contracts/layout_v1.json`, mirror to Android/iOS assets, pin matching print CSS, and add synthetic fixtures in `tests/fixtures/sheet-reading/`
-- [ ] T031 [P] [US3] Implement Android readers and review screens (`p_read_ex`, `p_read_term`, `p_read_av`) with handwriting crop boxes and `from_photo = true` save
-- [ ] T032 [P] [US3] Implement iPhone readers and review screens (`p_read_ex`, `p_read_term`, `p_read_av`) with handwriting crop boxes and `from_photo = true` save
-- [ ] T033 [US3] Add fixture and parity tests covering exercises, end-of-term, and availability
+- [x] T030 [US3] Add `exercises`, `term`, and `availability` geometry sections to `specs/060-sheet-photo-reading/contracts/layout_v1.json`, mirror to Android/iOS assets, pin matching print CSS, and add synthetic fixtures in `tests/fixtures/sheet-reading/`
+- [x] T031 [P] [US3] Implement Android readers and review screens (`p_read_ex`, `p_read_term`, `p_read_av`) with handwriting crop boxes and `from_photo = true` save
+- [x] T032 [P] [US3] Implement iPhone readers and review screens (`p_read_ex`, `p_read_term`, `p_read_av`) with handwriting crop boxes and `from_photo = true` save
+- [x] T033 [US3] Add fixture and parity tests covering exercises, end-of-term, and availability
 
 ## Dependencies
 

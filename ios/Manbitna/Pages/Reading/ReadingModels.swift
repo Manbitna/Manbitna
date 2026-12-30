@@ -389,6 +389,58 @@ enum ReadingRules {
         return out
     }
 
+    private static let availDays = [7, 1, 2, 3, 4, 5, 6]
+
+    /// Confirmed exercise hand-in circles mapped to `studentId -> set of exerciseId` (FR-008).
+    static func buildExercisesPrefill(reading: SheetReading, exerciseIds: [String]) -> [String: Set<String>] {
+        var out: [String: Set<String>] = [:]
+        for page in reading.pages.values.sorted(by: { $0.pageNumber < $1.pageNumber }) {
+            for answer in page.answers {
+                guard let studentId = answer.studentId, answer.confirmed, answer.settledValue == "1",
+                      answer.field.hasPrefix("ex_"), let idx = Int(answer.field.dropFirst(3)), idx < exerciseIds.count
+                else { continue }
+                var set = out[studentId] ?? []
+                set.insert(exerciseIds[idx])
+                out[studentId] = set
+            }
+        }
+        return out
+    }
+
+    /// Confirmed end-of-term circles mapped to `(choicesByStudentId, studentsWithBackNote)`.
+    /// Handwritten feedback, home activity, and goal fields are always left empty (FR-008).
+    static func buildTermPrefill(reading: SheetReading) -> ([String: Set<Int>], Set<String>) {
+        var choices: [String: Set<Int>] = [:]
+        var backNotes: Set<String> = []
+        for page in reading.pages.values.sorted(by: { $0.pageNumber < $1.pageNumber }) {
+            for answer in page.answers {
+                guard let studentId = answer.studentId, answer.confirmed, answer.settledValue == "1" else { continue }
+                if answer.field.hasPrefix("ch_"), let idx = Int(answer.field.dropFirst(3)), (0...8).contains(idx) {
+                    var set = choices[studentId] ?? []
+                    set.insert(idx)
+                    choices[studentId] = set
+                } else if answer.field == "back_note" {
+                    backNotes.insert(studentId)
+                }
+            }
+        }
+        return (choices, backNotes)
+    }
+
+    /// Confirmed availability circles mapped to `(weekday, hour)` pairs.
+    static func buildAvailabilityPrefill(reading: SheetReading) -> [(weekday: Int, hour: Int)] {
+        var out: [(weekday: Int, hour: Int)] = []
+        for page in reading.pages.values.sorted(by: { $0.pageNumber < $1.pageNumber }) {
+            for answer in page.answers {
+                guard answer.confirmed, answer.settledValue == "1", answer.field.hasPrefix("h_"),
+                      let hour = Int(answer.field.dropFirst(2)), answer.row < availDays.count
+                else { continue }
+                out.append((weekday: availDays[answer.row], hour: hour))
+            }
+        }
+        return out
+    }
+
     /// True only when `dayIndex` is open, every active/joined pupil is settled, and taken is confirmed.
     static func canSendDay(
         sessions: [ReviewSession],

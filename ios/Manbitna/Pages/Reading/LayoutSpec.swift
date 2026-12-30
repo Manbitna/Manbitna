@@ -45,6 +45,23 @@ struct LayoutSpec: Decodable, Sendable {
         let y1: Int
     }
 
+    struct HandwritingBoxSpec: Decodable, Sendable {
+        let key: String
+        let left_mm: Double
+        let top_mm: Double
+        let width_mm: Double
+        let height_mm: Double
+
+        func rectPx(pxPerMm: Double) -> PixelRect {
+            PixelRect(
+                x0: Int(left_mm * pxPerMm),
+                y0: Int(top_mm * pxPerMm),
+                x1: Int((left_mm + width_mm) * pxPerMm),
+                y1: Int((top_mm + height_mm) * pxPerMm)
+            )
+        }
+    }
+
     struct GridTable: Decodable, Sendable {
         let top_mm: Double
         let right_mm: Double
@@ -55,6 +72,7 @@ struct LayoutSpec: Decodable, Sendable {
         let rows_per_page: Int
         let circle_diameter_mm: Double
         let columns_rtl: [ColumnSpec]
+        let bottom_handwriting_box: HandwritingBoxSpec?
     }
 
     struct GridSheet: Decodable, Sendable {
@@ -103,6 +121,9 @@ struct LayoutSpec: Decodable, Sendable {
         let attendance: AttendanceSheet
         let recitation: GridSheet
         let start: GridSheet
+        let exercises: GridSheet
+        let term: GridSheet
+        let availability: GridSheet
     }
 
     let version: Int
@@ -114,6 +135,9 @@ struct LayoutSpec: Decodable, Sendable {
     var attendance: AttendanceSheet { sheets.attendance }
     var recitation: GridSheet { sheets.recitation }
     var start: GridSheet { sheets.start }
+    var exercises: GridSheet { sheets.exercises }
+    var term: GridSheet { sheets.term }
+    var availability: GridSheet { sheets.availability }
 
     func circleCenterPx(dayIndex: Int, subIndex: Int, rowIndex: Int, dayCount: Int) -> Point2D {
         let t = attendance.table

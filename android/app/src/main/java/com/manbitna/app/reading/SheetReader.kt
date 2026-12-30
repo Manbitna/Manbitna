@@ -205,6 +205,37 @@ object SheetReader {
         extractCrops: Boolean = true,
     ): ReadOutcome = readGridSheet(frame, qrCorners, spec, spec.start, pupilCount, pageNumber, printedStudents, extractCrops)
 
+    /** Reads a landscape exercises sheet: hand-in circles proposed, `new_exercises` box cropped only (FR-008). */
+    fun readExercises(
+        frame: LumaFrame,
+        qrCorners: List<Point2D>,
+        spec: LayoutSpec,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: List<String> = emptyList(),
+        extractCrops: Boolean = true,
+    ): ReadOutcome = readGridSheet(frame, qrCorners, spec, spec.exercises, pupilCount, pageNumber, printedStudents, extractCrops)
+
+    /** Reads a portrait end-of-term sheet: choice & back_note circles proposed, goal boxes cropped only (FR-008). */
+    fun readTerm(
+        frame: LumaFrame,
+        qrCorners: List<Point2D>,
+        spec: LayoutSpec,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: List<String> = emptyList(),
+        extractCrops: Boolean = true,
+    ): ReadOutcome = readGridSheet(frame, qrCorners, spec, spec.term, pupilCount, pageNumber, printedStudents, extractCrops)
+
+    /** Reads a portrait availability sheet (7 weekday rows × 12 hourly circles). */
+    fun readAvailability(
+        frame: LumaFrame,
+        qrCorners: List<Point2D>,
+        spec: LayoutSpec,
+        pageNumber: Int = 1,
+        extractCrops: Boolean = true,
+    ): ReadOutcome = readGridSheet(frame, qrCorners, spec, spec.availability, 7, pageNumber, emptyList(), extractCrops)
+
     private fun readGridSheet(
         frame: LumaFrame,
         qrCorners: List<Point2D>,
@@ -289,7 +320,7 @@ object SheetReader {
                     marked.isEmpty() && faint.isEmpty() -> Triple(AnswerStatus.Clear, null, "")
                     marked.size == 1 && faint.isEmpty() -> {
                         val key = grid.columnsRtl[colIndices[marked[0]]].key
-                        Triple(AnswerStatus.Clear, null, MEMO_VALUE_MAP[key].orEmpty())
+                        Triple(AnswerStatus.Clear, null, MEMO_VALUE_MAP[key] ?: "1")
                     }
                     marked.size >= 2 -> {
                         val underlined = marked.filter { idx ->
@@ -298,7 +329,7 @@ object SheetReader {
                         }
                         if (underlined.size == 1) {
                             val key = grid.columnsRtl[colIndices[underlined[0]]].key
-                            Triple(AnswerStatus.Doubtful, DoubtReason.MultipleUnderlined, MEMO_VALUE_MAP[key])
+                            Triple(AnswerStatus.Doubtful, DoubtReason.MultipleUnderlined, MEMO_VALUE_MAP[key] ?: "1")
                         } else {
                             Triple(AnswerStatus.Doubtful, DoubtReason.Multiple, null)
                         }
@@ -327,6 +358,14 @@ object SheetReader {
                         handwritingCrops["$row:$colKey"] = extractRectCrop(warped, cw, ch, rect)
                     }
                 }
+            }
+        }
+
+        if (extractCrops && grid.bottomHandwritingBox != null) {
+            val box = grid.bottomHandwritingBox
+            val rect = box.rectPx(spec.pxPerMm)
+            if (hasHandwritingInk(warped, cw, ch, rect)) {
+                handwritingCrops["sheet:${box.key}"] = extractRectCrop(warped, cw, ch, rect)
             }
         }
 

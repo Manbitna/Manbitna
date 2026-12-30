@@ -51,6 +51,7 @@ import com.manbitna.app.reading.AnswerStatus
 import com.manbitna.app.reading.AttendancePhotoReviewScreen
 import com.manbitna.app.reading.CornerDotsOverlay
 import com.manbitna.app.reading.LayoutSpec
+import com.manbitna.app.reading.ExtrasPhotoReviewScreen
 import com.manbitna.app.reading.MemoPhotoReviewScreen
 import com.manbitna.app.reading.MultiPageStrip
 import com.manbitna.app.reading.Point2D
@@ -164,6 +165,7 @@ fun CheckInScreen(
     }
     val activeEntry = resolvedSheet?.entry
     val activeMemo = resolvedSheet?.memo
+    val activeExtras = resolvedSheet?.extras
     val activeReading = readingSession.current
     if (reviewingPhoto && paper != null && activeReading != null && activeEntry != null) {
         BackHandler { resetReading() }
@@ -192,6 +194,19 @@ fun CheckInScreen(
         MemoPhotoReviewScreen(
             api = paper,
             memo = activeMemo,
+            reading = activeReading,
+            onUpdateReading = { readingSession.replace(it) },
+            onSaved = { resetReading() },
+            onBack = { resetReading() },
+            modifier = modifier,
+        )
+        return
+    }
+    if (reviewingPhoto && paper != null && activeReading != null && activeExtras != null) {
+        BackHandler { resetReading() }
+        ExtrasPhotoReviewScreen(
+            api = paper,
+            extras = activeExtras,
             reading = activeReading,
             onUpdateReading = { readingSession.replace(it) },
             onSaved = { resetReading() },
@@ -252,7 +267,7 @@ fun CheckInScreen(
             val entry = resolvedSheet?.entry
             val sheetMeta = resolvedSheet?.sheet ?: found
             if (sheetMeta != null && readComplete && currentReading != null) {
-                val isMemo = resolvedSheet?.memo != null
+                val isMemo = resolvedSheet?.memo != null || resolvedSheet?.extras != null
                 val dayAnswers = if (isMemo) {
                     currentReading.pages.values.flatMap { it.answers }
                 } else {
@@ -375,6 +390,19 @@ fun CheckInScreen(
                             SheetReader.readStart(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
                         } else {
                             SheetReader.readRecitation(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
+                        }
+                    } else if (s.kind == "exercises" || s.kind == "term" || s.kind == "availability") {
+                        val extras = res.extras ?: return@CameraPreview
+                        duplicatePage = null
+                        analyzing = true
+                        val printed = extras.pupils.map { it.id }
+                        val pageSize = if (s.kind == "exercises") 12 else 6
+                        val pageOffset = (pageNo - 1) * pageSize
+                        val pagePupils = (printed.size - pageOffset).coerceIn(1, pageSize)
+                        outcome = when (s.kind) {
+                            "exercises" -> SheetReader.readExercises(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
+                            "term" -> SheetReader.readTerm(frame, qrCorners, layoutSpec, pagePupils, pageNo, printed)
+                            else -> SheetReader.readAvailability(frame, qrCorners, layoutSpec, pageNo)
                         }
                     } else {
                         return@CameraPreview

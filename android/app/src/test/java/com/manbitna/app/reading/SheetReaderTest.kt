@@ -267,4 +267,74 @@ class SheetReaderTest {
             }
         }
     }
+
+    @Test
+    fun readsExtrasFixturesWithHandwritingCropsAndPrefill() {
+        val root = repoRoot()
+        val fixturesDir = File(root, "tests/fixtures/sheet-reading")
+        val spec = loadSpec()
+        val manifest = JSONObject(File(fixturesDir, "extras_manifest.json").readText()).getJSONArray("fixtures")
+        assertEquals(3, manifest.length())
+
+        for (i in 0 until manifest.length()) {
+            val item = manifest.getJSONObject(i)
+            val name = item.getString("name")
+            val exp = JSONObject(File(fixturesDir, item.getString("expected")).readText())
+            val frame = loadLuma(File(fixturesDir, item.getString("image")))
+            val qrArr = exp.getJSONArray("qr_corners")
+            val qrCorners = (0 until qrArr.length()).map { idx ->
+                val p = qrArr.getJSONArray(idx)
+                Point2D(p.getDouble(0), p.getDouble(1))
+            }
+            val kind = exp.getString("kind")
+            val pupilCount = exp.getInt("pupil_count")
+            val studentIds = (0 until pupilCount).map { "p$it" }
+            val outcome = when (kind) {
+                "exercises" -> SheetReader.readExercises(frame, qrCorners, spec, pupilCount, exp.getInt("page"), studentIds)
+                "term" -> SheetReader.readTerm(frame, qrCorners, spec, pupilCount, exp.getInt("page"), studentIds)
+                else -> SheetReader.readAvailability(frame, qrCorners, spec, exp.getInt("page"))
+            }
+            assertTrue("fixture $name expected success, got $outcome", outcome is ReadOutcome.Success)
+            val page = (outcome as ReadOutcome.Success).page
+            val byKey = page.answers.associateBy { it.row to it.field }
+            val ansExp = exp.getJSONArray("answers")
+            for (j in 0 until ansExp.length()) {
+                val ae = ansExp.getJSONObject(j)
+                val got = byKey[ae.getInt("row") to ae.getString("field")] ?: error("missing answer in $name")
+                val wantStatus = if (ae.getString("status") == "clear") AnswerStatus.Clear else AnswerStatus.Doubtful
+                val wantReason = if (ae.isNull("doubt_reason")) null else when (ae.getString("doubt_reason")) {
+                    "faint" -> DoubtReason.Faint
+                    "multiple" -> DoubtReason.Multiple
+                    "multiple_underlined" -> DoubtReason.MultipleUnderlined
+                    else -> DoubtReason.Unread
+                }
+                val wantProposed = if (ae.isNull("proposed_value")) null else ae.getString("proposed_value")
+                assertEquals("$name status (${got.row},${got.field})", wantStatus, got.status)
+                assertEquals("$name reason (${got.row},${got.field})", wantReason, got.doubtReason)
+                assertEquals("$name proposed (${got.row},${got.field})", wantProposed, got.proposedValue)
+            }
+            val wantCrops = exp.getJSONArray("handwriting_keys").let { arr -> (0 until arr.length()).map(arr::getString).sorted() }
+            assertEquals("$name handwriting crops", wantCrops, page.handwritingCrops.keys.sorted())
+
+            val reading = SheetReading("s1", 416, kind, 1, 1, mapOf(1 to page), 1000L)
+            when (kind) {
+                "exercises" -> {
+                    val pre = ReadingRules.buildExercisesPrefill(reading, listOf("e0", "e1", "e2", "e3", "e4"))
+                    assertEquals(setOf("e0", "e2"), pre["p0"])
+                    assertEquals(null, pre["p2"]) // faint mark must not prefill
+                }
+                "term" -> {
+                    val (choices, back) = ReadingRules.buildTermPrefill(reading)
+                    assertEquals(setOf(0, 3, 6), choices["p0"])
+                    assertEquals(setOf("p1"), back)
+                }
+                "availability" -> {
+                    val slots = ReadingRules.buildAvailabilityPrefill(reading)
+                    assertTrue(slots.contains(7 to 8))
+                    assertTrue(slots.contains(1 to 14))
+                    assertFalse(slots.contains(2 to 10)) // faint mark must not prefill
+                }
+            }
+        }
+    }
 }

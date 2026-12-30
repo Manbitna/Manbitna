@@ -32,7 +32,22 @@ data class ColumnSpec(val key: String, val kind: String, val group: String?, val
 
 data class PixelRect(val x0: Int, val y0: Int, val x1: Int, val y1: Int)
 
-/** Parsed geometry for a fixed-column landscape sheet (`recitation`, `start`). */
+data class HandwritingBoxSpec(
+    val key: String,
+    val leftMm: Double,
+    val topMm: Double,
+    val widthMm: Double,
+    val heightMm: Double,
+) {
+    fun rectPx(pxPerMm: Double): PixelRect = PixelRect(
+        (leftMm * pxPerMm).toInt(),
+        (topMm * pxPerMm).toInt(),
+        ((leftMm + widthMm) * pxPerMm).toInt(),
+        ((topMm + heightMm) * pxPerMm).toInt(),
+    )
+}
+
+/** Parsed geometry for a fixed-column sheet (`recitation`, `start`, `exercises`, `term`, `availability`). */
 data class GridLayout(
     val pageWidthMm: Double,
     val pageHeightMm: Double,
@@ -47,6 +62,7 @@ data class GridLayout(
     val rowsPerPage: Int,
     val circleDiameterMm: Double,
     val columnsRtl: List<ColumnSpec>,
+    val bottomHandwritingBox: HandwritingBoxSpec? = null,
 ) {
     fun columnSpanPx(colIndex: Int, pxPerMm: Double): Pair<Double, Double> {
         var right = rightMm
@@ -89,6 +105,9 @@ class LayoutSpec(
     val attendance: AttendanceLayout,
     val recitation: GridLayout,
     val start: GridLayout,
+    val exercises: GridLayout,
+    val term: GridLayout,
+    val availability: GridLayout,
 ) {
     fun circleCenterPx(dayIndex: Int, subIndex: Int, rowIndex: Int, dayCount: Int): Point2D {
         val t = attendance.table
@@ -131,6 +150,15 @@ class LayoutSpec(
                     widthMm = c.getDouble("width_mm"),
                 )
             }
+            val bhb = t.optJSONObject("bottom_handwriting_box")?.let {
+                HandwritingBoxSpec(
+                    key = it.getString("key"),
+                    leftMm = it.getDouble("left_mm"),
+                    topMm = it.getDouble("top_mm"),
+                    widthMm = it.getDouble("width_mm"),
+                    heightMm = it.getDouble("height_mm"),
+                )
+            }
             return GridLayout(
                 pageWidthMm = obj.getDouble("page_width_mm"),
                 pageHeightMm = obj.getDouble("page_height_mm"),
@@ -145,6 +173,7 @@ class LayoutSpec(
                 rowsPerPage = t.getInt("rows_per_page"),
                 circleDiameterMm = t.getDouble("circle_diameter_mm"),
                 columnsRtl = list,
+                bottomHandwritingBox = bhb,
             )
         }
 
@@ -182,6 +211,9 @@ class LayoutSpec(
                 ),
                 recitation = parseGrid(sheets.getJSONObject("recitation")),
                 start = parseGrid(sheets.getJSONObject("start")),
+                exercises = parseGrid(sheets.getJSONObject("exercises")),
+                term = parseGrid(sheets.getJSONObject("term")),
+                availability = parseGrid(sheets.getJSONObject("availability")),
             )
         }
 

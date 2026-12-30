@@ -358,28 +358,38 @@ mod tests {
             ".land .g.st{position:absolute;top:60mm;left:13mm;width:271mm;table-layout:fixed}",
             ".land .g.st tbody td{height:6mm;padding:0}",
             ".land .g.st .o{width:5.2mm;height:5.2mm}",
+            ".land .g.ex{position:absolute;top:60mm;left:13mm;width:271mm;table-layout:fixed}",
+            ".land .g.ex thead{height:18mm}.land .g.ex tbody td{height:8.5mm;padding:0}",
+            ".ex-new{position:absolute;top:183mm;left:13mm;width:271mm",
+            ".g.tm{position:absolute;top:64mm;left:13mm;width:184mm;table-layout:fixed}",
+            ".g.tm thead{height:24mm}.g.tm th{font-size:8pt;padding:.4mm .6mm}.g.tm tbody td{height:28mm;padding:0}",
+            ".g.av{position:absolute;top:64mm;left:13mm;width:184mm;table-layout:fixed}",
+            ".g.av thead{height:16mm}.g.av th{font-size:9pt}.g.av tbody td{height:16mm;padding:0}",
         ] {
             assert!(template.contains(needle), "attendance.html missing locked layout rule: {needle}");
         }
 
-        for (key, kind, row_h, circle_d, cols) in [
-            ("recitation", Kind::Recitation, 9.6, 6.0, 17usize),
-            ("start", Kind::Start, 6.0, 5.2, 12usize),
+        for (key, pw, ph, top, width, header_h, row_h, rows_pp, circle_d, cols) in [
+            ("recitation", 297.0, 210.0, 60.0, 271.0, 18.0, 9.6, 12u64, 6.0, 17usize),
+            ("start", 297.0, 210.0, 60.0, 271.0, 18.0, 6.0, 20u64, 5.2, 12usize),
+            ("exercises", 297.0, 210.0, 60.0, 271.0, 18.0, 8.5, 12u64, 6.0, 7usize),
+            ("term", 210.0, 297.0, 64.0, 184.0, 24.0, 28.0, 6u64, 5.6, 14usize),
+            ("availability", 210.0, 297.0, 64.0, 184.0, 16.0, 16.0, 7u64, 6.0, 13usize),
         ] {
             let s = &json["sheets"][key];
-            assert_eq!(s["page_width_mm"].as_f64(), Some(297.0), "{key} page_width_mm");
-            assert_eq!(s["page_height_mm"].as_f64(), Some(210.0), "{key} page_height_mm");
+            assert_eq!(s["page_width_mm"].as_f64(), Some(pw), "{key} page_width_mm");
+            assert_eq!(s["page_height_mm"].as_f64(), Some(ph), "{key} page_height_mm");
             let t = &s["table"];
-            assert_eq!(t["top_mm"].as_f64(), Some(60.0), "{key} top_mm");
-            assert_eq!(t["width_mm"].as_f64(), Some(271.0), "{key} width_mm");
-            assert_eq!(t["header_height_mm"].as_f64(), Some(18.0), "{key} header_height_mm");
+            assert_eq!(t["top_mm"].as_f64(), Some(top), "{key} top_mm");
+            assert_eq!(t["width_mm"].as_f64(), Some(width), "{key} width_mm");
+            assert_eq!(t["header_height_mm"].as_f64(), Some(header_h), "{key} header_height_mm");
             assert_eq!(t["row_height_mm"].as_f64(), Some(row_h), "{key} row_height_mm");
-            assert_eq!(t["rows_per_page"].as_u64(), Some(rows_per_page(kind) as u64), "{key} rows_per_page");
+            assert_eq!(t["rows_per_page"].as_u64(), Some(rows_pp), "{key} rows_per_page");
             assert_eq!(t["circle_diameter_mm"].as_f64(), Some(circle_d), "{key} circle_diameter_mm");
             let arr = t["columns_rtl"].as_array().expect("columns_rtl");
             assert_eq!(arr.len(), cols, "{key} columns_rtl len");
             let sum: f64 = arr.iter().map(|c| c["width_mm"].as_f64().unwrap()).sum();
-            assert!((sum - 271.0).abs() < 1e-6, "{key} column widths sum {sum}");
+            assert!((sum - width).abs() < 1e-6, "{key} column widths sum {sum}");
         }
     }
 }

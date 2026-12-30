@@ -85,7 +85,7 @@ func composeTermNote(
     return (feedback, homeActivity)
 }
 
-private func slotsToWindows(_ selected: Set<String>) -> [PaperAvailWindow] {
+func slotsToWindows(_ selected: Set<String>) -> [PaperAvailWindow] {
     let days = [7, 1, 2, 3, 4, 5, 6]
     var out: [PaperAvailWindow] = []
     for day in days {

@@ -164,6 +164,7 @@ suggestion box.
 | R01 | Unified sheet reading, stop states, attendance photo review, zoom and fold recovery (060 FR-001 to FR-018) | `060:paperSheetResolve`, `060:paperSheetGet`, `060:paperAttendanceSend` | `AttendancePhotoReviewScreen`, `ReadingStopCard`, `ReadingDoneOverlay` | `AttendancePhotoReviewView`, `ReadingStopCard`, `ReadingDoneOverlay` | built |
 | R02 | Check-in pile reading, confirmation queue and sequential save (060 FR-019, FR-020) | `060:paperSheetResolve`, `060:paperAttendanceSend` | `PileQueueScreen`, `PileSentScreen` | `PileQueueView`, `PileSentView` | built |
 | R03 | Recitation and start sheet photo reading with handwriting crops beside empty fields (060 US3, FR-008) | `060:paperSheetResolve`, `060:paperSheetSave` | `MemoPhotoReviewScreen` | `MemoPhotoReviewView` | built |
+| R04 | Exercises, end-of-term and availability sheet photo reading with handwriting crops beside empty fields (060 US3, FR-008) | `060:paperSheetResolve`, `060:paperSheetSave` | `ExtrasPhotoReviewScreen` | `ExtrasPhotoReviewView` | built |
 | P54 | Exercises, end-of-term and availability paper sheet entry (061 US5) | `061:paperSheetGet`, `061:paperSheetSave` | `PaperExtrasScreen` | `PaperExtrasView` | built |
 | P55 | End-of-term ready-made choices settings (061 FR-028) | `061:paperChoicesGet`, `061:paperChoicesSet` | `PaperChoicesScreen` | `PaperChoicesView` | built |
 

@@ -63,7 +63,7 @@ internal fun composeTermNote(
     return feedback to homeActivity
 }
 
-private fun slotsToWindows(selected: Set<Pair<Int, Int>>): List<PaperAvailWindow> {
+internal fun slotsToWindows(selected: Set<Pair<Int, Int>>): List<PaperAvailWindow> {
     val days = listOf(7, 1, 2, 3, 4, 5, 6)
     val out = mutableListOf<PaperAvailWindow>()
     for (day in days) {

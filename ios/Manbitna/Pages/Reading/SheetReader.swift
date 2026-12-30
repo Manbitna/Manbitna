@@ -210,6 +210,43 @@ enum SheetReader {
         readGridSheet(frame: frame, qrCorners: qrCorners, spec: spec, grid: spec.start, pupilCount: pupilCount, pageNumber: pageNumber, printedStudents: printedStudents, extractCrops: extractCrops)
     }
 
+    /// Reads a landscape exercises sheet: hand-in circles proposed, `new_exercises` box cropped only (FR-008).
+    static func readExercises(
+        frame: LumaFrame,
+        qrCorners: [Point2D],
+        spec: LayoutSpec,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: [String] = [],
+        extractCrops: Bool = true
+    ) -> ReadOutcome {
+        readGridSheet(frame: frame, qrCorners: qrCorners, spec: spec, grid: spec.exercises, pupilCount: pupilCount, pageNumber: pageNumber, printedStudents: printedStudents, extractCrops: extractCrops)
+    }
+
+    /// Reads a portrait end-of-term sheet: choice & back_note circles proposed, goal boxes cropped only (FR-008).
+    static func readTerm(
+        frame: LumaFrame,
+        qrCorners: [Point2D],
+        spec: LayoutSpec,
+        pupilCount: Int,
+        pageNumber: Int,
+        printedStudents: [String] = [],
+        extractCrops: Bool = true
+    ) -> ReadOutcome {
+        readGridSheet(frame: frame, qrCorners: qrCorners, spec: spec, grid: spec.term, pupilCount: pupilCount, pageNumber: pageNumber, printedStudents: printedStudents, extractCrops: extractCrops)
+    }
+
+    /// Reads a portrait availability sheet (7 weekday rows × 12 hourly circles).
+    static func readAvailability(
+        frame: LumaFrame,
+        qrCorners: [Point2D],
+        spec: LayoutSpec,
+        pageNumber: Int = 1,
+        extractCrops: Bool = true
+    ) -> ReadOutcome {
+        readGridSheet(frame: frame, qrCorners: qrCorners, spec: spec, grid: spec.availability, pupilCount: 7, pageNumber: pageNumber, printedStudents: [], extractCrops: extractCrops)
+    }
+
     private static func readGridSheet(
         frame: LumaFrame,
         qrCorners: [Point2D],
@@ -300,14 +337,14 @@ enum SheetReader {
                     status = .clear; reason = nil; proposed = ""
                 } else if marked.count == 1 && faint.isEmpty {
                     let key = grid.table.columns_rtl[colIndices[marked[0]]].key
-                    status = .clear; reason = nil; proposed = memoValueMap[key] ?? ""
+                    status = .clear; reason = nil; proposed = memoValueMap[key] ?? "1"
                 } else if marked.count >= 2 {
                     let underlined = marked.filter {
                         isUnderlined(warped, cw: cw, ch: ch, cx: centers[$0].x, cy: centers[$0].y, r: r, rowBottom: rowTop + rowH)
                     }
                     if underlined.count == 1 {
                         let key = grid.table.columns_rtl[colIndices[underlined[0]]].key
-                        status = .doubtful; reason = .multipleUnderlined; proposed = memoValueMap[key]
+                        status = .doubtful; reason = .multipleUnderlined; proposed = memoValueMap[key] ?? "1"
                     } else {
                         status = .doubtful; reason = .multiple; proposed = nil
                     }
@@ -334,6 +371,13 @@ enum SheetReader {
                         handwritingCrops["\(row):\(colKey)"] = extractRectCrop(warped, cw: cw, ch: ch, rect: rect)
                     }
                 }
+            }
+        }
+
+        if extractCrops, let box = grid.table.bottom_handwriting_box {
+            let rect = box.rectPx(pxPerMm: pxPerMm)
+            if hasHandwritingInk(warped, cw: cw, ch: ch, rect: rect) {
+                handwritingCrops["sheet:\(box.key)"] = extractRectCrop(warped, cw: cw, ch: ch, rect: rect)
             }
         }
 

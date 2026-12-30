@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "fixtures": [
+    {
+      "name": "exercises_clean",
+      "image": "exercises_clean.png",
+      "expected": "exercises_clean.expected.json"
+    },
+    {
+      "name": "term_clean",
+      "image": "term_clean.png",
+      "expected": "term_clean.expected.json"
+    },
+    {
+      "name": "availability_clean",
+      "image": "availability_clean.png",
+      "expected": "availability_clean.expected.json"
+    }
+  ]
+}
